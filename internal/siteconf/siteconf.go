@@ -1,0 +1,193 @@
+// Package siteconf turns the stored desired state of a site into the agent's input.
+package siteconf
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/pagecache"
+	"bulwarkcp/internal/secrets"
+	"bulwarkcp/internal/store/db"
+)
+
+// Default is the config of a new site; the wizard and the API fill in the rest.
+func Default() apigen.SiteConfig {
+	return apigen.SiteConfig{
+		Kind: "php", Domains: []string{}, RedirectDomains: []string{}, Docroot: "public", HTTPSRedirect: true,
+		Php:     apigen.PhpSettings{MemoryMb: 256, UploadMb: 64, MaxExecutionS: 60, MaxChildren: 5},
+		Limits:  apigen.Limits{MemoryMb: 512, CPUPercent: 100, Tasks: 128},
+		Command: []string{}, WritablePaths: []string{}, AllowIps: []string{}, DenyIps: []string{}, Redirects: []apigen.Redirect{}, BasicAuthUsers: []string{},
+	}
+}
+
+func EnvLabel(siteID int64, name string) string { return fmt.Sprintf("env:%d:%s", siteID, name) }
+
+func Parse(site db.Site) (apigen.SiteConfig, error) {
+	c := Default()
+	err := json.Unmarshal([]byte(site.Config), &c)
+	return c, err
+}
+
+// FrankenPHP reports whether the config asks for it in place of PHP-FPM.
+func FrankenPHP(c apigen.SiteConfig) bool {
+	return c.Kind == "php" && c.Php.Runtime != nil && *c.Php.Runtime == apigen.Frankenphp
+}
+
+// Build collects config, environment, logins and certificate, and validates the result.
+func Build(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Site) (ops.Site, error) {
+	c, err := Parse(site)
+	if err != nil {
+		return ops.Site{}, err
+	}
+	if site.State == "suspended" { // nginx doesn't get it then, and a snippet that is refused by now must not keep the site online
+		c.Snippet = ""
+	}
+	return BuildWith(ctx, q, box, site, c)
+}
+
+// PageCacheState says whether the page cache of a config is in use, or why not. It is empty without one.
+func PageCacheState(site db.Site, c apigen.SiteConfig) string {
+	s := ops.Site{Kind: string(c.Kind), Suspended: site.State == "suspended", Maintenance: c.Maintenance, AllowIPs: c.AllowIps, DenyIPs: c.DenyIps, Snippet: c.Snippet}
+	for _, name := range c.BasicAuthUsers {
+		s.BasicAuth = append(s.BasicAuth, ops.BasicAuth{User: name})
+	}
+	setPerformance(&s, c)
+	return pagecache.State(s)
+}
+
+func setPerformance(s *ops.Site, c apigen.SiteConfig) {
+	if c.Performance != nil && *c.Performance != apigen.SaveMemory {
+		s.Performance = string(*c.Performance)
+	}
+	if p := c.PageCache; p != nil && p.Enabled {
+		s.PageCacheSeconds, s.PageCacheMB, s.PageCacheExclude = p.Seconds, p.DiskMb, p.Exclude
+	}
+}
+
+// BuildWith uses c in place of the stored config, for previews.
+func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Site, c apigen.SiteConfig) (ops.Site, error) {
+	if c.PageCache != nil && c.PageCache.Enabled && c.PageCache.Seconds < 1 {
+		return ops.Site{}, &FieldError{"page_cache.seconds", errors.New("keep pages for at least one second")}
+	}
+	php := ops.PHPSettings{MemoryMB: c.Php.MemoryMb, UploadMB: c.Php.UploadMb, MaxExecutionS: c.Php.MaxExecutionS, MaxChildren: c.Php.MaxChildren, DisplayErrors: c.Php.DisplayErrors}
+	if c.Php.Runtime != nil {
+		php.Runtime = string(*c.Php.Runtime)
+	}
+	if c.Php.WorkerScript != nil {
+		php.WorkerScript = *c.Php.WorkerScript
+	}
+	if c.Php.Workers != nil {
+		php.Workers = *c.Php.Workers
+	}
+	s := ops.Site{
+		Name: site.Name, Kind: string(c.Kind), Domains: c.Domains, RedirectDomains: c.RedirectDomains, Docroot: c.Docroot, PHPVersion: c.PhpVersion,
+		PHP:             php,
+		FrontController: c.FrontController, Command: c.Command, Port: c.Port,
+		Limits:        ops.Limits{MemoryMB: c.Limits.MemoryMb, CPUPercent: c.Limits.CPUPercent, Tasks: c.Limits.Tasks},
+		HTTPSRedirect: c.HTTPSRedirect, HSTS: c.Hsts, Maintenance: c.Maintenance, Suspended: site.State == "suspended", LockCode: c.LockCode, WritablePaths: c.WritablePaths,
+		AllowIPs: c.AllowIps, DenyIPs: c.DenyIps, RateLimitRPS: c.RateLimitRps, HotlinkProtection: c.HotlinkProtection, Snippet: c.Snippet,
+		MemcachedMB: c.MemcachedMb, RedisMB: c.RedisMb,
+	}
+	setPerformance(&s, c)
+	if site.ParentID != nil { // a staging copy is never indexed, whatever its snippet says
+		s.Snippet = "add_header X-Robots-Tag \"noindex, nofollow\" always;\n" + s.Snippet
+	}
+	for _, r := range c.Redirects {
+		s.Redirects = append(s.Redirects, ops.Redirect{From: r.From, To: r.To, Code: r.Code})
+	}
+	env, err := q.ListEnv(ctx, site.ID)
+	if err != nil {
+		return s, err
+	}
+	for _, e := range env {
+		v, err := box.Open(EnvLabel(site.ID, e.Name), e.ValueEnc)
+		if err != nil {
+			return s, err
+		}
+		s.Env = append(s.Env, ops.Env{Name: e.Name, Value: string(v)})
+	}
+	logins, err := q.ListSiteLogins(ctx, site.ID)
+	if err != nil {
+		return s, err
+	}
+	for _, l := range logins {
+		s.BasicAuth = append(s.BasicAuth, ops.BasicAuth{User: l.Username, Hash: l.Hash})
+	}
+	if site.CertificateID != nil {
+		cert, err := q.GetCertificate(ctx, *site.CertificateID)
+		if err != nil {
+			return s, err
+		}
+		if cert.NotAfter > 0 { // issued at least once
+			s.Certificate = cert.Name
+		}
+	}
+	if s.Certificate == "" { // redirecting to HTTPS without a certificate would lock visitors out
+		s.HTTPSRedirect, s.HSTS = false, false
+	}
+	return s, check(s)
+}
+
+// FieldError is a config the server would refuse. Field names the input as the API's schema does, such as "limits.memory_mb".
+type FieldError struct {
+	Field string
+	Err   error
+}
+
+func (e *FieldError) Error() string { return e.Err.Error() }
+func (e *FieldError) Unwrap() error { return e.Err }
+
+func check(s ops.Site) error {
+	switch {
+	case s.Kind == "php" && s.PHPVersion == "":
+		return &FieldError{"php_version", errors.New("choose a PHP version")}
+	case s.Kind == "app" && len(s.Command) == 0:
+		return &FieldError{"command", errors.New("an app needs a start command")}
+	case s.Kind == "app" && s.Port < 1024:
+		return &FieldError{"port", errors.New("an app needs a port from 1024")}
+	case s.Kind == "proxy" && s.Port < 1024:
+		return &FieldError{"port", errors.New("a proxy needs a target port from 1024")}
+	}
+	if err := s.Validate(); err != nil {
+		return &FieldError{fieldOf(s, err), err}
+	}
+	if err := pagecache.Check(s); err != nil {
+		return &FieldError{fieldOf(s, err), err}
+	}
+	if s.Kind != "php" {
+		return nil
+	}
+	if err := validate.PHPWorkers(s.PHP.Runtime, s.PHP.WorkerScript, s.PHP.Workers, s.PHP.MaxChildren); err != nil {
+		field, _, _ := strings.Cut(err.Error(), ": ")
+		return &FieldError{"php." + field, err}
+	}
+	return nil
+}
+
+// fieldOf reads the field from the agent's "field: reason" errors, which name nested fields one after another.
+func fieldOf(s ops.Site, err error) string {
+	field, rest, _ := strings.Cut(err.Error(), ": ")
+	switch field {
+	case "page_cache_seconds", "page_cache_exclude":
+		return "page_cache." + strings.TrimPrefix(field, "page_cache_")
+	case "page_cache_mb":
+		return "page_cache.disk_mb"
+	case "php", "limits":
+		nested, _, _ := strings.Cut(rest, ": ")
+		return field + "." + nested
+	case "redirects": // the agent's error does not say which one
+		for i, r := range s.Redirects {
+			if wrong := r.Validate(); wrong != nil {
+				nested, _, _ := strings.Cut(wrong.Error(), ": ")
+				return fmt.Sprintf("redirects.%d.%s", i, nested)
+			}
+		}
+	}
+	return field
+}

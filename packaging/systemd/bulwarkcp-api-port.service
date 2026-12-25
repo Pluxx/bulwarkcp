@@ -1,0 +1,8 @@
+[Unit]
+Description=BulwarkCP stand-in that bulwarkcp-api.socket starts instead of the web interface
+PartOf=bulwarkcp-api.socket
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true

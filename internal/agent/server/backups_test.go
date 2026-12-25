@@ -1,0 +1,146 @@
+package server
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/agent/ops"
+)
+
+func TestBackupEnvironmentIsLimited(t *testing.T) {
+	for _, name := range []string{"LD_PRELOAD", "RESTIC_PASSWORD_COMMAND", "RESTIC_REPOSITORY", "PATH", "aws_access_key_id"} {
+		if err := (resticJob{Site: "demo", Env: []ops.Env{{Name: name}}}).check(); err == nil || err.Error() == "there is no site named demo" {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+// Whatever is bound here, a site can read through a race with restic.
+func TestSealedUnitsHoldOneSite(t *testing.T) {
+	always := []string{
+		"/usr/lib/", "/lib64", "/etc/ssl/certs/ca-certificates.crt", "/etc/hosts", "/etc/nsswitch.conf", "/etc/resolv.conf", "/etc/passwd", "/etc/group",
+	}
+	restic := append(slices.Clone(always), "/usr/bin/restic", "/var/cache/bulwarkcp-restic", "/var/lib/bulwarkcp-backups/repo")
+	rclone := append(slices.Clone(always), "/usr/bin/restic", "/var/cache/bulwarkcp-restic", "/opt/bulwarkcp/rclone/rclone")
+	site := []string{"/srv/sites/demo/app", "/srv/sites/demo/backups", "/etc/bulwarkcp/sites/demo.json"}
+	for name, test := range map[string]struct {
+		unit    sealedUnit
+		paths   []string
+		offline bool
+	}{
+		"backup":       {resticUnit(resticJob{Action: "backup", Site: "demo", Repository: "local:repo"}), append(site, restic...), true},
+		"dump":         {resticUnit(resticJob{Action: "dump", Site: "demo", Repository: "local:repo"}), restic, true},
+		"list":         {resticUnit(resticJob{Action: "list", Site: "demo", Repository: "local:repo"}), restic, true},
+		"prepare":      {resticUnit(resticJob{Action: "prepare", Site: "demo", Repository: "local:repo"}), restic, true},
+		"cloud backup": {resticUnit(resticJob{Action: "backup", Site: "demo", Repository: "gdrive:x"}), append(site, rclone...), false},
+		"cloud list":   {resticUnit(resticJob{Action: "list", Site: "demo", Repository: "onedrive:x"}), rclone, false},
+	} {
+		props, err := test.unit.props()
+		if err != nil || !slices.Contains(props, "TemporaryFileSystem=/:ro") || !slices.Contains(props, "MountAPIVFS=no") {
+			t.Fatal(props, err)
+		}
+		readsSite := len(test.unit.site) > 0
+		if readsSite != strings.HasSuffix(name, "backup") {
+			t.Errorf("%s: reads the site: %v", name, readsSite)
+		}
+		if config := slices.ContainsFunc(props, func(p string) bool { return strings.Contains(p, rcloneFolder) }); config != (test.unit.rclone && !readsSite) {
+			t.Errorf("%s: a folder for the configuration of rclone: %v", name, config)
+		}
+		if slices.Contains(props, "PrivateNetwork=yes") != test.offline {
+			t.Errorf("%s: offline is not %v", name, test.offline)
+		}
+		for _, p := range props {
+			_, bound, _ := strings.Cut(p, "Paths=")
+			for _, path := range strings.Fields(bound) {
+				path, _, _ = strings.Cut(strings.TrimPrefix(path, "-"), ":")
+				if !slices.ContainsFunc(test.paths, func(a string) bool { return path == a || strings.HasSuffix(a, "/") && strings.HasPrefix(path, a) }) {
+					t.Errorf("%s: %s is reachable", name, path)
+				}
+			}
+		}
+	}
+}
+
+// The backup is the one action whose files a site can link to, so its settings must not need a file.
+func TestCloudBackupKeepsSecretsInMemory(t *testing.T) {
+	job := resticJob{Action: "backup", Site: "demo", Repository: "gdrive:x", Cloud: []ops.CloudAccount{{ClientID: "id", ClientSecret: "client-secret", Token: cloudToken}}}
+	env, err := job.rcloneEnv()
+	if err != nil || !slices.Contains(env, "RCLONE_CONFIG=/dev/null") || !slices.Contains(env, "RCLONE_CONFIG_TARGET_TOKEN="+cloudToken) {
+		t.Error(env, err)
+	}
+	job.Action = "list"
+	if env, err = job.rcloneEnv(); err != nil || !slices.Contains(env, "RCLONE_CONFIG="+rcloneConfig) || len(env) != 2 {
+		t.Error(env, err)
+	}
+}
+
+func TestZipsLieOutsideOfRepositories(t *testing.T) {
+	folder, ok := localZips("local:repo", "demo")
+	repository, _ := localRepository("local:repo")
+	if !ok || folder != "/var/lib/bulwarkcp-backups/.zip/repo/demo" || strings.HasPrefix(folder, repository) {
+		t.Error(folder, ok)
+	}
+	if _, ok := localZips("gdrive:repo", "demo"); ok {
+		t.Error("a target far away has no folder here")
+	}
+}
+
+func TestCloudNeedsAnAccount(t *testing.T) {
+	account := []ops.CloudAccount{{ClientID: "id"}}
+	for repository, cloud := range map[string][]ops.CloudAccount{"gdrive:x": nil, "onedrive:x": nil, "local:x": account, "s3:https://s3.test/x": account} {
+		if err := checkStorage(repository, nil, cloud); err == nil {
+			t.Errorf("%s was accepted with %d accounts", repository, len(cloud))
+		}
+	}
+	if err := errors.Join(checkStorage("gdrive:x", nil, account), checkStorage("local:x", nil, nil)); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestMatchSnapshot(t *testing.T) {
+	list := []ops.Snapshot{{ID: "aaaaaaaa11"}, {ID: "aaaaaaaa22"}, {ID: "bbbbbbbb33"}}
+	if id, err := matchSnapshot(list, "bbbbbbbb"); err != nil || id != "bbbbbbbb33" {
+		t.Error(id, err)
+	}
+	for _, prefix := range []string{"aaaaaaaa", "cccccccc"} {
+		if id, err := matchSnapshot(list, prefix); err == nil {
+			t.Errorf("%s matched %s", prefix, id)
+		}
+	}
+}
+
+func TestBackupLog(t *testing.T) {
+	var log backupLog
+	for _, line := range []string{
+		`{"message_type":"status","percent_done":0.5}`,
+		`not json`,
+		`{"message_type":"summary","snapshot_id":"abc","total_bytes_processed":7,"total_files_processed":2}`,
+	} {
+		log.line(line)
+	}
+	if log.Snapshot != "abc" || log.Bytes != 7 || log.Files != 2 {
+		t.Errorf("%+v", log)
+	}
+}
+
+func TestUnreachableStorageIsNotEmpty(t *testing.T) {
+	const question = "\nIs there a repository at the following location?\nrest:https://backup.test/x/"
+	for reason, empty := range map[string]bool{
+		"Fatal: unable to open config file: <config/> does not exist":                                                        true,
+		"Fatal: unable to open config file: Stat: The specified key does not exist.":                                         true,
+		"Fatal: unable to open config file: stat /var/backups/x/config: no such file or directory":                           true,
+		`Fatal: unable to open config file: Head "https://backup.test/x/config": dial tcp: lookup backup.test: no such host`: false,
+		`Fatal: unable to open config file: Head "https://backup.test/x/config": connect: connection refused`:                false,
+		"Fatal: unable to open config file: unexpected HTTP response (401): 401 Unauthorized":                                false,
+	} {
+		if got := neverUsed(&exec.Error{Code: 1, Output: reason + question}); got != empty {
+			t.Errorf("%s: got %v", reason, got)
+		}
+	}
+	if neverUsed(nil) || !neverUsed(&exec.Error{Code: 10}) {
+		t.Error("exit code 10 means a missing repository, success doesn't")
+	}
+}

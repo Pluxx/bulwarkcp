@@ -1,0 +1,48 @@
+# Built or generated on every machine
+/dist/
+/build/
+/.task/
+node_modules/
+/web/.svelte-kit/
+/web/build/
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep
+*.deb
+*.test
+*.prof
+coverage*
+__pycache__/
+
+# Test reports
+test-results/
+playwright-report/
+.playwright*/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.key
+*.db
+*.db-shm
+*.db-wal
+
+# Working files of coding agents, plans and notes
+.claude/
+.cursor/
+.aider*
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+/HANDOFF.md
+/TODO.md
+/server-panel-plan.md
+/docs/ux-review-*.md
+
+# Editors and systems
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db

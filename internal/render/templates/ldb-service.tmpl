@@ -1,0 +1,27 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP database tool
+Requires=bulwarkcp-ldb.socket
+After=bulwarkcp-ldb.socket
+
+[Service]
+Type=notify
+Environment=LDB_CONFIG_FILE=/etc/bulwarkcp/ldb/config.php
+Environment=FPM_SOCKETS=/run/bulwarkcp-ldb/php.sock=3
+ExecStart=/usr/sbin/php-fpm{{.PHPVersion}} --nodaemonize --fpm-config /etc/bulwarkcp/ldb/fpm.conf \
+    -d opcache.memory_consumption=32 -d opcache.interned_strings_buffer=4
+KillSignal=SIGQUIT
+KillMode=mixed
+TimeoutStartSec=20
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=2
+MemoryMax=768M
+User=bulwarkcp-ldb
+Group=bulwarkcp-ldb
+StateDirectory=bulwarkcp-ldb
+StateDirectoryMode=0700
+{{template "sandbox" .}}
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=/srv/sites
+

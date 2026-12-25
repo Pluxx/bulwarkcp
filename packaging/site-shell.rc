@@ -1,0 +1,6 @@
+# Settings of the web terminal.
+PS1='\[\e[1m\]$SITE_NAME\[\e[0m\]:\w\$ '
+HISTCONTROL=ignoreboth HISTSIZE=1000
+unset HISTFILE # the history ends with the terminal
+shopt -s checkwinsize
+alias ls='ls --color=auto' grep='grep --color=auto'

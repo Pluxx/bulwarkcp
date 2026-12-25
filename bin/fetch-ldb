@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Put the committed state of LDB into build/ldb. LDB's folder is only read. Another place: LDB_DIR=/path bin/fetch-ldb
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+source=${LDB_DIR:-$root/../vc_ldb}
+target=$root/build/ldb
+
+rm -rf "$target"
+mkdir -p "$target"
+git -C "$source" archive HEAD index.php public src config/config.sample.php LICENSE | tar -x -C "$target"
+git -C "$source" rev-parse HEAD >"$target/REVISION"

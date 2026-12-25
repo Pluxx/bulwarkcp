@@ -1,0 +1,113 @@
+<script lang="ts">
+  import { createQuery } from '@tanstack/svelte-query';
+  import { api, ok } from '#lib/api/client.ts';
+  import type { Schemas } from '#lib/api/types.ts';
+  import { messages } from '#lib/i18n/index.ts';
+  import { jobsPanel } from '#lib/jobs.svelte.ts';
+  import { keys } from '#lib/keys.ts';
+  import { allowed, feature } from '#lib/session.svelte.ts';
+  import EmptyState from '#lib/ui/EmptyState.svelte';
+  import Icon from '#lib/ui/Icon.svelte';
+  import type { IconName } from '#lib/ui/icons.ts';
+  import Load from '#lib/ui/Load.svelte';
+  import Page from '#lib/ui/Page.svelte';
+  import PageHeader from '#lib/ui/PageHeader.svelte';
+  import Section from '#lib/ui/Section.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
+  import JobState from '#lib/features/jobs/JobState.svelte';
+  import Time from '#lib/ui/Time.svelte';
+  import AlertAction from '#lib/features/monitoring/AlertAction.svelte';
+  import AlertItem from '#lib/features/monitoring/AlertItem.svelte';
+  import { channelsOptions } from '#lib/features/monitoring/channels.ts';
+  import CreateSite from '#lib/features/sites/CreateSite.svelte';
+  import { sitesOptions } from '#lib/features/sites/queries.ts';
+  import { mayOpen } from '#lib/shell/nav.ts';
+  import CustomerUsage from './CustomerUsage.svelte';
+  import FirstSteps from './FirstSteps.svelte';
+  import ServerCharts from './ServerCharts.svelte';
+  import ServerHardware from './ServerHardware.svelte';
+  import SoftwareVersions from './SoftwareVersions.svelte';
+
+  const t = messages('overview', {
+    title: 'Overview', server: 'Server', sites: 'Sites', sitesFailed: 'one failed|{count} failed', allFine: 'All running', noSites: 'None yet', noAccess: 'You have no access to a site yet', noAccessText: 'An admin can grant it.', stacks: 'Stacks', databases: 'Databases', renewed: 'All renewed in time',
+    updates: 'Updates', security: 'one for security|{count} for security', noSecurity: 'None for security', reboot: 'Restart needed', alerts: 'Open alerts', noAlerts: 'No open alerts', panelOnly: 'Without a notification channel you only see alerts here.', channels: 'Add a notification channel', allAlerts: 'All alerts',
+    jobs: 'Recent jobs', noJobs: 'No jobs yet', allJobs: 'All jobs', expiringLabel: 'Expiring certificates', monitoring: 'All metrics',
+  });
+  type Tile = { label: string; icon: IconName; value: number; note?: string; bad?: boolean; href: string };
+  const query = createQuery(() => ({ queryKey: keys.dashboard, queryFn: () => ok(api.GET('/dashboard')) }));
+  const channels = createQuery(() => ({ ...channelsOptions(), enabled: allowed('listChannels') }));
+  /** Undefined while unknown, also for those who may not see the channels. */
+  const notifies = $derived(channels.data?.some((channel) => channel.enabled));
+  /** The dashboard only counts failed sites; a single one can be opened directly. */
+  const sites = createQuery(() => ({ ...sitesOptions(), enabled: query.data?.sites_failed === 1 }));
+  const failed = $derived(sites.data?.find(({ state }) => state === 'failed'));
+
+  const tiles = (d: Schemas['Dashboard']): Tile[] => [
+    { label: t('sites'), icon: 'globe', value: d.sites, note: d.sites_failed ? t('sitesFailed', { count: d.sites_failed }) : d.sites ? t('allFine') : t('noSites'), bad: d.sites_failed > 0, href: d.sites_failed === 1 && failed ? `/sites/${failed.id}` : '/sites' },
+    ...(allowed('listStacks') ? [{ label: t('stacks'), icon: 'container' as const, value: d.stacks, href: '/docker' }] : []),
+    ...(feature('databases') ? [{ label: t('databases'), icon: 'database' as const, value: d.databases, href: '/databases' }] : []),
+    { label: t('expiringLabel'), icon: 'certificate', value: d.certificates_expiring, note: d.certificates_expiring ? undefined : t('renewed'), bad: d.certificates_expiring > 0, href: '/certificates' },
+    ...(allowed('listPackages') ? [{ label: t('updates'), icon: 'refresh' as const, value: d.updates, note: d.reboot_required ? t('reboot') : d.security_updates ? t('security', { count: d.security_updates }) : t('noSecurity'), bad: d.reboot_required || d.security_updates > 0, href: d.reboot_required ? '/system' : '/system/updates' }] : []),
+  ];
+</script>
+
+<PageHeader title={t('title')}>
+  {#snippet actions()}<CreateSite class="btn-sm" />{/snippet}
+</PageHeader>
+<Page>
+  <Load {query}>
+    {#snippet loading()}<Skeleton class="h-20" /><Skeleton class="h-48" /><Skeleton class="h-48" />{/snippet}
+    {#snippet children(dashboard)}
+      {const empty = $derived(dashboard.sites + dashboard.stacks === 0)}
+      {#if empty && allowed('createSite')}<FirstSteps {notifies} />
+      {:else if empty}<div class="card"><EmptyState icon="globe" title={t('noAccess')} text={t('noAccessText')} /></div>
+      {:else}
+        <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
+          {#each tiles(dashboard) as tile (tile.label)}
+            <li>
+              <a href={tile.href} class="card block h-full px-4 py-3.5 transition-colors hover:border-border-strong">
+                <span class="flex items-center gap-2 text-[13px] text-muted"><Icon name={tile.icon} class="size-4" /><span class="truncate">{tile.label}</span></span>
+                <span class="block mt-1.5 text-[28px] leading-9 font-semibold tracking-[-0.03em] tabular-nums">{tile.value}</span>
+                {#if tile.note}<span class="flex items-center gap-1 text-xs {tile.bad ? 'text-warning' : 'text-subtle'}">{#if tile.bad}<Icon name="triangle-alert" class="size-3" />{/if}{tile.note}</span>{/if}
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if dashboard.alerts.length}
+        <Section title={t('alerts')}>
+          {#snippet actions()}{#if mayOpen('/monitoring/alerts')}<a class="link text-[13px]" href="/monitoring/alerts">{t('allAlerts')}</a>{/if}{/snippet}
+          <ul class="divide-y divide-border">{#each dashboard.alerts.slice(0, 6) as alert (alert.id)}<AlertItem {alert}><AlertAction {alert} /></AlertItem>{/each}</ul>
+        </Section>
+      {:else}
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+          <Icon name="circle-check" class="text-success" />{t('noAlerts')}
+          {#if notifies === false && !empty}<span>· {t('panelOnly')} <a class="link" href="/monitoring/channels">{t('channels')}</a></span>{/if}
+        </p>
+      {/if}
+      {#if dashboard.customer}<CustomerUsage account={dashboard.customer} />{/if}
+      {#if allowed('getHardware')}<ServerHardware />{/if}
+      {#if allowed('getMetrics')}<section aria-labelledby="overview-server">
+        <div class="mb-2 flex items-baseline justify-between"><h2 id="overview-server" class="text-[15px] font-semibold">{t('server')}</h2><a class="link text-[13px]" href="/monitoring">{t('monitoring')}</a></div>
+        <ServerCharts />
+      </section>{/if}
+      <div class="grid gap-4 {allowed('getSoftware') ? 'lg:grid-cols-2' : ''}">
+        <Section title={t('jobs')}>
+          {#snippet actions()}<a class="link text-[13px]" href="/jobs">{t('allJobs')}</a>{/snippet}
+          {#if dashboard.jobs.length === 0}<EmptyState icon="layers" title={t('noJobs')} />{/if}
+          <ul class="divide-y divide-border">
+            {#each dashboard.jobs.slice(0, 8) as job (job.id)}
+              <li>
+                <button type="button" class="flex w-full items-center gap-3 px-4 py-2 text-start hover:bg-surface-3 focus-visible:-outline-offset-2" onclick={() => jobsPanel.show(job.id)}>
+                  <span class="min-w-0 flex-1"><span class="block truncate text-[13px] font-medium">{job.title}</span><span class="block text-xs text-muted"><Time at={job.created_at} /> · {job.actor}</span></span>
+                  <JobState {job} />
+                </button>
+              </li>
+            {/each}
+          </ul>
+        </Section>
+        {#if allowed('getSoftware')}<SoftwareVersions />{/if}
+      </div>
+    {/snippet}
+  </Load>
+</Page>

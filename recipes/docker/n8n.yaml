@@ -1,0 +1,49 @@
+id: n8n
+name: n8n
+category: tool
+description: Automates work between apps with visual workflows.
+docs: https://docs.n8n.io/
+image: n8nio/n8n:3.7.5@sha256:ffdb8e7579dc895a636f2454beddc52d2fdb96877b5469f89bc5d0d95b955f67
+notes:
+  - The first visitor becomes the admin. Finish the setup through an SSH tunnel to the web port before you connect a domain.
+  - Works only over HTTPS.
+first_login: first_visitor
+fields:
+  - {name: domain, label: Domain, type: text, required: true, pattern: "[a-z0-9.-]{3,253}"}
+  - {name: timezone, label: Time zone, type: text, default: Europe/Berlin, pattern: "[A-Za-z0-9_+/-]{1,50}"}
+  - {name: encryption_key, label: Encryption key, help: Protects the saved credentials, type: password, length: 48, internal: true}
+ports:
+  - {id: web, label: Website, container: 5678, protocol: tcp, host: 15678, http: true}
+resources: {memory_mb: 1536, min_memory_mb: 1024, cpu_percent: 200, tasks: 512}
+env:
+  DOMAIN: "{{.domain}}"
+  N8N_ENCRYPTION_KEY: "{{.encryption_key}}"
+compose: |
+  services:
+    n8n:
+      image: n8nio/n8n:3.7.5@sha256:ffdb8e7579dc895a636f2454beddc52d2fdb96877b5469f89bc5d0d95b955f67
+      restart: unless-stopped
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      ports:
+        - {{port "web"}}
+      volumes:
+        - data:/home/node/.n8n
+      environment:
+        N8N_HOST: {{.domain}}
+        N8N_PROTOCOL: https
+        N8N_EDITOR_BASE_URL: "https://${DOMAIN}/"
+        N8N_WEBHOOK_URL: "https://${DOMAIN}/"
+        N8N_PROXY_HOPS: "1"
+        N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+        N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+        N8N_DIAGNOSTICS_ENABLED: "false"
+        N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+        GENERIC_TIMEZONE: {{.timezone}}
+        TZ: {{.timezone}}
+      healthcheck:
+        test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+        start_period: 2m
+        interval: 30s
+  volumes:
+    data:

@@ -1,0 +1,37 @@
+; Managed by BulwarkCP; changes are overwritten.
+[global]
+daemonize = no
+error_log = syslog
+syslog.ident = php-{{.Name}}
+process_control_timeout = 10s
+
+[{{.Name}}]
+; The socket comes from systemd (FPM_SOCKETS).
+listen = {{.Socket}}
+pm = ondemand
+pm.max_children = {{.PHP.MaxChildren}}
+pm.process_idle_timeout = {{if .Fast}}5m{{else}}20s{{end}}
+pm.max_requests = 1000
+request_terminate_timeout = {{add .PHP.MaxExecutionS 5}}s
+; The master starts with the site's own environment only.
+clear_env = no
+catch_workers_output = yes
+decorate_workers_output = no
+security.limit_extensions = .php
+chdir = {{.App}}
+
+php_admin_value[open_basedir] = {{ini (print .Home "/:/tmp/:/usr/share/php/")}}
+php_admin_value[sys_temp_dir] = {{ini (print .Home "/tmp")}}
+php_admin_value[upload_tmp_dir] = {{ini (print .Home "/tmp")}}
+php_value[session.save_path] = {{ini (print .Home "/tmp")}}
+; Debian's cron job only cleans its own session folder.
+php_value[session.gc_probability] = 1
+php_value[session.gc_divisor] = 1000
+php_admin_value[memory_limit] = {{.PHP.MemoryMB}}M
+php_admin_value[upload_max_filesize] = {{.PHP.UploadMB}}M
+php_admin_value[post_max_size] = {{add .PHP.UploadMB 8}}M
+php_value[max_execution_time] = {{.PHP.MaxExecutionS}}
+php_flag[display_errors] = {{if .PHP.DisplayErrors}}on{{else}}off{{end}}
+php_admin_flag[log_errors] = on
+php_admin_value[error_log] = syslog
+php_admin_flag[expose_php] = off

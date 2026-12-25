@@ -1,0 +1,12 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP database tool on demand
+
+[Socket]
+ListenStream=/run/bulwarkcp-ldb/php.sock
+SocketUser=root
+SocketGroup={{.Server.Group}}
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

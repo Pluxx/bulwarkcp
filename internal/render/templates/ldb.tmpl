@@ -1,0 +1,38 @@
+# Managed by BulwarkCP; changes are overwritten.
+# LDB gets its own cookies only: cookies are shared across ports, and the panel's session must not reach it.
+# Over HTTPS both have the prefix __Host-: a site on a neighbouring subdomain can't set such cookies. ldb/cookies.php renames the key.
+map $https $bcp_ldb_name {
+    default ldb_sid;
+    on __Host-ldb_sid;
+}
+map "$https:$http_cookie" $bcp_ldb_sid {
+    default "";
+    "~^on:(?:.*;\s*)?__Host-ldb_sid=(?<bcp_sid_tls>[^;]+)" "__Host-ldb_sid=$bcp_sid_tls";
+    "~^:(?:.*;\s*)?ldb_sid=(?<bcp_sid_plain>[^;]+)" "ldb_sid=$bcp_sid_plain";
+}
+map "$https:$http_cookie" $bcp_ldb_k {
+    default "";
+    "~^on:(?:.*;\s*)?__Host-ldb_k=(?<bcp_key_tls>[^;]+)" "; ldb_k=$bcp_key_tls";
+    "~^:(?:.*;\s*)?ldb_k=(?<bcp_key_plain>[^;]+)" "; ldb_k=$bcp_key_plain";
+}
+# Whether another page than the panel posts the sign-in. A site on a neighbouring subdomain counts as "same-site" for browsers.
+map "$http_origin|$host" $bcp_ldb_foreign {
+    default 1;
+    "~^\|" "";
+    "~^https://([^:/|]+)\|\1$" "";
+    "~^http://(localhost|127\.0\.0\.1)(?::\d+)?\|\1$" "";
+    "~^http://\[::1\](?::\d+)?\|127\.0\.0\.1$" "";
+}
+# On loopback for SSH tunnels. Other host names are refused (DNS rebinding).
+server {
+    listen 127.0.0.1:844 default_server;
+    server_name _;
+    access_log off;
+    return 444;
+}
+server {
+    listen 127.0.0.1:844;
+    server_name localhost 127.0.0.1;
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/ldb-app.conf;
+}

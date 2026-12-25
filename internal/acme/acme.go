@@ -1,0 +1,122 @@
+// Package acme holds what the API and the worker share about certificates: checks, dates and the contract with the CA.
+// The ACME client itself is in acme/issuer, so that only the worker carries it.
+package acme
+
+import (
+	"context"
+	"errors"
+	"os"
+	"slices"
+	"strings"
+	"time"
+)
+
+const (
+	HTTP01 = "http-01"
+	DNS01  = "dns-01"
+
+	production = "https://acme-v02.api.letsencrypt.org/directory"
+	staging    = "https://acme-staging-v02.api.letsencrypt.org/directory"
+)
+
+// ChallengeDir is where nginx looks for the answers to HTTP-01.
+const ChallengeDir = "/var/lib/bulwarkcp/acme-challenge"
+
+// Directory is the address of the CA. The variable points a test installation to its own one.
+func Directory(test bool) string {
+	switch override := os.Getenv("BULWARKCP_ACME_DIRECTORY"); {
+	case override != "":
+		return override
+	case test:
+		return staging
+	}
+	return production
+}
+
+// Account is the registration at one CA. Key is a PEM private key, so the whole value is a secret.
+type Account struct {
+	Directory string `json:"directory"`
+	Email     string `json:"email"`
+	Key       string `json:"key"`
+	URI       string `json:"uri"`
+}
+
+type Order struct {
+	Domains     []string
+	Challenge   string
+	Provider    string
+	Credentials map[string]string
+	// Replaces is the chain of the certificate this order renews at the same CA, or "".
+	Replaces string
+}
+
+type Issuer interface {
+	Register(ctx context.Context, directory, email string) (Account, error)
+	Obtain(ctx context.Context, account Account, order Order) (chainPEM, keyPEM string, err error)
+	// RenewalWindow asks for the ACME Renewal Information of a certificate.
+	RenewalWindow(ctx context.Context, directory, chainPEM string) (start, end time.Time, err error)
+}
+
+// ErrNoAccount means the CA doesn't know the account any more.
+var ErrNoAccount = errors.New("the certificate authority doesn't know this server's account any more; the next attempt creates a new one")
+
+// RateLimited means the CA refuses more requests until a time.
+type RateLimited struct {
+	Until  time.Time
+	Detail string
+}
+
+func (e *RateLimited) Error() string {
+	return "The certificate authority limits how many requests it takes: " + e.Detail
+}
+
+// ProviderFields names the credentials of each DNS provider the panel offers.
+var ProviderFields = map[string][]string{
+	"cloudflare":   {"token"},
+	"hetzner":      {"token"},
+	"digitalocean": {"token"},
+	"gandi":        {"token"},
+	"route53":      {"access_key_id", "secret_access_key"},
+	"ovh":          {"endpoint", "application_key", "application_secret", "consumer_key"},
+}
+
+// OVHEndpoints is a closed list, because the client would take any address.
+var OVHEndpoints = []string{"ovh-eu", "ovh-ca", "ovh-us"}
+
+// Covers reports whether a certificate for names is valid for domain.
+func Covers(names []string, domain string) bool {
+	_, parent, _ := strings.Cut(domain, ".")
+	return slices.Contains(names, domain) || (!strings.HasPrefix(domain, "*.") && slices.Contains(names, "*."+parent))
+}
+
+const (
+	day = 24 * time.Hour
+	// settle keeps a CA that always answers "renew now" from causing a loop.
+	settle = day
+)
+
+// RenewAt is two thirds into the lifetime, for a CA without renewal information.
+func RenewAt(notBefore, notAfter time.Time) time.Time {
+	return notBefore.Add(notAfter.Sub(notBefore) * 2 / 3)
+}
+
+// RenewInWindow follows RFC 9773: a random time in the suggested window, kept as long as the window contains it.
+// random returns a number in [0, n).
+func RenewInWindow(current, start, end, notBefore, notAfter time.Time, random func(n int64) int64) time.Time {
+	if !end.After(start) || start.After(notAfter) {
+		return RenewAt(notBefore, notAfter)
+	}
+	if current.Before(start) || current.After(end) {
+		current = start.Add(time.Duration(random(int64(end.Sub(start)))))
+	}
+	if earliest := notBefore.Add(settle); current.Before(earliest) {
+		return earliest
+	}
+	return current
+}
+
+// RetryAfter is the pause after a number of failures in a row. Let's Encrypt allows five failed checks per name and hour.
+func RetryAfter(failures int64) time.Duration {
+	steps := []time.Duration{time.Hour, 4 * time.Hour, 12 * time.Hour, day}
+	return steps[min(max(failures-1, 0), int64(len(steps)-1))]
+}

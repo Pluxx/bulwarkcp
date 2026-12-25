@@ -1,0 +1,19 @@
+[Unit]
+Description=BulwarkCP firewall
+# rules.nft exists after the first confirmed change.
+ConditionPathExists=/etc/bulwarkcp/firewall/rules.nft
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/rules.nft
+# The SSH port may have changed since the rules were confirmed.
+ExecStartPost=-/usr/lib/bulwarkcp/bulwarkcp-agent firewall-ssh
+
+[Install]
+WantedBy=multi-user.target

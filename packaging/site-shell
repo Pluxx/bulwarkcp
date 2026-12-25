@@ -1,0 +1,11 @@
+#!/bin/bash -p
+# Shell of the web terminal. The agent starts it as the site user, inside the site's sandbox: site-shell <site> <php program> <PATH>
+# Its home is new each time and private to the unit: the website can write to the site's own folders, so a .bashrc or .inputrc
+# there could run its commands with the rights of the terminal. So variables of the site (PATH, TMPDIR, BASH_ENV: -p) must not lead there either.
+PATH=/usr/bin:/bin
+home=$(mktemp -d -p /tmp) && mkdir "$home/bin" || exit 1
+[[ -x $2 ]] && ln -s "$2" "$home/bin/php" # composer and others start "php" by name
+export HOME=$home PATH=$home/bin:$3 TERM=xterm-256color COLORTERM=truecolor LANG=C.UTF-8 SHELL=/bin/bash SITE_NAME=$1
+unset TMPDIR BASH_ENV ENV INPUTRC HISTFILE
+cd "/srv/sites/$1/app/current" 2>/dev/null || cd "/srv/sites/$1/app" || exit 1
+exec /bin/bash --noprofile --rcfile /usr/lib/bulwarkcp/site-shell.rc -i

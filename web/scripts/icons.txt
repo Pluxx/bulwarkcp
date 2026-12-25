@@ -1,0 +1,7 @@
+activity archive arrow-down arrow-left arrow-right arrow-up bell bot box calendar chart=chart-line check chevron-down chevron-left
+chevron-right chevron-up circle-alert circle-check circle-dashed circle-x clock code container copy cpu database download ellipsis
+external-link eye eye-off file=file-text file-code filter fingerprint folder gauge git-branch globe hard-drive history info key=key-round
+layers layout-dashboard link list-checks loader=loader-circle lock log-out logs=scroll-text memory=memory-stick menu message=message-square minus monitor moon
+network panel-left-close panel-left-open pause pencil play plug plus power refresh=refresh-cw rotate-ccw save search server settings=settings-2
+shield=shield-check shield-half sliders=sliders-horizontal smartphone sparkles square sun table terminal=square-terminal thermometer timer trash=trash-2
+triangle-alert upload user users wrench x zap toggle=toggle-right flame=brick-wall-fire certificate=file-badge ban languages clipboard-paste

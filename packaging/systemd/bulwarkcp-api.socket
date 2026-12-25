@@ -1,0 +1,11 @@
+[Unit]
+Description=BulwarkCP port of the web interface
+# Holds the port from the boot on and across restarts, so that no site can take it. bulwarkcp-api.service gets it through Sockets=.
+
+[Socket]
+ListenStream=127.0.0.1:8443
+# A connection must not start the web interface: the updater stops it to put the database back. It waits until the updater starts it.
+Service=bulwarkcp-api-port.service
+
+[Install]
+WantedBy=sockets.target

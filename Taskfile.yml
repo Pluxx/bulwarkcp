@@ -1,0 +1,88 @@
+version: "3"
+
+vars:
+  VERSION: { sh: "cat VERSION" }
+  LDFLAGS: "-s -w -X main.version={{.VERSION}}"
+
+env: { CGO_ENABLED: "0" }
+
+tasks:
+  gen:
+    desc: Regenerate all code from the specs
+    cmds:
+      - go run ./tools/opgen
+      - oapi-codegen -config spec/api/oapi-codegen.yaml spec/api/openapi.yaml
+      - go run ./tools/permgen
+      - go run ./tools/toolgen
+      - go run ./tools/textgen
+      - sqlc generate -f spec/db/sqlc.yaml
+      - cd web && pnpm gen
+
+  check:
+    desc: Everything that must pass before a change counts as done
+    cmds:
+      - task: go:check
+      - task: web:check
+
+  go:check:
+    cmds:
+      - test -z "$(gofmt -l cmd internal tools spec | grep -v node_modules)"
+      - go vet ./...
+      - golangci-lint run
+      - go test ./...
+
+  go:race:
+    env: { CGO_ENABLED: "1" }
+    cmds: [go test -race ./internal/...]
+
+  web:deps:
+    dir: web
+    sources: [package.json, pnpm-lock.yaml]
+    generates: [node_modules/.modules.yaml]
+    cmds: [pnpm install --frozen-lockfile --reporter=silent]
+
+  web:check:
+    dir: web
+    deps: [web:deps]
+    cmds: [pnpm check, pnpm test]
+
+  web:build:
+    dir: web
+    deps: [web:deps]
+    cmds: [pnpm build:embed, pnpm size]
+
+  build:
+    desc: Build the programs with the UI inside
+    deps: [web:build]
+    cmds:
+      - mkdir -p dist
+      - for: [bulwarkcp, bulwarkcp-api, bulwarkcp-worker, bulwarkcp-agent, bulwarkcp-ssh-login]
+        cmd: go build -trimpath -ldflags '{{.LDFLAGS}}' -o dist/{{.ITEM}} ./cmd/{{.ITEM}}
+
+  deb:
+    desc: Build dist/bulwarkcp_<version>_<arch>.deb (run bin/fetch-ldb on the host first)
+    deps: [build]
+    preconditions:
+      - { sh: "test -f build/ldb/public/index.php", msg: "LDB is missing: run bin/fetch-ldb on the host" }
+    env: { VERSION: "{{.VERSION}}", ARCH: "{{ARCH}}" }
+    cmds: [nfpm package -f packaging/nfpm.yaml -p deb -t dist/]
+
+  release:
+    desc: "Check everything and collect the package, installer, SBOM and checksums in dist/release/<version>. Needs REPO=https://… and FINGERPRINT=…; sign and publish with packaging/repo/build --sums"
+    requires: { vars: [REPO, FINGERPRINT] }
+    preconditions:
+      - sh: "echo '{{.VERSION}}' | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+(~[a-z0-9.]+)?$'"
+        msg: "VERSION must look like 1.2.3 or, for a beta, 1.2.3~beta1"
+      - sh: "cd spec/db/migrations && sha256sum *.sql | cmp -s - ../released.sum"
+        msg: "Freeze the migrations first: (cd spec/db/migrations && sha256sum *.sql >../released.sum)"
+    cmds:
+      - task: check
+      - task: audit
+      - task: deb
+      - packaging/repo/sbom '{{.VERSION}}' '{{.REPO}}' '{{.FINGERPRINT}}'
+
+  audit:
+    desc: Known vulnerabilities in dependencies
+    cmds:
+      - govulncheck ./...
+      - cd web && pnpm audit --prod

@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# One-time host setup, run with sudo. Installs Incus and lets its bridge pass Docker's firewall.
+set -euo pipefail
+[[ $EUID -eq 0 && -n ${SUDO_USER:-} ]] || { echo "Run: sudo bin/host-setup" >&2; exit 1; }
+
+apt-get update -q
+apt-get install -y incus qemu-system-x86 btrfs-progs
+adduser "$SUDO_USER" incus-admin
+
+if incus storage show default >/dev/null 2>&1; then
+    echo "Incus already has a default storage pool; skipping initialisation."
+else
+    incus admin init --preseed <<'YAML'
+storage_pools:
+- name: default
+  driver: btrfs
+  config:
+    size: 80GiB
+networks:
+- name: incusbr0
+  type: bridge
+  config:
+    ipv4.address: auto
+    ipv6.address: none
+profiles:
+- name: default
+  devices:
+    root:
+      type: disk
+      path: /
+      pool: default
+    eth0:
+      type: nic
+      name: eth0
+      network: incusbr0
+YAML
+fi
+
+# Docker drops forwarded traffic by default. PartOf re-applies the rules when Docker restarts.
+cat > /etc/systemd/system/incus-docker-forward.service <<'UNIT'
+[Unit]
+Description=Allow Incus VM traffic through Docker's firewall
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/iptables -I DOCKER-USER -i incusbr0 -j ACCEPT
+ExecStart=/usr/sbin/iptables -I DOCKER-USER -o incusbr0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+ExecStop=-/usr/sbin/iptables -D DOCKER-USER -i incusbr0 -j ACCEPT
+ExecStop=-/usr/sbin/iptables -D DOCKER-USER -o incusbr0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+
+[Install]
+WantedBy=docker.service
+UNIT
+systemctl daemon-reload
+systemctl enable --now incus-docker-forward.service
+
+# ufw rejects incoming traffic by default, which also blocks the VMs' DHCP and DNS requests to the bridge.
+if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+    ufw allow in on incusbr0 to any port 67 proto udp comment 'Incus DHCP'
+    ufw allow in on incusbr0 to any port 53 comment 'Incus DNS'
+fi
+
+echo "Done. Log out and back in, then run: bin/vm create clean"

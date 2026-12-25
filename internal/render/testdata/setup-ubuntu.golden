@@ -1,0 +1,488 @@
+===== /etc/nginx/conf.d/bulwarkcp.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# Settings that nginx.conf of a distribution may already contain live in the include files of the servers instead.
+server_names_hash_bucket_size 512;
+server_names_hash_max_size 4096;
+log_format bulwarkcp '$remote_addr - $remote_user [$time_iso8601] "$request" $status $body_bytes_sent '
+                     '"$http_referer" "$http_user_agent" $host $request_time';
+
+map $http_upgrade $bcp_connection {
+    default upgrade;
+    "" "";
+}
+map $sent_http_x_content_type_options $bcp_nosniff {
+    default "";
+    "" nosniff;
+}
+map $sent_http_x_frame_options $bcp_frame_options {
+    default "";
+    "" SAMEORIGIN;
+}
+map $sent_http_referrer_policy $bcp_referrer_policy {
+    default "";
+    "" strict-origin-when-cross-origin;
+}
+map $https$sent_http_strict_transport_security $bcp_hsts {
+    default "";
+    on max-age=31536000;
+}
+
+# Unknown hosts get no answer, except to ACME challenges.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log off;
+    location / {
+        return 444;
+    }
+}
+server {
+    listen 443 ssl http2 default_server;
+    listen [::]:443 ssl http2 default_server;
+    server_name _;
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
+    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    access_log off;
+    return 444;
+}
+
+include /etc/bulwarkcp/nginx/ldb[.]conf;
+include /etc/bulwarkcp/nginx/panel[.]conf;
+include /etc/bulwarkcp/nginx/sites/*.conf;
+===== /etc/bulwarkcp/nginx/server.conf -rw-r--r--
+server_tokens off;
+limit_req_status 429;
+gzip_vary on;
+gzip_proxied any;
+gzip_types application/javascript application/json application/manifest+json application/xml image/svg+xml text/css text/javascript text/plain text/xml;
+===== /etc/bulwarkcp/nginx/tls.conf -rw-r--r--
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+ssl_prefer_server_ciphers off;
+ssl_session_cache shared:bulwarkcp:2m;
+ssl_session_timeout 1d;
+ssl_session_tickets off;
+===== /etc/bulwarkcp/nginx/acme.conf -rw-r--r--
+location ^~ /.well-known/acme-challenge/ {
+    auth_basic off;
+    allow all;
+    disable_symlinks on from=/var/lib/bulwarkcp;
+    default_type text/plain;
+    alias /var/lib/bulwarkcp/acme-challenge/;
+}
+===== /etc/bulwarkcp/nginx/pages/maintenance.html -rw-r--r--
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<title>Down for maintenance</title>
+<style>
+:root { color-scheme: light dark }
+body { font: 1.125rem/1.5 system-ui, sans-serif; margin: 20vh auto 0; max-width: 32rem; padding: 0 1.5rem }
+h1 { font-size: 1.75rem; line-height: 1.2 }
+</style>
+</head>
+<body>
+<main>
+<h1>Down for maintenance</h1>
+<p>This website is being updated and will be back shortly.</p>
+</main>
+</body>
+</html>
+===== /etc/bulwarkcp/nginx/pages/suspended.html -rw-r--r--
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<title>Website unavailable</title>
+<style>
+:root { color-scheme: light dark }
+body { font: 1.125rem/1.5 system-ui, sans-serif; margin: 20vh auto 0; max-width: 32rem; padding: 0 1.5rem }
+h1 { font-size: 1.75rem; line-height: 1.2 }
+</style>
+</head>
+<body>
+<main>
+<h1>Website unavailable</h1>
+<p>This website is currently switched off.</p>
+</main>
+</body>
+</html>
+===== /etc/logrotate.d/bulwarkcp -rw-r--r--
+# Reload instead of USR1: nginx's workers cannot open files in a site's log folder, only its master can.
+/srv/sites/*/logs/*.log {
+    daily
+    rotate 14
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0644 root root
+    sharedscripts
+    postrotate
+        systemctl reload nginx.service >/dev/null 2>&1 || true
+    endscript
+}
+===== /etc/systemd/system/bulwarkcp-idle.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=Stop the PHP of sites nobody visits
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+# It also tidies the page caches.
+ReadWritePaths=/var/cache
+ProtectHome=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+===== /etc/systemd/system/bulwarkcp-idle.timer -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# Enabled with the first PHP site.
+[Unit]
+Description=Stop the PHP of sites nobody visits
+
+[Timer]
+OnActiveSec=2min
+OnUnitActiveSec=2min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
+===== /etc/systemd/system/bulwarkcp-local-ports.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=Keep hosted sites and stacks off each other's ports
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+
+[Install]
+WantedBy=multi-user.target
+===== /etc/systemd/system/nftables.service.d/50-bulwarkcp.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# nftables.service clears all tables, also those of others, each time it starts, reloads or stops.
+[Service]
+ExecStartPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecReload=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecStopPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+===== /etc/bulwarkcp/nginx/ldb.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# LDB gets its own cookies only: cookies are shared across ports, and the panel's session must not reach it.
+# Over HTTPS both have the prefix __Host-: a site on a neighbouring subdomain can't set such cookies. ldb/cookies.php renames the key.
+map $https $bcp_ldb_name {
+    default ldb_sid;
+    on __Host-ldb_sid;
+}
+map "$https:$http_cookie" $bcp_ldb_sid {
+    default "";
+    "~^on:(?:.*;\s*)?__Host-ldb_sid=(?<bcp_sid_tls>[^;]+)" "__Host-ldb_sid=$bcp_sid_tls";
+    "~^:(?:.*;\s*)?ldb_sid=(?<bcp_sid_plain>[^;]+)" "ldb_sid=$bcp_sid_plain";
+}
+map "$https:$http_cookie" $bcp_ldb_k {
+    default "";
+    "~^on:(?:.*;\s*)?__Host-ldb_k=(?<bcp_key_tls>[^;]+)" "; ldb_k=$bcp_key_tls";
+    "~^:(?:.*;\s*)?ldb_k=(?<bcp_key_plain>[^;]+)" "; ldb_k=$bcp_key_plain";
+}
+# Whether another page than the panel posts the sign-in. A site on a neighbouring subdomain counts as "same-site" for browsers.
+map "$http_origin|$host" $bcp_ldb_foreign {
+    default 1;
+    "~^\|" "";
+    "~^https://([^:/|]+)\|\1$" "";
+    "~^http://(localhost|127\.0\.0\.1)(?::\d+)?\|\1$" "";
+    "~^http://\[::1\](?::\d+)?\|127\.0\.0\.1$" "";
+}
+# On loopback for SSH tunnels. Other host names are refused (DNS rebinding).
+server {
+    listen 127.0.0.1:844 default_server;
+    server_name _;
+    access_log off;
+    return 444;
+}
+server {
+    listen 127.0.0.1:844;
+    server_name localhost 127.0.0.1;
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/ldb-app.conf;
+}
+===== /etc/bulwarkcp/nginx/ldb-app.conf -rw-r--r--
+
+root /usr/share/bulwarkcp/ldb/public;
+index index.php;
+client_max_body_size 256m;
+location / {
+    try_files $uri $uri/ =404;
+}
+location ~ "/\." {
+    return 404;
+}
+# The panel posts the sign-in. As part of an address it would end up in histories, and another site could sign somebody in.
+location = /sso.php {
+    if ($request_method != POST) {
+        return 405;
+    }
+    if ($args) {
+        return 400;
+    }
+    if ($bcp_ldb_foreign) {
+        return 403;
+    }
+    include /etc/nginx/fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_param HTTP_COOKIE $bcp_ldb_sid$bcp_ldb_k;
+    fastcgi_param LDB_SESSION_NAME $bcp_ldb_name;
+    fastcgi_param HTTP_PROXY "";
+    fastcgi_param HTTP_FORWARDED "";
+    fastcgi_param HTTP_X_FORWARDED_FOR "";
+    fastcgi_param HTTP_X_FORWARDED_HOST "";
+    fastcgi_param HTTP_X_FORWARDED_PROTO "";
+    fastcgi_buffering off;
+    fastcgi_read_timeout 3600s;
+    fastcgi_pass unix:/run/bulwarkcp-ldb/php.sock;
+}
+location ~ "\.php$" {
+    try_files $uri =404;
+    include /etc/nginx/fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_param HTTP_COOKIE $bcp_ldb_sid$bcp_ldb_k;
+    fastcgi_param LDB_SESSION_NAME $bcp_ldb_name;
+    fastcgi_param HTTP_PROXY "";
+    fastcgi_param HTTP_FORWARDED "";
+    fastcgi_param HTTP_X_FORWARDED_FOR "";
+    fastcgi_param HTTP_X_FORWARDED_HOST "";
+    fastcgi_param HTTP_X_FORWARDED_PROTO "";
+    fastcgi_buffering off;
+    fastcgi_read_timeout 3600s;
+    fastcgi_pass unix:/run/bulwarkcp-ldb/php.sock;
+}
+===== /etc/bulwarkcp/ldb/fpm.conf -rw-r--r--
+; Managed by BulwarkCP; changes are overwritten.
+[global]
+daemonize = no
+error_log = syslog
+syslog.ident = bulwarkcp-ldb
+process_control_timeout = 10s
+
+[ldb]
+listen = /run/bulwarkcp-ldb/php.sock
+pm = ondemand
+pm.max_children = 8
+pm.process_idle_timeout = 20s
+pm.max_requests = 1000
+clear_env = no
+security.limit_extensions = .php
+php_admin_value[session.save_path] = /var/lib/bulwarkcp-ldb
+php_value[session.gc_probability] = 1
+php_value[session.gc_divisor] = 100
+php_admin_value[memory_limit] = 256M
+php_admin_value[upload_max_filesize] = 256M
+php_admin_value[post_max_size] = 256M
+php_admin_flag[display_errors] = off
+php_admin_flag[log_errors] = on
+php_admin_value[error_log] = syslog
+php_admin_flag[expose_php] = off
+php_admin_value[auto_prepend_file] = /etc/bulwarkcp/ldb/cookies.php
+===== /etc/systemd/system/bulwarkcp-ldb.socket -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP database tool on demand
+
+[Socket]
+ListenStream=/run/bulwarkcp-ldb/php.sock
+SocketUser=root
+SocketGroup=www-data
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target
+===== /etc/systemd/system/bulwarkcp-ldb.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP database tool
+Requires=bulwarkcp-ldb.socket
+After=bulwarkcp-ldb.socket
+
+[Service]
+Type=notify
+Environment=LDB_CONFIG_FILE=/etc/bulwarkcp/ldb/config.php
+Environment=FPM_SOCKETS=/run/bulwarkcp-ldb/php.sock=3
+ExecStart=/usr/sbin/php-fpm8.3 --nodaemonize --fpm-config /etc/bulwarkcp/ldb/fpm.conf \
+    -d opcache.memory_consumption=32 -d opcache.interned_strings_buffer=4
+KillSignal=SIGQUIT
+KillMode=mixed
+TimeoutStartSec=20
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=2
+MemoryMax=768M
+User=bulwarkcp-ldb
+Group=bulwarkcp-ldb
+StateDirectory=bulwarkcp-ldb
+StateDirectoryMode=0700
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+# No RestrictSUIDSGID=: TYPO3 sets 2775 on its folders, and NoNewPrivileges= already takes the effect from set-user-ID files.
+LockPersonality=yes
+KeyringMode=private
+RemoveIPC=yes
+PrivateIPC=yes
+# PrivateDevices= still shares this folder, which every user of the server can write to.
+TemporaryFileSystem=/dev/shm:mode=1777
+# Who signed in to the server, and from where.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=/srv/sites
+
+===== /etc/bulwarkcp/ldb/cookies.php -rw-r--r--
+<?php
+// Managed by BulwarkCP; changes are overwritten.
+// Over HTTPS LDB's key cookie gets the prefix __Host-, so a site on a neighbouring subdomain can't set it. nginx maps it back.
+if (($_SERVER['HTTPS'] ?? '') === 'on') {
+    header_register_callback(static function (): void {
+        $cookies = preg_grep('/^Set-Cookie:/i', headers_list());
+        header_remove('Set-Cookie');
+        foreach ($cookies as $cookie) {
+            header(preg_replace('/^(Set-Cookie:\s*)ldb_k=/i', '$1__Host-ldb_k=', $cookie), false);
+        }
+    });
+}
+===== /etc/ssh/sshd_config.d/50-bulwarkcp.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# Some versions of OpenSSH need the two lines after DisableForwarding as well (CVE-2025-32728).
+Match Group sftp-sites
+    ChrootDirectory %h
+    ForceCommand internal-sftp -d /app -u 0022
+    AuthorizedKeysFile /etc/bulwarkcp/ssh/keys/%u
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    DisableForwarding yes
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+    PermitUserRC no
+# Users of Docker stacks never sign in, whatever a container puts into their home folder.
+Match User c_*
+    DenyUsers *
+    AuthorizedKeysFile none
+    AuthorizedKeysCommand none
+    AuthorizedPrincipalsFile none
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    DisableForwarding yes
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+    PermitUserRC no
+# The key decides which site a shell opens in; the panel looks it up. Nothing but the login runs as this account.
+Match User webspace
+    ForceCommand /usr/lib/bulwarkcp/bulwarkcp-ssh-login
+    ExposeAuthInfo yes
+    AuthorizedKeysFile /etc/bulwarkcp/ssh/shell_keys
+    AuthorizedKeysCommand none
+    AuthorizedPrincipalsFile none
+    TrustedUserCAKeys none
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    DisableForwarding yes
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY yes
+    PermitTunnel no
+    PermitUserRC no
+    # A connection without a shell would go around the limits of the panel.
+    UnusedConnectionTimeout 30s
+Match all
+===== /etc/bulwarkcp/nginx/panel.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate "/etc/bulwarkcp/certs/panel/fullchain.pem";
+    ssl_certificate_key "/etc/bulwarkcp/certs/panel/key.pem";
+    server_name "panel.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    allow 10.8.0.0/24;
+    deny all;
+    client_max_body_size 16m;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header Forwarded "";
+    location / {
+        proxy_pass http://unix:/run/bulwarkcp-api/api.sock;
+    }
+    location ~ "^/api/(?:events|ai/ask|sites/[0-9]+/terminal)(?:/|$)" {
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        gzip off;
+        proxy_pass http://unix:/run/bulwarkcp-api/api.sock;
+    }
+}
+server {
+    listen 844 ssl default_server;
+    listen [::]:844 ssl default_server;
+    server_name _;
+    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
+    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    access_log off;
+    return 444;
+}
+server {
+    listen 844 ssl;
+    listen [::]:844 ssl;
+    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate "/etc/bulwarkcp/certs/panel/fullchain.pem";
+    ssl_certificate_key "/etc/bulwarkcp/certs/panel/key.pem";
+    server_name "panel.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    allow 10.8.0.0/24;
+    deny all;
+    include /etc/bulwarkcp/nginx/ldb-app.conf;
+}

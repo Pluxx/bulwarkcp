@@ -1,0 +1,287 @@
+<script lang="ts">
+  import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { api, ApiError, ok } from '#lib/api/client.ts';
+  import { confirmAction } from '#lib/confirm.svelte.ts';
+  import { bytes } from '#lib/format.ts';
+  import { messages } from '#lib/i18n/index.ts';
+  import { queryClient } from '#lib/query.ts';
+  import { toast, toastError } from '#lib/toast.svelte.ts';
+  import EmptyState from '#lib/ui/EmptyState.svelte';
+  import ErrorState from '#lib/ui/ErrorState.svelte';
+  import Icon from '#lib/ui/Icon.svelte';
+  import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
+  import Notice from '#lib/ui/Notice.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
+  import Table, { type Column } from '#lib/ui/Table.svelte';
+  import Time from '#lib/ui/Time.svelte';
+  import { run } from '../actions.ts';
+  import EntryDialog from './EntryDialog.svelte';
+  import FileSearch from './FileSearch.svelte';
+  import { folderKey, folderOptions, readAhead, siteId } from './folders.ts';
+  import { editable, isZip, join, nameOf, originOf, parentOf, ROOT, trailOf, viewable, type Entry } from './paths.ts';
+  import { letters, octal, presetOf, tooOpen } from './permissions.ts';
+  import PermissionsDialog from './PermissionsDialog.svelte';
+  import type { Uploads } from './uploads.svelte.ts';
+
+  const t = messages('sites.fileManager', {
+    label: 'Files', path: 'Folder', root: 'Site files', name: 'Name', size: 'Size', modified: 'Changed', access: 'Access', actions: 'Actions', filter: 'Filter this folder', upload: 'Upload', newItem: 'New', folder: 'New folder', file: 'New file', search: 'Find text', more: 'Actions for {name}',
+    edit: 'Edit', view: 'View', open: 'Open', download: 'Download', rename: 'Rename or move', permissions: 'Change access', zip: 'Pack into a zip', unzip: 'Unpack', remove: 'Delete',
+    normal: 'Normal', private: 'Private', readonly: 'Read only', executable: 'Executable', tooOpen: 'Everyone may change it', link: 'Link',
+    empty: 'This folder is empty', emptyText: 'Upload files or drop them here.', drop: 'Drop the files to upload them to this folder', truncated: 'This folder has more entries than can be shown. Use “Find text” or SFTP for the rest.',
+    gone: 'This folder does not exist', goneText: 'It was moved or deleted.', toRoot: 'Open the site files',
+    putBack: 'Put back', putBackTitle: 'Replace “{path}”?', putBackBody: 'The site has something there already. It is replaced by the one from the backup and cannot be brought back.', putBackDone: '“{path}” is back in its place', putBackNoFolder: 'The folder “{folder}” no longer exists in the site. Create it first, or put the whole folder back.', openFolder: 'Open folder',
+    removeTitle: 'Delete “{name}”?', removeFile: 'The file is deleted for good. Only a backup can bring it back.', removeFolder: 'The folder and everything in it are deleted for good. Only a backup can bring them back.', removed: '“{name}” deleted',
+    replaceTitle: 'Replace existing files?', replaceBody: 'one file with the same name exists in this folder and will be replaced: {names}|{count} files with the same names exist in this folder and will be replaced: {names}', replace: 'Replace', folderClash: 'A folder named “{name}” exists here, so this file was not uploaded.',
+    noFolders: 'Folders cannot be uploaded directly. Pack the folder into a zip, upload it and choose “Unpack”.', keys: 'Keyboard: arrow keys move, Enter opens, Backspace goes up, F2 renames, Delete deletes.',
+  });
+  let { folder: wanted, uploads }: { folder: string; uploads: Uploads } = $props();
+  const id = siteId();
+  const site = { path: { site_id: id } };
+  // The old list stays until the next one is there, but nobody can act on it any more.
+  const query = createQuery(() => ({ ...folderOptions(id, wanted), placeholderData: keepPreviousData }));
+  const loading = $derived(query.isPlaceholderData);
+  /** The folder of the list on screen. */
+  const folder = $derived(query.data?.folder ?? wanted);
+  const ahead = readAhead(id);
+  const missing = $derived(query.error instanceof ApiError && query.error.status === 404);
+
+  type Dialog = { kind: 'folder' | 'file' } | { kind: 'rename' | 'access'; entry: Entry };
+  let dialog = $state.raw<Dialog>();
+  let viewing = $state.raw<Entry>();
+  let searching = $state(false);
+  let dragging = $state(false);
+  let picker: HTMLInputElement;
+  let list = $state<HTMLElement>();
+
+  const here = $derived(page.url.pathname);
+  const folderUrl = (path: string) => (path === ROOT ? here : `${here}?path=${encodeURIComponent(path)}`);
+  const editUrl = (path: string) => `${here}?edit=${encodeURIComponent(path)}`;
+  const rawUrl = (path: string) => `/api/sites/${id}/files/raw?path=${encodeURIComponent(path)}`;
+  function download(path: string) {
+    const link = document.createElement('a');
+    link.href = rawUrl(path);
+    link.download = nameOf(path);
+    link.click();
+  }
+  const refresh = (path = folder) => queryClient.invalidateQueries({ queryKey: folderKey(id, path) });
+
+  async function remove(entry: Entry) {
+    const { name } = entry;
+    const path = join(folder, name);
+    if (!(await confirmAction({ title: t('removeTitle', { name }), body: t(entry.dir && !entry.link ? 'removeFolder' : 'removeFile'), action: t('remove'), danger: true }))) return;
+    try {
+      await ok(api.POST('/sites/{site_id}/files/delete', { params: site, body: { path } }));
+      toast(t('removed', { name }), { type: 'success' });
+      const next = neighbour(name);
+      await refresh();
+      await tick();
+      focusEntry(next);
+    } catch (error) {
+      toastError(error);
+    }
+  }
+  /** From an unpacked backup to where it was. */
+  async function putBack(entry: Entry, to: string) {
+    const from = join(folder, entry.name);
+    const move = (overwrite: boolean) => ok(api.POST('/sites/{site_id}/files/rename', { params: site, body: { from, to, overwrite } }));
+    const isStatus = (error: unknown, code: number) => error instanceof ApiError && error.status === code;
+    const next = neighbour(entry.name);
+    try {
+      try {
+        await move(false);
+      } catch (error) {
+        if (!isStatus(error, 409)) throw error;
+        if (!(await confirmAction({ title: t('putBackTitle', { path: to }), body: t('putBackBody'), action: t('replace'), danger: true }))) return;
+        await move(true);
+      }
+      toast(t('putBackDone', { path: to }), { type: 'success', fades: true, action: { label: t('openFolder'), run: () => void goto(folderUrl(parentOf(to))) } });
+      await Promise.all([refresh(), refresh(parentOf(to))]);
+      await tick();
+      focusEntry(next);
+    } catch (error) {
+      if (isStatus(error, 404) && parentOf(to) !== ROOT) toast(t('putBackNoFolder', { folder: parentOf(to) }), { type: 'error' });
+      else toastError(error);
+    }
+  }
+  const body = (entry: Entry) => ({ params: site, body: { path: join(folder, entry.name) } });
+
+  const items = (entry: Entry): MenuItem[] => {
+    const origin = originOf(join(folder, entry.name));
+    return [
+      ...(origin ? [{ label: t('putBack'), icon: 'rotate-ccw' as const, hint: origin, run: () => void putBack(entry, origin) }] : []),
+      entry.dir ? { label: t('open'), icon: 'folder', href: folderUrl(join(folder, entry.name)) } : { label: t('edit'), icon: 'pencil', disabled: !editable(entry), run: () => void goto(editUrl(join(folder, entry.name))) },
+      ...(viewable(entry) ? [{ label: t('view'), icon: 'eye' as const, run: () => (viewing = entry) }] : []),
+      ...(entry.dir ? [] : [{ label: t('download'), icon: 'download' as const, run: () => download(join(folder, entry.name)) }]),
+      { label: t('rename'), icon: 'arrow-right', hint: 'F2', run: () => (dialog = { kind: 'rename', entry }), separated: true },
+      ...(entry.link ? [] : [{ label: t('permissions'), icon: 'lock' as const, run: () => (dialog = { kind: 'access', entry }) }]),
+      ...(entry.link ? [] : [{ label: t('zip'), icon: 'archive' as const, run: () => void run(ok(api.POST('/sites/{site_id}/files/archive', body(entry)))) }]),
+      ...(isZip(entry) ? [{ label: t('unzip'), icon: 'box' as const, run: () => void run(ok(api.POST('/sites/{site_id}/files/extract', body(entry)))) }] : []),
+      { label: t('remove'), icon: 'trash', hint: 'Del', danger: true, run: () => void remove(entry), separated: true },
+    ];
+  };
+
+  async function upload(files: File[]) {
+    const entries = new Map(query.data?.entries.map((entry) => [entry.name, entry]));
+    const sendable = files.filter(({ name }) => {
+      if (!entries.get(name)?.dir) return true;
+      toast(t('folderClash', { name }), { type: 'warning' });
+      return false;
+    });
+    const clashes = sendable.filter(({ name }) => entries.has(name)).map(({ name }) => name);
+    if (clashes.length && !(await confirmAction({ title: t('replaceTitle'), body: t('replaceBody', { count: clashes.length, names: clashes.slice(0, 5).join(', ') + (clashes.length > 5 ? ', …' : '') }), action: t('replace'), danger: true }))) return;
+    if (sendable.length) uploads.add(sendable, folder, clashes);
+  }
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    dragging = false;
+    const dropped = [...(event.dataTransfer?.items ?? [])].filter(({ kind }) => kind === 'file');
+    const files = dropped.filter((item) => !item.webkitGetAsEntry?.()?.isDirectory).flatMap((item) => item.getAsFile() ?? []);
+    if (files.length < dropped.length) toast(t('noFolders'), { type: 'warning' });
+    if (files.length) void upload(files);
+  }
+
+  // Keyboard: the links with data-entry are the rows.
+  const links = () => [...(list?.querySelectorAll<HTMLElement>('[data-entry]') ?? [])];
+  const focusEntry = (name?: string) => (links().find((link) => link.dataset.entry === name) ?? links()[0])?.focus();
+  function neighbour(name: string): string | undefined {
+    const all = links().map((link) => link.dataset.entry);
+    const at = all.indexOf(name);
+    return all[at + 1] ?? all[at - 1];
+  }
+  function onkeydown(event: KeyboardEvent) {
+    const link = event.target as HTMLElement;
+    const name = link.dataset?.entry;
+    if (name === undefined || event.ctrlKey || event.metaKey || event.altKey) return;
+    const all = links();
+    const at = all.indexOf(link);
+    const entry = query.data?.entries.find((one) => one.name === name);
+    const act = {
+      ArrowDown: () => all[at + 1]?.focus(),
+      ArrowUp: () => all[at - 1]?.focus(),
+      Backspace: () => folder !== ROOT && void openFolder(parentOf(folder), nameOf(folder)),
+      F2: () => entry && (dialog = { kind: 'rename', entry }),
+      Delete: () => entry && void remove(entry),
+    }[event.key];
+    if (!act) return;
+    event.preventDefault();
+    act();
+  }
+  let focusNext: string | undefined;
+  async function openFolder(path: string, focus?: string) {
+    focusNext = focus;
+    await goto(folderUrl(path));
+  }
+  // A folder opened from the list keeps the keyboard in the list.
+  $effect(() => {
+    if (!query.data || loading || focusNext === undefined) return;
+    const name = focusNext;
+    focusNext = undefined;
+    void tick().then(() => focusEntry(name));
+  });
+
+  const accessOf = (entry: Entry) => {
+    const preset = presetOf(entry.mode, entry.dir);
+    return entry.link ? t('link') : preset ? t(preset) : letters(entry.mode);
+  };
+  const columns: Column<Entry>[] = [
+    // The space sorts folders before files.
+    { key: 'name', label: t('name'), value: (entry) => (entry.dir ? ' ' : '') + entry.name, cell: name },
+    { key: 'size', label: t('size'), value: (entry) => (entry.dir ? null : entry.size), cell: size, num: true, from: 'sm' },
+    { key: 'modified', label: t('modified'), value: (entry) => entry.modified, cell: modified, from: 'md' },
+    { key: 'access', label: t('access'), value: accessOf, cell: access, from: 'lg' },
+    { key: 'actions', label: t('actions'), quiet: true, cell: actions, num: true },
+  ];
+</script>
+
+{#snippet name(entry: Entry)}
+  {const path = $derived(join(folder, entry.name))}
+  <span class="flex min-w-0 items-center gap-2">
+    <Icon name={entry.dir ? 'folder' : isZip(entry) ? 'archive' : editable(entry) ? 'file-code' : 'file'} class={entry.dir ? 'text-fg' : 'text-subtle'} />
+    {#if entry.dir}<a class="file font-medium" data-entry={entry.name} data-folder={path} href={folderUrl(path)} onclick={() => (focusNext = '')}>{entry.name}</a>
+    {:else if editable(entry)}<a class="file" data-entry={entry.name} href={editUrl(path)}>{entry.name}</a>
+    {:else if viewable(entry)}<button type="button" class="file text-start" data-entry={entry.name} onclick={() => (viewing = entry)}>{entry.name}</button>
+    {:else}<a class="file" data-entry={entry.name} href={rawUrl(path)} download={entry.name}>{entry.name}</a>{/if}
+  </span>
+{/snippet}
+{#snippet size(entry: Entry)}{entry.dir ? '' : bytes(entry.size)}{/snippet}
+{#snippet modified(entry: Entry)}<Time at={entry.modified} />{/snippet}
+{#snippet access(entry: Entry)}
+  {const preset = $derived(presetOf(entry.mode, entry.dir))}
+  <span class="inline-flex items-center gap-1 whitespace-nowrap {preset || entry.link ? 'text-muted' : 'font-mono text-xs'}" title={octal(entry.mode)}>
+    {#if !entry.link && tooOpen(entry.mode)}<Icon name="triangle-alert" class="size-3.5 text-warning" /><span class="sr-only">{t('tooOpen')}</span>{/if}{accessOf(entry)}
+  </span>
+{/snippet}
+{#snippet actions(entry: Entry)}<Menu label={t('more', { name: entry.name })} items={items(entry)} />{/snippet}
+
+<input class="hidden" type="file" multiple aria-label={t('upload')} tabindex="-1" bind:this={picker} onchange={() => { void upload([...(picker.files ?? [])]); picker.value = ''; }} />
+
+<div class="flex flex-wrap items-center gap-2">
+  <nav class="me-auto min-w-0" aria-label={t('path')} {@attach ahead}>
+    <ol class="flex flex-wrap items-center text-[13px]">
+      <li class="flex items-center">{#if wanted === ROOT}<span class="px-1.5 font-semibold" aria-current="location">{t('root')}</span>{:else}<a class="link px-1.5 py-0.5" data-folder={ROOT} href={here}>{t('root')}</a>{/if}</li>
+      {#each trailOf(wanted) as step (step.path)}
+        <li class="flex min-w-0 items-center"><Icon name="chevron-right" class="size-3.5 text-subtle" />{#if step.path === wanted}<span class="px-1.5 font-semibold break-all" aria-current="location">{step.name}</span>{:else}<a class="link px-1.5 py-0.5 break-all" data-folder={step.path} href={folderUrl(step.path)}>{step.name}</a>{/if}</li>
+      {/each}
+    </ol>
+  </nav>
+  <button type="button" class="btn btn-sm" disabled={loading} onclick={() => (searching = true)}><Icon name="search" />{t('search')}</button>
+  <Menu label={t('newItem')} class="btn btn-sm" items={[{ label: t('folder'), icon: 'folder', run: () => (dialog = { kind: 'folder' }) }, { label: t('file'), icon: 'file', run: () => (dialog = { kind: 'file' }) }]}>
+    {#snippet trigger()}<Icon name="plus" />{t('newItem')}<Icon name="chevron-down" />{/snippet}
+  </Menu>
+  <button type="button" class="btn btn-sm btn-primary" disabled={!query.data || loading} onclick={() => picker.click()}><Icon name="upload" />{t('upload')}</button>
+</div>
+
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="relative transition-opacity {loading ? 'opacity-60 delay-150' : ''}"
+  bind:this={list}
+  inert={loading}
+  aria-busy={loading}
+  {@attach ahead}
+  {onkeydown}
+  ondragover={(event) => {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    dragging = true;
+  }}
+  ondragleave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && (dragging = false)}
+  ondrop={drop}
+>
+  {#if query.data}
+    {#if query.data.truncated}<div class="mb-3"><Notice type="warning">{t('truncated')}</Notice></div>{/if}
+    {#key folder}
+      <Table label={t('label')} rows={query.data.entries} {columns} key={(entry) => entry.name} filter={t('filter')}>
+        {#snippet empty()}<EmptyState icon="folder" title={t('empty')} text={t('emptyText')}><button type="button" class="btn" onclick={() => picker.click()}>{t('upload')}</button></EmptyState>{/snippet}
+      </Table>
+    {/key}
+    <p class="mt-2 text-xs text-subtle max-md:hidden">{t('keys')}</p>
+  {:else if missing}
+    <div class="card"><EmptyState icon="folder" title={t('gone')} text={t('goneText')}><a class="btn" href={here}>{t('toRoot')}</a></EmptyState></div>
+  {:else if query.isError}
+    <div class="card"><ErrorState error={query.error} retry={() => query.refetch()} /></div>
+  {:else}<div class="card"><Skeleton rows={8} /></div>{/if}
+  {#if dragging}<div class="pointer-events-none absolute inset-0 z-10 grid place-content-center rounded-lg border-2 border-dashed border-accent bg-surface/90 text-[15px] font-semibold">{t('drop')}</div>{/if}
+</div>
+
+{#if dialog?.kind === 'access'}
+  <PermissionsDialog entry={dialog.entry} path={join(folder, dialog.entry.name)} onclose={() => (dialog = undefined)} ondone={() => refresh()} />
+{:else if dialog}
+  <EntryDialog kind={dialog.kind} {folder} entry={'entry' in dialog ? dialog.entry : undefined} taken={query.data?.entries.map((entry) => entry.name) ?? []} onclose={() => (dialog = undefined)}
+    ondone={(path) => {
+      if (dialog?.kind === 'file') return void goto(editUrl(path));
+      void refresh();
+      if (parentOf(path) !== folder) void refresh(parentOf(path));
+      else focusNext = nameOf(path);
+    }} />
+{/if}
+{#if viewing}{const entry = $derived(viewing)}{#await import('./ImageView.svelte') then { default: ImageView }}<ImageView name={entry.name} size={entry.size} src={rawUrl(join(folder, entry.name))} onclose={() => (viewing = undefined)} />{/await}{/if}
+{#if searching}<FileSearch {folder} {editUrl} onclose={() => (searching = false)} />{/if}
+
+<style>
+  .file { overflow-wrap: anywhere; white-space: normal; padding-block: 2px; }
+  .file:hover { text-decoration: underline; text-underline-offset: 3px; }
+  :global(.fixed-rows) .file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>

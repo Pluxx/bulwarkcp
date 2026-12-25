@@ -1,0 +1,63 @@
+id: terraria
+name: Terraria
+category: game
+description: The original Terraria server with a console.
+docs: https://github.com/ryansheehan/terraria
+image: ryshe/terraria:vanilla-1.4.6.2@sha256:1d0cb6377f96c65eb5bbe0fd4aa10de440d6c35e7318ff2564284f1f58c5b37d
+notes:
+  - Players need the same version of the game as the server.
+first_login: none
+fields:
+  - {name: world, label: World, help: Created on the first start, type: text, required: true, default: World, pattern: "[A-Za-z0-9_-]{1,27}"}
+  - {name: size, label: Size of a new world, help: "1 is small, 2 medium, 3 large", type: select, default: "2", options: ["1", "2", "3"]}
+  - {name: max_players, label: Players, type: int, default: "8", min: 1, max: 255}
+  - {name: motd, label: Message of the day, type: text, default: Welcome, max: 100}
+  - {name: password, label: Server password, type: password, length: 16}
+ports:
+  - {id: game, label: Game, container: 7777, protocol: tcp, host: 7777}
+resources: {memory_mb: 1536, min_memory_mb: 1024, cpu_percent: 200, tasks: 256}
+# The server reads commands only from its standard input, so the start script gives it a pipe.
+console:
+  service: terraria
+  command: [bash, -c, 'cat > /tmp/console']
+  stdin: true
+env:
+  SERVER_PASSWORD: "{{.password}}"
+compose: |
+  services:
+    terraria:
+      image: ryshe/terraria:vanilla-1.4.6.2@sha256:1d0cb6377f96c65eb5bbe0fd4aa10de440d6c35e7318ff2564284f1f58c5b37d
+      restart: unless-stopped
+      stop_grace_period: 90s
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+      ports:
+        - {{port "game"}}
+      volumes:
+        - worlds:/root/.local/share/Terraria/Worlds
+        - config:/config
+      environment:
+        WORLD_NAME: {{.world}}
+        WORLD_SIZE: {{.size}}
+        MAX_PLAYERS: "{{.max_players}}"
+        SERVER_MOTD: {{.motd}}
+        SERVER_PASSWORD: ${SERVER_PASSWORD}
+      entrypoint: ["/bin/bash", "-c"]
+      command:
+        - |
+          rm -f /tmp/console; mkfifo -m 600 /tmp/console; exec 3<>/tmp/console
+          trap 'echo exit >&3' TERM
+          # every user of the server can read a command line, so the password goes into a file
+          (umask 077; printf 'password=%s\n' "$$SERVER_PASSWORD" > /tmp/server.cfg)
+          ./TerrariaServer -config /tmp/server.cfg -port 7777 -noupnp -players "$$MAX_PLAYERS" -motd "$$SERVER_MOTD" \
+            -autocreate "$$WORLD_SIZE" -worldname "$$WORLD_NAME" -world "$$WORLDPATH/$$WORLD_NAME.wld" <&3 &
+          server=$$!
+          wait $$server; wait $$server
+      healthcheck: # listening on port 7777 (0x1E61); a real connection would fill the log
+        test: ["CMD", "grep", "-qsE", ":1E61 .* 0A ", "/proc/net/tcp", "/proc/net/tcp6"]
+        start_period: 10m
+        interval: 30s
+  volumes:
+    worlds:
+    config:

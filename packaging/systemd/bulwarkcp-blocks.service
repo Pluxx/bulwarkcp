@@ -1,0 +1,17 @@
+[Unit]
+Description=BulwarkCP blocked countries and networks
+# blocks.nft exists only while something is blocked.
+ConditionPathExists=/etc/bulwarkcp/firewall/blocks.nft
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/blocks.nft
+
+[Install]
+WantedBy=multi-user.target

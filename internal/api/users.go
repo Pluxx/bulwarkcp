@@ -1,0 +1,163 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/url"
+	"time"
+
+	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/auth"
+	"bulwarkcp/internal/store/db"
+)
+
+func (s *Server) ListUsers(ctx context.Context, _ apigen.ListUsersRequestObject) (apigen.ListUsersResponseObject, error) {
+	rows, err := s.Store.ListUsers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := apigen.ListUsers200JSONResponse{}
+	for _, u := range rows {
+		user, err := s.userOut(ctx, u)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, user)
+	}
+	return out, nil
+}
+
+func (s *Server) InviteUser(ctx context.Context, in apigen.InviteUserRequestObject) (apigen.InviteUserResponseObject, error) {
+	if in.Body.Email == "" {
+		return nil, badInput("email", "Enter an email address. The link works only for that address.")
+	}
+	role := auth.Role(in.Body.Role)
+	if role != auth.RoleCustomer && !role.Has(auth.RoleViewer) {
+		return nil, badInput("role", "Choose a role.")
+	}
+	limits, err := limitsIn(role, in.Body.Customer)
+	if err != nil {
+		return nil, err
+	}
+	token, expires, err := s.Auth.Invite(ctx, in.Body.Email, role, deref(in.Body.SiteIds), limits)
+	note(ctx, "email", in.Body.Email)
+	note(ctx, "role", in.Body.Role)
+	// The token sits in the fragment: it reaches no server log and no referrer.
+	return apigen.InviteUser200JSONResponse{URL: from(ctx).origin + "/setup#" + url.QueryEscape(token), ExpiresAt: expires.Unix()}, err
+}
+
+func (s *Server) ListInvites(ctx context.Context, _ apigen.ListInvitesRequestObject) (apigen.ListInvitesResponseObject, error) {
+	rows, err := s.Store.ListInvites(ctx, time.Now().Unix())
+	return apigen.ListInvites200JSONResponse(mapAll(rows, func(i db.Invite) apigen.OpenInvite {
+		role := auth.Role(i.Role)
+		if i.Customer != "" {
+			role = auth.RoleCustomer
+		}
+		return apigen.OpenInvite{ID: i.ID, Email: i.Email, Role: apigen.OpenInviteRole(role), ExpiresAt: i.ExpiresAt}
+	})), err
+}
+
+func (s *Server) RevokeInvite(ctx context.Context, in apigen.RevokeInviteRequestObject) (apigen.RevokeInviteResponseObject, error) {
+	n, err := s.Store.RevokeInvite(ctx, in.ID)
+	if err == nil && n == 0 {
+		err = errNotFound
+	}
+	return apigen.RevokeInvite204Response{}, err
+}
+
+func (s *Server) UpdateUser(ctx context.Context, in apigen.UpdateUserRequestObject) (apigen.UpdateUserResponseObject, error) {
+	role := auth.Role(in.Body.Role)
+	if role != auth.RoleCustomer && !role.Has(auth.RoleViewer) {
+		return nil, badInput("role", "Choose a role.")
+	}
+	limits, err := limitsIn(role, in.Body.Customer)
+	if err != nil {
+		return nil, err
+	}
+	stored := role
+	if role == auth.RoleCustomer {
+		stored = auth.RoleViewer
+	}
+	note(ctx, "role", in.Body.Role)
+	note(ctx, "disabled", in.Body.Disabled)
+	var started []int64
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		before, err := q.GetUser(ctx, in.ID)
+		if err != nil {
+			return notFoundOr(err)
+		}
+		if err := q.UpdateUserAccess(ctx, db.UpdateUserAccessParams{Role: string(stored), Disabled: flag(in.Body.Disabled), ID: in.ID}); err != nil {
+			return err
+		}
+		if in.Body.Disabled { // or the old ones would work again once the account is enabled
+			if err := q.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: in.ID}); err != nil {
+				return err
+			}
+		}
+		if err := q.DeleteGrants(ctx, in.ID); err != nil {
+			return err
+		}
+		for _, site := range in.Body.SiteIds {
+			if err := q.AddGrant(ctx, db.AddGrantParams{UserID: in.ID, SiteID: site}); err != nil {
+				return err
+			}
+		}
+		if started, err = s.saveCustomer(ctx, q, before, limits, in.Body.Disabled); err != nil {
+			return err
+		}
+		return ownerLeft(ctx, q)
+	})
+	if err == nil {
+		for _, id := range started {
+			s.announce(ctx, id)
+		}
+	}
+	return apigen.UpdateUser204Response{}, err
+}
+
+func ownerLeft(ctx context.Context, q *db.Queries) error {
+	n, err := q.CountActiveOwners(ctx)
+	if err == nil && n == 0 {
+		err = problem(http.StatusConflict, "last_owner", "The panel needs at least one active owner.")
+	}
+	return err
+}
+
+func (s *Server) DeleteUser(ctx context.Context, in apigen.DeleteUserRequestObject) (apigen.DeleteUserResponseObject, error) {
+	var started []int64
+	err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
+		if started, err = s.suspendSitesOf(ctx, q, in.ID); err != nil {
+			return err
+		}
+		if err := q.DeleteUser(ctx, in.ID); err != nil {
+			return err
+		}
+		return ownerLeft(ctx, q)
+	})
+	if err == nil {
+		for _, id := range started {
+			s.announce(ctx, id)
+		}
+	}
+	return apigen.DeleteUser204Response{}, err
+}
+
+func (s *Server) ResetSecondFactor(ctx context.Context, in apigen.ResetSecondFactorRequestObject) (apigen.ResetSecondFactorResponseObject, error) {
+	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := q.SetTotp(ctx, db.SetTotpParams{ID: in.ID}); err != nil {
+			return err
+		}
+		if err := q.DeletePasskeysOfUser(ctx, in.ID); err != nil {
+			return err
+		}
+		if err := q.DeleteRecoveryCodes(ctx, in.ID); err != nil {
+			return err
+		}
+		if err := errors.Join(q.DeleteTokensOfUser(ctx, db.DeleteTokensOfUserParams{UserID: in.ID, All: 1}), q.DeleteConnectionsOfUser(ctx, in.ID)); err != nil {
+			return err
+		}
+		return q.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: in.ID})
+	})
+	return apigen.ResetSecondFactor204Response{}, err
+}

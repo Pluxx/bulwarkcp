@@ -1,0 +1,11 @@
+{
+  "name": "codegen",
+  "private": true,
+  "scripts": {
+    "gen": "openapi-typescript ../../spec/api/openapi.yaml -o ../src/lib/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.0"
+  }
+}

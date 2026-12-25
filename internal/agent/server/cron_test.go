@@ -1,0 +1,48 @@
+package server
+
+import (
+	"fmt"
+	"testing"
+
+	"bulwarkcp/internal/agent/ops"
+)
+
+func TestReadLastRun(t *testing.T) {
+	start := `{"MESSAGE_ID":"` + messageStarting + `","__REALTIME_TIMESTAMP":"1798071831491252"}` + "\n"
+	cases := map[string]struct {
+		journal string
+		want    ops.CronStatusOut
+	}{
+		"never":   {"", ops.CronStatusOut{}},
+		"success": {`{"MESSAGE_ID":"` + messageSuccess + `"}` + "\n" + start, ops.CronStatusOut{LastRun: "2026-12-24T00:23:51Z", Result: "success"}},
+		"failed": {
+			`{"MESSAGE_ID":"` + messageFailed + `","UNIT_RESULT":"exit-code"}` + "\n" + `{"MESSAGE_ID":"` + messageExited + `","EXIT_STATUS":"4"}` + "\n" + start +
+				`{"MESSAGE_ID":"` + messageSuccess + `"}` + "\n",
+			ops.CronStatusOut{LastRun: "2026-12-24T00:23:51Z", Result: "exit-code", ExitCode: 4},
+		},
+		"signal": {`{"MESSAGE_ID":"` + messageExited + `","EXIT_STATUS":"TERM"}` + "\n" + start, ops.CronStatusOut{LastRun: "2026-12-24T00:23:51Z", ExitCode: 143}},
+	}
+	for name, c := range cases {
+		var got ops.CronStatusOut
+		if err := readLastRun(c.journal, &got); err != nil || got != c.want {
+			t.Errorf("%s: %+v %v", name, got, err)
+		}
+	}
+}
+
+func TestCheckElapse(t *testing.T) {
+	answer := "  Original form: x\nNormalized form: %s\n    Next elapse: %s\n"
+	for _, ok := range []string{"*-*-* 03:00:00", "Mon..Fri *-*-* 08:00:00 Europe/Berlin", "*-*-* *:00/5:00", "*-*-* *:*:30", "*-*-~01 00:00:00"} {
+		if err := checkElapse(fmt.Sprintf(answer, ok, "Fri"), ok); err != nil {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"*-*-* *:*:*", "*-*-* *:*:00/30", "*-*-* *:00:00,30", "Mon *-*-* *:*:00..05 UTC", "gibberish"} {
+		if checkElapse(fmt.Sprintf(answer, bad, "Fri"), bad) == nil {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	if checkElapse(fmt.Sprintf(answer, "2020-01-01 00:00:00", "never"), "x") == nil {
+		t.Error("accepted a schedule in the past")
+	}
+}

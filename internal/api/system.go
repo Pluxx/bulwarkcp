@@ -1,0 +1,592 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"database/sql"
+	"errors"
+	"net/http"
+	"net/mail"
+	"net/netip"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"bulwarkcp/internal/acme"
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/costs"
+	"bulwarkcp/internal/distro"
+	"bulwarkcp/internal/features"
+	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/kernel"
+	"bulwarkcp/internal/languages"
+	"bulwarkcp/internal/phpver"
+	"bulwarkcp/internal/store/db"
+)
+
+func (s *Server) ListAudit(ctx context.Context, in apigen.ListAuditRequestObject) (apigen.ListAuditResponseObject, error) {
+	rows, err := s.Store.ListAudit(ctx, db.ListAuditParams{Before: in.Params.Before, SiteID: in.Params.SiteID, Q: strings.ToLower(strings.TrimSpace(deref(in.Params.Q)))})
+	return apigen.ListAudit200JSONResponse(mapAll(rows, func(a db.Audit) apigen.AuditEntry {
+		detail := fromJSON[map[string]any](a.Detail)
+		if detail == nil {
+			detail = map[string]any{}
+		}
+		return apigen.AuditEntry{ID: a.ID, At: a.At, ActorType: a.ActorType, Actor: a.Actor, Action: a.Action, Target: a.Target, Detail: detail, IP: a.Ip, Ok: a.Ok != 0}
+	})), err
+}
+
+const maxHits = 20
+
+// may reports whether the caller could use another operation, so that search shows nothing beyond the pages.
+func (s *Server) may(ctx context.Context, operation string) bool {
+	p, ok := permissions[operation]
+	return ok && p.openTo(who(ctx)) && (p.Feature == "" || features.Enabled(ctx, s.Store, p.Feature))
+}
+
+func (s *Server) Search(ctx context.Context, in apigen.SearchRequestObject) (apigen.SearchResponseObject, error) {
+	q := strings.ToLower(strings.TrimSpace(in.Params.Q))
+	hits := apigen.Search200JSONResponse{}
+	if q == "" {
+		return hits, nil
+	}
+	for _, area := range []struct {
+		operation string
+		find      func(context.Context, string) ([]apigen.SearchHit, error)
+	}{
+		{"ListSites", s.findSites}, {"ListStacks", s.findStacks}, {"ListDatabases", s.findDatabases}, {"ListCertificates", s.findCertificates}, {"ListUsers", s.findUsers},
+	} {
+		if !s.may(ctx, area.operation) {
+			continue
+		}
+		found, err := area.find(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		if hits = append(hits, found...); len(hits) >= maxHits {
+			return hits[:maxHits], nil
+		}
+	}
+	return hits, nil
+}
+
+func (s *Server) findSites(ctx context.Context, q string) ([]apigen.SearchHit, error) {
+	rows, err := s.Store.SearchSites(ctx, q)
+	rows = slices.DeleteFunc(rows, func(r db.SearchSitesRow) bool { return r.State == "trashed" || !who(ctx).CanSite(r.ID) })
+	return mapAll(rows, func(r db.SearchSitesRow) apigen.SearchHit {
+		return apigen.SearchHit{Type: "site", Title: r.Name, Detail: r.Domain, Href: "/sites/" + itoa(int(r.ID))}
+	}), err
+}
+
+func (s *Server) findStacks(ctx context.Context, q string) ([]apigen.SearchHit, error) {
+	rows, err := s.Store.SearchStacks(ctx, q)
+	return mapAll(rows, func(r db.SearchStacksRow) apigen.SearchHit {
+		return apigen.SearchHit{Type: "stack", Title: r.Name, Detail: r.Recipe, Href: "/docker/" + itoa(int(r.ID))}
+	}), err
+}
+
+func (s *Server) findDatabases(ctx context.Context, q string) ([]apigen.SearchHit, error) {
+	rows, err := s.Store.SearchDatabases(ctx, q)
+	rows = slices.DeleteFunc(rows, func(r db.SearchDatabasesRow) bool {
+		return !who(ctx).AllSites() && (r.SiteID == nil || !who(ctx).CanSite(*r.SiteID))
+	})
+	return mapAll(rows, func(r db.SearchDatabasesRow) apigen.SearchHit {
+		return apigen.SearchHit{Type: "database", Title: r.Name, Detail: r.Engine, Href: "/databases"}
+	}), err
+}
+
+func (s *Server) findCertificates(ctx context.Context, q string) ([]apigen.SearchHit, error) {
+	certs, err := s.Store.ListCertificates(ctx)
+	if err != nil {
+		return nil, err
+	}
+	hits := []apigen.SearchHit{}
+	for _, c := range certs {
+		if !strings.Contains(strings.ToLower(c.Name), q) && !slices.ContainsFunc(certificateDomains(c), func(d string) bool { return strings.Contains(d, q) }) {
+			continue
+		}
+		sites, err := s.Store.SitesOfCertificate(ctx, &c.ID)
+		if err != nil {
+			return nil, err
+		}
+		ok, err := s.canCertificate(ctx, c, sites)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			hits = append(hits, apigen.SearchHit{Type: "certificate", Title: c.Name, Detail: strings.Join(certificateDomains(c), ", "), Href: "/certificates"})
+		}
+		if len(hits) == maxHits {
+			break
+		}
+	}
+	return hits, nil
+}
+
+func (s *Server) findUsers(ctx context.Context, q string) ([]apigen.SearchHit, error) {
+	rows, err := s.Store.SearchUsers(ctx, q)
+	return mapAll(rows, func(r db.SearchUsersRow) apigen.SearchHit {
+		return apigen.SearchHit{Type: "user", Title: r.Name, Detail: r.Email, Href: "/users"}
+	}), err
+}
+
+func (s *Server) settings(ctx context.Context) (out apigen.PanelSettings, err error) {
+	values := map[string]string{}
+	for _, key := range []string{jobs.SettingOptional2FA, jobs.SettingACMEEmail, jobs.SettingACMEStaging, jobs.SettingAutoUpdates, jobs.SettingPHPWayBack, jobs.SettingReport, jobs.SettingServerIPs,
+		jobs.SettingRestartHour, jobs.SettingHTTP2Off, jobs.SettingHTTP3Off} {
+		if values[key], err = s.Store.Setting(ctx, key); err != nil {
+			return out, err
+		}
+	}
+	panel, err := jobs.WantedPanel(ctx, s.Store)
+	if err != nil {
+		return out, err
+	}
+	out = apigen.PanelSettings{
+		Require2Fa: values[jobs.SettingOptional2FA] != "1", AcmeEmail: values[jobs.SettingACMEEmail], AcmeStaging: values[jobs.SettingACMEStaging] == "1",
+		ConfirmActions:      new(values[jobs.SettingConfirmActions] != "0"),
+		PhpWayBack:          new(values[jobs.SettingPHPWayBack] != "0"),
+		AutoRestartHour:     new(jobs.RestartHour(values[jobs.SettingRestartHour])),
+		Http2:               new(values[jobs.SettingHTTP2Off] != "1"),
+		Http3:               new(values[jobs.SettingHTTP3Off] != "1"),
+		SaveMemory:          kernel.SavesMemory(),
+		AutoSecurityUpdates: values[jobs.SettingAutoUpdates] == "1", Report: apigen.PanelSettingsReport(values[jobs.SettingReport]),
+		Hostname: panel.Hostname, PanelIps: append([]string{}, panel.AllowIPs...),
+	}
+	entered := append([]string{}, fromJSON[[]string](values[jobs.SettingServerIPs])...)
+	out.ServerIps = &entered
+	out.Languages = ptr(languages.Enabled(ctx, s.Store))
+	if !out.Report.Valid() {
+		out.Report = "off"
+	}
+	return out, nil
+}
+
+func (s *Server) GetSettings(ctx context.Context, _ apigen.GetSettingsRequestObject) (apigen.GetSettingsResponseObject, error) {
+	out, err := s.settings(ctx)
+	return apigen.GetSettings200JSONResponse(out), err
+}
+
+// cleanSettings validates new settings. The hostname part also protects the caller's own way into the panel.
+func (s *Server) cleanSettings(ctx context.Context, in *apigen.PanelSettings) error {
+	in.AcmeEmail = strings.TrimSpace(in.AcmeEmail)
+	if in.AcmeEmail != "" {
+		if a, err := mail.ParseAddress(in.AcmeEmail); err != nil || a.Address != in.AcmeEmail {
+			return badInput("acme_email", "Enter a plain email address, or nothing.")
+		}
+	}
+	if !in.Report.Valid() {
+		return badInput("report", "Choose off, daily or weekly.")
+	}
+	if hour := in.AutoRestartHour; hour != nil && (*hour < -1 || *hour > 23) {
+		return badInput("auto_restart_hour", "Choose an hour from 0 to 23, or -1 for never.")
+	}
+	if in.ServerIps != nil {
+		addresses, err := cleanServerIPs(*in.ServerIps)
+		if err != nil {
+			return err
+		}
+		in.ServerIps = &addresses
+	}
+	if in.Languages != nil && slices.ContainsFunc(*in.Languages, func(code string) bool { return !languages.Known(code) }) {
+		return badInput("languages", "Choose from the languages of the panel.")
+	}
+	networks := []string{}
+	for _, text := range in.PanelIps {
+		network, err := cleanNetwork(text)
+		if err != nil {
+			return badInput("panel_ips", "%q is not an IP address or network such as 203.0.113.0/24.", text)
+		}
+		if !slices.Contains(networks, network) {
+			networks = append(networks, network)
+		}
+	}
+	if len(networks) > 200 {
+		return badInput("panel_ips", "Use at most 200 addresses.")
+	}
+	in.PanelIps = networks
+	if strings.TrimSpace(in.Hostname) == "" {
+		in.Hostname = ""
+		return s.keepWayIn(ctx, in)
+	}
+	names, err := cleanDomains([]string{in.Hostname})
+	if err != nil || strings.HasPrefix(names[0], "*.") {
+		return badInput("hostname", "%q is not a valid host name, such as panel.example.com.", in.Hostname)
+	}
+	in.Hostname = names[0]
+	if len(networks) == 0 {
+		return badInput("panel_ips", "Enter at least one address that may open the panel. 0.0.0.0/0 and ::/0 allow everyone, which is not recommended.")
+	}
+	if _, err := s.Store.SiteOfDomain(ctx, in.Hostname); err == nil {
+		return badInput("hostname", "%s belongs to a site. Choose another name for the panel.", in.Hostname)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	return s.keepWayIn(ctx, in)
+}
+
+func cleanServerIPs(texts []string) ([]string, error) {
+	out := []string{}
+	for _, text := range texts {
+		address, err := netip.ParseAddr(strings.TrimSpace(text))
+		if address = address.Unmap(); err != nil || address.Zone() != "" || !acme.Public(address) {
+			return nil, badInput("server_ips", "%q is not a public IP address such as 203.0.113.5.", text)
+		}
+		if !slices.Contains(out, address.String()) {
+			out = append(out, address.String())
+		}
+	}
+	if len(out) > 10 {
+		return nil, badInput("server_ips", "Use at most 10 addresses.")
+	}
+	return out, nil
+}
+
+// keepWayIn refuses changes that would cut off the connection they come from. Localhost always works.
+func (s *Server) keepWayIn(ctx context.Context, in *apigen.PanelSettings) error {
+	req := from(ctx)
+	if isLocal(req.host) {
+		return nil
+	}
+	if in.Hostname == "" {
+		return badInput("hostname", "You are using this name right now. Open the panel through an SSH tunnel at http://localhost:8443 first, then remove it.")
+	}
+	address, err := netip.ParseAddr(req.client.IP)
+	if err != nil || !slices.ContainsFunc(in.PanelIps, func(n string) bool { return sourceContains(n, address) }) {
+		return badInput("panel_ips", "Your own address %s isn't in this list, so you would lock yourself out. Add it first.", req.client.IP)
+	}
+	return nil
+}
+
+func isLocal(host string) bool {
+	ip, err := netip.ParseAddr(host)
+	return host == "localhost" || (err == nil && ip.IsLoopback())
+}
+
+func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsRequestObject) (apigen.UpdateSettingsResponseObject, error) {
+	next := *in.Body
+	if err := s.cleanSettings(ctx, &next); err != nil {
+		return nil, err
+	}
+	old, err := s.settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	applied, err := jobs.AppliedPanel(ctx, s.Store)
+	if err != nil {
+		return nil, err
+	}
+	if next.ServerIps == nil { // a client that doesn't know them yet
+		next.ServerIps = old.ServerIps
+	}
+	if next.Languages == nil {
+		next.Languages = old.Languages
+	}
+	if next.ConfirmActions == nil {
+		next.ConfirmActions = old.ConfirmActions
+	}
+	if next.PhpWayBack == nil {
+		next.PhpWayBack = old.PhpWayBack
+	}
+	if next.AutoRestartHour == nil {
+		next.AutoRestartHour = old.AutoRestartHour
+	}
+	if next.Http2 == nil {
+		next.Http2 = old.Http2
+	}
+	if next.Http3 == nil {
+		next.Http3 = old.Http3
+	}
+	if next.SaveMemory == nil || old.SaveMemory == nil {
+		next.SaveMemory = old.SaveMemory
+	}
+	// Who gets in, and how, is never decided by an open browser alone.
+	opens := next.Hostname != old.Hostname || !slices.Equal(next.PanelIps, old.PanelIps) || (old.Require2Fa && !next.Require2Fa)
+	if opens && !s.Auth.RecentlyConfirmed(who(ctx).Session) {
+		return nil, errReauth
+	}
+	note(ctx, "before", old)
+	note(ctx, "after", next)
+	if next.SaveMemory != nil && *next.SaveMemory != *old.SaveMemory {
+		if _, err := s.Agent.SystemHugePages(ctx, ops.SystemHugePagesIn{SaveMemory: *next.SaveMemory}); err != nil {
+			return nil, err
+		}
+	}
+	var jobID, protocols int64
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := languages.Save(ctx, q, *next.Languages); err != nil {
+			return err
+		}
+		for key, value := range map[string]string{
+			jobs.SettingOptional2FA: itoa(int(flag(!next.Require2Fa))), jobs.SettingACMEEmail: next.AcmeEmail, jobs.SettingACMEStaging: itoa(int(flag(next.AcmeStaging))),
+			jobs.SettingRestartHour: itoa(*next.AutoRestartHour), jobs.SettingHTTP2Off: itoa(int(flag(!*next.Http2))), jobs.SettingHTTP3Off: itoa(int(flag(!*next.Http3))),
+			jobs.SettingPHPWayBack:     itoa(int(flag(*next.PhpWayBack))),
+			jobs.SettingConfirmActions: itoa(int(flag(*next.ConfirmActions))),
+			jobs.SettingAutoUpdates:    itoa(int(flag(next.AutoSecurityUpdates))), jobs.SettingReport: string(next.Report),
+			jobs.SettingHostnameWanted: next.Hostname, jobs.SettingPanelIPs: toJSON(next.PanelIps), jobs.SettingServerIPs: toJSON(next.ServerIps),
+		} {
+			if err := q.SetSetting(ctx, db.SetSettingParams{Key: key, Value: value}); err != nil {
+				return err
+			}
+		}
+		if *next.Http2 != *old.Http2 || *next.Http3 != *old.Http3 {
+			protocols, err = s.enqueueIn(ctx, q, jobs.ProtocolsSpec(jobs.ProtocolsArgs{HTTP2: *next.Http2, HTTP3: *next.Http3, PreviousHTTP2: *old.Http2, PreviousHTTP3: *old.Http3}))
+			if err != nil {
+				return err
+			}
+		}
+		// Compared with what works now, so saving again repeats a failed attempt.
+		if next.Hostname == applied.Hostname && (next.Hostname == "" || slices.Equal(next.PanelIps, applied.AllowIPs)) {
+			return nil
+		}
+		title := "Open the panel at " + next.Hostname
+		if next.Hostname == "" {
+			title = "Make the panel local only"
+		}
+		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "panel.apply", Title: title, Lock: jobs.CertificateLock, Args: struct{}{}})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	if protocols != 0 {
+		s.announce(ctx, protocols)
+	}
+	if jobID != 0 {
+		s.announce(ctx, jobID)
+	}
+	if jobID = cmp.Or(jobID, protocols); jobID != 0 {
+		return apigen.UpdateSettings200JSONResponse{JobID: &jobID}, nil
+	}
+	return apigen.UpdateSettings200JSONResponse{}, nil
+}
+
+type component struct{ id, name, source, file string }
+
+var (
+	release          = distro.Current()
+	fromDistribution = release.Name()
+)
+
+// components are what the agent can install. Those without a service or version are found by a file.
+var components = []component{
+	{"mariadb", "MariaDB", fromDistribution, ""}, {"postgresql", "PostgreSQL", fromDistribution, ""},
+	{"ldb", "LDB", "Part of BulwarkCP", "/etc/bulwarkcp/nginx/ldb.conf"},
+	{"frankenphp8.5", "FrankenPHP (PHP 8.5)", "pkg.henderkes.com", ""},
+	{"docker", "Docker", "Docker", ""}, {"crowdsec", "CrowdSec", "CrowdSec", ""}, {"fail2ban", "fail2ban", fromDistribution, ""},
+	{"memcached", "Memcached", fromDistribution, "/usr/bin/memcached"}, {"redis", "Redis", fromDistribution, "/usr/bin/redis-server"},
+	// The package of the panel needs these three, so they are always there.
+	{"nginx", "nginx", fromDistribution, ""}, {"ssh", "OpenSSH", fromDistribution, ""}, {"git", "Git", fromDistribution, "/usr/bin/git"},
+	{"restic", "restic", fromDistribution, "/usr/bin/restic"}, {"rclone", "rclone", "rclone.org", "/opt/bulwarkcp/rclone/rclone"}, {"composer", "Composer", "getcomposer.org", "/usr/local/bin/composer"},
+	{"wp-cli", "WP-CLI", "wp-cli.org", "/usr/local/bin/wp"},
+	{"node20", "Node.js 20", "nodejs.org", ""}, {"node22", "Node.js 22", "nodejs.org", ""}, {"node24", "Node.js 24", "nodejs.org", ""}, {"node26", "Node.js 26", "nodejs.org", ""},
+}
+
+// phpComponents lists the installable PHP versions, oldest first. Versions without security fixes say so in their name.
+func phpComponents(now time.Time) []component {
+	supported := phpver.Supported(now)
+	out := []component{}
+	for _, v := range slices.Backward(phpver.All) {
+		c := component{id: "php" + v.Name, name: "PHP " + v.Name, source: "ondrej/php"}
+		if v.Name == release.PHP() {
+			c.source = fromDistribution
+		}
+		if !slices.Contains(supported, v.Name) {
+			c.name += " (end of life)"
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func componentInfo(info ops.SystemInfoOut, services []ops.ServiceState) []apigen.ComponentInfo {
+	out := []apigen.ComponentInfo{}
+	for _, c := range append(phpComponents(time.Now()), components...) {
+		installed := c.id == "docker" && info.Docker
+		if version, ok := strings.CutPrefix(c.id, "php"); ok {
+			installed = slices.Contains(info.PHPVersions, version)
+		} else if version, ok := strings.CutPrefix(c.id, "node"); ok {
+			installed = slices.Contains(info.NodeVersions, version)
+		} else if version, ok := strings.CutPrefix(c.id, "frankenphp"); ok {
+			installed = info.Frankenphp == version
+		} else if c.file != "" {
+			_, err := os.Stat(c.file)
+			installed = err == nil
+		} else if c.id != "docker" {
+			installed = slices.ContainsFunc(services, func(u ops.ServiceState) bool { return u.Name == c.id && u.Installed })
+		}
+		out = append(out, apigen.ComponentInfo{ID: c.id, Name: c.name, Source: c.source, Cost: costs.Component(c.id), Installed: installed})
+	}
+	return out
+}
+
+func (s *Server) GetSystem(ctx context.Context, _ apigen.GetSystemRequestObject) (apigen.GetSystemResponseObject, error) {
+	info, err := s.Agent.SystemInfo(ctx, ops.SystemInfoIn{})
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.Agent.ServiceList(ctx, ops.ServiceListIn{})
+	if err != nil {
+		return nil, err
+	}
+	if who(ctx).Customer != nil {
+		return s.systemForCustomer(ctx, info, list.Services)
+	}
+	stale, err := s.ownSites(ctx, info.SitesToRestart)
+	if err != nil {
+		return nil, err
+	}
+	var franken *string
+	if info.Frankenphp != "" {
+		franken = &info.Frankenphp
+	}
+	var rebootAt *int64
+	if info.RebootAt != 0 {
+		rebootAt = &info.RebootAt
+	}
+	addresses, source, err := s.serverAddresses(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return apigen.GetSystem200JSONResponse{
+		Hostname: info.Hostname, Os: info.OS, Kernel: info.Kernel, PanelVersion: s.Version, AgentVersion: info.AgentVersion, NginxVersion: info.NginxVersion,
+		Http3: info.HTTP3, Docker: info.Docker, RebootRequired: info.RebootRequired,
+		PhpVersions: append([]string{}, info.PHPVersions...), NodeVersions: append([]string{}, info.NodeVersions...),
+		Services: mapAll(list.Services, func(u ops.ServiceState) apigen.Unit {
+			return apigen.Unit{Name: u.Name, Active: u.Active, Sub: u.Sub, Installed: u.Installed, Memory: u.Memory}
+		}),
+		Components: componentInfo(info, list.Services), StacksToRestart: ptr(append([]string{}, info.StacksToRestart...)),
+		SitesToRestart: &stale, Frankenphp: franken, RebootAt: rebootAt, Addresses: &addresses, AddressesSource: &source,
+		SuggestedLimits: s.suggested(),
+	}, nil
+}
+
+// serverAddresses says where domains have to point to, as the check before a certificate sees it.
+func (s *Server) serverAddresses(ctx context.Context) ([]string, apigen.SystemAddressesSource, error) {
+	dns, err := jobs.ServerDNS(ctx, s.Store)
+	if err != nil {
+		return nil, "", err
+	}
+	found, err := dns.Addresses()
+	switch {
+	case err != nil:
+		s.Log.Warn("addresses of the server", "error", err) // the rest of the page works without them
+		return []string{}, apigen.SystemAddressesSourceUnknown, nil
+	case len(found) == 0:
+		return []string{}, apigen.SystemAddressesSourceUnknown, nil
+	case len(dns.Configured) > 0:
+		return mapAll(found, netip.Addr.String), apigen.SystemAddressesSourceSettings, nil
+	}
+	return mapAll(found, netip.Addr.String), apigen.SystemAddressesSourceServer, nil
+}
+
+// ownSites leaves out the sites that the user may not open.
+func (s *Server) ownSites(ctx context.Context, names []string) ([]string, error) {
+	out := []string{}
+	if len(names) == 0 {
+		return out, nil
+	}
+	sites, err := s.Store.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, site := range sites {
+		if slices.Contains(names, site.Name) && site.State != "trashed" && who(ctx).CanSite(site.ID) {
+			out = append(out, site.Name)
+		}
+	}
+	return out, nil
+}
+
+// serverFeature keeps the promise that nothing of a feature runs while it is off: these programs start with their installation.
+func (s *Server) serverFeature(ctx context.Context, name string) error {
+	if name == "rclone" && !features.Enabled(ctx, s.Store, "cloud") {
+		return errCloudOff
+	}
+	if !slices.Contains([]string{"mariadb", "postgresql", "ldb"}, name) || features.Enabled(ctx, s.Store, "databases") {
+		return nil
+	}
+	return problem(http.StatusConflict, "feature_off", "Databases are switched off. An owner can switch them on under Settings, Features.")
+}
+
+func (s *Server) InstallComponent(ctx context.Context, in apigen.InstallComponentRequestObject) (apigen.InstallComponentResponseObject, error) {
+	name := in.Body.Component
+	if validate.Component(name) != nil {
+		return nil, badInput("component", "This component isn't offered.")
+	}
+	if err := s.serverFeature(ctx, name); err != nil {
+		return nil, err
+	}
+	note(ctx, "component", name)
+	ref, err := s.enqueue(ctx, jobs.ComponentSpec(name))
+	return apigen.InstallComponent202JSONResponse(ref), err
+}
+
+func (s *Server) ListPackages(ctx context.Context, _ apigen.ListPackagesRequestObject) (apigen.ListPackagesResponseObject, error) {
+	res, err := s.Agent.PackageList(ctx, ops.PackageListIn{})
+	return apigen.ListPackages200JSONResponse(mapAll(res.Packages, func(p ops.Package) apigen.Package {
+		return apigen.Package{Name: p.Name, Current: p.Current, Candidate: p.Candidate, Security: p.Security}
+	})), err
+}
+
+func (s *Server) UpgradePackages(ctx context.Context, in apigen.UpgradePackagesRequestObject) (apigen.UpgradePackagesResponseObject, error) {
+	note(ctx, "security_only", in.Body.SecurityOnly)
+	ref, err := s.enqueue(ctx, jobs.UpgradeSpec(in.Body.SecurityOnly))
+	return apigen.UpgradePackages202JSONResponse(ref), err
+}
+
+func (s *Server) ListBenchmarks(ctx context.Context, _ apigen.ListBenchmarksRequestObject) (apigen.ListBenchmarksResponseObject, error) {
+	list, err := jobs.Benchmarks(ctx, s.Store)
+	return apigen.ListBenchmarks200JSONResponse(mapAll(list, benchmarkOut)), err
+}
+
+func benchmarkOut(b jobs.Benchmark) apigen.Benchmark {
+	out := apigen.Benchmark{
+		At:      b.At,
+		Disk:    mapAll(b.Disk, func(d jobs.BenchmarkDisk) apigen.BenchmarkDisk { return apigen.BenchmarkDisk(d) }),
+		Network: mapAll(b.Network, func(n jobs.BenchmarkNetwork) apigen.BenchmarkNetwork { return apigen.BenchmarkNetwork(n) }),
+	}
+	if p := b.Processor; p != nil {
+		out.Processor = &apigen.BenchmarkScore{Single: p.Single, Multi: p.Multi, URL: p.URL}
+	}
+	return out
+}
+
+func (s *Server) RunBenchmark(ctx context.Context, in apigen.RunBenchmarkRequestObject) (apigen.RunBenchmarkResponseObject, error) {
+	if !in.Body.Disk && !in.Body.Network && !in.Body.Processor {
+		return nil, badInput("disk", "Choose at least one test.")
+	}
+	note(ctx, "processor", in.Body.Processor)
+	ref, err := s.enqueue(ctx, jobs.BenchmarkSpec(ops.SystemBenchmarkIn{Disk: in.Body.Disk, Network: in.Body.Network, Processor: in.Body.Processor}))
+	return apigen.RunBenchmark202JSONResponse(ref), err
+}
+
+func (s *Server) ControlService(ctx context.Context, in apigen.ControlServiceRequestObject) (apigen.ControlServiceResponseObject, error) {
+	service, action := in.Body.Service, in.Body.Action
+	switch {
+	case validate.ManagedService(service) != nil:
+		return nil, badInput("service", "The panel doesn't manage this service.")
+	case !action.Valid():
+		return nil, badInput("action", "Choose start, stop, restart or reload.")
+	case service == "ssh" && action == "stop":
+		return nil, problem(http.StatusConflict, "locks_out", "SSH can't be stopped here, because it is the way back into the server.")
+	case service == "nginx" && action == "stop" && !isLocal(from(ctx).host):
+		return nil, problem(http.StatusConflict, "locks_out", "You reach the panel through nginx, so stopping it would lock you out. Open the panel through an SSH tunnel at http://localhost:8443 first.")
+	}
+	if action != "stop" {
+		if err := s.serverFeature(ctx, service); err != nil {
+			return nil, err
+		}
+	}
+	note(ctx, "service", service)
+	note(ctx, "action", action)
+	ref, err := s.enqueue(ctx, jobs.ServiceSpec(service, string(action)))
+	return apigen.ControlService202JSONResponse(ref), err
+}
+
+const (
+	factsAge     = time.Minute
+	factsTimeout = 20 * time.Second
+)

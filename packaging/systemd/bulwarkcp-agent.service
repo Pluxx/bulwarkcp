@@ -1,0 +1,45 @@
+[Unit]
+Description=BulwarkCP root agent
+Before=bulwarkcp-api.service bulwarkcp-worker.service
+
+[Service]
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent serve
+Restart=always
+RestartSec=2
+RuntimeDirectory=bulwarkcp
+RuntimeDirectoryMode=0755
+LogsDirectory=bulwarkcp
+LogsDirectoryMode=0750
+UMask=0022
+
+# No network of its own; work that needs it runs in transient units with a narrower job.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectHostname=yes
+# Not ProtectHome=: it also hides /run/user, where the rootless Docker daemons of the stacks are.
+InaccessiblePaths=-/home -/root
+ReadOnlyPaths=-/boot -/efi
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_SETUID CAP_SETGID CAP_KILL CAP_SYS_PTRACE CAP_AUDIT_WRITE
+MemoryMax=512M
+# Helpers share this limit and are the first to go when it is reached; that must not end the agent.
+OOMPolicy=continue
+
+[Install]
+WantedBy=multi-user.target

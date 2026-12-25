@@ -1,0 +1,19 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Name}}: Memcached
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/memcached -s {{.Run}}/memcached.sock -a 0700 -m {{.MemcachedMB}} -U 0
+Restart=always
+RestartSec=2
+
+{{template "owner" .}}
+{{template "sandbox" .}}
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/srv/sites
+ReadWritePaths={{.Run}}
+
+[Install]
+WantedBy=multi-user.target

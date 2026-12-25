@@ -1,0 +1,26 @@
+; Managed by BulwarkCP; changes are overwritten.
+[global]
+daemonize = no
+error_log = syslog
+syslog.ident = bulwarkcp-ldb
+process_control_timeout = 10s
+
+[ldb]
+listen = /run/bulwarkcp-ldb/php.sock
+pm = ondemand
+pm.max_children = 8
+pm.process_idle_timeout = 20s
+pm.max_requests = 1000
+clear_env = no
+security.limit_extensions = .php
+php_admin_value[session.save_path] = /var/lib/bulwarkcp-ldb
+php_value[session.gc_probability] = 1
+php_value[session.gc_divisor] = 100
+php_admin_value[memory_limit] = 256M
+php_admin_value[upload_max_filesize] = 256M
+php_admin_value[post_max_size] = 256M
+php_admin_flag[display_errors] = off
+php_admin_flag[log_errors] = on
+php_admin_value[error_log] = syslog
+php_admin_flag[expose_php] = off
+php_admin_value[auto_prepend_file] = /etc/bulwarkcp/ldb/cookies.php

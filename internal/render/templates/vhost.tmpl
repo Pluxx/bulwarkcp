@@ -1,0 +1,206 @@
+# Managed by BulwarkCP; changes are overwritten.
+{{- if .RateLimitRPS}}
+limit_req_zone $binary_remote_addr zone=bcp_{{.Name}}:1m rate={{.RateLimitRPS}}r/s;
+{{- end}}
+{{- if .PageCache}}
+{{- template "page-cache-zone" .}}
+{{- end}}
+{{- if and .TLS .HTTPSRedirect}}
+server {
+{{template "listen80" .Server}}
+    {{template "names" .Domains}}
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+{{template "logs" .}}
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+{{- end}}
+{{- if .RedirectDomains}}
+server {
+{{template "listen80" .Server}}
+{{- if .TLS}}
+{{template "listen443" .Server}}
+{{template "certificate" .CertDir}}
+{{- end}}
+    {{template "names" .RedirectDomains}}
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+{{template "logs" .}}
+    location / {
+        return 301 {{if and .TLS .HTTPSRedirect}}https{{else}}$scheme{{end}}://{{.MainDomain}}$request_uri;
+    }
+}
+{{- end}}
+server {
+{{- if not (and .TLS .HTTPSRedirect)}}
+{{template "listen80" .Server}}
+{{- end}}
+{{- if .TLS}}
+{{template "listen443" .Server}}
+{{template "certificate" .CertDir}}
+{{- end}}
+    {{template "names" .Domains}}
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+{{template "logs" .}}
+{{- if .RateLimitRPS}}
+    limit_req zone=bcp_{{.Name}} burst={{mul .RateLimitRPS 2}} nodelay;
+{{- end}}
+{{- range .DenyIPs}}
+    deny {{.}};
+{{- end}}
+{{- range .AllowIPs}}
+    allow {{.}};
+{{- end}}
+{{- if .AllowIPs}}
+    deny all;
+{{- end}}
+{{- if .Offline}}
+{{- if not .Suspended}}
+    add_header Retry-After 600 always;
+{{- end}}
+    error_page 503 /.bulwarkcp-page;
+    location = /.bulwarkcp-page {
+        internal;
+        default_type text/html;
+        alias /etc/bulwarkcp/nginx/pages/{{if .Suspended}}suspended{{else}}maintenance{{end}}.html;
+    }
+    location / {
+        return 503;
+    }
+{{- else}}
+{{- if .BasicAuth}}
+    auth_basic "Restricted";
+    auth_basic_user_file /etc/bulwarkcp/nginx/auth/{{.Name}};
+{{- end}}
+{{- if .HotlinkProtection}}
+    valid_referers none blocked server_names;
+    set $bcp_hotlink $invalid_referer;
+    if ($uri !~* "\.(?:avif|bmp|gif|jpe?g|mp3|mp4|png|svg|webm|webp)$") {
+        set $bcp_hotlink "";
+    }
+    if ($bcp_hotlink) {
+        return 403;
+    }
+{{- end}}
+{{- range .Redirects}}
+    location = {{redirectFrom .From}} {
+        return {{.Code}} {{redirectTo .To}};
+    }
+{{- end}}
+{{- if .PageCache}}
+    # Asked here once, so that it knows the path of the visitor and not the one after a rewrite.
+    set $bcp_page_cache ${{.PageCacheZone}};
+{{- end}}
+{{- if .Served}}
+    root {{nginx .Root}};
+    disable_symlinks if_not_owner from={{.App}};
+{{- if not (.Defines "index")}}
+    index {{if and .Worker (ne .Worker "/index.php")}}{{nginx .Worker}}{{else}}{{if eq .Kind "php"}}index.php {{end}}index.html{{end}};
+{{- end}}
+    location ~ "/\.(?!well-known(?:/|$))" {
+        return 404;
+    }
+{{- else if .Snippet}}
+    # A rewrite of the snippet must not lead out of the document root.
+    location ~ "/\.\.(?:/|$)" {
+        return 404;
+    }
+{{- end}}
+{{- if not (.Defines "client_max_body_size")}}
+    client_max_body_size {{if eq .Kind "php"}}{{add .PHP.UploadMB 8}}{{else if eq .Kind "static"}}1{{else}}256{{end}}m;
+{{- end}}
+{{- if .Snippet}}
+
+    # Custom snippet of the site
+{{.Snippet}}
+    # End of the custom snippet
+{{end}}
+{{- if eq .Kind "static"}}
+    location / {
+        try_files $uri $uri/ =404;
+    }
+{{- else if eq .Kind "php"}}
+    location / {
+        try_files $uri $uri/ {{if .Worker}}{{redirectTo .Worker}}{{else if .FrontController}}/index.php$is_args$args{{else}}=404{{end}};
+    }
+    location ~ "\.php(?:/|$)" {
+        fastcgi_split_path_info "^(.+?\.php)(/.*)$";
+        # try_files clears $fastcgi_path_info
+        set $bcp_path_info $fastcgi_path_info;
+{{- if .FrankenPHP}}
+        if ($uri ~ "[\x00-\x1f\x7f?]") {
+            return 404;
+        }
+        # Only the script goes on as the path: FrankenPHP must never resolve what a visitor sent.
+        rewrite "^(.+?\.php)(?:/.*)?$" $1 break;
+        try_files $uri =404;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        proxy_set_header Proxy "";
+        proxy_set_header X-Bcp-Uri $request_uri;
+        proxy_set_header X-Bcp-Path-Info $bcp_path_info;
+        proxy_set_header X-Bcp-Addr $remote_addr;
+        proxy_set_header X-Bcp-Addr-Port $remote_port;
+        proxy_set_header X-Bcp-Https $https;
+        proxy_set_header X-Bcp-Scheme $scheme;
+        proxy_set_header X-Bcp-Server-Addr $server_addr;
+        proxy_set_header X-Bcp-Server-Name $server_name;
+        proxy_set_header X-Bcp-Server-Port $server_port;
+        proxy_set_header X-Bcp-Protocol $server_protocol;
+        proxy_redirect off;
+        proxy_buffer_size 32k;
+        proxy_buffers 16 16k;
+        proxy_read_timeout {{add .PHP.MaxExecutionS 5}}s;
+{{- if .PageCache}}{{template "page-cache" .}}{{end}}
+        proxy_pass http://unix:{{.Socket}};
+{{- else}}
+        try_files $fastcgi_script_name =404;
+        include /etc/nginx/fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param PATH_INFO $bcp_path_info;
+        fastcgi_param HTTP_PROXY "";
+        fastcgi_buffer_size 32k;
+        fastcgi_buffers 16 16k;
+        fastcgi_read_timeout {{add .PHP.MaxExecutionS 5}}s;
+{{- if .PageCache}}{{template "page-cache" .}}{{end}}
+        fastcgi_pass unix:{{.Socket}};
+{{- end}}
+    }
+{{- else}}
+    location / {
+        proxy_pass http://127.0.0.1:{{.Port}};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $bcp_connection;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Forwarded "";
+        proxy_set_header Proxy "";
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+{{- if .PageCache}}{{template "page-cache" .}}{{end}}
+    }
+{{- end}}
+{{- end}}
+    # The maps are empty when the site sends its own value.
+    add_header X-Content-Type-Options $bcp_nosniff always;
+    add_header X-Frame-Options $bcp_frame_options always;
+    add_header Referrer-Policy $bcp_referrer_policy always;
+{{- if .PageCache}}
+    add_header X-Cache ${{.PageCacheZone}}_answer always;
+{{- end}}
+{{- if and .TLS .HSTS}}
+    add_header Strict-Transport-Security $bcp_hsts always;
+{{- end}}
+{{- if and .TLS .Server.HTTP3}}
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+{{- end}}
+}

@@ -1,0 +1,41 @@
+id: grafana
+name: Grafana
+category: tool
+description: Dashboards and alerts for metrics and logs.
+docs: https://grafana.com/docs/grafana/latest/
+image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+notes:
+  - Sign in as admin with the generated password.
+first_login: generated
+fields:
+  - {name: domain, label: Domain, type: text, required: true, pattern: "[a-z0-9.-]{3,253}"}
+  - {name: admin_password, label: Admin password, type: password, length: 24}
+ports:
+  - {id: web, label: Website, container: 3000, protocol: tcp, host: 13030, http: true}
+resources: {memory_mb: 768, min_memory_mb: 512, cpu_percent: 100, tasks: 256}
+env:
+  DOMAIN: "{{.domain}}"
+  ADMIN_PASSWORD: "{{.admin_password}}"
+compose: |
+  services:
+    grafana:
+      image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
+      restart: unless-stopped
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      ports:
+        - {{port "web"}}
+      volumes:
+        - data:/var/lib/grafana
+      environment:
+        GF_SERVER_ROOT_URL: "https://${DOMAIN}/"
+        GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+        GF_SECURITY_COOKIE_SECURE: "true"
+        GF_ANALYTICS_REPORTING_ENABLED: "false"
+        GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      healthcheck:
+        test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/api/health || curl -fsS -o /dev/null http://127.0.0.1:3000/api/health"]
+        start_period: 2m
+        interval: 30s
+  volumes:
+    data:

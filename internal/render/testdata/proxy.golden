@@ -1,0 +1,60 @@
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+server {
+    listen 80;
+    listen [::]:80;
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate "/etc/bulwarkcp/certs/example.com/fullchain.pem";
+    ssl_certificate_key "/etc/bulwarkcp/certs/example.com/key.pem";
+    server_name "example.com" "www.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
+    error_log "/srv/sites/demo/logs/error.log" warn;
+    # A rewrite of the snippet must not lead out of the document root.
+    location ~ "/\.\.(?:/|$)" {
+        return 404;
+    }
+    client_max_body_size 256m;
+
+    # Custom snippet of the site
+rewrite ^/old/(.*)$ /new/$1 last;
+    # End of the custom snippet
+
+    location / {
+        proxy_pass http://127.0.0.1:9000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $bcp_connection;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Forwarded "";
+        proxy_set_header Proxy "";
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+    # The maps are empty when the site sends its own value.
+    add_header X-Content-Type-Options $bcp_nosniff always;
+    add_header X-Frame-Options $bcp_frame_options always;
+    add_header Referrer-Policy $bcp_referrer_policy always;
+}
+===== /etc/bulwarkcp/env/demo.env -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+
+===== /etc/tmpfiles.d/bulwarkcp-site-demo.conf -rw-r--r--
+# Sticky and owned by root, so the site cannot replace the PHP socket nginx connects to.
+d /run/bulwarkcp-site/demo 1771 root s_demo -
+===== /etc/systemd/system/bulwarkcpsite-demo.slice -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+
+[Slice]
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128

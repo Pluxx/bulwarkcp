@@ -1,0 +1,32 @@
+id: uptime-kuma
+name: Uptime Kuma
+category: tool
+description: Watches websites and services and sends a message when one of them is down.
+docs: https://github.com/louislam/uptime-kuma/wiki
+image: louislam/uptime-kuma:2.5.13@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
+notes:
+  - The first visitor becomes the admin. Finish the setup through an SSH tunnel to the web port before you connect a domain.
+first_login: first_visitor
+fields: []
+ports:
+  - {id: web, label: Website, container: 3001, protocol: tcp, host: 13001, http: true}
+resources: {memory_mb: 768, min_memory_mb: 512, cpu_percent: 100, tasks: 256}
+compose: |
+  services:
+    uptime-kuma:
+      image: louislam/uptime-kuma:2.5.13@sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e
+      restart: unless-stopped
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+      ports:
+        - {{port "web"}}
+      volumes:
+        - data:/app/data
+      healthcheck:
+        test: ["CMD", "extra/healthcheck"]
+        start_period: 3m
+        interval: 60s
+        timeout: 30s
+  volumes:
+    data:

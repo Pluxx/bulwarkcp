@@ -1,0 +1,52 @@
+# Managed by BulwarkCP; changes are overwritten.
+# Some versions of OpenSSH need the two lines after DisableForwarding as well (CVE-2025-32728).
+Match Group sftp-sites
+    ChrootDirectory %h
+    ForceCommand internal-sftp -d /app -u 0022
+    AuthorizedKeysFile /etc/bulwarkcp/ssh/keys/%u
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    DisableForwarding yes
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+    PermitUserRC no
+# Users of Docker stacks never sign in, whatever a container puts into their home folder.
+Match User c_*
+    DenyUsers *
+    AuthorizedKeysFile none
+    AuthorizedKeysCommand none
+    AuthorizedPrincipalsFile none
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    DisableForwarding yes
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+    PermitUserRC no
+{{- if .Shell}}
+# The key decides which site a shell opens in; the panel looks it up. Nothing but the login runs as this account.
+Match User {{.Account}}
+    ForceCommand {{.Program}}
+    ExposeAuthInfo yes
+    AuthorizedKeysFile /etc/bulwarkcp/ssh/shell_keys
+    AuthorizedKeysCommand none
+    AuthorizedPrincipalsFile none
+    TrustedUserCAKeys none
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    DisableForwarding yes
+    AllowAgentForwarding no
+    X11Forwarding no
+    PermitTTY yes
+    PermitTunnel no
+    PermitUserRC no
+    # A connection without a shell would go around the limits of the panel.
+    UnusedConnectionTimeout 30s
+{{- end}}
+Match all

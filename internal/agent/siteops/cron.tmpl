@@ -1,0 +1,27 @@
+{{define "service"}}# Managed by BulwarkCP. Changes are overwritten.
+[Unit]
+Description=BulwarkCP scheduled command {{.ID}} of {{.Site}}
+After=network.target
+
+[Service]
+Type=oneshot
+{{range .Sandbox}}{{.}}
+{{end}}{{.EnvFile}}
+Environment=HOME={{.Home}} PATH={{.Path}}
+WorkingDirectory={{.App}}
+TimeoutStartSec={{.Timeout}}
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=cron-{{.ID}}
+ExecStart={{exec .Command}}
+{{end}}{{define "timer"}}# Managed by BulwarkCP. Changes are overwritten.
+[Unit]
+Description=BulwarkCP schedule {{.ID}} of {{.Site}}
+
+[Timer]
+OnCalendar={{literal .Schedule}}
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
+{{end}}

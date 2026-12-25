@@ -1,0 +1,8 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Name}}
+
+[Slice]
+MemoryMax={{.Limits.MemoryMB}}M
+CPUQuota={{.Limits.CPUPercent}}%
+TasksMax={{.Limits.Tasks}}

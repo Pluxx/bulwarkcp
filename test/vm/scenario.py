@@ -1,0 +1,1742 @@
+"""Walks through the panel's API like a browser, inside the test VM. Standard library only."""
+
+import base64
+import fcntl
+import hashlib
+import hmac
+import html
+import http.client
+import http.cookiejar
+import io
+import json
+import os
+import pathlib
+import pty
+import re
+import shutil
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import termios
+import threading
+import time
+import traceback
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+import fake_cloud
+
+BASE = "http://localhost:8443"
+PASSWORD = "correct horse battery staple"
+
+
+def sh(*args, check=True, strip=True):
+    out = subprocess.run(args, check=check, capture_output=True, text=True).stdout
+    return out.strip() if strip else out
+
+
+class Browser:
+    def __init__(self):
+        self.csrf = self.secret = ""
+        self.open = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())).open
+
+    def call(self, method, path, body=None, want=None):
+        request = urllib.request.Request(BASE + "/api" + path, method=method, data=None if body is None else json.dumps(body).encode())
+        request.add_header("Content-Type", "application/json")
+        request.add_header("X-CSRF-Token", self.csrf)
+        try:
+            with self.open(request, timeout=60) as response:
+                code, raw = response.status, response.read()
+        except urllib.error.HTTPError as error:
+            code, raw = error.code, error.read()
+        data = json.loads(raw) if raw[:1] in (b"{", b"[") else raw.decode(errors="replace")
+        if self.secret and not want and code == 403 and data.get("code") == "reauth_required":  # it lasts for 10 minutes
+            self.call("POST", "/reauth", {"password": PASSWORD, "code": totp(self.secret)}, want=200)
+            return self.call(method, path, body)
+        if (want and code != want) or (not want and code >= 300):
+            raise AssertionError(f"{method} {path}: {code} {data}")
+        if isinstance(data, dict) and data.get("csrf"):
+            self.csrf = data["csrf"]
+        return data
+
+    def job(self, method, path, body=None, timeout=300):
+        job = self.call(method, path, body)["job_id"]
+        end = time.time() + timeout
+        while time.time() < end:
+            state = self.call("GET", f"/jobs/{job}")
+            if state["job"]["state"] in ("done", "failed", "canceled"):
+                if state["job"]["state"] != "done":
+                    raise AssertionError(f"{method} {path}: {state['job']['error']}\n" + "\n".join(state["log"][-20:]))
+                return state["job"]
+            time.sleep(0.3)
+        raise AssertionError(f"{method} {path}: job {job} still runs after {timeout} s")
+
+
+def totp(secret, at=None):
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    digest = hmac.new(key, struct.pack(">Q", int(at or time.time()) // 30), hashlib.sha1).digest()
+    offset = digest[-1] & 15
+    return f"{(struct.unpack('>I', digest[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**6:06d}"
+
+
+def visit(domain, path="/", scheme="http"):
+    port = 443 if scheme == "https" else 80
+    return sh("curl", "-sk", "-m", "10", "--resolve", f"{domain}:{port}:127.0.0.1", "-w", "\n%{http_code}", f"{scheme}://{domain}{path}", check=False, strip=False).rsplit("\n", 1)
+
+
+def pss(unit):
+    """Memory of a unit's processes in MB: all of it, and the part the kernel can't drop."""
+    group = sh("systemctl", "show", "-P", "ControlGroup", unit)
+    total = own = 0
+    for pid in open(f"/sys/fs/cgroup{group}/cgroup.procs").read().split():
+        text = open(f"/proc/{pid}/smaps_rollup").read()
+        total += int(re.search(r"^Pss:\s+(\d+)", text, re.M).group(1))
+        own += int(re.search(r"^Pss_Anon:\s+(\d+)", text, re.M).group(1))
+    return total / 1024, own / 1024
+
+
+def config(kind, domain, **more):
+    base = {
+        "kind": kind, "domains": [domain], "redirect_domains": [], "docroot": "public", "php_version": "",
+        "php": {"memory_mb": 128, "upload_mb": 16, "max_execution_s": 30, "max_children": 3, "display_errors": False},
+        "limits": {"memory_mb": 512, "cpu_percent": 100, "tasks": 128}, "front_controller": False, "command": [], "port": 0,
+        "https_redirect": True, "hsts": False, "maintenance": False, "lock_code": False, "writable_paths": [], "allow_ips": [], "deny_ips": [],
+        "rate_limit_rps": 0, "hotlink_protection": False, "snippet": "", "redirects": [], "memcached_mb": 0, "redis_mb": 0, "basic_auth_users": [],
+    }
+    return base | more
+
+
+steps = []
+
+
+def step(fn):
+    steps.append(fn)
+    return fn
+
+
+owner = Browser()
+sites = {}
+
+
+@step
+def first_sign_in():
+    assert owner.call("GET", "/session")["state"] == "setup"
+    link = re.search(r"/setup#(\S+)", sh("bulwarkcp", "setup-link")).group(1)
+    info = owner.call("POST", "/setup", {"token": urllib.request.unquote(link), "name": "Test", "email": "owner@example.com", "password": PASSWORD})
+    assert info["state"] == "enroll", info
+    secret = owner.call("POST", "/account/totp/begin")["secret"]
+    owner.secret = secret
+    open("/root/totp", "w").write(secret)  # for a look at the UI afterwards
+    owner.call("POST", "/account/totp/confirm", {"code": totp(secret)})
+    assert owner.call("GET", "/session")["state"] == "full"
+    Browser().call("GET", "/sites", want=401)
+
+
+@step
+def php_site():
+    owner.job("POST", "/sites", {"name": "alpha", "certificate": False, "config": config("php", "alpha.test", php_version="8.4")})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    root = "/srv/sites/alpha/app/public"
+    open(root + "/index.php", "w").write("<?php echo get_current_user(), ' ', posix_getuid(), ' ', PHP_VERSION;")
+    sh("chown", "s_alpha:s_alpha", root + "/index.php")
+    body, code = visit("alpha.test")
+    assert code == "200" and "8.4" in body, (body, code)
+
+
+@step
+def sites_are_separate():
+    owner.job("POST", "/sites", {"name": "beta", "certificate": False, "config": config("php", "beta.test", php_version="8.4")})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    spy = "/srv/sites/beta/app/public/spy.php"
+    open(spy, "w").write("""<?php foreach (['/srv/sites/alpha/app/public/index.php', '/etc/bulwarkcp/panel.key', '/var/lib/bulwarkcp/panel.db', '/run/bulwarkcp/agent.sock', '/etc/shadow'] as $f)
+        if (@file_get_contents($f) !== false || is_readable($f)) echo "READ $f\\n";
+        if (@stream_socket_client('unix:///run/bulwarkcp/agent.sock')) echo "AGENT\\n";
+        if (@stream_socket_client('unix:///run/bulwarkcp-api/api.sock')) echo "API SOCKET\\n"; echo 'end';""")
+    sh("chown", "s_beta:s_beta", spy)
+    body, code = visit("beta.test", "/spy.php")
+    assert (body, code) == ("end", "200"), (body, code)
+
+
+@step
+def bad_config_is_refused():
+    site = f"/sites/{sites['alpha']}"
+    before = visit("alpha.test")
+    owner.call("PUT", site, {"config": config("php", "alpha.test", php_version="8.4", snippet="} server { listen 81; }")}, want=422)
+    named = 'location ~ "^/zz(?<http_authorization>q)?$" { return 204; }'  # would hide the header in the configs of all sites
+    assert "names" in owner.call("PUT", site, {"config": config("php", "alpha.test", php_version="8.4", snippet=named)}, want=422)["message"]
+    assert visit("alpha.test") == before
+
+
+@step
+def suspend_trash_restore():
+    site = f"/sites/{sites['alpha']}"
+    owner.job("POST", site + "/suspend")
+    assert visit("alpha.test")[1] != "200"
+    owner.job("POST", site + "/resume")
+    assert visit("alpha.test")[1] == "200"
+    owner.job("DELETE", site)
+    assert visit("alpha.test")[1] != "200"
+    owner.job("POST", site + "/restore")
+    assert visit("alpha.test")[1] == "200"
+
+
+def write(site, path, text):
+    owner.call("PUT", f"/sites/{sites[site]}/files/content", {"path": path, "text": text})
+
+
+@step
+def files_and_database():
+    owner.job("POST", "/sites", {"name": "shop", "certificate": False, "database": "mariadb", "config": config("php", "shop.test", php_version="8.4")})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    write("shop", "public/index.php", """<?php $db = new PDO('mysql:host='.getenv('DB_HOST').';dbname='.getenv('DB_NAME'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+        $db->exec('CREATE TABLE IF NOT EXISTS visits (n INT)'); $db->exec('INSERT INTO visits VALUES (1)');
+        echo 'visits ', $db->query('SELECT count(*) FROM visits')->fetchColumn();""")
+    assert visit("shop.test") == ["visits 1", "200"], visit("shop.test")
+    owner.call("GET", f"/sites/{sites['shop']}/files/content?path=../../../etc/passwd", want=422)
+    assert "GREETING" not in sh("ls", "/srv/sites/shop/app")
+    owner.job("PUT", f"/sites/{sites['shop']}/env", {"name": "GREETING", "value": "hello $HOME 'x' \"y\""})
+    write("shop", "public/env.php", "<?php echo getenv('GREETING');")
+    assert visit("shop.test", "/env.php") == ["hello $HOME 'x' \"y\"", "200"], visit("shop.test", "/env.php")
+
+
+def ask(domain, path="/", method="GET", **headers):
+    """One request to nginx: status, X-Cache and body."""
+    connection = http.client.HTTPConnection("127.0.0.1", 80, timeout=30)
+    connection.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+    for name, value in ({"Host": domain} | {k.replace("_", "-"): v for k, v in headers.items()}).items():
+        connection.putheader(name, value)
+    connection.endheaders()
+    with connection.getresponse() as response:
+        return response.status, response.getheader("X-Cache"), response.read().decode(errors="replace")
+
+
+# Every answer has its own number, so the same number twice means that it came from the cache.
+MOODS = """<?php $how = $_GET['how'] ?? ''; http_response_code(['missing' => 404, 'broken' => 500, 'moved' => 302][$how] ?? 200);
+    if ($how === 'cookie') setcookie('basket', '1');
+    if ($how === 'session') session_start();
+    if ($how === 'json') header('Content-Type: application/json');
+    if ($how === 'packed') header('Content-Encoding: x-test');
+    if ($how === 'vary') header('Vary: X-Shop');
+    foreach (['private' => 'private, max-age=600', 'nostore' => 'no-store', 'nocache' => 'no-cache', 'accel' => 'private'] as $name => $value) if ($how === $name) header("Cache-Control: $value");
+    if ($how === 'accel') header('X-Accel-Expires: 600');
+    if ($how === 'secret') { header('X-Accel-Redirect: /secret.txt'); exit; }
+    if ($how === 'large') header('Content-Length: 5000000') || exit(str_repeat('x', 5000000));
+    echo bin2hex(random_bytes(6)), ' cookie=', $_SERVER['HTTP_COOKIE'] ?? 'none', ' ', $_SERVER['REQUEST_METHOD'], ' accept=', $_SERVER['HTTP_ACCEPT'] ?? 'none', ' host=', $_SERVER['HTTP_HOST'];
+    foreach (['X_FORWARDED_FOR', 'X_REAL_IP', 'TRUE_CLIENT_IP', 'CF_CONNECTING_IP'] as $name) echo ' ', str_contains($_SERVER["HTTP_$name"] ?? '', '6.6.6.6') ? 'address' : '';"""
+
+
+def page_cache_is_careful(domain):
+    never = {
+        "a session cookie": dict(Cookie="PHPSESSID=abc"), "a cookie of WordPress": dict(Cookie="_ga=1; wordpress_logged_in_x=1"),
+        "a cookie behind a comma": dict(Cookie="_ga=1,PHPSESSID=abc"), "a cookie in quotes": dict(Cookie='_ga="1; PHPSESSID=abc"'),
+        "a name that only starts well": dict(Cookie="_gax_id=1"), "Authorization": dict(Authorization="Basic YTpi"), "an API key": dict(X_Api_Key="k"),
+        "another host behind a proxy": dict(X_Forwarded_Host="evil.test"), "a script's request": dict(X_Requested_With="XMLHttpRequest"),
+        "a client that wants JSON": dict(Accept="application/json"), "one that likes JSON more": dict(Accept="text/html;q=0.1, application/json"),
+        "one that wants a picture": dict(Accept="image/webp,*/*"), "a sign-in by a proxy": dict(X_WEBAUTH_USER="dana"), "a token": dict(Private_Token="t"), "a port in the host": dict(Host=domain + ":80"), "an upgrade": dict(Upgrade="websocket"),
+    }
+    ask(domain, "/index.php?a")
+    status, state, page = ask(domain, "/index.php?a")
+    assert (status, state) == (200, "hit"), (domain, status, state, page)
+    for what, headers in never.items():
+        got = [ask(domain, "/index.php?a", **headers) for _ in range(2)]
+        assert all(g[0] == 200 and g[1] == "bypass" for g in got) and len({g[2] for g in got} | {page}) == 3, (domain, what, got)
+        if "Cookie" in headers:
+            assert headers["Cookie"] in got[0][2], (what, got)
+        assert ask(domain, "/index.php?a")[2] == page, (domain, what, "changed what others see")
+    # The site doesn't see harmless cookies while it makes a page for everybody.
+    first = ask(domain, "/index.php?b", Cookie="_ga=GA1.2.3; _pk_id.1.2=x")
+    assert first[1] == "miss" and "cookie=none" in first[2] and ask(domain, "/index.php?b")[2] == first[2], first
+    # Nor their address, nor what their browser would like. Others get both.
+    like = dict(Accept="text/html,application/xhtml+xml,image/webp;q=0.9", X_Forwarded_For="6.6.6.6", X_Real_IP="6.6.6.6", True_Client_IP="6.6.6.6", CF_Connecting_IP="6.6.6.6")
+    first = ask(domain, "/index.php?d", **like)
+    assert first[1] == "miss" and "address" not in first[2] and "webp" not in first[2] and f"host={domain}" in first[2] and ask(domain, "/index.php?d")[2] == first[2], first
+    other = ask(domain, "/index.php?d", Cookie="PHPSESSID=abc", **like)
+    assert other[1] == "bypass" and "address" in other[2] and "webp" in other[2], other
+    assert ask(domain, "/index.php?d", CF_IPCountry="DE")[2] != first[2], "the country is not in the key"
+    begin = time.time()
+    slow = [ask(domain, "/index.php?a", Cookie="cookie " * 1100 + "=")[1] for _ in range(10)]
+    assert set(slow) == {"bypass"} and time.time() - begin < 1, f"a long cookie keeps nginx busy: {time.time() - begin:.1f} s"
+    assert ask(domain, "/index.php?how=large")[1] == "bypass"
+    for how in ("cookie", "session", "private", "nostore", "nocache", "accel", "json", "packed", "broken", "moved", "secret"):
+        got = [ask(domain, f"/index.php?how={how}") for _ in range(2)]
+        assert all(g[1] != "hit" for g in got) and (how == "secret" or got[0][2] != got[1][2]), (domain, how, got)
+    assert ask(domain, "/index.php?how=missing")[0] == 404 and ask(domain, "/index.php?how=missing")[:2] == (404, "hit")
+    shops = [ask(domain, "/index.php?how=vary", X_Shop=n)[2] for n in "1212"]
+    assert shops[0] == shops[2] != shops[1] == shops[3], shops
+    assert ask(domain, "/index.php?a", method="POST", Content_Length="0")[2] != page and ask(domain, "/index.php?a")[2] == page
+    assert ask(domain, "/index.php?c", method="HEAD")[1:] == ("miss", "") and "GET" in ask(domain, "/index.php?c")[2], "HEAD spoiled GET"
+    parts = [ask(domain, "/index.php?r", Range="bytes=0-3")[2], ask(domain, "/index.php?r")[2]]
+    assert parts[0] in (parts[1], parts[1][:4]) and len(parts[1]) > 4, ("a part was kept as the whole page", parts)
+    assert ask(domain, "/index.php?a", X_Forwarded_Proto="https")[2] != page, "the scheme behind a proxy is not in the key"
+    return page
+
+
+@step
+def page_cache():
+    nginx = lambda: sh("sh", "-c", "ps -eo args | grep '^nginx: cache' || true") + sh("sh", "-c", "ls -d /var/cache/bulwarkcp-page-* /etc/systemd/system/*pagecache* 2>/dev/null || true")
+    owner.job("POST", "/sites", {"name": "quick", "certificate": False, "config": config("php", "quick.test", php_version="8.4", front_controller=True)})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    path, folder = f"/sites/{sites['quick']}", "/var/cache/bulwarkcp-page-quick"
+    write("quick", "public/index.php", MOODS)
+    write("quick", "public/secret.txt", "paid")
+    write("quick", "public/ask.php", "<?php echo fclose(stream_socket_client('unix://' . getenv('PAGE_CACHE_SOCKET'))) ? 'asked' : 'failed';")
+    vhost = pathlib.Path("/etc/bulwarkcp/nginx/sites/quick.conf")
+    plain = vhost.read_text()
+    assert ask("quick.test")[1] is None and "cache" not in plain and nginx() == "", (nginx(), plain)
+    owner.call("POST", path + "/page-cache/clear", want=409)
+
+    cache = {"enabled": True, "seconds": 600, "disk_mb": 20, "exclude": ["/mine"]}
+    change = lambda **more: owner.job("PUT", path, {"config": owner.call("GET", path)["config"] | more})
+    change(page_cache=cache)
+    assert owner.call("GET", path)["page_cache_state"] == "on"
+    log = pathlib.Path("/srv/sites/quick/logs/access.log")
+    page_cache_is_careful("quick.test")
+    before = log.read_text().count("/index.php?a ")
+    assert ask("quick.test", "/index.php?a")[1] == "hit" and log.read_text().count("/index.php?a ") == before + 1, "a hit is missing in the log"
+    for excluded in ("/mine", "/MINE/x", "/%6dine/x", "/wp-admin/", "/index.php/mine/x", "/login"):
+        assert [ask("quick.test", excluded)[1] for _ in range(2)] == ["bypass"] * 2, excluded
+    assert [ask("quick.test", "/minery")[1] for _ in range(2)] == ["miss", "hit"]
+    assert ask("quick.test", "/secret.txt")[1] is None  # not from the site's program
+    assert sh("stat", "-c", "%a %U", folder) == "700 www-data" and "denied" in subprocess.run(["runuser", "-u", "s_quick", "--", "ls", folder], capture_output=True, text=True).stderr.lower()
+
+    def fresh(why, act):
+        old = ask("quick.test", "/index.php?a")[2]
+        assert ask("quick.test", "/index.php?a")[2] == old, why
+        act()
+        assert ask("quick.test", "/index.php?a")[2] != old, f"an old page after {why}"
+
+    fresh("the button", lambda: owner.call("POST", path + "/page-cache/clear", want=204))
+    fresh("a change in the file manager", lambda: write("quick", "public/x.txt", "x"))
+    fresh("a restart", lambda: owner.job("POST", path + "/restart"))
+    fresh("a change of the settings", lambda: change(rate_limit_rps=1000))
+    fresh("the site asked for it", lambda: (visit("quick.test", "/ask.php")[0] == "asked" or sys.exit("no socket")) and until(lambda: not sh("find", folder, "-type", "f"), 5))
+    until(lambda: sh("systemctl", "is-active", "bulwarkcp-site-quick-pagecache.service", check=False) == "inactive")
+
+    for state, more in {"password": None, "ip_list": {"deny_ips": ["10.9.9.0/24"]}, "snippet": {"snippet": "if ($http_user_agent ~ Mobile) { return 302 /m; }"}, "offline": {"maintenance": True}}.items():
+        if state == "password":
+            owner.job("PUT", path + "/basic-auth", {"user": "me", "password": "a long password"})
+        else:
+            change(**more)
+        assert owner.call("GET", path)["page_cache_state"] == state and nginx() == "" and ask("quick.test")[1] is None, state
+        if state == "password":
+            owner.job("DELETE", path + "/basic-auth?user=me")
+        else:
+            change(deny_ips=[], snippet="", maintenance=False)
+        assert owner.call("GET", path)["page_cache_state"] == "on" and [ask("quick.test")[1] for _ in range(2)] == ["miss", "hit"]
+    owner.job("POST", path + "/suspend")
+    assert nginx() == "" and ask("quick.test")[0] == 503
+    owner.job("POST", path + "/resume")
+    change(page_cache=cache | {"enabled": False}, rate_limit_rps=0)
+    # The same rules for a program behind nginx.
+    server = subprocess.Popen(["runuser", "-u", "s_quick", "--", "php8.4", "-S", "127.0.0.1:9100", "-t", "/srv/sites/quick/app/public"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        until(lambda: answers(9100), 10)
+        owner.job("POST", "/sites", {"name": "behind", "certificate": False, "config": config("proxy", "behind.test", port=9100, page_cache=cache)})
+        page_cache_is_careful("behind.test")
+        size = f"/sites/{next(s['id'] for s in owner.call('GET', '/sites') if s['name'] == 'behind')}"
+        owner.job("DELETE", size)
+    finally:
+        server.terminate()
+    assert vhost.read_text() == plain and nginx() == "" and "page_cache_state" not in owner.call("GET", path)
+
+
+@step
+def fast_php():
+    path, unit = f"/sites/{sites['quick']}", "bulwarkcp-site-quick.service"
+    change = lambda **more: owner.job("PUT", path, {"config": owner.call("GET", path)["config"] | more})
+    show = lambda name: sh("systemctl", "show", "-P", name, unit)
+    assert show("UnitFileState") == "static"
+    change(performance="fast")
+    assert show("UnitFileState") == "enabled" and show("ActiveState") == "active"
+    change(performance="save_memory")
+    assert show("UnitFileState") == "static" and "ondemand" in pathlib.Path("/etc/bulwarkcp/php/quick.conf").read_text()
+    owner.job("DELETE", path)
+
+
+@step
+def database_memory():
+    size = lambda: int(sh("mariadb", "-NBe", "SELECT @@innodb_buffer_pool_size >> 20"))
+    file = pathlib.Path("/etc/mysql/mariadb.conf.d/90-bulwarkcp.cnf")
+    server = next(s for s in owner.call("GET", "/database-memory")["servers"] if s["engine"] == "mariadb")
+    options = {o["profile"]: o["mb"] for o in server["options"]}
+    assert server["profile"] == "small" and size() == options["small"] and not file.exists(), (server, size())
+    owner.job("PUT", "/database-memory", {"engine": "mariadb", "profile": "large"})
+    assert size() == options["large"] and file.exists(), (size(), options)
+    # Another file decides: the panel says so and goes back.
+    other = pathlib.Path("/etc/mysql/mariadb.conf.d/99-own.cnf")
+    other.write_text("[mariadbd]\ninnodb_buffer_pool_size = 192M\n")
+    owner.job("PUT", "/database-memory", {"engine": "mariadb", "profile": "small"})
+    assert "another config file" in refused(owner.job, "PUT", "/database-memory", {"engine": "mariadb", "profile": "large"}) and not file.exists()
+    other.unlink()
+    owner.job("PUT", "/database-memory", {"engine": "mariadb", "profile": "large"})
+    owner.job("PUT", "/database-memory", {"engine": "mariadb", "profile": "small"})
+    assert size() == options["small"] and not file.exists()
+
+
+@step
+def ldb_signs_in():
+    database = next(d for d in owner.call("GET", "/databases") if d["site_id"] == sites["shop"])
+    login = owner.call("POST", f"/databases/{database['id']}/ldb")
+    assert login["token"] not in login["url"]
+    form = urllib.parse.urlencode({"token": login["token"]})
+    post = lambda: sh("curl", "-s", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}", "--data-raw", form, login["url"].replace(":8444/", ":844/"))  # the tunnel's far end
+    first, second = post(), post()
+    assert first.startswith("303 ") and "#/c/" in first, first
+    assert not second.startswith("303 "), "a sign-in token works twice"
+    signin = "http://127.0.0.1:844/sso.php"
+    code = lambda origin: sh("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", f"Origin: {origin}", "--data-raw", "token=x", signin)
+    assert code("http://127.0.0.1:8443") != "403" and code("http://[::1]:8443") != "403", "the panel itself is refused"
+    for origin in ("http://shop.test", "https://127.0.0.1.shop.test", "null", "http://localhost:8443"):
+        assert code(origin) == "403", f"{origin} can sign somebody in to LDB"
+
+
+class Terminal:
+    """A shell of a site: output in one long answer, input in requests."""
+
+    def __init__(self, browser, site, kept=None):
+        self.browser, self.path, self.text, self.ended = browser, f"/sites/{site}/terminal", "", False
+        self.path += "/" + (kept or browser.call("POST", self.path, {"cols": 100, "rows": 30})["id"])
+        self.stream = browser.open(urllib.request.Request(BASE + "/api" + self.path), timeout=60)
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        try:
+            while part := self.stream.read1(4096):
+                self.text += part.decode(errors="replace")
+        except (http.client.IncompleteRead, OSError):
+            pass  # a test cut the connection
+        self.ended = True
+
+    def type(self, text):
+        self.browser.call("POST", self.path, {"data": text})
+
+    def until(self, done, what):
+        end = time.time() + 10
+        while not done():
+            assert time.time() < end, f"terminal: no {what}: {self.text[-600:]!r}"
+            time.sleep(0.05)
+
+    def run(self, command):
+        """The answer between two marks that the echo of the command doesn't contain."""
+        start = len(self.text)
+        self.type(f"echo '<''<'; {command}; echo '>''>'\r")
+        self.until(lambda: ">>" in self.text[start:], command)
+        return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", self.text[start:]).split("<<")[1].split(">>")[0].replace("\r", "").strip()
+
+
+@step
+def site_terminal():
+    path = f"/sites/{sites['alpha']}/terminal"
+    assert owner.call("POST", path, {"cols": 100, "rows": 30}, want=403)["code"] == "feature_off"
+    owner.job("PUT", "/features/terminal", {"enabled": True})
+    shell = Terminal(owner, sites["alpha"])
+    assert shell.run("id -un") == "s_alpha" and shell.run("pwd").startswith("/srv/sites/alpha/app")
+    assert shell.run("tty").startswith("/dev/pts/") and shell.run("stty size") == "30 100"
+    owner.call("POST", shell.path, {"size": {"cols": 80, "rows": 24}}, want=204)
+    assert shell.run("stty size") == "24 80"
+    assert shell.run("php -r 'echo PHP_VERSION;'").startswith("8.4") and "8.4" in shell.run("composer --version 2>&1 | tail -n 1; php -v | head -n 1")
+    assert shell.run("ls /srv/sites") == "alpha", "a terminal sees other sites"
+    for secret in ("cat /etc/shadow", "ls /var/lib/bulwarkcp", "php -r 'echo @stream_socket_client(\"unix:///run/bulwarkcp/agent.sock\") ? \"open\" : \"\";'", "cat /etc/bulwarkcp/env/*", "sudo -n true && echo root", "su -c id </dev/null"):
+        answer = shell.run(f"({secret}) 2>/dev/null")
+        assert not answer, (secret, answer)
+    assert shell.run("grep NoNewPrivs /proc/self/status").endswith("1")
+    assert "s_alpha" not in " ".join(shell.run("ps -eo user:20,comm 2>/dev/null | grep -v s_alpha | tail -n +2").split()), "sees processes of others"
+    # A stopped program and one that ignores the hangup end with the terminal, too.
+    shell.type("nohup sleep 7777 >/dev/null 2>&1 & setsid sleep 7777 &\r")
+    shell.until(lambda: sh("pgrep", "-cu", "s_alpha", "-x", "sleep", check=False) == "2", "sleep")
+    other = Browser()
+    assert other.call("POST", shell.path, {"data": "id\r"}, want=401)
+    # Put aside, it goes on without a page and shows what it printed meanwhile.
+    shell.type("((sleep 1; echo aw''ay) &)\r")  # no job of the shell, which would report its end
+    owner.call("POST", shell.path, {"keep": True}, want=204)
+    shell.stream.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+    time.sleep(2)
+    kept = owner.call("GET", "/terminals")
+    assert [t["site"] for t in kept] == ["alpha"] and owner.call("POST", shell.path, {"data": "id\r"}, want=409)
+    shell = Terminal(owner, sites["alpha"], kept[0]["id"])
+    shell.until(lambda: "away" in shell.text, "output of the time in the background")
+    answer = shell.run("id -un")
+    assert answer == "s_alpha" and not owner.call("GET", "/terminals"), answer
+    shell.stream.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+    shell.until(lambda: sh("pgrep", "-cu", "s_alpha", "-x", "bash|sleep", check=False) == "0", "end of its programs")
+    owner.call("POST", shell.path, {"data": "id\r"}, want=404)
+    # One that ignores the hangup ends as well, and nothing in the site's folders runs by itself.
+    sh("sh", "-c", "echo 'touch /srv/sites/alpha/tmp/planted' | install -o s_alpha /dev/stdin /srv/sites/alpha/tmp/.bashrc")
+    shell = Terminal(owner, sites["alpha"])
+    shell.run("trap '' HUP TERM")
+    assert not os.path.exists("/srv/sites/alpha/tmp/planted"), "the terminal runs files that the website can write"
+    shell.stream.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+    shell.until(lambda: sh("pgrep", "-cu", "s_alpha", "-x", "bash", check=False) == "0", "end of a shell that ignores the hangup")
+    # Suspending the site ends an open one, and none starts.
+    shell = Terminal(owner, sites["alpha"])
+    shell.run("true")
+    owner.job("POST", f"/sites/{sites['alpha']}/suspend")
+    shell.until(lambda: shell.ended, "end of the stream")
+    owner.call("POST", path, {"cols": 100, "rows": 30}, want=409)
+    owner.job("POST", f"/sites/{sites['alpha']}/resume")
+    shell = Terminal(owner, sites["alpha"])
+    shell.type("exit\r")
+    shell.until(lambda: shell.ended, "end after exit")
+    assert not sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "bulwarkcp-terminal-*")
+
+
+@step
+def cron_runs_as_the_site():
+    site = f"/sites/{sites['shop']}/cron"
+    owner.job("POST", site, {"name": "mark", "schedule": "*-*-* 03:00:00", "command": ["php", "-r", "file_put_contents('cron.txt', get_current_user().posix_getuid());"], "timeout_s": 30, "enabled": True})
+    job = owner.call("GET", site)[0]
+    owner.job("POST", f"{site}/{job['id']}/run")
+    for _ in range(50):
+        found = sh("find", "/srv/sites/shop", "-name", "cron.txt", "-user", "s_shop")
+        if found:
+            break
+        time.sleep(0.2)
+    assert found, owner.call("GET", site)
+
+
+def processes(user):
+    return sh("ps", "-o", "pid=,args=", "-U", user, check=False)
+
+
+@step
+def suspended_site_runs_nothing():
+    site = f"/sites/{sites['shop']}"
+    owner.job("POST", site + "/cron", {"name": "tick", "schedule": "*-*-* *:*:00", "command": ["php", "-r", "sleep(600);"], "timeout_s": 900, "enabled": True})
+    tick = next(c for c in owner.call("GET", site + "/cron") if c["name"] == "tick")
+    timer = f"bulwarkcp-cron-shop-{tick['id']}.timer"
+    state = lambda: (sh("systemctl", "is-enabled", timer, check=False), sh("systemctl", "is-active", timer, check=False))
+    owner.job("POST", f"{site}/cron/{tick['id']}/run")
+    for _ in range(50):
+        if running := "sleep(600)" in processes("s_shop"):
+            break
+        time.sleep(0.2)
+    assert running and state() == ("enabled", "active"), (running, state())
+    owner.job("POST", site + "/suspend")
+    assert not processes("s_shop"), processes("s_shop")
+    assert state() == ("disabled", "inactive"), state()
+    assert owner.call("POST", f"{site}/cron/{tick['id']}/run", want=409)["code"] == "suspended"
+    owner.job("POST", site + "/resume")
+    assert state() == ("enabled", "active"), ("the command did not come back", state(), sh("systemctl", "status", "--no-pager", timer, check=False))
+    owner.job("DELETE", f"{site}/cron/{tick['id']}")
+
+
+@step
+def backup_and_restore():
+    target = owner.call("POST", "/backup-targets", {"name": "Test", "repository": "local:test"})
+    assert len(target["password"]) > 20
+    site = f"/sites/{sites['shop']}"
+    owner.call("PUT", site + "/backup-plan", {"target_id": target["id"], "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "enabled": True})
+    before = int(visit("shop.test")[0].split()[1])
+    owner.job("POST", site + "/backups")
+    snapshot = owner.call("GET", site + "/backups")[0]["id"]
+    visit("shop.test")
+    write("shop", "public/env.php", "<?php echo 'broken';")
+    owner.job("POST", site + "/backups/restore", {"snapshot": snapshot, "in_place": True, "files": True, "databases": True})
+    assert visit("shop.test", "/env.php")[0].startswith("hello"), visit("shop.test", "/env.php")
+    assert visit("shop.test") == [f"visits {before + 1}", "200"], (before, visit("shop.test"))
+
+
+def download(path):
+    try:
+        with owner.open(BASE + "/api" + path, timeout=60) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        assert error.code == 403 and json.load(error)["code"] == "reauth_required", error
+    owner.call("POST", "/reauth", {"password": PASSWORD, "code": totp(owner.secret)})
+    return download(path)
+
+
+def hostile_link():
+    folder = pathlib.Path("/srv/sites/shop/app/links")
+    if not folder.exists():
+        folder.mkdir()
+        (folder / "shadow").symlink_to("/etc/shadow")
+        (folder / "inner").symlink_to("../public/index.php")
+        sh("chown", "-Rh", "s_shop:s_shop", str(folder))
+    return folder
+
+
+@step
+def second_backup_and_zip():
+    site = f"/sites/{sites['shop']}"
+    second = owner.call("POST", "/backup-targets", {"name": "Second", "repository": "local:second"})["id"]
+    plan = owner.call("GET", site + "/backup-plan")
+    owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": plan["target_id"]}, want=422)
+    owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": second})
+    result = owner.job("POST", site + "/backups")["result"]
+    places = [owner.call("GET", site + f"/backups?place={p}") for p in ("first", "second")]
+    assert "Second backup: Snapshot" in result and len(places[1]) == 1 and places[1][0]["id"] not in [b["id"] for b in places[0]], (result, places)
+
+    def broken_and_back(place, backup):
+        seen = []  # the first page that works counts as well
+        until(lambda: seen.append(visit("shop.test")) or seen[-1][1] == "200")  # security updates in the background restart the database
+        before = int(seen[-1][0].split()[1])
+        visit("shop.test")
+        write("shop", "public/env.php", "<?php echo 'broken';")
+        owner.job("POST", site + "/backups/restore", {"snapshot": backup, "place": place, "in_place": True, "files": True, "databases": True})
+        assert visit("shop.test", "/env.php")[0].startswith("hello"), visit("shop.test", "/env.php")
+        return int(visit("shop.test")[0].split()[1]) - before
+
+    owner.job("POST", site + "/backups")
+    assert broken_and_back("second", owner.call("GET", site + "/backups?place=second")[0]["id"]) == 0
+
+    # The same encrypted ZIP goes to both places.
+    owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": second, "format": "zip", "zip_password": "short"}, want=422)
+    password = owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": second, "format": "zip", "generate_zip_password": True})["zip_password"]
+    folder = hostile_link()
+    owner.job("POST", site + "/backups")
+    first, copy = (owner.call("GET", site + f"/backups?place={p}")[0] for p in ("first", "second"))
+    assert first == copy and first["format"] == "zip" and first["encrypted"] and first["download"], (first, copy)
+    raw = download(f"{site}/backups/raw?id={first['id']}&place=second")
+    assert hashlib.sha256(raw).hexdigest() == first["id"] and b"root:" not in raw
+    packed = zipfile.ZipFile(io.BytesIO(raw)).infolist()
+    assert all(e.flag_bits & 1 and e.compress_type == 99 for e in packed if not e.is_dir()), packed
+    assert broken_and_back("second", first["id"]) == 0
+    assert os.readlink(folder / "shadow") == "/etc/shadow"
+
+    # Without a password any program opens it. The older file keeps its own password.
+    owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": second, "format": "zip", "zip_password": ""})
+    owner.job("POST", site + "/backups")
+    newest = owner.call("GET", site + "/backups")[0]
+    plain = zipfile.ZipFile(io.BytesIO(download(f"{site}/backups/raw?id={newest['id']}")))
+    names = plain.namelist()
+    assert not newest["encrypted"] and plain.testzip() is None and "app/public/env.php" in names and any(n.startswith("backups/") and n.endswith(".sql.gz") for n in names), names
+    assert plain.read("app/links/shadow") == b"/etc/shadow"
+    job = owner.job("POST", site + "/backups/restore", {"snapshot": first["id"], "in_place": False})
+    beside = pathlib.Path("/srv/sites/shop/app") / job["folder"]
+    assert (beside / "app/public/env.php").read_text().count("GREETING") and beside.owner() == "s_shop", job
+    assert not os.path.exists("/var/lib/bulwarkcp-backups/.outbox/shop"), "the temporary copy stays"
+
+    # A changed file replaces nothing.
+    stored = pathlib.Path("/var/lib/bulwarkcp-backups/.zip/second/shop") / newest["file"]
+    data = bytearray(stored.read_bytes())
+    data[len(data) // 2] ^= 1
+    stored.write_bytes(data)
+    write("shop", "public/env.php", "<?php echo 'live';")
+    ref = owner.call("POST", site + "/backups/restore", {"snapshot": newest["id"], "place": "second", "in_place": True})["job_id"]
+    until(lambda: owner.call("GET", f"/jobs/{ref}")["job"]["state"] == "failed")
+    assert visit("shop.test", "/env.php")[0] == "live"
+    assert password not in sh("journalctl", "-b", "-o", "cat") + open("/var/log/bulwarkcp/audit.log").read(), "the password of the ZIP is in a log"
+
+    owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": 0, "format": "snapshots"})
+    owner.call("DELETE", f"/backup-targets/{second}")
+    owner.job("POST", site + "/backups/restore", {"snapshot": owner.call("GET", site + "/backups")[-1]["id"], "in_place": True, "files": True})
+
+
+@step
+def clone_has_its_own_database():
+    owner.job("POST", f"/sites/{sites['shop']}/clone", {"name": "shop2", "domain": "shop2.test", "staging": True, "databases": True})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    live = visit("shop.test")[0]
+    copy = visit("shop2.test")
+    assert copy[1] in ("200", "401"), copy
+    assert int(visit("shop.test")[0].split()[1]) == int(live.split()[1]) + 1, "the copy writes to the live database"
+
+
+@step
+def certificate_and_https():
+    sh("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "90", "-subj", "/CN=alpha.test",
+       "-addext", "subjectAltName=DNS:alpha.test", "-keyout", "/root/k.pem", "-out", "/root/c.pem")
+    owner.job("POST", "/certificates/upload", {"name": "alpha", "certificate_pem": open("/root/c.pem").read(), "key_pem": open("/root/k.pem").read(), "site_id": sites["alpha"]})
+    for _ in range(50):  # a second job switches HTTPS on
+        if visit("alpha.test")[1] == "301":
+            break
+        time.sleep(0.2)
+    secure, plain, unknown = visit("alpha.test", scheme="https")[1], visit("alpha.test")[1], visit("unknown.test", scheme="https")[1]
+    assert (secure, plain) == ("200", "301") and unknown != "200", (secure, plain, unknown)
+
+
+@step
+def protocols_switch_off():
+    settings = owner.call("GET", "/settings")
+
+    def used():
+        return sh("curl", "-sk", "-m", "10", "--http2", "--resolve", "alpha.test:443:127.0.0.1", "-o", "/dev/null", "-w", "%{http_version} %{http_code}", "https://alpha.test/")
+
+    assert used() == "2 200", used()
+    owner.job("PUT", "/settings", settings | {"http2": False, "http3": False})
+    assert used() == "1.1 200", used()
+    sh("/usr/lib/bulwarkcp/bulwarkcp-agent", "setup")  # as an update of the panel does
+    assert used() == "1.1 200", used()
+    owner.job("PUT", "/settings", settings | {"http2": True, "http3": True})
+    assert used() == "2 200", used()
+
+
+@step
+def risky_kernel_modules_stay_out():
+    loaded = [line.split()[0] for line in open("/proc/modules")]
+    for name in ("rxrpc", "algif_aead", "esp4", "tls"):
+        assert name not in loaded, name
+        assert "/bin/false" in sh("modprobe", "-n", "-v", name), name
+    assert subprocess.run(["modprobe", "rxrpc"], capture_output=True).returncode != 0
+
+
+@step
+def benchmark_of_the_disk():
+    job = owner.job("POST", "/system/benchmarks", {"disk": True, "network": False, "processor": False})
+    newest = owner.call("GET", "/system/benchmarks")[0]
+    assert [d["block"] for d in newest["disk"]] == ["4k", "64k", "512k", "1m"] and all(d["read"] > 0 for d in newest["disk"]), newest
+    assert not newest["network"] and "processor" not in newest
+
+
+@step
+def huge_pages_save_memory():
+    mode = lambda: open("/sys/kernel/mm/transparent_hugepage/enabled").read().split("[")[1].split("]")[0]
+    assert mode() == "madvise", mode()
+    settings = owner.call("GET", "/settings")
+    if "ID=debian" not in open("/etc/os-release").read():
+        assert "save_memory" not in settings  # Ubuntu's own default is the same
+        return
+    assert settings["save_memory"] is True
+    owner.call("PUT", "/settings", settings | {"save_memory": False})
+    assert mode() == "always"
+    sh("/usr/lib/bulwarkcp/bulwarkcp-agent", "setup")  # as an update of the panel does
+    assert mode() == "always" and owner.call("GET", "/settings")["save_memory"] is False
+    owner.call("PUT", "/settings", settings)
+    assert mode() == "madvise"
+
+
+@step
+def php_extensions():
+    path = "/system/php/8.4/extensions"
+    there = lambda name: next(e["installed"] for e in owner.call("GET", path) if e["name"] == name)
+    assert not there("solr") and there("xml")
+    owner.job("POST", path, {"name": "solr", "installed": True}, timeout=600)
+    assert there("solr") and "solr" in sh("php8.4", "-m").split() and visit("alpha.test", scheme="https")[1] == "200"
+    refused = wait(owner.call("POST", path, {"name": "xml", "installed": False})["job_id"])
+    if there("xml"):
+        assert "solr" in refused["job"]["error"], refused  # Debian's solr needs xml, the one of the PHP repository doesn't
+    else:
+        owner.job("POST", path, {"name": "xml", "installed": True}, timeout=600)
+        assert there("xml")
+    wait(owner.call("POST", path, {"name": "mysql", "installed": False})["job_id"])
+    assert there("mysql")
+    owner.job("POST", path, {"name": "solr", "installed": False}, timeout=600)
+    assert not there("solr") and "solr" not in sh("php8.4", "-m").split()
+
+
+@step
+def firewall_reverts_or_stays():
+    rule = {"port": 7777, "port_end": 7777, "protocol": "tcp", "sources": [], "rate_per_minute": 0, "comment": "test", "enabled": True}
+    owner.call("POST", "/firewall/rules", rule)
+    pending = owner.call("POST", "/firewall/apply")
+    assert "7777" in sh("nft", "list", "ruleset") and pending["pending"]
+    owner.call("POST", "/firewall/confirm", {"token": pending["confirm_token"]})
+    assert not owner.call("GET", "/firewall")["pending"]
+    assert visit("alpha.test")[1] != "000"
+
+
+@step
+def sites_cannot_reach_the_panel():
+    write("beta", "public/spy2.php", """<?php foreach (['http://127.0.0.1:8443/api/session', 'http://[::1]:8443/api/session'] as $u) {
+        $r = @file_get_contents($u, false, stream_context_create(['http' => ['timeout' => 3, 'ignore_errors' => true]])); if ($r) echo "REACHED $u\\n"; } echo 'end';""")
+    assert visit("beta.test", "/spy2.php") == ["end", "200"], visit("beta.test", "/spy2.php")
+
+
+@step
+def roles_hold():
+    link = owner.call("POST", "/users/invite", {"email": "dev@example.com", "role": "developer", "site_ids": [sites["beta"]]})
+    dev = Browser()
+    token = urllib.request.unquote(link["url"].split("#")[1])
+    dev.call("POST", "/setup", {"token": token, "name": "Dev", "email": "dev@example.com", "password": PASSWORD + " two"})
+    dev.call("POST", "/account/totp/confirm", {"code": totp(dev.call("POST", "/account/totp/begin")["secret"])})
+    dev.call("GET", "/session")
+    assert [s["name"] for s in dev.call("GET", "/sites")] == ["beta"]
+    dev.call("GET", f"/sites/{sites['alpha']}", want=404)
+    dev.call("GET", f"/sites/0{sites['alpha']}", want=404)
+    dev.call("GET", "/firewall", want=403)
+
+
+def until(true, seconds=60):
+    end = time.time() + seconds
+    while not true():
+        assert time.time() < end, "it did not happen in time"
+        time.sleep(0.5)
+
+
+def sign_up(link, email):
+    person = Browser()
+    token = urllib.request.unquote(link["url"].split("#")[1])
+    person.call("POST", "/setup", {"token": token, "name": email.split("@")[0], "email": email, "password": PASSWORD + " two"})
+    person.call("POST", "/account/totp/confirm", {"code": totp(person.call("POST", "/account/totp/begin")["secret"])})
+    person.call("GET", "/session")
+    return person
+
+
+@step
+def customers_stay_within_their_limits():
+    limits = {"sites": 1, "databases": 1, "disk_mb": 200, "memory_mb": 192, "cpu_percent": 40, "shell": False}
+    customer = sign_up(owner.call("POST", "/users/invite", {"email": "kunde@example.com", "role": "customer", "customer": limits}), "kunde@example.com")
+    assert customer.call("GET", "/sites") == [] and customer.call("GET", "/databases") == []
+    for path in ("/firewall", "/system/hardware", "/settings", "/users", "/metrics/catalog", "/backup-targets", f"/sites/{sites['beta']}"):
+        customer.call("GET", path, want=404 if path.startswith("/sites/") else 403)
+    hidden = customer.call("GET", "/system")
+    assert hidden["php_versions"] and not hidden["kernel"] and not hidden["services"], hidden
+    customer.job("POST", "/sites", {"name": "kunde", "config": config("php", "kunde.test", php_version="8.4"), "certificate": False, "database": "mariadb"})
+    site = customer.call("GET", "/sites")[0]
+    got = customer.call("GET", f"/sites/{site['id']}")["config"]
+    assert (got["limits"]["memory_mb"], got["limits"]["cpu_percent"]) == (192, 40), got
+    customer.call("PUT", f"/sites/{site['id']}/files/content", {"path": "public/index.php", "text": "<?php echo 'mine';"})
+    assert visit("kunde.test") == ["mine", "200"], visit("kunde.test")
+    assert customer.call("POST", "/sites", {"name": "kunde2", "config": config("static", "kunde2.test"), "certificate": False}, want=403)["code"] == "customer_limit"
+    assert customer.call("POST", "/databases", {"engine": "mariadb", "name": "kunde_more", "site_id": site["id"]}, want=403)["code"] == "customer_limit"
+    customer.call("PUT", f"/sites/{site['id']}", {"config": got | {"snippet": "add_header X-A b;"}}, want=422)
+    target = owner.call("GET", "/backup-targets")[0]["id"]
+    owner.call("PUT", f"/sites/{site['id']}/backup-plan", {"target_id": target, "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "enabled": True})
+    customer.job("POST", f"/sites/{site['id']}/backups")
+    account = customer.call("GET", "/dashboard")["customer"]
+    assert account["backup_bytes"] > 0 and account["disk_bytes"] >= account["backup_bytes"], account
+    person = next(u for u in owner.call("GET", "/users") if u["email"] == "kunde@example.com")
+    change = lambda disabled, **more: owner.call("PUT", f"/users/{person['id']}", {"role": "customer", "disabled": disabled, "site_ids": [site["id"]], "customer": limits | more})
+    owner.job("POST", f"/sites/{site['id']}/suspend")
+    customer.call("DELETE", f"/sites/{site['id']}", want=409)
+    owner.job("POST", f"/sites/{site['id']}/resume")
+    change(True)
+    until(lambda: visit("kunde.test")[0] != "mine")
+    customer.call("GET", "/sites", want=401)
+    change(False, memory_mb=256)
+    until(lambda: visit("kunde.test")[0] == "mine")
+    until(lambda: owner.call("GET", f"/sites/{site['id']}")["config"]["limits"]["memory_mb"] == 256)
+    owner.job("POST", f"/sites/{site['id']}/suspend")
+    change(True)
+    change(False)
+    time.sleep(3)
+    assert visit("kunde.test")[0] != "mine", "a site that an administrator suspended came back with the account"
+    owner.job("POST", f"/sites/{site['id']}/resume")
+
+
+@step
+def requests_are_counted_by_domain():
+    owner.job("PUT", "/features/traffic", {"enabled": True})
+    site = next(s for s in owner.call("GET", "/sites") if s["name"] == "kunde")
+    for _ in range(5):
+        visit("kunde.test")
+    visit("kunde.test", "/missing.png")
+    count = lambda: {d["domain"]: d for d in owner.call("GET", f"/sites/{site['id']}/requests?hours=1")["domains"]}.get("kunde.test", {})
+    until(lambda: count().get("requests", 0) >= 6, seconds=130)
+    began = time.monotonic()
+    for _ in range(20):
+        owner.call("GET", f"/sites/{site['id']}/files?path=.")
+    print(f"  a folder of files takes {(time.monotonic() - began) * 50:.0f} ms")
+    owner.job("PUT", "/features/traffic", {"enabled": False})
+
+
+@step
+def metrics_and_system():
+    assert owner.call("GET", "/system")["services"]
+    hardware = owner.call("GET", "/system/hardware")
+    assert hardware["cpu"]["threads"] == os.cpu_count() and hardware["memory"]["total"] > 0 and hardware["memory"]["modules"], hardware
+    assert hardware["virtual"] and hardware["disks"] and hardware["spaces"][0]["path"] == "/" and "temperature" not in hardware["cpu"], hardware
+    programs = {p["id"]: p["installed"] for p in owner.call("GET", "/system/software")["programs"]}
+    assert programs["panel"] and programs["nginx"] and programs["nginx"] in sh("sh", "-c", "nginx -v 2>&1"), programs
+    catalog = owner.call("GET", "/metrics/catalog")
+    assert any(m["id"].startswith("cpu") for m in catalog), catalog[:3]
+    assert len(owner.call("GET", "/system/ports")) > 2
+
+
+@step
+def languages_are_optional():
+    settings = owner.call("GET", "/settings")
+    assert settings["languages"] == [], settings
+    owner.call("PUT", "/settings", settings | {"languages": ["de"]})
+    assert Browser().call("GET", "/session")["languages"] == ["de"]
+    owner.call("PUT", "/settings", settings)
+
+
+@step
+def features_are_off():
+    assert owner.call("GET", "/stacks", want=403)["code"] == "feature_off"
+    assert sh("systemctl", "is-enabled", "docker", check=False) != "enabled"
+
+
+def ask_as_agent(token, tool, arguments):
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
+    request = urllib.request.Request(BASE + "/api/mcp", method="POST", data=json.dumps(call).encode(), headers={
+        "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18", "Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status, response.read().decode()
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode()
+
+
+def pending():
+    return [c for c in owner.call("GET", "/change-sets") if c["state"] == "pending"]
+
+
+@step
+def agents_change_only_what_they_name():
+    owner.job("PUT", "/features/agents", {"enabled": True})
+    agent = owner.call("POST", "/agents", {"name": "bot", "policy": 'sites: ["*"]\nallow:\n  observe: "*"\n  change: "*"\nfiles: true\n'})["id"]
+    token = owner.call("POST", f"/agents/{agent}/token")["token"]
+    beta = sites["beta"]
+    snippet = 'location = /office { allow 203.0.113.7; deny all; }\n'
+    config = owner.call("GET", f"/sites/{beta}")["config"]
+    owner.job("PUT", f"/sites/{beta}", {"config": config | {"snippet": snippet}})
+    code, seen = ask_as_agent(token, "get_site", {"site_id": beta})
+    assert code == 200 and "203.0.113.7" not in seen and "[ip-" in seen, seen
+    code, answer = ask_as_agent(token, "update_site", {"site_id": beta, "reason": "test", "body": {"config": {"php": {"memory_mb": 192}}}})
+    assert code == 200 and len(pending()) == 1, answer
+    change = pending()[0]
+    assert "203.0.113.7" not in change["diff"], change["diff"]
+    decided = owner.call("POST", f"/change-sets/{change['id']}/decide", {"approve": True, "comment": "", "digest": change["digest"]})
+    if decided.get("job_id"):
+        wait(decided["job_id"])
+    after = owner.call("GET", f"/sites/{beta}")["config"]
+    assert after["snippet"] == snippet and after["php"]["memory_mb"] == 192, after
+    owner.job("PUT", f"/sites/{beta}", {"config": config})
+    app = pathlib.Path("/srv/sites/beta/app")
+    sh("runuser", "-u", "s_beta", "--", "sh", "-c", f"cd {app} && echo SECRET=hidden-value > .env && echo plain-text > notes.txt && ln -sf .env leads.txt && ln -sf notes.txt fine.txt")
+    assert "plain-text" in ask_as_agent(token, "read_file_lines", {"site_id": beta, "path": "fine.txt"})[1]
+    for name in (".env", "leads.txt"):
+        assert "may hold passwords" in ask_as_agent(token, "read_file_lines", {"site_id": beta, "path": name})[1], name
+    code, answer = ask_as_agent(token, "diagnose_site", {"site_id": beta})
+    assert code == 200 and '"isError":true' not in answer.replace(" ", ""), answer
+
+
+@step
+def agents_connect_over_ssh_and_http():
+    ask = lambda id, method, **params: json.dumps({"jsonrpc": "2.0", "id": id, "method": method, "params": params}) + "\n"
+    hello = ask(1, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name": "test", "version": "1"})
+    talk = subprocess.run(["bulwarkcp", "mcp", "--agent", "bot"], input=hello + ask(2, "tools/call", name="list_sites", arguments={}), capture_output=True, text=True, timeout=60)
+    answers = {a.get("id"): a for a in map(json.loads, talk.stdout.splitlines())}
+    assert "beta" in json.dumps(answers[2]["result"]), (talk.stdout, talk.stderr)
+    for path in ("oauth-protected-resource", "oauth-authorization-server"):
+        with urllib.request.urlopen(f"{BASE}/.well-known/{path}", timeout=10) as response:
+            assert json.load(response).get("resource" if "resource" in path else "issuer", "").startswith(BASE)
+
+
+@step
+def emergency_stop_for_agents():
+    agent = next(a["id"] for a in owner.call("GET", "/agents") if a["name"] == "bot")
+    token = owner.call("POST", f"/agents/{agent}/token")["token"]
+    code, answer = ask_as_agent(token, "suspend_site", {"site_id": sites["beta"], "reason": "test"})
+    assert code == 200 and len(pending()) == 1, (code, answer)
+    assert visit("beta.test")[1] != "503", "an agent changed something without approval"
+    sh("bulwarkcp", "pause-agents")
+    assert not pending()
+    assert ask_as_agent(token, "list_sites", {})[0] in (401, 403)
+    owner.job("PUT", "/features/agents", {"enabled": False})
+
+
+def extra(fn):
+    """Slower, with downloads from the internet: only with --all."""
+    if "--all" in sys.argv:
+        steps.append(fn)
+    return fn
+
+
+def component(name):
+    owner.job("POST", "/system/components", {"component": name}, timeout=600)
+
+
+class CloudTarget:
+    """A target at the fake Google or Microsoft, connected as a person does it in the browser."""
+
+    def __init__(self, cloud, kind):
+        self.cloud, self.kind = cloud, kind
+        self.drive = cloud.drives["google" if kind == "gdrive" else "microsoft"]
+        self.id = self.sign_in({"kind": kind, "name": kind, "folder": "Bulwark CP", "client_id": "123-abc", "client_secret": "fake-client-secret"})["id"]
+
+    def sign_in(self, body, code="good", want=200):
+        started = owner.call("POST", "/backup-targets/sign-in", body)
+        state = urllib.parse.parse_qs(urllib.parse.urlsplit(started["url"]).query)["state"][0]
+        return owner.call("POST", "/backup-targets/sign-in/finish", {"address": f"{started['redirect_uri']}?state={state}&code={code}"}, want=want)
+
+    def alerts(self):
+        return [a for a in owner.call("GET", "/alerts?open=true") if "sign-in" in a["title"]]
+
+    def info(self):
+        return next(t for t in owner.call("GET", "/backup-targets") if t["id"] == self.id)
+
+
+@extra
+def backups_go_to_cloud_storage():
+    """The real rclone and restic; Google and Microsoft are fakes on this VM."""
+    owner.job("PUT", "/features/cloud", {"enabled": True})
+    assert next(p for p in owner.call("GET", "/system/software")["programs"] if p["id"] == "rclone")["installed"]
+    cloud = fake_cloud.FakeCloud()
+    cloud.start()
+    sh("systemctl", "restart", "bulwarkcp-api")  # it reads the certificates of the system once
+    until(lambda: owner.call("GET", "/session")["state"] == "full")
+    site = f"/sites/{sites['shop']}"
+    plan = owner.call("GET", site + "/backup-plan")
+    write("shop", "public/marker.php", "<?php echo 'CLOUDMARKER';")
+    pathlib.Path("/srv/sites/shop/app/big.bin").write_bytes(os.urandom(12 << 20))  # sent in parts
+    sh("chown", "s_shop:s_shop", "/srv/sites/shop/app/big.bin")
+    hostile_link()
+
+    def damage_and_restore(place):
+        backup = owner.call("GET", site + "/backups?place=" + place)[0]
+        write("shop", "public/marker.php", "<?php echo 'broken';")
+        owner.job("POST", site + "/backups/restore", {"snapshot": backup["id"], "place": place, "in_place": True, "databases": True})
+        assert visit("shop.test", "/marker.php")[0] == "CLOUDMARKER", visit("shop.test", "/marker.php")
+        return backup
+
+    for kind in ("gdrive", "onedrive"):
+        target = CloudTarget(cloud, kind)
+        target.sign_in({"target_id": target.id}, code="bad", want=422)
+        both = plan | {"second_target_id": target.id}
+        owner.call("PUT", site + "/backup-plan", both | {"format": "snapshots"})
+        for _ in range(2):  # the second run needs the token of the first
+            owner.job("POST", site + "/backups")
+        stored = target.drive.paths()
+        assert "/Bulwark CP/config" in stored and not any(b"CLOUDMARKER" in data for data in stored.values()), list(stored)
+        damage_and_restore("second")
+
+        password = owner.call("PUT", site + "/backup-plan", both | {"format": "zip", "generate_zip_password": True})["zip_password"]
+        owner.job("POST", site + "/backups")
+        backup = damage_and_restore("second")
+        data = target.drive.paths()[f"/Bulwark CP/zip/shop/{backup['file']}"]
+        assert hashlib.sha256(data).hexdigest() == backup["id"] and backup["encrypted"] and not backup["download"], backup
+        opens_with_7zip(data, password)
+        owner.call("GET", f"{site}/backups/raw?id={backup['id']}&place=second", want=404)
+
+        # Google or Microsoft ends the access: the first backup goes on, and people are told what to do.
+        cloud.signed_out = True
+        job = owner.call("POST", site + "/backups")["job_id"]
+        until(lambda: owner.call("GET", f"/jobs/{job}")["job"]["state"] == "failed")
+        log = json.dumps(owner.call("GET", f"/jobs/{job}"))
+        assert "connect the target again" in log and "ZIP" in owner.call("GET", f"/jobs/{job}")["job"]["result"], log
+        assert target.info()["signed_out"] and len(target.alerts()) == 1, target.alerts()
+        cloud.signed_out = False
+        target.sign_in({"target_id": target.id})
+        assert not target.info()["signed_out"] and not target.alerts()
+        owner.job("POST", site + "/backups")
+        assert len(owner.call("GET", site + "/backups?place=second")) >= 4
+        cloud.account, account = "another", cloud.account
+        target.sign_in({"target_id": target.id}, want=422)
+        cloud.account = account
+
+    owner.call("PUT", "/features/cloud", {"enabled": False}, want=409)
+    zip_to_s3(site, plan, damage_and_restore)
+    seen = sh("journalctl", "-b", "-o", "cat") + open("/var/log/bulwarkcp/audit.log").read() + json.dumps([owner.call("GET", f"/jobs/{j['id']}") for j in owner.call("GET", "/jobs")])
+    for secret in ("fake-client-secret", "refresh-1", "access-1", password, S3_SECRET):
+        assert secret not in seen, secret
+    assert not cloud.problems, cloud.problems
+    owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": 0, "format": "snapshots"})
+    owner.job("PUT", "/features/cloud", {"enabled": False})
+    cloud.stop()
+
+
+S3_SECRET = "fake-secret-key-of-s3"
+
+
+def zip_to_s3(site, plan, damage_and_restore):
+    pathlib.Path("/root/s3/bucket").mkdir(parents=True)
+    server = subprocess.Popen(["/opt/bulwarkcp/rclone/rclone", "serve", "s3", "/root/s3", "--addr", fake_cloud.ADDRESS + ":9444", "--dir-cache-time", "0s", "--auth-key", "fake-key," + S3_SECRET,
+                               "--cert", "/usr/local/share/ca-certificates/fake-cloud.crt", "--key", "/root/fake-cloud/key.pem"], stderr=subprocess.DEVNULL)
+    try:
+        env = [{"name": "AWS_ACCESS_KEY_ID", "value": "fake-key"}, {"name": "AWS_SECRET_ACCESS_KEY", "value": S3_SECRET}, {"name": "AWS_DEFAULT_REGION", "value": "eu-west-1"}]
+        target = owner.call("POST", "/backup-targets", {"name": "S3", "repository": "s3:https://s3.fake.test:9444/bucket/sub", "env": env})["id"]
+        owner.call("PUT", site + "/backup-plan", plan | {"second_target_id": target, "format": "zip", "zip_password": ""})
+        owner.job("POST", site + "/backups")
+        backup = damage_and_restore("second")
+        stored = pathlib.Path("/root/s3/bucket/sub/zip/shop") / backup["file"]
+        assert not backup["encrypted"] and zipfile.ZipFile(stored).testzip() is None
+        # A file that somebody deleted there is not offered anymore.
+        stored.unlink()
+        assert backup["id"] not in [b["id"] for b in owner.call("GET", site + "/backups?place=second")]
+    finally:
+        server.terminate()
+
+
+def opens_with_7zip(data, password):
+    if not shutil.which("7z") or not shutil.which("bsdtar"):
+        sh("apt-get", "install", "-y", "-q", "p7zip-full", "libarchive-tools")
+    file, folder = pathlib.Path("/root/test.zip"), pathlib.Path("/root/unzipped")
+    file.write_bytes(data)
+    assert "Everything is Ok" in sh("7z", "t", "-p" + password, str(file)) and subprocess.run(["7z", "t", "-pwrong", str(file)], capture_output=True).returncode != 0
+    assert "AES-256" in sh("7z", "l", "-slt", "-p" + password, str(file))
+    sh("7z", "x", "-y", "-p" + password, f"-o{folder}", "-snld", "-x!app/links/shadow", str(file))  # refuses links that lead out, and from 25 on without -snld also ../
+    assert "CLOUDMARKER" in (folder / "app/public/marker.php").read_text() and list((folder / "backups").glob("*.sql.gz")), list(folder.rglob("*"))[:20]
+    assert os.readlink(folder / "app/links/inner") == "../public/index.php"
+    shutil.rmtree(folder)
+    # A second program with code of its own; it reads files but no encrypted links, and says so at the end. The entries have no CRC, only the
+    # checksum of the encryption.
+    assert "CLOUDMARKER" in sh("bsdtar", "-xOf", str(file), "--passphrase", password, "app/public/marker.php", check=False)
+    assert all(e.CRC == 0 for e in zipfile.ZipFile(file).infolist())
+    file.unlink()
+
+
+@extra
+def node_app():
+    component("node24")
+    owner.job("POST", "/sites", {"name": "napp", "certificate": False, "config": config("app", "napp.test", docroot=".", command=["node", "server.js"], port=3100)})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    write("napp", "server.js", """require('http').createServer((q, r) => r.end(q.headers['x-forwarded-for'] + ' ' + process.getuid())).listen(process.env.PORT, '127.0.0.1');""")
+    owner.job("POST", f"/sites/{sites['napp']}/restart")
+    body, code = visit("napp.test")
+    assert code == "200" and body.startswith("127.0.0.1 ") and body.split()[1] != "0", (body, code)
+    write("beta", "public/spy3.php", "<?php echo @file_get_contents('http://127.0.0.1:3100/', false, stream_context_create(['http' => ['timeout' => 3]])) ? 'REACHED' : 'end';")
+    assert visit("beta.test", "/spy3.php")[0] == "end", "a site reaches the app of another site"
+
+
+@extra
+def git_deploy_and_rollback():
+    owner.job("POST", "/sites", {"name": "gitty", "certificate": False, "config": config("static", "gitty.test", docroot=".")})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    git = f"/sites/{sites['gitty']}/git"
+    owner.call("PUT", git, {"repository": "https://github.com/octocat/Hello-World.git", "ref": "master", "build": [], "shared": [], "keep": 3})
+    owner.job("POST", git + "/deploy")
+    assert visit("gitty.test", "/README") == ["Hello World!\n", "200"], visit("gitty.test", "/README")
+    assert visit("gitty.test", "/.git/config")[1] != "200"
+    time.sleep(1.1)  # releases are named by the second
+    owner.job("POST", git + "/deploy")
+    state = owner.call("GET", git)
+    older = next(r for r in state["releases"] if r != state["current"])
+    owner.job("POST", git + "/rollback", {"release": older})
+    assert owner.call("GET", git)["current"] == older and visit("gitty.test", "/README")[1] == "200"
+    owner.call("DELETE", git)
+    assert "gitty" not in sh("ls", "/etc/bulwarkcp/ssh/deploy") and visit("gitty.test", "/README")[1] == "200"
+
+
+@extra
+def sftp_stays_in_the_site():
+    sh("sh", "-c", "rm -f /root/sftp /root/sftp.pub; ssh-keygen -q -t ed25519 -N '' -f /root/sftp")
+    owner.job("POST", f"/sites/{sites['shop']}/ssh-keys", {"name": "Laptop", "public_key": open("/root/sftp.pub").read().strip()})
+    options = ["-i", "/root/sftp", "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes"]
+    run = lambda commands: subprocess.run(["sftp", *options, "-b", "-", "s_shop@localhost"], input=commands, capture_output=True, text=True)
+    done = run("put /etc/hostname public/up.txt\nls /\n")
+    assert done.returncode == 0 and "srv" not in done.stdout, done
+    assert visit("shop.test", "/up.txt")[1] == "200"
+    assert run("get /etc/passwd\n").returncode != 0
+    assert subprocess.run(["ssh", *options, "s_shop@localhost", "id"], capture_output=True, text=True).returncode != 0
+    forward = subprocess.run(["ssh", *options, "-o", "ExitOnForwardFailure=yes", "-W", "127.0.0.1:8443", "s_shop@localhost"], input="GET / HTTP/1.0\r\n\r\n", capture_output=True, text=True, timeout=20)
+    assert "HTTP" not in forward.stdout, "a site user can tunnel to the panel"
+    owner.job("POST", f"/sites/{sites['shop']}/suspend")
+    refused = run("ls /\n")
+    owner.job("POST", f"/sites/{sites['shop']}/resume")
+    assert refused.returncode != 0 and "Permission denied" in refused.stderr, refused
+    assert run("ls /\n").returncode == 0, "SFTP did not come back"
+
+
+@extra
+def postgresql():
+    component("postgresql")
+    owner.job("POST", "/databases", {"engine": "postgresql", "name": "pgshop", "site_id": sites["beta"]})
+    database = next(d for d in owner.call("GET", "/databases") if d["name"] == "pgshop")
+    password = owner.call("POST", f"/databases/{database['id']}/password")["password"]
+    write("beta", "public/pg.php", f"<?php echo (new PDO('pgsql:host=127.0.0.1;dbname=pgshop', '{database['username']}', '{password}'))->query('SELECT 40 + 2')->fetchColumn();")
+    assert visit("beta.test", "/pg.php") == ["42", "200"], visit("beta.test", "/pg.php")
+    owner.job("POST", f"/databases/{database['id']}/dump")
+    size = lambda: sh("runuser", "-u", "postgres", "--", "psql", "-Atc", "SHOW shared_buffers")
+    large = next(o["mb"] for s in owner.call("GET", "/database-memory")["servers"] if s["engine"] == "postgresql" for o in s["options"] if o["profile"] == "large")
+    assert size() == "128MB"
+    owner.job("PUT", "/database-memory", {"engine": "postgresql", "profile": "large"})
+    assert size() == f"{large}MB" and visit("beta.test", "/pg.php") == ["42", "200"], size()
+    # The server's own setting wins over every file, so the panel goes back.
+    owner.job("PUT", "/database-memory", {"engine": "postgresql", "profile": "small"})
+    sh("runuser", "-u", "postgres", "--", "psql", "-c", "ALTER SYSTEM SET shared_buffers = '64MB'")
+    assert "another config file" in refused(owner.job, "PUT", "/database-memory", {"engine": "postgresql", "profile": "large"})
+    sh("runuser", "-u", "postgres", "--", "psql", "-c", "ALTER SYSTEM RESET shared_buffers")
+    owner.job("PUT", "/database-memory", {"engine": "postgresql", "profile": "large"})
+    owner.job("PUT", "/database-memory", {"engine": "postgresql", "profile": "small"})
+    assert size() == "128MB" and not sh("sh", "-c", "find /etc/postgresql -name '*bulwarkcp*'")
+
+
+@extra
+def wordpress():
+    password = "it's \\ \"$HOME\" & <b>10%</b>"
+    setup = {"title": "Dana's <blog>", "admin_user": "dana", "admin_email": "dana@example.com", "admin_password": password}
+    site = {"name": "blog", "certificate": False, "app": "wordpress", "database": "mariadb", "config": config("php", "blog.test", docroot=".", php_version="8.4")}
+    assert owner.call("POST", "/sites", site, want=422)["field"] == "wordpress"
+    job = owner.call("POST", "/sites", site | {"wordpress": setup})["job_id"]
+    state, arguments = "", ""
+    while state not in ("done", "failed", "canceled"):  # nobody may reach a setup page, and ps must not show the password
+        for path in ("/wp-admin/install.php", "/wp-admin/setup-config.php", "/.bcp-wordpress/wp-admin/install.php"):
+            body, code = visit("blog.test", path)
+            assert code != "200" or "already installed" in body.lower(), (path, body[:300])
+        arguments += sh("ps", "axww", "-o", "args")
+        answer = owner.call("GET", f"/jobs/{job}")
+        state = answer["job"]["state"]
+    assert state == "done", answer
+    assert password not in arguments + json.dumps(answer) + sh("journalctl", "-b", "-o", "cat")
+    body, code = visit("blog.test")
+    assert code == "200" and "Dana&#039;s &lt;blog&gt;" in body, (code, body[:300])
+    assert "already installed" in visit("blog.test", "/wp-admin/install.php")[0].lower()
+    assert visit("blog.test", "/hello-world/")[1] == "200", "readable addresses do not work"
+    curl = ["curl", "-s", "-m", "20", "--resolve", "blog.test:80:127.0.0.1", "-b", "wordpress_test_cookie=WP+Cookie+check", "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}"]
+    login = [sh(*curl, "--data-urlencode", "log=dana", "--data-urlencode", "pwd=" + p, "http://blog.test/wp-login.php") for p in (password, "wrong")]
+    assert login == ["302 http://blog.test/wp-admin/", "200"], login
+    assert sh("stat", "-c", "%a %U", "/srv/sites/blog/app/wp-config.php") == "600 s_blog"
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    no_uploaded_php("blog", "", "wp-content/uploads/")
+    again = owner.call("POST", f"/sites/{sites['blog']}/wordpress", setup)["job_id"]  # refuses a folder in use
+    while (answer := owner.call("GET", f"/jobs/{again}"))["job"]["state"] in ("queued", "running"):
+        time.sleep(0.3)
+    assert "not empty" in answer["job"]["error"], answer
+    assert visit("blog.test")[1] == "200"
+    # The same rules in a site that existed before.
+    owner.job("POST", "/sites", {"name": "later", "certificate": False, "config": config("php", "later.test", php_version="8.4")})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    owner.job("POST", f"/sites/{sites['later']}/wordpress", setup)
+    assert visit("later.test", "/hello-world/")[1] == "200"
+    no_uploaded_php("later", "public/", "wp-content/uploads/")
+    later = sites["later"]
+    assert "already" in owner.call("POST", "/sites/php-version", {"site_ids": [later], "version": "8.4"})["skipped"][0]["reason"]
+    change = owner.call("POST", "/sites/php-version", {"site_ids": [later], "version": "7.4"})["jobs"][0]["job_id"]
+    assert "not installed" in wait(change)["job"]["error"]
+    assert owner.call("GET", f"/sites/{later}")["config"]["php_version"] == "8.4" and visit("later.test")[1] == "200"
+    base = next(d for d in owner.call("GET", "/databases") if d["site_id"] == later)
+    owner.job("POST", f"/databases/{base['id']}/dump")
+    dump = owner.call("GET", f"/sites/{later}/dumps")["dumps"][0]["path"]
+    owner.job("POST", f"/databases/{base['id']}/import", {"path": dump})
+    assert visit("later.test", "/hello-world/")[1] == "200"
+
+
+@extra
+def wordpress_updates():
+    blog, plugin = f"/sites/{sites['blog']}/wordpress", "/srv/sites/blog/app/wp-content/plugins/akismet/akismet.php"
+    text = open(plugin).read()
+    write("blog", "wp-content/plugins/akismet/akismet.php", re.sub(r"^( \* )?Version: .*$", r"\1Version: 1.0", text, count=1, flags=re.M))
+    owner.job("POST", blog + "/updates", {"install": "none"})
+    waiting = {u["name"]: u for u in owner.call("GET", blog)["updates"]}
+    assert any("Akismet" in name and u["from"] == "1.0" for name, u in waiting.items()), waiting
+    owner.job("POST", blog + "/updates", {"install": "all"}, timeout=600)
+    state = owner.call("GET", blog)
+    assert owner.call("GET", f"/sites/{sites['blog']}")["app"] == "wordpress"
+    assert state["version"] and not state["updates"], state
+    assert "Version: 1.0\n" not in open(plugin).read() and visit("blog.test", "/hello-world/")[1] == "200"
+
+
+def wait(job):
+    while (answer := owner.call("GET", f"/jobs/{job}"))["job"]["state"] in ("queued", "running"):
+        time.sleep(0.3)
+    return answer
+
+
+def install(name, app, version="8.4", installers=(), during=lambda: None, **more):
+    """Creates a site with an app and watches it like a curious visitor. Returns the finished job."""
+    kind, setup = more.pop("kind", "php"), more.pop("setup", {})
+    body = {"name": name, "certificate": False, "app": app, "setup": setup, "config": config(kind, f"{name}.test", php_version=version if kind == "php" else "", php=PHP)}
+    job, arguments, state = owner.call("POST", "/sites", body | more)["job_id"], "", ""
+    while state not in ("done", "failed", "canceled"):
+        for path in ("/", *installers):
+            page, code = visit(f"{name}.test", path)
+            state = (answer := owner.call("GET", f"/jobs/{job}"))["job"]["state"]
+            assert code != "200" or state != "running" or "install" not in page.lower(), (path, page[:300])
+        arguments += sh("ps", "axww", "-o", "args")
+        during()
+    if password := setup.get("admin_password"):
+        assert password not in arguments + json.dumps(answer) + sh("journalctl", "-b", "-o", "cat"), "the password leaked"
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    assert not os.path.exists(f"/srv/sites/{name}/install"), "the folder of the installation stayed"
+    return answer
+
+
+def sign_in(domain, path, **fields):
+    """Fills in the form with its hidden fields and returns the status and the address that follows."""
+    jar = f"/tmp/{domain}.cookies"
+    curl = ["curl", "-s", "-m", "60", "--resolve", f"{domain}:80:127.0.0.1", "-c", jar, "-b", jar]
+    pathlib.Path(jar).unlink(missing_ok=True)
+    page = sh(*curl, "-L", f"http://{domain}{path}")
+    hidden = {}
+    for tag in re.findall(r"<input[^>]*>", page):
+        found = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
+        if found.get("type") == "hidden" and "name" in found:
+            hidden[found["name"]] = html.unescape(found.get("value", ""))
+    action = html.unescape((re.findall(r'<form[^>]*action="([^"]*)"', page) or [path])[0])
+    data = [part for name, value in (hidden | fields).items() for part in ("--data-urlencode", f"{name}={value}")]
+    return sh(*curl, "-o", "/dev/null", "-w", "%{http_code} %{redirect_url}", "-e", f"http://{domain}{path}", *data, f"http://{domain}{action}" if action.startswith("/") else action)
+
+
+PHP = {"memory_mb": 256, "upload_mb": 16, "max_execution_s": 60, "max_children": 3, "display_errors": False}
+ADMIN = {"title": "Dana's <shop>", "admin_user": "dana", "admin_email": "dana@example.com", "admin_password": "it's \\ \"$HOME\" & <b>10%</b> A1"}
+
+
+def no_uploaded_php(name, docroot, folder):
+    if folder:  # a new site may lack it
+        owner.call("POST", f"/sites/{sites[name]}/files/mkdir", {"path": f"{docroot}{folder}".rstrip("/")})
+    write(name, f"{docroot}{folder}x.php", "<?php echo 6 * 7;")
+    body, code = visit(f"{name}.test", f"/{folder}x.php")
+    assert code == "404" and "42" not in body, (code, body[:200])
+
+
+def cron_of(name):
+    return {c["name"]: c for c in owner.call("GET", f"/sites/{sites[name]}/cron")}
+
+
+def cron_works(name, title):
+    cron = cron_of(name)[title]
+    answer = wait(owner.call("POST", f"/sites/{sites[name]}/cron/{cron['id']}/run")["job_id"])
+    assert answer["job"]["state"] == "done", answer
+    unit = f"bulwarkcp-cron-{name}-{cron['id']}.service"
+    for _ in range(600):
+        if sh("systemctl", "show", "-P", "ActiveState", unit) not in ("active", "activating", "deactivating"):
+            break
+        time.sleep(0.2)
+    log = sh("journalctl", "-u", unit, "-n", "20", "-o", "cat")
+    assert sh("systemctl", "show", "-P", "Result", unit) == "success" and "Finished" in log, log
+
+
+def app_tools():
+    for name in ("composer", "node24", "php8.5", "mariadb"):
+        component(name)
+
+
+@extra
+def typo3():
+    app_tools()
+    killed = []
+
+    def kill():  # once, in the middle of the setup
+        if not killed and int(sh("mariadb", "-N", "-e", "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'typo'") or 0) > 5:
+            killed.append(subprocess.run(["pkill", "-KILL", "-f", "vendor/bin/typo3 setup"]).returncode)
+
+    installers = ("/typo3/install.php", "/?__typo3_install", "/index.php?__typo3_install")
+    weak = {"name": "typo", "certificate": False, "app": "typo3", "database": "mariadb", "setup": ADMIN | {"admin_password": "no digits here"}, "config": config("php", "typo.test", php_version="8.4")}
+    assert owner.call("POST", "/sites", weak, want=422)["field"] == "setup.admin_password"
+    answer = install("typo", "typo3", installers=installers, during=kill, database="mariadb", setup=ADMIN)
+    assert killed == [0] and answer["job"]["state"] == "failed", (killed, answer)
+    assert visit("typo.test", "/?__typo3_install")[1] != "200"
+    again = {"app": "typo3", "setup": ADMIN}
+    answer = wait(owner.call("POST", f"/sites/{sites['typo']}/app", again)["job_id"])
+    assert answer["job"]["state"] == "done", answer
+    print(answer["job"]["result"])
+    body, code = visit("typo.test")
+    assert code == "200", (code, body[:500])
+    for path in installers:
+        body, code = visit("typo.test", path)
+        assert "Install Tool" not in body or "locked" in body.lower() or "disabled" in body.lower(), (path, code, body[:500])
+    fields = {"username": "dana", "login_status": "login", "commandLI": "Login"}
+    good, bad = (sign_in("typo.test", "/typo3/", userident=p, **fields) for p in (ADMIN["admin_password"], "wrong"))
+    assert good.startswith("303 ") and good != bad, (good, bad)
+    login = sh("curl", "-sL", "--resolve", "typo.test:80:127.0.0.1", "http://typo.test/typo3/")
+    asset = html.unescape(re.findall(r'"(/_assets/[^"]+\.css[^"]*)"', login)[0])
+    assert visit("typo.test", asset)[1] == "200", asset
+    settings = open("/srv/sites/typo/app/config/system/settings.php").read()
+    assert "'password' =>" not in settings.split("'EXTENSIONS'")[0], settings[:800]
+    no_uploaded_php("typo", "public/", "fileadmin/")
+    # TYPO3's default folder mode is 2775; a sandbox that refuses it breaks sites brought from elsewhere
+    assert sh("find", "/srv/sites/typo/app/var", "-type", "d", "-perm", "-2000"), "no folder with TYPO3's own mode"
+    cron_works("typo", "TYPO3 scheduler")
+    change = owner.call("GET", f"/sites/{sites['typo']}")["config"] | {"domains": ["neu.test"]}
+    owner.job("PUT", f"/sites/{sites['typo']}", {"config": change})
+    assert visit("neu.test")[1] == "200" and "username" in visit("neu.test", "/typo3/login")[0]
+
+
+def drupal_site(name, version):
+    installers = ("/core/install.php", "/install.php", "/index.php/core/install.php")
+    answer = install(name, "drupal", version, installers=installers, database="mariadb", setup=ADMIN)
+    assert answer["job"]["state"] == "done", answer
+    print(answer["job"]["result"])
+    body, code = visit(f"{name}.test")
+    assert code == "200" and "Dana&#039;s &lt;shop&gt;" in body, (code, body[:500])
+    assert visit(f"{name}.test", "/core/install.php")[1] == "404"
+    good, bad = (sign_in(f"{name}.test", "/user/login", name="dana", **{"pass": p}) for p in (ADMIN["admin_password"], "wrong"))
+    assert good.startswith("303 ") and "/user/1" in good and bad.startswith("200"), (good, bad)
+    style = html.unescape(re.findall(r'href="(/sites/default/files/css/[^"]+)"', body)[0])
+    assert visit(f"{name}.test", style)[1] == "200", style
+    settings = open(f"/srv/sites/{name}/app/web/sites/default/settings.php").read()
+    password = next(v for v in open(f"/etc/bulwarkcp/env/{name}.env") if v.startswith("DB_PASSWORD=")).split("=", 1)[1].strip().strip('"')
+    assert password not in settings
+    no_uploaded_php(name, "web/", "sites/default/files/")
+    for path in ("/core/core.services.yml", "/composer.json", "/core/modules/node/node.module"):
+        assert visit(f"{name}.test", path)[1] in ("403", "404"), path
+    cron_works(name, "Drupal cron")
+
+
+@extra
+def drupal():
+    app_tools()
+    drupal_site("drupal", "8.4")
+    drupal_site("drupala", "8.5")
+
+
+@extra
+def symfony():
+    app_tools()
+    for name, setup in (("sym", {}), ("symweb", {"webapp": True})):
+        answer = install(name, "symfony", setup=setup)
+        assert answer["job"]["state"] == "done", answer
+        print(answer["job"]["result"])
+        body, code = visit(f"{name}.test")
+        assert code == "200" and "Symfony is running" in body, (code, body[:500])
+        assert visit(f"{name}.test", "/missing")[1] == "404"
+    env = {e["name"] for e in owner.call("GET", f"/sites/{sites['sym']}/env")}
+    assert {"APP_ENV", "APP_SECRET"} <= env
+    no_uploaded_php("sym", "public/", "")
+    # A site in use refuses another app and keeps its settings.
+    before = owner.call("GET", f"/sites/{sites['sym']}")["config"]
+    answer = wait(owner.call("POST", f"/sites/{sites['sym']}/app", {"app": "drupal", "setup": ADMIN})["job_id"])
+    assert "not empty" in answer["job"]["error"], answer
+    assert owner.call("GET", f"/sites/{sites['sym']}")["config"] == before and visit("sym.test")[1] == "200"
+
+
+@extra
+def astro():
+    app_tools()
+    answer = install("astro", "astro", kind="static")
+    assert answer["job"]["state"] == "done", answer
+    print(answer["job"]["result"])
+    body, code = visit("astro.test")
+    assert code == "200" and "Astro" in body, (code, body[:500])
+    write("astro", "src/pages/index.astro", "<html lang='en'><body><h1>Second build</h1></body></html>")
+    cron_works("astro", "Rebuild the site")
+    assert "Second build" in visit("astro.test")[0]
+    assert owner.call("GET", f"/sites/{sites['astro']}/cron")[0]["enabled"] is False
+
+
+def runtime(site, version, domain="frank.test", want=None, **php):
+    base = config("php", domain, php_version=version, front_controller=True, snippet='location ~ "^/uploads/.*\\.php" { return 403; }')
+    body = {"config": base | {"php": base["php"] | php}}
+    return owner.call("PUT", f"/sites/{sites[site]}", body, want=want) if want else owner.job("PUT", f"/sites/{sites[site]}", body)
+
+
+def refused(call, *args, **more):
+    try:
+        call(*args, **more)
+    except AssertionError as error:
+        return str(error)
+    raise AssertionError("this was accepted")
+
+
+FACTS = """<?php header('Content-Type: application/json'); echo json_encode(array_intersect_key($_SERVER, array_flip(['REMOTE_ADDR', 'HTTPS', 'REQUEST_SCHEME',
+    'SERVER_PORT', 'SERVER_NAME', 'SERVER_PROTOCOL', 'REQUEST_URI', 'QUERY_STRING', 'SCRIPT_NAME', 'SCRIPT_FILENAME', 'PATH_INFO', 'PHP_SELF', 'DOCUMENT_ROOT', 'HTTP_HOST']))
+    + ['sapi' => PHP_SAPI, 'cwd' => getcwd(), 'limit' => ini_get('memory_limit'), 'basedir' => ini_get('open_basedir'), 'prepend' => ini_get('auto_prepend_file'), 'method' => $_SERVER['REQUEST_METHOD']]);"""
+
+WORKER = """<?php $boot = bin2hex(random_bytes(4)); $n = 0;
+    while (frankenphp_handle_request(function () use ($boot, &$n) { echo $boot, ' ', ++$n, ' RELEASE'; })) {}"""
+
+
+@extra
+def frankenphp():
+    trusted = lambda: sh("sh", "-c", "sha256sum < /etc/ssl/certs/ca-certificates.crt; ls /usr/local/share/ca-certificates")
+    before = trusted()
+    site = {"name": "frank", "certificate": False, "config": config("php", "frank.test", php_version="8.4", front_controller=True)}
+    owner.job("POST", "/sites", site)
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    write("frank", "public/index.php", FACTS)
+    assert "not installed" in refused(runtime, "frank", "8.5", runtime="frankenphp")
+    assert json.loads(visit("frank.test")[0])["sapi"] == "fpm-fcgi"
+    component("frankenphp8.5")
+    assert trusted() == before, "the package added a certificate authority"
+    assert sh("systemctl", "is-enabled", "frankenphp.service", check=False) == "masked"
+    assert owner.call("GET", "/system")["frankenphp"] == "8.5" and "frankenphp" not in sh("ss", "-Hltnp") + sh("ps", "-eo", "comm")
+    assert "8.5 only" in refused(runtime, "frank", "8.4", runtime="frankenphp")
+
+    # Both directions while visitors come; the same script has to see the same server.
+    load = subprocess.Popen(["sh", "-c", "while [ ! -e /tmp/frank-stop ]; do curl -s -o /dev/null -w '%{http_code}\\n' --resolve frank.test:80:127.0.0.1 http://frank.test/; done"], stdout=subprocess.PIPE, text=True)
+    paths = ["/", "/index.php?a=b%20c&d", "/index.php/x/y%20z?q=1", "/pretty/%C3%BC?x", "/index.php/"]
+    facts = lambda: [json.loads(visit("frank.test", p)[0]) for p in paths]
+    fpm = facts()
+    runtime("frank", "8.5", runtime="frankenphp")
+    franken = facts()
+    runtime("frank", "8.4")
+    assert facts() == fpm
+    runtime("frank", "8.5", runtime="frankenphp")
+    open("/tmp/frank-stop", "w").close()
+    codes = load.communicate()[0].split()
+    sh("rm", "/tmp/frank-stop")
+    assert len(codes) > 50 and set(codes) == {"200"}, (len(codes), set(codes))
+    for a, b in zip(fpm, franken):
+        assert b.pop("HTTPS") == ""  # FrankenPHP sets it always, and leaves it empty for plain HTTP
+        assert b.pop("sapi") == "frankenphp" and a.pop("sapi") == "fpm-fcgi" and a == b, (a, b)
+    units = sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "bulwarkcp-site-frank*")
+    assert "bulwarkcp-site-frank.s" not in units and "frankenphp.service" in units, units
+    assert next(u for u in owner.call("GET", f"/sites/{sites['frank']}/units") if u["name"].startswith("bulwarkcp-site-frank"))["active"] == "active"
+
+    # Only nginx picks the script.
+    public = "/srv/sites/frank/app/public"
+    sh("mkdir", "-p", public + "/uploads", public + "/.hidden")
+    for name in ("A.php", "%41.php", "uploads/evil.php", ".hidden/x.php", ".x.php", "a b.php", "q?x.php"):
+        open(f"{public}/{name}", "w").write(f"<?php echo 'ran {name}';")
+    open("/srv/sites/frank/app/secret.php", "w").write("<?php echo 'ran secret';")
+    sh("chown", "-R", "s_frank:s_frank", "/srv/sites/frank/app")
+    got = lambda path, *more: sh("curl", "-s", "--path-as-is", "--resolve", "frank.test:80:127.0.0.1", *more, "http://frank.test" + path)
+    assert [got(p) for p in ("/A.php", "/%2541.php", "/a%20b.php")] == ["ran A.php", "ran %41.php", "ran a b.php"]
+    for path in ("/q%3Fx.php", "/A.php%0a", "/A.php%00", "/%0aA.php", "/.x.php", "/.hidden/x.php", "/%2ex.php", "/../secret.php", "/%2e%2e/secret.php", "/x.php/../../secret.php", "/index.php/%252e%252e/A.php",
+                 "/uploads/evil.php", "/index.php/%252e%252e/uploads/evil.php", "/index.php/..%2fuploads/evil.php", "/%252e%252e/secret.php", "//A.php/../.x.php"):
+        assert "ran " not in got(path), (path, got(path))
+    for header in ("X-Bcp-Script: /uploads/evil.php", "X-Bcp-Uri: /uploads/evil.php", "X-Bcp-Addr: 1.2.3.4", "X_Bcp_Addr: 1.2.3.4", "X-Bcp-Https: on", "X-Bcp-Path-Info: /evil", "X-Forwarded-Proto: https", "Connection: X-Bcp-Addr"):
+        assert json.loads(got("/", "-H", header)) == json.loads(got("/")), header
+
+    # The site's own files and variables can't change the settings; other sites can't reach the socket.
+    for name in ("php.ini", "public/php.ini", "public/.user.ini"):
+        open(f"/srv/sites/frank/app/{name}", "w").write("memory_limit=999M\nopen_basedir=/\nauto_prepend_file=/etc/hostname\n")
+    sh("chown", "-R", "s_frank:s_frank", "/srv/sites/frank/app")
+    owner.job("POST", f"/sites/{sites['frank']}/restart")
+    assert json.loads(got("/")) == franken[0] | {"sapi": "frankenphp", "HTTPS": ""}
+    assert "reserved" in refused(owner.job, "PUT", f"/sites/{sites['frank']}/env", {"name": "PHP_INI_SCAN_DIR", "value": "/srv/sites/frank/app"})
+    owner.job("DELETE", f"/sites/{sites['frank']}/env?name=PHP_INI_SCAN_DIR")
+    write("beta", "public/spy5.php", "<?php echo @stream_socket_client('unix:///run/bulwarkcp-site/frank/frankenphp.sock') ? 'REACHED' : 'end';")
+    assert visit("beta.test", "/spy5.php")[0] == "end", "a site reaches the FrankenPHP of another site"
+
+    # Worker mode.
+    php = {"runtime": "frankenphp", "worker_script": "worker.php", "workers": 2}
+    runtime("frank", "8.5", want=422, **php | {"worker_script": "../worker.php"})
+    runtime("frank", "8.5", want=422, **php | {"workers": 4})
+    assert "no file worker.php" in refused(runtime, "frank", "8.5", **php) and json.loads(got("/"))["sapi"] == "frankenphp"
+    write("frank", "public/worker.php", "<?php throw new Exception('boot failed');")
+    message = refused(runtime, "frank", "8.5", **php)
+    assert "boot failed" in message and json.loads(got("/"))["sapi"] == "frankenphp", message
+    write("frank", "public/worker.php", WORKER)
+    runtime("frank", "8.5", **php)
+    answers = [got("/any/address?x=1").split() for _ in range(12)]
+    assert len({a[0] for a in answers}) <= 2 and max(int(a[1]) for a in answers) > 3, answers
+    assert got("/A.php") == "ran A.php"
+    write("frank", "public/worker.php", WORKER.replace("RELEASE", "second"))
+    assert got("/").split()[2] == "RELEASE"
+    owner.job("POST", f"/sites/{sites['frank']}/restart")
+    assert got("/").split()[2] == "second"
+
+    # Commands use the same PHP; a runaway request hurts only this site.
+    cron = f"/sites/{sites['frank']}/cron"
+    owner.job("POST", cron, {"name": "which", "schedule": "*-*-* 03:00:00", "command": ["php", "-r", "exit;"], "timeout_s": 30, "enabled": True})
+    command = lambda: sh("sh", "-c", "grep -h ^ExecStart= /etc/systemd/system/bulwarkcp-cron-frank-*.service")
+    assert "/usr/bin/php-zts" in command(), command()
+    write("frank", "public/eat.php", "<?php ini_set('memory_limit', -1); $a = []; while (true) $a[] = str_repeat(random_bytes(1024), 1024);")
+    visit("frank.test", "/eat.php")
+    for _ in range(40):
+        if got("/").endswith("second"):
+            break
+        time.sleep(0.5)
+    assert got("/").endswith("second") and visit("beta.test", "/spy5.php")[1] == "200"
+
+    owner.job("POST", f"/sites/{sites['frank']}/clone", {"name": "frank2", "domain": "frank2.test", "staging": True, "databases": False})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    assert owner.call("GET", f"/sites/{sites['frank2']}")["config"]["php"]["worker_script"] == "worker.php"
+    owner.job("DELETE", f"/sites/{sites['frank2']}")
+    owner.job("DELETE", f"/sites/{sites['frank']}")
+    left = sh("ps", "-eo", "comm") + sh("sh", "-c", "find /etc/bulwarkcp/frankenphp /etc/systemd/system -name '*frank*' -type f")  # the package's own service is a link: masked
+    assert "frankenphp" not in left.replace("/etc/bulwarkcp/frankenphp\n", ""), left
+    owner.job("POST", f"/sites/{sites['frank']}/restore")
+    assert got("/").endswith("second")
+    runtime("frank", "8.4")
+    assert "/usr/bin/php8.4" in command() and "frankenphp" not in sh("ps", "-eo", "comm")
+
+
+@extra
+def frankenphp_with_performance():
+    cache = {"enabled": True, "seconds": 600, "disk_mb": 20, "exclude": []}
+    base = config("php", "swift.test", php_version="8.5", front_controller=True, performance="fast", page_cache=cache)
+    base["php"]["runtime"] = "frankenphp"
+    owner.job("POST", "/sites", {"name": "swift", "certificate": False, "config": base})
+    path = f"/sites/{next(s['id'] for s in owner.call('GET', '/sites') if s['name'] == 'swift')}"
+    sites["swift"] = int(path.rsplit("/", 1)[1])
+    write("swift", "public/index.php", MOODS)
+    page_cache_is_careful("swift.test")
+    unit = "bulwarkcp-site-swift-frankenphp.service"
+    assert sh("systemctl", "is-enabled", unit) == "enabled"
+    owner.job("PUT", path, {"config": base | {"page_cache": None, "performance": "save_memory"}})
+    assert sh("systemctl", "is-enabled", unit, check=False) == "static" and ask("swift.test")[1] is None
+    owner.job("DELETE", path)
+
+
+def answers(port):
+    for _ in range(90):
+        if sh("curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", f"http://127.0.0.1:{port}/", check=False) in ("200", "302"):
+            return True
+        time.sleep(2)
+    return False
+
+
+@extra
+def docker_app():
+    owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
+    recipe = next(r for r in owner.call("GET", "/recipes") if r["id"] == "uptime-kuma")
+    owner.job("POST", "/stacks", {"name": "kuma", "recipe": "uptime-kuma", "fields": {}, "limits": recipe["limits"], "ports": recipe["ports"]}, timeout=900)
+    stack = owner.call("GET", f"/stacks/{owner.call('GET', '/stacks')[0]['id']}")
+    port = stack["ports"][0]["port"]
+    assert answers(port), stack["containers"]
+    write("beta", "public/spy4.php", f"<?php echo @file_get_contents('http://127.0.0.1:{port}/', false, stream_context_create(['http' => ['timeout' => 3]])) ? 'REACHED' : 'end';")
+    assert visit("beta.test", "/spy4.php")[0] == "end", "a site reaches a Docker app"
+    assert "dockerd" in processes("c_kuma")
+    uid = int(sh("id", "-u", "c_kuma"))
+    owner.job("PUT", "/features/docker", {"enabled": False})
+    left = [p for p in sh("ps", "-eo", "uid=,args=").splitlines() if int(p.split()[0]) == uid or int(p.split()[0]) >= 100_000_000 or "dockerd" in p]
+    assert not left and not sh("ls", "/var/lib/systemd/linger"), left
+    owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
+    assert owner.call("GET", f"/stacks/{stack['id']}")["state"] == "active" and answers(port)
+    owner.job("POST", "/sites", {"name": "front", "certificate": False, "config": config("proxy", "front.test", docroot="", port=port)})
+    assert visit("front.test")[1] in ("200", "302"), visit("front.test")
+    owner.job("DELETE", f"/stacks/{stack['id']}")
+    assert not sh("getent", "passwd", "c_kuma", check=False)
+
+
+class Login:
+    """ssh in a terminal of its own, as a person has it."""
+
+    def __init__(self, key, *options):
+        self.text, self.code = "", None
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            os.execvp("ssh", ["ssh", "-i", key, "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no", "-o", "LogLevel=ERROR", *options, "webspace@localhost"])
+        self.resize(100, 30)
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def resize(self, cols, rows):
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+    def read(self):
+        try:
+            while part := os.read(self.fd, 4096):
+                self.text += part.decode(errors="replace")
+        except OSError:
+            pass  # that is how the end of a terminal reads
+        self.code = os.waitstatus_to_exitcode(os.waitpid(self.pid, 0)[1])
+
+    def type(self, text):
+        os.write(self.fd, text.encode())
+
+    def until(self, done, what, seconds=10):
+        end = time.time() + seconds
+        while not done():
+            assert time.time() < end, f"ssh: no {what}: {self.text[-600:]!r}"
+            time.sleep(0.05)
+
+    def prompt(self):
+        self.until(lambda: "$ " in self.text or self.code is not None, "prompt")
+        assert self.code is None, self.text
+        return self
+
+    run = Terminal.run
+
+    def refused(self, reason):
+        self.until(lambda: self.code is not None, "refusal")
+        assert self.code != 0 and reason in self.text, (self.code, self.text)
+
+
+@step
+def ssh_opens_only_the_own_site():
+    keys = {}
+    for name in ("alpha", "beta"):
+        keys[name] = f"/root/shell-{name}"
+        sh("sh", "-c", f"rm -f {keys[name]} {keys[name]}.pub; ssh-keygen -q -t ed25519 -N '' -f {keys[name]}")
+    public = lambda name: open(keys[name] + ".pub").read().strip()
+    add = lambda name: {"name": name, "public_key": public(name), "shell": True}
+    path = lambda name: f"/sites/{sites[name]}/ssh-keys"
+    assert owner.call("POST", path("alpha"), add("alpha"), want=403)["code"] == "feature_off"
+    Login(keys["alpha"], "-o", "BatchMode=yes").refused("Permission denied")
+    owner.job("PUT", "/features/ssh", {"enabled": True})
+    for name in keys:
+        owner.job("POST", path(name), add(name))
+    assert "webspace" not in sh("id", "-nG", "s_alpha") and sh("id", "-nG", "webspace") == "webspace"
+    assert owner.call("POST", path("beta"), add("alpha"), want=422)["field"] == "public_key"
+
+    # Each key opens its own site, in the sandbox of that site.
+    alpha, beta = Login(keys["alpha"]).prompt(), Login(keys["beta"]).prompt()
+    assert (alpha.run("id -un"), beta.run("id -un")) == ("s_alpha", "s_beta")
+    assert alpha.run("pwd").startswith("/srv/sites/alpha/app") and alpha.run("ls /srv/sites") == "alpha"
+    assert alpha.run("stty size") == "30 100"
+    alpha.resize(132, 43)
+    alpha.until(lambda: alpha.run("stty size") == "43 132", "new size")
+    open_socket = "php -r 'echo @stream_socket_client(\"unix://%s\") ? \"open\" : \"\";'"
+    secrets = ["cat /etc/bulwarkcp/ssh/shell_keys", "ls /etc/bulwarkcp", "cat /etc/bulwarkcp/panel.key", "ls /var/lib/bulwarkcp", "cat /etc/shadow", "ls /srv/sites/beta",
+               "sudo -n true && echo root", "ps -eo user:20 --no-headers | grep -v s_alpha"]
+    for socket_path in ("/run/bulwarkcp-api/ssh.sock", "/run/bulwarkcp-api/api.sock", "/run/bulwarkcp/agent.sock"):
+        secrets.append(open_socket % socket_path)
+    for secret in secrets:
+        answer = alpha.run(f"({secret}) 2>/dev/null")
+        assert not answer, (secret, answer)
+    assert alpha.run("grep NoNewPrivs /proc/self/status").endswith("1")
+
+    # The website itself can't use the socket either, and the account can do nothing but open a shell.
+    write("beta", "public/ssh.php", "<?php $s = @stream_socket_client('unix:///run/bulwarkcp-api/ssh.sock', $code, $text); echo $s ? 'OPEN' : $text;")
+    assert visit("beta.test", "/ssh.php")[0] == "Permission denied", visit("beta.test", "/ssh.php")
+    options = ["-i", keys["alpha"], "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no", "-o", "BatchMode=yes", "-o", "ExitOnForwardFailure=yes", "-o", "LogLevel=ERROR"]
+    quiet = lambda *args: subprocess.run(args, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=30)
+    for command in (["id"], ["-T"], ["-tt", "id"], ["-s", "sftp"]):
+        flags, rest = [c for c in command if c.startswith("-")], [c for c in command if not c.startswith("-")]
+        answer = quiet("ssh", *options, *flags, "webspace@localhost", *rest)
+        assert answer.returncode != 0 and "uid=" not in answer.stdout, (command, answer)
+        assert command[0] == "-s" or "opens a shell only" in answer.stderr + answer.stdout, (command, answer)  # sshd drops messages of a subsystem
+    open("/root/up.txt", "w").write("x")
+    for copy in (["scp"], ["scp", "-O"]):
+        assert quiet(*copy, *options, "/root/up.txt", "webspace@localhost:/tmp/planted").returncode != 0
+    assert quiet("sftp", *options, "webspace@localhost:/etc/passwd", "/root/got").returncode != 0
+    assert not os.path.exists("/tmp/planted") and not os.path.exists("/root/got")
+    assert "HTTP" not in subprocess.run(["ssh", *options, "-W", "127.0.0.1:8443", "webspace@localhost"], input="GET / HTTP/1.0\r\n\r\n", capture_output=True, text=True, timeout=30).stdout
+    assert quiet("ssh", *options, "-N", "-R", "18999:127.0.0.1:8443", "webspace@localhost").returncode != 0, "-R works"
+    for flag in ("-L", "-D"):
+        tunnel = subprocess.Popen(["ssh", *options, "-N", flag, "18998:127.0.0.1:8443" if flag == "-L" else "18998", "webspace@localhost"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1.5)
+        proxy = ["--socks5", "127.0.0.1:18998", "http://127.0.0.1:8443/healthz"] if flag == "-D" else ["http://127.0.0.1:18998/healthz"]
+        answer = quiet("curl", "-s", "-m", "3", *proxy)
+        tunnel.kill()
+        assert "ok" not in answer.stdout, f"{flag} reaches the panel"
+    os.environ["SSH_AUTH_SOCK"] = "/root/agent.sock"
+    agent = subprocess.Popen(["ssh-agent", "-D", "-a", "/root/agent.sock"], stdout=subprocess.DEVNULL)
+    forwarding = Login(keys["alpha"], "-A", "-X").prompt()
+    for pid in sh("pgrep", "-f", "bulwarkcp-ssh-login").split():
+        environment = open(f"/proc/{pid}/environ").read()
+        assert "SSH_AUTH_SOCK" not in environment and "DISPLAY" not in environment, environment
+    forwarding.type("exit\r")
+    forwarding.until(lambda: forwarding.code == 0, "end after exit")
+    agent.kill()
+    del os.environ["SSH_AUTH_SOCK"]
+    assert not alpha.run("echo $SSH_AUTH_SOCK$SSH_CONNECTION$DISPLAY")
+    assert not sh("pgrep", "-u", "webspace", "-x", "sh|bash|dash", check=False), "a real shell runs as the shared account"
+
+    per_shell = sorted(int(re.search(r"^Pss:\s+(\d+)", open(f"/proc/{pid}/smaps_rollup").read(), re.M).group(1)) for pid in sh("pgrep", "-f", "bulwarkcp-ssh-login").split())
+    print("    memory of the login:", ", ".join(f"{kb / 1024:.1f} MB" for kb in per_shell))
+    third, fourth = Login(keys["alpha"]).prompt(), Login(keys["alpha"]).prompt()
+    Login(keys["alpha"]).refused("Too many shells")
+    third.type("exit\r")
+    third.until(lambda: third.code == 0, "end after exit")
+    os.kill(fourth.pid, signal.SIGKILL)  # the person's connection breaks
+
+    # What takes the right away also ends the open shells.
+    owner.job("POST", f"/sites/{sites['alpha']}/suspend")
+    alpha.until(lambda: alpha.code is not None, "end when suspended", 35)
+    Login(keys["alpha"]).refused("suspended")
+    owner.job("POST", f"/sites/{sites['alpha']}/resume")
+    alpha = Login(keys["alpha"]).prompt()
+    owner.job("DELETE", f"{path('alpha')}/{next(k['id'] for k in owner.call('GET', path('alpha')) if k['shell'])}")
+    alpha.until(lambda: alpha.code is not None, "end after the key was deleted", 35)
+    assert "key" in alpha.text.splitlines()[-1]
+    Login(keys["alpha"], "-o", "BatchMode=yes").refused("Permission denied")
+    assert beta.run("id -un") == "s_beta"
+    owner.job("PUT", "/features/ssh", {"enabled": False})
+    beta.until(lambda: beta.code is not None, "end when switched off", 35)
+    Login(keys["beta"], "-o", "BatchMode=yes").refused("Permission denied")
+    beta.until(lambda: not sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "bulwarkcp-terminal-*"), "end of all shells")
+    opened = [e for e in owner.call("GET", "/audit") if e["action"] == "OpenSSHShell"]
+    assert len(opened) >= 5 and all(e["ip"] in ("127.0.0.1", "::1") and "SHA256:" in json.dumps(e) for e in opened), opened
+    assert "s_alpha" not in json.dumps(opened)
+
+
+@step
+def restart_keeps_everything():
+    sh("systemctl", "restart", "bulwarkcp-agent", "bulwarkcp-api", "bulwarkcp-worker")
+    for _ in range(50):
+        try:
+            assert owner.call("GET", "/session")["state"] == "full"
+            break
+        except (OSError, urllib.error.URLError):
+            time.sleep(0.2)
+    assert visit("alpha.test", scheme="https")[1] == "200"
+
+
+@step
+def memory():
+    time.sleep(20)  # right after the restart above, the programs are still starting
+    parts = {u: pss(f"bulwarkcp-{u}.service") for u in ("api", "worker", "agent")}
+    total, own = (sum(v[i] for v in parts.values()) for i in (0, 1))
+    print("   ", ", ".join(f"{k} {v[0]:.0f} MB ({v[1]:.0f} own)" for k, v in parts.items()), f"= {total:.0f} MB, {own:.0f} own")
+    assert total < 80 and own < 30, parts
+
+
+@step
+def no_errors_in_the_journal():
+    log = sh("journalctl", "-b", "-u", "bulwarkcp-api", "-u", "bulwarkcp-worker", "-u", "bulwarkcp-agent", "-o", "cat", "--grep", "level=ERROR|panic", check=False)
+    assert not log or log.startswith("-- No entries"), log
+    assert PASSWORD not in sh("journalctl", "-b", "-o", "cat")
+
+
+failed = 0
+for fn in steps:
+    begin = time.time()
+    try:
+        fn()
+        print(f"ok    {fn.__name__} ({time.time() - begin:.1f} s)")
+    except Exception as error:  # report every scenario, not only the first failure
+        failed += 1
+        line = traceback.extract_tb(error.__traceback__)[1:2]
+        print(f"FAIL  {fn.__name__}: {type(error).__name__}: {error}", *(f"\n      line {at.lineno}: {at.line}" for at in line))
+raise SystemExit(failed > 0)

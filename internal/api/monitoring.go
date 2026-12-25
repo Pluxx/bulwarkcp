@@ -1,0 +1,441 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/events"
+	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/kernel"
+	"bulwarkcp/internal/metrics"
+	"bulwarkcp/internal/store/db"
+	"bulwarkcp/internal/traffic"
+)
+
+func (s *Server) deps() *jobs.Deps {
+	return &jobs.Deps{Store: s.Store, Box: s.Box, Agent: s.Agent, Log: s.Log}
+}
+
+// monitor holds the one collector of the API. It samples only while someone watches.
+type monitor struct {
+	mu         sync.Mutex
+	collector  *metrics.Collector
+	options    metrics.Options
+	discovered time.Time
+	until      time.Time
+	running    bool
+	buf        []byte
+}
+
+const (
+	liveEvery  = 2 * time.Second
+	liveFor    = 30 * time.Second
+	rediscover = time.Minute
+)
+
+// refresh looks for metrics again after changes and from time to time. Call it with the lock held.
+func (m *monitor) refresh(ctx context.Context, s *Server, now time.Time, force bool) error {
+	o, err := metrics.Load(ctx, s.Store)
+	if err != nil {
+		return err
+	}
+	if m.collector == nil {
+		m.collector = metrics.New("")
+		force = true
+	}
+	if force || !o.Equal(&m.options) || now.Sub(m.discovered) >= rediscover {
+		m.collector.Discover(o)
+		m.options, m.discovered = o, now
+	}
+	return nil
+}
+
+// catalog returns the metrics the caller may see. fresh looks for new devices, too.
+func (s *Server) catalog(ctx context.Context, fresh bool) ([]metrics.Metric, error) {
+	s.monitor.mu.Lock()
+	defer s.monitor.mu.Unlock()
+	if err := s.monitor.refresh(ctx, s, time.Now(), fresh); err != nil {
+		return nil, err
+	}
+	p := who(ctx)
+	return slices.DeleteFunc(s.monitor.collector.Catalog(), func(m metrics.Metric) bool { return m.SiteID != 0 && !p.CanSite(m.SiteID) }), nil
+}
+
+func positive(v float64) *float32 {
+	if v <= 0 {
+		return nil
+	}
+	return ptr(float32(v))
+}
+
+func (s *Server) ListMetrics(ctx context.Context, in apigen.ListMetricsRequestObject) (apigen.ListMetricsResponseObject, error) {
+	all, err := s.catalog(ctx, true)
+	all = slices.DeleteFunc(all, func(m metrics.Metric) bool {
+		return in.Params.Group != nil && string(*in.Params.Group) != m.Group || in.Params.Enabled != nil && *in.Params.Enabled != m.Enabled
+	})
+	return apigen.ListMetrics200JSONResponse(mapAll(all, func(m metrics.Metric) apigen.Metric {
+		out := apigen.Metric{ID: m.ID, Group: apigen.MetricGroup(m.Group), Title: m.Title, Help: &m.Help, Unit: apigen.MetricUnit(m.Unit), Kind: "gauge", Max: positive(m.Max), Warn: positive(m.Warn), Enabled: m.Enabled, Default: m.Default}
+		if m.Rate() {
+			out.Kind = "rate"
+		}
+		if m.Chart != "" {
+			out.Chart = &m.Chart
+		}
+		if m.ChartTitle != "" {
+			out.ChartTitle = &m.ChartTitle
+		}
+		return out
+	})), err
+}
+
+func (s *Server) SelectMetrics(ctx context.Context, in apigen.SelectMetricsRequestObject) (apigen.SelectMetricsResponseObject, error) {
+	all, err := s.catalog(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	known := map[string]bool{}
+	for _, m := range all {
+		known[m.ID] = true
+	}
+	before, err := metrics.Load(ctx, s.Store)
+	if err != nil {
+		return nil, err
+	}
+	var absent []string // selected before, but the device isn't there right now
+	for _, id := range before.Selected {
+		if !known[id] {
+			absent = append(absent, id)
+		}
+	}
+	chosen := []string{}
+	for _, id := range in.Body.Enabled {
+		if !known[id] && !slices.Contains(absent, id) {
+			return nil, badInput("enabled", "This server has no metric called %q. Reload the page.", id)
+		}
+		chosen = append(chosen, id)
+	}
+	chosen = append(chosen, absent...)
+	slices.Sort(chosen)
+	chosen = slices.Compact(chosen)
+	if len(chosen) > metrics.MaxEnabled {
+		return nil, badInput("enabled", "Choose at most %d metrics.", metrics.MaxEnabled)
+	}
+	note(ctx, "count", len(chosen))
+	return apigen.SelectMetrics204Response{}, metrics.Select(ctx, s.Store, chosen)
+}
+
+func (s *Server) GetMetrics(ctx context.Context, in apigen.GetMetricsRequestObject) (apigen.GetMetricsResponseObject, error) {
+	all, err := s.catalog(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	var wanted []string
+	if in.Params.Ids != nil && *in.Params.Ids != "" {
+		wanted = strings.Split(*in.Params.Ids, ",")
+	}
+	ids := []string{}
+	for _, m := range all {
+		if (wanted == nil && m.Enabled) || slices.Contains(wanted, m.ID) {
+			ids = append(ids, m.ID)
+		}
+	}
+	if len(wanted) > 0 && len(ids) == 0 {
+		return nil, badInput("ids", "There is no such metric. The list of metrics has the names, such as cpu.used.")
+	}
+	hours := 24
+	if in.Params.Hours != nil {
+		hours = min(max(*in.Params.Hours, 1), 720)
+	}
+	h, err := metrics.History(ctx, s.Store, time.Now(), hours, ids)
+	return apigen.GetMetrics200JSONResponse{Step: h.Step, At: h.At, Series: h.Values}, err
+}
+
+// WatchMetrics keeps one sampler running for all viewers. It ends by itself when nobody asks again.
+func (s *Server) WatchMetrics(ctx context.Context, _ apigen.WatchMetricsRequestObject) (apigen.WatchMetricsResponseObject, error) {
+	m := &s.monitor
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.until = time.Now().Add(liveFor)
+	if !m.running {
+		m.running = true
+		if m.collector != nil {
+			m.collector.Reset()
+		}
+		go s.sampleLive(context.WithoutCancel(ctx))
+	}
+	return apigen.WatchMetrics204Response{}, nil
+}
+
+func (s *Server) sampleLive(ctx context.Context) {
+	tick := time.NewTicker(liveEvery)
+	defer tick.Stop()
+	for s.sampleOnce(ctx, time.Now()) {
+		<-tick.C
+	}
+}
+
+// sampleOnce sends one sample and reports whether someone still watches.
+func (s *Server) sampleOnce(ctx context.Context, now time.Time) bool {
+	m := &s.monitor
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if now.After(m.until) {
+		m.running = false
+		return false
+	}
+	if err := m.refresh(ctx, s, now, false); err != nil {
+		s.Log.Error("live metrics", "error", err)
+		m.running = false
+		return false
+	}
+	m.collector.Sample(now)
+	s.broadcastSample(now, nil)
+	for _, site := range m.options.Sites { // only people with access to a site get its values
+		s.broadcastSample(now, &site.ID)
+	}
+	return true
+}
+
+// sampleEvent has the form the page expects. Broadcast encodes it at once, so values may be reused afterwards.
+func sampleEvent(now time.Time, siteID *int64, values []byte) events.Event {
+	return events.Event{Type: "metrics", SiteID: siteID, Data: struct {
+		At     int64           `json:"at"`
+		Values json.RawMessage `json:"values"`
+	}{now.Unix(), values}}
+}
+
+func (s *Server) broadcastSample(now time.Time, siteID *int64) {
+	m := &s.monitor
+	m.buf = m.collector.AppendJSON(m.buf[:0], deref(siteID), false)
+	if len(m.buf) <= len("{}") {
+		return
+	}
+	if err := s.Hub.Broadcast(sampleEvent(now, siteID, m.buf)); err != nil {
+		s.Log.Error("live metrics", "error", err)
+	}
+}
+
+func (s *Server) GetDashboard(ctx context.Context, _ apigen.GetDashboardRequestObject) (apigen.GetDashboardResponseObject, error) {
+	p := who(ctx)
+	out := apigen.GetDashboard200JSONResponse{Alerts: []apigen.Alert{}, Jobs: []apigen.Job{}}
+	sites, err := s.Store.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	certificates := map[int64]bool{}
+	for _, site := range sites {
+		if site.State == "trashed" || !p.CanSite(site.ID) {
+			continue
+		}
+		out.Sites++
+		if site.State == "failed" {
+			out.SitesFailed++
+		}
+		if site.CertificateID != nil {
+			certificates[*site.CertificateID] = true
+		}
+	}
+	if p.Customer != nil {
+		account, err := s.customerOut(ctx, *p.Customer)
+		if err != nil {
+			return nil, err
+		}
+		out.Customer = &account
+	}
+	if err := s.countResources(ctx, &out, certificates); err != nil {
+		return nil, err
+	}
+	if out.Alerts, err = s.visibleAlerts(ctx, true); err != nil {
+		return nil, err
+	}
+	recent, err := s.Store.ListJobs(ctx, db.ListJobsParams{})
+	if err != nil {
+		return nil, err
+	}
+	for _, j := range recent {
+		if len(out.Jobs) < 8 && maySeeJob(p, j) {
+			out.Jobs = append(out.Jobs, s.jobFor(ctx, j))
+		}
+	}
+	if p.Customer == nil {
+		out.Now, err = s.latestValues(ctx)
+	}
+	return out, err
+}
+
+func (s *Server) countResources(ctx context.Context, out *apigen.GetDashboard200JSONResponse, siteCertificates map[int64]bool) error {
+	p := who(ctx)
+	certificates, err := s.Store.ListCertificates(ctx)
+	if err != nil {
+		return err
+	}
+	soon := time.Now().AddDate(0, 0, 14).Unix()
+	for _, c := range certificates {
+		if c.NotAfter > 0 && c.NotAfter < soon && (p.AllSites() || siteCertificates[c.ID]) {
+			out.CertificatesExpiring++
+		}
+	}
+	databases, err := s.Store.DashboardDatabases(ctx)
+	if err != nil {
+		return err
+	}
+	for _, siteID := range databases {
+		if p.AllSites() || (siteID != nil && p.CanSite(*siteID)) {
+			out.Databases++
+		}
+	}
+	if p.Customer != nil {
+		return nil
+	}
+	stacks, err := s.Store.DashboardStacks(ctx)
+	if err != nil {
+		return err
+	}
+	updates, err := jobs.PendingUpdates(ctx, s.Store)
+	if err != nil {
+		return err
+	}
+	out.Stacks, out.Updates, out.SecurityUpdates = int(stacks), updates.All, updates.Security
+	out.RebootRequired = kernel.RestartNeeded()
+	return nil
+}
+
+// latestValues returns the last recorded row, unless recording has stopped.
+func (s *Server) latestValues(ctx context.Context) (*map[string]float32, error) {
+	rows, err := s.Store.LatestSample(ctx, time.Now().Add(-5*time.Minute).Unix())
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	all, err := s.catalog(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	recorded, visible := fromJSON[map[string]float32](rows[0].Sample), map[string]float32{}
+	for _, m := range all {
+		if v, ok := recorded[m.ID]; ok {
+			visible[m.ID] = v
+		}
+	}
+	return &visible, nil
+}
+
+func (s *Server) trafficSince(ctx context.Context, siteID int64, hours int, onlyPaths bool) (apigen.Traffic, error) {
+	since := time.Now().Add(-time.Duration(hours) * time.Hour).Unix()
+	var rows []db.SiteTraffic
+	if !onlyPaths {
+		var err error
+		if rows, err = s.Store.SiteTraffic(ctx, db.SiteTrafficParams{SiteID: siteID, Hour: since}); err != nil {
+			return apigen.Traffic{}, err
+		}
+	}
+	paths, err := s.Store.SiteTopPaths(ctx, db.SiteTopPathsParams{SiteID: siteID, Day: since / 86400 * 86400})
+	return apigen.Traffic{
+		Hours: mapAll(rows, func(h db.SiteTraffic) apigen.TrafficHour {
+			return apigen.TrafficHour{
+				Hour: h.Hour, Requests: h.Requests, Visitors: h.Visitors, Bytes: h.Bytes, S2Xx: h.S2xx, S3Xx: h.S3xx, S4Xx: h.S4xx, S5Xx: h.S5xx, AvgMs: int(h.MsTotal / max(h.Requests, 1)),
+			}
+		}),
+		TopPaths: mapAll(paths, func(p db.SiteTopPathsRow) apigen.TopPath {
+			return apigen.TopPath{Path: p.Path, Requests: p.Requests, Errors: p.Errors}
+		}),
+	}, err
+}
+
+func (s *Server) GetSiteTraffic(ctx context.Context, in apigen.GetSiteTrafficRequestObject) (apigen.GetSiteTrafficResponseObject, error) {
+	hours := 24
+	if in.Params.Hours != nil {
+		hours = min(max(*in.Params.Hours, 1), 2160)
+	}
+	out, err := s.trafficSince(ctx, in.SiteID, hours, deref(in.Params.OnlyPaths))
+	return apigen.GetSiteTraffic200JSONResponse(out), err
+}
+
+// requestSteps picks the steps to read and how many seconds a point of the graph covers: at most about 600 points.
+func requestSteps(hours int) (step, width int64) {
+	switch {
+	case hours <= int(traffic.FineFor.Hours()):
+		return traffic.Fine, traffic.Fine
+	case hours <= 7*24:
+		return traffic.Coarse, traffic.Coarse
+	case hours <= 30*24:
+		return traffic.Coarse, 2 * 3600
+	default:
+		return traffic.Coarse, 6 * 3600
+	}
+}
+
+func (s *Server) GetSiteRequests(ctx context.Context, in apigen.GetSiteRequestsRequestObject) (apigen.GetSiteRequestsResponseObject, error) {
+	hours := 24
+	if in.Params.Hours != nil {
+		hours = min(max(*in.Params.Hours, 1), 2160)
+	}
+	step, width := requestSteps(hours)
+	now := time.Now().Unix()
+	since := (now - int64(hours)*3600) / width * width
+	points, err := s.Store.SiteRequests(ctx, db.SiteRequestsParams{Width: width, SiteID: in.SiteID, Step: step, Since: since, Domain: in.Params.Domain})
+	if err != nil {
+		return nil, err
+	}
+	domains, err := s.Store.RequestsByDomain(ctx, db.RequestsByDomainParams{SiteID: in.SiteID, Step: step, Since: since})
+	return apigen.GetSiteRequests200JSONResponse{
+		Step: width, Since: since, Until: now,
+		Points: mapAll(points, func(p db.SiteRequestsRow) apigen.RequestPoint {
+			return apigen.RequestPoint{At: p.Start, Requests: p.Requests, Bytes: p.Bytes, S2Xx: p.S2xx, S3Xx: p.S3xx, S4Xx: p.S4xx, S5Xx: p.S5xx, AvgMs: int(p.MsTotal / max(p.Requests, 1))}
+		}),
+		Domains: mapAll(domains, func(d db.RequestsByDomainRow) apigen.DomainRequests {
+			return apigen.DomainRequests{Domain: d.Domain, Requests: d.Requests, Bytes: d.Bytes, S4Xx: d.S4xx, S5Xx: d.S5xx, AvgMs: int(d.MsTotal / max(d.Requests, 1))}
+		}),
+	}, err
+}
+
+const processInterval = 500 * time.Millisecond
+
+func (s *Server) ListProcesses(ctx context.Context, _ apigen.ListProcessesRequestObject) (apigen.ListProcessesResponseObject, error) {
+	list, err := metrics.TopProcesses(ctx, "", processInterval)
+	return apigen.ListProcesses200JSONResponse(mapAll(list, func(p metrics.Process) apigen.Process {
+		return apigen.Process{Pid: p.PID, User: p.User, Command: p.Command, CPU: float32(p.CPU), Memory: p.Memory}
+	})), err
+}
+
+// ListPorts names the user a port belongs to, because only root may see the process itself.
+func (s *Server) ListPorts(context.Context, apigen.ListPortsRequestObject) (apigen.ListPortsResponseObject, error) {
+	return apigen.ListPorts200JSONResponse(mapAll(metrics.Listeners(""), func(l metrics.Listener) apigen.Listener {
+		return apigen.Listener{Port: l.Port, Protocol: l.Protocol, Address: l.Address, Process: l.Owner}
+	})), nil
+}
+
+func alertOut(a db.Alert) apigen.Alert {
+	return apigen.Alert{ID: a.ID, Severity: apigen.AlertSeverity(a.Severity), Title: a.Title, Detail: a.Detail, OpenedAt: a.OpenedAt, ResolvedAt: a.ResolvedAt, SiteID: a.SiteID}
+}
+
+// visibleAlerts: alerts of a site follow access to it, those of the server are for admins.
+func (s *Server) visibleAlerts(ctx context.Context, open bool) ([]apigen.Alert, error) {
+	rows, err := s.Store.ListAlerts(ctx, flag(open))
+	p := who(ctx)
+	rows = slices.DeleteFunc(rows, func(a db.Alert) bool { return !p.AllSites() && (a.SiteID == nil || !p.CanSite(*a.SiteID)) })
+	if err != nil {
+		return nil, err
+	}
+	pages := alertPages{s: s}
+	out := make([]apigen.Alert, 0, len(rows))
+	for _, a := range rows {
+		alert := alertOut(a)
+		if page, err := pages.of(ctx, a); err != nil {
+			return nil, err
+		} else if page != "" {
+			alert.Page = &page
+		}
+		out = append(out, alert)
+	}
+	return out, nil
+}
+
+func (s *Server) ListAlerts(ctx context.Context, in apigen.ListAlertsRequestObject) (apigen.ListAlertsResponseObject, error) {
+	out, err := s.visibleAlerts(ctx, deref(in.Params.Open))
+	return apigen.ListAlerts200JSONResponse(out), err
+}

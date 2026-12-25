@@ -1,0 +1,13 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Name}}: the site asks for a clean page cache
+
+[Socket]
+ListenStream={{.PageCacheSocket}}
+SocketUser=root
+SocketGroup={{.User}}
+SocketMode=0660
+Backlog=16
+
+[Install]
+WantedBy=sockets.target

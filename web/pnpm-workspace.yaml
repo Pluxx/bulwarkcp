@@ -1,0 +1,6 @@
+# codegen is separate because openapi-typescript needs TypeScript 5's compiler API, the app uses TypeScript 7.
+packages: ['.', codegen]
+# The container's cache volume; the default would be a folder in the project root.
+storeDir: /cache/pnpm-store
+# No dependency needs its install script.
+allowBuilds: {}

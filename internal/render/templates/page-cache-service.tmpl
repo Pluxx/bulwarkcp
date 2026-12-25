@@ -1,0 +1,16 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Name}}: delete the page cache
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent page-cache-clear {{.Name}}
+TimeoutStartSec=60
+Slice={{.Slice}}
+User={{.Server.User}}
+Group={{.Server.Group}}
+{{template "sandbox" .}}
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/srv
+ReadWritePaths=-{{.PageCacheDir}}

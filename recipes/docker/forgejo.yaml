@@ -1,0 +1,46 @@
+id: forgejo
+name: Forgejo
+category: tool
+description: Git hosting with issues, pull requests and packages.
+docs: https://forgejo.org/docs/latest/
+image: codeberg.org/forgejo/forgejo:15.0.15@sha256:bdd1a2a2f684d323e865dfcfa0344ce2c84a9b2a0565b7721d18b1ca79080749
+notes:
+  - The first visitor becomes the admin. Finish the setup through an SSH tunnel to the web port before you connect a domain.
+first_login: first_visitor
+fields:
+  - {name: domain, label: Domain, type: text, required: true, pattern: "[a-z0-9.-]{3,253}"}
+  - {name: site_name, label: Name, type: text, default: Forgejo, max: 60}
+  - {name: registration, label: Anyone may register, type: bool, default: "false"}
+ports:
+  - {id: web, label: Website, container: 3000, protocol: tcp, host: 13000, http: true}
+  - {id: ssh, label: Git over SSH, container: 22, protocol: tcp, host: 2222}
+resources: {memory_mb: 1024, min_memory_mb: 512, cpu_percent: 200, tasks: 512}
+compose: |
+  services:
+    forgejo:
+      image: codeberg.org/forgejo/forgejo:15.0.15@sha256:bdd1a2a2f684d323e865dfcfa0344ce2c84a9b2a0565b7721d18b1ca79080749
+      restart: unless-stopped
+      mem_limit: {{memory 100}}m
+      cap_drop: [NET_RAW, MKNOD, SETFCAP, SETPCAP] # its SSH server needs the rest
+      ports:
+        - {{port "web"}}
+        - {{port "ssh"}}
+      volumes:
+        - data:/data
+      environment:
+        USER_UID: "1000"
+        USER_GID: "1000"
+        FORGEJO____APP_NAME: {{.site_name}}
+        FORGEJO__server__DOMAIN: {{.domain}}
+        FORGEJO__server__SSH_DOMAIN: {{.domain}}
+        FORGEJO__server__SSH_PORT: "{{hostport "ssh"}}"
+        FORGEJO__server__ROOT_URL: "https://${DOMAIN}/"
+        FORGEJO__service__DISABLE_REGISTRATION: "{{not .registration}}"
+      healthcheck:
+        test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:3000/"]
+        start_period: 2m
+        interval: 30s
+  volumes:
+    data:
+env:
+  DOMAIN: "{{.domain}}"

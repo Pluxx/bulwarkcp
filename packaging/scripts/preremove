@@ -1,0 +1,12 @@
+#!/bin/sh
+# Hosted sites keep running: only the panel stops.
+set -e
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+    systemctl disable --quiet --now bulwarkcp-worker bulwarkcp-api bulwarkcp-api.socket bulwarkcp-agent || true
+    systemctl disable --quiet bulwarkcp-update || true
+fi
+# Going back to a version from before bulwarkcp-api.socket: its web interface opens the port itself.
+old=/var/lib/bulwarkcp-update/bulwarkcp_${2:-}.deb
+if [ "$1" = upgrade ] && [ -f "$old" ] && ! dpkg-deb --info "$old" md5sums | grep '/bulwarkcp-api\.socket$' >/dev/null; then
+    systemctl stop bulwarkcp-api bulwarkcp-api.socket || true
+fi

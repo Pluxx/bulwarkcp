@@ -1,0 +1,52 @@
+===== /etc/bulwarkcp/firewall/local.nft -rw-------
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 008.
+add table inet bulwarkcp_local
+delete table inet bulwarkcp_local
+table inet bulwarkcp_local {
+	set tenants {
+		type uid
+		flags interval
+		elements = { 1001-1003, 1005, 100000-231071 }
+	}
+	set stacks {
+		type uid
+		flags interval
+		elements = { 1003, 100000-231071 }
+	}
+	set services {
+		type inet_service
+		elements = { 3306, 5432, 8443, 844, 17422 }
+	}
+	set taken {
+		type inet_proto . inet_service
+		elements = { tcp . 3000, tcp . 9000, udp . 9000 }
+	}
+	set own {
+		type uid . inet_proto . inet_service
+		elements = { 1001 . tcp . 3000, 1003 . tcp . 9000, 1003 . udp . 9000 }
+	}
+
+	# Everybody else, such as nginx, root and people's SSH logins, is not affected.
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid @tenants goto tenant
+	}
+	chain tenant {
+		ct direction reply goto answer
+		meta l4proto { tcp, udp } th dport 53 accept
+		ip daddr { 168.63.129.16, 169.254.0.0/16 } reject comment "Metadata of cloud servers"
+		ip6 daddr fe80::/10 reject
+		fib daddr type unicast accept
+		fib daddr type != local reject comment "Broadcast, multicast and anycast also reach programs of this server"
+		meta l4proto { tcp, udp } th dport { 8443, 844, 17422 } reject comment "Panel and CrowdSec"
+		meta skuid . meta l4proto . th dport @own accept
+		meta l4proto . th dport @taken reject
+		meta skuid @stacks reject comment "A stack gets nothing else of this server"
+	}
+	# Whoever takes the port of a stopped app or database can't answer from it.
+	chain answer {
+		meta l4proto { tcp, udp } th sport @services drop
+		meta skuid . meta l4proto . th sport @own accept
+		meta l4proto . th sport @taken drop
+	}
+}

@@ -1,0 +1,86 @@
+id: umami
+name: Umami
+category: web
+description: Small web analytics without cookies.
+docs: https://umami.is/docs
+image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+notes:
+  - Sign in as admin with the generated password.
+first_login: generated
+fields:
+  - {name: admin_password, label: Admin password, type: password, length: 24}
+  - {name: app_secret, label: App secret, type: password, length: 32, format: hex, internal: true}
+  - {name: two_factor_key, label: Key for two-factor codes, type: password, length: 32, format: hex, internal: true}
+  - {name: db_password, label: Database password, type: password, length: 32, internal: true}
+ports:
+  - {id: web, label: Website, container: 3000, protocol: tcp, host: 13020, http: true}
+resources: {memory_mb: 1024, min_memory_mb: 768, cpu_percent: 100, tasks: 512}
+env:
+  ADMIN_PASSWORD: "{{.admin_password}}"
+  APP_SECRET: "{{.app_secret}}"
+  TWO_FACTOR_KEY: "{{.two_factor_key}}"
+  DB_PASSWORD: "{{.db_password}}"
+# Umami creates the user admin with the password umami. The start command replaces it in the database before the web
+# server runs, on every start, so the app never listens with the known login. If that fails, it doesn't start.
+compose: |
+  services:
+    umami:
+      image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+      restart: unless-stopped
+      init: true
+      command:
+        - sh
+        - -ec
+        - |
+          PATH="$$PWD/node_modules/.bin:$$PATH" node scripts/check-db.js
+          node --input-type=module -e '
+            import { PrismaPg } from "@prisma/adapter-pg";
+            import { PrismaClient } from "./generated/prisma/client.js";
+            const password = process.env.ADMIN_PASSWORD;
+            if (!password) throw new Error("ADMIN_PASSWORD is missing");
+            const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+            // pgcrypto knows the hash type 2b only by its older name 2a
+            const changed = await db.$$executeRaw`UPDATE "user" SET password = crypt($${password}, gen_salt($${"bf"}, 10))
+              WHERE username = $${"admin"}
+                AND crypt($${"umami"}, overlay(password placing $${"a"} from 3)) = overlay(password placing $${"a"} from 3)`;
+            const [{ known }] = await db.$$queryRaw`SELECT count(*)::int AS known FROM "user"
+              WHERE username = $${"admin"} AND (password !~ $${"^[$$]2[aby][$$]"}
+                OR crypt($${"umami"}, overlay(password placing $${"a"} from 3)) = overlay(password placing $${"a"} from 3))`;
+            if (known) throw new Error("The known admin password could not be replaced");
+            console.log(changed ? "Admin password set" : "Admin password was already set");
+            process.exit(0);
+          '
+          unset ADMIN_PASSWORD
+          SKIP_DB_CHECK=1 exec sh scripts/start-docker.sh
+      mem_limit: {{memory 65}}m
+      cap_drop: [ALL]
+      depends_on: {db: {condition: service_healthy}}
+      ports:
+        - {{port "web"}}
+      environment:
+        DATABASE_URL: "postgresql://umami:${DB_PASSWORD}@db:5432/umami"
+        ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+        APP_SECRET: ${APP_SECRET}
+        TWO_FACTOR_ENCRYPTION_KEY: ${TWO_FACTOR_KEY}
+      healthcheck:
+        test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:3000/api/heartbeat"]
+        start_period: 3m
+        interval: 30s
+    db:
+      image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+      restart: unless-stopped
+      mem_limit: {{memory 35}}m
+      cap_drop: [ALL]
+      cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+      volumes:
+        - db:/var/lib/postgresql/data
+      environment:
+        POSTGRES_DB: umami
+        POSTGRES_USER: umami
+        POSTGRES_PASSWORD: ${DB_PASSWORD}
+      healthcheck:
+        test: ["CMD", "pg_isready", "--username=umami", "--dbname=umami"]
+        start_period: 1m
+        interval: 10s
+  volumes:
+    db:

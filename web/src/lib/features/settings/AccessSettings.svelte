@@ -1,0 +1,93 @@
+<script lang="ts">
+  import { createQuery } from '@tanstack/svelte-query';
+  import { api, ok } from '#lib/api/client.ts';
+  import { Form } from '#lib/form.svelte.ts';
+  import { messages } from '#lib/i18n/index.ts';
+  import { keys } from '#lib/keys.ts';
+  import { allowed } from '#lib/session.svelte.ts';
+  import { toast } from '#lib/toast.svelte.ts';
+  import Dialog from '#lib/ui/Dialog.svelte';
+  import Notice from '#lib/ui/Notice.svelte';
+  import Section from '#lib/ui/Section.svelte';
+  import SubmitButton from '#lib/ui/SubmitButton.svelte';
+  import TextArea from '#lib/ui/TextArea.svelte';
+  import TextField from '#lib/ui/TextField.svelte';
+  import { splitNetworks, warningsFor } from './access.ts';
+  import AddressJob from './AddressJob.svelte';
+  import ConfirmActions from './ConfirmActions.svelte';
+  import { saveSettings, type Settings } from './queries.ts';
+  import TunnelHelp from './TunnelHelp.svelte';
+
+  const t = messages('settings.access', {
+    title: 'Address of the panel', text: 'Without a host name the panel is only reachable through an SSH tunnel, which is the safest choice.',
+    hostname: 'Host name', hostnameHelp: 'For example panel.example.com. It has to point to this server; the certificate is requested by itself.', ips: 'Who may open it', ipsHelp: 'One address or network per line, such as 203.0.113.7 or 198.51.100.0/24. Everyone else is refused.',
+    own: 'You are connected from {ip}.', addOwn: 'Add my address', noIps: 'Enter at least one address that may open the panel.', save: 'Save access', saved: 'Access saved', nothing: 'Nothing has changed', onlyOwner: 'Only an owner can change the settings.', back: 'If you lock yourself out',
+    confirm: 'Change who can open the panel?', cancel: 'Cancel', apply: 'Change access', opens: 'The panel opens at https://{name} for one address or network.|The panel opens at https://{name} for {count} addresses or networks.',
+    tunnelOnly: 'The panel can no longer be opened by name. The only way in is an SSH tunnel.', everyone: 'Everyone on the internet can open the sign-in page. This is not recommended.',
+    newName: 'The old name stops working. Passkeys belong to a name, so they don’t work with the new one: keep an authenticator app ready.', removed: 'Addresses you removed are refused at once. If yours changes, you are locked out too.',
+  });
+  let { settings }: { settings: Settings } = $props();
+  // svelte-ignore state_referenced_locally
+  let hostname = $state(settings.hostname);
+  // svelte-ignore state_referenced_locally
+  let networks = $state(settings.panel_ips.join('\n'));
+  let asking = $state(false);
+  let setup = $state.raw<{ job: number; hostname: string }>();
+  const disabled = !allowed('updateSettings');
+  const next = $derived({ hostname: hostname.trim().toLowerCase(), panel_ips: splitNetworks(networks) });
+  const sessions = createQuery(() => ({ queryKey: keys.account.sessions, queryFn: () => ok(api.GET('/account/sessions')), enabled: !disabled }));
+  const ownAddress = $derived(sessions.data?.find((session) => session.current)?.ip);
+  const missing = $derived(ownAddress && !/^(127\.|::1$)/.test(ownAddress) && !next.panel_ips.some((network) => network.split('/')[0] === ownAddress) ? ownAddress : undefined);
+
+  const form = new Form(async () => {
+    if (!form.check({ panel_ips: next.hostname !== '' && next.panel_ips.length === 0 && t('noIps') })) return;
+    if (next.hostname === settings.hostname && next.panel_ips.join() === settings.panel_ips.join()) return toast(t('nothing'));
+    asking = true;
+  }, ['hostname', 'panel_ips']);
+  const apply = new Form(async () => {
+    try {
+      const job = await saveSettings(next);
+      setup = job === undefined ? undefined : { job, hostname: next.hostname };
+    } catch (error) {
+      // The dialog goes, so that a message appears at its field.
+      asking = false;
+      return form.fail(error);
+    }
+    asking = false;
+    toast(t('saved'), { type: 'success' });
+  });
+</script>
+
+<div class="grid max-w-3xl gap-4">
+  {#if disabled}<Notice>{t('onlyOwner')}</Notice>{/if}
+  {#if setup}{#key setup}<AddressJob {...setup} />{/key}{/if}
+  <Section title={t('title')} text={t('text')}>
+    <form class="grid gap-4 p-4" novalidate onsubmit={form.submit}>
+      {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
+      <TextField label={t('hostname')} bind:value={hostname} help={t('hostnameHelp')} maxlength={253} autocomplete="off" autocapitalize="off" spellcheck={false} class="max-w-sm" {disabled} error={form.field('hostname')} />
+      <div>
+        <TextArea label={t('ips')} bind:value={networks} help={t('ipsHelp')} mono rows={4} spellcheck={false} {disabled} error={form.field('panel_ips')} />
+        {#if missing && !disabled}
+          <p class="mt-2 flex flex-wrap items-center gap-2 text-[13px]">{t('own', { ip: missing })}<button type="button" class="btn btn-sm" onclick={() => (networks = [...next.panel_ips, missing].join('\n'))}>{t('addOwn')}</button></p>
+        {/if}
+      </div>
+      {#if !disabled}<div><SubmitButton label={t('save')} busy={form.busy} /></div>{/if}
+    </form>
+  </Section>
+  <ConfirmActions {settings} />
+  <Section title={t('back')}><div class="p-4"><TunnelHelp /></div></Section>
+</div>
+
+{#if asking}
+  <Dialog title={t('confirm')} onclose={() => (asking = false)} onsubmit={apply.submit} busy={apply.busy}>
+    <div class="grid gap-3">
+      {#if next.hostname}<p class="text-[13px]">{t('opens', { name: next.hostname, count: next.panel_ips.length })}</p>{/if}
+      {#each warningsFor(settings, next) as warning (warning)}<Notice type="warning">{t(warning)}</Notice>{/each}
+      <section class="border-t border-border pt-3"><h3 class="mb-1 text-[13px] font-semibold">{t('back')}</h3><TunnelHelp /></section>
+    </div>
+    {#snippet footer()}
+      <button type="button" class="btn" onclick={() => (asking = false)}>{t('cancel')}</button>
+      <SubmitButton label={t('apply')} busy={apply.busy} danger />
+    {/snippet}
+  </Dialog>
+{/if}

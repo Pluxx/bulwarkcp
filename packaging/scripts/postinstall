@@ -1,0 +1,35 @@
+#!/bin/sh
+# Runs after each installation and upgrade, so every step can be repeated.
+set -e
+[ "$1" = configure ] || exit 0
+
+getent passwd bulwarkcp >/dev/null ||
+    useradd --system --user-group --no-create-home --home-dir /var/lib/bulwarkcp --shell /usr/sbin/nologin bulwarkcp
+install -d -m 0755 /etc/bulwarkcp
+install -d -m 0750 -o bulwarkcp -g bulwarkcp /var/lib/bulwarkcp
+
+# The key encrypts all stored secrets. Without it, a copied database is useless.
+if [ ! -s /etc/bulwarkcp/panel.key ]; then
+    key=$(head -c 32 /dev/urandom | base64)
+    [ ${#key} -eq 44 ]
+    (umask 077 && printf '%s\n' "$key" >/etc/bulwarkcp/panel.key.new)
+    mv /etc/bulwarkcp/panel.key.new /etc/bulwarkcp/panel.key
+fi
+
+/usr/lib/bulwarkcp/bulwarkcp-agent setup
+
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload
+    systemctl enable --quiet bulwarkcp-agent bulwarkcp-api.socket bulwarkcp-api bulwarkcp-worker bulwarkcp-firewall bulwarkcp-blocks bulwarkcp-update
+    # A job of the old worker ends before the agent goes, and those in the queue start only when the new one is there.
+    systemctl stop bulwarkcp-worker
+    systemctl restart bulwarkcp-api
+    systemctl restart bulwarkcp-agent
+    systemctl start bulwarkcp-worker
+fi
+
+if [ -z "$2" ]; then
+    echo
+    echo "BulwarkCP is installed. Choose what this server needs:  sudo bulwarkcp setup"
+    echo
+fi

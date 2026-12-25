@@ -1,0 +1,204 @@
+// Package server implements the operations of the root agent.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/sys/unix"
+
+	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/proto"
+)
+
+const maxConns = 64
+
+// Agent implements ops.Handler. The files of this package group the operations by area.
+type Agent struct {
+	Version string
+	// locks serialize changes to one site, stack or shared resource.
+	locks keyedLocks
+}
+
+var _ ops.Handler = (*Agent)(nil)
+
+type logKey struct{}
+
+// progress sends a line to the caller while an operation runs.
+func progress(ctx context.Context, format string, args ...any) {
+	if fn, ok := ctx.Value(logKey{}).(func(string)); ok {
+		fn(fmt.Sprintf(format, args...))
+	}
+}
+
+// logLines is progress for exec.Cmd.Log.
+func logLines(ctx context.Context) func(string) {
+	return func(line string) { progress(ctx, "%s", line) }
+}
+
+// Serve accepts connections from processes that run as allowedUID.
+func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32, audit *slog.Logger) error {
+	ctx = exec.WithLifetime(ctx)
+	if err := os.RemoveAll(zipOutbox); err != nil { // of work that ended with the previous process
+		audit.Error("delete unfinished ZIP files", "error", err.Error())
+	}
+	table := ops.Table(a)
+	slots := make(chan struct{}, maxConns)
+	var running sync.WaitGroup
+	defer later.flush()
+	defer running.Wait()
+	defer context.AfterFunc(ctx, func() { l.Close() })()
+	for {
+		conn, err := l.AcceptUnix()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		slots <- struct{}{}
+		running.Go(func() {
+			defer func() { <-slots }()
+			defer conn.Close()
+			serveConn(ctx, conn, table, allowedUID, audit)
+		})
+	}
+}
+
+func serveConn(ctx context.Context, conn *net.UnixConn, table map[string]ops.Op, allowedUID uint32, audit *slog.Logger) {
+	uid, err := peerUID(conn)
+	if err != nil || uid != allowedUID {
+		audit.Warn("connection refused", "uid", uid, "error", err)
+		return
+	}
+	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	var req proto.Request
+	if err := proto.Read(conn, &req); err != nil {
+		reply(conn, nil, proto.Errorf("invalid", "request: %v", err))
+		return
+	}
+	_ = conn.SetReadDeadline(time.Time{})
+	if !compatible(req.Version) {
+		reply(conn, nil, proto.Errorf("version", "protocol %s is not supported, this agent speaks %s", req.Version, ops.ProtocolVersion))
+		return
+	}
+	op, ok := table[req.Op]
+	if !ok {
+		reply(conn, nil, proto.Errorf("invalid", "unknown operation"))
+		return
+	}
+	input, run, err := op.Prepare(req.Input)
+	if err != nil {
+		audit.Warn("input refused", "op", req.Op, "actor", req.Actor, "error", err.Error())
+		reply(conn, nil, proto.Errorf("invalid", "%v", err))
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, op.Timeout)
+	defer cancel()
+	go func() { // the client sends nothing more; a read returns when it hangs up
+		_, _ = conn.Read(make([]byte, 1))
+		cancel()
+	}()
+	var mu sync.Mutex
+	ctx = context.WithValue(ctx, logKey{}, func(line string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if len(line) > 8192 {
+			line = line[:8192]
+		}
+		_ = proto.Write(conn, proto.Response{Log: line})
+	})
+
+	start := time.Now()
+	out, err := safely(ctx, run)
+	if op.Mutates || err != nil {
+		attrs := []any{"op", req.Op, "actor", req.Actor, "input", input, "ms", time.Since(start).Milliseconds()}
+		if err != nil {
+			audit.Error("failed", append(attrs, "error", err.Error())...)
+		} else {
+			audit.Info("done", attrs...)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	reply(conn, out, err)
+}
+
+func safely(ctx context.Context, run func(context.Context) (any, error)) (out any, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			out, err = nil, fmt.Errorf("internal error: %v", r)
+		}
+	}()
+	return run(ctx)
+}
+
+func reply(conn net.Conn, out any, err error) {
+	_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	r := proto.Response{Done: true}
+	if err == nil {
+		r.Output, err = json.Marshal(out)
+	}
+	if err != nil {
+		r.Output = nil
+		if !errors.As(err, &r.Error) {
+			r.Error = proto.Errorf(code(err), "%s", clip(err.Error()))
+		}
+	}
+	if err := proto.Write(conn, r); errors.Is(err, proto.ErrFrameSize) {
+		_ = proto.Write(conn, proto.Response{Done: true, Error: proto.Errorf("failed", "the result is too large")})
+	}
+}
+
+func clip(s string) string {
+	if len(s) > 16<<10 {
+		return s[:16<<10] + "…"
+	}
+	return strings.ToValidUTF8(s, "?")
+}
+
+func code(err error) string {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return "canceled"
+	case errors.Is(err, os.ErrNotExist):
+		return "not_found"
+	case errors.Is(err, os.ErrPermission):
+		return "denied"
+	case errors.Is(err, os.ErrExist):
+		return "conflict"
+	}
+	return "failed"
+}
+
+func compatible(v string) bool {
+	major, _, _ := strings.Cut(ops.ProtocolVersion, ".")
+	got, _, ok := strings.Cut(v, ".")
+	return ok && got == major
+}
+
+func peerUID(conn *net.UnixConn) (uint32, error) {
+	raw, err := conn.SyscallConn()
+	if err != nil {
+		return ^uint32(0), err
+	}
+	var cred *unix.Ucred
+	var credErr error
+	if err := raw.Control(func(fd uintptr) { cred, credErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED) }); err != nil {
+		return ^uint32(0), err
+	}
+	if credErr != nil {
+		return ^uint32(0), credErr
+	}
+	return cred.Uid, nil
+}

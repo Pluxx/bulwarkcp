@@ -1,0 +1,277 @@
+// Package exec is the only place that starts processes. Binaries are fixed, arguments are a list, output is bounded.
+package exec
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/user"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
+
+// Bin is an absolute path to a program the agent may start. Only this package defines them.
+type Bin struct{ path string }
+
+func (b Bin) String() string { return b.path }
+
+var (
+	Self            = Bin{"/usr/lib/bulwarkcp/bulwarkcp-agent"}
+	Systemctl       = Bin{"/usr/bin/systemctl"}
+	SystemdRun      = Bin{"/usr/bin/systemd-run"}
+	SystemdTmpfiles = Bin{"/usr/bin/systemd-tmpfiles"}
+	SystemdAnalyze  = Bin{"/usr/bin/systemd-analyze"}
+	Journalctl      = Bin{"/usr/bin/journalctl"}
+	Nginx           = Bin{"/usr/sbin/nginx"}
+	Sshd            = Bin{"/usr/sbin/sshd"}
+	Useradd         = Bin{"/usr/sbin/useradd"}
+	Userdel         = Bin{"/usr/sbin/userdel"}
+	Usermod         = Bin{"/usr/sbin/usermod"}
+	Groupadd        = Bin{"/usr/sbin/groupadd"}
+	Loginctl        = Bin{"/usr/bin/loginctl"}
+	Setfacl         = Bin{"/usr/bin/setfacl"}
+	Du              = Bin{"/usr/bin/du"}
+	Cp              = Bin{"/usr/bin/cp"}
+	Rmmod           = Bin{"/usr/sbin/rmmod"}
+	Nft             = Bin{"/usr/sbin/nft"}
+	AptGet          = Bin{"/usr/bin/apt-get"}
+	Apt             = Bin{"/usr/bin/apt"}
+	Fail2banClient  = Bin{"/usr/bin/fail2ban-client"}
+	Cscli           = Bin{"/usr/bin/cscli"}
+	Dpkg            = Bin{"/usr/bin/dpkg"}
+	DpkgQuery       = Bin{"/usr/bin/dpkg-query"}
+	Gpg             = Bin{"/usr/bin/gpg"}
+	Gpgv            = Bin{"/usr/bin/gpgv"}
+	Curl            = Bin{"/usr/bin/curl"}
+	Tar             = Bin{"/usr/bin/tar"}
+	Mariadb         = Bin{"/usr/bin/mariadb"}
+	MariadbDump     = Bin{"/usr/bin/mariadb-dump"}
+	Psql            = Bin{"/usr/bin/psql"}
+	PgDump          = Bin{"/usr/bin/pg_dump"}
+	Restic          = Bin{"/usr/bin/restic"}
+	Rclone          = Bin{"/opt/bulwarkcp/rclone/rclone"}
+	Git             = Bin{"/usr/bin/git"}
+	SSHKeygen       = Bin{"/usr/bin/ssh-keygen"}
+	Docker          = Bin{"/usr/bin/docker"}
+	DockerdRootless = Bin{"/usr/bin/dockerd-rootless-setuptool.sh"}
+	Env             = Bin{"/usr/bin/env"}
+	Bash            = Bin{"/usr/bin/bash"} // only for the benchmark script of the package
+	SiteShell       = Bin{"/usr/lib/bulwarkcp/site-shell"}
+)
+
+const maxOutput = 4 << 20
+
+// Cmd describes one process.
+type Cmd struct {
+	Bin  Bin
+	Args []string
+	// Stdin is optional. Secrets go here, or with Run into Env, never into Args: other users can read those.
+	Stdin  io.Reader
+	Stdout io.Writer // replaces the captured output
+	Env    []string
+	Dir    string
+	User   string       // run as this user with only its own groups; empty means root
+	Log    func(string) // receives output lines while running
+	OKExit map[int]bool // exit codes other than 0 that are not errors
+}
+
+// Error carries the exit code and the end of the output.
+type Error struct {
+	Name   string
+	Code   int
+	Output string
+}
+
+func (e *Error) Error() string {
+	msg := strings.TrimSpace(e.Output)
+	if len(msg) > 2000 {
+		msg = "…" + msg[len(msg)-2000:]
+	}
+	return fmt.Sprintf("%s failed (exit %d): %s", e.Name, e.Code, msg)
+}
+
+// limited keeps the first part of the output and drops the rest, so a noisy process cannot fill memory.
+type limited struct {
+	buf  bytes.Buffer
+	line func(string)
+	part []byte
+}
+
+func (l *limited) Write(p []byte) (int, error) {
+	if room := maxOutput - l.buf.Len(); room > 0 {
+		l.buf.Write(p[:min(room, len(p))])
+	}
+	if l.line != nil {
+		l.part = append(l.part, p...)
+		for {
+			i := bytes.IndexAny(l.part, "\r\n")
+			if i < 0 {
+				break
+			}
+			if s := strings.TrimSpace(string(l.part[:i])); s != "" {
+				l.line(s)
+			}
+			l.part = l.part[i+1:]
+		}
+		if len(l.part) > bufio.MaxScanTokenSize {
+			l.part = nil
+		}
+	}
+	return len(p), nil
+}
+
+// Run starts the process inside the agent's own sandbox: no network, no kernel settings.
+func Run(ctx context.Context, c Cmd) (string, error) {
+	if c.Bin != Systemctl || c.Stdin != nil || c.Stdout != nil {
+		return run(ctx, c, nil)
+	}
+	for tries := 0; ; tries++ {
+		text, err := run(ctx, c, nil)
+		if err == nil || tries == 5 || !lostManager.MatchString(text) {
+			return text, err
+		}
+		select {
+		case <-ctx.Done():
+			return text, ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// lostManager is what systemctl says when systemd replaces itself during the call, as updates of systemd and libc do. What
+// the agent asks of it can be asked twice.
+var lostManager = regexp.MustCompile(`(?m)(Connection reset by peer|Transport endpoint is not connected|without replying|D-Bus connection terminated\.)$`)
+
+// run asks the process group to end when ctx does, unless cancel knows a better way.
+func run(ctx context.Context, c Cmd, cancel func(*os.Process) error) (string, error) {
+	cmd := exec.CommandContext(ctx, c.Bin.path, c.Args...) //nolint:gosec // Bin is one of a fixed list, and there is no shell
+	cmd.Dir = "/"
+	if c.Dir != "" {
+		cmd.Dir = c.Dir
+	}
+	cmd.Env = append([]string{"PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C.UTF-8", "LC_ALL=C.UTF-8"}, c.Env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	if c.User != "" {
+		cred, home, err := credential(c.User)
+		if err != nil {
+			return "", err
+		}
+		cmd.SysProcAttr.Credential = cred
+		cmd.Env = append(cmd.Env, "HOME="+home, "USER="+c.User)
+	}
+	done := make(chan struct{})
+	defer close(done)
+	cmd.Cancel = func() error { return endGroup(cmd.Process.Pid, done) }
+	cmd.WaitDelay = 2 * killDelay
+	if cancel != nil {
+		cmd.Cancel = func() error { return cancel(cmd.Process) }
+	}
+	cmd.Stdin = c.Stdin
+	out := &limited{line: c.Log}
+	cmd.Stdout, cmd.Stderr = out, out
+	if c.Stdout != nil {
+		cmd.Stdout = c.Stdout
+	}
+	var stopped atomic.Bool
+	err := cmd.Start()
+	if err == nil {
+		if c.User != "" {
+			go killIfStopped(cmd.Process.Pid, &stopped)
+		}
+		err = cmd.Wait()
+		if ctx.Err() != nil && cancel == nil { // the first process has ended; others of its group may ignore SIGTERM
+			_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+		}
+	}
+	text := out.buf.String()
+	if ctx.Err() != nil {
+		return text, ctx.Err()
+	}
+	if err != nil && stopped.Load() {
+		return text, ErrStopped
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		if c.OKExit[exit.ExitCode()] {
+			return text, nil
+		}
+		return text, &Error{Name: name(c.Bin), Code: exit.ExitCode(), Output: text}
+	}
+	return text, err
+}
+
+// Become replaces this process with a site's program. Only for commands from a unit file, which root wrote.
+func Become(command []string) error {
+	if os.Geteuid() == 0 {
+		return errors.New("refusing to run as root")
+	}
+	return fmt.Errorf("start %s: %w", command[0], syscall.Exec(command[0], command, os.Environ())) //nolint:gosec // see above
+}
+
+// killDelay is what a process group gets between SIGTERM and SIGKILL.
+var killDelay = 5 * time.Second
+
+// endGroup continues a stopped group, so that it can clean up, and kills what is left later.
+func endGroup(pid int, done <-chan struct{}) error {
+	err := syscall.Kill(-pid, syscall.SIGTERM)
+	_ = syscall.Kill(-pid, syscall.SIGCONT)
+	time.AfterFunc(killDelay, func() {
+		select {
+		case <-done:
+		default:
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+		}
+	})
+	return err
+}
+
+// ErrStopped means that somebody sent SIGSTOP to a process that runs as another user.
+var ErrStopped = errors.New("another process of the same user stopped this work")
+
+// killIfStopped is for processes of users who can't be trusted: every process of the same user may stop them, and a stopped
+// one would hold its place and its locks until the deadline.
+func killIfStopped(pid int, stopped *atomic.Bool) {
+	var info unix.Siginfo
+	for {
+		err := unix.Waitid(unix.P_PID, pid, &info, unix.WSTOPPED|unix.WEXITED|unix.WNOWAIT, nil) // blocks; run still reaps it
+		if errors.Is(err, syscall.EINTR) {
+			continue
+		}
+		if err == nil && info.Code == cldStopped {
+			stopped.Store(true)
+			_ = syscall.Kill(-pid, syscall.SIGKILL)
+		}
+		return
+	}
+}
+
+const cldStopped = 5 // CLD_STOPPED
+
+func name(b Bin) string { return b.path[strings.LastIndexByte(b.path, '/')+1:] }
+
+func credential(username string) (*syscall.Credential, string, error) {
+	u, err := user.Lookup(username)
+	if err != nil {
+		return nil, "", err
+	}
+	uid, err1 := strconv.ParseUint(u.Uid, 10, 32)
+	gid, err2 := strconv.ParseUint(u.Gid, 10, 32)
+	if err := errors.Join(err1, err2); err != nil {
+		return nil, "", err
+	}
+	if uid == 0 {
+		return nil, "", errors.New("refusing to run as root")
+	}
+	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: []uint32{}}, u.HomeDir, nil
+}

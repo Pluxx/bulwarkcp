@@ -1,0 +1,6 @@
+# Managed by BulwarkCP; changes are overwritten.
+# nftables.service clears all tables, also those of others, each time it starts, reloads or stops.
+[Service]
+ExecStartPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecReload=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecStopPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft

@@ -1,0 +1,27 @@
+{{- define "listen80"}}    listen 80;
+{{- if .IPv6}}
+    listen [::]:80;
+{{- end}}
+{{- end}}
+{{- define "listen443"}}    listen 443 ssl{{if .HTTP2Parameter}} http2{{end}};
+{{- if .IPv6}}
+    listen [::]:443 ssl{{if .HTTP2Parameter}} http2{{end}};
+{{- end}}
+{{- if .HTTP2Line}}
+    http2 on;
+{{- end}}
+{{- if .HTTP3}}
+    listen 443 quic;
+{{- if .IPv6}}
+    listen [::]:443 quic;
+{{- end}}
+{{- end}}
+{{- end}}
+{{- define "names"}}server_name{{range .}} {{nginx .}}{{end}};{{end}}
+{{- define "certificate"}}    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate {{nginx (print . "/fullchain.pem")}};
+    ssl_certificate_key {{nginx (print . "/key.pem")}};
+{{- end}}
+{{- define "logs"}}    access_log {{nginx (print .Home "/logs/access.log")}} bulwarkcp;
+    error_log {{nginx (print .Home "/logs/error.log")}} warn;
+{{- end}}

@@ -1,0 +1,41 @@
+[Unit]
+Description=BulwarkCP update of the panel itself
+# The agent writes the plan. An update that a crash or a power cut has interrupted goes on at the next start.
+ConditionPathExists=/var/lib/bulwarkcp-update/plan.json
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+# A copy of the version that runs now, because the package replaces the installed one. apt runs in a unit of its own.
+ExecStart=/var/lib/bulwarkcp-update/bulwarkcp update-run
+Restart=on-failure
+RestartSec=5
+UMask=0022
+MemoryMax=512M
+
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bulwarkcp /var/lib/bulwarkcp-update /var/log/bulwarkcp /var/cache/apt
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETUID CAP_SETGID CAP_KILL
+
+[Install]
+WantedBy=multi-user.target

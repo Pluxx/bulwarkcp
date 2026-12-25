@@ -1,0 +1,97 @@
+# Managed by BulwarkCP; changes are overwritten.
+{
+	admin off
+	auto_https off
+	persist_config off
+	skip_install_trust
+	grace_period 10s
+	log {
+		output stderr
+		level WARN
+		exclude http.handlers.php
+	}
+	# What PHP itself reports, without the frame that only makes sense to Caddy.
+	log php {
+		output stderr
+		format filter {
+			wrap console {
+				time_key ""
+				level_key ""
+				name_key ""
+				stacktrace_key ""
+			}
+			fields {
+				syslog_level delete
+			}
+		}
+		include http.handlers.php
+	}
+	frankenphp {
+		num_threads 1
+		max_threads {{.Threads}}
+		max_wait_time 30s
+		max_requests 1000
+		php_ini {
+			open_basedir {{caddy (print .Home "/:/tmp/:/usr/share/php/")}}
+			sys_temp_dir {{caddy (print .Home "/tmp")}}
+			upload_tmp_dir {{caddy (print .Home "/tmp")}}
+			session.save_path {{caddy (print .Home "/tmp")}}
+			session.gc_probability 1
+			session.gc_divisor 1000
+			memory_limit {{.PHP.MemoryMB}}M
+			upload_max_filesize {{.PHP.UploadMB}}M
+			post_max_size {{add .PHP.UploadMB 8}}M
+			max_execution_time {{.PHP.MaxExecutionS}}
+			display_errors {{if .PHP.DisplayErrors}}On{{else}}Off{{end}}
+			log_errors On
+			expose_php Off
+			opcache.memory_consumption {{.Opcache}}
+			opcache.interned_strings_buffer {{.Interned}}
+		}
+	}
+}
+
+http:// {
+	# The socket comes from systemd. nginx is the only client: it resolves the script and sends it as the path.
+	bind fd/3 {
+		protocols h1
+	}
+	root {{caddy .Root}}
+	route {
+		@other not path_regexp \.php$
+		respond @other 404
+		vars {
+			bcp_uri {http.request.header.X-Bcp-Uri}
+			bcp_path_info {http.request.header.X-Bcp-Path-Info}
+			bcp_addr {http.request.header.X-Bcp-Addr}
+			bcp_addr_port {http.request.header.X-Bcp-Addr-Port}
+			bcp_https {http.request.header.X-Bcp-Https}
+			bcp_scheme {http.request.header.X-Bcp-Scheme}
+			bcp_server_addr {http.request.header.X-Bcp-Server-Addr}
+			bcp_server_name {http.request.header.X-Bcp-Server-Name}
+			bcp_server_port {http.request.header.X-Bcp-Server-Port}
+			bcp_protocol {http.request.header.X-Bcp-Protocol}
+		}
+		request_header -X-Bcp-*
+		php {
+			root {{caddy .Root}}
+			env REQUEST_URI {http.vars.bcp_uri}
+			env PATH_INFO {http.vars.bcp_path_info}
+			env PHP_SELF {http.request.uri.path}{http.vars.bcp_path_info}
+			env REMOTE_ADDR {http.vars.bcp_addr}
+			env REMOTE_PORT {http.vars.bcp_addr_port}
+			env HTTPS {http.vars.bcp_https}
+			env REQUEST_SCHEME {http.vars.bcp_scheme}
+			env SERVER_ADDR {http.vars.bcp_server_addr}
+			env SERVER_NAME {http.vars.bcp_server_name}
+			env SERVER_PORT {http.vars.bcp_server_port}
+			env SERVER_PROTOCOL {http.vars.bcp_protocol}
+{{- if .Worker}}
+			worker {
+				file {{caddy (print .Root .Worker)}}
+				num {{.PHP.Workers}}
+			}
+{{- end}}
+		}
+	}
+}

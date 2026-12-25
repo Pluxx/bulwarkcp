@@ -1,0 +1,19 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Name}}: Redis
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/redis-server --port 0 --unixsocket {{.Run}}/redis.sock --unixsocketperm 700 --maxmemory {{.RedisMB}}mb --maxmemory-policy allkeys-lru --save "" --appendonly no --dir {{.Run}} --daemonize no --supervised systemd
+Restart=always
+RestartSec=2
+
+{{template "owner" .}}
+{{template "sandbox" .}}
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/srv/sites
+ReadWritePaths={{.Run}}
+
+[Install]
+WantedBy=multi-user.target

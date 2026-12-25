@@ -1,0 +1,66 @@
+id: minecraft-java
+name: Minecraft Java
+category: game
+description: Minecraft server for the Java Edition, with Paper, Fabric, Forge and other server types.
+docs: https://docker-minecraft-server.readthedocs.io/
+image: itzg/minecraft-server:2026.12.1-java25@sha256:d71916ce6996a920963e385a9b48fb1888a96ca1c430e9a2290404f094d234c1
+notes:
+  - The server software is downloaded from Mojang or the chosen project when the container starts.
+first_login: none
+fields:
+  - {name: eula, label: I accept the Minecraft EULA, help: "https://www.minecraft.net/eula", type: bool, required: true, pattern: "true"}
+  - {name: motd, label: Message of the day, type: text, default: A Minecraft server on BulwarkCP, max: 100}
+  - {name: type, label: Server type, type: select, default: PAPER, options: [VANILLA, PAPER, PURPUR, FABRIC, FORGE, NEOFORGE]}
+  - {name: version, label: Minecraft version, help: LATEST or a version such as 1.21.4, type: text, default: LATEST, pattern: "[A-Za-z0-9._-]{1,30}"}
+  - {name: mode, label: Game mode, type: select, default: survival, options: [survival, creative, adventure, spectator]}
+  - {name: difficulty, label: Difficulty, type: select, default: normal, options: [peaceful, easy, normal, hard]}
+  - {name: max_players, label: Players, type: int, default: "20", min: 1, max: 500}
+  - {name: seed, label: World seed, type: text, max: 100}
+  - {name: whitelist, label: Whitelist, help: Player names separated by commas. Empty lets everyone in, type: text, pattern: "[A-Za-z0-9_]{1,16}(,[A-Za-z0-9_]{1,16})*"}
+  - {name: ops, label: Operators, help: Player names separated by commas, type: text, pattern: "[A-Za-z0-9_]{1,16}(,[A-Za-z0-9_]{1,16})*"}
+  - {name: rcon_password, label: RCON password, type: password, length: 32, internal: true}
+ports:
+  - {id: game, label: Game, container: 25565, protocol: tcp, host: 25565}
+resources: {memory_mb: 3072, min_memory_mb: 1536, cpu_percent: 200, tasks: 512}
+console: {service: minecraft, command: [rcon-cli], stdin: true}
+env:
+  RCON_PASSWORD: "{{.rcon_password}}"
+compose: |
+  services:
+    minecraft:
+      image: itzg/minecraft-server:2026.12.1-java25@sha256:d71916ce6996a920963e385a9b48fb1888a96ca1c430e9a2290404f094d234c1
+      restart: unless-stopped
+      stop_grace_period: 90s
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+      ports:
+        - {{port "game"}}
+      volumes:
+        - data:/data
+      environment:
+        EULA: "TRUE"
+        TYPE: {{.type}}
+        VERSION: {{.version}}
+        MEMORY: "{{memory 75}}M"
+        MOTD: {{.motd}}
+        MODE: {{.mode}}
+        DIFFICULTY: {{.difficulty}}
+        MAX_PLAYERS: "{{.max_players}}"
+        {{- if .seed}}
+        SEED: {{.seed}}
+        {{- end}}
+        {{- if .whitelist}}
+        WHITELIST: {{.whitelist}}
+        {{- end}}
+        {{- if .ops}}
+        OPS: {{.ops}}
+        {{- end}}
+        RCON_PASSWORD: ${RCON_PASSWORD}
+      healthcheck:
+        test: ["CMD", "mc-health"]
+        start_period: 5m
+        interval: 30s
+        retries: 5
+  volumes:
+    data:

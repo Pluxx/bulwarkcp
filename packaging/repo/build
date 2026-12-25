@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Builds or extends the static, signed apt repository of BulwarkCP. Any web server or bucket can serve the result.
+set -euo pipefail
+
+usage() {
+    cat <<'TXT'
+packaging/repo/build --out DIR --key FILE [--suite stable|beta] [--rollout VERSION=PERCENT] [--security VERSION] [--sums FILE] [package.deb ...]
+
+  --out       the repository; an existing one is extended, so older versions stay available for the way back
+  --key       secret OpenPGP key without other keys in the file. It is only read, inside a container without network
+  --rollout   share of the servers that take this version on their own (default 100). Repeat the command without
+              packages to raise it later
+  --security  this version closes a hole: servers take it regardless of --rollout
+  --sums      also sign this checksum file, such as dist/release/1.2.3/SHA256SUMS; the signature is FILE.asc
+
+The index ends after 14 days, so that nobody can keep an old one alive to hide a newer version. Servers then refuse it and raise
+an alert. Repeat the command without packages at least once a week, for each suite, and publish the result:
+  packaging/repo/build --out DIR --key FILE
+TXT
+    exit "${1:-0}"
+}
+fail() { echo "repo: $*" >&2; exit 1; }
+
+out='' key='' suite=stable rollout='' security='' sums='' debs=()
+while (($#)); do
+    case $1 in
+        --out | --key | --suite | --rollout | --security | --sums)
+            (($# > 1)) || usage 1 >&2
+            printf -v "${1#--}" %s "$2"
+            shift
+            ;;
+        -h | --help) usage ;;
+        -*) usage 1 >&2 ;;
+        *) debs+=("$1") ;;
+    esac
+    shift
+done
+[[ $out && -f $key ]] || usage 1 >&2
+[[ $suite == stable || $suite == beta ]] || fail "unknown suite $suite"
+version='[0-9][0-9A-Za-z.+~]*'
+[[ -z $rollout || $rollout =~ ^$version=([0-9]|[1-9][0-9]|100)$ ]] || fail "--rollout needs VERSION=PERCENT"
+[[ -z $security || $security =~ ^$version$ ]] || fail "--security needs a version"
+[[ -z $sums || -f $sums ]] || fail "no such file: $sums"
+
+if [[ ! -e /.dockerenv ]]; then
+    root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+    mkdir -p "$out"
+    mounts=() inside=()
+    for deb in "${debs[@]}"; do
+        [[ -f $deb ]] || fail "no such package: $deb"
+        inside+=("/in/${deb##*/}")
+        mounts+=(-v "$(realpath "$deb"):/in/${deb##*/}:ro")
+    done
+    signed=()
+    if [[ $sums ]]; then
+        sums=$(realpath "$sums")
+        mounts+=(-v "${sums%/*}:/sums")
+        signed=(--sums "/sums/${sums##*/}")
+    fi
+    tty=()
+    [[ -t 0 && -t 1 ]] && tty=(-it) # for the passphrase of the key
+    exec docker run --rm "${tty[@]}" --network none --user "$(id -u):$(id -g)" --tmpfs /keys:mode=1777 \
+        -v "$root/packaging/repo/build:/build:ro" -v "$(realpath "$key"):/key:ro" -v "$(realpath "$out"):/repo" "${mounts[@]}" \
+        bulwarkcp-dev /build --out /repo --key /key --suite "$suite" ${rollout:+--rollout "$rollout"} ${security:+--security "$security"} "${signed[@]}" "${inside[@]}"
+fi
+
+export GNUPGHOME=/keys/gpg
+mkdir -m 0700 "$GNUPGHOME"
+gpg --batch --quiet --pinentry-mode loopback --import "$key"
+mapfile -t keys < <(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "sec" { want = 1 } $1 == "fpr" && want { print $10; want = 0 }')
+[[ ${#keys[@]} == 1 ]] || fail "the key file must hold exactly one secret key"
+sign() { gpg --quiet --yes --pinentry-mode loopback --digest-algo SHA512 --local-user "${keys[0]}" "$@"; }
+
+cd "$out"
+pool=pool/$suite
+mkdir -p "$pool"
+touch "$pool/stages"
+for deb in "${debs[@]}"; do
+    [[ $(dpkg-deb -f "$deb" Package) == bulwarkcp ]] || fail "${deb##*/}: this repository holds only bulwarkcp"
+    v=$(dpkg-deb -f "$deb" Version)
+    [[ $v =~ ^$version$ ]] || fail "${deb##*/}: version $v"
+    target=$pool/bulwarkcp_${v}_$(dpkg-deb -f "$deb" Architecture).deb
+    [[ ! -e $target ]] || cmp -s "$deb" "$target" || fail "$v is published already with other content; use a new version"
+    install -m 0644 "$deb" "$target"
+done
+
+# stages: version, percent, security. Versions are compared as text: as numbers, 0.10 and 0.1 are the same.
+stage() {
+    ls "$pool"/bulwarkcp_"$1"_*.deb >/dev/null 2>&1 || fail "$1 is not in $suite"
+    awk -v v="$1" -v p="$2" -v s="$3" '
+        $1 "" == v "" { if (p != "") $2 = p; if (s != "") $3 = s; found = 1 } { print }
+        END { if (!found) print v, (p == "" ? 100 : p), (s == "" ? "no" : s) }' "$pool/stages" >"$pool/stages.new"
+    mv "$pool/stages.new" "$pool/stages"
+}
+[[ -z $rollout ]] || stage "${rollout%=*}" "${rollout#*=}" ''
+[[ -z $security ]] || stage "$security" '' yes
+
+dist=dists/$suite
+rm -rf "$dist"
+architectures=$(for deb in "$pool"/*.deb; do dpkg-deb -f "$deb" Architecture; done | sort -u | xargs)
+for arch in $architectures; do
+    index=$dist/main/binary-$arch
+    mkdir -p "$index"
+    apt-ftparchive --arch "$arch" packages "$pool" | awk -v stages="$pool/stages" '
+        BEGIN { while ((getline line <stages) > 0) { split(line, f, " "); percent[f[1]] = f[2]; security[f[1]] = f[3] } }
+        { print }
+        $1 == "Version:" && $2 in percent { print "Bulwarkcp-Rollout: " percent[$2]; if (security[$2] == "yes") print "Bulwarkcp-Security: yes" }
+    ' >"$index/Packages"
+    [[ $(grep -c '^Filename: ' "$index/Packages") == $(find "$pool" -name "*_$arch.deb" | wc -l) ]] || fail "the index for $arch is incomplete"
+    gzip -9nk "$index/Packages"
+done
+apt-ftparchive -o APT::FTPArchive::Release::Origin=BulwarkCP -o APT::FTPArchive::Release::Label=BulwarkCP \
+    -o APT::FTPArchive::Release::Suite="$suite" -o APT::FTPArchive::Release::Codename="$suite" \
+    -o APT::FTPArchive::Release::ValidTime=$((14 * 24 * 3600)) \
+    -o APT::FTPArchive::Release::Components=main -o APT::FTPArchive::Release::Architectures="$architectures" \
+    release "$dist" >/keys/Release
+install -m 0644 /keys/Release "$dist/Release"
+sign --clearsign --output "$dist/InRelease" "$dist/Release"
+sign --armor --detach-sign --output "$dist/Release.gpg" "$dist/Release"
+grep -q '^Valid-Until: ' "$dist/Release" || fail "the index has no end"
+[[ -z $sums ]] || sign --armor --detach-sign --output "$sums.asc" "$sums"
+gpg --batch --yes --export --output key.gpg "${keys[0]}"
+echo "$suite: $(find "$pool" -name '*.deb' | wc -l) packages, key ${keys[0]}"

@@ -1,0 +1,167 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/proto"
+)
+
+// sealedUnit runs a helper of the agent as root with a single capability, reading all files, in an empty root with the few things
+// it needs. A site can swap a folder for a symlink while the helper walks through it, so whatever is in this root counts as readable
+// by the site: no secret and nothing of other sites may lie there. That is why /proc is missing too: the environment of restic holds
+// the password and the keys of the storage.
+type sealedUnit struct {
+	helper             string
+	job                any      // reaches the helper through stdin
+	site               []string // what the site can change while the helper reads it
+	readable, writable []string
+	offline            bool
+	rclone             bool
+	maxFile            int64    // no file gets larger; 0: no limit
+	secrets            []string // never to be seen in the output
+}
+
+// maxHelperAnswer is far more than any answer has, and keeps a hostile storage from filling the memory of the agent.
+const maxHelperAnswer = 16 << 20
+
+// helperAnswer collects what a helper or program writes, up to maxHelperAnswer. The buffer isn't embedded: io.Copy would find its
+// ReadFrom, which knows no limit.
+type helperAnswer struct{ buffer bytes.Buffer }
+
+var errLongAnswer = errors.New("the list of the storage is too long")
+
+func (a *helperAnswer) Write(p []byte) (int, error) {
+	if a.buffer.Len()+len(p) > maxHelperAnswer {
+		return 0, errLongAnswer
+	}
+	return a.buffer.Write(p)
+}
+
+func (a *helperAnswer) Bytes() []byte { return a.buffer.Bytes() }
+
+// ask runs a helper that answers with JSON.
+func (u sealedUnit) ask(ctx context.Context, out any) error {
+	var stdout helperAnswer
+	if err := u.run(ctx, &stdout); err != nil {
+		return err
+	}
+	return json.Unmarshal(stdout.Bytes(), out)
+}
+
+func (u sealedUnit) props() ([]string, error) {
+	libraries, err := filepath.Glob("/usr/lib/*-linux-gnu")
+	if err != nil {
+		return nil, err
+	}
+	readable := append([]string{
+		exec.Self.String(), "-/lib64", "-/etc/ssl/certs/ca-certificates.crt",
+		"-/etc/hosts", "-/etc/nsswitch.conf", "-/etc/resolv.conf", "/etc/passwd", "/etc/group",
+	}, libraries...)
+	for _, dir := range libraries { // the loader in /lib64 is a link to ../lib/<architecture>
+		readable = append(readable, dir+":"+strings.TrimPrefix(dir, "/usr"))
+	}
+	readable = append(append(readable, u.site...), u.readable...)
+	props := []string{"TemporaryFileSystem=/:ro"}
+	if u.rclone {
+		readable = append(readable, exec.Rclone.String())
+	}
+	if u.rclone && len(u.site) == 0 { // the token must not lie where the site could link to
+		props = append(props, "TemporaryFileSystem="+rcloneFolder+":mode=0700,size=16M")
+	}
+	if u.maxFile > 0 {
+		props = append(props, fmt.Sprintf("LimitFSIZE=%d", u.maxFile))
+	}
+	props = append(props,
+		"MountAPIVFS=no", "BindReadOnlyPaths="+strings.Join(readable, " "),
+		"PrivateTmp=yes", "PrivateDevices=yes", "CapabilityBoundingSet=CAP_DAC_READ_SEARCH", "NoNewPrivileges=yes",
+		"RestrictNamespaces=yes", "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK", "LockPersonality=yes", "RestrictSUIDSGID=yes",
+		// Opening files by handle would lead out of this root. No ProtectKernelTunables=: it mounts /proc.
+		"SystemCallFilter=@system-service", "SystemCallFilter=~open_by_handle_at name_to_handle_at", "SystemCallErrorNumber=EPERM",
+		"SystemCallArchitectures=native", "UMask=0077", "MemoryMax=2G", "Nice=10", "IOSchedulingClass=idle",
+	)
+	if len(u.writable) > 0 {
+		props = append(props, "BindPaths="+strings.Join(u.writable, " "))
+	}
+	if u.offline {
+		props = append(props, "PrivateNetwork=yes")
+	}
+	return props, nil
+}
+
+func (u sealedUnit) run(ctx context.Context, stdout io.Writer) error {
+	if u.rclone && !exists(exec.Rclone.String()) {
+		return proto.Errorf("failed", "rclone is missing; switch the feature for cloud storage off and on again to install it")
+	}
+	stdin, err := json.Marshal(u.job)
+	if err != nil {
+		return err
+	}
+	props, err := u.props()
+	if err != nil {
+		return err
+	}
+	hide := hider(u.secrets)
+	_, err = exec.Host(ctx, exec.Cmd{
+		Bin: exec.Self, Args: []string{u.helper}, Stdin: bytes.NewReader(stdin), Stdout: stdout,
+		Log: func(line string) { progress(ctx, "%s", hide.Replace(line)) },
+	}, props...)
+	var failed *exec.Error
+	if !errors.As(err, &failed) {
+		return err
+	}
+	if u.rclone && signInRefused(failed.Output) {
+		return proto.Errorf("sign_in", "the cloud storage no longer accepts the sign-in; connect the target again")
+	}
+	failed.Output = hide.Replace(failed.Output)
+	return err
+}
+
+// hider is a second line of defence: none of the programs prints what it was given, as far as we know.
+func hider(secrets []string) *strings.Replacer {
+	var pairs []string
+	for _, s := range secrets {
+		if len(s) >= 8 { // shorter ones would only cut words
+			pairs = append(pairs, s, "[hidden]")
+		}
+	}
+	return strings.NewReplacer(pairs...)
+}
+
+func storageSecrets(env []ops.Env, cloud []ops.CloudAccount) (secrets []string) {
+	for _, e := range env {
+		secrets = append(secrets, e.Value)
+	}
+	for _, c := range cloud {
+		secrets = append(secrets, c.ClientSecret, c.Token)
+		var token struct {
+			Access  string `json:"access_token"`
+			Refresh string `json:"refresh_token"`
+		}
+		if json.Unmarshal([]byte(c.Token), &token) == nil {
+			secrets = append(secrets, token.Access, token.Refresh)
+		}
+	}
+	return slices.DeleteFunc(secrets, func(s string) bool { return s == "" })
+}
+
+// checkSealed fails closed if systemd did not build that root.
+func checkSealed() error {
+	for _, path := range []string{"/proc", "/etc/shadow", "/etc/bulwarkcp/panel.key", "/root"} {
+		if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("the backup does not start, because its sandbox is not active: %s is there", path)
+		}
+	}
+	return nil
+}

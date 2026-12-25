@@ -1,0 +1,261 @@
+package siteops
+
+import (
+	"archive/tar"
+	"context"
+	_ "embed"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/netip"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+
+	"golang.org/x/crypto/ssh"
+
+	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/agent/proto"
+)
+
+// KnownHosts are the published host keys of github.com, gitlab.com and bitbucket.org.
+//
+//go:embed known_hosts
+var KnownHosts string
+
+// GitSSHConfig is a root-owned file for the service that fetches code.
+//
+//go:embed git_ssh_config
+var GitSSHConfig string
+
+const (
+	KnownHostsFile   = "/etc/bulwarkcp/ssh/known_hosts"
+	GitSSHConfigFile = "/etc/bulwarkcp/ssh/git_ssh_config"
+	// Credentials of the fetch service. The second one has the hosts this site has met before.
+	DeployCredential = "deploy_key"
+	HostsCredential  = "known_hosts"
+
+	ReportPrefix = "report: "
+	maxHostLines = 20
+)
+
+// repoLimits bound what a repository may unpack to: a small one can describe endless files.
+var repoLimits = treeLimits{files: 200_000, bytes: 4 << 30}
+
+type treeLimits struct {
+	files int
+	bytes int64
+}
+
+var commitHash = regexp.MustCompile(`\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z`)
+
+// privateRanges are closed for the fetch service, so a repository address cannot reach into the server or its network.
+var privateRanges = []string{
+	"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+	"224.0.0.0/4", "240.0.0.0/4", "::/127", "fc00::/7", "fe80::/10", "ff00::/8",
+}
+
+// FetchSandbox lists the systemd properties of the service that fetches code. It runs as a user that exists only for
+// this one service: neither the site nor any other user can read the deploy key or touch git's files. The working
+// folder is its private /var/tmp, which systemd removes with the service.
+func FetchSandbox(resolvers []string) []string {
+	return append([]string{
+		"DynamicUser=yes",
+		"TemporaryFileSystem=/srv:ro",
+		"IPAddressDeny=" + strings.Join(privateRanges, " "),
+		"IPAddressAllow=" + strings.Join(resolvers, " "),
+		"RuntimeMaxSec=1200",
+		"MemoryMax=512M",
+		"MemorySwapMax=0",
+		"TasksMax=64",
+		"LimitFSIZE=2G",
+	}, isolation...)
+}
+
+// Resolvers reads the DNS servers from resolv.conf, the only private addresses a fetch may talk to.
+func Resolvers(resolvConf string) (out []string) {
+	for line := range strings.Lines(resolvConf) {
+		if f := strings.Fields(line); len(f) >= 2 && f[0] == "nameserver" {
+			if addr, err := netip.ParseAddr(f[1]); err == nil {
+				out = append(out, addr.WithZone("").String())
+			}
+		}
+	}
+	return out
+}
+
+type FetchIn struct {
+	Repository string `json:"repository"`
+	Ref        string `json:"ref"`
+}
+
+// FetchReport goes to stderr as one line of JSON after ReportPrefix. stdout carries the files.
+type FetchReport struct {
+	Commit string `json:"commit,omitempty"`
+	// KnownHosts is set when ssh met a new host.
+	KnownHosts string       `json:"known_hosts,omitempty"`
+	Error      *proto.Error `json:"error,omitempty"`
+}
+
+// Fetch gets one commit without its history and writes its files to w as a tar stream. git works in a bare repository:
+// nothing is checked out, so no hook, filter or other code from the repository can run.
+func Fetch(ctx context.Context, in FetchIn, w io.Writer, report func(FetchReport)) error {
+	stage, err := os.MkdirTemp("/var/tmp", "fetch-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	credentials := os.Getenv("CREDENTIALS_DIRECTORY")
+	hosts, err := os.ReadFile(credentials + "/" + HostsCredential) //nolint:gosec // systemd sets the folder
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.WriteFile(stage+"/known_hosts", hosts, 0o600); err != nil { //nolint:gosec // our own new folder
+		return err
+	}
+	git := func(out io.Writer, args ...string) (string, error) {
+		c := exec.Cmd{Bin: exec.Git, Args: append(slices.Clone(gitOptions), args...), Dir: stage, Stdout: out, Env: []string{
+			"HOME=" + stage, "GIT_DIR=" + stage + "/git", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null",
+			"GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=https:ssh", "GIT_SSH_COMMAND=ssh -F " + GitSSHConfigFile,
+			"CREDENTIALS_DIRECTORY=" + credentials,
+		}}
+		return exec.Run(ctx, c)
+	}
+	if _, err := git(nil, "init", "--quiet", "--bare", "--template="); err != nil {
+		return err
+	}
+	// Unlike clone --branch, this also takes a commit id as ref.
+	_, err = git(nil, "fetch", "--quiet", "--depth=1", "--no-tags", "--end-of-options", in.Repository, in.Ref)
+	if now, readErr := os.ReadFile(stage + "/known_hosts"); readErr == nil && len(now) > len(hosts) {
+		report(FetchReport{KnownHosts: string(now)})
+	}
+	if err != nil {
+		return err
+	}
+	out, err := git(nil, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+	if err != nil {
+		return err
+	}
+	commit := strings.TrimSpace(out)
+	if !commitHash.MatchString(commit) {
+		return errors.New("git returned no commit id")
+	}
+	report(FetchReport{Commit: commit})
+	return copyArchive(w, func(out io.Writer) error {
+		// --worktree-attributes: a bare repository has none, so export-ignore and the like do not change the files.
+		_, err := git(out, "archive", "--worktree-attributes", "--format=tar", commit)
+		return err
+	})
+}
+
+var gitOptions = []string{
+	"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
+	// Low memory: one thread, and large files are passed through instead of loaded.
+	"-c", "pack.threads=1", "-c", "core.bigFileThreshold=8m", "-c", "fetch.unpackLimit=1", "-c", "tar.umask=0022",
+}
+
+func copyArchive(w io.Writer, archive func(io.Writer) error) error {
+	r, pw := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		err := archive(pw)
+		pw.CloseWithError(err)
+		done <- err
+	}()
+	err := filterTree(tar.NewReader(r), tar.NewWriter(w), repoLimits)
+	if err == nil { // git pads the end of the archive, which the tar reader leaves unread
+		_, err = io.Copy(io.Discard, io.LimitReader(r, 1<<20))
+	}
+	r.CloseWithError(errors.New("stopped")) // ends git when the filter gave up
+	if archiveErr := <-done; err == nil {
+		err = archiveErr
+	}
+	return err
+}
+
+// filterTree copies files, folders and links and stops at the limits.
+func filterTree(r *tar.Reader, w *tar.Writer, limits treeLimits) error {
+	for {
+		h, err := r.Next()
+		if errors.Is(err, io.EOF) {
+			return w.Close()
+		}
+		if err != nil {
+			return err
+		}
+		if h.Typeflag == tar.TypeXGlobalHeader { // git's note of the commit id
+			continue
+		}
+		name := strings.TrimSuffix(h.Name, "/")
+		if !filepath.IsLocal(name) || path.Clean(name) != name || hasGitFolder(name) {
+			return proto.Errorf("invalid", "the repository has a refused path: %q", h.Name)
+		}
+		limits.files--
+		limits.bytes -= h.Size
+		if limits.files < 0 || limits.bytes < 0 {
+			return proto.Errorf("invalid", "the repository is larger than %d files or %d GB", repoLimits.files, repoLimits.bytes>>30)
+		}
+		out := &tar.Header{
+			Typeflag: h.Typeflag, Name: name, Linkname: h.Linkname, Size: h.Size, Mode: h.Mode, ModTime: h.ModTime, Format: tar.FormatGNU,
+		}
+		if err := w.WriteHeader(out); err != nil {
+			return err
+		}
+		if _, err := io.Copy(w, r); err != nil {
+			return err
+		}
+	}
+}
+
+func hasGitFolder(name string) bool {
+	return slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool { return strings.EqualFold(part, ".git") })
+}
+
+// RepositoryHost returns the host of an address that validate.GitURL accepted. overSSH: it needs the deploy key.
+func RepositoryHost(repository string) (host string, overSSH bool) {
+	if rest, ok := strings.CutPrefix(repository, "git@"); ok {
+		host, _, _ = strings.Cut(rest, ":")
+		return host, true
+	}
+	u, err := url.Parse(repository)
+	if err != nil {
+		return "", false
+	}
+	return u.Hostname(), false
+}
+
+// CheckPublic gives a clear error for what FetchSandbox blocks anyway.
+func CheckPublic(host string, addresses []netip.Addr) error {
+	for _, a := range addresses {
+		for _, r := range privateRanges {
+			if netip.MustParsePrefix(r).Contains(a.Unmap()) {
+				return proto.Errorf("invalid", "%s has a private address (%s); Git servers in private networks are not supported yet", host, a.Unmap())
+			}
+		}
+	}
+	return nil
+}
+
+// FirstContact keeps the plain key lines of one host from a known_hosts file that ssh extended.
+func FirstContact(text, host string) (string, error) {
+	var out strings.Builder
+	rest := []byte(text)
+	for range maxHostLines {
+		marker, names, key, _, next, err := ssh.ParseKnownHosts(rest)
+		if errors.Is(err, io.EOF) {
+			return out.String(), nil
+		}
+		if err != nil {
+			return "", fmt.Errorf("known hosts: %w", err)
+		}
+		if rest = next; marker == "" && slices.Equal(names, []string{host}) {
+			out.WriteString(host + " " + string(ssh.MarshalAuthorizedKey(key)))
+		}
+	}
+	return "", errors.New("known hosts: too many lines")
+}

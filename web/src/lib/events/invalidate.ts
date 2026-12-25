@@ -1,0 +1,33 @@
+import type { QueryKey } from '@tanstack/svelte-query';
+import { keys } from '../keys.ts';
+import type { BcpEvent } from './types.ts';
+
+/** Which cached data an event makes stale. "metrics" and "job.log" carry their data themselves. */
+export function staleKeys(event: BcpEvent): QueryKey[] {
+  const site = event.site_id ? keys.sites.one(event.site_id) : undefined;
+  switch (event.type) {
+    case 'job':
+      // A finished feature switch changes the navigation in every tab.
+      return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : [])];
+    case 'site':
+      return [keys.sites.list(false), keys.sites.list(true), site ?? (event.data?.id ? keys.sites.one(event.data.id) : keys.sites.all), keys.dashboard];
+    case 'stack':
+      return [keys.stacks.all, keys.dashboard];
+    case 'database':
+      return [keys.databases.all, keys.dashboard];
+    case 'certificate':
+      return [keys.certificates, keys.sites.all, keys.dashboard];
+    case 'alert':
+      return [keys.alerts.all, keys.uptime, keys.dashboard];
+    case 'firewall':
+      return [keys.firewall, keys.blocks];
+    case 'change_set':
+      return [keys.changeSets.all, keys.agents.all];
+    case 'system':
+      return [keys.system.all, keys.security, keys.settings, keys.agents.all, keys.changeSets.all, keys.features, keys.session, keys.metrics.catalog, keys.dashboard];
+    case 'resync':
+      return [[]];
+    default:
+      return [];
+  }
+}

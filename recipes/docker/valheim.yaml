@@ -1,0 +1,51 @@
+id: valheim
+name: Valheim
+category: game
+description: Valheim server that updates itself and saves its world every hour.
+docs: https://github.com/community-valheim-tools/valheim-server-docker
+image: ghcr.io/community-valheim-tools/valheim-server:1.4.1@sha256:f34d67ba8023e343b10ffda0144759a8c8d986f276510460315a01051bed8a6d
+notes:
+  - The first start downloads the server from Steam (about 2 GB) and takes several minutes.
+  - "The game takes its password only on the command line: every user of this server can read it in the process list."
+first_login: none
+fields:
+  - {name: server_name, label: Server name, type: text, required: true, default: Valheim on BulwarkCP, max: 60}
+  - {name: world, label: World, help: Name of the world, type: text, required: true, default: Dedicated, pattern: "[A-Za-z0-9_-]{1,40}"}
+  - {name: password, label: Server password, type: password, length: 16}
+  - {name: public, label: Show in the server list, type: bool, default: "false"}
+  - {name: crossplay, label: Crossplay, help: For players without Steam, type: bool, default: "false"}
+  - {name: admins, label: Admins, help: SteamID64 numbers separated by spaces, type: text, pattern: "[0-9]{17}( [0-9]{17})*"}
+ports:
+  - {id: game, label: Game, container: 2456, count: 2, protocol: udp, host: 2456, same_as_container: true}
+resources: {memory_mb: 6144, min_memory_mb: 3072, cpu_percent: 300, tasks: 512}
+env:
+  SERVER_PASS: "{{.password}}"
+compose: |
+  services:
+    valheim:
+      image: ghcr.io/community-valheim-tools/valheim-server:1.4.1@sha256:f34d67ba8023e343b10ffda0144759a8c8d986f276510460315a01051bed8a6d
+      restart: unless-stopped
+      stop_grace_period: 2m
+      mem_limit: {{memory 100}}m
+      cap_drop: [NET_RAW, MKNOD, SETFCAP, SETPCAP, SYS_CHROOT, AUDIT_WRITE]
+      ports:
+        - {{port "game"}}
+      volumes:
+        - config:/config
+        - server:/opt/valheim
+      environment:
+        SERVER_NAME: {{.server_name}}
+        WORLD_NAME: {{.world}}
+        SERVER_PASS: ${SERVER_PASS}
+        SERVER_PUBLIC: "{{.public}}"
+        CROSSPLAY: "{{.crossplay}}"
+        {{- if .admins}}
+        ADMINLIST_IDS: {{.admins}}
+        {{- end}}
+      healthcheck:
+        test: ["CMD", "supervisorctl", "status", "valheim-server"]
+        start_period: 20m
+        interval: 60s
+  volumes:
+    config:
+    server:

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Makes the small fonts in web/src/lib/fonts from Google's Noto files: run it after translations into Chinese, Japanese or Korean change.
+# Needs Docker and the internet once; the panel itself never loads a font from elsewhere.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/noto
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work python:3.13-slim sh -c \
+  'pip install -q --no-cache-dir --disable-pip-version-check --target /tmp/lib fonttools==4.60.1 brotli==1.1.0 && PYTHONPATH=/tmp/lib python web/scripts/fonts.py ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9'

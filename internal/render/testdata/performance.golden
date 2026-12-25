@@ -1,0 +1,390 @@
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# Page cache. A request gets a page from it, or adds one, only if every map below stays empty.
+fastcgi_cache_path "/var/cache/bulwarkcp-page-demo" levels=1:2 keys_zone=bcpc_demo:1m max_size=200m min_free=256m inactive=60s use_temp_path=off;
+# Only cookies that no server reads: statistics and advertising. The site doesn't get them either while it makes a page for all.
+map $http_cookie $bcpc_demo_cookie {
+    default 1;
+    "" "";
+    "~^(?:(?:_ga|_ga_[A-Za-z0-9]+|_gid|_gat|_gat_[A-Za-z0-9_-]+|_gcl_[a-z]+|_dc_gtm_[A-Za-z0-9_-]+|_fbp|_fbc|_pk_(?:id|ses|ref|cvar|hsr)[A-Za-z0-9._]*|mtm_[a-z_]+|_hj[A-Za-z0-9_]+|_clck|_clsk|_uet[a-z]+|__utm[a-z]+|_tt_[a-z]+|_ttp|_pin_unauth|_scid)=[^;,\x22\x5c]*+(?:; |;?$))++$" "";
+}
+# Known signs that somebody is signed in, that the answer isn't a page, or that a header may change it.
+map "$http_authorization$http_proxy_authorization$http_x_authorization$http_x_forwarded_authorization$http_upgrade$http_content_type$http_content_length$http_transfer_encoding$http_x_api_key$http_api_key$http_apikey$http_x_auth$http_x_auth_key$http_x_auth_token$http_x_access_token$http_x_forwarded_access_token$http_x_id_token$http_x_session$http_x_session_id$http_x_session_token$http_x_token$http_token$http_private_token$http_job_token$http_x_gitlab_token$http_x_shopify_access_token$http_x_csrf_token$http_x_xsrf_token$http_x_wp_nonce$http_x_amz_security_token$http_cf_access_jwt_assertion$http_cf_access_authenticated_user_email$http_cf_access_client_id$http_x_goog_iap_jwt_assertion$http_x_goog_authenticated_user_email$http_x_amzn_oidc_data$http_x_amzn_oidc_identity$http_x_ms_client_principal$http_x_auth_request_user$http_x_auth_request_email$http_x_auth_request_access_token$http_x_webauth_user$http_x_auth_user$http_x_auth_username$http_x_authenticated_user$http_x_authentik_username$http_x_user$http_x_user_id$http_x_username$http_x_forwarded_user$http_x_forwarded_email$http_x_forwarded_preferred_username$http_x_forwarded_groups$http_x_remote_user$http_remote_user$http_remote_email$http_remote_groups$http_x_client_cert$http_x_ssl_client_cert$http_x_ssl_client_verify$http_x_ssl_client_s_dn$http_ssl_client_cert$http_x_forwarded_client_cert" $bcpc_demo_person {
+    default 1;
+    "" "";
+}
+map "$http_origin$http_forwarded$http_x_forwarded_host$http_x_forwarded_port$http_x_forwarded_server$http_x_forwarded_prefix$http_x_forwarded_path$http_x_forwarded_scheme$http_x_forwarded_protocol$http_cloudfront_forwarded_proto$http_x_arr_ssl$http_x_forwarded_ssl$http_x_forwarded_uri$http_x_forwarded_url$http_x_url_scheme$http_x_scheme$http_x_proto$http_x_protocol$http_x_original_proto$http_x_original_scheme$http_front_end_https$http_x_https$http_x_ssl$http_x_host$http_x_real_host$http_x_host_override$http_x_http_host_override$http_x_original_host$http_x_original_url$http_x_original_uri$http_x_rewrite_url$http_x_script_name$http_x_http_method$http_x_http_method_override$http_x_method_override$http_x_requested_with$http_x_pjax$http_x_inertia$http_x_livewire$http_x_october_request_handler$http_hx_request$http_turbo_frame$http_x_up_target$http_rsc$http_next_router_state_tree$http_next_router_prefetch$http_next_action$http_x_middleware_subrequest$http_x_nextjs_data$http_x_forwarded$http_client_ip$http_x_client_ip$http_x_cluster_client_ip$http_fastly_client_ip$http_x_original_forwarded_for$http_cf_pseudo_ipv4$http_cf_ipcity$http_cf_ipcontinent$http_cf_region$http_cf_region_code$http_cf_postal_code$http_cf_timezone$http_cf_iplatitude$http_cf_device_type$http_cloudfront_viewer_country$http_cloudfront_is_mobile_viewer$http_x_geo_country$http_x_country_code" $bcpc_demo_header {
+    default 1;
+    "" "";
+}
+# A port or capital letters in the host name could end up in the links of a page. nginx leaves $http_host empty for HTTP/3; the site
+# gets $host in every case.
+map "$host $http_host" $bcpc_demo_host {
+    default 1;
+    "~^([^ ]+) \1$" "";
+    "~^[^ ]+ $" "";
+}
+map $http_accept $bcpc_demo_accept {
+    default 1;
+    "" "";
+    "*/*" "";
+    "~*^text/html(?:,|$)" "";
+}
+map $uri $bcpc_demo_path {
+    default "";
+    "~*^(?:/index\\.php)?/account(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/admin(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/administrator(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/api(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/cart(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/checkout(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/cron\\.php(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/login(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/logout(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/my-account(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/typo3(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/user(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/wp-admin(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/wp-cron\\.php(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/wp-json(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/wp-login\\.php(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/shop(?:/|$)" 1;
+    "~*^(?:/index\\.php)?/?$" 1;
+    "~*^(?:/index\\.php)?/a b\\.c(?:/|$)" 1;
+}
+map "$bcpc_demo_cookie$bcpc_demo_person$bcpc_demo_header$bcpc_demo_host$bcpc_demo_accept$bcpc_demo_path" $bcpc_demo {
+    default off;
+    "" bcpc_demo;
+}
+map $bcpc_demo $bcpc_demo_send {
+    default "";
+    off $http_cookie;
+}
+# While the site makes a page for everybody, all visitors want the same and have no address.
+map $bcpc_demo $bcpc_demo_want {
+    default "text/html,*/*;q=0.8";
+    off $http_accept;
+}
+map $bcpc_demo $bcpc_demo_cfip {
+    default "";
+    off $http_cf_connecting_ip;
+}
+map $bcpc_demo $bcpc_demo_client {
+    default "";
+    off $http_true_client_ip;
+}
+map $bcpc_demo $bcpc_demo_xfor {
+    default "";
+    off $http_x_forwarded_for;
+}
+map $bcpc_demo $bcpc_demo_xreal {
+    default "";
+    off $http_x_real_ip;
+}
+# HTTP/2 and 3 allow a body without a length, so this is known only when it has arrived.
+map "$request_body$request_body_file" $bcpc_demo_body {
+    default 1;
+    "" "";
+}
+# The same for answers. These also hold where X-Accel-Expires would make nginx look past them.
+map $upstream_status $bcpc_demo_status {
+    default 1;
+    200 "";
+    301 "";
+    404 "";
+}
+map $upstream_http_cache_control $bcpc_demo_control {
+    default "";
+    "~*(?:private|no-store|no-cache)" 1;
+}
+map $upstream_http_content_type $bcpc_demo_type {
+    default 1;
+    "~*^(?:text/(?:html|css|javascript|xml|plain)|application/(?:xhtml\+xml|xml|rss\+xml|atom\+xml|javascript|manifest\+json)|image/|font/)" "";
+}
+map "$upstream_http_content_encoding $upstream_http_vary" $bcpc_demo_encoding {
+    default 1;
+    "~^ " "";
+    "~*accept-encoding" "";
+}
+# Up to 5 MB: a page of unknown length counts towards max_size only when it is complete, a known one can be left out before.
+map $upstream_http_content_length $bcpc_demo_size {
+    default 1;
+    "" "";
+    "~^[0-9]{1,6}$" "";
+    "~^[1-4][0-9]{6}$" "";
+}
+map $upstream_http_vary $bcpc_demo_varies {
+    default "";
+    "~*cookie" 1;
+}
+map $http_cookie $bcpc_demo_has {
+    default 1;
+    "" "";
+}
+map "$bcpc_demo_varies$bcpc_demo_has" $bcpc_demo_vary {
+    default "";
+    11 1;
+}
+map "$bcpc_demo_status$upstream_http_set_cookie$bcpc_demo_control$upstream_http_pragma$upstream_http_www_authenticate$bcpc_demo_type$bcpc_demo_encoding$bcpc_demo_vary$bcpc_demo_size$bcpc_demo_body" $bcpc_demo_no {
+    default 1;
+    "" "";
+}
+map "$upstream_cache_status $upstream_status $bcpc_demo_no" $bcpc_demo_answer {
+    default "";
+    "~^(?:HIT|STALE|UPDATING|REVALIDATED) " hit;
+    "~^(?:MISS|EXPIRED) [0-9]+ $" miss;
+    "~^[A-Z]* [0-9]" bypass;
+}
+server {
+    listen 80;
+    listen [::]:80;
+    server_name "example.com" "www.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
+    error_log "/srv/sites/demo/logs/error.log" warn;
+    # Asked here once, so that it knows the path of the visitor and not the one after a rewrite.
+    set $bcp_page_cache $bcpc_demo;
+    root "/srv/sites/demo/app/public";
+    disable_symlinks if_not_owner from=/srv/sites/demo/app;
+    index index.php index.html;
+    location ~ "/\.(?!well-known(?:/|$))" {
+        return 404;
+    }
+    client_max_body_size 72m;
+    location / {
+        try_files $uri $uri/ /index.php$is_args$args;
+    }
+    location ~ "\.php(?:/|$)" {
+        fastcgi_split_path_info "^(.+?\.php)(/.*)$";
+        # try_files clears $fastcgi_path_info
+        set $bcp_path_info $fastcgi_path_info;
+        try_files $fastcgi_script_name =404;
+        include /etc/nginx/fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param PATH_INFO $bcp_path_info;
+        fastcgi_param HTTP_PROXY "";
+        fastcgi_buffer_size 32k;
+        fastcgi_buffers 16 16k;
+        fastcgi_read_timeout 65s;
+        fastcgi_cache $bcpc_demo;
+        fastcgi_cache_key "fastcgi $scheme $request_method $host $request_uri $http_x_forwarded_proto $http_cf_visitor $http_cf_ipcountry";
+        fastcgi_cache_valid 200 301 404 30s;
+        # No cache_lock: the visitors of a page that sets a cookie would wait for each other.
+        fastcgi_cache_use_stale updating;
+        fastcgi_cache_bypass $bcpc_demo_body;
+        fastcgi_no_cache $bcpc_demo_no;
+        # Otherwise the end of a kept page waits up to 40 ms for the browser.
+        tcp_nopush off;
+        fastcgi_hide_header X-Cache;
+        fastcgi_param HTTP_HOST $host;
+        fastcgi_param HTTP_COOKIE $bcpc_demo_send if_not_empty;
+        fastcgi_param HTTP_ACCEPT $bcpc_demo_want if_not_empty;
+        fastcgi_param HTTP_CF_CONNECTING_IP $bcpc_demo_cfip if_not_empty;
+        fastcgi_param HTTP_TRUE_CLIENT_IP $bcpc_demo_client if_not_empty;
+        fastcgi_param HTTP_X_FORWARDED_FOR $bcpc_demo_xfor if_not_empty;
+        fastcgi_param HTTP_X_REAL_IP $bcpc_demo_xreal if_not_empty;
+        fastcgi_pass unix:/run/bulwarkcp-site/demo/php.sock;
+    }
+    # The maps are empty when the site sends its own value.
+    add_header X-Content-Type-Options $bcp_nosniff always;
+    add_header X-Frame-Options $bcp_frame_options always;
+    add_header Referrer-Policy $bcp_referrer_policy always;
+    add_header X-Cache $bcpc_demo_answer always;
+}
+===== /etc/bulwarkcp/php/demo.conf -rw-r-----
+; Managed by BulwarkCP; changes are overwritten.
+[global]
+daemonize = no
+error_log = syslog
+syslog.ident = php-demo
+process_control_timeout = 10s
+
+[demo]
+; The socket comes from systemd (FPM_SOCKETS).
+listen = /run/bulwarkcp-site/demo/php.sock
+pm = ondemand
+pm.max_children = 5
+pm.process_idle_timeout = 5m
+pm.max_requests = 1000
+request_terminate_timeout = 65s
+; The master starts with the site's own environment only.
+clear_env = no
+catch_workers_output = yes
+decorate_workers_output = no
+security.limit_extensions = .php
+chdir = /srv/sites/demo/app
+
+php_admin_value[open_basedir] = "/srv/sites/demo/:/tmp/:/usr/share/php/"
+php_admin_value[sys_temp_dir] = "/srv/sites/demo/tmp"
+php_admin_value[upload_tmp_dir] = "/srv/sites/demo/tmp"
+php_value[session.save_path] = "/srv/sites/demo/tmp"
+; Debian's cron job only cleans its own session folder.
+php_value[session.gc_probability] = 1
+php_value[session.gc_divisor] = 1000
+php_admin_value[memory_limit] = 256M
+php_admin_value[upload_max_filesize] = 64M
+php_admin_value[post_max_size] = 72M
+php_value[max_execution_time] = 60
+php_flag[display_errors] = off
+php_admin_flag[log_errors] = on
+php_admin_value[error_log] = syslog
+php_admin_flag[expose_php] = off
+===== /etc/bulwarkcp/env/demo.env -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+PAGE_CACHE_SOCKET="/run/bulwarkcp-site/demo/page-cache.sock"
+SITE_DOMAINS="example.com www.example.com"
+
+===== /etc/tmpfiles.d/bulwarkcp-site-demo.conf -rw-r--r--
+# Sticky and owned by root, so the site cannot replace the PHP socket nginx connects to.
+d /run/bulwarkcp-site/demo 1771 root s_demo -
+===== /etc/systemd/system/bulwarkcpsite-demo.slice -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+
+[Slice]
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128
+===== /etc/systemd/system/bulwarkcp-site-demo.socket -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo: PHP on demand
+
+[Socket]
+ListenStream=/run/bulwarkcp-site/demo/php.sock
+SocketUser=root
+SocketGroup=www-data
+SocketMode=0660
+Backlog=511
+
+[Install]
+WantedBy=sockets.target
+===== /etc/systemd/system/bulwarkcp-site-demo.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+After=network.target
+StartLimitIntervalSec=30
+StartLimitBurst=10
+Requires=bulwarkcp-site-demo.socket
+After=bulwarkcp-site-demo.socket
+
+[Service]
+Environment="PATH=/usr/local/bin:/usr/bin:/bin"
+Environment=HOME=/srv/sites/demo/tmp TMPDIR=/srv/sites/demo/tmp
+EnvironmentFile=/etc/bulwarkcp/env/demo.env
+# Starts with the server and stays.
+Type=notify
+Environment=FPM_SOCKETS=/run/bulwarkcp-site/demo/php.sock=3
+ExecStart=/usr/sbin/php-fpm8.3 --nodaemonize --fpm-config /etc/bulwarkcp/php/demo.conf \
+    -d opcache.memory_consumption=64 -d opcache.interned_strings_buffer=8
+ExecReload=/bin/kill -USR2 $MAINPID
+KillSignal=SIGQUIT
+TimeoutStartSec=20
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=15
+RestartSec=2
+
+Slice=bulwarkcpsite-demo.slice
+User=s_demo
+Group=s_demo
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+# No RestrictSUIDSGID=: TYPO3 sets 2775 on its folders, and NoNewPrivileges= already takes the effect from set-user-ID files.
+LockPersonality=yes
+KeyringMode=private
+RemoveIPC=yes
+PrivateIPC=yes
+# PrivateDevices= still shares this folder, which every user of the server can write to.
+TemporaryFileSystem=/dev/shm:mode=1777
+# Who signed in to the server, and from where.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Other sites do not exist for this one.
+TemporaryFileSystem=/srv/sites:ro
+BindReadOnlyPaths=/srv/sites/demo
+ReadWritePaths="-/srv/sites/demo/tmp"
+
+[Install]
+WantedBy=multi-user.target
+===== /etc/systemd/system/bulwarkcp-site-demo-pagecache.socket -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo: the site asks for a clean page cache
+
+[Socket]
+ListenStream=/run/bulwarkcp-site/demo/page-cache.sock
+SocketUser=root
+SocketGroup=s_demo
+SocketMode=0660
+Backlog=16
+
+[Install]
+WantedBy=sockets.target
+===== /etc/systemd/system/bulwarkcp-site-demo-pagecache.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo: delete the page cache
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent page-cache-clear demo
+TimeoutStartSec=60
+Slice=bulwarkcpsite-demo.slice
+User=www-data
+Group=www-data
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+# No RestrictSUIDSGID=: TYPO3 sets 2775 on its folders, and NoNewPrivileges= already takes the effect from set-user-ID files.
+LockPersonality=yes
+KeyringMode=private
+RemoveIPC=yes
+PrivateIPC=yes
+# PrivateDevices= still shares this folder, which every user of the server can write to.
+TemporaryFileSystem=/dev/shm:mode=1777
+# Who signed in to the server, and from where.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/srv
+ReadWritePaths=-/var/cache/bulwarkcp-page-demo

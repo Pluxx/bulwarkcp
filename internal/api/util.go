@@ -1,0 +1,127 @@
+package api
+
+import (
+	"crypto/subtle"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"bulwarkcp/internal/redact"
+)
+
+func equal(a, b string) bool {
+	return a != "" && subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
+func notFoundOr(err error) error {
+	if errors.Is(err, sql.ErrNoRows) {
+		return errNotFound
+	}
+	return err
+}
+
+const maxName = 60
+
+// checkName refuses names that are too long for the lists they are shown in, or that hide or forge text there and in
+// the audit log.
+func checkName(name string) error {
+	if err := checkLength("name", name, maxName); err != nil {
+		return err
+	}
+	if redact.Clean(name) != name || strings.ContainsAny(name, "\n\t") {
+		return badInput("name", "The name contains characters that can't be shown.")
+	}
+	return nil
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
+
+func ptr[T any](v T) *T { return &v }
+
+func deref[T any](p *T) (v T) {
+	if p != nil {
+		v = *p
+	}
+	return v
+}
+
+func flag(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// mapAll converts a list; the result is never null in JSON.
+func mapAll[A, B any](in []A, fn func(A) B) []B {
+	out := make([]B, 0, len(in))
+	for _, v := range in {
+		out = append(out, fn(v))
+	}
+	return out
+}
+
+func toJSON(v any) string {
+	raw, _ := json.Marshal(v)
+	return string(raw)
+}
+
+func fromJSON[T any](s string) (v T) {
+	_ = json.Unmarshal([]byte(s), &v)
+	return v
+}
+
+// limiter allows a number of attempts per key and minute. It holds at most limiterKeys keys.
+type limiter struct {
+	mu     sync.Mutex
+	minute int64
+	counts map[string]int
+}
+
+const limiterKeys = 10000
+
+func (l *limiter) allow(key string, max int) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if now := time.Now().Unix() / 60; now != l.minute || l.counts == nil {
+		l.minute, l.counts = now, map[string]int{}
+	}
+	if len(l.counts) >= limiterKeys && l.counts[key] == 0 {
+		return false
+	}
+	l.counts[key]++
+	return l.counts[key] <= max
+}
+
+const maxStreams = 12
+
+// streamCount limits the open event streams of each user.
+type streamCount struct {
+	mu   sync.Mutex
+	open map[int64]int
+}
+
+func (c *streamCount) enter(user int64) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.open[user] >= maxStreams {
+		return false
+	}
+	if c.open == nil {
+		c.open = map[int64]int{}
+	}
+	c.open[user]++
+	return true
+}
+
+func (c *streamCount) leave(user int64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.open[user]--; c.open[user] <= 0 {
+		delete(c.open, user)
+	}
+}

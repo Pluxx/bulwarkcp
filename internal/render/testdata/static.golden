@@ -1,0 +1,40 @@
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name "example.com" "www.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
+    error_log "/srv/sites/demo/logs/error.log" warn;
+    root "/srv/sites/demo/app/public";
+    disable_symlinks if_not_owner from=/srv/sites/demo/app;
+    index index.html;
+    location ~ "/\.(?!well-known(?:/|$))" {
+        return 404;
+    }
+    client_max_body_size 1m;
+    location / {
+        try_files $uri $uri/ =404;
+    }
+    # The maps are empty when the site sends its own value.
+    add_header X-Content-Type-Options $bcp_nosniff always;
+    add_header X-Frame-Options $bcp_frame_options always;
+    add_header Referrer-Policy $bcp_referrer_policy always;
+}
+===== /etc/bulwarkcp/env/demo.env -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+
+===== /etc/tmpfiles.d/bulwarkcp-site-demo.conf -rw-r--r--
+# Sticky and owned by root, so the site cannot replace the PHP socket nginx connects to.
+d /run/bulwarkcp-site/demo 1771 root s_demo -
+===== /etc/systemd/system/bulwarkcpsite-demo.slice -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+
+[Slice]
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128

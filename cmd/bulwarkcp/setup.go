@@ -1,0 +1,436 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+	"time"
+
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/costs"
+	"bulwarkcp/internal/features"
+	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/languages"
+	"bulwarkcp/internal/phpver"
+	"bulwarkcp/internal/store/db"
+)
+
+const setupTimeout = 45 * time.Minute
+
+// choices is what the owner wants on this server. The zero value is the smallest useful setup: nginx and the panel.
+type choices struct {
+	PHP          []string
+	Node         string
+	Database     string
+	LDB          bool
+	Docker       bool
+	CrowdSec     bool
+	AutoUpdates  bool
+	Fail2ban     bool
+	PanelUpdates *bool // nil: leave it as it is
+	Confirm      *bool // nil: leave it as it is
+	Features     []string
+	Languages    []string // packs besides English; nil: leave them as they are
+}
+
+var (
+	phpVersions  = phpver.Supported(time.Now()) // newest first; end-of-life versions can be added in the panel
+	nodeVersions = []string{"26", "24"}
+	databases    = []string{"mariadb", "postgresql"}
+)
+
+// defaultPHP is the one before the newest, because applications need a while to catch up with a new release.
+func defaultPHP() string {
+	switch len(phpVersions) {
+	case 0:
+		return "none"
+	case 1:
+		return phpVersions[0]
+	}
+	return phpVersions[1]
+}
+
+// setup asks what to install and installs only that. It can run again to add things.
+func setup(ctx context.Context, p *panel, args []string) error {
+	c, ask, err := parseSetup(args)
+	if err != nil {
+		return err
+	}
+	open, err := panelUpdatesOpen(ctx, p)
+	if err != nil {
+		return err
+	}
+	confirm, err := p.st.Setting(ctx, jobs.SettingConfirmActions)
+	if err != nil {
+		return err
+	}
+	if ask {
+		w := wizard{in: bufio.NewScanner(os.Stdin), out: os.Stdout}
+		if c, err = w.run(open, confirm == ""); err != nil {
+			return err
+		}
+	}
+	if err := install(ctx, p, c); err != nil {
+		return err
+	}
+	users, err := p.st.CountUsers(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Println("\nThe panel is ready. It listens on this server only. Open a tunnel from your computer:")
+	fmt.Println("\n  ssh -L 8443:localhost:8443 -L 8444:localhost:844 <user>@<this server>")
+	if users > 0 {
+		fmt.Println("\nThen open http://localhost:8443")
+		return nil
+	}
+	fmt.Println("\nThen open this link to create your account:")
+	fmt.Print("\n  ")
+	if err := setupLink(ctx, p, nil); err != nil {
+		return err
+	}
+	fmt.Println("\nA hostname with HTTPS can be set later under Settings, Access.")
+	return nil
+}
+
+// panelUpdatesOpen says whether to ask if BulwarkCP may update itself: only with a repository, and only until it was answered.
+// The look into the repository also tells the panel about it.
+func panelUpdatesOpen(ctx context.Context, p *panel) (bool, error) {
+	release, err := jobs.CheckPanelRelease(ops.WithActor(ctx, "command line"), p.deps(), false)
+	if err != nil {
+		return false, fmt.Errorf("look for the repository of BulwarkCP: %w", err)
+	}
+	if !release.Repository {
+		return false, nil
+	}
+	answered, err := jobs.PanelPlanSet(ctx, p.st)
+	return !answered, err
+}
+
+func parseSetup(args []string) (c choices, ask bool, err error) {
+	f := flag.NewFlagSet("setup", flag.ContinueOnError)
+	packs := f.String("languages", "", "languages of the panel besides English, comma-separated: "+strings.Join(languages.Packs, ", "))
+	yes := f.Bool("yes", false, "don't ask; install the panel, automatic security updates and what the other options name")
+	php := f.String("php", "", "PHP versions, comma-separated: "+strings.Join(phpVersions, ", "))
+	f.StringVar(&c.Node, "node", "", "Node.js version: "+strings.Join(nodeVersions, ", "))
+	f.StringVar(&c.Database, "database", "", strings.Join(databases, " or "))
+	f.BoolVar(&c.LDB, "ldb", false, "LDB, the database tool; needs --database")
+	f.BoolVar(&c.Docker, "docker", false, "Docker")
+	f.BoolVar(&c.CrowdSec, "crowdsec", false, "CrowdSec")
+	f.BoolVar(&c.Fail2ban, "fail2ban", false, "fail2ban")
+	f.BoolVar(&c.AutoUpdates, "auto-updates", true, "install security updates automatically")
+	panelUpdates := f.Bool("panel-updates", true, "update BulwarkCP itself automatically at night")
+	confirm := f.Bool("confirm-actions", true, "ask for the second factor again before risky actions, not only at sign-in")
+	extra := f.String("features", "", "other features, comma-separated; see: bulwarkcp features")
+	if err := f.Parse(args); err != nil {
+		return c, false, err
+	}
+	c.PHP, c.Features, c.Languages = list(*php), list(*extra), list(*packs)
+	f.Visit(func(used *flag.Flag) {
+		switch used.Name {
+		case "panel-updates":
+			c.PanelUpdates = panelUpdates
+		case "confirm-actions":
+			c.Confirm = confirm
+		}
+	})
+	if f.NArg() > 0 {
+		return c, false, fmt.Errorf("unexpected argument %q", f.Arg(0))
+	}
+	if f.NFlag() == 0 {
+		return c, true, nil
+	}
+	if !*yes {
+		return c, false, errors.New("add --yes to install without questions, or run setup without options")
+	}
+	return c, false, c.check()
+}
+
+func list(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' })
+}
+
+func decidePanelUpdates(ctx context.Context, p *panel, automatic *bool) error {
+	if automatic == nil {
+		return nil
+	}
+	plan, err := jobs.GetPanelPlan(ctx, p.st)
+	if err != nil {
+		return err
+	}
+	plan.Automatic = *automatic
+	return jobs.SetPanelPlan(ctx, p.st, plan)
+}
+
+func (c choices) check() error {
+	for _, v := range c.PHP {
+		if !slices.Contains(phpVersions, v) {
+			return fmt.Errorf("PHP %s is not offered; choose from %s. Versions without security fixes can be installed in the panel under System", v, strings.Join(phpVersions, ", "))
+		}
+	}
+	if c.Node != "" && !slices.Contains(nodeVersions, c.Node) {
+		return fmt.Errorf("Node.js %s is not offered; choose from %s", c.Node, strings.Join(nodeVersions, ", ")) //nolint:staticcheck // a product name
+	}
+	if c.Database != "" && !slices.Contains(databases, c.Database) {
+		return fmt.Errorf("unknown database %q; choose %s", c.Database, strings.Join(databases, " or "))
+	}
+	if c.LDB && c.Database == "" {
+		return errors.New("LDB needs a database; add --database")
+	}
+	for _, code := range c.Languages {
+		if !languages.Known(code) {
+			return fmt.Errorf("unknown language %q; choose from %s", code, strings.Join(languages.Packs, ", "))
+		}
+	}
+	for _, name := range c.Features {
+		if !features.Known(name) {
+			return fmt.Errorf("unknown feature %q", name)
+		}
+	}
+	return nil
+}
+
+func (c choices) components() []string {
+	var out []string
+	for _, v := range c.PHP {
+		out = append(out, "php"+v)
+	}
+	if len(c.PHP) > 0 {
+		out = append(out, "composer")
+	}
+	if c.Node != "" {
+		out = append(out, "node"+c.Node)
+	}
+	if c.Database != "" {
+		out = append(out, c.Database)
+	}
+	for _, o := range []struct {
+		on   bool
+		name string
+	}{{c.LDB, "ldb"}, {c.Docker, "docker"}, {c.CrowdSec, "crowdsec"}, {c.Fail2ban, "fail2ban"}} {
+		if o.on {
+			out = append(out, o.name)
+		}
+	}
+	return out
+}
+
+func (c choices) features() []string {
+	out := slices.Clone(c.Features)
+	if c.Database != "" && !slices.Contains(out, "databases") {
+		out = append(out, "databases")
+	}
+	if c.Docker && !slices.Contains(out, "docker") {
+		out = append(out, "docker")
+	}
+	return out
+}
+
+func install(ctx context.Context, p *panel, c choices) error {
+	agent := &ops.Client{Socket: agentSocket}
+	ctx = ops.WithActor(ctx, "command line")
+	components := c.components()
+	for i, name := range components {
+		fmt.Printf("[%d/%d] Installing %s …\n", i+1, len(components), name)
+		if _, err := agent.ComponentInstall(ctx, ops.ComponentInstallIn{Component: name}); err != nil {
+			return fmt.Errorf("%s: %w\nWhat was installed before this stays. Run \"bulwarkcp setup\" again when the problem is solved", name, err)
+		}
+	}
+	for _, name := range c.features() {
+		if features.Enabled(ctx, p.st, name) {
+			continue
+		}
+		if err := features.Set(ctx, p.st, name, true); err != nil {
+			return err
+		}
+		// Brings back what an earlier switch-off stopped.
+		if err := setFeature(ctx, p, []string{name, "on"}); err != nil {
+			return err
+		}
+	}
+	if len(c.Languages) > 0 {
+		if err := p.st.Tx(ctx, func(q *db.Queries) error {
+			return languages.Save(ctx, q, append(languages.Enabled(ctx, p.st), c.Languages...))
+		}); err != nil {
+			return err
+		}
+	}
+	auto := "0"
+	if c.AutoUpdates {
+		auto = "1"
+	}
+	if err := p.st.SetSetting(ctx, db.SetSettingParams{Key: "auto_security_updates", Value: auto}); err != nil {
+		return err
+	}
+	if c.Confirm != nil {
+		value := "0"
+		if *c.Confirm {
+			value = "1"
+		}
+		if err := p.st.SetSetting(ctx, db.SetSettingParams{Key: jobs.SettingConfirmActions, Value: value}); err != nil {
+			return err
+		}
+	}
+	if err := decidePanelUpdates(ctx, p, c.PanelUpdates); err != nil {
+		return err
+	}
+	return p.audit(ctx, "setup", strings.Join(components, " "))
+}
+
+// wizard asks plain questions, so it works in every terminal and with a screen reader.
+type wizard struct {
+	in  *bufio.Scanner
+	out io.Writer
+}
+
+func (w wizard) run(askPanelUpdates, askConfirm bool) (c choices, err error) {
+	fmt.Fprint(w.out, "BulwarkCP setup\n\nThe panel and nginx are installed. Everything else is optional; Enter takes the answer in [brackets].\nAll of it can be added later in the panel.\n\n")
+	steps := []func() error{
+		func() (err error) {
+			c.Languages, err = w.several("Languages of the panel besides English?", languages.Packs)
+			return err
+		},
+		func() error {
+			v, err := w.choose("PHP for websites?", append([]string{"none"}, phpVersions...), defaultPHP())
+			if v != "" {
+				c.PHP = []string{v}
+			}
+			return err
+		},
+		func() (err error) {
+			c.Node, err = w.choose("Node.js for apps?", append([]string{"none"}, nodeVersions...), "none")
+			return err
+		},
+		func() (err error) {
+			c.Database, err = w.choose("Database server? It takes about "+costs.Database+".", append([]string{"none"}, databases...), "none")
+			return err
+		},
+		func() (err error) {
+			if c.Database != "" {
+				c.LDB, err = w.yes("LDB, the web tool for databases? It uses memory only while open.", true)
+			}
+			return err
+		},
+		func() (err error) {
+			c.Docker, err = w.yes("Docker for apps and game servers? About "+costs.Docker+" per app stack.", false)
+			return err
+		},
+		func() error {
+			tool, err := w.choose("Block addresses that attack this server? fail2ban takes about "+costs.Fail2ban+", CrowdSec "+costs.CrowdSec+" and also blocks known attackers.",
+				[]string{"none", "fail2ban", "crowdsec"}, "none")
+			c.Fail2ban, c.CrowdSec = tool == "fail2ban", tool == "crowdsec"
+			return err
+		},
+		func() (err error) {
+			c.AutoUpdates, err = w.yes("Install security updates automatically?", true)
+			return err
+		},
+		func() error {
+			if !askPanelUpdates {
+				return nil
+			}
+			automatic, err := w.yes("May BulwarkCP update itself at night? If a new version doesn't work, the old one comes back.", true)
+			c.PanelUpdates = &automatic
+			return err
+		},
+		func() error {
+			if !askConfirm {
+				return nil
+			}
+			confirm, err := w.yes("Ask for your authenticator again before risky actions, such as deleting a site? Without this, signing in is enough.", true)
+			c.Confirm = &confirm
+			return err
+		},
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return c, err
+		}
+	}
+	what := strings.Join(c.components(), ", ")
+	if what == "" {
+		what = "nothing more, only the panel"
+	}
+	fmt.Fprintf(w.out, "\nTo install: %s\n", what)
+	ok, err := w.yes("Start?", true)
+	if err == nil && !ok {
+		err = errors.New("canceled; nothing was installed")
+	}
+	return c, err
+}
+
+func (w wizard) answer(prompt string) (string, error) {
+	fmt.Fprint(w.out, prompt)
+	if !w.in.Scan() {
+		return "", errors.New("no input; use options instead, see: bulwarkcp setup --help")
+	}
+	return strings.ToLower(strings.TrimSpace(w.in.Text())), nil
+}
+
+// choose returns "" for none.
+func (w wizard) choose(question string, options []string, preset string) (string, error) {
+	for {
+		a, err := w.answer(fmt.Sprintf("%s (%s) [%s] ", question, strings.Join(options, ", "), preset))
+		if err != nil {
+			return "", err
+		}
+		if a == "" {
+			a = preset
+		}
+		if a == "none" {
+			return "", nil
+		}
+		if slices.Contains(options, a) {
+			return a, nil
+		}
+		fmt.Fprintln(w.out, "Please enter one of the options.")
+	}
+}
+
+// several takes any number of the options, separated by commas or spaces.
+func (w wizard) several(question string, options []string) ([]string, error) {
+	for {
+		a, err := w.answer(fmt.Sprintf("%s (%s, all) [none] ", question, strings.Join(options, ", ")))
+		if err != nil {
+			return nil, err
+		}
+		switch a {
+		case "", "none":
+			return nil, nil
+		case "all":
+			return options, nil
+		}
+		chosen := list(a)
+		if !slices.ContainsFunc(chosen, func(one string) bool { return !slices.Contains(options, one) }) {
+			return chosen, nil
+		}
+		fmt.Fprintln(w.out, "Please enter one or more of the options, for example: "+options[0]+", "+options[1])
+	}
+}
+
+func (w wizard) yes(question string, preset bool) (bool, error) {
+	hint := "y/N"
+	if preset {
+		hint = "Y/n"
+	}
+	for {
+		a, err := w.answer(fmt.Sprintf("%s [%s] ", question, hint))
+		if err != nil {
+			return false, err
+		}
+		switch a {
+		case "":
+			return preset, nil
+		case "y", "yes":
+			return true, nil
+		case "n", "no":
+			return false, nil
+		}
+		fmt.Fprintln(w.out, "Please answer y or n.")
+	}
+}

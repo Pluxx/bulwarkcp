@@ -1,0 +1,65 @@
+id: minecraft-bedrock
+name: Minecraft Bedrock
+category: game
+description: Dedicated server for Minecraft on phones, consoles and Windows.
+docs: https://github.com/itzg/docker-minecraft-bedrock-server
+image: itzg/minecraft-bedrock-server:2026.12.2@sha256:d69fe0e4e1af551fcf3191800d35e4417002e89c5c69da07a03ead9585f58ed3
+notes:
+  - The server software is downloaded from Mojang when the container starts.
+  - Since version 1.26.50 players connect to the TCP port first and then play over the UDP ports.
+first_login: none
+fields:
+  - {name: eula, label: I accept the Minecraft EULA, help: "https://www.minecraft.net/eula", type: bool, required: true, pattern: "true"}
+  - {name: public_ip, label: IP address of this server, help: The IPv4 address that players reach. The game sends it to them, type: text, required: true, pattern: "[0-9]{1,3}(\\.[0-9]{1,3}){3}"}
+  - {name: server_name, label: Server name, type: text, default: BulwarkCP Bedrock, max: 60, pattern: "[^;:]+"}
+  - {name: version, label: Version, help: LATEST or a full version number, type: text, default: LATEST, pattern: "[A-Za-z0-9.]{1,20}"}
+  - {name: gamemode, label: Game mode, type: select, default: survival, options: [survival, creative, adventure]}
+  - {name: difficulty, label: Difficulty, type: select, default: normal, options: [peaceful, easy, normal, hard]}
+  - {name: max_players, label: Players, help: Each player uses one of the UDP ports, type: int, default: "10", min: 1, max: 16}
+  - {name: seed, label: World seed, type: text, max: 100}
+  - {name: allow_list, label: Only invited players, help: Add them in the console with allowlist add, type: bool, default: "false"}
+ports:
+  - {id: signal, label: Connection, container: 19132, protocol: tcp, host: 19132}
+  - {id: game, label: Game, container: 19140, count: 16, protocol: udp, host: 19140}
+# Docker runs a proxy process with several threads for every published port, hence the many tasks.
+resources: {memory_mb: 1536, min_memory_mb: 1024, cpu_percent: 200, tasks: 1024}
+# send-command only takes arguments; read into this shell, they don't show in the process list.
+console:
+  service: bedrock
+  command: [bash, -c, 'read -r line; set -- "$line"; . "$(command -v send-command)"']
+  stdin: true
+compose: |
+  services:
+    bedrock:
+      image: itzg/minecraft-bedrock-server:2026.12.2@sha256:d69fe0e4e1af551fcf3191800d35e4417002e89c5c69da07a03ead9585f58ed3
+      restart: unless-stopped
+      stop_grace_period: 60s
+      stdin_open: true
+      tty: true
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+      ports:
+        - {{port "signal"}}
+        - {{port "game"}}
+      volumes:
+        - data:/data
+      environment:
+        EULA: "TRUE"
+        SERVER_UDP_PORTS: "${PUBLIC_IP}:{{hostport "game"}}:19140-19155"
+        VERSION: {{.version}}
+        SERVER_NAME: {{.server_name}}
+        GAMEMODE: {{.gamemode}}
+        DIFFICULTY: {{.difficulty}}
+        MAX_PLAYERS: "{{.max_players}}"
+        ALLOW_LIST: "{{.allow_list}}"
+        {{- if .seed}}
+        LEVEL_SEED: {{.seed}}
+        {{- end}}
+      healthcheck: # the image brings the test
+        start_period: 5m
+        interval: 30s
+  volumes:
+    data:
+env:
+  PUBLIC_IP: "{{.public_ip}}"

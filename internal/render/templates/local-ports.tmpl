@@ -1,0 +1,61 @@
+{{- define "ports"}}{{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}{{end -}}
+{{- define "uids"}}{{range $i, $r := .}}{{if $i}}, {{end}}{{.First}}{{if ne .First .Last}}-{{.Last}}{{end}}{{end}}{{end -}}
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 008.
+add table inet bulwarkcp_local
+delete table inet bulwarkcp_local
+table inet bulwarkcp_local {
+	set tenants {
+		type uid
+		flags interval
+{{- with .Tenants}}
+		elements = { {{template "uids" .}} }
+{{- end}}
+	}
+	set stacks {
+		type uid
+		flags interval
+{{- with .Stacks}}
+		elements = { {{template "uids" .}} }
+{{- end}}
+	}
+	set services {
+		type inet_service
+		elements = { {{template "ports" .ServicePorts}} }
+	}
+	set taken {
+		type inet_proto . inet_service
+{{- with .Ports}}
+		elements = { {{range $i, $p := .}}{{if $i}}, {{end}}{{.Protocol}} . {{.Port}}{{end}} }
+{{- end}}
+	}
+	set own {
+		type uid . inet_proto . inet_service
+{{- with .Ports}}
+		elements = { {{range $i, $p := .}}{{if $i}}, {{end}}{{.UID}} . {{.Protocol}} . {{.Port}}{{end}} }
+{{- end}}
+	}
+
+	# Everybody else, such as nginx, root and people's SSH logins, is not affected.
+	chain output {
+		type filter hook output priority filter; policy accept;
+		meta skuid @tenants goto tenant
+	}
+	chain tenant {
+		ct direction reply goto answer
+		meta l4proto { tcp, udp } th dport 53 accept
+		ip daddr { 168.63.129.16, 169.254.0.0/16 } reject comment "Metadata of cloud servers"
+		ip6 daddr fe80::/10 reject
+		fib daddr type unicast accept
+		fib daddr type != local reject comment "Broadcast, multicast and anycast also reach programs of this server"
+		meta l4proto { tcp, udp } th dport { {{template "ports" .ClosedPorts}} } reject comment "Panel and CrowdSec"
+		meta skuid . meta l4proto . th dport @own accept
+		meta l4proto . th dport @taken reject
+		meta skuid @stacks reject comment "A stack gets nothing else of this server"
+	}
+	# Whoever takes the port of a stopped app or database can't answer from it.
+	chain answer {
+		meta l4proto { tcp, udp } th sport @services drop
+		meta skuid . meta l4proto . th sport @own accept
+		meta l4proto . th sport @taken drop
+	}
+}

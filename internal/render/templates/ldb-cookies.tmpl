@@ -1,0 +1,12 @@
+<?php
+// Managed by BulwarkCP; changes are overwritten.
+// Over HTTPS LDB's key cookie gets the prefix __Host-, so a site on a neighbouring subdomain can't set it. nginx maps it back.
+if (($_SERVER['HTTPS'] ?? '') === 'on') {
+    header_register_callback(static function (): void {
+        $cookies = preg_grep('/^Set-Cookie:/i', headers_list());
+        header_remove('Set-Cookie');
+        foreach ($cookies as $cookie) {
+            header(preg_replace('/^(Set-Cookie:\s*)ldb_k=/i', '$1__Host-ldb_k=', $cookie), false);
+        }
+    });
+}

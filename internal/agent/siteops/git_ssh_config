@@ -1,0 +1,15 @@
+# Managed by BulwarkCP.
+Host *
+    BatchMode yes
+    ConnectTimeout 20
+    IdentityFile ${CREDENTIALS_DIRECTORY}/deploy_key
+    IdentitiesOnly yes
+    IdentityAgent none
+    PreferredAuthentications publickey
+    ForwardAgent no
+    ClearAllForwardings yes
+    StrictHostKeyChecking accept-new
+    GlobalKnownHostsFile /etc/bulwarkcp/ssh/known_hosts
+    UserKnownHostsFile ${HOME}/known_hosts
+    HashKnownHosts no
+    UpdateHostKeys no

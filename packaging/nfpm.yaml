@@ -1,0 +1,41 @@
+name: bulwarkcp
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: admin
+priority: optional
+maintainer: BulwarkCP <noreply@localhost>
+description: |
+  Security-first hosting panel for one server.
+  Sites, databases, certificates, firewall, backups and Docker, run by a small unprivileged web process and a typed root agent.
+depends:
+  - systemd (>= 255)
+  - nginx
+  - nftables
+  - openssh-server
+  - acl
+  - ca-certificates
+  - git
+  - logrotate
+  - curl
+  - gpgv
+contents:
+  - { src: dist/bulwarkcp, dst: /usr/bin/bulwarkcp, file_info: { mode: 0755 } }
+  - { src: packaging/site-shell, dst: /usr/lib/bulwarkcp/site-shell, file_info: { mode: 0755 } }
+  - { src: packaging/site-shell.rc, dst: /usr/lib/bulwarkcp/site-shell.rc, file_info: { mode: 0644 } }
+  - { src: dist/bulwarkcp-api, dst: /usr/lib/bulwarkcp/bulwarkcp-api, file_info: { mode: 0755 } }
+  - { src: dist/bulwarkcp-worker, dst: /usr/lib/bulwarkcp/bulwarkcp-worker, file_info: { mode: 0755 } }
+  - { src: dist/bulwarkcp-agent, dst: /usr/lib/bulwarkcp/bulwarkcp-agent, file_info: { mode: 0755 } }
+  - { src: dist/bulwarkcp-ssh-login, dst: /usr/lib/bulwarkcp/bulwarkcp-ssh-login, file_info: { mode: 0755 } }
+  - { src: "packaging/systemd/*.socket", dst: /usr/lib/systemd/system/, file_info: { mode: 0644 } }
+  - { src: "packaging/systemd/*.service", dst: /usr/lib/systemd/system/, file_info: { mode: 0644 } }
+  # https://github.com/masonr/yet-another-bench-script, unchanged, commit d0f58f674d59
+  - { src: packaging/yabs/yabs.sh, dst: /usr/share/bulwarkcp/yabs.sh, file_info: { mode: 0644 } }
+  - { src: packaging/yabs/LICENSE, dst: /usr/share/doc/bulwarkcp/yabs-LICENSE, file_info: { mode: 0644 } }
+  - { src: build/ldb/, dst: /usr/share/bulwarkcp/ldb, type: tree }
+scripts:
+  postinstall: packaging/scripts/postinstall
+  preremove: packaging/scripts/preremove
+  postremove: packaging/scripts/postremove
+deb:
+  compression: xz

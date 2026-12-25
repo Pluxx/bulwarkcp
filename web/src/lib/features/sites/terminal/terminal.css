@@ -1,0 +1,2 @@
+/* Only loaded with the terminal. Unlike the other fonts it has the lines and blocks that programs draw with. */
+@font-face { font-family: "JetBrains Mono"; src: url("../../../fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }

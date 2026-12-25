@@ -1,0 +1,143 @@
+package metrics
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"net/netip"
+	"os/user"
+	"path"
+	"slices"
+	"strconv"
+	"time"
+)
+
+type Process struct {
+	PID           int
+	User, Command string
+	CPU           float64 // percent of one core
+	Memory        int64
+}
+
+const (
+	topProcesses = 50
+	ticks        = 100 // USER_HZ, the same on every architecture Ubuntu supports
+	pageSize     = 4096
+)
+
+// TopProcesses measures for a moment and returns the busiest processes. It shows program names without arguments,
+// because these may hold passwords.
+func TopProcesses(ctx context.Context, root string, interval time.Duration) ([]Process, error) {
+	r := New(root).reader
+	before := map[int]float64{}
+	r.scan(func(p Process) { before[p.PID] = p.CPU })
+	start := time.Now()
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(interval):
+	}
+	var all []Process
+	elapsed := time.Since(start).Seconds()
+	r.scan(func(p Process) {
+		old, known := before[p.PID]
+		if !known || p.CPU < old {
+			old = p.CPU
+		}
+		p.CPU = (p.CPU - old) / elapsed * 100 / ticks
+		all = append(all, p)
+	})
+	slices.SortFunc(all, func(a, b Process) int {
+		if a.CPU != b.CPU {
+			return int(max(-1, min(1, (b.CPU-a.CPU)*1e6)))
+		}
+		return int(max(-1, min(1, b.Memory-a.Memory)))
+	})
+	all = all[:min(len(all), topProcesses)]
+	for i := range all {
+		r.lines("/proc/"+strconv.Itoa(all[i].PID)+"/status", func(line []byte) {
+			if uid, ok := bytes.CutPrefix(line, []byte("Uid:")); ok {
+				_, effective := field(uid)
+				word, _ := field(effective)
+				all[i].User = userName(string(word))
+			}
+		})
+	}
+	return all, nil
+}
+
+// scan reads "pid (command) state ..." of every process. CPU is in ticks here.
+func (r *reader) scan(fn func(Process)) {
+	r.eachProcess(func(dir string) {
+		pid, _ := strconv.Atoi(path.Base(dir))
+		r.lines(dir+"/stat", func(line []byte) {
+			open, end := bytes.IndexByte(line, '('), bytes.LastIndexByte(line, ')')
+			if open < 0 || end < open {
+				return
+			}
+			var f [22]float64 // from the state on: 11 and 12 are user and system time, 21 is memory
+			numbers(line[end+1:], f[:])
+			fn(Process{PID: pid, Command: string(line[open+1 : end]), CPU: f[11] + f[12], Memory: int64(f[21]) * pageSize})
+		})
+	})
+}
+
+func userName(uid string) string {
+	if u, err := user.LookupId(uid); err == nil {
+		return u.Username
+	}
+	return uid
+}
+
+// Listener is an open port. Only root may see which process holds it, so Owner is the user it belongs to.
+type Listener struct {
+	Protocol, Address, Owner string
+	Port                     int
+}
+
+const maxListeners = 1000
+
+func Listeners(root string) []Listener {
+	r := New(root).reader
+	seen := map[Listener]bool{}
+	for _, f := range []struct{ file, protocol, state string }{{"tcp", "tcp", "0A"}, {"tcp6", "tcp", "0A"}, {"udp", "udp", "07"}, {"udp6", "udp", "07"}} {
+		r.lines("/proc/net/"+f.file, func(line []byte) {
+			_, line = field(line)
+			local, line := field(line)
+			_, line = field(line)
+			state, line := field(line)
+			for range 3 {
+				_, line = field(line)
+			}
+			uid, _ := field(line)
+			address, port, ok := bytes.Cut(local, []byte(":"))
+			if !ok || string(state) != f.state || len(seen) >= maxListeners {
+				return
+			}
+			seen[Listener{Protocol: f.protocol, Address: hexAddress(address), Port: int(hex(port)), Owner: string(uid)}] = true
+		})
+	}
+	out := make([]Listener, 0, len(seen))
+	names := map[string]string{}
+	for l := range seen {
+		if names[l.Owner] == "" {
+			names[l.Owner] = userName(l.Owner)
+		}
+		l.Owner = names[l.Owner]
+		out = append(out, l)
+	}
+	slices.SortFunc(out, func(a, b Listener) int {
+		return slices.Compare([]string{strconv.Itoa(a.Port + 1e5), a.Protocol, a.Address}, []string{strconv.Itoa(b.Port + 1e5), b.Protocol, b.Address})
+	})
+	return out
+}
+
+// hexAddress decodes an address the kernel prints as 32-bit words in the byte order of the machine.
+func hexAddress(b []byte) string {
+	raw := make([]byte, 0, 16)
+	for ; len(b) >= 8 && len(raw) < 16; b = b[8:] {
+		raw = binary.NativeEndian.AppendUint32(raw, uint32(hex(b[:8])))
+	}
+	ip, _ := netip.AddrFromSlice(raw)
+	return ip.Unmap().String()
+}

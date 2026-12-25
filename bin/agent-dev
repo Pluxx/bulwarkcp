@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Build the agent and run it in a test VM: bin/agent-dev t1
+# Then: incus exec bcp-t1 -- agentcall system.info '{}'
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+vm=bcp-${1:?usage: bin/agent-dev t1|t2|...}
+out=build/dev-$1
+mkdir -p "$out"
+bin/dev env CGO_ENABLED=0 go build -o "$out/" ./cmd/bulwarkcp-agent ./tools/agentcall
+incus exec "$vm" -- bash -c 'id bulwarkcp >/dev/null 2>&1 || useradd --system --home-dir /var/lib/bulwarkcp --shell /usr/sbin/nologin bulwarkcp
+    install -d /usr/lib/bulwarkcp; install -d -o bulwarkcp -g bulwarkcp -m 0750 /var/lib/bulwarkcp; systemctl stop bulwarkcp-agent 2>/dev/null || true' </dev/null
+incus file push -q --mode 0755 "$out/bulwarkcp-agent" "$vm/usr/lib/bulwarkcp/bulwarkcp-agent"
+incus file push -q --mode 0755 "$out/agentcall" "$vm/usr/local/lib/agentcall" -p
+incus file push -q --mode 0644 packaging/systemd/bulwarkcp-agent.service "$vm/etc/systemd/system/bulwarkcp-agent.service"
+# The agent talks only to the panel user.
+printf '#!/bin/sh\nexec setpriv --reuid bulwarkcp --regid bulwarkcp --clear-groups /usr/local/lib/agentcall "$@"\n' |
+    incus file push -q --mode 0755 - "$vm/usr/local/bin/agentcall"
+incus exec "$vm" -- bash -c 'systemctl daemon-reload && systemctl start bulwarkcp-agent && sleep 0.5 && systemctl is-active bulwarkcp-agent' </dev/null

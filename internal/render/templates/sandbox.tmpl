@@ -1,0 +1,34 @@
+{{- define "sandbox"}}UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+# No RestrictSUIDSGID=: TYPO3 sets 2775 on its folders, and NoNewPrivileges= already takes the effect from set-user-ID files.
+LockPersonality=yes
+KeyringMode=private
+RemoveIPC=yes
+PrivateIPC=yes
+# PrivateDevices= still shares this folder, which every user of the server can write to.
+TemporaryFileSystem=/dev/shm:mode=1777
+# Who signed in to the server, and from where.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+{{- end}}
+{{- define "owner"}}Slice={{.Slice}}
+User={{.User}}
+Group={{.User}}
+{{- end}}

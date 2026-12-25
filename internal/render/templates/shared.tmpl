@@ -1,0 +1,68 @@
+# Managed by BulwarkCP; changes are overwritten.
+# Settings that nginx.conf of a distribution may already contain live in the include files of the servers instead.
+server_names_hash_bucket_size 512;
+server_names_hash_max_size 4096;
+log_format bulwarkcp '$remote_addr - $remote_user [$time_iso8601] "$request" $status $body_bytes_sent '
+                     '"$http_referer" "$http_user_agent" $host $request_time';
+
+map $http_upgrade $bcp_connection {
+    default upgrade;
+    "" "";
+}
+map $sent_http_x_content_type_options $bcp_nosniff {
+    default "";
+    "" nosniff;
+}
+map $sent_http_x_frame_options $bcp_frame_options {
+    default "";
+    "" SAMEORIGIN;
+}
+map $sent_http_referrer_policy $bcp_referrer_policy {
+    default "";
+    "" strict-origin-when-cross-origin;
+}
+map $https$sent_http_strict_transport_security $bcp_hsts {
+    default "";
+    on max-age=31536000;
+}
+
+# Unknown hosts get no answer, except to ACME challenges.
+server {
+    listen 80 default_server;
+{{- if .Server.IPv6}}
+    listen [::]:80 default_server;
+{{- end}}
+    server_name _;
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log off;
+    location / {
+        return 444;
+    }
+}
+server {
+    listen 443 ssl{{if .Server.HTTP2Parameter}} http2{{end}} default_server;
+{{- if .Server.IPv6}}
+    listen [::]:443 ssl{{if .Server.HTTP2Parameter}} http2{{end}} default_server;
+{{- end}}
+{{- if .Server.HTTP2Line}}
+    http2 on;
+{{- end}}
+{{- if .Server.HTTP3}}
+    listen 443 quic reuseport default_server;
+{{- if .Server.IPv6}}
+    listen [::]:443 quic reuseport default_server;
+{{- end}}
+{{- end}}
+    server_name _;
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
+    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    access_log off;
+    return 444;
+}
+
+include /etc/bulwarkcp/nginx/ldb[.]conf;
+include /etc/bulwarkcp/nginx/panel[.]conf;
+include /etc/bulwarkcp/nginx/sites/*.conf;

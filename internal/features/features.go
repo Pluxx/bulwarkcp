@@ -1,0 +1,73 @@
+// Package features lists the optional parts of the panel. All are off until someone switches them on.
+package features
+
+import (
+	"context"
+
+	"bulwarkcp/internal/costs"
+	"bulwarkcp/internal/store"
+	"bulwarkcp/internal/store/db"
+)
+
+type Feature struct {
+	Name, Title, Summary, Cost string
+	// Needs lists agent components installed when the feature is switched on.
+	Needs []string
+}
+
+var All = []Feature{
+	{"databases", "Databases and LDB", "MariaDB or PostgreSQL for your sites, with LDB as the web tool.", "About " + costs.Database + " for the database server. LDB runs only while someone uses it.", nil},
+	{"docker", "Docker", "Containers, Compose projects and game servers, each isolated under its own user.", "About " + costs.Docker + " per stack for its own Docker daemon, plus the containers.", []string{"docker"}},
+	{"traffic", "Traffic statistics", "Requests, errors and top pages per site, counted from the server's logs. No cookies, no stored addresses.", "A few MB of disk per site.", nil},
+	{"uptime", "Uptime checks", "Calls your sites regularly and alerts you when one is down.", "Almost nothing.", nil},
+	{"terminal", "Site terminal", "A shell in the browser that runs as the user of one site, never as root. Opening it needs a confirmed identity.", "About 5 MB of memory while a terminal is open.", nil},
+	{"ssh", "SSH for sites", "A shell over SSH that runs as the user of one site, never as root. The key decides which site it opens. SFTP works without it.", "Nothing until somebody signs in, then about 6 MB of memory for each open shell.", nil},
+	{"cloud", "Cloud storage for backups", "Google Drive and OneDrive as places for backups, and ZIP files on S3 and Backblaze B2. You need an app of your own at Google or Microsoft.", "Memory only while a backup runs, and 85 MB of disk space for rclone.", []string{"rclone"}},
+	{"assistant", "AI assistant", "Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to Anthropic.", "Almost nothing here; usage is billed by the provider.", nil},
+	{"agents", "AI agent access (MCP)", "Lets external AI agents use a limited set of tools with approvals.", "Almost nothing.", nil},
+}
+
+func key(name string) string { return "feature." + name }
+
+func Known(name string) bool {
+	for _, f := range All {
+		if f.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Enabled is false for unknown features and on errors.
+func Enabled(ctx context.Context, s *store.Store, name string) bool {
+	return EnabledIn(ctx, s.Queries, name)
+}
+
+// EnabledIn is Enabled inside a transaction.
+func EnabledIn(ctx context.Context, q *db.Queries, name string) bool {
+	v, err := q.GetSetting(ctx, key(name))
+	return err == nil && v == "1" && Known(name)
+}
+
+func List(ctx context.Context, s *store.Store) []string {
+	on := []string{}
+	for _, f := range All {
+		if Enabled(ctx, s, f.Name) {
+			on = append(on, f.Name)
+		}
+	}
+	return on
+}
+
+func Set(ctx context.Context, s *store.Store, name string, on bool) error {
+	return SetIn(ctx, s.Queries, name, on)
+}
+
+// SetIn is Set inside a transaction.
+func SetIn(ctx context.Context, q *db.Queries, name string, on bool) error {
+	v := "0"
+	if on {
+		v = "1"
+	}
+	return q.SetSetting(ctx, db.SetSettingParams{Key: key(name), Value: v})
+}

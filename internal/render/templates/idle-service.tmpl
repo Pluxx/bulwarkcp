@@ -1,0 +1,14 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=Stop the PHP of sites nobody visits
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+# It also tidies the page caches.
+ReadWritePaths=/var/cache
+ProtectHome=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX

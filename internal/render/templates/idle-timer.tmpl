@@ -1,0 +1,12 @@
+# Managed by BulwarkCP; changes are overwritten.
+# Enabled with the first PHP site.
+[Unit]
+Description=Stop the PHP of sites nobody visits
+
+[Timer]
+OnActiveSec=2min
+OnUnitActiveSec=2min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

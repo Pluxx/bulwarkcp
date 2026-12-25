@@ -1,0 +1,13 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Name}}: PHP on demand
+
+[Socket]
+ListenStream={{.Socket}}
+SocketUser=root
+SocketGroup={{.Server.Group}}
+SocketMode=0660
+Backlog=511
+
+[Install]
+WantedBy=sockets.target

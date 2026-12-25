@@ -1,0 +1,24 @@
+
+// Added once by BulwarkCP. From now on this file belongs to the site.
+
+// The panel keeps the database access under Environment, for PHP as well as for scheduled commands.
+$databases['default']['default'] = [
+  'driver' => 'mysql',
+  'host' => (string) getenv('DB_HOST'),
+  'port' => (string) getenv('DB_PORT'),
+  'database' => (string) getenv('DB_NAME'),
+  'username' => (string) getenv('DB_USER'),
+  'password' => (string) getenv('DB_PASSWORD'),
+  'prefix' => '',
+  'isolation_level' => 'READ COMMITTED',
+];
+$settings['hash_salt'] = '{{.}}';
+$settings['config_sync_directory'] = '../config/sync';
+
+// The panel sets SITE_DOMAINS and updates it when the domains of the site change.
+if (PHP_SAPI !== 'cli' && getenv('SITE_DOMAINS')) {
+  $settings['trusted_host_patterns'] = array_map(
+    static fn(string $domain): string => '^' . str_replace('\*', '.+', preg_quote($domain)) . '$',
+    explode(' ', getenv('SITE_DOMAINS')),
+  );
+}

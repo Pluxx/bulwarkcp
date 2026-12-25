@@ -1,0 +1,314 @@
+package jobs
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/kernel"
+	"bulwarkcp/internal/metrics"
+	"bulwarkcp/internal/store"
+	"bulwarkcp/internal/store/db"
+	"bulwarkcp/internal/traffic"
+)
+
+// limit watches recorded metrics that have a warning level. The alert opens after some minutes above it and closes after
+// the same time well below it, so a value close to the level doesn't cause a flood of messages.
+type limit struct {
+	prefix, suffix string
+	minutes        int
+	critical       float64 // 0: every alert is a warning
+	title, detail  string  // %s is the device or path, and the value
+	calm           int     // minutes below the level until it closes; 0: as long as minutes
+}
+
+const clearBelow = 0.95
+
+var limits = []limit{
+	{"space.", ".used", 3, 95, "%s is almost full", "%s of the space is used. Delete old files, logs or backups, or enlarge the disk. Sites and databases stop working when it is full.", 0},
+	{"space.", ".inodes", 3, 95, "%s is running out of file entries", "%s of the possible files exist. Look for folders with a huge number of small files, such as caches and sessions.", 0},
+	{"space.", ".errors", 1, 1, "%s has file system errors", "The file system reported %s errors. Make a backup now, then check the disk.", 0},
+	{"raid.", ".degraded", 1, 1, "%s: a disk is missing", "%s of its disks failed or were removed. Replace them soon, the RAID may not survive another failure.", 0},
+	{"memory.used", "", 10, 97, "The server is short of memory", "%[2]s of the memory is in use. Look at the largest programs under System, or lower the limits of sites.", 0},
+	{"memory.mc", ".uncorrected", 1, 1, "%s reports defective memory", "%s errors could not be repaired. Replace the memory module.", 0},
+	{"memory.mc", ".corrected", 1, 0, "%s reports memory errors", "%s errors were repaired since the start. A growing number announces a failing module.", 0},
+	{"swap.used", "", 30, 0, "The server swaps a lot", "%[2]s of the swap space is in use. The server probably needs more memory.", 0},
+	{"temp.", "", 5, 0, "%s is too high", "It is at %s. Check fans, dust and air flow.", 0},
+	{"cpu.used", "", 30, 0, "The processor is constantly busy", "It has been at %[2]s for half an hour. Look at the busiest programs under System.", 0},
+	{"conntrack.used", "", 3, 95, "The firewall runs out of room for connections", "%[2]s of its table is in use. When it is full, visitors can't connect. This can be an attack.", 0},
+	{"pressure.memory.full", "", 10, 0, "Programs stall for lack of memory", "For %[2]s of the time nothing got done because all programs waited for memory. Add memory, or lower the limits of sites.", 0},
+	{"pressure.io.full", "", 15, 0, "The disks slow everything down", "For %[2]s of the time all programs waited for the disks. Look at the busiest programs under System, and at backups or imports that are running.", 0},
+	{"cpu.steal", "", 30, 0, "The host of this virtual server is overbooked", "%[2]s of the processor time was taken by the host. If this goes on, ask your provider.", 0},
+	// Events are over at once, so these stay open for a while instead of being sent again for each one.
+	{"memory.oom_kills", "", 1, 0, "Programs were ended for lack of memory", "The server ran out of memory and ended programs. Look at the largest programs under System, or lower the limits of sites.", 60},
+	{"", ".oom_kills", 1, 0, "%s: programs were ended for lack of memory", "The memory limit was reached. Raise the limit, or look for what needs so much.", 60},
+	{"net.", ".errors_in", 10, 0, "%s receives damaged packets", "Check the cable and the port, or ask your provider.", 0},
+	{"net.", ".errors_out", 10, 0, "%s cannot send packets", "Check the cable and the port, or ask your provider.", 0},
+}
+
+func limitOf(m metrics.Metric) *limit {
+	if m.Warn == 0 {
+		return nil
+	}
+	for i := range limits {
+		l := &limits[i]
+		if strings.HasPrefix(m.ID, l.prefix) && strings.HasSuffix(m.ID, l.suffix) && (l.suffix != "" || strings.HasSuffix(l.prefix, ".") || m.ID == l.prefix) {
+			return l
+		}
+	}
+	return nil
+}
+
+func (l *limit) alert(m metrics.Metric, v float64) Alert {
+	severity := "warning"
+	if l.critical > 0 && v >= l.critical {
+		severity = "critical"
+	}
+	name, _, _ := strings.Cut(m.Title, ": ")
+	value := fmt.Sprintf("%.0f", v)
+	switch m.Unit {
+	case "percent":
+		value += " %"
+	case "celsius":
+		value += " °C"
+	}
+	return Alert{Key: metricKey + m.ID, Severity: severity, Title: fill(l.title, name, ""), Detail: fill(l.detail, value, value)}
+}
+
+// fill puts the values into a text that may use the first, only the second or none.
+func fill(text, first, second string) string {
+	return strings.NewReplacer("%[2]s", second, "%s", first).Replace(text)
+}
+
+const metricKey = "metric:"
+
+// level is the state of one watched metric.
+type level struct {
+	above, below int // minutes in a row
+	severity     string
+	settled      bool // the alert is known to be closed
+}
+
+// watch returns the alert to raise, or clear when the alert can be closed.
+func (l *level) watch(rule *limit, m metrics.Metric, v float64) (raise *Alert, clear bool) {
+	switch {
+	case v >= m.Warn:
+		l.above, l.below = l.above+1, 0
+		if a := rule.alert(m, v); l.above >= rule.minutes && severityRank[a.Severity] > severityRank[l.severity] {
+			l.severity, l.settled = a.Severity, false
+			return &a, false
+		}
+	case v < m.Warn*clearBelow:
+		l.above, l.below = 0, l.below+1
+		if l.below >= max(rule.calm, rule.minutes) && !l.settled {
+			l.severity, l.settled = "", true
+			return nil, true
+		}
+	default:
+		l.above, l.below = 0, 0
+	}
+	return nil, false
+}
+
+const rediscover = 10 * time.Minute
+
+// recorder writes one row of metrics a minute.
+type recorder struct {
+	collector  *metrics.Collector
+	options    metrics.Options
+	discovered time.Time
+	levels     map[string]*level
+	buf        []byte
+}
+
+func newRecorder(root string) *recorder {
+	return &recorder{collector: metrics.New(root), levels: map[string]*level{}}
+}
+
+func (r *recorder) record(ctx context.Context, d *Deps, now time.Time) error {
+	o, err := metrics.Load(ctx, d.Store)
+	if err != nil {
+		return err
+	}
+	if !o.Equal(&r.options) || now.Sub(r.discovered) >= rediscover {
+		r.collector.Discover(o)
+		r.options, r.discovered = o, now
+		if err := r.forget(ctx, d); err != nil {
+			return err
+		}
+	}
+	r.collector.Sample(now)
+	r.buf = r.collector.AppendJSON(r.buf[:0], 0, true)
+	if len(r.buf) > len("{}") {
+		if err := d.Store.AddSample(ctx, db.AddSampleParams{At: now.Unix(), Sample: string(r.buf)}); err != nil {
+			return err
+		}
+	}
+	var problems []error
+	r.collector.Values(func(m metrics.Metric, v float64) {
+		rule := limitOf(m)
+		if rule == nil {
+			return
+		}
+		l := r.levels[m.ID]
+		if l == nil {
+			l = &level{}
+			r.levels[m.ID] = l
+		}
+		if raise, clear := l.watch(rule, m, v); raise != nil {
+			problems = append(problems, RaiseAlert(ctx, d, *raise))
+		} else if clear {
+			problems = append(problems, ClearAlert(ctx, d, metricKey+m.ID))
+		}
+	})
+	return errors.Join(problems...)
+}
+
+// forget drops the state and the alerts of metrics that are gone or switched off.
+func (r *recorder) forget(ctx context.Context, d *Deps) error {
+	enabled := map[string]bool{}
+	for _, m := range r.collector.Catalog() {
+		if m.Enabled {
+			enabled[m.ID] = true
+		}
+	}
+	for id := range r.levels {
+		if !enabled[id] {
+			delete(r.levels, id)
+		}
+	}
+	return clearStaleAlerts(ctx, d, metricKey, func(id string) bool { return enabled[id] })
+}
+
+// checkServices opens an alert for each service that crashed.
+func checkServices(ctx context.Context, d *Deps) error {
+	res, err := d.Agent.ServiceList(ctx, ops.ServiceListIn{})
+	if err != nil {
+		return err
+	}
+	failed := map[string]bool{}
+	for _, s := range res.Services {
+		if !s.Installed || s.Active != "failed" {
+			continue
+		}
+		failed[s.Name] = true
+		if err := RaiseAlert(ctx, d, Alert{Key: "service:" + s.Name, Severity: "critical", Title: s.Name + " has stopped working", Detail: "The service crashed or could not start. Try to restart it under System. If it stops again, its log says why."}); err != nil {
+			return err
+		}
+	}
+	return clearStaleAlerts(ctx, d, "service:", func(name string) bool { return failed[name] })
+}
+
+const (
+	keepTraffic = 90
+	keepAlerts  = 180
+)
+
+func init() {
+	r := newRecorder("")
+	Every("metrics", time.Minute, func(ctx context.Context, d *Deps) error { return r.record(ctx, d, time.Now()) })
+	Every("services", 5*time.Minute, checkServices)
+	Every("monitoring.cleanup", time.Hour, func(ctx context.Context, d *Deps) error {
+		now := time.Now()
+		old := now.AddDate(0, 0, -keepTraffic).Unix()
+		return errors.Join(
+			metrics.Compact(ctx, d.Store, now), d.Store.DeleteOldTraffic(ctx, old), d.Store.DeleteOldTopPaths(ctx, old),
+			d.Store.DeleteOldRequests(ctx, db.DeleteOldRequestsParams{Fine: now.Add(-traffic.FineFor).Unix(), Coarse: old}),
+			d.Store.DeleteOldAlerts(ctx, now.AddDate(0, 0, -keepAlerts).Unix()),
+		)
+	})
+}
+
+const updatesKey = "updates.pending"
+
+// Updates is what the dashboard says about pending updates.
+type Updates struct {
+	All      int `json:"all"`
+	Security int `json:"security"`
+	// Of services and languages, so that the overview can compare them with what is installed.
+	Programs []ops.Package     `json:"programs,omitempty"`
+	Newest   map[string]string `json:"newest,omitempty"` // what comes from no package, by its id: Node.js, Composer, WP-CLI
+	At       int64             `json:"at,omitempty"`     // last look at the package servers
+}
+
+// PendingUpdates returns the result of the last look.
+func PendingUpdates(ctx context.Context, s *store.Store) (u Updates, err error) {
+	raw, err := s.Setting(ctx, updatesKey)
+	if err == nil && raw != "" {
+		err = json.Unmarshal([]byte(raw), &u)
+	}
+	return u, err
+}
+
+func lookForUpdates(ctx context.Context, r *Run, _ struct{}) error {
+	u, err := countUpdates(ctx, r, true)
+	if err != nil {
+		return errors.Join(err, checkPanel(ctx, r)) // trouble with a repository may be that with the panel's own
+	}
+	r.Result = fmt.Sprintf("%d updates, %d of them for security", u.All, u.Security)
+	return errors.Join(remindOfRestart(ctx, r.Deps, kernel.RestartNeeded()), autoUpdate(ctx, r.Deps, u), closeOldNews(ctx, r.Deps), checkPanel(ctx, r))
+}
+
+// countUpdates stores the numbers for the dashboard. With refresh it asks the package servers first.
+func countUpdates(ctx context.Context, r *Run, refresh bool) (u Updates, err error) {
+	res, err := r.Agent.PackageList(ctx, ops.PackageListIn{Refresh: refresh})
+	if err != nil {
+		return u, err
+	}
+	u = Updates{All: len(res.Packages)}
+	for _, p := range res.Packages {
+		if p.Security && p.Current != "" { // a package that others now need comes along with them
+			u.Security++
+		}
+	}
+	if err := u.addPrograms(ctx, r, res.Packages, refresh); err != nil {
+		return u, err
+	}
+	raw, err := json.Marshal(u)
+	if err != nil {
+		return u, err
+	}
+	return u, r.Store.SetSetting(ctx, db.SetSettingParams{Key: updatesKey, Value: string(raw)})
+}
+
+func (u *Updates) addPrograms(ctx context.Context, r *Run, pending []ops.Package, refresh bool) error {
+	before, err := PendingUpdates(ctx, r.Store)
+	if err != nil {
+		return err
+	}
+	u.At, u.Newest = before.At, map[string]string{}
+	if refresh {
+		u.At = time.Now().Unix()
+	}
+	software, err := r.Agent.SoftwareVersions(ctx, ops.SoftwareVersionsIn{Refresh: refresh})
+	if err != nil {
+		return err
+	}
+	for _, p := range software.Programs {
+		if newest := cmp.Or(p.Newest, before.Newest[p.ID]); newest != "" {
+			u.Newest[p.ID] = newest
+		}
+		if i := slices.IndexFunc(pending, func(o ops.Package) bool { return p.Package != "" && o.Name == p.Package }); i >= 0 {
+			u.Programs = append(u.Programs, pending[i])
+		}
+	}
+	return nil
+}
+
+func init() {
+	Handle("system.updates", lookForUpdates)
+	// A job, because it waits while packages are being installed.
+	Every("updates", 6*time.Hour, func(ctx context.Context, d *Deps) error {
+		_, err := Enqueue(ctx, d.Store.Queries, d.Box, Spec{Kind: "system.updates", Title: "Look for updates", Lock: SystemLock, Actor: "system", Args: struct{}{}})
+		if err == nil {
+			Wake()
+		}
+		return err
+	})
+}

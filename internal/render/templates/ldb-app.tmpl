@@ -1,0 +1,40 @@
+{{- define "ldbPHP"}}
+    include /etc/nginx/fastcgi_params;
+    fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    fastcgi_param HTTP_COOKIE $bcp_ldb_sid$bcp_ldb_k;
+    fastcgi_param LDB_SESSION_NAME $bcp_ldb_name;
+    fastcgi_param HTTP_PROXY "";
+    fastcgi_param HTTP_FORWARDED "";
+    fastcgi_param HTTP_X_FORWARDED_FOR "";
+    fastcgi_param HTTP_X_FORWARDED_HOST "";
+    fastcgi_param HTTP_X_FORWARDED_PROTO "";
+    fastcgi_buffering off;
+    fastcgi_read_timeout 3600s;
+    fastcgi_pass unix:/run/bulwarkcp-ldb/php.sock;
+{{- end}}
+root /usr/share/bulwarkcp/ldb/public;
+index index.php;
+client_max_body_size 256m;
+location / {
+    try_files $uri $uri/ =404;
+}
+location ~ "/\." {
+    return 404;
+}
+# The panel posts the sign-in. As part of an address it would end up in histories, and another site could sign somebody in.
+location = /sso.php {
+    if ($request_method != POST) {
+        return 405;
+    }
+    if ($args) {
+        return 400;
+    }
+    if ($bcp_ldb_foreign) {
+        return 403;
+    }
+{{- template "ldbPHP"}}
+}
+location ~ "\.php$" {
+    try_files $uri =404;
+{{- template "ldbPHP"}}
+}

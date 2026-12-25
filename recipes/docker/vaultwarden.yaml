@@ -1,0 +1,41 @@
+id: vaultwarden
+name: Vaultwarden
+category: tool
+description: Password manager that works with the Bitwarden apps.
+docs: https://github.com/dani-garcia/vaultwarden/wiki
+image: vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950
+notes:
+  - Works only over HTTPS.
+  - "Registration is off, so that no stranger gets an account. Open /admin on your domain, sign in with the password of the admin page and invite each email address under Users, your own first. Then register with that address."
+first_login: generated
+fields:
+  - {name: domain, label: Domain, type: text, required: true, pattern: "[a-z0-9.-]{3,253}"}
+  - {name: signups, label: Anyone may register, type: bool, default: "false", help: "Leave this off: the admin page at /admin invites people, also the first one. On lets every visitor create an account."}
+  - {name: admin_token, label: Password of the admin page, type: password, length: 48}
+ports:
+  - {id: web, label: Website, container: 80, protocol: tcp, host: 18000, http: true}
+resources: {memory_mb: 512, min_memory_mb: 320, cpu_percent: 100, tasks: 256}
+env:
+  DOMAIN: "{{.domain}}"
+  ADMIN_TOKEN: "{{.admin_token}}"
+compose: |
+  services:
+    vaultwarden:
+      image: vaultwarden/server:1.38.0@sha256:56a42f2a8c00a9cdc4ba9e4bcbbe752799d2fa602544b380aa487ca1013ff950
+      restart: unless-stopped
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      cap_add: [NET_BIND_SERVICE, DAC_OVERRIDE]
+      ports:
+        - {{port "web"}}
+      volumes:
+        - data:/data
+      environment:
+        DOMAIN: "https://${DOMAIN}"
+        SIGNUPS_ALLOWED: "{{.signups}}"
+        ADMIN_TOKEN: ${ADMIN_TOKEN}
+      healthcheck: # the image brings the test
+        start_period: 1m
+        interval: 60s
+  volumes:
+    data:

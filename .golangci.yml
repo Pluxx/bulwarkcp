@@ -1,0 +1,32 @@
+version: "2"
+run: { timeout: 5m }
+linters:
+  enable: [depguard, bodyclose, sqlclosecheck, rowserrcheck, errorlint, gosec, nilerr, unconvert, misspell, forbidigo]
+  settings:
+    gosec:
+      excludes: [G104, G115, G301, G302, G304, G306]
+    errcheck:
+      exclude-functions: [(io.Closer).Close, (*os.File).Close, (net.Conn).Close, (*database/sql.Rows).Close]
+    forbidigo:
+      forbid:
+        - { pattern: '^os\.(WriteFile|Create|Rename|Chown|Chmod)$', msg: "write privileged paths through internal/agent/fsx" }
+    depguard:
+      rules:
+        exec:
+          list-mode: lax
+          files: ["**/internal/**", "**/cmd/**", "!**/internal/agent/exec/*.go", "!**/*_test.go"]
+          deny: [{ pkg: os/exec, desc: "run programs only through internal/agent/exec" }]
+        unprivileged:
+          list-mode: lax
+          files: ["**/internal/api/**", "**/internal/jobs/**", "**/cmd/bulwarkcp-api/**", "**/cmd/bulwarkcp-worker/**"]
+          deny:
+            - { pkg: bulwarkcp/internal/agent/server, desc: "only the agent runs privileged code" }
+            - { pkg: bulwarkcp/internal/agent/exec, desc: "only the agent runs programs" }
+            - { pkg: bulwarkcp/internal/agent/fsx, desc: "only the agent writes system files" }
+  exclusions:
+    generated: strict
+    presets: [std-error-handling, common-false-positives]
+    rules:
+      - { path: _test\.go, linters: [gosec, errcheck, forbidigo] }
+      - { path-except: internal/agent/server, linters: [forbidigo] }
+      - { path: tools/, linters: [gosec, errcheck, forbidigo] }

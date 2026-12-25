@@ -1,0 +1,94 @@
+# Design
+
+A calm tool for people who look after a server: quiet surfaces, clear sizes, and colour only where something needs attention.
+Tokens and component classes live in `web/src/app.css`, components in `web/src/lib/ui`. BulwarkCP started in the look of LDB; since
+December 2026 it has its own.
+
+## Rules
+
+1. **Colour means something.** What is fine is grey with a small green tick. Red, amber and blue tints are for what a person should see.
+   Buttons and links are near-black (near-white in the dark theme); the brand red is only in the logo and the mark of the current section.
+2. **Three levels:** page (`bg`), sheet (`.card`: white, thin edge, radius 10), control (radius 7). Only what floats has a real shadow.
+3. **Size gives order:** page title 22, numbers 28, section title 15, text 13 to 14, notes 12. No capitals, no extra label above headings.
+4. **WCAG 2.2 AA in both themes.** Text at least 4.5:1 on every surface it can sit on, edges of fields and chart colours at least 3:1.
+   Targets are at least 24px. Usable at 360px and with the keyboard alone.
+5. **Never colour alone.** States also have a word and a sign. Links in text are underlined.
+6. **One focus ring:** 2px solid in the text colour (`--o-focus`), offset 2px, inside where the surroundings clip.
+7. **Sizes:** 14px is the base, 13px dense lists and tables, `text-xs` (12.5px) the smallest text; only counters on icons are smaller.
+   **Fonts:** Noto Sans for the interface, Noto Sans Mono for paths, identifiers, logs and code: variable fonts from the own server, cut down by
+   `bin/fonts` (44 kB for English). Cyrillic, extended Latin and Arabic load only when a page shows them; Japanese, Korean and Chinese (66 to 210 kB)
+   only in that language and only with the characters of the translation, so run `bin/fonts` after changing one (a test tells).
+   The terminal of a site loads JetBrains Mono (41 kB) when it is opened, for the lines and blocks that programs draw with.
+8. **Nothing the CSP blocks:** no inline style or script, no `data:` image, no request to another host.
+
+## Colour
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `bg` | `#f4f5f7` | `#101216` | page behind the sheets; the sidebar is always dark |
+| `surface` | `#ffffff` | `#181b20` | sheets, inputs, dialogs, top bar |
+| `surface-2`, `surface-3` | `#f6f7f9`, `#eaecef` | `#1e2127`, `#292d35` | headers, hover, current item |
+| `border` | `#e0e3e8` | `#2c3038` | edges of sheets, rules (decorative) |
+| `border-strong` | `#7d8592` | `#7f8896` | edges of fields, 3:1 or more |
+| `fg`, `muted`, `subtle` | `#14171c`, `#474e5a`, `#59616e` | `#eceef1`, `#b6bcc6`, `#9da5b1` | text, all readable |
+| `accent-fill` | `#1b1f27` | `#eceef1` | filled: primary button, checked box |
+| `brand` | `#b3203a` | `#b3203a` | logo |
+| `danger`, `warning`, `success`, `info` | `#c1121f`, `#8a4600`, `#17692f`, `#14559e` | `#ff9a9a`, `#f2b65c`, `#86d98f`, `#8fc1ff` | states; each has a `-soft` tint as surface |
+| `--mon-1` to `--mon-4` | `#2468bd`, `#c8511f`, `#12855a`, `#a86f00` | `#5b9df0`, `#ea7a4a`, `#35b888`, `#dba22e` | chart lines, always in this order |
+
+**Logo:** `ui/Logo.svelte` (and `web/static/favicon.svg`, the same drawing): a wall beside three courses of blocks.
+Use it at 28 or 56 px, never mirrored.
+
+## Words
+
+One word per thing, in every text of the interface:
+
+| Word | Means | Not |
+|---|---|---|
+| Certificate | what makes HTTPS work: "No certificate", "Certificate: valid" | SSL, TLS |
+| Site name | short name of a site, also its folder and user on the server | system name |
+| Variables | of a site or stack | environment, env |
+| Stack | one running Docker app with its containers | Docker stack, project |
+| App | what the catalogue offers, and a site that runs its own server | |
+| Notification channel | where alerts are sent; "channel" once that is clear | notifications |
+| Alert, job | what needs attention; work in the background | warning, task |
+| Admin | the role | administrator |
+| Access data | host, port, name, user and password of a database | sign-in |
+
+## Languages
+
+English is in the code: `messages('namespace', { key: 'Text' })`, "one|{count} others" where something is counted. The other languages are in
+`web/src/lib/i18n/locales/<language>.json` and only the chosen one is loaded. The API speaks English; `task gen` collects its sentences from
+the Go code into `sentences.json`, and `sentences.ts` translates them in the browser.
+
+- Tone: professional, clean, short, informative. Formal address, but neutral wording first. One word per thing, also in a translation.
+- After changing a text run `node scripts/texts.mjs` in `web/`: it lists what each language lacks. A unit test fails until all are complete.
+  When the meaning of a text changes, give it a new key, so that the old translation can't stay.
+- Leave room: German and Russian are up to 40 % longer. Never put sentences together from pieces.
+- Log output, commands and names stay as they are. Alerts by email and chat are in English.
+
+## Components
+
+- **Buttons:** white with a thin edge; one filled `btn-primary` per area; `btn-danger` is outlined; `btn-ghost` for toolbars.
+- **States** (`State.svelte`): sign and word; tinted only when it needs attention. An unknown state shows as neutral text, never as success.
+- **Subtabs:** a page with several parts of its own (`SubTabs`) shows one at a time and keeps the open one in the address (`?tab=`). A field with an
+  error opens its part. Not for parts that people compare.
+- **Tables:** thin rules, quiet header, room between the rows. Less important columns leave first on narrow screens (`from`).
+- **Charts:** one unit per chart, at most 4 lines, more become highest, average and lowest. Labels sit at the line ends, there
+  is no legend. The dashed red line is the warning level. Every chart can be shown as a table.
+- **Slow work** is a job; the page stays usable. A toast says that it runs and how it ended, and links to the log. The jobs panel
+  opens by itself only for long work whose log matters (`startJob(…, { log: true })`). A failure stays until closed and marks the
+  Jobs button. **Destructive work** opens a dialog that names the
+  object and the effect; what cannot be undone asks to type the name.
+- **Features that are off** are not shown at all: no greyed-out navigation, no advertising. Only their switch explains them. The one exception is Terminal, which people who can switch it on always see.
+- **Sidebar:** its switch sits at the top left and stays there; below the name is the version. Narrow shows only icons, at the same height as before.
+- **Motion:** soft, only for a change of state, and off with "reduce motion" of the system (only the theme still fades) or "Animations" in the account menu, which wins. Curves of Material 3 (`--o-ease`, `--o-spring`, `--o-fade`):
+  colours fade in 300 ms, moves take 500 ms and may overshoot a little, closing takes 220 ms. Fades start slowly: a curve that is half over in
+  the first frames looks like none. What is chosen is marked by one
+  marker that glides (`.segmented`, `.tabs`, `.nav-list`). A new theme fades the whole page in 600 ms. Nothing waits for motion: focus and
+  clicks work at once. Exits are in `lib/ui/motion.ts`. No blur, gradients or glow.
+
+`web/tests/e2e` checks contrast, names, targets and reflow on every finished screen.
+
+## Scrolling
+The bar of the page is always visible, also on short pages, so that nothing jumps sideways. Lists inside a page show theirs only when they need it.

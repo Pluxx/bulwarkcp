@@ -1,0 +1,948 @@
+# Operations of the root agent. `task gen` turns this into Go types, validators, a dispatcher and a client.
+# rule: a function in internal/agent/validate. secret: never reaches the audit log.
+version: "1.0"
+
+types:
+  Env:
+    name: {type: string, rule: EnvName}
+    value: {type: string, rule: EnvValue, secret: true}
+  CloudAccount: # the app a person registered with Google or Microsoft, and what it may use
+    client_id: {type: string, rule: CloudCredential}
+    client_secret: {type: string, rule: CloudCredential, secret: true}
+    tenant: {type: string, rule: TenantID, optional: true} # empty means any
+    drive: {type: string, rule: DriveID, optional: true}
+    drive_type: {type: string, enum: ["", personal, business, documentLibrary], optional: true}
+    token: {type: string, rule: CloudToken, secret: true}
+  Redirect:
+    from: {type: string, rule: URLPath}
+    to: {type: string, rule: RedirectTarget}
+    code: {type: int, enum: [301, 302, 307, 308]}
+  BasicAuth:
+    user: {type: string, rule: LoginName}
+    hash: {type: string, rule: BcryptHash, secret: true}
+  PHPSettings:
+    memory_mb: {type: int, min: 32, max: 4096}
+    upload_mb: {type: int, min: 1, max: 4096}
+    max_execution_s: {type: int, min: 5, max: 3600}
+    max_children: {type: int, min: 1, max: 200}
+    display_errors: {type: bool}
+    runtime: {type: string, enum: ["", fpm, frankenphp], optional: true} # empty means fpm
+    worker_script: {type: string, rule: WorkerScript, optional: true} # below the document root; empty means classic mode
+    workers: {type: int, min: 0, max: 200, optional: true}
+  Limits:
+    memory_mb: {type: int, min: 64, max: 262144}
+    cpu_percent: {type: int, min: 5, max: 6400}
+    tasks: {type: int, min: 16, max: 8192}
+  Site:
+    name: {type: string, rule: SiteName}
+    kind: {type: string, enum: [static, php, app, proxy]}
+    domains: {type: "[]string", rule: Domain, min_items: 1, max_items: 100}
+    redirect_domains: {type: "[]string", rule: Domain, max_items: 100, optional: true}
+    docroot: {type: string, rule: RelPath}
+    php_version: {type: string, rule: PHPVersion, optional: true}
+    php: {type: PHPSettings}
+    front_controller: {type: bool}
+    command: {type: "[]string", rule: CommandArg, max_items: 32, optional: true}
+    port: {type: int, min: 0, max: 65535}
+    env: {type: "[]Env", max_items: 200, optional: true}
+    limits: {type: Limits}
+    certificate: {type: string, rule: CertName, optional: true}
+    https_redirect: {type: bool}
+    hsts: {type: bool}
+    maintenance: {type: bool}
+    suspended: {type: bool}
+    lock_code: {type: bool}
+    writable_paths: {type: "[]string", rule: RelPath, max_items: 32, optional: true}
+    basic_auth: {type: "[]BasicAuth", max_items: 50, optional: true}
+    allow_ips: {type: "[]string", rule: CIDR, max_items: 200, optional: true}
+    deny_ips: {type: "[]string", rule: CIDR, max_items: 1000, optional: true}
+    rate_limit_rps: {type: int, min: 0, max: 10000}
+    hotlink_protection: {type: bool}
+    redirects: {type: "[]Redirect", max_items: 500, optional: true}
+    snippet: {type: string, rule: NginxSnippet, optional: true}
+    memcached_mb: {type: int, min: 0, max: 4096}
+    redis_mb: {type: int, min: 0, max: 16384}
+    performance: {type: string, enum: ["", fast], optional: true} # empty saves memory
+    page_cache_seconds: {type: int, min: 0, max: 86400, optional: true} # 0 switches the page cache off
+    page_cache_mb: {type: int, min: 0, max: 10240, optional: true}
+    page_cache_exclude: {type: "[]string", rule: URLPath, max_items: 50, optional: true}
+  ConfigFile:
+    path: {type: string}
+    content: {type: string}
+  FileEntry:
+    name: {type: string}
+    dir: {type: bool}
+    link: {type: bool}
+    size: {type: int64}
+    mode: {type: string}
+    modified: {type: int64}
+  ServiceState:
+    name: {type: string}
+    active: {type: string}
+    sub: {type: string}
+    installed: {type: bool}
+    memory: {type: int64}
+  MemoryModule:
+    bytes: {type: int64}
+    type: {type: string} # such as DDR5; empty when unknown, as in most virtual machines
+    speed: {type: int64} # million transfers per second; 0 when unknown
+    maker: {type: string}
+  Program:
+    id: {type: string} # such as nginx, php8.4 or node22
+    package: {type: string} # empty for Node.js, which has none
+    version: {type: string}
+    newest: {type: string} # only of Node.js and after a refresh
+  Ban:
+    address: {type: string}
+    tool: {type: string, enum: [fail2ban, crowdsec]}
+    reason: {type: string}
+    since: {type: int64}
+    until: {type: int64}
+  PHPUpdate:
+    php: {type: string} # such as 8.4
+    from: {type: string}
+    to: {type: string}
+    way_back: {type: bool} # the packages of the old version are kept
+  PHPExtension:
+    name: {type: string} # without the version, such as solr
+    description: {type: string}
+    installed: {type: bool}
+    needed: {type: bool} # can't be removed
+  PHPProblem:
+    site: {type: string}
+    problem: {type: string, enum: [start, crash, error]}
+  Package:
+    name: {type: string}
+    current: {type: string}
+    candidate: {type: string}
+    security: {type: bool}
+  DBInfo:
+    name: {type: string}
+    size: {type: int64}
+  FirewallRule:
+    port: {type: int, min: 1, max: 65535}
+    port_end: {type: int, min: 0, max: 65535}
+    protocol: {type: string, enum: [tcp, udp]}
+    sources: {type: "[]string", rule: CIDR, max_items: 200, optional: true}
+    rate_per_minute: {type: int, min: 0, max: 100000}
+    comment: {type: string, rule: Comment, optional: true}
+  StoredFile:
+    name: {type: string}
+    size: {type: int64}
+  Snapshot:
+    id: {type: string}
+    time: {type: string}
+    size: {type: int64}
+  RestorePath:
+    path: {type: string, rule: RelPath}
+  Mount:
+    source: {type: string, rule: RelPath}
+    target: {type: string, rule: AbsPath}
+    read_only: {type: bool}
+  Container:
+    id: {type: string}
+    name: {type: string}
+    image: {type: string}
+    state: {type: string}
+    status: {type: string}
+  WordPressUpdate:
+    kind: {type: string, enum: [core, plugin, theme]}
+    name: {type: string}
+    from: {type: string}
+    to: {type: string}
+
+ops:
+  system.info:
+    doc: Handshake and basic facts.
+    output:
+      agent_version: {type: string}
+      protocol: {type: string}
+      os: {type: string}
+      kernel: {type: string}
+      hostname: {type: string}
+      reboot_required: {type: bool}
+      reboot_at: {type: int64} # when systemd is going to restart the server; 0 without a plan
+      php_versions: {type: "[]string"}
+      node_versions: {type: "[]string"}
+      nginx_version: {type: string}
+      http3: {type: bool}
+      docker: {type: bool}
+      components: {type: "[]string"}
+      stacks_to_restart: {type: "[]string"} # their Docker still runs a version that an update replaced
+      frankenphp: {type: string} # the PHP version of the installed FrankenPHP; empty without it
+      sites_to_restart: {type: "[]string"} # their PHP, or a library it uses, still runs a version that an update replaced
+  system.memory:
+    doc: Memory modules, as the firmware lists them. Only root may read that table; serial numbers stay there.
+    output:
+      slots: {type: int}
+      ecc: {type: bool}
+      modules: {type: "[]MemoryModule"}
+  system.reboot:
+    doc: Restart the server after some minutes, through systemd's own schedule. Replaces an earlier plan.
+    mutates: true
+    timeout: 30
+    input:
+      minutes: {type: int, min: 1, max: 1500} # a day has up to 25 hours
+    output:
+      at: {type: int64}
+  system.reboot_cancel:
+    doc: Cancel the planned restart of the server. No error when there is none.
+    mutates: true
+    timeout: 30
+  system.huge_pages:
+    doc: Give programs memory in large blocks only when they ask for it, or always. Refused where the server has a setting of its own.
+    mutates: true
+    timeout: 30
+    input:
+      save_memory: {type: bool}
+  system.benchmark:
+    doc: Run YABS as a throwaway user. The processor test publishes its result on Geekbench's website.
+    mutates: true
+    timeout: 3600
+    input:
+      disk: {type: bool}
+      network: {type: bool}
+      processor: {type: bool}
+    output:
+      result: {type: string} # the JSON of YABS
+  service.list:
+    doc: State of the managed services.
+    output:
+      services: {type: "[]ServiceState"}
+  service.control:
+    doc: Restart, reload, start or stop one managed service.
+    mutates: true
+    timeout: 90
+    input:
+      service: {type: string, rule: ManagedService}
+      action: {type: string, enum: [start, stop, restart, reload]}
+  nginx.protocols:
+    doc: Switch HTTP/2 and HTTP/3 on or off for all sites and restart nginx. HTTP/3 needs an nginx that has it.
+    mutates: true
+    timeout: 120
+    input:
+      http2: {type: bool}
+      http3: {type: bool}
+  php.extensions:
+    doc: List the extensions that the package sources offer for an installed PHP version.
+    timeout: 60
+    input:
+      php: {type: string, rule: PHPVersion}
+    output:
+      extensions: {type: "[]PHPExtension"}
+  php.extension:
+    doc: Install or remove an extension of a PHP version and restart its running sites. One that keeps a site from starting is removed again.
+    mutates: true
+    timeout: 1800
+    input:
+      php: {type: string, rule: PHPVersion}
+      name: {type: string, rule: PHPExtension}
+      installed: {type: bool}
+  component.install:
+    doc: Install a known component from its signed apt repository or verified release.
+    mutates: true
+    timeout: 1800
+    input:
+      component: {type: string, rule: Component}
+  package.list:
+    doc: Pending updates.
+    timeout: 300
+    input:
+      refresh: {type: bool}
+    output:
+      packages: {type: "[]Package"}
+  software.versions:
+    doc: Installed versions of the services and languages. With refresh, nodejs.org is asked for the newest Node.js of each installed line.
+    timeout: 120
+    input:
+      refresh: {type: bool}
+    output:
+      programs: {type: "[]Program"}
+  package.upgrade:
+    doc: Install pending updates, then restart the PHP of the sites that still run a replaced version.
+    mutates: true
+    timeout: 3600
+    input:
+      security_only: {type: bool}
+    output:
+      php: {type: "[]PHPUpdate"}
+      sites_failed: {type: "[]string"} # their PHP did not start again
+  ban.list:
+    doc: Addresses that fail2ban and CrowdSec block because of what they did on this server.
+    timeout: 60
+    input:
+      since: {type: int64, min: 0}
+    output:
+      tools: {type: "[]string"} # those that run
+      bans: {type: "[]Ban"} # the newest 1000
+      total: {type: int}
+      recent: {type: int} # since the given moment, also those that are over
+  ban.remove:
+    doc: Let an address in again.
+    mutates: true
+    timeout: 60
+    input:
+      address: {type: string, rule: IP}
+  php.check:
+    doc: Errors that the sites of a PHP version have had only since a moment, such as its last update.
+    timeout: 300
+    input:
+      php: {type: string, rule: PHPVersion}
+      since: {type: int64, min: 0}
+    output:
+      version: {type: string}
+      problems: {type: "[]PHPProblem"}
+  php.rollback:
+    doc: Install the version of a PHP from before its last update, and skip the current one from now on.
+    mutates: true
+    timeout: 1800
+    input:
+      php: {type: string, rule: PHPVersion}
+    output:
+      version: {type: string}
+      sites_failed: {type: "[]string"}
+  panel.release:
+    doc: The version of BulwarkCP that its own signed repository offers.
+    timeout: 300
+    input:
+      refresh: {type: bool}
+    output:
+      installed: {type: string}
+      repository: {type: bool}
+      offered: {type: string} # empty when nothing newer is there
+      rollout: {type: int} # percent of the servers that take it on their own
+      security: {type: bool}
+      problem: {type: string} # why the index offers nothing: stale or wrong_suite
+  panel.update:
+    doc: Start the update to the offered version. A unit of its own does the work and goes back when the new version isn't healthy.
+    mutates: true
+    timeout: 60
+    input:
+      version: {type: string, rule: PanelVersion}
+
+  site.apply:
+    doc: Create a site or bring it to the given state. Rolls back when a config test fails.
+    mutates: true
+    timeout: 180
+    input:
+      site: {type: Site}
+  site.preview:
+    doc: Render the config of a site without changing anything.
+    input:
+      site: {type: Site}
+    output:
+      files: {type: "[]ConfigFile"}
+      current: {type: "[]ConfigFile"}
+  site.trash:
+    doc: Take a site offline and move its files to the trash.
+    mutates: true
+    timeout: 180
+    input:
+      name: {type: string, rule: SiteName}
+      trash_id: {type: string, rule: TrashID}
+  site.restore:
+    doc: Move a site's files back from the trash. site.apply brings it online again.
+    mutates: true
+    input:
+      name: {type: string, rule: SiteName}
+      trash_id: {type: string, rule: TrashID}
+  site.purge:
+    doc: Delete a trashed site and its system user for good.
+    mutates: true
+    timeout: 600
+    input:
+      name: {type: string, rule: SiteName}
+      trash_id: {type: string, rule: TrashID}
+  site.restart:
+    doc: Restart the PHP or app process of a site.
+    mutates: true
+    timeout: 90
+    input:
+      name: {type: string, rule: SiteName}
+  site.page_cache_clear:
+    doc: Delete all pages that nginx keeps for a site.
+    mutates: true
+    timeout: 60
+    input:
+      name: {type: string, rule: SiteName}
+  site.terminal:
+    doc: Start a shell as the site user, in the site's sandbox, on a pseudo-terminal that the panel has opened.
+    mutates: true
+    timeout: 30
+    input:
+      name: {type: string, rule: SiteName}
+      terminal: {type: int, min: 0, max: 1048575}
+  site.terminal_end:
+    doc: End the shell on this terminal with everything it started. The panel closes the terminal after that.
+    mutates: true
+    timeout: 30
+    input:
+      terminal: {type: int, min: 0, max: 1048575}
+  site.usage:
+    doc: Memory, CPU time and state of a site's units.
+    input:
+      name: {type: string, rule: SiteName}
+    output:
+      units: {type: "[]ServiceState"}
+  site.disk:
+    doc: Bytes used by a site.
+    timeout: 120
+    input:
+      name: {type: string, rule: SiteName}
+    output:
+      bytes: {type: int64}
+  site.logs:
+    doc: Last lines of a site log.
+    input:
+      name: {type: string, rule: SiteName}
+      log: {type: string, enum: [access, error, app, cron]}
+      lines: {type: int, min: 1, max: 2000}
+      since: {type: int64, min: 0, doc: Nothing older. A deleted site may have had the same name.}
+    output:
+      lines: {type: "[]string"}
+  site.access_log:
+    doc: The part of a site's access log after a position, in whole lines. The rest of a rotated file comes first.
+    input:
+      name: {type: string, rule: SiteName}
+      inode: {type: int64, min: 0}
+      offset: {type: int64, min: 0}
+    output:
+      data: {type: bytes}
+      inode: {type: int64}
+      offset: {type: int64}
+  site.ssh_keys:
+    doc: Replace the SFTP keys of a site.
+    mutates: true
+    input:
+      name: {type: string, rule: SiteName}
+      keys: {type: "[]string", rule: SSHPublicKey, max_items: 50}
+  site.shell_keys:
+    doc: Replace the keys that may sign in to the shared SSH account of all sites. The panel decides which site a key opens.
+    mutates: true
+    input:
+      keys: {type: "[]string", rule: SSHPublicKey, max_items: 5000}
+  site.scan:
+    doc: Look for typical web shells and planted files. Read-only.
+    timeout: 900
+    input:
+      name: {type: string, rule: SiteName}
+    output:
+      findings: {type: "[]string"}
+      scanned: {type: int}
+  site.clone_files:
+    doc: Copy the app files of one site into another.
+    mutates: true
+    timeout: 3600
+    input:
+      from: {type: string, rule: SiteName}
+      to: {type: string, rule: SiteName}
+  site.deploy:
+    doc: Clone a Git repository into a new release, build it and switch to it.
+    mutates: true
+    timeout: 1800
+    input:
+      name: {type: string, rule: SiteName}
+      repository: {type: string, rule: GitURL}
+      ref: {type: string, rule: GitRef}
+      release: {type: string, rule: ReleaseID}
+      build: {type: "[]string", rule: BuildStep, max_items: 10, optional: true}
+      shared: {type: "[]string", rule: RelPath, max_items: 32, optional: true}
+      keep: {type: int, min: 1, max: 20}
+    output:
+      commit: {type: string}
+  site.releases:
+    doc: Releases of a Git-deployed site and the active one.
+    input:
+      name: {type: string, rule: SiteName}
+    output:
+      releases: {type: "[]string"}
+      current: {type: string}
+  site.rollback:
+    doc: Switch to an existing release.
+    mutates: true
+    input:
+      name: {type: string, rule: SiteName}
+      release: {type: string, rule: ReleaseID}
+  site.deploy_key:
+    doc: Public deploy key of a site, created on first use.
+    mutates: true
+    input:
+      name: {type: string, rule: SiteName}
+    output:
+      public_key: {type: string}
+  site.deploy_key_delete:
+    doc: Delete the deploy key of a site. No error when there is none.
+    mutates: true
+    input:
+      name: {type: string, rule: SiteName}
+  site.wordpress:
+    doc: Install the current WordPress in the empty document root of a PHP site that has its database access in the environment.
+    mutates: true
+    timeout: 1200
+    input:
+      name: {type: string, rule: SiteName}
+      title: {type: string, rule: SiteTitle}
+      admin_user: {type: string, rule: WordPressUser}
+      admin_email: {type: string, rule: Email}
+      admin_password: {type: string, rule: WordPressPassword, secret: true}
+
+  site.wordpress_updates:
+    doc: Look for updates of WordPress, its plugins and themes. They are installed with "all"; "minor" keeps WordPress itself on its branch, such as 7.0.
+    mutates: true
+    timeout: 3000
+    input:
+      name: {type: string, rule: SiteName}
+      install: {type: string, enum: [none, minor, all]}
+    output:
+      version: {type: string}
+      updates: {type: "[]WordPressUpdate"} # those still waiting
+      failed: {type: "[]string"}
+      broken: {type: bool} # the installation made the site answer with an error
+
+  site.app_install:
+    doc: Install the current TYPO3, Drupal, Symfony or Astro in the empty app folder of a site. TYPO3 and Drupal use the database in the site's environment.
+    mutates: true
+    timeout: 2400
+    input:
+      name: {type: string, rule: SiteName}
+      app: {type: string, enum: [typo3, drupal, symfony, astro]}
+      title: {type: string, rule: SiteTitle, optional: true}
+      admin_user: {type: string, rule: WordPressUser, optional: true}
+      admin_email: {type: string, rule: Email, optional: true}
+      admin_password: {type: string, rule: WordPressPassword, secret: true, optional: true}
+      webapp: {type: bool} # Symfony: with the webapp pack
+      check: {type: bool} # only check that nothing is in the way
+    output:
+      version: {type: string}
+
+  cert.install:
+    doc: Store a certificate after checking that key and certificate match.
+    mutates: true
+    input:
+      name: {type: string, rule: CertName}
+      certificate_pem: {type: string, rule: CertificatePEM}
+      key_pem: {type: string, rule: PrivateKeyPEM, secret: true}
+  cert.delete:
+    doc: Remove a certificate no site uses.
+    mutates: true
+    input:
+      name: {type: string, rule: CertName}
+
+  db.list:
+    doc: Databases of an engine with their size.
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+    output:
+      databases: {type: "[]DBInfo"}
+  db.power:
+    doc: Switch the installed database servers and LDB on, or off until they are switched on again. Refused while a server has databases.
+    mutates: true
+    timeout: 300
+    input:
+      on: {type: bool}
+  db.memory:
+    doc: Give a database server more memory for its data, as a share of the server's memory, and restart it. Goes back if it does not start.
+    mutates: true
+    timeout: 900
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+      profile: {type: string, enum: [small, medium, large]}
+    output:
+      mb: {type: int}
+  db.create:
+    doc: Create a database and a user that can use only it.
+    mutates: true
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+      name: {type: string, rule: DBName}
+      user: {type: string, rule: DBName}
+      password: {type: string, rule: GeneratedPassword, secret: true}
+  db.password:
+    doc: Set a new password.
+    mutates: true
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+      user: {type: string, rule: DBName}
+      password: {type: string, rule: GeneratedPassword, secret: true}
+  db.drop:
+    doc: Drop a database and its user.
+    mutates: true
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+      name: {type: string, rule: DBName}
+      user: {type: string, rule: DBName}
+  db.dump:
+    doc: Write a compressed dump into a site's backups folder.
+    mutates: true
+    timeout: 3600
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+      name: {type: string, rule: DBName}
+      site: {type: string, rule: SiteName}
+    output:
+      file: {type: string}
+  db.dumps:
+    doc: List the dumps in a site's backups folder as the site user, newest first.
+    input:
+      site: {type: string, rule: SiteName}
+    output:
+      entries: {type: "[]FileEntry"}
+      truncated: {type: bool}
+  db.dump_read:
+    doc: Read part of a dump as the site user.
+    input:
+      site: {type: string, rule: SiteName}
+      name: {type: string, rule: FilePath}
+      offset: {type: int64, min: 0}
+      length: {type: int, min: 1, max: 524288}
+    output:
+      data: {type: bytes}
+      size: {type: int64}
+      etag: {type: string}
+  db.import:
+    doc: Load a .sql or .sql.gz file from a site's files with the rights of the database's own user.
+    mutates: true
+    timeout: 3600
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+      name: {type: string, rule: DBName}
+      user: {type: string, rule: DBName}
+      password: {type: string, rule: GeneratedPassword, secret: true}
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: RelPath}
+
+  file.list:
+    doc: List a folder as the site user.
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+    output:
+      entries: {type: "[]FileEntry"}
+      truncated: {type: bool}
+  file.read:
+    doc: Read part of a file as the site user.
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+      offset: {type: int64, min: 0}
+      length: {type: int, min: 1, max: 524288}
+    output:
+      data: {type: bytes}
+      size: {type: int64}
+      etag: {type: string}
+      path: {type: string, doc: Where the file really is, with all links followed}
+  file.write:
+    doc: Write a chunk. offset 0 starts a new temporary file, final renames it into place.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+      offset: {type: int64, min: 0}
+      final: {type: bool}
+      etag: {type: string, rule: ETag, optional: true}
+      data: {type: bytes, max: 524288, secret: true}
+    output:
+      etag: {type: string}
+  file.mkdir:
+    doc: Create a folder.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+  file.rename:
+    doc: Move or rename.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      from: {type: string, rule: FilePath}
+      to: {type: string, rule: FilePath}
+      overwrite: {type: bool}
+  file.delete:
+    doc: Delete a file or folder.
+    mutates: true
+    timeout: 300
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+  file.chmod:
+    doc: Set permission bits, without setuid, setgid or sticky.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+      mode: {type: string, rule: FileMode}
+  file.search:
+    doc: Find text in a site's files.
+    timeout: 60
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+      text: {type: string, rule: SearchText}
+    output:
+      matches: {type: "[]string"}
+      truncated: {type: bool}
+  file.archive:
+    doc: Pack a file or folder into a zip next to it.
+    mutates: true
+    timeout: 900
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+  file.extract:
+    doc: Unpack a zip into a new folder next to it. Links and paths outside are refused.
+    mutates: true
+    timeout: 900
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+
+  cron.apply:
+    doc: Create or change a scheduled command that runs as the site user.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      id: {type: int64, min: 1}
+      schedule: {type: string, rule: CalendarSpec}
+      command: {type: "[]string", rule: CommandArg, min_items: 1, max_items: 32}
+      timeout_s: {type: int, min: 1, max: 86400}
+      enabled: {type: bool}
+  cron.delete:
+    doc: Remove a scheduled command.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      id: {type: int64, min: 1}
+  cron.run:
+    doc: Run a scheduled command now.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      id: {type: int64, min: 1}
+  cron.status:
+    doc: Last and next run.
+    input:
+      site: {type: string, rule: SiteName}
+      id: {type: int64, min: 1}
+    output:
+      last_run: {type: string}
+      next_run: {type: string}
+      result: {type: string}
+      exit_code: {type: int}
+
+  firewall.apply:
+    doc: Load the firewall rules. They revert after 60 seconds unless firewall.confirm is called.
+    mutates: true
+    input:
+      rules: {type: "[]FirewallRule", max_items: 500}
+      ssh_sources: {type: "[]string", rule: CIDR, max_items: 2000, optional: true, doc: "Who may reach SSH. Empty: everyone."}
+      confirm_token: {type: string, rule: Token}
+  firewall.confirm:
+    doc: Keep the rules loaded last.
+    mutates: true
+    input:
+      confirm_token: {type: string, rule: Token}
+  firewall.block:
+    doc: Refuse new connections from countries and networks. Without both nothing is blocked any more. Replaces what was blocked before.
+    mutates: true
+    timeout: 700
+    input:
+      countries: {type: "[]string", rule: Country, max_items: 250, optional: true}
+      networks: {type: "[]string", rule: CIDR, max_items: 1000, optional: true}
+      allow: {type: "[]string", rule: CIDR, max_items: 1000, optional: true, doc: Never blocked}
+      web: {type: bool, optional: true, doc: "Block ports 80, 443 and 844, too"}
+      caller: {type: string, rule: IP, optional: true, doc: Refuse the change when it would block this address}
+    output:
+      ranges: {type: int}
+  firewall.show:
+    doc: The active ruleset.
+    output:
+      ruleset: {type: string}
+      pending: {type: bool}
+
+  backup.run:
+    doc: Encrypted restic snapshot of a site, its database dumps included.
+    mutates: true
+    timeout: 14400
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      keep_daily: {type: int, min: 1, max: 365}
+      keep_weekly: {type: int, min: 0, max: 520}
+      keep_monthly: {type: int, min: 0, max: 120}
+      keep_all: {type: bool, doc: "Delete no older snapshot. For the safety snapshot before a restore."}
+    output:
+      snapshot: {type: string}
+      stored: {type: int64, doc: "Bytes that all snapshots of the site take in the repository, -1 if unknown"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.clean:
+    doc: Delete a file or folder below a site's backups folder, as the site's user.
+    mutates: true
+    timeout: 300
+    input:
+      site: {type: string, rule: SiteName}
+      path: {type: string, rule: FilePath}
+  backup.list:
+    doc: Snapshots of a site.
+    timeout: 120
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+    output:
+      snapshots: {type: "[]Snapshot"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.restore:
+    doc: Restore a snapshot into the site's backups folder, or over the live files.
+    mutates: true
+    timeout: 14400
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      snapshot: {type: string, rule: SnapshotID}
+      in_place: {type: bool}
+      max_bytes: {type: int64, min: 0, max: 1099511627776000, optional: true, doc: "What the site may still take, 0 without a limit. In place, the size of its files comes on top"}
+  backup.zip:
+    doc: Pack the files and database dumps of a site into one ZIP, which waits in a folder of the agent until backup.zip_drop.
+    mutates: true
+    timeout: 14400
+    input:
+      site: {type: string, rule: SiteName}
+      password: {type: string, rule: ZipPassword, secret: true, optional: true} # empty: not encrypted
+    output:
+      name: {type: string}
+      size: {type: int64}
+      sha256: {type: string}
+  backup.zip_store:
+    doc: Copy the waiting ZIP to a target.
+    mutates: true
+    timeout: 14400
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      name: {type: string, rule: ZipName}
+    output:
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.zip_list:
+    doc: The ZIP files in the site's folder of a target.
+    timeout: 120
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+    output:
+      files: {type: "[]StoredFile"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.zip_delete:
+    doc: Delete old ZIP files of a site from a target. Only what is named here goes.
+    mutates: true
+    timeout: 1800
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      names: {type: "[]string", rule: ZipName, min_items: 1, max_items: 500}
+    output:
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.zip_restore:
+    doc: Unpack a ZIP into a folder next to the site's files, or over the live files. Refuses a file that differs from the one that was saved.
+    mutates: true
+    timeout: 14400
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      name: {type: string, rule: ZipName}
+      size: {type: int64, min: 1, max: 1099511627776000}
+      sha256: {type: string, rule: SHA256}
+      password: {type: string, rule: ZipPassword, secret: true, optional: true}
+      in_place: {type: bool}
+      max_bytes: {type: int64, min: 0, max: 1099511627776000, optional: true, doc: "What the site may still take, 0 without a limit. In place, the size of its files comes on top"}
+  backup.zip_read:
+    doc: Part of a ZIP on this server, for a download.
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      name: {type: string, rule: ZipName}
+      offset: {type: int64, min: 0, max: 1099511627776000}
+      length: {type: int, min: 1, max: 524288}
+    output:
+      data: {type: bytes}
+      size: {type: int64}
+  backup.zip_drop:
+    doc: Delete the ZIP files of a site that wait in the agent's folder.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+
+  stack.apply:
+    doc: Write a linted Compose project and start it under its own rootless Docker daemon.
+    mutates: true
+    timeout: 1800
+    input:
+      name: {type: string, rule: StackName}
+      compose: {type: string, rule: ComposeFile, secret: true} # people write passwords into it
+      env: {type: "[]Env", max_items: 200, optional: true}
+      limits: {type: Limits}
+      start: {type: bool}
+  stack.control:
+    doc: Start, stop, restart or pull a stack. shutdown ends its Docker daemon as well, also after a restart of the server.
+    mutates: true
+    timeout: 1800
+    input:
+      name: {type: string, rule: StackName}
+      action: {type: string, enum: [start, stop, restart, pull, shutdown]}
+  stack.status:
+    doc: Containers of a stack.
+    input:
+      name: {type: string, rule: StackName}
+    output:
+      containers: {type: "[]Container"}
+      memory: {type: int64}
+  stack.logs:
+    doc: Last log lines of a stack.
+    input:
+      name: {type: string, rule: StackName}
+      lines: {type: int, min: 1, max: 2000}
+    output:
+      lines: {type: "[]string"}
+  stack.exec:
+    doc: Run a command inside a container of the stack, for game consoles.
+    mutates: true
+    timeout: 60
+    input:
+      name: {type: string, rule: StackName}
+      service: {type: string, rule: ServiceName}
+      command: {type: "[]string", rule: CommandArg, min_items: 1, max_items: 32, secret: true}
+      input: {type: string, rule: EnvValue, optional: true, secret: true} # a line for stdin, which ps doesn't show
+    output:
+      lines: {type: "[]string"}
+  stack.delete:
+    doc: Remove a stack, its volumes and its system user.
+    mutates: true
+    timeout: 600
+    input:
+      name: {type: string, rule: StackName}
+
+  panel.expose:
+    doc: Serve the panel and LDB on a hostname, limited to the given networks.
+    mutates: true
+    input:
+      hostname: {type: string, rule: Domain}
+      certificate: {type: string, rule: CertName}
+      allow_ips: {type: "[]string", rule: CIDR, min_items: 1, max_items: 200}
+  panel.unexpose:
+    doc: Back to loopback only.
+    mutates: true

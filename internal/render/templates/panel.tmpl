@@ -1,0 +1,57 @@
+# Managed by BulwarkCP; changes are overwritten.
+{{- define "panelAccess"}}
+{{- range .AllowIPs}}
+    allow {{.}};
+{{- end}}
+    deny all;
+{{- end}}
+server {
+{{template "listen443" .Server}}
+{{template "certificate" .CertDir}}
+    server_name {{nginx .Hostname}};
+    include /etc/bulwarkcp/nginx/server.conf;
+{{- template "panelAccess" .}}
+    client_max_body_size 16m;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header Forwarded "";
+    location / {
+        proxy_pass http://unix:/run/bulwarkcp-api/api.sock;
+    }
+    location ~ "^/api/(?:events|ai/ask|sites/[0-9]+/terminal)(?:/|$)" {
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        gzip off;
+        proxy_pass http://unix:/run/bulwarkcp-api/api.sock;
+    }
+}
+{{- if .LDB}}
+server {
+    listen 844 ssl default_server;
+{{- if .Server.IPv6}}
+    listen [::]:844 ssl default_server;
+{{- end}}
+    server_name _;
+    include /etc/bulwarkcp/nginx/tls.conf;
+    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
+    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    access_log off;
+    return 444;
+}
+server {
+    listen 844 ssl;
+{{- if .Server.IPv6}}
+    listen [::]:844 ssl;
+{{- end}}
+{{template "certificate" .CertDir}}
+    server_name {{nginx .Hostname}};
+    include /etc/bulwarkcp/nginx/server.conf;
+{{- template "panelAccess" .}}
+    include /etc/bulwarkcp/nginx/ldb-app.conf;
+}
+{{- end}}

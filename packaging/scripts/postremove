@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+[ ! -d /run/systemd/system ] || systemctl daemon-reload || true
+if [ "$1" = purge ]; then
+    rm -f /etc/modprobe.d/bulwarkcp.conf
+    if [ -e /etc/tmpfiles.d/bulwarkcp-memory.conf ]; then # it was written only where "always" was the default
+        rm -f /etc/tmpfiles.d/bulwarkcp-memory.conf
+        echo always 2>/dev/null >/sys/kernel/mm/transparent_hugepage/enabled || true
+    fi
+    rm -rf /var/lib/bulwarkcp-php # packages for the way back after an update of PHP
+    rm -rf /var/lib/bulwarkcp-update # only the old package and the state of the last update
+    # Sites in /srv, their certificates and the key stay: deleting them must be a decision, not a side effect.
+    echo "Kept: /srv/sites, /srv/stacks, /etc/bulwarkcp, /var/lib/bulwarkcp. Delete them yourself if you no longer need them."
+fi

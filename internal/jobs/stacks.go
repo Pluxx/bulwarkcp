@@ -1,0 +1,309 @@
+package jobs
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/events"
+	"bulwarkcp/internal/secrets"
+	"bulwarkcp/internal/store/db"
+)
+
+const (
+	StackPending  = "pending"
+	StackActive   = "active"
+	StackStopped  = "stopped"
+	StackFailed   = "failed"
+	StackDeleting = "deleting"
+
+	reapplyTimeout = 10 * time.Minute
+)
+
+// StackPort is one entry of stacks.ports.
+type StackPort struct {
+	Port          int      `json:"port"`
+	ContainerPort int      `json:"container_port"`
+	Protocol      string   `json:"protocol"`
+	Open          bool     `json:"open"`
+	HTTP          bool     `json:"http"`
+	Sources       []string `json:"sources,omitempty"`
+	// Releasing ports belong to the version that an update replaces. They stay reserved until it has succeeded.
+	Releasing bool `json:"releasing,omitempty"`
+}
+
+type StackArgs struct {
+	StackID int64 `json:"stack_id"`
+	// Previous is the running version that an update goes back to when it fails.
+	Previous *db.Stack `json:"previous,omitempty"`
+}
+
+type StackControlArgs struct {
+	StackID int64  `json:"stack_id"`
+	Action  string `json:"action"`
+}
+
+// StackLock is the Lock for anything that changes a stack.
+func StackLock(id int64) string { return fmt.Sprintf("stack:%d", id) }
+
+// StackEnvLabel and StackFieldsLabel seal stacks.env_enc ([]ops.Env) and stacks.fields_enc (map[string]string).
+func StackEnvLabel(name string) string    { return "stacks:" + name + ":env" }
+func StackFieldsLabel(name string) string { return "stacks:" + name + ":fields" }
+
+// StackPorts returns the ports in use, without those an update is about to give up.
+func StackPorts(stored string) []StackPort {
+	var all []StackPort
+	_ = json.Unmarshal([]byte(stored), &all)
+	ports := []StackPort{}
+	for _, p := range all {
+		if !p.Releasing {
+			ports = append(ports, p)
+		}
+	}
+	return ports
+}
+
+// StackScrubber hides the stack's secret values in text that comes from its containers or from Docker.
+func StackScrubber(box *secrets.Box, stack db.Stack) (func(string) string, error) {
+	var env []ops.Env
+	if err := box.OpenJSON(StackEnvLabel(stack.Name), stack.EnvEnc, &env); err != nil {
+		return nil, err
+	}
+	var pairs []string
+	for _, e := range env {
+		if len(e.Value) >= 8 { // shorter values would blank out ordinary words
+			pairs = append(pairs, e.Value, "***")
+		}
+	}
+	return strings.NewReplacer(pairs...).Replace, nil
+}
+
+// SetStackState stores the state and tells open pages.
+func SetStackState(ctx context.Context, d *Deps, id int64, state, lastError string) error {
+	if err := d.Store.SetStackState(ctx, db.SetStackStateParams{State: state, LastError: lastError, ID: id}); err != nil {
+		return err
+	}
+	return publishStack(ctx, d, id, state)
+}
+
+func publishStack(ctx context.Context, d *Deps, id int64, state string) error {
+	return events.Publish(ctx, d.Store, events.Event{Type: "stack", Data: map[string]any{"id": id, "state": state}})
+}
+
+// The firewall adds its reload here, from an init function; it runs after the rules of a stack changed.
+var afterStackRules []func(ctx context.Context, r *Run) error
+
+func stackRulesChanged(ctx context.Context, r *Run) {
+	for _, fn := range afterStackRules {
+		if err := fn(ctx, r); err != nil {
+			r.Printf("The firewall was not updated: %s", err)
+		}
+	}
+}
+
+// stackSession forwards the agent's progress without secrets and returns the matching scrubber.
+func stackSession(ctx context.Context, r *Run, stack db.Stack) (context.Context, func(string) string, error) {
+	scrub, err := StackScrubber(r.Box, stack)
+	if err != nil {
+		return ctx, nil, err
+	}
+	return ops.WithLog(ctx, func(line string) { r.Printf("%s", scrub(line)) }), scrub, nil
+}
+
+func agentApply(ctx context.Context, r *Run, stack db.Stack, start bool) error {
+	in := ops.StackApplyIn{Name: stack.Name, Compose: stack.Compose, Start: start}
+	if err := r.Box.OpenJSON(StackEnvLabel(stack.Name), stack.EnvEnc, &in.Env); err != nil {
+		return err
+	}
+	if err := json.Unmarshal([]byte(stack.Limits), &in.Limits); err != nil {
+		return fmt.Errorf("stored limits: %w", err)
+	}
+	_, err := r.Agent.StackApply(ctx, in)
+	return err
+}
+
+func applyStack(ctx context.Context, r *Run, a StackArgs) error {
+	stack, err := r.Store.GetStack(ctx, a.StackID)
+	if err != nil {
+		return err
+	}
+	ctx, scrub, err := stackSession(ctx, r, stack)
+	if err != nil {
+		return err
+	}
+	state := StackActive
+	if a.Previous != nil && a.Previous.State == StackStopped {
+		state = StackStopped
+	}
+	if err := agentApply(ctx, r, stack, state == StackActive); err != nil {
+		return stackApplyFailed(ctx, r, a, scrub(err.Error()))
+	}
+	ports := StackPorts(stack.Ports)
+	if err := saveApplied(context.WithoutCancel(ctx), r, stack, ports, state); err != nil {
+		return err
+	}
+	stackRulesChanged(ctx, r)
+	return publishStack(ctx, r.Deps, stack.ID, state)
+}
+
+// saveApplied gives up the old ports and writes the firewall rules of the new ones.
+func saveApplied(ctx context.Context, r *Run, stack db.Stack, ports []StackPort, state string) error {
+	stored, err := json.Marshal(ports)
+	if err != nil {
+		return err
+	}
+	return r.Store.Tx(ctx, func(q *db.Queries) error {
+		err := q.SetStackSpec(ctx, db.SetStackSpecParams{
+			Recipe: stack.Recipe, Compose: stack.Compose, FieldsEnc: stack.FieldsEnc, EnvEnc: stack.EnvEnc, Limits: stack.Limits,
+			Ports: string(stored), State: state, ID: stack.ID,
+		})
+		if err != nil {
+			return err
+		}
+		if err := q.DeleteStackRules(ctx, &stack.ID); err != nil {
+			return err
+		}
+		enabled := int64(0)
+		if state == StackActive {
+			enabled = 1
+		}
+		for _, p := range ports {
+			if !p.Open {
+				continue
+			}
+			sources, err := json.Marshal(append([]string{}, p.Sources...))
+			if err != nil {
+				return err
+			}
+			err = q.AddStackRule(ctx, db.AddStackRuleParams{
+				StackID: &stack.ID, Port: int64(p.Port), Protocol: p.Protocol, Sources: string(sources), Comment: "Stack " + stack.Name, Enabled: enabled,
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// stackApplyFailed leaves a failed new stack to retry or delete, and brings an updated one back to its previous version.
+func stackApplyFailed(ctx context.Context, r *Run, a StackArgs, reason string) error {
+	clean := context.WithoutCancel(ctx)
+	p := a.Previous
+	if p == nil {
+		if err := SetStackState(clean, r.Deps, a.StackID, StackFailed, reason); err != nil {
+			return err
+		}
+		return errors.New(reason)
+	}
+	kept := "The update failed, the previous version is kept: " + reason
+	err := r.Store.SetStackSpec(clean, db.SetStackSpecParams{
+		Recipe: p.Recipe, Compose: p.Compose, FieldsEnc: p.FieldsEnc, EnvEnc: p.EnvEnc, Limits: p.Limits, Ports: p.Ports,
+		State: p.State, LastError: kept, ID: p.ID,
+	})
+	if err != nil {
+		return err
+	}
+	limited, cancel := context.WithTimeout(clean, reapplyTimeout)
+	defer cancel()
+	limited, scrub, err := stackSession(limited, r, *p)
+	if err != nil {
+		return err
+	}
+	if err := agentApply(limited, r, *p, p.State == StackActive); err != nil {
+		kept = "The update failed and the previous version did not start again: " + scrub(err.Error())
+		if err := SetStackState(clean, r.Deps, p.ID, StackFailed, kept); err != nil {
+			return err
+		}
+		return errors.New(kept)
+	}
+	if err := publishStack(clean, r.Deps, p.ID, p.State); err != nil {
+		return err
+	}
+	return errors.New(kept)
+}
+
+func controlStack(ctx context.Context, r *Run, a StackControlArgs) error {
+	stack, err := r.Store.GetStack(ctx, a.StackID)
+	if err != nil {
+		return err
+	}
+	ctx, scrub, err := stackSession(ctx, r, stack)
+	if err != nil {
+		return err
+	}
+	actions, state := []string{a.Action}, stack.State
+	switch a.Action {
+	case "start", "restart":
+		state = StackActive
+	case "stop":
+		state = StackStopped
+	case "update":
+		actions = []string{"pull"}
+		if stack.State == StackActive {
+			actions = append(actions, "start") // recreates the containers with the new images
+		}
+	}
+	for _, action := range actions {
+		if _, err := r.Agent.StackControl(ctx, ops.StackControlIn{Name: stack.Name, Action: action}); err != nil {
+			reason := scrub(err.Error())
+			if saveErr := SetStackState(context.WithoutCancel(ctx), r.Deps, stack.ID, stack.State, reason); saveErr != nil {
+				return saveErr
+			}
+			return errors.New(reason)
+		}
+	}
+	clean := context.WithoutCancel(ctx)
+	if state != stack.State {
+		enabled := int64(0)
+		if state == StackActive {
+			enabled = 1
+		}
+		if err := r.Store.EnableStackRules(clean, db.EnableStackRulesParams{Enabled: enabled, StackID: &stack.ID}); err != nil {
+			return err
+		}
+		stackRulesChanged(ctx, r)
+		if err := forgetResume(clean, r.Store, stack.ID); err != nil {
+			return err
+		}
+	}
+	return SetStackState(clean, r.Deps, stack.ID, state, "")
+}
+
+func deleteStack(ctx context.Context, r *Run, a StackArgs) error {
+	stack, err := r.Store.GetStack(ctx, a.StackID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	ctx, scrub, err := stackSession(ctx, r, stack)
+	if err != nil {
+		return err
+	}
+	if _, err := r.Agent.StackDelete(ctx, ops.StackDeleteIn{Name: stack.Name}); err != nil {
+		reason := scrub(err.Error())
+		if saveErr := SetStackState(context.WithoutCancel(ctx), r.Deps, stack.ID, StackFailed, "Deleting did not finish, delete again: "+reason); saveErr != nil {
+			return saveErr
+		}
+		return errors.New(reason)
+	}
+	clean := context.WithoutCancel(ctx)
+	if err := r.Store.DeleteStack(clean, stack.ID); err != nil { // its firewall rules go with it
+		return err
+	}
+	stackRulesChanged(ctx, r)
+	return publishStack(clean, r.Deps, stack.ID, "deleted")
+}
+
+func init() {
+	Handle("stack.apply", applyStack)
+	Handle("stack.control", controlStack)
+	Handle("stack.delete", deleteStack)
+}

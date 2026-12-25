@@ -1,0 +1,63 @@
+{{- define "guard"}}{{if .Guarded}}/usr/lib/bulwarkcp/bulwarkcp-agent mount-guard{{range .Writable}} {{arg .}}{{end}} -- {{end}}{{end -}}
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Name}}
+After=network.target
+{{- if .FrankenPHP}}
+# A worker script that fails takes some seconds to say so.
+StartLimitIntervalSec=120
+StartLimitBurst=5
+{{- else}}
+StartLimitIntervalSec=30
+StartLimitBurst=10
+{{- end}}
+{{- if eq .Kind "php"}}
+Requires={{.SocketUnit}}
+After={{.SocketUnit}}
+{{- end}}
+
+[Service]
+Environment={{arg (print "PATH=" .Path)}}
+Environment=HOME={{.Home}}/tmp TMPDIR={{.Home}}/tmp
+EnvironmentFile=/etc/bulwarkcp/env/{{.Name}}.env
+{{- if eq .Kind "php"}}
+{{- if .Fast}}
+# Starts with the server and stays.
+{{- else}}
+# Started by the first request through the socket, stopped by bulwarkcp-idle.timer.
+{{- end}}
+Type=notify
+{{- if .FrankenPHP}}
+WorkingDirectory=/etc/bulwarkcp/frankenphp
+ExecStart={{if .Guarded}}:{{end}}{{template "guard" .}}/usr/bin/frankenphp run --adapter caddyfile --config /etc/bulwarkcp/frankenphp/{{.Name}}.Caddyfile
+{{- else}}
+Environment=FPM_SOCKETS={{.Socket}}=3
+ExecStart={{if .Guarded}}:{{end}}{{template "guard" .}}/usr/sbin/php-fpm{{.PHPVersion}} --nodaemonize --fpm-config /etc/bulwarkcp/php/{{.Name}}.conf \
+    -d opcache.memory_consumption={{.Opcache}} -d opcache.interned_strings_buffer={{.Interned}}
+ExecReload=/bin/kill -USR2 $MAINPID
+KillSignal=SIGQUIT
+{{- end}}
+TimeoutStartSec=20
+Restart=on-failure
+{{- else}}
+Type=exec
+WorkingDirectory={{raw .Root}}
+ExecStart=:{{template "guard" .}}{{range $i, $a := .Exec}}{{if $i}} {{end}}{{arg $a}}{{end}}
+Restart=always
+{{- end}}
+KillMode=mixed
+TimeoutStopSec=15
+RestartSec=2
+
+{{template "owner" .}}
+{{template "sandbox" .}}
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Other sites do not exist for this one.
+TemporaryFileSystem=/srv/sites:ro
+BindReadOnlyPaths={{.Home}}
+ReadWritePaths={{range $i, $p := .Writable}}{{if $i}} {{end}}{{arg (print "-" $p)}}{{end}}
+{{- if or (eq .Kind "app") .Fast}}
+
+[Install]
+WantedBy=multi-user.target
+{{- end}}
