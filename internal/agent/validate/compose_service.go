@@ -329,7 +329,10 @@ func (l *composeLinter) longVolume(where string, n *yaml.Node) {
 			l.fields(at, n, map[string]func(string, *yaml.Node){"nocopy": l.boolean})
 		},
 		"bind": func(at string, n *yaml.Node) {
-			l.fields(at, n, map[string]func(string, *yaml.Node){"create_host_path": l.boolean})
+			l.fields(at, n, map[string]func(string, *yaml.Node){
+				"create_host_path": l.boolean,
+				"selinux":          func(at string, n *yaml.Node) { l.oneOf("volume-option", at, n, "z", "Z") }, // z in the short form
+			})
 		},
 		"tmpfs": func(at string, n *yaml.Node) {
 			l.fields(at, n, map[string]func(string, *yaml.Node){"size": l.fixed, "mode": l.fixed})

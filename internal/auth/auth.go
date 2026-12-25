@@ -29,8 +29,6 @@ const (
 	pendingTimeout = 10 * time.Minute
 	reauthWindow   = 10 * time.Minute
 	inviteLifetime = 48 * time.Hour
-	freeAttempts   = 5
-	maxLock        = 15 * time.Minute
 )
 
 var (
@@ -38,6 +36,10 @@ var (
 	ErrLocked        = errors.New("too many failed attempts; wait a few minutes or use a passkey")
 	ErrEnded   error = Message("too many failed attempts; sign in again")
 	ErrLink    error = Message("this link is not valid or has expired")
+	// ErrCodesLocked can last a day.
+	ErrCodesLocked = errors.New("too many wrong codes; try later or use a passkey")
+	// ErrGuessing comes with ErrInvalid when the person should hear of the wrong codes.
+	ErrGuessing = errors.New("many wrong codes after the right password")
 )
 
 // Message is an error whose text is meant for the person signing in. All others stay in the log.
@@ -50,8 +52,7 @@ type Service struct {
 	Box   *secrets.Box
 	Now   func() time.Time
 
-	unknown attempts // by address
-	known   attempts // see ownCount
+	local, devices, localCodes, deviceCodes attempts // see ownCount
 }
 
 func (s *Service) now() time.Time {
@@ -82,6 +83,23 @@ func clip(v string, n int) string {
 
 // Invite creates a one-time link token for a new account.
 func (s *Service) Invite(ctx context.Context, email string, role Role, sites []int64, limits *db.Customer) (string, time.Time, error) {
+	return s.inviteIn(ctx, s.Store.Queries, email, role, sites, limits)
+}
+
+// OwnerLink creates the link for a new owner whose address nobody knows yet. It replaces earlier ones: whoever finds one in the
+// scrollback of a terminal could take over the server.
+func (s *Service) OwnerLink(ctx context.Context) (token string, expires time.Time, err error) {
+	err = s.Store.Tx(ctx, func(q *db.Queries) (err error) {
+		if err := q.DeleteOwnerLinks(ctx); err != nil {
+			return fmt.Errorf("revoke earlier links: %w", err)
+		}
+		token, expires, err = s.inviteIn(ctx, q, "", RoleOwner, nil, nil)
+		return err
+	})
+	return token, expires, err
+}
+
+func (s *Service) inviteIn(ctx context.Context, q *db.Queries, email string, role Role, sites []int64, limits *db.Customer) (string, time.Time, error) {
 	token, expires := secrets.Token(), s.now().Add(inviteLifetime)
 	if sites == nil {
 		sites = []int64{}
@@ -101,7 +119,7 @@ func (s *Service) Invite(ctx context.Context, email string, role Role, sites []i
 		}
 		role, customer = RoleViewer, string(raw)
 	}
-	return token, expires, s.Store.CreateInvite(ctx, db.CreateInviteParams{
+	return token, expires, q.CreateInvite(ctx, db.CreateInviteParams{
 		TokenHash: hashToken(token), Email: strings.TrimSpace(email), Role: string(role), SiteIds: string(ids), Customer: customer, ExpiresAt: expires.Unix(),
 	})
 }
@@ -165,21 +183,18 @@ func (s *Service) Accept(ctx context.Context, token, name, email, password strin
 // Password checks an address and password. It takes the same time for unknown addresses.
 func (s *Service) Password(ctx context.Context, email, password string, c Client) (db.User, error) {
 	user, err := s.Store.GetUserByEmail(ctx, strings.TrimSpace(email))
-	if errors.Is(err, sql.ErrNoRows) {
-		if s.unknownLocked(email, c) {
-			return db.User{}, ErrLocked
-		}
-		CheckPassword(dummyHash, password)
-		return db.User{}, ErrInvalid
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return db.User{}, err
 	}
+	exists, hash := err == nil, dummyHash
+	if exists {
+		hash = user.PasswordHash
+	}
+	takeBack, err := s.countPassword(ctx, user, email, c)
 	if err != nil {
 		return db.User{}, err
 	}
-	takeBack, err := s.countAttempt(ctx, user, c)
-	if err != nil {
-		return db.User{}, err
-	}
-	if !CheckPassword(user.PasswordHash, password) || user.Disabled != 0 {
+	if !CheckPassword(hash, password) || !exists || user.Disabled != 0 {
 		return db.User{}, ErrInvalid
 	}
 	return user, takeBack()
@@ -330,9 +345,12 @@ func (s *Service) Refresh(ctx context.Context, p *Principal) (*Principal, error)
 	return fresh, s.loadSites(ctx, fresh)
 }
 
-// CleanUp removes sessions that ended on their own.
+// CleanUp removes sessions that ended on their own and old failed sign-ins.
 func (s *Service) CleanUp(ctx context.Context) error {
 	now := s.now()
+	if err := s.Store.DeleteOldLoginAttempts(ctx, now.Add(-attemptsKept).Unix()); err != nil {
+		return err
+	}
 	return s.Store.DeleteOldSessions(ctx, db.DeleteOldSessionsParams{SeenAt: now.Add(-idleTimeout).Unix(), CreatedAt: now.Add(-maxSessionAge).Unix()})
 }
 
@@ -404,12 +422,15 @@ func totpLabel(userID int64) string { return fmt.Sprintf("totp:%d", userID) }
 
 // BeginTOTP stores a new, not yet active secret. An active one stays until it is removed.
 func (s *Service) BeginTOTP(ctx context.Context, user db.User, issuer string) (secret, uri string, err error) {
-	if user.TotpEnabled != 0 {
+	raw := newTOTPSecret()
+	n, err := s.Store.SetTotp(ctx, db.SetTotpParams{TotpEnc: s.Box.Seal(totpLabel(user.ID), raw), ID: user.ID})
+	if err != nil {
+		return "", "", err
+	}
+	if n == 0 {
 		return "", "", Message("remove the current authenticator first")
 	}
-	raw := newTOTPSecret()
-	err = s.Store.SetTotp(ctx, db.SetTotpParams{TotpEnc: s.Box.Seal(totpLabel(user.ID), raw), TotpEnabled: 0, ID: user.ID})
-	return totpEncoding.EncodeToString(raw), totpURI(raw, user.Email, issuer), err
+	return totpEncoding.EncodeToString(raw), totpURI(raw, user.Email, issuer), nil
 }
 
 // ConfirmTOTP activates the stored secret with a first valid code.
@@ -417,18 +438,21 @@ func (s *Service) ConfirmTOTP(ctx context.Context, user db.User, code string) er
 	if user.TotpEnabled != 0 || len(user.TotpEnc) == 0 {
 		return Message("start the setup again")
 	}
-	if err := s.useTOTPCode(ctx, user, code); err != nil {
+	return s.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := s.useTOTPCode(ctx, q, user, code); err != nil {
+			return err
+		}
+		n, err := q.EnableTotp(ctx, db.EnableTotpParams{ID: user.ID, TotpEnc: user.TotpEnc}) // keeps the used step, so this code is spent
+		if err == nil && n == 0 {
+			err = Message("start the setup again")
+		}
 		return err
-	}
-	return s.Store.EnableTotp(ctx, user.ID) // keeps the used step, so this code is spent
+	})
 }
 
 // TOTP checks a code for sign-in. Each code works once. StartSession clears the count.
 func (s *Service) TOTP(ctx context.Context, user db.User, code string, c Client) error {
-	if _, err := s.countAttempt(ctx, user, c); err != nil {
-		return err
-	}
-	return s.checkTOTP(ctx, user, code)
+	return s.checkCode(ctx, user, c, func() error { return s.checkTOTP(ctx, user, code) })
 }
 
 // checkTOTP takes codes of a confirmed authenticator only: a setup that was begun and left proves nothing.
@@ -436,10 +460,10 @@ func (s *Service) checkTOTP(ctx context.Context, user db.User, code string) erro
 	if user.TotpEnabled == 0 || len(user.TotpEnc) == 0 {
 		return ErrInvalid
 	}
-	return s.useTOTPCode(ctx, user, code)
+	return s.useTOTPCode(ctx, s.Store.Queries, user, code)
 }
 
-func (s *Service) useTOTPCode(ctx context.Context, user db.User, code string) error {
+func (s *Service) useTOTPCode(ctx context.Context, q *db.Queries, user db.User, code string) error {
 	secret, err := s.Box.Open(totpLabel(user.ID), user.TotpEnc)
 	if err != nil {
 		return err
@@ -448,7 +472,7 @@ func (s *Service) useTOTPCode(ctx context.Context, user db.User, code string) er
 	if !ok {
 		return ErrInvalid
 	}
-	n, err := s.Store.UseTotpStep(ctx, db.UseTotpStepParams{Step: step, ID: user.ID})
+	n, err := q.UseTotpStep(ctx, db.UseTotpStepParams{Step: step, ID: user.ID})
 	if err == nil && n == 0 {
 		err = ErrInvalid // used before
 	}
@@ -478,18 +502,14 @@ func (s *Service) NewRecoveryCodes(ctx context.Context, userID int64) ([]string,
 
 // Recovery uses up one recovery code. They carry 80 random bits, so a plain hash is enough.
 func (s *Service) Recovery(ctx context.Context, user db.User, code string, c Client) error {
-	if _, err := s.countAttempt(ctx, user, c); err != nil {
+	return s.checkCode(ctx, user, c, func() error {
+		clean := strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(code))
+		n, err := s.Store.UseRecoveryCode(ctx, db.UseRecoveryCodeParams{UserID: user.ID, Hash: hashToken(clean)})
+		if err == nil && n == 0 {
+			err = ErrInvalid
+		}
 		return err
-	}
-	clean := strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(code))
-	n, err := s.Store.UseRecoveryCode(ctx, db.UseRecoveryCodeParams{UserID: user.ID, Hash: hashToken(clean)})
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrInvalid
-	}
-	return nil
+	})
 }
 
 // NewAPIToken returns the token once. agentID marks tokens that work only on the MCP endpoint.

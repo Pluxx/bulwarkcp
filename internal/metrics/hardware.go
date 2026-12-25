@@ -30,16 +30,18 @@ type CPU struct {
 	Temperature             float64 // 0 without a sensor, as in virtual machines
 }
 
-// Disk has the type nvme, ssd, hdd, virtual or raid.
+// Disk has the type nvme, ssd, hdd, virtual or raid. Raids names the arrays it is part of.
 type Disk struct {
 	Name, Model, Type string
+	Raids             []string
 	Bytes             int64
 	Temperature       float64
 }
 
+// Space is a file system. Disk is the one disk or RAID it lies on, empty if there are several or none is known.
 type Space struct {
-	Path, FileSystem string
-	Total, Used      int64
+	Path, FileSystem, Disk string
+	Total, Used            int64
 }
 
 // Network is a network card. Mbps is 0 when unknown.
@@ -67,7 +69,7 @@ func ReadHardware(root string) Hardware {
 	const kib = 1024
 	memory := make([]float64, 4)
 	keyed("/proc/meminfo", "MemTotal", "MemAvailable", "SwapTotal", "SwapFree")(r, memory)
-	h.MemoryTotal, h.MemoryUsed = whole(memory[0]*kib), whole((memory[0]-memory[1])*kib)
+	h.MemoryTotal, h.MemoryUsed = whole(memory[0]*kib), whole((memory[0]-memory[1]-r.zfsCache())*kib)
 	h.SwapTotal, h.SwapUsed = whole(memory[2]*kib), whole((memory[2]-memory[3])*kib)
 	return h
 }
@@ -133,8 +135,8 @@ func (r *reader) cpu() (c CPU) {
 		}
 		socket := r.number(dir + "/topology/physical_package_id")
 		c.Threads++
-		sockets[socket] = true
-		cores[[2]float64{socket, r.number(dir + "/topology/core_id")}] = true
+		sockets[float64(whole(socket))] = true // unknown counts as one
+		cores[[2]float64{float64(whole(socket)), r.number(dir + "/topology/core_id")}] = true
 		c.MaxMHz = max(c.MaxMHz, int(whole(r.number(dir+"/cpufreq/cpuinfo_max_freq")/1000)))
 	}
 	c.Sockets, c.Cores = len(sockets), len(cores)
@@ -180,9 +182,36 @@ func (r *reader) disks() []Disk {
 		for _, file := range append(r.glob(dir+"/device/hwmon*/temp1_input"), r.glob(dir+"/device/hwmon/hwmon*/temp1_input")...) {
 			d.Temperature = degrees(r.number(file))
 		}
+		for _, md := range append(r.glob(dir+"/holders/md*"), r.glob(dir+"/"+d.Name+"*/holders/md*")...) {
+			if name := path.Base(md); !slices.Contains(d.Raids, name) {
+				d.Raids = append(d.Raids, name)
+			}
+		}
 		out = append(out, d)
 	}
 	return out
+}
+
+// diskOf follows partitions and mappings (LVM, LUKS) down to the disk or RAID.
+func (r *reader) diskOf(m mount) string {
+	name := r.link("/sys/dev/block/" + m.kernelName)
+	if name == "" { // btrfs has a device number of its own
+		name = path.Base(m.device)
+	}
+	for range 8 {
+		if whole := r.glob("/sys/block/*/" + name + "/partition"); len(whole) == 1 {
+			name = path.Base(path.Dir(path.Dir(whole[0])))
+		}
+		if !strings.HasPrefix(name, "dm-") {
+			break
+		}
+		below := r.glob("/sys/block/" + name + "/slaves/*")
+		if len(below) != 1 {
+			return ""
+		}
+		name = path.Base(below[0])
+	}
+	return name
 }
 
 func (r *reader) spaces() []Space {
@@ -202,7 +231,7 @@ func (r *reader) spaces() []Space {
 		block := st.Frsize
 		// Without the blocks only root can fill, as df counts.
 		used := int64(st.Blocks-st.Bfree) * block
-		out = append(out, Space{Path: m.point, FileSystem: types[m.kernelName], Total: used + int64(st.Bavail)*block, Used: used})
+		out = append(out, Space{Path: m.point, FileSystem: types[m.kernelName], Disk: r.diskOf(m), Total: used + int64(st.Bavail)*block, Used: used})
 	}
 	return out
 }

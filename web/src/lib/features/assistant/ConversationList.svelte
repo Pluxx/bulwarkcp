@@ -14,7 +14,7 @@
   import { chat } from './chat.svelte.ts';
 
   const t = messages('assistant.conversations', {
-    none: 'No conversations yet', note: 'Conversations are deleted 30 days after their last question.', remove: 'Delete “{title}”', removeTitle: 'Delete this conversation?', removeBody: '“{title}” is deleted on this server at once.', action: 'Delete conversation',
+    none: 'No conversations yet', note: 'Conversations are deleted 30 days after their last question.', remove: 'Delete “{title}”', removeTitle: 'Delete this conversation?', removeBody: '“{title}” is deleted on this server at once.', action: 'Delete conversation', closed: 'can only be read',
   });
   let { onopen }: { onopen: () => void } = $props();
   const query = createQuery(() => ({ queryKey: keys.ai.conversations, queryFn: () => ok(api.GET('/ai/conversations')) }));
@@ -40,7 +40,7 @@
         {#each conversations as conversation (conversation.id)}
           <li class="flex items-center gap-1 pe-2 {conversation.id === chat.id ? 'bg-surface-2' : ''}">
             <button type="button" class="min-w-0 flex-1 px-3 py-2 text-start hover:bg-surface-3 focus-visible:-outline-offset-2" onclick={() => open(conversation.id)}>
-              <span class="block truncate text-[13px] font-medium">{conversation.title}</span><span class="block text-xs text-muted"><Time at={conversation.updated_at} /></span>
+              <span class="block truncate text-[13px] font-medium">{conversation.title}</span><span class="block text-xs text-muted"><Time at={conversation.updated_at} />{#if conversation.closed}{' · '}{t('closed')}{/if}</span>
             </button>
             <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { title: conversation.title })} onclick={() => remove(conversation)}><Icon name="trash" /></button>
           </li>

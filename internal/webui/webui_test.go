@@ -87,6 +87,20 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 }
 
+func TestFormsGoToThePanelAndLDB(t *testing.T) {
+	for host, want := range map[string]string{
+		"panel.example.com":  "form-action 'self' http://127.0.0.1:8444 http://panel.example.com:8444 https://panel.example.com:844",
+		"127.0.0.2:8443":     "form-action 'self' http://127.0.0.1:8444 http://127.0.0.2:8444 https://127.0.0.2:844",
+		"[::1]:8443":         "form-action 'self' http://127.0.0.1:8444",
+		"x; script-src *":    "form-action 'self' http://127.0.0.1:8444",
+		"evil.example *:443": "form-action 'self' http://127.0.0.1:8444",
+	} {
+		if got := policyFor(&http.Request{Host: host}); got != contentSecurityPolicy+"; "+want {
+			t.Errorf("%s: %s", host, got)
+		}
+	}
+}
+
 func TestMethods(t *testing.T) {
 	if res := request(t, handler(dist, packs), http.MethodPost, "/", ""); res.Code != http.StatusMethodNotAllowed {
 		t.Errorf("POST: status %d", res.Code)

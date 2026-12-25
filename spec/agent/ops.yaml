@@ -150,6 +150,28 @@ types:
     name: {type: string}
     from: {type: string}
     to: {type: string}
+  Pack: # an optional package of ours, see ADR 029
+    name: {type: string}
+    version: {type: string}
+    protocol: {type: int} # 0 when the pack doesn't say it
+    available_version: {type: string} # the newest one in the signed index; empty without a repository or when it offers nothing newer
+    state: {type: string, enum: [ready, unfit, broken]} # unfit: its protocol isn't the panel's
+  PackServer: # a language model server of the owner's; without addresses there is none
+    host_ip: {type: "[]string", rule: OwnServerIP, max_items: 8, optional: true}
+    port: {type: int, min: 0, max: 65535, optional: true}
+  LogSite:
+    id: {type: int64, min: 1}
+    name: {type: string, rule: SiteName}
+  LogCount:
+    id: {type: string, enum: [
+      ssh_failed_sign_ins, ssh_accepted_sign_ins, ssh_sources, ssh_busiest_source_percent, ssh_root_sign_ins,
+      sudo_uses, sudo_refusals, system_timer_changes, unit_failures, units_failing_again, out_of_memory_kills,
+      requests, responses_4xx, responses_5xx, busiest_source_percent,
+      attack_path_traversal, attack_sql_injection, attack_hidden_files, attack_login_guessing, attack_scanners,
+      attack_path_traversal_ok, attack_sql_injection_ok, attack_hidden_files_ok, attack_login_guessing_ok, attack_scanners_ok,
+      errors_php_fatal, errors_upstream_timeout, errors_permission, errors_not_found]}
+    site: {type: int64} # 0 for the whole server
+    value: {type: int64}
 
 ops:
   system.info:
@@ -319,6 +341,43 @@ ops:
     timeout: 60
     input:
       version: {type: string, rule: PanelVersion}
+
+  pack.list:
+    doc: The installed packs. Asks no network and starts no pack.
+    output:
+      packs: {type: "[]Pack"}
+  pack.install:
+    doc: Install or update a pack from the panel's signed repository. The previous one comes back when the new one doesn't answer.
+    mutates: true
+    timeout: 900
+    input:
+      name: {type: string, enum: [llm]}
+      version: {type: string, rule: PanelVersion, optional: true} # empty means the newest one that fits this panel
+    output:
+      version: {type: string}
+      previous: {type: string} # empty for a first installation
+  pack.remove:
+    doc: Remove a pack with its units, its socket and the files kept for it.
+    mutates: true
+    timeout: 300
+    input:
+      name: {type: string, enum: [llm]}
+  pack.configure:
+    doc: Allow a pack to reach the owner's own server, besides public addresses. Without a server only those.
+    mutates: true
+    timeout: 60
+    input:
+      name: {type: string, enum: [llm]}
+      own_server: {type: PackServer}
+  logs.summary:
+    doc: Count in the journal and in the logs of nginx. Returns numbers and fixed words, never text from a log.
+    timeout: 600
+    input:
+      hours: {type: int, min: 1, max: 168}
+      sites: {type: "[]LogSite", max_items: 500}
+    output:
+      counts: {type: "[]LogCount"} # a number that could not be found out is missing
+      truncated: {type: bool} # a log was too large or too slow to read completely
 
   site.apply:
     doc: Create a site or bring it to the given state. Rolls back when a config test fails.
@@ -630,7 +689,7 @@ ops:
       data: {type: bytes}
       size: {type: int64}
       etag: {type: string}
-      path: {type: string, doc: Where the file really is, with all links followed}
+      path: {type: string, doc: "Where the file really is, with all links followed"}
   file.write:
     doc: Write a chunk. offset 0 starts a new temporary file, final renames it into place.
     mutates: true
@@ -639,6 +698,7 @@ ops:
       path: {type: string, rule: FilePath}
       offset: {type: int64, min: 0}
       final: {type: bool}
+      exclusive: {type: bool, optional: true, doc: The final chunk fails if the file exists}
       etag: {type: string, rule: ETag, optional: true}
       data: {type: bytes, max: 524288, secret: true}
     output:

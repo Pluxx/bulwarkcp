@@ -3,7 +3,7 @@ import type { Schemas } from '../api/types.ts';
 import { translateAnswer } from '../i18n/sentences.ts';
 import { keys } from '../keys.ts';
 import { queryClient } from '../query.ts';
-import { session } from '../session.svelte.ts';
+import { refreshSession, session } from '../session.svelte.ts';
 import { staleKeys } from './invalidate.ts';
 import { openStream } from './stream.ts';
 import type { BcpEvent, StreamCommand, StreamStatus } from './types.ts';
@@ -52,13 +52,21 @@ function receive(event: BcpEvent): void {
   handlers.get(event.type)?.forEach((handler) => handler(event));
 }
 
+/** The stream that broke off may continue for somebody else, who signed in in another tab meanwhile. */
+let interrupted = false;
+function follow(status: StreamStatus): void {
+  stream.status = status;
+  if (status === 'signed_out' || (status === 'open' && interrupted)) void refreshSession();
+  if (status !== 'connecting') interrupted = status === 'waiting';
+}
+
 let command: ((next: StreamCommand) => void) | undefined;
 
 /** Runs while someone is signed in. Returns the function that ends it. */
 export function startEvents(): () => void {
   command ??= openStream((message) => {
     if ('event' in message) receive(translateAnswer(message.event));
-    else stream.status = message.status;
+    else follow(message.status);
   });
   const send = command;
   send('start');

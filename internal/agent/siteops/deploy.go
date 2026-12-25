@@ -23,7 +23,7 @@ type BuildIn struct {
 
 // Build runs the build steps one after the other and stops at the first failure.
 func Build(ctx context.Context, in BuildIn, log func(string)) error {
-	bin, err := os.MkdirTemp("", "bin-") // the service has a /tmp of its own
+	bin, err := os.MkdirTemp("/tmp", "bin-") // private to the service, unlike what TMPDIR may name
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func Build(ctx context.Context, in BuildIn, log func(string)) error {
 			return err
 		}
 	}
-	home := SiteDir(in.Site) + "/tmp"
+	home := HomeDir(in.Site)
 	env := append(os.Environ(), "HOME="+home, "PATH="+SearchPath(bin), "COMPOSER_HOME="+home+"/.composer",
 		"NPM_CONFIG_INCLUDE=dev") // build tools are dev dependencies, also when the site sets NODE_ENV=production
 	for _, step := range in.Steps {

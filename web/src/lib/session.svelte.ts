@@ -1,4 +1,5 @@
-import { api, connectClient, ok } from './api/client.ts';
+import { tick } from 'svelte';
+import { api, CancelledError, connectClient, ok } from './api/client.ts';
 import { customerOperations, permissions } from './api/permissions.ts';
 import type { FeatureName, OperationId, Role, SessionInfo } from './api/types.ts';
 import { keys } from './keys.ts';
@@ -20,11 +21,53 @@ class Session {
   hostname = $derived(this.info?.hostname || 'BulwarkCP');
   /** Something that is shown only once is on screen: a new state of the session must not lead away from it. */
   staying = $state(false);
+  /** This page belongs to somebody who is gone: nothing of it is shown until the next one has loaded. */
+  leaving = $state(false);
 }
 export const session = new Session();
 
+const OWNER = 'bcp.user';
+/** Whose data this page holds. Stays after the session has ended, so that the same person can go on where they were. */
+let owner: number | undefined;
+
+/** Everything of ours in the storage of this tab belongs to one person. */
+function clearTab(): void {
+  try {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith('bcp.')) sessionStorage.removeItem(key);
+  } catch {
+    // blocked storage holds nothing
+  }
+}
+
+/** False when the page holds the data of somebody else. */
+function claim(id: number): boolean {
+  if (owner !== undefined) return owner === id;
+  owner = id;
+  try {
+    if (sessionStorage.getItem(OWNER) === String(id)) return true;
+    clearTab(); // left by the person before the last full load
+    sessionStorage.setItem(OWNER, String(id));
+  } catch {
+    // blocked storage holds nothing
+  }
+  return true;
+}
+
+/** Loads a clean page: the cache, conversations, terminals and passwords in memory end with this one. */
+export async function startClean(path: string): Promise<void> {
+  if (session.leaving) return;
+  session.leaving = true;
+  clearTab();
+  await tick(); // components that would ask about unsaved work are gone first
+  location.replace(path);
+}
+
 queryClient.getQueryCache().subscribe(({ type, query }) => {
-  if (type === 'updated' && query.queryKey[0] === keys.session[0]) session.info = query.state.data as SessionInfo | undefined;
+  if (type !== 'updated' || query.queryKey[0] !== keys.session[0]) return;
+  const info = query.state.data as SessionInfo | undefined;
+  // Without an id the person still owes the second factor.
+  if (info?.user?.id && !claim(info.user.id)) return void startClean('/');
+  session.info = info;
 });
 
 export const setSession = (info: SessionInfo) => queryClient.setQueryData(keys.session, info);
@@ -55,17 +98,24 @@ export function allowed(operation: OperationId): boolean {
 /** Will the server accept a sensitive action now, without asking for the password again? */
 export const identityConfirmed = () => (session.info?.reauth_until ?? 0) > Date.now() / 1000 + 5;
 
+/** Asks for the identity before the work starts, unless the server will accept it anyway. */
+export async function ensureIdentity(): Promise<void> {
+  if (!identityConfirmed() && !(await confirmIdentity())) throw new CancelledError();
+}
+
 /** Passkeys need a host name: they don't work on a panel opened by IP address. */
 export const passkeysUsable = () => passkeysWork() && session.info?.passkey_supported !== false;
 
 export async function logout(): Promise<void> {
   await ok(api.POST('/logout'));
-  // A full load drops every cached answer of this user.
-  location.assign('/login');
+  await startClean('/login');
 }
 
 connectClient({
   csrf: () => session.info?.csrf ?? '',
   confirmIdentity,
-  sessionLost: refreshSession,
+  sessionLost: async () => {
+    await refreshSession();
+    return !session.leaving;
+  },
 });

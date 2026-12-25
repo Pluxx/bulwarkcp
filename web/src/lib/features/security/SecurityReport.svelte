@@ -1,11 +1,12 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { SvelteSet } from 'svelte/reactivity';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { attempt } from '#lib/attempt.ts';
   import ExplainButton from '#lib/features/assistant/ExplainButton.svelte';
   import { messages } from '#lib/i18n/index.ts';
-  import { startJob } from '#lib/jobs.svelte.ts';
+  import { jobOver, startJob } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import { allowed, can } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
@@ -25,7 +26,14 @@
   const query = createQuery(() => ({ queryKey: keys.security, queryFn: () => ok(api.GET('/security')) }));
 
   const linkOf = ({ id }: Check) => (LINKS[id] && (can('admin') || !/^\/(settings|firewall)/.test(LINKS[id])) ? LINKS[id] : undefined);
-  const fix = (check: Check) => attempt(() => startJob(ok(api.POST('/security/{check}/fix', { params: { path: { check: check.id } } })), { log: true }));
+  /** Checks whose fix is asked for or runs. */
+  const fixing = new SvelteSet<string>();
+  async function fix({ id }: Check) {
+    if (fixing.has(id)) return;
+    fixing.add(id);
+    await attempt(async () => jobOver(await startJob(ok(api.POST('/security/{check}/fix', { params: { path: { check: id } } })), { log: true })));
+    fixing.delete(id);
+  }
 </script>
 
 {#snippet text(check: Check)}
@@ -54,7 +62,7 @@
               <div class="flex flex-wrap items-start gap-2 md:justify-end">
                 <ExplainButton kind="security" text={`${check.title}\n${check.detail}\n${check.why}`} subject={check.title} />
                 {#if linkOf(check)}<a class="btn btn-sm" href={linkOf(check)}>{linkName(check.id as 'firewall')}</a>{/if}
-                {#if check.fix && allowed('fixSecurityCheck')}<button type="button" class="btn btn-sm" onclick={() => fix(check)}><Icon name="wrench" />{check.fix}</button>{/if}
+                {#if check.fix && allowed('fixSecurityCheck')}<button type="button" class="btn btn-sm" disabled={fixing.has(check.id)} onclick={() => fix(check)}><Icon name={fixing.has(check.id) ? 'loader' : 'wrench'} class={fixing.has(check.id) ? 'spin' : ''} />{check.fix}</button>{/if}
               </div>
             </li>
           {/each}

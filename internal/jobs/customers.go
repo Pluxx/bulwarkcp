@@ -37,6 +37,29 @@ func RoomForDatabase(ctx context.Context, q *db.Queries, userID *int64) error {
 	return err
 }
 
+// CustomerCertificates is how many a customer may request a day: the certificate authority limits the whole server.
+const CustomerCertificates = 20
+
+// ErrCertificateLimit is for a customer who requested all the certificates of a day.
+var ErrCertificateLimit = errors.New("too many certificates were requested today")
+
+// RoomForCertificate checks the limit of a customer in the transaction that adds the job. Others have none.
+func RoomForCertificate(ctx context.Context, q *db.Queries, userID *int64) error {
+	if userID == nil {
+		return nil
+	}
+	if _, err := q.GetCustomer(ctx, *userID); errors.Is(err, sql.ErrNoRows) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	today, err := q.CountJobsOfUserSince(ctx, db.CountJobsOfUserSinceParams{UserID: userID, Kind: "certificate.issue", CreatedAt: time.Now().AddDate(0, 0, -1).Unix()})
+	if err == nil && today >= CustomerCertificates {
+		err = ErrCertificateLimit
+	}
+	return err
+}
+
 // roomOfCustomer returns the bytes that are left of the storage of the customer who has the site, and 0 if nothing limits it. Somebody at
 // the limit gets 1, so that a restore over the files can still replace them.
 func roomOfCustomer(ctx context.Context, q *db.Queries, siteID int64) (room int64, err error) {

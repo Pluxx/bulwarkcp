@@ -93,6 +93,10 @@ func (a *Agent) SiteSSHKeys(ctx context.Context, in ops.SiteSSHKeysIn) (out ops.
 	if err != nil {
 		return out, err
 	}
+	account, err := lookupSite(in.Name) // sshd reads the file as the site's user
+	if err != nil {
+		return out, err
+	}
 	folder, other := activeKeys, parkedKeys
 	if suspended {
 		folder, other = other, folder
@@ -115,7 +119,7 @@ func (a *Agent) SiteSSHKeys(ctx context.Context, in ops.SiteSSHKeysIn) (out ops.
 		for _, key := range in.Keys {
 			text.WriteString("restrict " + strings.TrimSpace(key) + "\n") // SFTP only: no terminal, no forwarding
 		}
-		if _, err := tx.Write(file, []byte(text.String()), 0o644, 0); err != nil {
+		if _, err := tx.Write(file, []byte(text.String()), 0o640, account.gid); err != nil {
 			return out, err
 		}
 	}

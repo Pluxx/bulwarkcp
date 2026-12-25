@@ -44,6 +44,7 @@ const (
 var worthWaiting = []string{
 	"backup.run", "backup.restore", "database.import", "feature.set", "component.install", "system.upgrade", "php.rollback", "php.extension", "stack.apply", "stack.delete",
 	"site.create", "site.clone", "site.push", "site.restore", "site.purge", "site.wordpress", wordPressUpdates, "nginx.protocols", "site.app", benchmarkKind,
+	packInstall, packRemove,
 }
 
 // PanelPlan is when the panel updates itself.

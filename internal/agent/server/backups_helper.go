@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,6 +42,9 @@ func resticHelper([]string) error {
 	}
 	ctx, stop := helperContext()
 	defer stop()
+	if err := checkStorageHost(ctx, j.Repository, net.DefaultResolver.LookupNetIP); err != nil {
+		return err
+	}
 	if isCloud(j.Repository) && !j.readsSite() {
 		if err := j.storage().configure(); err != nil {
 			return err
@@ -298,7 +302,17 @@ func (j resticJob) dump(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = j.restic(ctx, os.Stdout, nil, "dump", "--archive", "tar", id+":"+j.Folder, "/")
+	dropped := 0
+	err = pipe(func(w io.Writer) error {
+		_, err := j.restic(ctx, w, nil, "dump", "--archive", "tar", id+":"+j.Folder, "/")
+		return err
+	}, func(r io.Reader) (err error) {
+		dropped, err = withoutBrokenLinks(os.Stdout, r)
+		return err
+	})
+	if dropped > 0 {
+		note("Left out %d links without a target: they were replaced during the backup", dropped)
+	}
 	return err
 }
 

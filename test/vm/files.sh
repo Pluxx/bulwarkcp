@@ -64,7 +64,11 @@ clean_up() {
         userdel "s_$site" 2>/dev/null
         rm -rf "/srv/sites/${site:?}"
         rm -f "/etc/bulwarkcp/ssh/keys/s_$site" "/etc/bulwarkcp/ssh/deploy/$site" "/etc/bulwarkcp/ssh/hosts/$site" "/etc/bulwarkcp/env/$site.env" "/etc/bulwarkcp/sites/$site.json"
+        # also what the agent rendered: a vhost without its log folder stops nginx
+        rm -rf "/etc/bulwarkcp/nginx/sites/$site.conf" "/etc/bulwarkcp/php/$site.conf" "/etc/bulwarkcp/certs/$site" \
+            "/etc/tmpfiles.d/bulwarkcp-site-$site.conf" "/etc/systemd/system/bulwarkcp-site-$site."* "/etc/systemd/system/bulwarkcpsite-$site.slice"
     done
+    systemctl daemon-reload
     rm -f /etc/bulwarkcp/ssh/hosts/gamma
     userdel -r git 2>/dev/null
     sed -i '/\.bulwarkcp\.test/d' /etc/hosts
@@ -266,7 +270,7 @@ refused 'a clone onto itself' invalid site.clone_files '{"from":"alpha","to":"al
 echo '# keys'
 key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl me@example"
 works 'set SFTP keys' site.ssh_keys "{\"name\":\"alpha\",\"keys\":[\"$key\"]}"
-equals 'root owns the key file' 'root 644' "$(stat -c '%U %a' /etc/bulwarkcp/ssh/keys/s_alpha)"
+equals 'root owns the key file' 'root 640' "$(stat -c '%U %a' /etc/bulwarkcp/ssh/keys/s_alpha)"
 contains 'the user is in the SFTP group' sftp-sites "$(id -nG s_alpha)"
 works 'set them again' site.ssh_keys "{\"name\":\"alpha\",\"keys\":[\"$key\"]}"
 works 'remove them' site.ssh_keys '{"name":"alpha","keys":[]}'
@@ -357,7 +361,7 @@ works 'first deploy over SSH' site.deploy "$(deploy main 20260101000001)"
 contains 'the commit is reported' "$(gitas rev-parse HEAD)" "$out"
 contains 'the build output is streamed' building "$(cat "$err")"
 equals 'it is active' one "$(cat $A/current/public/version)"
-equals 'the build had the environment' 'hi there/srv/sites/alpha/tmp' "$(cat $A/current/built)"
+equals 'the build had the environment' 'hi there/srv/sites/alpha/home' "$(cat $A/current/built)"
 check 'no .git in the release' test ! -e $A/current/.git
 check 'the key is not left in the site' bash -c '! grep -rlq "OPENSSH PRIVATE" /srv/sites/alpha'
 as alpha sh -c "echo data > $A/current/storage/file"
@@ -377,7 +381,7 @@ hostile_git() { # what a site can prepare: git would run this if it worked in th
 }
 hostile_git $A/releases/20260101000002/.git
 hostile_git $A/.git
-as alpha cp $A/.git/config /srv/sites/alpha/tmp/.gitconfig
+for home in home tmp; do as alpha cp $A/.git/config /srv/sites/alpha/$home/.gitconfig; done
 sed -i 's/^ssh-/command="sleep 6; exec git-upload-pack repo" ssh-/' /home/git/.ssh/authorized_keys
 agentcall site.deploy "$(deploy one 20260101000002)" >/root/deploy.out 2>&1 </dev/null &
 running=$!

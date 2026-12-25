@@ -2,6 +2,8 @@ package jobs
 
 import (
 	"context"
+	"fmt"
+	"runtime/debug"
 	"time"
 
 	"bulwarkcp/internal/auth"
@@ -41,12 +43,22 @@ func RunSchedule(ctx context.Context, d *Deps) {
 		case <-time.After(time.Until(next.next)):
 		}
 		limit, cancel := context.WithTimeout(ctx, 2*time.Minute)
-		if err := next.run(limit, d); err != nil && ctx.Err() == nil {
+		if err := guarded(func() error { return next.run(limit, d) }); err != nil && ctx.Err() == nil {
 			d.Log.Error("scheduled task", "task", next.name, "error", err)
 		}
 		cancel()
 		next.next = time.Now().Add(next.every)
 	}
+}
+
+// guarded turns a panic into an error, so that one task can't end the worker and the jobs it runs.
+func guarded(run func() error) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = fmt.Errorf("internal error: %v\n%s", p, debug.Stack())
+		}
+	}()
+	return run()
 }
 
 func init() {

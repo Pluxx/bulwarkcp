@@ -46,7 +46,14 @@ func TestSoftwareAndHardware(t *testing.T) {
 		t.Errorf("programs %v", programs)
 	}
 	viewer.want(403, "forbidden", "GET", "/system/software", nil)
-	memory := viewer.want(200, "", "GET", "/system/hardware", nil)["memory"].(map[string]any)
+	hardware := viewer.want(200, "", "GET", "/system/hardware", nil)
+	if len(hardware["disks"].([]any))+len(hardware["spaces"].([]any)) != 0 {
+		t.Errorf("a viewer sees the disks: %v", hardware)
+	}
+	if networks, _ := hardware["networks"].([]any); len(networks) != 0 {
+		t.Errorf("a viewer sees the network: %v", networks)
+	}
+	memory := hardware["memory"].(map[string]any)
 	if memory["slots"] != 2.0 || memory["modules"].([]any)[0].(map[string]any)["type"] != "DDR5" || memory["total"] == 0.0 {
 		t.Errorf("memory %v", memory)
 	}

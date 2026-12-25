@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/kernel"
@@ -63,7 +64,9 @@ func (s *Server) catalog(ctx context.Context, fresh bool) ([]metrics.Metric, err
 		return nil, err
 	}
 	p := who(ctx)
-	return slices.DeleteFunc(s.monitor.collector.Catalog(), func(m metrics.Metric) bool { return m.SiteID != 0 && !p.CanSite(m.SiteID) }), nil
+	return slices.DeleteFunc(s.monitor.collector.Catalog(), func(m metrics.Metric) bool {
+		return m.SiteID != 0 && !p.CanSite(m.SiteID) || metrics.OfDevice(m.ID) && !p.AllSites()
+	}), nil
 }
 
 func positive(v float64) *float32 {
@@ -93,6 +96,30 @@ func (s *Server) ListMetrics(ctx context.Context, in apigen.ListMetricsRequestOb
 	})), err
 }
 
+// ownersOfMetrics tells whether the site or stack of a metric is still there. True for all other metrics.
+func (s *Server) ownersOfMetrics(ctx context.Context) (func(id string) bool, error) {
+	sites, err := s.Store.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stacks, err := s.Store.ListStacks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]bool{}
+	for _, site := range sites {
+		names["site."+site.Name] = true
+	}
+	for _, stack := range stacks {
+		names["stack."+stack.Name] = true
+	}
+	return func(id string) bool {
+		kind, rest, _ := strings.Cut(id, ".")
+		name, _, _ := strings.Cut(rest, ".")
+		return kind != "site" && kind != "stack" || names[kind+"."+name]
+	}, nil
+}
+
 func (s *Server) SelectMetrics(ctx context.Context, in apigen.SelectMetricsRequestObject) (apigen.SelectMetricsResponseObject, error) {
 	all, err := s.catalog(ctx, false)
 	if err != nil {
@@ -106,9 +133,13 @@ func (s *Server) SelectMetrics(ctx context.Context, in apigen.SelectMetricsReque
 	if err != nil {
 		return nil, err
 	}
+	exists, err := s.ownersOfMetrics(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var absent []string // selected before, but the device isn't there right now
 	for _, id := range before.Selected {
-		if !known[id] {
+		if !known[id] && exists(id) {
 			absent = append(absent, id)
 		}
 	}
@@ -119,12 +150,18 @@ func (s *Server) SelectMetrics(ctx context.Context, in apigen.SelectMetricsReque
 		}
 		chosen = append(chosen, id)
 	}
-	chosen = append(chosen, absent...)
 	slices.Sort(chosen)
 	chosen = slices.Compact(chosen)
 	if len(chosen) > metrics.MaxEnabled {
 		return nil, badInput("enabled", "Choose at most %d metrics.", metrics.MaxEnabled)
 	}
+	// The page can't show them, so nobody could deselect them. What finds no more room is dropped.
+	for _, id := range absent {
+		if len(chosen) < metrics.MaxEnabled && !slices.Contains(chosen, id) {
+			chosen = append(chosen, id)
+		}
+	}
+	slices.Sort(chosen)
 	note(ctx, "count", len(chosen))
 	return apigen.SelectMetrics204Response{}, metrics.Select(ctx, s.Store, chosen)
 }
@@ -253,14 +290,12 @@ func (s *Server) GetDashboard(ctx context.Context, _ apigen.GetDashboardRequestO
 	if out.Alerts, err = s.visibleAlerts(ctx, true); err != nil {
 		return nil, err
 	}
-	recent, err := s.Store.ListJobs(ctx, db.ListJobsParams{})
+	recent, err := s.visibleJobs(ctx, db.ListJobsParams{})
 	if err != nil {
 		return nil, err
 	}
-	for _, j := range recent {
-		if len(out.Jobs) < 8 && maySeeJob(p, j) {
-			out.Jobs = append(out.Jobs, s.jobFor(ctx, j))
-		}
+	for _, j := range recent[:min(len(recent), 8)] {
+		out.Jobs = append(out.Jobs, s.jobFor(ctx, j))
 	}
 	if p.Customer == nil {
 		out.Now, err = s.latestValues(ctx)
@@ -289,7 +324,7 @@ func (s *Server) countResources(ctx context.Context, out *apigen.GetDashboard200
 			out.Databases++
 		}
 	}
-	if p.Customer != nil {
+	if !p.AllSites() { // the rest is about the server
 		return nil
 	}
 	stacks, err := s.Store.DashboardStacks(ctx)
@@ -417,7 +452,10 @@ func alertOut(a db.Alert) apigen.Alert {
 func (s *Server) visibleAlerts(ctx context.Context, open bool) ([]apigen.Alert, error) {
 	rows, err := s.Store.ListAlerts(ctx, flag(open))
 	p := who(ctx)
-	rows = slices.DeleteFunc(rows, func(a db.Alert) bool { return !p.AllSites() && (a.SiteID == nil || !p.CanSite(*a.SiteID)) })
+	own := auth.GuessAlertKey(p.User.ID)
+	rows = slices.DeleteFunc(rows, func(a db.Alert) bool {
+		return a.Key != own && !p.AllSites() && (a.SiteID == nil || !p.CanSite(*a.SiteID))
+	})
 	if err != nil {
 		return nil, err
 	}

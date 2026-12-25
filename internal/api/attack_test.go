@@ -104,7 +104,7 @@ func TestStrangersAreMetered(t *testing.T) {
 	big := map[string]any{"response": map[string]any{"a": strings.Repeat("x", smallBody)}}
 	stranger.want(413, "too_large", "POST", "/login/passkey/finish", big)
 	for range anonymousAudits + 50 {
-		stranger.do("POST", "/logout", nil)
+		stranger.do("POST", "/login/passkey/begin", nil)
 	}
 	var rows int
 	if err := a.Store.DB.QueryRowContext(t.Context(), "SELECT count(*) FROM audit").Scan(&rows); err != nil || rows > anonymousAudits {
@@ -125,7 +125,7 @@ func TestOnlyStarterCancels(t *testing.T) {
 	site := a.site("shop")
 	admin, dev := a.as(auth.RoleAdmin), a.as(auth.RoleDeveloper, site.ID)
 	start := func(by db.User) string {
-		id, err := jobs.Enqueue(t.Context(), a.Store.Queries, a.Box, jobs.Spec{Kind: "site.suspend", SiteID: &site.ID, UserID: &by.ID})
+		id, err := jobs.Enqueue(t.Context(), a.Store.Queries, a.Box, jobs.Spec{Kind: "site.scan", SiteID: &site.ID, UserID: &by.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,6 +134,38 @@ func TestOnlyStarterCancels(t *testing.T) {
 	dev.want(403, "forbidden", "POST", start(admin.user), nil)
 	dev.want(204, "", "POST", start(dev.user), nil)
 	admin.want(204, "", "POST", start(dev.user), nil)
+}
+
+// The change of these is stored already: without the job, the panel and the server would differ.
+func TestStoredChangesAreNotCanceled(t *testing.T) {
+	a := newTestAPI(t)
+	admin := a.as(auth.RoleAdmin)
+	for _, c := range []struct {
+		kind, state string
+		status      int
+	}{
+		{"site.create", "queued", 409}, {"site.apply", "running", 409}, {"site.purge", "queued", 409}, {"panel.apply", "queued", 409}, {"panel.apply", "running", 409}, {"database.create", "queued", 204}, {"site.ssh_keys", "running", 409},
+		{"nginx.protocols", "queued", 409}, {"nginx.protocols", "running", 204}, {"cron.apply", "queued", 204}, {"stack.apply", "queued", 204}, {"stack.apply", "running", 204}, {"backup.run", "queued", 204}, {"site.apply", "done", 204},
+	} {
+		id, err := jobs.Enqueue(t.Context(), a.Store.Queries, a.Box, jobs.Spec{Kind: c.kind})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.exec("UPDATE jobs SET state = ?, finished_at = ? WHERE id = ?", c.state, flag(c.state == "done"), id)
+		job := admin.want(200, "", "GET", "/jobs/"+itoa(int(id)), nil)["job"].(map[string]any)
+		if job["cancelable"] != (c.status == 204 && c.state != "done") {
+			t.Errorf("%s %s: cancelable is %v", c.state, c.kind, job["cancelable"])
+		}
+		if w := admin.do("POST", "/jobs/"+itoa(int(id))+"/cancel", nil); w.Code != c.status {
+			t.Errorf("%s %s: %d %s", c.state, c.kind, w.Code, w.Body)
+		}
+		if c.status == 409 && a.number("SELECT count(*) FROM jobs WHERE id = ? AND state = ? AND cancel = 0", id, c.state) != 1 {
+			t.Errorf("%s %s was canceled all the same", c.state, c.kind)
+		}
+		if after := admin.want(200, "", "GET", "/jobs/"+itoa(int(id)), nil)["job"].(map[string]any); c.status == 204 && after["cancelable"] != false {
+			t.Errorf("%s %s can be canceled again", c.state, c.kind)
+		}
+	}
 }
 
 func TestStreamEndsWithItsAccess(t *testing.T) {

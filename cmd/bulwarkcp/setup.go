@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/costs"
 	"bulwarkcp/internal/features"
@@ -31,9 +33,10 @@ type choices struct {
 	LDB          bool
 	Docker       bool
 	CrowdSec     bool
-	AutoUpdates  bool
+	AutoUpdates  *bool // nil: on for a new server, otherwise as it is
 	Fail2ban     bool
 	PanelUpdates *bool // nil: leave it as it is
+	SecondFactor *bool // required at sign-in; nil: leave it as it is
 	Confirm      *bool // nil: leave it as it is
 	Features     []string
 	Languages    []string // packs besides English; nil: leave them as they are
@@ -70,9 +73,13 @@ func setup(ctx context.Context, p *panel, args []string) error {
 	if err != nil {
 		return err
 	}
+	optional, err := p.st.Setting(ctx, jobs.SettingOptional2FA)
+	if err != nil {
+		return err
+	}
 	if ask {
 		w := wizard{in: bufio.NewScanner(os.Stdin), out: os.Stdout}
-		if c, err = w.run(open, confirm == ""); err != nil {
+		if c, err = w.run(open, optional == "", confirm == ""); err != nil {
 			return err
 		}
 	}
@@ -84,18 +91,33 @@ func setup(ctx context.Context, p *panel, args []string) error {
 		return err
 	}
 	fmt.Println("\nThe panel is ready. It listens on this server only. Open a tunnel from your computer:")
-	fmt.Println("\n  ssh -L 8443:localhost:8443 -L 8444:localhost:844 <user>@<this server>")
+	fmt.Println("\n  ssh -L 8443:127.0.0.1:8443 -L 8444:127.0.0.1:844 <user>@<this server>")
 	if users > 0 {
 		fmt.Println("\nThen open http://localhost:8443")
 		return nil
 	}
-	fmt.Println("\nThen open this link to create your account:")
-	fmt.Print("\n  ")
-	if err := setupLink(ctx, p, nil); err != nil {
+	if err := offerLink(ctx, p, onTerminal(os.Stdout)); err != nil {
 		return err
 	}
 	fmt.Println("\nA hostname with HTTPS can be set later under Settings, Access.")
 	return nil
+}
+
+// offerLink keeps the link out of files: whoever reads it in the log of an installation could become the owner.
+func offerLink(ctx context.Context, p *panel, terminal bool) error {
+	if !terminal {
+		fmt.Println("\nThen create your account with the link that this command shows:")
+		fmt.Println("\n  sudo bulwarkcp setup-link")
+		return nil
+	}
+	fmt.Println("\nThen open this link to create your account:")
+	fmt.Print("\n  ")
+	return setupLink(ctx, p, nil)
+}
+
+func onTerminal(f *os.File) bool {
+	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TCGETS)
+	return err == nil
 }
 
 // panelUpdatesOpen says whether to ask if BulwarkCP may update itself: only with a repository, and only until it was answered.
@@ -123,9 +145,10 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 	f.BoolVar(&c.Docker, "docker", false, "Docker")
 	f.BoolVar(&c.CrowdSec, "crowdsec", false, "CrowdSec")
 	f.BoolVar(&c.Fail2ban, "fail2ban", false, "fail2ban")
-	f.BoolVar(&c.AutoUpdates, "auto-updates", true, "install security updates automatically")
+	autoUpdates := f.Bool("auto-updates", true, "install security updates automatically")
 	panelUpdates := f.Bool("panel-updates", true, "update BulwarkCP itself automatically at night")
-	confirm := f.Bool("confirm-actions", true, "ask for the second factor again before risky actions, not only at sign-in")
+	factor := f.Bool("second-factor", true, "require an authenticator app or passkey at sign-in; false: the password is enough")
+	confirm := f.Bool("confirm-actions", true, "ask for the second factor, or the password without one, again before risky actions, not only at sign-in")
 	extra := f.String("features", "", "other features, comma-separated; see: bulwarkcp features")
 	if err := f.Parse(args); err != nil {
 		return c, false, err
@@ -133,8 +156,12 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 	c.PHP, c.Features, c.Languages = list(*php), list(*extra), list(*packs)
 	f.Visit(func(used *flag.Flag) {
 		switch used.Name {
+		case "auto-updates":
+			c.AutoUpdates = autoUpdates
 		case "panel-updates":
 			c.PanelUpdates = panelUpdates
+		case "second-factor":
+			c.SecondFactor = factor
 		case "confirm-actions":
 			c.Confirm = confirm
 		}
@@ -260,19 +287,16 @@ func install(ctx context.Context, p *panel, c choices) error {
 			return err
 		}
 	}
-	auto := "0"
-	if c.AutoUpdates {
-		auto = "1"
-	}
-	if err := p.st.SetSetting(ctx, db.SetSettingParams{Key: "auto_security_updates", Value: auto}); err != nil {
+	if err := saveAutoUpdates(ctx, p, c.AutoUpdates); err != nil {
 		return err
 	}
-	if c.Confirm != nil {
-		value := "0"
-		if *c.Confirm {
-			value = "1"
+	if c.SecondFactor != nil {
+		if err := setSwitch(ctx, p, jobs.SettingOptional2FA, !*c.SecondFactor); err != nil {
+			return err
 		}
-		if err := p.st.SetSetting(ctx, db.SetSettingParams{Key: jobs.SettingConfirmActions, Value: value}); err != nil {
+	}
+	if c.Confirm != nil {
+		if err := setSwitch(ctx, p, jobs.SettingConfirmActions, *c.Confirm); err != nil {
 			return err
 		}
 	}
@@ -282,13 +306,21 @@ func install(ctx context.Context, p *panel, c choices) error {
 	return p.audit(ctx, "setup", strings.Join(components, " "))
 }
 
+func setSwitch(ctx context.Context, p *panel, key string, on bool) error {
+	value := "0"
+	if on {
+		value = "1"
+	}
+	return p.st.SetSetting(ctx, db.SetSettingParams{Key: key, Value: value})
+}
+
 // wizard asks plain questions, so it works in every terminal and with a screen reader.
 type wizard struct {
 	in  *bufio.Scanner
 	out io.Writer
 }
 
-func (w wizard) run(askPanelUpdates, askConfirm bool) (c choices, err error) {
+func (w wizard) run(askPanelUpdates, askFactor, askConfirm bool) (c choices, err error) {
 	fmt.Fprint(w.out, "BulwarkCP setup\n\nThe panel and nginx are installed. Everything else is optional; Enter takes the answer in [brackets].\nAll of it can be added later in the panel.\n\n")
 	steps := []func() error{
 		func() (err error) {
@@ -326,8 +358,9 @@ func (w wizard) run(askPanelUpdates, askConfirm bool) (c choices, err error) {
 			c.Fail2ban, c.CrowdSec = tool == "fail2ban", tool == "crowdsec"
 			return err
 		},
-		func() (err error) {
-			c.AutoUpdates, err = w.yes("Install security updates automatically?", true)
+		func() error {
+			on, err := w.yes("Install security updates automatically?", true)
+			c.AutoUpdates = &on
 			return err
 		},
 		func() error {
@@ -339,10 +372,22 @@ func (w wizard) run(askPanelUpdates, askConfirm bool) (c choices, err error) {
 			return err
 		},
 		func() error {
+			if !askFactor {
+				return nil
+			}
+			required, err := w.yes("Require an authenticator app or passkey at sign-in? Without this, a stolen password alone opens the panel.", true)
+			c.SecondFactor = &required
+			return err
+		},
+		func() error {
 			if !askConfirm {
 				return nil
 			}
-			confirm, err := w.yes("Ask for your authenticator again before risky actions, such as deleting a site? Without this, signing in is enough.", true)
+			with := "authenticator"
+			if c.SecondFactor != nil && !*c.SecondFactor {
+				with = "password"
+			}
+			confirm, err := w.yes("Ask for your "+with+" again before risky actions, such as deleting a site? Without this, signing in is enough.", true)
 			c.Confirm = &confirm
 			return err
 		},
@@ -433,4 +478,12 @@ func (w wizard) yes(question string, preset bool) (bool, error) {
 		}
 		fmt.Fprintln(w.out, "Please answer y or n.")
 	}
+}
+
+func saveAutoUpdates(ctx context.Context, p *panel, on *bool) error {
+	before, err := p.st.Setting(ctx, jobs.SettingAutoUpdates)
+	if err != nil || on == nil && before != "" {
+		return err
+	}
+	return setSwitch(ctx, p, jobs.SettingAutoUpdates, on == nil || *on)
 }

@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -12,13 +13,15 @@ import (
 	"strconv"
 	"syscall"
 
+	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/server"
 	_ "bulwarkcp/internal/lowmem"
 )
 
 const (
-	socket   = "/run/bulwarkcp/agent.sock"
-	auditLog = "/var/log/bulwarkcp/audit.log"
+	socketDir = "/run/bulwarkcp" // also of the sockets of packs
+	socket    = socketDir + "/agent.sock"
+	auditLog  = "/var/log/bulwarkcp/audit.log"
 )
 
 var version = "dev"
@@ -48,6 +51,7 @@ func run(args []string) error {
 }
 
 func serve() error {
+	feedWatchdog(os.Getenv)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	panel, err := user.Lookup("bulwarkcp")
@@ -58,12 +62,18 @@ func serve() error {
 	if err != nil {
 		return err
 	}
-	audit, err := os.OpenFile(auditLog, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o640)
+	gid, err := strconv.Atoi(panel.Gid)
 	if err != nil {
 		return err
 	}
-	defer audit.Close()
+	audit := &auditFile{path: auditLog, max: auditMax, journal: os.Stderr, pace: overflowPace}
+	if err := audit.check(); err != nil { // no work without a record
+		return fmt.Errorf("open the log: %w", err)
+	}
 
+	if err := openSocketDir(gid); err != nil {
+		return fmt.Errorf("prepare %s: %w", socketDir, err)
+	}
 	_ = os.Remove(socket)
 	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: socket, Net: "unix"})
 	if err != nil {
@@ -82,5 +92,18 @@ func serve() error {
 			logger.Error("fit the memory of the database servers", "error", err.Error())
 		}
 	}()
+	go func() {
+		if err := agent.RefreshAddresses(exec.WithLifetime(ctx)); err != nil && ctx.Err() == nil {
+			logger.Error("bring packs and CrowdSec in line with the addresses of this server", "error", err.Error())
+		}
+	}()
 	return server.Serve(ctx, l, agent, uint32(uid), logger)
+}
+
+// openSocketDir lets only the panel's user in. The folder may be there already, for the sockets of packs or from an older version.
+func openSocketDir(gid int) error {
+	if err := os.MkdirAll(socketDir, 0o750); err != nil {
+		return err
+	}
+	return errors.Join(os.Chown(socketDir, 0, gid), os.Chmod(socketDir, 0o750))
 }

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"bulwarkcp/internal/jobs"
 )
 
 func TestWizard(t *testing.T) {
@@ -30,7 +32,7 @@ func TestWizard(t *testing.T) {
 		"input ends":                 {input: "\n", fails: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := wizard{in: bufio.NewScanner(strings.NewReader(c.input)), out: io.Discard}.run(c.ask, false)
+			got, err := wizard{in: bufio.NewScanner(strings.NewReader(c.input)), out: io.Discard}.run(c.ask, false, false)
 			if (err != nil) != c.fails {
 				t.Fatal(err)
 			}
@@ -47,9 +49,23 @@ func TestWizard(t *testing.T) {
 func TestWizardAsksAboutConfirmation(t *testing.T) {
 	for last, want := range map[string]bool{"\n": true, "n\n": false} {
 		input := "\nnone" + strings.Repeat("\n", 6) + last + "\n"
-		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard}.run(false, true)
+		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard}.run(false, false, true)
 		if err != nil || got.Confirm == nil || *got.Confirm != want {
 			t.Errorf("%q: %v %v", last, got.Confirm, err)
+		}
+	}
+}
+
+func TestWizardAsksAboutTheSecondFactor(t *testing.T) {
+	for last, want := range map[string]struct{ factor, confirm bool }{"\n\n": {true, true}, "n\n\n": {false, true}, "n\nn\n": {false, false}} {
+		var out strings.Builder
+		input := "\nnone" + strings.Repeat("\n", 6) + last + "\n"
+		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: &out}.run(false, true, true)
+		if err != nil || *got.SecondFactor != want.factor || *got.Confirm != want.confirm {
+			t.Errorf("%q: %v %v %v", last, got.SecondFactor, got.Confirm, err)
+		}
+		if strings.Contains(out.String(), "Ask for your password again") == want.factor {
+			t.Errorf("%q asks for the wrong thing:\n%s", last, out.String())
 		}
 	}
 }
@@ -92,8 +108,30 @@ func TestParseSetup(t *testing.T) {
 			t.Errorf("%q: %s, %v", args, got, err)
 		}
 	}
+	if c, _, _ := parseSetup([]string{"--yes"}); c.SecondFactor != nil {
+		t.Error("a later setup would change the sign-in")
+	}
+	if c, _, err := parseSetup([]string{"--yes", "--second-factor=false"}); err != nil || c.SecondFactor == nil || *c.SecondFactor {
+		t.Errorf("%v %v", c.SecondFactor, err)
+	}
 	c, _, _ := parseSetup([]string{"--yes", "--docker", "--database=mariadb"})
 	if f := c.features(); !slices.Contains(f, "docker") || !slices.Contains(f, "databases") {
 		t.Errorf("features: %v", f)
+	}
+}
+
+// Running setup again to add something leaves the choice of the owner alone.
+func TestSetupKeepsAutomaticUpdatesOff(t *testing.T) {
+	p, off := newPanel(t), false
+	for i, step := range []struct {
+		on   *bool
+		want string
+	}{{nil, "1"}, {&off, "0"}, {nil, "0"}} {
+		if err := saveAutoUpdates(t.Context(), p, step.on); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := p.st.Setting(t.Context(), jobs.SettingAutoUpdates); err != nil || got != step.want {
+			t.Errorf("step %d: %q, %v", i, got, err)
+		}
 	}
 }

@@ -16,6 +16,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for AiConversationClosed.
+const (
+	AiConversationClosedFull     AiConversationClosed = "full"
+	AiConversationClosedOld      AiConversationClosed = "old"
+	AiConversationClosedProvider AiConversationClosed = "provider"
+)
+
+// Valid indicates whether the value is a known member of the AiConversationClosed enum.
+func (e AiConversationClosed) Valid() bool {
+	switch e {
+	case AiConversationClosedFull:
+		return true
+	case AiConversationClosedOld:
+		return true
+	case AiConversationClosedProvider:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AiDraftInputKind.
 const (
 	AiDraftInputKindCompose   AiDraftInputKind = "compose"
@@ -82,18 +103,18 @@ func (e AiMessageRole) Valid() bool {
 	}
 }
 
-// Defines values for AiSettingsProvider.
+// Defines values for AiProviderConsents.
 const (
-	Anthropic AiSettingsProvider = "anthropic"
-	Own       AiSettingsProvider = "own"
+	AiProviderConsentsAssistant AiProviderConsents = "assistant"
+	AiProviderConsentsLogcheck  AiProviderConsents = "logcheck"
 )
 
-// Valid indicates whether the value is a known member of the AiSettingsProvider enum.
-func (e AiSettingsProvider) Valid() bool {
+// Valid indicates whether the value is a known member of the AiProviderConsents enum.
+func (e AiProviderConsents) Valid() bool {
 	switch e {
-	case Anthropic:
+	case AiProviderConsentsAssistant:
 		return true
-	case Own:
+	case AiProviderConsentsLogcheck:
 		return true
 	default:
 		return false
@@ -671,6 +692,7 @@ const (
 	FeatureNameCloud     FeatureName = "cloud"
 	FeatureNameDatabases FeatureName = "databases"
 	FeatureNameDocker    FeatureName = "docker"
+	FeatureNameLogcheck  FeatureName = "logcheck"
 	FeatureNameSSH       FeatureName = "ssh"
 	FeatureNameTerminal  FeatureName = "terminal"
 	FeatureNameTraffic   FeatureName = "traffic"
@@ -689,6 +711,8 @@ func (e FeatureName) Valid() bool {
 	case FeatureNameDatabases:
 		return true
 	case FeatureNameDocker:
+		return true
+	case FeatureNameLogcheck:
 		return true
 	case FeatureNameSSH:
 		return true
@@ -787,6 +811,69 @@ func (e JobState) Valid() bool {
 	case JobStateQueued:
 		return true
 	case JobStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogCheckResultAiState.
+const (
+	LogCheckResultAiStateDone    LogCheckResultAiState = "done"
+	LogCheckResultAiStateFailed  LogCheckResultAiState = "failed"
+	LogCheckResultAiStateOff     LogCheckResultAiState = "off"
+	LogCheckResultAiStateWaiting LogCheckResultAiState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the LogCheckResultAiState enum.
+func (e LogCheckResultAiState) Valid() bool {
+	switch e {
+	case LogCheckResultAiStateDone:
+		return true
+	case LogCheckResultAiStateFailed:
+		return true
+	case LogCheckResultAiStateOff:
+		return true
+	case LogCheckResultAiStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogCheckSettingsEvery.
+const (
+	Day      LogCheckSettingsEvery = "day"
+	SixHours LogCheckSettingsEvery = "six_hours"
+)
+
+// Valid indicates whether the value is a known member of the LogCheckSettingsEvery enum.
+func (e LogCheckSettingsEvery) Valid() bool {
+	switch e {
+	case Day:
+		return true
+	case SixHours:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LogVerdict.
+const (
+	LogVerdictCritical   LogVerdict = "critical"
+	LogVerdictOk         LogVerdict = "ok"
+	LogVerdictSuspicious LogVerdict = "suspicious"
+)
+
+// Valid indicates whether the value is a known member of the LogVerdict enum.
+func (e LogVerdict) Valid() bool {
+	switch e {
+	case LogVerdictCritical:
+		return true
+	case LogVerdictOk:
+		return true
+	case LogVerdictSuspicious:
 		return true
 	default:
 		return false
@@ -928,6 +1015,30 @@ func (e OpenInviteRole) Valid() bool {
 	}
 }
 
+// Defines values for PackState.
+const (
+	PackStateBroken  PackState = "broken"
+	PackStateMissing PackState = "missing"
+	PackStateReady   PackState = "ready"
+	PackStateUnfit   PackState = "unfit"
+)
+
+// Valid indicates whether the value is a known member of the PackState enum.
+func (e PackState) Valid() bool {
+	switch e {
+	case PackStateBroken:
+		return true
+	case PackStateMissing:
+		return true
+	case PackStateReady:
+		return true
+	case PackStateUnfit:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PanelSettingsReport.
 const (
 	PanelSettingsReportDaily  PanelSettingsReport = "daily"
@@ -978,22 +1089,22 @@ func (e PanelUpdateStep) Valid() bool {
 
 // Defines values for PanelUpdateResultOutcome.
 const (
-	Broken     PanelUpdateResultOutcome = "broken"
-	RolledBack PanelUpdateResultOutcome = "rolled_back"
-	Unchanged  PanelUpdateResultOutcome = "unchanged"
-	Updated    PanelUpdateResultOutcome = "updated"
+	PanelUpdateResultOutcomeBroken     PanelUpdateResultOutcome = "broken"
+	PanelUpdateResultOutcomeRolledBack PanelUpdateResultOutcome = "rolled_back"
+	PanelUpdateResultOutcomeUnchanged  PanelUpdateResultOutcome = "unchanged"
+	PanelUpdateResultOutcomeUpdated    PanelUpdateResultOutcome = "updated"
 )
 
 // Valid indicates whether the value is a known member of the PanelUpdateResultOutcome enum.
 func (e PanelUpdateResultOutcome) Valid() bool {
 	switch e {
-	case Broken:
+	case PanelUpdateResultOutcomeBroken:
 		return true
-	case RolledBack:
+	case PanelUpdateResultOutcomeRolledBack:
 		return true
-	case Unchanged:
+	case PanelUpdateResultOutcomeUnchanged:
 		return true
-	case Updated:
+	case PanelUpdateResultOutcomeUpdated:
 		return true
 	default:
 		return false
@@ -1155,25 +1266,25 @@ func (e ServiceActionAction) Valid() bool {
 
 // Defines values for SessionInfoState.
 const (
-	Anonymous    SessionInfoState = "anonymous"
-	Enroll       SessionInfoState = "enroll"
-	Full         SessionInfoState = "full"
-	SecondFactor SessionInfoState = "second_factor"
-	Setup        SessionInfoState = "setup"
+	SessionInfoStateAnonymous    SessionInfoState = "anonymous"
+	SessionInfoStateEnroll       SessionInfoState = "enroll"
+	SessionInfoStateFull         SessionInfoState = "full"
+	SessionInfoStateSecondFactor SessionInfoState = "second_factor"
+	SessionInfoStateSetup        SessionInfoState = "setup"
 )
 
 // Valid indicates whether the value is a known member of the SessionInfoState enum.
 func (e SessionInfoState) Valid() bool {
 	switch e {
-	case Anonymous:
+	case SessionInfoStateAnonymous:
 		return true
-	case Enroll:
+	case SessionInfoStateEnroll:
 		return true
-	case Full:
+	case SessionInfoStateFull:
 		return true
-	case SecondFactor:
+	case SessionInfoStateSecondFactor:
 		return true
-	case Setup:
+	case SessionInfoStateSetup:
 		return true
 	default:
 		return false
@@ -1531,6 +1642,21 @@ func (e WordPressUpdateKind) Valid() bool {
 	}
 }
 
+// Defines values for PackName.
+const (
+	PackNameLlm PackName = "llm"
+)
+
+// Valid indicates whether the value is a known member of the PackName enum.
+func (e PackName) Valid() bool {
+	switch e {
+	case PackNameLlm:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListMetricsParamsGroup.
 const (
 	ListMetricsParamsGroupCPU         ListMetricsParamsGroup = "cpu"
@@ -1567,6 +1693,36 @@ func (e ListMetricsParamsGroup) Valid() bool {
 	case ListMetricsParamsGroupSystem:
 		return true
 	case ListMetricsParamsGroupTemperature:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemovePackParamsName.
+const (
+	RemovePackParamsNameLlm RemovePackParamsName = "llm"
+)
+
+// Valid indicates whether the value is a known member of the RemovePackParamsName enum.
+func (e RemovePackParamsName) Valid() bool {
+	switch e {
+	case RemovePackParamsNameLlm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstallPackParamsName.
+const (
+	InstallPackParamsNameLlm InstallPackParamsName = "llm"
+)
+
+// Valid indicates whether the value is a known member of the InstallPackParamsName enum.
+func (e InstallPackParamsName) Valid() bool {
+	switch e {
+	case InstallPackParamsNameLlm:
 		return true
 	default:
 		return false
@@ -1661,13 +1817,28 @@ type AiAsk struct {
 	Text           string  `json:"text"`
 }
 
+// AiChoice defines model for AiChoice.
+type AiChoice struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Notice string `json:"notice"`
+}
+
 // AiConversation defines model for AiConversation.
 type AiConversation struct {
-	ID        int64        `json:"id"`
-	Messages  *[]AiMessage `json:"messages,omitempty"`
-	Title     string       `json:"title"`
-	UpdatedAt int64        `json:"updated_at"`
+	// Closed Why it can only be read. provider: another provider, region, address or model is chosen now. All but another provider are only known when it is opened
+	Closed   *AiConversationClosed `json:"closed,omitempty"`
+	ID       int64                 `json:"id"`
+	Messages *[]AiMessage          `json:"messages,omitempty"`
+
+	// Provider ID of the provider it is held with
+	Provider  *string `json:"provider,omitempty"`
+	Title     string  `json:"title"`
+	UpdatedAt int64   `json:"updated_at"`
 }
+
+// AiConversationClosed Why it can only be read. provider: another provider, region, address or model is chosen now. All but another provider are only known when it is opened
+type AiConversationClosed string
 
 // AiDraft defines model for AiDraft.
 type AiDraft struct {
@@ -1714,41 +1885,103 @@ type AiModel struct {
 	ID string `json:"id"`
 
 	// Input US dollars for a million tokens
-	Input  float32 `json:"input"`
-	Name   string  `json:"name"`
-	Output float32 `json:"output"`
+	Input float32 `json:"input"`
+	Name  string  `json:"name"`
 
-	// Retention The provider keeps the data for 30 days
-	Retention bool `json:"retention"`
+	// Notice What differs from the provider's other models; may be empty
+	Notice string  `json:"notice"`
+	Output float32 `json:"output"`
+}
+
+// AiProvider defines model for AiProvider.
+type AiProvider struct {
+	BaseURL  string               `json:"base_url"`
+	Company  string               `json:"company"`
+	Consents []AiProviderConsents `json:"consents"`
+	Country  string               `json:"country"`
+
+	// DefaultModel Suggested for conversations
+	DefaultModel string     `json:"default_model"`
+	Format       string     `json:"format"`
+	Formats      []AiChoice `json:"formats"`
+	ID           string     `json:"id"`
+	KeySet       bool       `json:"key_set"`
+
+	// KeyURL Where an owner gets a key; may be empty
+	KeyURL   string    `json:"key_url"`
+	Models   []AiModel `json:"models"`
+	Name     string    `json:"name"`
+	NeedsKey bool      `json:"needs_key"`
+
+	// Notice What happens with the data there
+	Notice string `json:"notice"`
+
+	// Own A server of the owner: it has an address and a format, and costs nothing
+	Own    bool   `json:"own"`
+	Region string `json:"region"`
+
+	// Regions Other addresses of the provider; empty is the usual one
+	Regions []AiChoice `json:"regions"`
+
+	// SmallModel Suggested for short tasks and the log check
+	SmallModel string `json:"small_model"`
+}
+
+// AiProviderConsents defines model for AiProvider.Consents.
+type AiProviderConsents string
+
+// AiProviderInput defines model for AiProviderInput.
+type AiProviderInput struct {
+	// APIKey Leave out to keep the stored key, empty to remove it
+	APIKey *string `json:"api_key,omitempty"`
+
+	// BaseURL Of the own server. A new address needs its key and all consents again
+	BaseURL *string `json:"base_url,omitempty"`
+	Format  *string `json:"format,omitempty"`
+	Region  *string `json:"region,omitempty"`
 }
 
 // AiSettings defines model for AiSettings.
 type AiSettings struct {
-	// APIKey Write only; leave out to keep the stored key, empty to remove it
-	APIKey *string `json:"api_key,omitempty"`
-
-	// BaseURL Address of the own server
-	BaseURL string `json:"base_url"`
-
-	// BudgetCents US cents a month
+	// BudgetCents US cents a month, for everything that asks a model
 	BudgetCents int64 `json:"budget_cents"`
-	Consent     bool  `json:"consent"`
-	Enabled     bool  `json:"enabled"`
+
+	// Consent For the assistant with the chosen provider
+	Consent bool `json:"consent"`
+
+	// Enabled What an owner chose; see ready
+	Enabled bool `json:"enabled"`
 
 	// Files The assistant may read files of sites
-	Files  bool       `json:"files"`
-	KeySet bool       `json:"key_set"`
-	Model  string     `json:"model"`
-	Models *[]AiModel `json:"models,omitempty"`
+	Files bool `json:"files"`
 
-	// Notice What leaves the server and how long the provider keeps it; show it before consent
-	Notice    *string `json:"notice,omitempty"`
-	OwnNotice *string `json:"own_notice,omitempty"`
+	// KeySet Of the chosen provider
+	KeySet bool   `json:"key_set"`
+	Model  string `json:"model"`
 
-	// Provider own: a server of the operator that speaks the Anthropic Messages API, such as Ollama
-	Provider AiSettingsProvider `json:"provider"`
+	// Module unfit: it needs another version of the panel, or the panel another one of it. broken: it does not answer as it should
+	Module PackState `json:"module"`
 
-	// SmallModel For explanations and drafts; empty for the same model
+	// Notice What happens with the data at the chosen provider; empty without a provider or the LLM Module
+	Notice string `json:"notice"`
+
+	// Notices What is special about the chosen region and models; show it with notice
+	Notices []AiChoice `json:"notices"`
+
+	// Provider Empty until one is chosen
+	Provider     string `json:"provider"`
+	ProviderName string `json:"provider_name"`
+
+	// Providers Only for owners. Without the LLM Module only those with something stored, without their catalogue
+	Providers []AiProvider `json:"providers"`
+
+	// Ready Everything is in place: switched on, consent, key and the LLM Module
+	Ready bool `json:"ready"`
+
+	// Sends What the assistant sends to any provider; show it with the notice of the provider before consent
+	Sends string `json:"sends"`
+
+	// SmallModel For explanations
 	SmallModel string `json:"small_model"`
 
 	// Summary The regular report starts with a summary in plain words
@@ -1757,8 +1990,19 @@ type AiSettings struct {
 	UsedTokens *int64   `json:"used_tokens,omitempty"`
 }
 
-// AiSettingsProvider own: a server of the operator that speaks the Anthropic Messages API, such as Ollama
-type AiSettingsProvider string
+// AiSettingsInput defines model for AiSettingsInput.
+type AiSettingsInput struct {
+	BudgetCents int64 `json:"budget_cents"`
+
+	// Consent To send data to this provider for the assistant. False takes it back
+	Consent    bool   `json:"consent"`
+	Enabled    bool   `json:"enabled"`
+	Files      bool   `json:"files"`
+	Model      string `json:"model"`
+	Provider   string `json:"provider"`
+	SmallModel string `json:"small_model"`
+	Summary    bool   `json:"summary"`
+}
 
 // AiText defines model for AiText.
 type AiText struct {
@@ -2496,6 +2740,9 @@ type Disk struct {
 	Model string `json:"model"`
 	Name  string `json:"name"`
 
+	// Raids Names of the RAID arrays it is part of
+	Raids []string `json:"raids"`
+
 	// Temperature Degrees Celsius; missing without a sensor
 	Temperature *float32 `json:"temperature,omitempty"`
 	Type        DiskType `json:"type"`
@@ -2506,6 +2753,8 @@ type DiskType string
 
 // DiskSpace defines model for DiskSpace.
 type DiskSpace struct {
+	// Disk Name of the one disk or RAID it lies on. Empty when there are several or it is unknown
+	Disk       string `json:"disk"`
 	FileSystem string `json:"file_system"`
 	Path       string `json:"path"`
 	Total      int64  `json:"total"`
@@ -2787,7 +3036,10 @@ type InviteInputRole string
 
 // Job defines model for Job.
 type Job struct {
-	Actor      string `json:"actor"`
+	Actor string `json:"actor"`
+
+	// Cancelable False once it is over or being canceled, and while stopping it would leave the server different from what the panel shows
+	Cancelable bool   `json:"cancelable"`
 	CreatedAt  int64  `json:"created_at"`
 	Error      string `json:"error"`
 	FinishedAt int64  `json:"finished_at"`
@@ -2855,10 +3107,125 @@ type Listener struct {
 	Protocol string `json:"protocol"`
 }
 
+// LogAi defines model for LogAi.
+type LogAi struct {
+	Findings []LogAiFinding `json:"findings"`
+
+	// Message Why there is no answer
+	Message string `json:"message"`
+	Model   string `json:"model"`
+
+	// NextAt When it is asked again, while ai_state is waiting
+	NextAt   *int64      `json:"next_at,omitempty"`
+	Provider string      `json:"provider"`
+	Tries    int         `json:"tries"`
+	Verdict  *LogVerdict `json:"verdict,omitempty"`
+}
+
+// LogAiFinding defines model for LogAiFinding.
+type LogAiFinding struct {
+	Counts []LogCount `json:"counts"`
+
+	// Note Text of the model: show it as such, never as a fact of the panel
+	Note string `json:"note"`
+}
+
+// LogCheck defines model for LogCheck.
+type LogCheck struct {
+	Ai *LogAi `json:"ai,omitempty"`
+
+	// Counts Those with a finding first. Zeros of sites are left out
+	Counts []LogCount `json:"counts"`
+
+	// Days Earlier days that the numbers were compared with
+	Days   int64          `json:"days"`
+	Result LogCheckResult `json:"result"`
+}
+
+// LogCheckPage defines model for LogCheckPage.
+type LogCheckPage struct {
+	// AiReady Everything for the AI is in place: switched on, consent, key and the LLM Module
+	AiReady bool `json:"ai_ready"`
+
+	// AiSends What is sent; show it with the notice of the provider before consent
+	AiSends string `json:"ai_sends"`
+
+	// Earlier Newest first, without the last one
+	Earlier []LogCheckResult `json:"earlier"`
+	Last    *LogCheck        `json:"last,omitempty"`
+
+	// Module unfit: it needs another version of the panel, or the panel another one of it. broken: it does not answer as it should
+	Module   PackState        `json:"module"`
+	NextAt   int64            `json:"next_at"`
+	Running  bool             `json:"running"`
+	Settings LogCheckSettings `json:"settings"`
+}
+
+// LogCheckResult defines model for LogCheckResult.
+type LogCheckResult struct {
+	AiState LogCheckResultAiState `json:"ai_state"`
+	At      int64                 `json:"at"`
+
+	// Hours That it covers
+	Hours int64 `json:"hours"`
+	ID    int64 `json:"id"`
+
+	// Planned False when a person started it. Only planned ones ask the AI
+	Planned bool       `json:"planned"`
+	Rules   LogVerdict `json:"rules"`
+
+	// Truncated A log was too large to read completely, so the numbers are too low
+	Truncated bool       `json:"truncated"`
+	Verdict   LogVerdict `json:"verdict"`
+}
+
+// LogCheckResultAiState defines model for LogCheckResult.AiState.
+type LogCheckResultAiState string
+
+// LogCheckSettings defines model for LogCheckSettings.
+type LogCheckSettings struct {
+	// Ai A model judges the numbers
+	Ai bool `json:"ai"`
+
+	// Consent To send the numbers to this provider. False takes it back
+	Consent  bool                  `json:"consent"`
+	Every    LogCheckSettingsEvery `json:"every"`
+	Model    string                `json:"model"`
+	Provider string                `json:"provider"`
+}
+
+// LogCheckSettingsEvery defines model for LogCheckSettings.Every.
+type LogCheckSettingsEvery string
+
+// LogCount defines model for LogCount.
+type LogCount struct {
+	Now     int64 `json:"now"`
+	Percent bool  `json:"percent"`
+
+	// Site Name of the site; empty when it was deleted
+	Site *string `json:"site,omitempty"`
+
+	// SiteID Missing for the whole server
+	SiteID *int64 `json:"site_id,omitempty"`
+
+	// Title What was counted
+	Title string `json:"title"`
+
+	// Usual Median of earlier days for as many hours; missing when not enough is known
+	Usual   *int64     `json:"usual,omitempty"`
+	Verdict LogVerdict `json:"verdict"`
+
+	// What A fixed word
+	What string `json:"what"`
+}
+
 // LogLines defines model for LogLines.
 type LogLines struct {
 	Lines []string `json:"lines"`
 }
+
+// LogVerdict defines model for LogVerdict.
+type LogVerdict string
 
 // LoginInput defines model for LoginInput.
 type LoginInput struct {
@@ -2947,6 +3314,25 @@ type OpenInvite struct {
 // OpenInviteRole defines model for OpenInvite.Role.
 type OpenInviteRole string
 
+// Pack defines model for Pack.
+type Pack struct {
+	// AvailableVersion Empty when nothing newer is known
+	AvailableVersion string `json:"available_version"`
+	Cost             string `json:"cost"`
+	Name             string `json:"name"`
+
+	// State unfit: it needs another version of the panel, or the panel another one of it. broken: it does not answer as it should
+	State   PackState `json:"state"`
+	Summary string    `json:"summary"`
+	Title   string    `json:"title"`
+
+	// Version Empty when it isn't installed
+	Version string `json:"version"`
+}
+
+// PackState unfit: it needs another version of the panel, or the panel another one of it. broken: it does not answer as it should
+type PackState string
+
 // Package defines model for Package.
 type Package struct {
 	Candidate string `json:"candidate"`
@@ -2977,7 +3363,7 @@ type PanelSettings struct {
 	AutoRestartHour     *int `json:"auto_restart_hour,omitempty"`
 	AutoSecurityUpdates bool `json:"auto_security_updates"`
 
-	// ConfirmActions Ask for the second factor again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep
+	// ConfirmActions Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep
 	ConfirmActions *bool  `json:"confirm_actions,omitempty"`
 	Hostname       string `json:"hostname"`
 
@@ -3904,6 +4290,12 @@ type WordPressUpdate struct {
 // WordPressUpdateKind defines model for WordPressUpdate.Kind.
 type WordPressUpdateKind string
 
+// AiProviderID defines model for AiProviderID.
+type AiProviderID = string
+
+// PackName defines model for PackName.
+type PackName string
+
 // ListToolCallsParams defines parameters for ListToolCalls.
 type ListToolCallsParams struct {
 	AgentID *int64 `form:"agent_id,omitempty" json:"agent_id,omitempty"`
@@ -3973,6 +4365,18 @@ type ListMetricsParams struct {
 
 // ListMetricsParamsGroup defines parameters for ListMetrics.
 type ListMetricsParamsGroup string
+
+// RemovePackParams defines parameters for RemovePack.
+type RemovePackParams struct {
+	// Conversations Delete the conversations with the assistant of all people, too
+	Conversations *bool `form:"conversations,omitempty" json:"conversations,omitempty"`
+}
+
+// RemovePackParamsName defines parameters for RemovePack.
+type RemovePackParamsName string
+
+// InstallPackParamsName defines parameters for InstallPack.
+type InstallPackParamsName string
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {
@@ -4047,7 +4451,7 @@ type UploadFileParams struct {
 	Offset int64  `form:"offset" json:"offset"`
 	Final  bool   `form:"final" json:"final"`
 
-	// Overwrite Without it, a first chunk (offset 0) for a file that exists is refused with 409 and code "exists"
+	// Overwrite Without it, the first and the final chunk are refused with 409 and code "exists" if the file exists. Send it with every chunk
 	Overwrite *bool `form:"overwrite,omitempty" json:"overwrite,omitempty"`
 }
 
@@ -4125,8 +4529,11 @@ type DraftConfigJSONRequestBody = AiDraftInput
 // ExplainTextJSONRequestBody defines body for ExplainText for application/json ContentType.
 type ExplainTextJSONRequestBody = AiExplain
 
+// UpdateAiProviderJSONRequestBody defines body for UpdateAiProvider for application/json ContentType.
+type UpdateAiProviderJSONRequestBody = AiProviderInput
+
 // UpdateAiSettingsJSONRequestBody defines body for UpdateAiSettings for application/json ContentType.
-type UpdateAiSettingsJSONRequestBody = AiSettings
+type UpdateAiSettingsJSONRequestBody = AiSettingsInput
 
 // PlanMissingBackupsJSONRequestBody defines body for PlanMissingBackups for application/json ContentType.
 type PlanMissingBackupsJSONRequestBody = BackupPlanForAll
@@ -4187,6 +4594,9 @@ type CreateFirewallRuleJSONRequestBody = FirewallRuleInput
 
 // UpdateFirewallRuleJSONRequestBody defines body for UpdateFirewallRule for application/json ContentType.
 type UpdateFirewallRuleJSONRequestBody = FirewallRuleInput
+
+// UpdateLogCheckJSONRequestBody defines body for UpdateLogCheck for application/json ContentType.
+type UpdateLogCheckJSONRequestBody = LogCheckSettings
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginInput
@@ -4442,6 +4852,12 @@ type ServerInterface interface {
 	// ExplainText Explain a log line, failed job or finding
 	// (POST /ai/explain)
 	ExplainText(w http.ResponseWriter, r *http.Request)
+	// DeleteAiProvider Forget the key, the address and the consents of a provider
+	// (DELETE /ai/providers/{provider})
+	DeleteAiProvider(w http.ResponseWriter, r *http.Request, provider AiProviderID)
+	// UpdateAiProvider Set the key, the region or the address for a provider of language models
+	// (PUT /ai/providers/{provider})
+	UpdateAiProvider(w http.ResponseWriter, r *http.Request, provider AiProviderID)
 	// GetAiSettings AI settings
 	// (GET /ai/settings)
 	GetAiSettings(w http.ResponseWriter, r *http.Request)
@@ -4625,6 +5041,15 @@ type ServerInterface interface {
 	// CancelJob Cancel a job
 	// (POST /jobs/{id}/cancel)
 	CancelJob(w http.ResponseWriter, r *http.Request, id int64)
+	// GetLogCheck The last log check, its settings and earlier results
+	// (GET /log-check)
+	GetLogCheck(w http.ResponseWriter, r *http.Request)
+	// RunLogCheck Check the logs now
+	// (POST /log-check)
+	RunLogCheck(w http.ResponseWriter, r *http.Request)
+	// UpdateLogCheck Change the log check
+	// (PUT /log-check/settings)
+	UpdateLogCheck(w http.ResponseWriter, r *http.Request)
 	// Login Sign in with a password
 	// (POST /login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -4655,6 +5080,15 @@ type ServerInterface interface {
 	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
 	WatchMetrics(w http.ResponseWriter, r *http.Request)
+	// ListPacks Optional packages of the panel
+	// (GET /packs)
+	ListPacks(w http.ResponseWriter, r *http.Request)
+	// RemovePack Remove an optional package with its keys, consents and settings
+	// (DELETE /packs/{name})
+	RemovePack(w http.ResponseWriter, r *http.Request, name RemovePackParamsName, params RemovePackParams)
+	// InstallPack Install or update an optional package of the panel
+	// (PUT /packs/{name})
+	InstallPack(w http.ResponseWriter, r *http.Request, name InstallPackParamsName)
 	// Reauth Confirm identity for a dangerous action
 	// (POST /reauth)
 	Reauth(w http.ResponseWriter, r *http.Request)
@@ -5618,6 +6052,58 @@ func (siw *ServerInterfaceWrapper) ExplainText(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExplainText(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAiProvider operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAiProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider AiProviderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", r.PathValue("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAiProvider(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAiProvider operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAiProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider AiProviderID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", r.PathValue("provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAiProvider(w, r, provider)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7025,6 +7511,48 @@ func (siw *ServerInterfaceWrapper) CancelJob(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetLogCheck operation middleware
+func (siw *ServerInterfaceWrapper) GetLogCheck(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLogCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunLogCheck operation middleware
+func (siw *ServerInterfaceWrapper) RunLogCheck(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunLogCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLogCheck operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLogCheck(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLogCheck(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Login operation middleware
 func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request) {
 
@@ -7220,6 +7748,88 @@ func (siw *ServerInterfaceWrapper) WatchMetrics(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WatchMetrics(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPacks operation middleware
+func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPacks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemovePack operation middleware
+func (siw *ServerInterfaceWrapper) RemovePack(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name RemovePackParamsName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemovePackParams
+
+	// ------------- Optional query parameter "conversations" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "conversations", r.URL.Query(), &params.Conversations, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "conversations"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "conversations", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemovePack(w, r, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallPack operation middleware
+func (siw *ServerInterfaceWrapper) InstallPack(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name InstallPackParamsName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallPack(w, r, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10707,6 +11317,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/software", wrapper.GetSoftware)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/service", wrapper.ControlService)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/components", wrapper.InstallComponent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/packs", wrapper.ListPacks)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/packs/{name}", wrapper.RemovePack)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/packs/{name}", wrapper.InstallPack)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/log-check", wrapper.GetLogCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/log-check", wrapper.RunLogCheck)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/log-check/settings", wrapper.UpdateLogCheck)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/php/{version}/extensions", wrapper.ListPhpExtensions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/php/{version}/extensions", wrapper.ChangePhpExtension)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/packages", wrapper.ListPackages)
@@ -10738,6 +11354,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/settings", wrapper.UpdateSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai/settings", wrapper.GetAiSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai/settings", wrapper.UpdateAiSettings)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai/providers/{provider}", wrapper.DeleteAiProvider)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai/providers/{provider}", wrapper.UpdateAiProvider)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai/conversations", wrapper.ListConversations)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai/conversations/{id}", wrapper.DeleteConversation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai/conversations/{id}", wrapper.GetConversation)
@@ -11923,6 +12541,73 @@ type ExplainTextdefaultJSONResponse struct {
 }
 
 func (response ExplainTextdefaultJSONResponse) VisitExplainTextResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAiProviderRequestObject struct {
+	Provider AiProviderID `json:"provider"`
+}
+
+type DeleteAiProviderResponseObject interface {
+	VisitDeleteAiProviderResponse(w http.ResponseWriter) error
+}
+
+type DeleteAiProvider204Response struct {
+}
+
+func (response DeleteAiProvider204Response) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAiProviderdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteAiProviderdefaultJSONResponse) VisitDeleteAiProviderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAiProviderRequestObject struct {
+	Provider AiProviderID `json:"provider"`
+	Body     *UpdateAiProviderJSONRequestBody
+}
+
+type UpdateAiProviderResponseObject interface {
+	VisitUpdateAiProviderResponse(w http.ResponseWriter) error
+}
+
+type UpdateAiProvider204Response struct {
+}
+
+func (response UpdateAiProvider204Response) VisitUpdateAiProviderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateAiProviderdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateAiProviderdefaultJSONResponse) VisitUpdateAiProviderResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -14256,6 +14941,115 @@ func (response CancelJobdefaultJSONResponse) VisitCancelJobResponse(w http.Respo
 	return err
 }
 
+type GetLogCheckRequestObject struct {
+}
+
+type GetLogCheckResponseObject interface {
+	VisitGetLogCheckResponse(w http.ResponseWriter) error
+}
+
+type GetLogCheck200JSONResponse LogCheckPage
+
+func (response GetLogCheck200JSONResponse) VisitGetLogCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLogCheckdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetLogCheckdefaultJSONResponse) VisitGetLogCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunLogCheckRequestObject struct {
+}
+
+type RunLogCheckResponseObject interface {
+	VisitRunLogCheckResponse(w http.ResponseWriter) error
+}
+
+type RunLogCheck202JSONResponse JobRef
+
+func (response RunLogCheck202JSONResponse) VisitRunLogCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunLogCheckdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RunLogCheckdefaultJSONResponse) VisitRunLogCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLogCheckRequestObject struct {
+	Body *UpdateLogCheckJSONRequestBody
+}
+
+type UpdateLogCheckResponseObject interface {
+	VisitUpdateLogCheckResponse(w http.ResponseWriter) error
+}
+
+type UpdateLogCheck204Response struct {
+}
+
+func (response UpdateLogCheck204Response) VisitUpdateLogCheckResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateLogCheckdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateLogCheckdefaultJSONResponse) VisitUpdateLogCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoginRequestObject struct {
 	Body *LoginJSONRequestBody
 }
@@ -14614,6 +15408,123 @@ type WatchMetricsdefaultJSONResponse struct {
 }
 
 func (response WatchMetricsdefaultJSONResponse) VisitWatchMetricsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPacksRequestObject struct {
+}
+
+type ListPacksResponseObject interface {
+	VisitListPacksResponse(w http.ResponseWriter) error
+}
+
+type ListPacks200JSONResponse []Pack
+
+func (response ListPacks200JSONResponse) VisitListPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPacksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListPacksdefaultJSONResponse) VisitListPacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePackRequestObject struct {
+	Name   RemovePackParamsName `json:"name"`
+	Params RemovePackParams
+}
+
+type RemovePackResponseObject interface {
+	VisitRemovePackResponse(w http.ResponseWriter) error
+}
+
+type RemovePack202JSONResponse JobRef
+
+func (response RemovePack202JSONResponse) VisitRemovePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemovePackdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemovePackdefaultJSONResponse) VisitRemovePackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPackRequestObject struct {
+	Name InstallPackParamsName `json:"name"`
+}
+
+type InstallPackResponseObject interface {
+	VisitInstallPackResponse(w http.ResponseWriter) error
+}
+
+type InstallPack202JSONResponse JobRef
+
+func (response InstallPack202JSONResponse) VisitInstallPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallPackdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InstallPackdefaultJSONResponse) VisitInstallPackResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -19404,6 +20315,12 @@ type StrictServerInterface interface {
 	// ExplainText Explain a log line, failed job or finding
 	// (POST /ai/explain)
 	ExplainText(ctx context.Context, request ExplainTextRequestObject) (ExplainTextResponseObject, error)
+	// DeleteAiProvider Forget the key, the address and the consents of a provider
+	// (DELETE /ai/providers/{provider})
+	DeleteAiProvider(ctx context.Context, request DeleteAiProviderRequestObject) (DeleteAiProviderResponseObject, error)
+	// UpdateAiProvider Set the key, the region or the address for a provider of language models
+	// (PUT /ai/providers/{provider})
+	UpdateAiProvider(ctx context.Context, request UpdateAiProviderRequestObject) (UpdateAiProviderResponseObject, error)
 	// GetAiSettings AI settings
 	// (GET /ai/settings)
 	GetAiSettings(ctx context.Context, request GetAiSettingsRequestObject) (GetAiSettingsResponseObject, error)
@@ -19587,6 +20504,15 @@ type StrictServerInterface interface {
 	// CancelJob Cancel a job
 	// (POST /jobs/{id}/cancel)
 	CancelJob(ctx context.Context, request CancelJobRequestObject) (CancelJobResponseObject, error)
+	// GetLogCheck The last log check, its settings and earlier results
+	// (GET /log-check)
+	GetLogCheck(ctx context.Context, request GetLogCheckRequestObject) (GetLogCheckResponseObject, error)
+	// RunLogCheck Check the logs now
+	// (POST /log-check)
+	RunLogCheck(ctx context.Context, request RunLogCheckRequestObject) (RunLogCheckResponseObject, error)
+	// UpdateLogCheck Change the log check
+	// (PUT /log-check/settings)
+	UpdateLogCheck(ctx context.Context, request UpdateLogCheckRequestObject) (UpdateLogCheckResponseObject, error)
 	// Login Sign in with a password
 	// (POST /login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -19617,6 +20543,15 @@ type StrictServerInterface interface {
 	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
 	WatchMetrics(ctx context.Context, request WatchMetricsRequestObject) (WatchMetricsResponseObject, error)
+	// ListPacks Optional packages of the panel
+	// (GET /packs)
+	ListPacks(ctx context.Context, request ListPacksRequestObject) (ListPacksResponseObject, error)
+	// RemovePack Remove an optional package with its keys, consents and settings
+	// (DELETE /packs/{name})
+	RemovePack(ctx context.Context, request RemovePackRequestObject) (RemovePackResponseObject, error)
+	// InstallPack Install or update an optional package of the panel
+	// (PUT /packs/{name})
+	InstallPack(ctx context.Context, request InstallPackRequestObject) (InstallPackResponseObject, error)
 	// Reauth Confirm identity for a dangerous action
 	// (POST /reauth)
 	Reauth(ctx context.Context, request ReauthRequestObject) (ReauthResponseObject, error)
@@ -20862,6 +21797,65 @@ func (sh *strictHandler) ExplainText(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExplainTextResponseObject); ok {
 		if err := validResponse.VisitExplainTextResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAiProvider operation middleware
+func (sh *strictHandler) DeleteAiProvider(w http.ResponseWriter, r *http.Request, provider AiProviderID) {
+	var request DeleteAiProviderRequestObject
+
+	request.Provider = provider
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAiProvider(ctx, request.(DeleteAiProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAiProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAiProviderResponseObject); ok {
+		if err := validResponse.VisitDeleteAiProviderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAiProvider operation middleware
+func (sh *strictHandler) UpdateAiProvider(w http.ResponseWriter, r *http.Request, provider AiProviderID) {
+	var request UpdateAiProviderRequestObject
+
+	request.Provider = provider
+
+	var body UpdateAiProviderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAiProvider(ctx, request.(UpdateAiProviderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAiProvider")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAiProviderResponseObject); ok {
+		if err := validResponse.VisitUpdateAiProviderResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22543,6 +23537,85 @@ func (sh *strictHandler) CancelJob(w http.ResponseWriter, r *http.Request, id in
 	}
 }
 
+// GetLogCheck operation middleware
+func (sh *strictHandler) GetLogCheck(w http.ResponseWriter, r *http.Request) {
+	var request GetLogCheckRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLogCheck(ctx, request.(GetLogCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLogCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLogCheckResponseObject); ok {
+		if err := validResponse.VisitGetLogCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunLogCheck operation middleware
+func (sh *strictHandler) RunLogCheck(w http.ResponseWriter, r *http.Request) {
+	var request RunLogCheckRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunLogCheck(ctx, request.(RunLogCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunLogCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunLogCheckResponseObject); ok {
+		if err := validResponse.VisitRunLogCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLogCheck operation middleware
+func (sh *strictHandler) UpdateLogCheck(w http.ResponseWriter, r *http.Request) {
+	var request UpdateLogCheckRequestObject
+
+	var body UpdateLogCheckJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLogCheck(ctx, request.(UpdateLogCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLogCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLogCheckResponseObject); ok {
+		if err := validResponse.VisitUpdateLogCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Login operation middleware
 func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var request LoginRequestObject
@@ -22815,6 +23888,83 @@ func (sh *strictHandler) WatchMetrics(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WatchMetricsResponseObject); ok {
 		if err := validResponse.VisitWatchMetricsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPacks operation middleware
+func (sh *strictHandler) ListPacks(w http.ResponseWriter, r *http.Request) {
+	var request ListPacksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPacks(ctx, request.(ListPacksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPacks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPacksResponseObject); ok {
+		if err := validResponse.VisitListPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemovePack operation middleware
+func (sh *strictHandler) RemovePack(w http.ResponseWriter, r *http.Request, name RemovePackParamsName, params RemovePackParams) {
+	var request RemovePackRequestObject
+
+	request.Name = name
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemovePack(ctx, request.(RemovePackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemovePack")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemovePackResponseObject); ok {
+		if err := validResponse.VisitRemovePackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallPack operation middleware
+func (sh *strictHandler) InstallPack(w http.ResponseWriter, r *http.Request, name InstallPackParamsName) {
+	var request InstallPackRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallPack(ctx, request.(InstallPackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallPack")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallPackResponseObject); ok {
+		if err := validResponse.VisitInstallPackResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -15,12 +15,14 @@ const connection = new EventConnection('/api/events', (event) => send({ event })
 (self as unknown as SharedWorkerGlobalScope).onconnect = ({ ports: [port] }) => {
   if (!port) return;
   port.onmessage = ({ data }: MessageEvent<StreamCommand>) => {
-    if (data === 'bye') ports.delete(port);
-    else ports.add(port);
     if (data === 'start') {
+      ports.add(port);
       connection.start();
       port.postMessage({ status } satisfies StreamMessage);
+      return;
     }
-    if (data === 'stop' || ports.size === 0) connection.stop();
+    ports.delete(port);
+    if (ports.size === 0) connection.stop(); // the other tabs go on
+    if (data === 'stop') port.postMessage({ status: 'off' } satisfies StreamMessage);
   };
 };

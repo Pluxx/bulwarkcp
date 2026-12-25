@@ -8,14 +8,19 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/agent/validate"
 )
 
 // sealedUnit runs a helper of the agent as root with a single capability, reading all files, in an empty root with the few things
@@ -95,9 +100,66 @@ func (u sealedUnit) props() ([]string, error) {
 		props = append(props, "BindPaths="+strings.Join(u.writable, " "))
 	}
 	if u.offline {
-		props = append(props, "PrivateNetwork=yes")
+		return append(props, "PrivateNetwork=yes"), nil
 	}
-	return props, nil
+	resolvers, err := resolverAddresses()
+	if err != nil {
+		return nil, err
+	}
+	return append(props, storageNetwork(resolvers)...), nil
+}
+
+// storageNetwork judges the address of the connection, because a name can lead anywhere. The LAN stays open, see validate.ClosedToStorage.
+// systemd filters addresses but no ports. Where a resolver has a closed address, the group lets the table of local-ports.tmpl do the rest.
+func storageNetwork(resolvers []netip.Addr) []string {
+	return []string{"Group=" + panelUser, "IPAddressDeny=" + joinPlain(validate.ClosedToStorage), "IPAddressAllow=" + joinPlain(resolvers)}
+}
+
+// lookupTime is short, because the program that follows looks the name up itself and says what is wrong.
+const lookupTime = 5 * time.Second
+
+// checkStorageHost runs in the unit, before a program that would try a blocked address for minutes. The barrier is storageNetwork: the
+// name can lead elsewhere a moment later.
+func checkStorageHost(ctx context.Context, repository string, lookup func(ctx context.Context, network, host string) ([]netip.Addr, error)) error {
+	kind, address, _ := strings.Cut(repository, ":")
+	if kind != "s3" && kind != "rest" { // the others have the addresses of their providers
+		return nil
+	}
+	u, err := url.Parse(address)
+	if err != nil {
+		return nil //nolint:nilerr // see lookupTime
+	}
+	ctx, cancel := context.WithTimeout(ctx, lookupTime)
+	defer cancel()
+	found, err := lookup(ctx, "ip", u.Hostname())
+	if err != nil || len(found) == 0 || slices.ContainsFunc(found, func(a netip.Addr) bool { return !validate.IsClosedToStorage(a) }) {
+		return nil //nolint:nilerr // see lookupTime
+	}
+	return validate.ErrStorageIsHere
+}
+
+// dialled is how Go programs, so restic and rclone, name the address of a connection that failed.
+var dialled = regexp.MustCompile(`dial tcp (\S+): `)
+
+// storageIsHere finds the refusal of checkStorageHost, and tells that of storageNetwork, which looks like a timeout, from a storage that is down.
+func storageIsHere(output string) bool {
+	if strings.Contains(output, validate.ErrStorageIsHere.Error()) {
+		return true
+	}
+	for _, m := range dialled.FindAllStringSubmatch(output, -1) {
+		if to, err := netip.ParseAddrPort(m[1]); err == nil && validate.IsClosedToStorage(to.Addr()) {
+			return true
+		}
+	}
+	return false
+}
+
+func joinPlain[T fmt.Stringer](list []T) string {
+	texts := make([]string, len(list))
+	for i, one := range list {
+		texts[i] = one.String()
+	}
+	return strings.Join(texts, " ")
 }
 
 func (u sealedUnit) run(ctx context.Context, stdout io.Writer) error {
@@ -123,6 +185,9 @@ func (u sealedUnit) run(ctx context.Context, stdout io.Writer) error {
 	}
 	if u.rclone && signInRefused(failed.Output) {
 		return proto.Errorf("sign_in", "the cloud storage no longer accepts the sign-in; connect the target again")
+	}
+	if !u.offline && storageIsHere(failed.Output) {
+		return proto.Errorf("failed", "%v", validate.ErrStorageIsHere)
 	}
 	failed.Output = hide.Replace(failed.Output)
 	return err

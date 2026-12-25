@@ -15,7 +15,7 @@ import (
 	"bulwarkcp/internal/store/db"
 )
 
-const password = "correct horse battery staple"
+const password = "Correct-horse-battery-staple-1"
 
 func newService(t *testing.T) (*Service, *time.Time) {
 	t.Helper()
@@ -152,7 +152,7 @@ func TestSessionLifetime(t *testing.T) {
 
 // Strangers must not see from the time taken whether an address exists.
 func TestDummyHashCostsTheSame(t *testing.T) {
-	real, err := HashPassword("a password for the test")
+	real, err := HashPassword("A password for the test: 1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,5 +162,16 @@ func TestDummyHashCostsTheSame(t *testing.T) {
 	}
 	if _, err := base64.RawStdEncoding.DecodeString(dummy[5]); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAllowedPassword(t *testing.T) {
+	for password, ok := range map[string]bool{
+		"Maple-harbor4": true, "Ünïcode-Wort-7": true, "Harbor$Maple9": true,
+		"Short-1a": false, "maple-harbor4": false, "MAPLE-HARBOR4": false, "Maple-harbors": false, "MapleHarbor44": false, "Maple harbor 4": false,
+	} {
+		if allowedPassword(password) != ok {
+			t.Error(password)
+		}
 	}
 }

@@ -170,6 +170,28 @@ func TestWriteInChunks(t *testing.T) {
 	wantCode(t, err, "invalid")
 }
 
+func TestExclusiveUpload(t *testing.T) {
+	root, dir := app(t)
+	in := ops.FileWriteIn{Path: "new.txt", Exclusive: true, Data: []byte("one")}
+	if _, err := Write(ctx, root, in); err != nil {
+		t.Fatal(err)
+	}
+	put(t, dir+"/new.txt", "made meanwhile")
+	in.Offset, in.Final = 3, true
+	_, err := Write(ctx, root, in)
+	wantCode(t, err, "conflict")
+	if got := content(t, dir+"/new.txt"); got != "made meanwhile" {
+		t.Errorf("replaced by %q", got)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Errorf("left behind: %v", entries)
+	}
+	in.Path, in.Offset = "other.txt", 0
+	if _, err := Write(ctx, root, in); err != nil || content(t, dir+"/other.txt") != "one" {
+		t.Error("a new file:", err)
+	}
+}
+
 func TestPipeDoesNotBlock(t *testing.T) {
 	root, dir := app(t)
 	if err := syscall.Mkfifo(dir+"/pipe", 0o600); err != nil {

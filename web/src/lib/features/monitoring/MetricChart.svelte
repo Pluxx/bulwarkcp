@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { metric, dateTime } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { theme } from '#lib/theme.svelte.ts';
@@ -44,7 +45,7 @@
     watcher.observe(host);
     $effect(() => {
       if (!near) return;
-      const count = lines.length;
+      const count = untrack(() => lines.length); // new values must not build the chart anew; more lines do, see {#key}
       let gone = false;
       let made = $state.raw<LineChart>();
       // The chart measures and draws its labels once, so the font has to be there.

@@ -22,5 +22,9 @@ make_site() {
 }
 remove_site() {
     userdel "s_$1" 2>/dev/null || true
-    rm -rf "/srv/sites/$1" "/etc/bulwarkcp/sites/$1.json"
+    # also what the agent rendered: a vhost without its log folder stops nginx
+    systemctl disable --now "bulwarkcp-site-$1.socket" "bulwarkcp-site-$1.service" >/dev/null 2>&1 || true
+    rm -rf "/srv/sites/$1" "/etc/bulwarkcp/sites/$1.json" "/etc/bulwarkcp/nginx/sites/$1.conf" "/etc/bulwarkcp/php/$1.conf" \
+        "/etc/bulwarkcp/certs/$1" "/etc/tmpfiles.d/bulwarkcp-site-$1.conf" "/etc/systemd/system/bulwarkcp-site-$1."* \
+        "/etc/systemd/system/bulwarkcpsite-$1.slice"
 }

@@ -41,7 +41,22 @@ func liveSite(ctx context.Context, r *Run, id int64) (db.Site, error) {
 	if err == nil && site.State == "trashed" {
 		err = fmt.Errorf("the site %s is in the trash", site.Name)
 	}
-	return site, err
+	if err != nil {
+		return site, err
+	}
+	if site.TrashID == "" {
+		return site, nil
+	}
+	// The way to the trash was interrupted, perhaps after the server had taken the site offline.
+	err = ApplySite(ctx, r, id)
+	if err == nil {
+		err = bringBack(ctx, r, site)
+	}
+	if err != nil {
+		failSite(context.WithoutCancel(ctx), r.Deps, id, err)
+		return site, err
+	}
+	return r.Store.GetSite(ctx, id)
 }
 
 // onlineSite loads a site whose own code may run.
@@ -115,6 +130,9 @@ func shellKeysChanged(ctx context.Context, r *Run) error {
 func init() {
 	// The trash removes keys and timers from the server, so a restored site needs them again.
 	afterRestore = append(afterRestore, func(ctx context.Context, r *Run, site db.Site) error {
+		if site.State == "suspended" { // resuming it starts the timers
+			return syncSSHKeys(ctx, r, site)
+		}
 		return errors.Join(syncSSHKeys(ctx, r, site), applyAllCron(ctx, r, site))
 	})
 	Handle("site.ssh_keys", func(ctx context.Context, r *Run, a SiteArgs) error {

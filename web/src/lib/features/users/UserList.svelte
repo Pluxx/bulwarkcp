@@ -14,6 +14,7 @@
   import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
   import State from '#lib/ui/State.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
+  import { saveAccess, usersOptions } from './access.ts';
   import EditUser from './EditUser.svelte';
   import { choosesSites, roleHelp, roleName, ROLES } from './roles.ts';
 
@@ -25,7 +26,7 @@
     resetTitle: 'Reset the second factor of {name}?', resetBody: 'Passkeys, authenticator app and recovery codes are removed, API tokens are deleted and the person is signed out. At the next sign-in the password is enough to set up a new one, so make sure that it is really this person who asks.', wasReset: 'Second factor reset',
     removeTitle: 'Delete the account of {name}?', removeBody: 'Access, sessions and API tokens end at once. Sites and entries in the audit log stay.', removed: 'Account deleted',
   });
-  const query = createQuery(() => ({ queryKey: keys.users, queryFn: () => ok(api.GET('/users')) }));
+  const query = createQuery(usersOptions);
   let editing = $state.raw<User>();
   const nameOf = (user: User) => user.name || user.email;
 
@@ -38,9 +39,8 @@
     });
   }
   function setDisabled(user: User, disabled: boolean) {
-    const { id, role, site_ids, customer } = user;
-    const question = { title: t('disableTitle', { name: nameOf(user) }), body: customer ? t('disableCustomer') : t('disableBody'), action: t('disable'), danger: true };
-    return act(disabled ? question : undefined, () => ok(api.PUT('/users/{id}', { params: { path: { id } }, body: { role, site_ids, disabled, ...(customer && { customer: customer.limits }) } })), disabled ? t('wasDisabled') : t('wasEnabled'));
+    const question = { title: t('disableTitle', { name: nameOf(user) }), body: user.customer ? t('disableCustomer') : t('disableBody'), action: t('disable'), danger: true };
+    return act(disabled ? question : undefined, () => saveAccess(user, { disabled }), disabled ? t('wasDisabled') : t('wasEnabled'));
   }
   function actionsOf(user: User): MenuItem[] {
     const name = nameOf(user);

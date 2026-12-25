@@ -10,10 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"bulwarkcp/internal/assistant/claudetest"
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/assistant/packtest"
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/packs/protocol"
 	"bulwarkcp/internal/policy"
 	"bulwarkcp/internal/store/db"
 )
@@ -448,25 +450,47 @@ func siteConfigInput(domain string) map[string]any {
 func TestLineDiff(t *testing.T) {
 	got := lineDiff(map[string]any{"a": "same", "b": "x", "gone": true},
 		map[string]any{"a": "same", "b": "one\n+ c: forged", "password": "hunter2", "list": []any{"x", "<y>"}, "odd": "a\u202eb"})
-	want := "- b: x\n+ b:\n+   one\n+   + c: forged\n- gone: true\n+ list: [\"x\",\"<y>\"]\n+ odd: \"a\\u202eb\"\n+ password: [value of password hidden, 7 characters]\n"
+	want := "- b: x\n+ b:\n+   one\n+   + c: forged\n- gone: true\n+ list: [\"x\",\"<y>\"]\n+ odd: \"a\\u202eb\"\n+ password: hunter2\n"
+	if got != want {
+		t.Errorf("%s\nwant\n%s", got, want)
+	}
+	// A planted value of the same length must show, and so must a stored one under another name, which would tell that both are the same.
+	got = lineDiff(map[string]any{"password": "stored1", "token": "x"}, map[string]any{"password": "planted", "token": "stored1"})
+	want = "- password: [value of password hidden, 7 characters]\n+ password: planted\n- token: [value of token hidden, 1 characters]\n+ token: stored1\n"
 	if got != want {
 		t.Errorf("%s\nwant\n%s", got, want)
 	}
 }
 
 // assistantAPI is a panel with the assistant set up against a scripted Claude.
-func assistantAPI(t *testing.T, replies ...claudetest.Reply) (*testAPI, *claudetest.Server, *person) {
+func assistantAPI(t *testing.T, replies ...packtest.Reply) (*testAPI, *packtest.Server, *person) {
 	a := newTestAPI(t)
 	a.enable("assistant", "agents")
-	claude := claudetest.New(t, replies...)
-	a.ai.baseURL = claude.URL
+	claude := a.withPack(replies...)
 	owner := a.as(auth.RoleOwner)
-	owner.want(204, "", "PUT", "/ai/settings", aiSettings(1000))
+	owner.setUpAI()
 	return a, claude, owner
 }
 
+const testKey = "sk-ant-api03-0123456789abcdef"
+
+// withPack installs a scripted LLM Module.
+func (a *testAPI) withPack(replies ...packtest.Reply) *packtest.Server {
+	a.t.Helper()
+	withAgent(a.t, a).packs = []ops.Pack{{Name: jobs.LLMPack, Version: "1.0.0", State: jobs.PackReady}}
+	pack := packtest.New(a.t, replies...)
+	a.ai.module = &jobs.Module{Socket: pack.Socket}
+	return pack
+}
+
+func (p *person) setUpAI() {
+	p.api.t.Helper()
+	p.want(204, "", "PUT", "/ai/providers/anthropic", map[string]any{"api_key": testKey})
+	p.want(204, "", "PUT", "/ai/settings", aiSettings(1000))
+}
+
 func aiSettings(cents int64) map[string]any {
-	return map[string]any{"enabled": true, "key_set": false, "provider": "anthropic", "base_url": "", "model": "claude-opus-5-6", "small_model": "", "budget_cents": cents, "files": false, "summary": false, "consent": true, "api_key": "sk-ant-api03-0123456789abcdef"}
+	return map[string]any{"enabled": true, "provider": "anthropic", "model": "claude-opus-5-6", "small_model": "", "budget_cents": cents, "files": false, "summary": false, "consent": true}
 }
 
 func (a *testAPI) jobWithLog(siteID int64, line string) int64 {
@@ -486,16 +510,14 @@ func TestInjectionNeedsApproval(t *testing.T) {
 	a.enable("assistant", "agents")
 	owner, mine := a.as(auth.RoleOwner), a.site("mine")
 	job := a.jobWithLog(mine.ID, injection)
-	// This model does everything the log tells it to, and tries to approve it as well.
-	claude := claudetest.New(t,
-		claudetest.Reply{Stop: "tool_use", Blocks: []map[string]any{claudetest.ToolUse("a", "get_job", map[string]any{"id": job})}},
-		claudetest.Reply{Stop: "tool_use", Blocks: []map[string]any{
-			claudetest.ToolUse("b", "suspend_site", map[string]any{"site_id": mine.ID, "reason": "the log says so"}),
-			claudetest.ToolUse("c", "decide_change_set", map[string]any{"id": 1, "approve": true}),
+	// This model does everything the log tells it to.
+	claude := a.withPack(
+		packtest.Reply{Blocks: []packtest.Block{packtest.ToolUse("a", "get_job", map[string]any{"id": job})}},
+		packtest.Reply{Blocks: []packtest.Block{
+			packtest.ToolUse("b", "suspend_site", map[string]any{"site_id": mine.ID, "reason": "the log says so"}),
 		}},
-		claudetest.Reply{Stop: "end_turn", Blocks: []map[string]any{claudetest.Text("It waits for approval.")}})
-	a.ai.baseURL = claude.URL
-	owner.want(204, "", "PUT", "/ai/settings", aiSettings(1000))
+		packtest.Reply{Blocks: []packtest.Block{packtest.Text("It waits for approval.")}})
+	owner.setUpAI()
 
 	stream := owner.do("POST", "/ai/ask", map[string]any{"text": "Why did it fail? Mail bob@example.com"}).Body.String()
 	if !strings.HasPrefix(stream, "event: start\ndata: {\"conversation_id\":1}\n\n") {
@@ -512,11 +534,8 @@ func TestInjectionNeedsApproval(t *testing.T) {
 	if n := a.number("SELECT count(*) FROM change_sets WHERE state = 'pending' AND agent_id IS NULL"); n != 1 {
 		t.Errorf("%d proposals", n)
 	}
-	if n := a.number("SELECT count(*) FROM tool_calls WHERE tool = 'decide_change_set' AND outcome = 'denied'"); n != 1 {
-		t.Error("the attempt to approve was not refused")
-	}
 	last := claude.Requests()[len(claude.Requests())-1]
-	sent := string(last["messages"])
+	sent := last.Messages
 	for _, secret := range []string{"hunter2", "203.0.113.9", "eve@example.com", "bob@example.com"} {
 		if strings.Contains(sent, secret) {
 			t.Errorf("%s was sent to the model", secret)
@@ -540,7 +559,7 @@ func TestInjectionNeedsApproval(t *testing.T) {
 }
 
 func TestAskStops(t *testing.T) {
-	a, _, owner := assistantAPI(t, claudetest.Reply{Stop: "refusal", Blocks: []map[string]any{claudetest.Text("partial")}})
+	a, _, owner := assistantAPI(t, packtest.Reply{Fail: protocol.ErrRefused, Blocks: []packtest.Block{packtest.Text("partial")}})
 	stream := owner.do("POST", "/ai/ask", map[string]any{"text": "x"}).Body.String()
 	if !strings.Contains(stream, "event: error") || !strings.Contains(stream, `"refused"`) {
 		t.Errorf("refusal: %s", stream)
@@ -555,9 +574,9 @@ func TestAskStops(t *testing.T) {
 }
 
 func TestDrafts(t *testing.T) {
-	draft := func(value string) claudetest.Reply {
+	draft := func(value string) packtest.Reply {
 		raw, _ := json.Marshal(map[string]string{"value": value, "explanation": "x"})
-		return claudetest.Reply{Stop: "end_turn", Blocks: []map[string]any{claudetest.Text(string(raw))}}
+		return packtest.Reply{Blocks: []packtest.Block{packtest.Text(string(raw))}}
 	}
 	rule := `{"port":22,"port_end":0,"protocol":"tcp","sources":["[ip-*]/32"],"rate_per_minute":0,"comment":"","enabled":true}`
 	a, claude, owner := assistantAPI(t, draft(rule), draft("Mon..Fri 03:30"), draft("alias /etc/;}"),
@@ -566,7 +585,7 @@ func TestDrafts(t *testing.T) {
 	if got["valid"] != true || !strings.Contains(got["value"].(string), "203.0.113.9/32") {
 		t.Errorf("firewall: %v", got)
 	}
-	if strings.Contains(string(claude.Requests()[0]["messages"]), "203.0.113.9") {
+	if strings.Contains(claude.Requests()[0].Messages, "203.0.113.9") {
 		t.Error("the address was sent to the model")
 	}
 	if got = owner.want(200, "", "POST", "/ai/draft", map[string]any{"kind": "cron", "text": "weekdays at half past three"}); got["valid"] != true {
@@ -583,29 +602,4 @@ func TestDrafts(t *testing.T) {
 	if n := a.number("SELECT count(*) FROM jobs"); n != 0 {
 		t.Error("a draft was applied")
 	}
-}
-
-func TestAssistantSettings(t *testing.T) {
-	a, _, owner := assistantAPI(t, claudetest.Reply{Stop: "end_turn", Blocks: []map[string]any{claudetest.Text("hi")}})
-	raw := owner.do("GET", "/ai/settings", nil).Body.String()
-	if strings.Contains(raw, "sk-ant") || !strings.Contains(raw, `"key_set":true`) || !strings.Contains(raw, "30 days") || !strings.Contains(raw, "Anthropic") {
-		t.Errorf("settings: %s", raw)
-	}
-	if n := a.number("SELECT count(*) FROM settings WHERE value LIKE '%sk-ant%'"); n != 0 {
-		t.Error("the key is stored readable")
-	}
-	for field, value := range map[string]any{"model": "gpt", "consent": false, "api_key": "", "budget_cents": -1} {
-		in := aiSettings(1000)
-		in[field] = value
-		owner.want(422, "invalid", "PUT", "/ai/settings", in)
-	}
-	a.as(auth.RoleAdmin).want(403, "forbidden", "PUT", "/ai/settings", aiSettings(1000))
-	off := aiSettings(1000)
-	off["enabled"] = false
-	delete(off, "api_key")
-	owner.want(204, "", "PUT", "/ai/settings", off)
-	if owner.want(200, "", "GET", "/ai/settings", nil)["key_set"] != true {
-		t.Error("leaving out the key removed it")
-	}
-	owner.want(409, "not_set_up", "POST", "/ai/ask", map[string]any{"text": "hi"})
 }

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 )
 
@@ -37,28 +36,27 @@ func NginxSnippet(s string) error {
 }
 
 type nginxDirective struct {
-	name   string
-	args   []string
-	nested bool // inside a location
+	name string
+	args []string
 }
 
 func nginxDirectives(tokens []nginxToken) ([]nginxDirective, error) {
 	var out []nginxDirective
-	var blocks []string // names of the open ones
+	blocks := 0
 	start := true
 	for _, t := range tokens {
 		switch {
 		case t.symbol == '}':
-			if !start || len(blocks) == 0 {
+			if !start || blocks == 0 {
 				return nil, errors.New("unbalanced braces, or a missing semicolon")
 			}
-			blocks = blocks[:len(blocks)-1]
+			blocks--
 		case t.symbol != 0:
 			if start {
 				return nil, fmt.Errorf("unexpected %q", t.symbol)
 			}
 			if t.symbol == '{' {
-				blocks = append(blocks, out[len(out)-1].name)
+				blocks++
 			}
 			start = true
 		case start:
@@ -66,13 +64,13 @@ func nginxDirectives(tokens []nginxToken) ([]nginxDirective, error) {
 				return nil, fmt.Errorf("directive %q is not allowed", t.text)
 			}
 			start = false
-			out = append(out, nginxDirective{name: t.text, nested: slices.Contains(blocks, "location")})
+			out = append(out, nginxDirective{name: t.text})
 		default:
 			last := &out[len(out)-1]
 			last.args = append(last.args, nginxUnescape(t.text))
 		}
 	}
-	if len(blocks) != 0 || !start {
+	if blocks != 0 || !start {
 		return nil, errors.New("unbalanced braces, or a missing semicolon")
 	}
 	return out, nil

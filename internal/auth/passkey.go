@@ -2,7 +2,13 @@ package auth
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"strconv"
 	"sync"
@@ -14,20 +20,23 @@ import (
 	"bulwarkcp/internal/store/db"
 )
 
-// Passkeys runs the WebAuthn ceremonies. Open challenges live in memory: they last minutes and one process serves them.
+// Passkeys runs the WebAuthn ceremonies. The open challenge of somebody signed in lives in memory: it lasts minutes and one process serves
+// it. Strangers get theirs signed instead, so nothing is kept for them and no number of them can keep others from signing in.
 type Passkeys struct {
 	*Service
 	mu         sync.Mutex
 	challenges map[string]challenge
+	key        []byte               // for the challenges of strangers; new with every start
+	spent      map[string]time.Time // those that signed somebody in, until they expire
 }
 
 type challenge struct {
 	data    webauthn.SessionData
 	expires time.Time
-	owner   string // "" before sign-in; everybody else has one open challenge
+	owner   string // everybody has one open challenge
 }
 
-const maxChallenges = 2000
+const challengeTime = 5 * time.Minute
 
 type passkeyUser struct {
 	db.User
@@ -60,26 +69,81 @@ func (p *Passkeys) user(ctx context.Context, user db.User) (passkeyUser, error) 
 }
 
 // keep stores a challenge under its own value; the browser sends that back inside the signed client data.
-func (p *Passkeys) keep(purpose, owner string, data *webauthn.SessionData) error {
+func (p *Passkeys) keep(purpose, owner string, data *webauthn.SessionData) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := p.now()
-	anonymous := 0
 	for k, c := range p.challenges {
-		switch {
-		case now.After(c.expires), owner != "" && c.owner == owner:
+		if now.After(c.expires) || c.owner == owner {
 			delete(p.challenges, k)
-		case c.owner == "":
-			anonymous++
 		}
-	}
-	if owner == "" && anonymous >= maxChallenges {
-		return Message("too many sign-ins at once; try again in a few minutes")
 	}
 	if p.challenges == nil {
 		p.challenges = map[string]challenge{}
 	}
-	p.challenges[purpose+data.Challenge] = challenge{*data, now.Add(5 * time.Minute), owner}
+	p.challenges[purpose+data.Challenge] = challenge{*data, now.Add(challengeTime), owner}
+}
+
+const (
+	challengeRandom = 16
+	challengeBody   = challengeRandom + 8 // and when it expires
+)
+
+func (p *Passkeys) signature(body []byte, host string) []byte {
+	p.mu.Lock()
+	if p.key == nil {
+		p.key = make([]byte, sha256.Size)
+		_, _ = rand.Read(p.key)
+	}
+	mac := hmac.New(sha256.New, p.key)
+	p.mu.Unlock()
+	mac.Write([]byte("sign-in with a passkey\x00"))
+	mac.Write(body)
+	mac.Write([]byte(host))
+	return mac.Sum(nil)
+}
+
+func (p *Passkeys) signedChallenge(host string) []byte {
+	body := make([]byte, challengeRandom, challengeBody+sha256.Size)
+	_, _ = rand.Read(body)
+	body = binary.BigEndian.AppendUint64(body, uint64(p.now().Add(challengeTime).Unix())) //nolint:gosec // after 1970
+	return append(body, p.signature(body, host)...)
+}
+
+var errChallenge error = Message("this took too long; try again")
+
+func (p *Passkeys) checkSigned(value, host string) error {
+	raw, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil || len(raw) != challengeBody+sha256.Size || !hmac.Equal(raw[challengeBody:], p.signature(raw[:challengeBody], host)) {
+		return errChallenge
+	}
+	if p.now().After(challengeEnd(raw)) {
+		return errChallenge
+	}
+	return nil
+}
+
+func challengeEnd(raw []byte) time.Time {
+	return time.Unix(int64(binary.BigEndian.Uint64(raw[challengeRandom:challengeBody])), 0) //nolint:gosec // signed by signedChallenge
+}
+
+// spend makes a signed challenge work once. Only a valid passkey gets here, so strangers can't fill the list.
+func (p *Passkeys) spend(value string) error {
+	raw, err := base64.RawURLEncoding.DecodeString(value)
+	if err != nil {
+		return errChallenge
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	maps.DeleteFunc(p.spent, func(_ string, end time.Time) bool { return now.After(end) })
+	if _, again := p.spent[string(raw)]; again {
+		return errChallenge
+	}
+	if p.spent == nil {
+		p.spent = map[string]time.Time{}
+	}
+	p.spent[string(raw)] = challengeEnd(raw)
 	return nil
 }
 
@@ -89,7 +153,7 @@ func (p *Passkeys) take(purpose, value string) (webauthn.SessionData, error) {
 	c, ok := p.challenges[purpose+value]
 	delete(p.challenges, purpose+value)
 	if !ok || p.now().After(c.expires) {
-		return webauthn.SessionData{}, Message("this took too long; try again")
+		return webauthn.SessionData{}, errChallenge
 	}
 	return c.data, nil
 }
@@ -112,7 +176,8 @@ func (p *Passkeys) BeginRegistration(ctx context.Context, user db.User, host, or
 		return nil, err
 	}
 	id := strconv.FormatInt(user.ID, 10)
-	return options, p.keep("register:"+id+":", "register:"+id, data)
+	p.keep("register:"+id+":", "register:"+id, data)
+	return options, nil
 }
 
 func (p *Passkeys) FinishRegistration(ctx context.Context, user db.User, host, origin, name string, response []byte) (db.Passkey, error) {
@@ -146,13 +211,7 @@ func (p *Passkeys) FinishRegistration(ctx context.Context, user db.User, host, o
 	return p.Store.CreatePasskey(ctx, db.CreatePasskeyParams{UserID: user.ID, CredentialID: key.ID, Credential: string(raw), Name: clip(name, 60), CreatedAt: p.now().Unix()})
 }
 
-func passkeyPurpose(session *db.Session) (purpose, owner string) {
-	if session == nil {
-		return "login:", ""
-	}
-	owner = "confirm:" + strconv.FormatInt(session.ID, 10)
-	return owner + ":", owner
-}
+func confirmOwner(session *db.Session) string { return "confirm:" + strconv.FormatInt(session.ID, 10) }
 
 // BeginLogin offers any passkey stored on the device, so no address is asked for or revealed. session is set when
 // someone signed in confirms their identity.
@@ -161,12 +220,27 @@ func (p *Passkeys) BeginLogin(session *db.Session, host, origin string) (any, er
 	if err != nil {
 		return nil, err
 	}
-	options, data, err := rp.BeginDiscoverableLogin(webauthn.WithUserVerification(protocol.VerificationRequired))
+	want := []webauthn.LoginOption{webauthn.WithUserVerification(protocol.VerificationRequired)}
+	if session == nil {
+		want = append(want, webauthn.WithChallenge(p.signedChallenge(host)))
+	}
+	options, data, err := rp.BeginDiscoverableLogin(want...)
 	if err != nil {
 		return nil, err
 	}
-	purpose, owner := passkeyPurpose(session)
-	return options, p.keep(purpose, owner, data)
+	if session != nil {
+		owner := confirmOwner(session)
+		p.keep(owner+":", owner, data)
+	}
+	return options, nil
+}
+
+// begun returns what BeginLogin asked for.
+func (p *Passkeys) begun(session *db.Session, host, value string) (webauthn.SessionData, error) {
+	if session != nil {
+		return p.take(confirmOwner(session)+":", value)
+	}
+	return webauthn.SessionData{Challenge: value, RelyingPartyID: host, UserVerification: protocol.VerificationRequired}, p.checkSigned(value, host)
 }
 
 // FinishLogin returns the owner of the passkey.
@@ -175,8 +249,7 @@ func (p *Passkeys) FinishLogin(ctx context.Context, session *db.Session, host, o
 	if err != nil {
 		return db.User{}, Message("the passkey response could not be read")
 	}
-	purpose, _ := passkeyPurpose(session)
-	data, err := p.take(purpose, parsed.Response.CollectedClientData.Challenge)
+	data, err := p.begun(session, host, parsed.Response.CollectedClientData.Challenge)
 	if err != nil {
 		return db.User{}, err
 	}
@@ -197,6 +270,11 @@ func (p *Passkeys) FinishLogin(ctx context.Context, session *db.Session, host, o
 		found, err = p.user(ctx, user)
 		return found, err
 	}, data, parsed)
+	if err == nil && session == nil {
+		if err := p.spend(data.Challenge); err != nil {
+			return db.User{}, err
+		}
+	}
 	if err != nil || found.Disabled != 0 || !key.Flags.UserVerified {
 		return db.User{}, ErrInvalid
 	}

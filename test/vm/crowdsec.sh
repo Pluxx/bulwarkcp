@@ -128,10 +128,27 @@ for _ in $(seq 12); do ip netns exec crowd timeout 2 bash -c 'exec 3<>/dev/tcp/1
 until_ banned 198.18.0.2 || fail 'SSH is not watched any more'
 list=$(agent ban.list '{"since":0}' | tail -n 1)
 grep -q '"address":"198.18.0.2","tool":"crowdsec"' <<<"$list" || fail "the panel does not list the ban: $list"
+sleep 5 # a second rule, for slow attempts, bans a little later
 agent ban.remove '{"address":"198.18.0.2"}' >/dev/null
 if banned 198.18.0.2; then fail 'the panel cannot lift the ban'; fi
 agent ban.list '{"since":0}' | tail -n 1 | grep -q '"recent":[1-9]' || fail 'the count of bans is wrong'
 cscli decisions delete --all >/dev/null 2>&1
+
+echo '== but not of the server itself, when a site signs in to its public address'
+fails_from() { for _ in $(seq 12); do as_site timeout 2 bash -c 'exec 3<>/dev/tcp/11.22.33.45/22; echo nonsense >&3; cat <&3' >/dev/null 2>&1 || true; done; }
+ip addr add 11.22.33.45/32 dev lo
+fails_from # not known yet, so this has to lead to a ban, or the test proves nothing
+until_ banned 11.22.33.45 || fail 'the test does not lead to a ban'
+sleep 5 # for the second rule, too
+cscli decisions delete --all >/dev/null 2>&1
+systemctl restart bulwarkcp-agent # it looks for its addresses when it starts
+until_ grep -q 11.22.33.45 /etc/crowdsec/parsers/s02-enrich/bulwarkcp-own-addresses.yaml || fail 'the agent does not add its new address'
+sleep 4 # CrowdSec starts again
+until_ systemctl is-active -q crowdsec || fail 'CrowdSec does not start with the list of addresses'
+fails_from
+sleep 15
+if banned 11.22.33.45; then fail 'the server is banned'; fi
+ip addr del 11.22.33.45/32 dev lo
 remove_site crowda
 echo "memory: crowdsec $(pss crowdsec), bouncer $(pss crowdsec-firewall-bouncer)"
 

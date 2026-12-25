@@ -121,13 +121,14 @@ func (q *Queries) AddTraffic(ctx context.Context, arg AddTrafficParams) error {
 }
 
 const changeAlert = `-- name: ChangeAlert :exec
-UPDATE alerts SET severity = ?, title = ?, detail = ? WHERE id = ?
+UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ? WHERE id = ?
 `
 
 type ChangeAlertParams struct {
 	Severity string
 	Title    string
 	Detail   string
+	Cause    string
 	ID       int64
 }
 
@@ -136,13 +137,14 @@ func (q *Queries) ChangeAlert(ctx context.Context, arg ChangeAlertParams) error 
 		arg.Severity,
 		arg.Title,
 		arg.Detail,
+		arg.Cause,
 		arg.ID,
 	)
 	return err
 }
 
 const createAlert = `-- name: CreateAlert :one
-INSERT INTO alerts (key, severity, title, detail, site_id, opened_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO alerts (key, severity, title, detail, cause, site_id, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateAlertParams struct {
@@ -150,6 +152,7 @@ type CreateAlertParams struct {
 	Severity string
 	Title    string
 	Detail   string
+	Cause    string
 	SiteID   *int64
 	OpenedAt int64
 }
@@ -160,6 +163,7 @@ func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) (int64
 		arg.Severity,
 		arg.Title,
 		arg.Detail,
+		arg.Cause,
 		arg.SiteID,
 		arg.OpenedAt,
 	)
@@ -442,7 +446,7 @@ func (q *Queries) FirstFineSample(ctx context.Context, arg FirstFineSampleParams
 }
 
 const getAlert = `-- name: GetAlert :one
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified FROM alerts WHERE id = ?
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause FROM alerts WHERE id = ?
 `
 
 func (q *Queries) GetAlert(ctx context.Context, id int64) (Alert, error) {
@@ -458,6 +462,7 @@ func (q *Queries) GetAlert(ctx context.Context, id int64) (Alert, error) {
 		&i.OpenedAt,
 		&i.ResolvedAt,
 		&i.Notified,
+		&i.Cause,
 	)
 	return i, err
 }
@@ -532,7 +537,7 @@ func (q *Queries) LatestSample(ctx context.Context, at int64) ([]Metric, error) 
 }
 
 const listAlerts = `-- name: ListAlerts :many
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified FROM alerts WHERE (CAST(?1 AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause FROM alerts WHERE (CAST(?1 AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200
 `
 
 func (q *Queries) ListAlerts(ctx context.Context, onlyOpen int64) ([]Alert, error) {
@@ -554,6 +559,7 @@ func (q *Queries) ListAlerts(ctx context.Context, onlyOpen int64) ([]Alert, erro
 			&i.OpenedAt,
 			&i.ResolvedAt,
 			&i.Notified,
+			&i.Cause,
 		); err != nil {
 			return nil, err
 		}
@@ -702,7 +708,7 @@ func (q *Queries) MetricStacks(ctx context.Context) ([]string, error) {
 }
 
 const openAlert = `-- name: OpenAlert :one
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified FROM alerts WHERE key = ? AND resolved_at = 0
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause FROM alerts WHERE key = ? AND resolved_at = 0
 `
 
 func (q *Queries) OpenAlert(ctx context.Context, key string) (Alert, error) {
@@ -718,6 +724,7 @@ func (q *Queries) OpenAlert(ctx context.Context, key string) (Alert, error) {
 		&i.OpenedAt,
 		&i.ResolvedAt,
 		&i.Notified,
+		&i.Cause,
 	)
 	return i, err
 }
@@ -774,7 +781,7 @@ func (q *Queries) RequestsByDomain(ctx context.Context, arg RequestsByDomainPara
 }
 
 const resolveAlert = `-- name: ResolveAlert :many
-UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified
+UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause
 `
 
 type ResolveAlertParams struct {
@@ -801,6 +808,7 @@ func (q *Queries) ResolveAlert(ctx context.Context, arg ResolveAlertParams) ([]A
 			&i.OpenedAt,
 			&i.ResolvedAt,
 			&i.Notified,
+			&i.Cause,
 		); err != nil {
 			return nil, err
 		}
@@ -1116,16 +1124,25 @@ func (q *Queries) TrafficTotals(ctx context.Context, hour int64) ([]TrafficTotal
 
 const trimTopPaths = `-- name: TrimTopPaths :exec
 DELETE FROM site_top_paths WHERE site_top_paths.site_id = ?1 AND site_top_paths.day = ?2 AND site_top_paths.path NOT IN (
-    SELECT t.path FROM site_top_paths t WHERE t.site_id = ?1 AND t.day = ?2 ORDER BY t.requests DESC, t.path LIMIT 200)
+    SELECT t.path FROM site_top_paths t WHERE t.site_id = ?1 AND t.day = ?2 ORDER BY t.requests DESC, t.path LIMIT ?3)
+    AND (SELECT count(*) FROM site_top_paths c WHERE c.site_id = ?1 AND c.day = ?2) > ?4
 `
 
 type TrimTopPathsParams struct {
 	SiteID int64
 	Day    int64
+	Keep   int64
+	Above  int64
 }
 
+// Only above a limit: cut after every batch, a path that becomes popular later in the day would never get in.
 func (q *Queries) TrimTopPaths(ctx context.Context, arg TrimTopPathsParams) error {
-	_, err := q.db.ExecContext(ctx, trimTopPaths, arg.SiteID, arg.Day)
+	_, err := q.db.ExecContext(ctx, trimTopPaths,
+		arg.SiteID,
+		arg.Day,
+		arg.Keep,
+		arg.Above,
+	)
 	return err
 }
 

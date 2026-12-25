@@ -9,9 +9,9 @@
   import { saveSettings, type Settings } from './queries.ts';
 
   const t = messages('settings.confirm', {
-    title: 'Confirm risky actions', on: 'The panel asks for the authenticator or passkey again before risky actions such as deleting a site, when the last confirmation is older than 10 minutes.',
+    title: 'Confirm risky actions', on: 'Before risky actions such as deleting a site, the panel asks again for the authenticator or passkey, or for the password of an account without them, when the last confirmation is older than 10 minutes.',
     off: 'Signing in is enough: anybody at an open browser can do everything you can.', always: 'Changes to sign-in data and accounts always ask.',
-    offTitle: 'Stop confirming risky actions?', offBody: 'Signing in is then enough for everybody who uses this panel. Anybody at an open browser can delete sites and databases without another question for the authenticator.', offAction: 'Stop confirming', saved: 'Setting saved',
+    offTitle: 'Stop confirming risky actions?', offBody: 'Signing in is then enough for everybody who uses this panel. Anybody at an open browser can delete sites and databases without another confirmation.', offAction: 'Stop confirming', saved: 'Setting saved',
   });
   let { settings }: { settings: Settings } = $props();
   const on = $derived(settings.confirm_actions ?? true);

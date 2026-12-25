@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -42,7 +43,7 @@ func TestParsePanelReleases(t *testing.T) {
 func TestJudgePanelIndex(t *testing.T) {
 	now := time.Date(2026, 12, 24, 4, 0, 0, 0, time.UTC)
 	index := func(suite, codename, until string) string {
-		return "-----BEGIN PGP SIGNED MESSAGE-----\nHash: SHA512\n\nOrigin: BulwarkCP\nSuite: " + suite + "\nCodename: " + codename + "\nValid-Until: " + until + "\nSHA256:\n ab 1 main/Suite:\n"
+		return "Origin: BulwarkCP\nSuite: " + suite + "\nCodename: " + codename + "\nValid-Until: " + until + "\nSHA256:\n ab 1 main/Suite:\n"
 	}
 	for _, c := range []struct{ name, text, want string }{
 		{"valid", index("stable", "stable", "Thu, 07 Jan 2027 04:00:00 UTC"), ""},
@@ -55,6 +56,39 @@ func TestJudgePanelIndex(t *testing.T) {
 	} {
 		if got := judgePanelIndex(c.text, "stable", now); got != c.want {
 			t.Errorf("%s: %q", c.name, got)
+		}
+	}
+}
+
+func TestOnlySignedTextCounts(t *testing.T) {
+	const (
+		begin = "-----BEGIN PGP SIGNED MESSAGE-----\n"
+		body  = "Suite: stable\nSHA256:\n ab 1 main/x"
+		end   = "\n-----BEGIN PGP SIGNATURE-----\n\niQ==\n-----END PGP SIGNATURE-----\n"
+	)
+	for _, good := range []string{begin + "Hash: SHA512\n\n" + body + end, begin + "Hash: SHA512\nHash: SHA256\n\n" + body + end + "\n"} {
+		if got, ok := signedText(good); !ok || got != body {
+			t.Errorf("%q gives %q", good, got)
+		}
+	}
+	good := begin + "Hash: SHA512\n\n" + body + end
+	for name, text := range map[string]string{
+		"text before":        "Suite: beta\n" + good,
+		"empty line before":  "\n" + good,
+		"text after":         good + "Suite: beta\n",
+		"second block":       good + good,
+		"second signature":   good + end[1:],
+		"unknown header":     begin + "Hash: SHA512\nSuite: beta\n\n" + body + end,
+		"no header":          begin + "\n" + body + end,
+		"line with a space":  begin + "Hash: SHA512\n \nSuite: beta\n\n" + body + end,
+		"dash":               begin + "Hash: SHA512\n\n" + body + "\n- Suite: beta" + end,
+		"no signature":       begin + "Hash: SHA512\n\n" + body,
+		"no end":             begin + "Hash: SHA512\n\n" + body + "\n-----BEGIN PGP SIGNATURE-----\n\niQ==\n",
+		"text without frame": body,
+		"empty":              "",
+	} {
+		if got, ok := signedText(text); ok {
+			t.Errorf("%s: accepted as %q", name, got)
 		}
 	}
 }
@@ -115,6 +149,22 @@ func TestOnlyAClashIsTriedAgain(t *testing.T) {
 	} {
 		if got := otherWasFaster(c.err); got != c.want {
 			t.Errorf("%v: %v", c.err, got)
+		}
+	}
+}
+
+func TestReadDownload(t *testing.T) {
+	dir := t.TempDir()
+	good, large, link, pipe := dir+"/good", dir+"/large", dir+"/link", dir+"/pipe"
+	if err := errors.Join(os.WriteFile(good, []byte("12345678"), 0o600), os.WriteFile(large, []byte("123456789"), 0o600), os.Symlink(good, link), syscall.Mkfifo(pipe, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := readDownload(good, 8); err != nil || string(data) != "12345678" {
+		t.Errorf("%q %v", data, err)
+	}
+	for _, bad := range []string{large, link, pipe, dir, dir + "/missing"} {
+		if data, err := readDownload(bad, 8); err == nil {
+			t.Errorf("%s was read: %q", bad, data)
 		}
 	}
 }

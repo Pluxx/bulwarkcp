@@ -71,7 +71,7 @@ func memorySources(r *reader) []*source {
 	read := keyed("/proc/meminfo", meminfoKeys...)
 	out := []*source{{name: "meminfo", size: extra + memExtra, defs: grouped("memory", defs), read: func(r *reader, now []float64) {
 		read(r, now)
-		now[extra+memUsed] = now[at("MemTotal")] - now[at("MemAvailable")]
+		now[extra+memUsed] = now[at("MemTotal")] - now[at("MemAvailable")] - r.zfsCache()
 		now[extra+swapUsed] = now[at("SwapTotal")] - now[at("SwapFree")]
 		now[extra+hugeUsed] = now[at("HugePages_Total")] - now[at("HugePages_Free")]
 	}}}
@@ -79,6 +79,25 @@ func memorySources(r *reader) []*source {
 		out = append(out, vmstat())
 	}
 	return append(append(out, zram(r)...), eccSources(r)...)
+}
+
+const arcstats = "/proc/spl/kstat/zfs/arcstats"
+
+// zfsCache is the part of the file cache of ZFS, in kB, that is given back on demand. The kernel counts all of it as used.
+func (r *reader) zfsCache() float64 {
+	size, least := 0.0, 0.0
+	r.lines(arcstats, func(line []byte) { // name, type, value
+		name, rest := field(line)
+		_, rest = field(rest)
+		value, _ := field(rest)
+		switch string(name) {
+		case "size":
+			size = number(value)
+		case "c_min":
+			least = number(value)
+		}
+	})
+	return max(0, size-least) / 1024
 }
 
 // meminfo returns one value in bytes, or for pages their number times 1024.

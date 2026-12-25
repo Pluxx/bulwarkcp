@@ -29,6 +29,9 @@
       if (data.kind === 'feature.set' && (data.state === 'failed' || data.state === 'canceled')) started = false;
     }),
   );
+  $effect(() => {
+    if (!off) started = false;
+  });
   async function switchOn() {
     started = true;
     // The page changes by itself: the finished job refreshes the session.

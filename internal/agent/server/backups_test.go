@@ -1,13 +1,16 @@
 package server
 
 import (
+	"context"
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 	"testing"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
 )
 
 func TestBackupEnvironmentIsLimited(t *testing.T) {
@@ -51,6 +54,9 @@ func TestSealedUnitsHoldOneSite(t *testing.T) {
 		}
 		if slices.Contains(props, "PrivateNetwork=yes") != test.offline {
 			t.Errorf("%s: offline is not %v", name, test.offline)
+		}
+		if closed := slices.ContainsFunc(props, func(p string) bool { return strings.HasPrefix(p, "IPAddressDeny=0.0.0.0/8 127.0.0.0/8 ") }); closed == test.offline {
+			t.Errorf("%s: the server itself is closed: %v", name, closed)
 		}
 		for _, p := range props {
 			_, bound, _ := strings.Cut(p, "Paths=")
@@ -142,5 +148,46 @@ func TestUnreachableStorageIsNotEmpty(t *testing.T) {
 	}
 	if neverUsed(nil) || !neverUsed(&exec.Error{Code: 10}) {
 		t.Error("exit code 10 means a missing repository, success doesn't")
+	}
+}
+
+func TestStorageIsHere(t *testing.T) {
+	for output, want := range map[string]bool{
+		`Fatal: Head "https://:***@here.test:9/config": dial tcp 127.0.0.1:9: i/o timeout`:   true,
+		`dial tcp [::1]:443: connect: operation not permitted`:                               true,
+		`dial tcp [::ffff:169.254.169.254]:80: i/o timeout`:                                  true,
+		`bulwarkcp-agent: ` + validate.ErrStorageIsHere.Error():                              true,
+		`dial tcp 192.168.1.5:9: i/o timeout`:                                                false,
+		`dial tcp: lookup here.test on 127.0.0.53:53: no such host`:                          false,
+		`dial tcp 203.0.113.9:443: connect: connection refused, 127.0.0.1:9 is not involved`: false,
+	} {
+		if got := storageIsHere(output); got != want {
+			t.Errorf("%s: %v", output, got)
+		}
+	}
+}
+
+func TestCheckStorageHost(t *testing.T) {
+	names := map[string][]string{
+		"here.test": {"127.0.0.1", "::1"}, "metadata.test": {"169.254.169.254"}, "both.test": {"127.0.0.1", "192.168.1.5"}, "nas.test": {"192.168.1.5"}, "empty.test": {},
+	}
+	lookup := func(_ context.Context, _, host string) (out []netip.Addr, err error) {
+		found, ok := names[host]
+		if !ok {
+			return nil, errors.New("no such host")
+		}
+		for _, a := range found {
+			out = append(out, netip.MustParseAddr(a))
+		}
+		return out, nil
+	}
+	for repository, refused := range map[string]bool{
+		"rest:https://here.test:8000/a/": true, "s3:https://here.test:9000/bucket": true, "s3:https://metadata.test/bucket": true,
+		"s3:https://both.test/bucket": false, "rest:https://nas.test/": false, "rest:https://empty.test/": false, "rest:https://unknown.test/": false,
+		"b2:here.test:x": false, "gdrive:here.test": false, "onedrive:x": false, "local:here": false, "rest:https://%zz/": false,
+	} {
+		if err := checkStorageHost(t.Context(), repository, lookup); errors.Is(err, validate.ErrStorageIsHere) != refused || (err != nil) != refused {
+			t.Errorf("%s: %v", repository, err)
+		}
 	}
 }

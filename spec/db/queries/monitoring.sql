@@ -41,8 +41,10 @@ DELETE FROM site_requests WHERE (step = 300 AND at < sqlc.arg(fine)) OR (step = 
 INSERT INTO site_top_paths (site_id, day, path, requests, errors) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (site_id, day, path) DO UPDATE SET requests = requests + excluded.requests, errors = errors + excluded.errors;
 -- name: TrimTopPaths :exec
+-- Only above a limit: cut after every batch, a path that becomes popular later in the day would never get in.
 DELETE FROM site_top_paths WHERE site_top_paths.site_id = sqlc.arg(site_id) AND site_top_paths.day = sqlc.arg(day) AND site_top_paths.path NOT IN (
-    SELECT t.path FROM site_top_paths t WHERE t.site_id = sqlc.arg(site_id) AND t.day = sqlc.arg(day) ORDER BY t.requests DESC, t.path LIMIT 200);
+    SELECT t.path FROM site_top_paths t WHERE t.site_id = sqlc.arg(site_id) AND t.day = sqlc.arg(day) ORDER BY t.requests DESC, t.path LIMIT sqlc.arg(keep))
+    AND (SELECT count(*) FROM site_top_paths c WHERE c.site_id = sqlc.arg(site_id) AND c.day = sqlc.arg(day)) > sqlc.arg(above);
 -- name: SiteTraffic :many
 SELECT * FROM site_traffic WHERE site_id = ? AND hour >= ? ORDER BY hour LIMIT 2200;
 -- name: SiteTopPaths :many
@@ -81,9 +83,9 @@ SELECT * FROM alerts WHERE id = ?;
 -- name: ListAlerts :many
 SELECT * FROM alerts WHERE (CAST(sqlc.arg(only_open) AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200;
 -- name: CreateAlert :one
-INSERT INTO alerts (key, severity, title, detail, site_id, opened_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO alerts (key, severity, title, detail, cause, site_id, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id;
 -- name: ChangeAlert :exec
-UPDATE alerts SET severity = ?, title = ?, detail = ? WHERE id = ?;
+UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ? WHERE id = ?;
 -- name: ResolveAlert :many
 UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING *;
 -- name: SetAlertNotified :exec

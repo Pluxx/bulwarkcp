@@ -6,11 +6,13 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/metrics"
 	"bulwarkcp/internal/notify"
 	"bulwarkcp/internal/store/db"
 	"bulwarkcp/internal/traffic"
@@ -52,6 +54,37 @@ func TestMetricsAccess(t *testing.T) {
 	}
 	if values := admin.want(200, "", "GET", "/dashboard", nil); len(values["now"].(map[string]any)) != 3 || values["sites"] != 2.0 {
 		t.Fatalf("dashboard of an admin: %v", values)
+	}
+}
+
+func TestLimitedAccountsSeeNoDevices(t *testing.T) {
+	for id, want := range map[string]bool{
+		"disk.read": false, "disk.sda.read": true, "net.in": false, "net.backlog_drops": false, "net.eth0.in": true, "raid.md0.degraded": true,
+		"space.root.used": false, "space.mnt_backup.used": true, "cpu.used": false, "site.disk.memory": false,
+	} {
+		if metrics.OfDevice(id) != want {
+			t.Errorf("%s: %v", id, !want)
+		}
+	}
+	a := newTestAPI(t)
+	devices := func(rows []map[string]any) bool { return slices.ContainsFunc(column(rows, "id"), metrics.OfDevice) }
+	if devices(a.as(auth.RoleViewer, a.site("mine").ID).list("/metrics/catalog")) {
+		t.Error("the catalog of a limited account names devices")
+	}
+	if got := withoutDevices(`{"at":5,"values":{"cpu.used":1.5,"disk.sda.read":2,"space.srv.used":3}}`); got != `{"at":5,"values":{"cpu.used":1.5}}` {
+		t.Error(got)
+	}
+}
+
+func TestMetricsOfADeletedSiteAreForgotten(t *testing.T) {
+	a := newTestAPI(t)
+	a.site("mine")
+	a.exec(`INSERT INTO settings (key, value) VALUES ('metrics.enabled', '["site.gone.memory","stack.gone.memory","site.mine.absent","temp.absent"]')`)
+	if w := a.as(auth.RoleAdmin).do("PUT", "/metrics/catalog", map[string]any{"enabled": []string{"load.1"}}); w.Code != 204 {
+		t.Fatalf("select: %d %s", w.Code, w.Body)
+	}
+	if kept, err := metrics.Load(t.Context(), a.Store); err != nil || !slices.Equal(kept.Selected, []string{"load.1", "site.mine.absent", "temp.absent"}) {
+		t.Fatalf("%v %v", kept.Selected, err)
 	}
 }
 
@@ -195,6 +228,24 @@ func TestChannels(t *testing.T) {
 	}
 	admin.want(204, "", "DELETE", path, nil)
 	admin.want(404, "not_found", "DELETE", path, nil)
+}
+
+func TestLimitHoldsForRequestsAtOnce(t *testing.T) {
+	a := newTestAPI(t)
+	admin := a.as(auth.RoleAdmin)
+	for range maxChannels - 1 {
+		a.exec("INSERT INTO channels (name, kind, config_enc) VALUES ('x', 'webhook', x'')")
+	}
+	var asking sync.WaitGroup
+	for range 8 {
+		asking.Go(func() {
+			admin.do("POST", "/channels", map[string]any{"name": "Ops", "kind": "webhook", "config": map[string]string{"url": "https://example.com/"}, "min_severity": "info", "enabled": true})
+		})
+	}
+	asking.Wait()
+	if n := a.number("SELECT count(*) FROM channels"); n != maxChannels {
+		t.Errorf("%d channels", n)
+	}
 }
 
 func TestTraffic(t *testing.T) {

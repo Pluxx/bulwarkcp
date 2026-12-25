@@ -253,7 +253,7 @@ func runInstaller(ctx context.Context, in WordPressIn, stage string, clear bool)
 		return err
 	}
 	out, err := exec.Run(ctx, exec.Cmd{
-		Bin: exec.Env, Env: append(databaseEnv(in.Database), "HOME="+SiteDir(in.Site)+"/tmp"), Stdin: bytes.NewReader(input),
+		Bin: exec.Env, Env: append(databaseEnv(in.Database), "HOME=/tmp"), Stdin: bytes.NewReader(input),
 		Args: []string{
 			PHPBinary(in.PHP), "-d", "display_errors=0", "-d", "log_errors=0", "-d", "zend.exception_ignore_args=1", "-d", "memory_limit=256M",
 			"-r", wordPressInstaller,

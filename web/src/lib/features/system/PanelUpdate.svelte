@@ -56,6 +56,7 @@
       const last = update?.last?.finished_at ?? 0;
       starter = await startJob(ok(api.POST('/system/panel-update', { body: { version } })), { log: true });
       startedAfter = last;
+      void query.refetch(); // begins the polling
     });
   }
 </script>
@@ -82,7 +83,7 @@
           {#if last.reason}<p class="break-words text-muted">{t('reason', { reason: last.reason })}</p>{/if}
         </Notice>
       {/if}
-      {#if update.repository}{#key update.plan}<PanelUpdatePlan plan={update.plan} />{/key}{/if}
+      {#if update.repository}<PanelUpdatePlan plan={update.plan} />{/if}
     </div>
   </Section>
 {/if}

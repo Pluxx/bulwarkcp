@@ -437,6 +437,10 @@ func TestAddShellKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	add(owner, other, newKey(t), true, 403, "reauth_required")
+	add(owner, other, newKey(t), false, 403, "reauth_required") // SFTP outlives the session just as well
+	if _, err := a.Store.DB.ExecContext(t.Context(), "UPDATE sessions SET reauth_at = unixepoch()"); err != nil {
+		t.Fatal(err)
+	}
 	add(owner, other, newKey(t), false, 202, "")
 	_, token, err := a.Auth.NewAPIToken(t.Context(), owner.user.ID, nil, "ci", false, time.Hour)
 	if err != nil {

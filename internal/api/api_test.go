@@ -9,18 +9,20 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/events"
+	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
 
-const testPassword = "correct horse battery staple"
+const testPassword = "Correct-horse-battery-staple-1"
 
 type testAPI struct {
 	*Server
@@ -43,6 +45,7 @@ func newTestAPI(t *testing.T) *testAPI {
 		t.Fatal(err)
 	}
 	s := &Server{Store: st, Box: box, Auth: &auth.Passkeys{Service: &auth.Service{Store: st, Box: box}}, Agent: &ops.Client{Socket: filepath.Join(t.TempDir(), "none")}, Hub: &events.Hub{Store: st}, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Version: "test"}
+	s.ai.module = &jobs.Module{}
 	return &testAPI{Server: s, t: t, h: s.Handler(http.NotFoundHandler())}
 }
 
@@ -176,6 +179,81 @@ func TestRequestForgery(t *testing.T) {
 	p.header = http.Header{"Sec-Fetch-Site": {"cross-site"}}
 	if w := p.do("POST", "/account/tokens", map[string]any{"name": "x", "read_only": true, "days": 1}); w.Code != 403 {
 		t.Fatalf("cross-site: %d", w.Code)
+	}
+}
+
+func TestOtherWebsitesGetNoAnswer(t *testing.T) {
+	a := newTestAPI(t)
+	p := a.as(auth.RoleOwner)
+	for site, want := range map[string]int{"same-site": 403, "cross-site": 403, "same-origin": 200, "none": 200, "": 200} {
+		p.header = http.Header{"Sec-Fetch-Site": {site}, "Sec-Fetch-Mode": {"navigate"}}
+		if site == "" {
+			p.header = nil
+		}
+		for _, where := range []string{"/session", "/sites"} {
+			if w := p.do("GET", where, nil); w.Code != want || want == 403 && !strings.Contains(w.Body.String(), "cross_site") {
+				t.Errorf("%s from %q: %d %s", where, site, w.Code, w.Body)
+			}
+		}
+	}
+}
+
+// A page on another port of the same host can plant cookies. Which one is ours can't be told, so none counts.
+func TestPlantedCookiesSignNobodyIn(t *testing.T) {
+	a := newTestAPI(t)
+	owner, attacker := a.as(auth.RoleOwner), a.as(auth.RoleViewer)
+	get := func(cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "http://localhost:8443/api/sites/1/files", nil)
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		a.h.ServeHTTP(w, r)
+		return w
+	}
+	if w := get(owner.cookie); w.Code == 401 || len(w.Result().Cookies()) != 0 {
+		t.Fatalf("one cookie: %d", w.Code)
+	}
+	for _, both := range [][]*http.Cookie{{attacker.cookie, owner.cookie}, {owner.cookie, attacker.cookie}, {owner.cookie, owner.cookie}} {
+		w := get(both...)
+		if w.Code != 401 {
+			t.Errorf("two session cookies: %d %s", w.Code, w.Body)
+		}
+		gone := map[string]int{}
+		for _, c := range w.Result().Cookies() {
+			if c.Name != auth.CookieName(false) || c.MaxAge >= 0 || c.Value != "" {
+				t.Errorf("%v", c)
+			}
+			gone[c.Path]++
+		}
+		for _, path := range []string{"/", "/api", "/api/", "/api/sites", "/api/sites/1", "/api/sites/1/files"} {
+			if gone[path] != 2 { // with and without a partition
+				t.Errorf("%s: %d cookies removed", path, gone[path])
+			}
+		}
+	}
+
+	// The next sign-in works, also while a planted cookie of a known browser is still there.
+	raw, _ := json.Marshal(map[string]string{"email": owner.user.Email, "password": testPassword})
+	r := httptest.NewRequest("POST", "http://localhost:8443/api/login", bytes.NewReader(raw))
+	r.Header.Set("Content-Type", "application/json")
+	for _, value := range []string{"x", "y"} {
+		r.AddCookie(&http.Cookie{Name: auth.CookieName(false), Value: value})
+		r.AddCookie(&http.Cookie{Name: auth.DeviceCookieName(false), Value: value})
+	}
+	w := httptest.NewRecorder()
+	a.h.ServeHTTP(w, r)
+	var last *http.Cookie // browsers keep the last one of a name and path
+	for _, c := range w.Result().Cookies() {
+		if c.Name == auth.CookieName(false) && c.Path == "/" && !c.Partitioned {
+			last = c
+		}
+	}
+	if w.Code != 200 || last == nil || last.Value == "" || last.MaxAge < 0 {
+		t.Fatalf("sign-in: %d %s, %v", w.Code, w.Body, last)
+	}
+	if n := len(cookiePaths("/" + strings.Repeat("a/", 1000))); n > maxCookiePaths+2 {
+		t.Errorf("a long address removes %d cookies", n)
 	}
 }
 

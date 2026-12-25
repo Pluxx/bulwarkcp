@@ -43,3 +43,25 @@ func TestPharFile(t *testing.T) {
 		}
 	}
 }
+
+func TestPharToolIsNeverReplacedByAnOlderOne(t *testing.T) {
+	dir := t.TempDir()
+	put := func(name, version string) string {
+		t.Helper()
+		file := filepath.Join(dir, name)
+		if err := os.WriteFile(file, archive([][2]string{{"VERSION", version}}), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+	tool := pharTool{id: "tool", file: filepath.Join(dir, "installed"), inside: "VERSION", version: tagVersion}
+	if err := tool.notOlder(put("download", "2.9.0")); err != nil {
+		t.Error("the first installation:", err)
+	}
+	put("installed", "2.10.0")
+	for version, ok := range map[string]bool{"2.10.0": true, "2.10.1": true, "2.9.9": false, "no version": false} {
+		if err := tool.notOlder(put("download", version)); (err == nil) != ok {
+			t.Errorf("%s: %v", version, err)
+		}
+	}
+}

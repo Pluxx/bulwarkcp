@@ -1,0 +1,26 @@
+# Built by packaging/packs/llm/build. No scripts, no configuration files, no units: the agent refuses a pack that has any.
+name: bulwarkcp-pack-llm
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: admin
+priority: optional
+license: Apache-2.0
+homepage: https://github.com/Pluxx/bulwarkcp
+maintainer: BulwarkCP <noreply@localhost>
+description: |
+  LLM Module for BulwarkCP.
+  Connects the panel to language models: Anthropic, Google Gemini, OpenAI, Mistral, DeepSeek or a server of your own.
+depends:
+  - bulwarkcp
+  - ca-certificates
+contents:
+  - { src: dist/packs/bulwarkcp-pack-llm, dst: /usr/lib/bulwarkcp/packs/llm/bulwarkcp-pack-llm, file_info: { mode: 0755 } }
+  - { src: packaging/packs/llm/manifest.json, dst: /usr/lib/bulwarkcp/packs/llm/manifest.json, file_info: { mode: 0644 } }
+  - { src: LICENSE, dst: /usr/share/doc/bulwarkcp-pack-llm/copyright, file_info: { mode: 0644 } }
+  - { src: NOTICE, dst: /usr/share/doc/bulwarkcp-pack-llm/NOTICE, file_info: { mode: 0644 } }
+  - { src: build/packs/llm/THIRD-PARTY.txt, dst: /usr/share/doc/bulwarkcp-pack-llm/THIRD-PARTY.txt, file_info: { mode: 0644 } }
+deb:
+  compression: xz
+  fields:
+    Bulwarkcp-Protocol: ${PROTOCOL} # so that the package index has it, too

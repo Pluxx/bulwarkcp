@@ -22,7 +22,7 @@ func (a *Agent) CertInstall(ctx context.Context, in ops.CertInstallIn) (out ops.
 	if err := validate.KeyPair(in.CertificatePEM, in.KeyPEM); err != nil {
 		return out, proto.Errorf("invalid", "%v", err)
 	}
-	unlock, err := a.locks.lock(ctx, nginxLock)
+	unlock, err := a.lockNginx(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -70,7 +70,7 @@ func certUsers(name string) ([]string, error) {
 }
 
 func (a *Agent) CertDelete(ctx context.Context, in ops.CertDeleteIn) (out ops.CertDeleteOut, err error) {
-	unlock, err := a.locks.lock(ctx, nginxLock)
+	unlock, err := a.lockNginx(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -89,7 +89,7 @@ func (a *Agent) CertDelete(ctx context.Context, in ops.CertDeleteIn) (out ops.Ce
 }
 
 func (a *Agent) PanelExpose(ctx context.Context, in ops.PanelExposeIn) (out ops.PanelExposeOut, err error) {
-	unlock, err := a.locks.lock(ctx, nginxLock)
+	unlock, err := a.lockNginx(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -128,7 +128,7 @@ func (a *Agent) PanelExpose(ctx context.Context, in ops.PanelExposeIn) (out ops.
 }
 
 func (a *Agent) PanelUnexpose(ctx context.Context, _ ops.PanelUnexposeIn) (out ops.PanelUnexposeOut, err error) {
-	unlock, err := a.locks.lock(ctx, nginxLock)
+	unlock, err := a.lockNginx(ctx)
 	if err != nil {
 		return out, err
 	}

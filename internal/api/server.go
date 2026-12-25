@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
@@ -26,7 +27,7 @@ import (
 	"bulwarkcp/internal/store/db"
 )
 
-const anonymousAudits = 60 // per minute
+const anonymousAudits = 60 // a minute, each for failed sign-ins, failed passkeys and the rest
 
 // Permission is one row of the generated table.
 type Permission struct {
@@ -57,9 +58,13 @@ type Server struct {
 	Version   string
 	sources   limiter // sign-ins by where they come from; strangers can fill it
 	logins    limiter // sign-ins by account and listener; strangers can't make up a key
+	devices   limiter // sign-ins by known browser
+	passkeys  limiter // passkey sign-ins by where they come from
 	hooks     limiter // webhooks by where they come from
 	audits    limiter
+	dropped   droppedAudits
 	customers limiter // requests of each
+	logChecks limiter
 	streams   streamCount
 	shells    terminals
 	ssh       sshShells
@@ -91,10 +96,11 @@ func badInput(field, format string, args ...any) error {
 }
 
 var (
-	errNotFound = &Problem{Status: http.StatusNotFound, Code: "not_found", Message: "This doesn't exist, or you have no access to it."}
-	errDenied   = &Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Your role doesn't allow this."}
-	errSignIn   = &Problem{Status: http.StatusUnauthorized, Code: "signed_out", Message: "Sign in to continue."}
-	errReauth   = &Problem{Status: http.StatusForbidden, Code: "reauth_required", Message: "Confirm your identity to continue."}
+	errNotFound  = &Problem{Status: http.StatusNotFound, Code: "not_found", Message: "This doesn't exist, or you have no access to it."}
+	errDenied    = &Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Your role doesn't allow this."}
+	errSignIn    = &Problem{Status: http.StatusUnauthorized, Code: "signed_out", Message: "Sign in to continue."}
+	errReauth    = &Problem{Status: http.StatusForbidden, Code: "reauth_required", Message: "Confirm your identity to continue."}
+	errElsewhere = &Problem{Status: http.StatusForbidden, Code: "cross_site", Message: "This request came from another website. Open the panel itself."}
 )
 
 type ctxKey struct{}
@@ -199,9 +205,7 @@ func newRequest(w http.ResponseWriter, r *http.Request) *request {
 		req.proxied, req.https = true, r.Header.Get("X-Forwarded-Proto") == "https"
 		req.client.IP, req.client.Local = r.Header.Get("X-Real-IP"), false
 	}
-	if c, err := r.Cookie(auth.DeviceCookieName(req.https)); err == nil {
-		req.client.Device = c.Value
-	}
+	req.client.Device = ownCookie(w, r, auth.DeviceCookieName(req.https), req.https)
 	scheme := "http://"
 	if req.https {
 		scheme = "https://"
@@ -210,10 +214,59 @@ func newRequest(w http.ResponseWriter, r *http.Request) *request {
 	return req
 }
 
+// ownCookie returns the value of a cookie that says who somebody is, or "" if the browser sends several of that name. Cookies don't
+// belong to a port: a page of another program on localhost can plant one for a longer path, which browsers send first. Then nobody can
+// tell which one is ours, so all of them are deleted, and signing in works again with the next request.
+func ownCookie(w http.ResponseWriter, r *http.Request, name string, https bool) string {
+	found := r.CookiesNamed(name)
+	switch len(found) {
+	case 0:
+		return ""
+	case 1:
+		return found[0].Value
+	}
+	for _, path := range cookiePaths(r.URL.EscapedPath()) {
+		gone := http.Cookie{Name: name, Path: path, HttpOnly: true, Secure: https, SameSite: http.SameSiteStrictMode, MaxAge: -1} //nolint:gosec // Secure follows the scheme, as for the session
+		http.SetCookie(w, &gone)
+		gone.Secure, gone.Partitioned = true, true // browsers keep these apart from the others
+		http.SetCookie(w, &gone)
+	}
+	return ""
+}
+
+// maxCookiePaths is more than any route has.
+const maxCookiePaths = 32
+
+// cookiePaths lists the paths whose cookies a browser sends to this one.
+func cookiePaths(path string) []string {
+	out := []string{"/"}
+	for i := 1; i < len(path) && len(out) < maxCookiePaths; i++ {
+		if path[i] == '/' {
+			out = append(out, path[:i], path[:i+1])
+		}
+	}
+	if !strings.HasSuffix(path, "/") {
+		out = append(out, path)
+	}
+	return out
+}
+
+// fromElsewhere reports whether a page of another origin made the browser send this. The panel itself, a typed address and programs, which
+// send no such header, aren't meant. No page elsewhere has to open anything below /api: sign-ins, invitations and connected apps come
+// back to pages of the UI.
+func fromElsewhere(r *http.Request) bool {
+	site := r.Header.Get("Sec-Fetch-Site")
+	return site == "same-site" || site == "cross-site"
+}
+
 func (s *Server) context(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if fromElsewhere(r) {
+			s.writeError(w, errElsewhere)
+			return
+		}
 		req := newRequest(w, r)
 
 		var err error
@@ -222,8 +275,8 @@ func (s *Server) context(next http.Handler) http.Handler {
 			if err == nil && (req.who == nil || req.who.ActorType() == "agent") { // agents use the MCP endpoint
 				err = errSignIn
 			}
-		} else if c, cookieErr := r.Cookie(auth.CookieName(req.https)); cookieErr == nil {
-			req.who, err = s.Auth.Session(r.Context(), c.Value, req.client.IP)
+		} else if session := ownCookie(w, r, auth.CookieName(req.https), req.https); session != "" {
+			req.who, err = s.Auth.Session(r.Context(), session, req.client.IP)
 			if err == nil && req.who != nil && r.Method != http.MethodGet && !equal(r.Header.Get("X-CSRF-Token"), req.who.Session.Csrf) {
 				err = problem(http.StatusForbidden, "csrf", "The page is out of date. Reload it and try again.")
 			}
@@ -372,11 +425,69 @@ func (s *Server) asksNoConfirmation(ctx context.Context) bool {
 	return err == nil && value == "0"
 }
 
-func (s *Server) audit(ctx context.Context, req *request, operation string, failure error) {
-	e := db.AddAuditParams{At: req.started.Unix(), ActorType: "system", Actor: "anonymous", Action: operation, Target: req.target, SiteID: req.siteID, Ip: req.client.IP, Ok: 1}
-	if req.who == nil && !s.audits.allow("anonymous", anonymousAudits) {
-		return // strangers must not be able to fill the disk
+// signIns are the operations whose failures somebody may look for later.
+var signIns = []string{"Login", "LoginTotp", "LoginRecovery", "Setup"}
+
+// auditFits keeps strangers from filling the disk, and from hiding failed sign-ins behind something else. What succeeded for an account
+// is always recorded.
+func (s *Server) auditFits(req *request, operation string, failure error) bool {
+	if p := req.who; p != nil && (failure == nil || p.Session == nil || p.Session.State == auth.StateFull) {
+		return true
 	}
+	budget := "others"
+	var p *Problem
+	refused := errors.As(failure, &p) && p.Status == http.StatusTooManyRequests // nothing was checked
+	switch {
+	case failure == nil || refused:
+	case operation == "LoginPasskeyFinish": // has no limit for all strangers together, so it could hide guessed passwords
+		budget = "passkeys"
+	case slices.Contains(signIns, operation):
+		budget = "sign-ins"
+	}
+	return s.audits.allow(budget, anonymousAudits)
+}
+
+// droppedAudits counts the entries that didn't fit, for one entry about them.
+type droppedAudits struct {
+	mu sync.Mutex
+	n  int
+}
+
+// dropAudit writes the entry when the minute is over. Nothing runs without a flood.
+func (s *Server) dropAudit() {
+	s.dropped.mu.Lock()
+	defer s.dropped.mu.Unlock()
+	if s.dropped.n++; s.dropped.n == 1 {
+		now := time.Now()
+		time.AfterFunc(now.Truncate(time.Minute).Add(time.Minute).Sub(now), s.recordDropped)
+	}
+}
+
+func (s *Server) recordDropped() {
+	s.dropped.mu.Lock()
+	n := s.dropped.n
+	s.dropped.n = 0
+	s.dropped.mu.Unlock()
+	if n == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	e := db.AddAuditParams{At: time.Now().Unix(), ActorType: "system", Actor: "system", Action: "audit-entries-dropped", Detail: toJSON(map[string]int{"dropped": n}), Ok: 1}
+	if err := s.Store.AddAudit(ctx, e); err != nil {
+		s.Log.Error("audit", "action", e.Action, "dropped", n, "error", err)
+	}
+}
+
+func (s *Server) audit(ctx context.Context, req *request, operation string, failure error) {
+	if req.who == nil && operation == "Logout" {
+		return // nobody was signed in
+	}
+	if !s.auditFits(req, operation, failure) {
+		s.dropAudit()
+		return
+	}
+	e := db.AddAuditParams{At: req.started.Unix(), ActorType: "system", Actor: "anonymous", Action: operation, Target: req.target, SiteID: req.siteID, Ip: req.client.IP, Ok: 1}
 	if req.who != nil {
 		e.ActorType, e.Actor, e.UserID = req.who.ActorType(), req.who.Name(), &req.who.User.ID
 	}

@@ -22,14 +22,15 @@
   import TextField from '#lib/ui/TextField.svelte';
   import Time from '#lib/ui/Time.svelte';
   import AuthenticatorSetup from './AuthenticatorSetup.svelte';
+  import { allowedPassword } from '#lib/features/auth/password.ts';
   import { addPasskey } from './passkeys.ts';
   import Section from '#lib/ui/Section.svelte';
 
   const t = messages('account.security', {
-    password: 'Password', passwordText: 'Changing it signs out all your other sessions.', current: 'Current password', next: 'New password', nextHelp: 'At least 12 characters.', short: 'Use at least 12 characters.', change: 'Change password', changed: 'Password changed',
+    password: 'Password', passwordText: 'Changing it signs out all your other sessions.', current: 'Current password', next: 'New password', nextHelp: 'At least 12 characters, with an upper and a lower case letter, a digit and a special character such as $.', short: 'Use at least 12 characters, with an upper and a lower case letter, a digit and a special character such as $.', change: 'Change password', changed: 'Password changed',
     tokens: 'Also delete your API token|Also delete your {count} API tokens', tokensHelp: 'Whoever made one with the old password loses access. Programs that use a token need a new one.', changedTokens: 'Password changed, one API token deleted|Password changed, {count} API tokens deleted',
     app: 'Authenticator app', appText: 'A 6-digit code after the password.', setUp: 'Set up', turnOff: 'Turn off', appOn: 'On', appOff: 'Off',
-    offTitle: 'Turn off the authenticator app?', offBody: 'Codes from the app stop working, also the recovery codes. You sign in with a passkey instead, or have to set up a new second factor.', offDone: 'Authenticator app turned off',
+    offTitle: 'Turn off the authenticator app?', offBody: 'Codes from the app stop working, also the recovery codes. You then sign in with a passkey or, if you have none, with only the password.', offDone: 'Authenticator app turned off',
     recovery: 'New recovery codes', recoveryTitle: 'Create new recovery codes?', recoveryBody: 'The old codes stop working at once.', recoveryDialog: 'Recovery codes', recoveryNote: 'Each works once if you lose your device. Keep them outside this computer.', close: 'Done',
     passkeys: 'Passkeys', passkeysText: 'Sign in with fingerprint, face, PIN or a security key.', add: 'Add passkey', name: 'Name', nameHelp: 'So you recognise it later, e.g. “Laptop”.', noName: 'Enter a name.', added: 'Passkey added', create: 'Create passkey', cancel: 'Cancel',
     none: 'No passkeys yet', used: 'Last used', remove: 'Remove {name}', removeTitle: 'Remove the passkey “{name}”?', removeBody: 'It can no longer be used to sign in to this panel.', removeAction: 'Remove passkey', removed: 'Passkey removed',
@@ -48,7 +49,7 @@
   const changed = () => Promise.all([refreshSession(), queryClient.invalidateQueries({ queryKey: keys.account.all })]);
 
   const password = new Form(async () => {
-    if (!password.check({ new: next.length < 12 && t('short') })) return;
+    if (!password.check({ new: !allowedPassword(next) && t('short') })) return;
     const deleted = deleteTokens ? tokenCount : 0;
     await ok(api.PUT('/account/password', { body: { current, new: next, delete_tokens: deleteTokens } }));
     current = next = '';

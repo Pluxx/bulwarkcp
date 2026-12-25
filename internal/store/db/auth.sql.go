@@ -23,6 +23,20 @@ func (q *Queries) AddGrant(ctx context.Context, arg AddGrantParams) error {
 	return err
 }
 
+const addLoginAddress = `-- name: AddLoginAddress :exec
+INSERT OR IGNORE INTO login_attempts (key, count, locked_until, at) VALUES (?, 0, 0, ?)
+`
+
+type AddLoginAddressParams struct {
+	Key []byte
+	At  int64
+}
+
+func (q *Queries) AddLoginAddress(ctx context.Context, arg AddLoginAddressParams) error {
+	_, err := q.db.ExecContext(ctx, addLoginAddress, arg.Key, arg.At)
+	return err
+}
+
 const addRecoveryCode = `-- name: AddRecoveryCode :exec
 INSERT INTO recovery_codes (user_id, hash) VALUES (?, ?)
 `
@@ -37,6 +51,24 @@ func (q *Queries) AddRecoveryCode(ctx context.Context, arg AddRecoveryCodeParams
 	return err
 }
 
+const clearCodeFailures = `-- name: ClearCodeFailures :exec
+UPDATE users SET code_failures = 0, codes_locked_until = 0 WHERE id = ?
+`
+
+func (q *Queries) ClearCodeFailures(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, clearCodeFailures, id)
+	return err
+}
+
+const clearLoginAttempts = `-- name: ClearLoginAttempts :exec
+DELETE FROM login_attempts WHERE key = ?
+`
+
+func (q *Queries) ClearLoginAttempts(ctx context.Context, key []byte) error {
+	_, err := q.db.ExecContext(ctx, clearLoginAttempts, key)
+	return err
+}
+
 const countActiveOwners = `-- name: CountActiveOwners :one
 SELECT count(*) FROM users WHERE role = 'owner' AND disabled = 0
 `
@@ -48,30 +80,60 @@ func (q *Queries) CountActiveOwners(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-const countLoginAttempt = `-- name: CountLoginAttempt :one
-UPDATE users SET failed_logins = failed_logins + 1,
-    locked_until = CASE WHEN failed_logins + 1 >= ?1 THEN CAST(?2 AS INTEGER) + min(?3, 60 << min(failed_logins + 1 - ?1, 10)) ELSE 0 END
-WHERE id = ?4 AND locked_until <= ?2 RETURNING failed_logins
+const countCodeAttempt = `-- name: CountCodeAttempt :one
+UPDATE users SET code_failures = code_failures + 1,
+    codes_locked_until = CAST(?1 AS INTEGER) + CASE WHEN code_failures + 1 < ?2 THEN 0
+        WHEN code_failures + 1 < ?3 THEN min(900, 60 << (code_failures + 1 - ?2))
+        ELSE min(CAST(?4 AS INTEGER), 1800 << min(code_failures + 1 - ?3, 10)) END
+WHERE id = ?5 AND codes_locked_until <= ?1 RETURNING code_failures
 `
 
-type CountLoginAttemptParams struct {
-	Free    int64
+type CountCodeAttemptParams struct {
 	Now     int64
-	Longest interface{}
+	Free    int64
+	Many    int64
+	Longest int64
 	ID      int64
 }
 
-// Counts an attempt before it is checked, in one statement, so parallel guesses can't slip past the lock.
-func (q *Queries) CountLoginAttempt(ctx context.Context, arg CountLoginAttemptParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countLoginAttempt,
-		arg.Free,
+// Like CountLoginAttempt, but from "many" on the lock doubles up to "longest".
+func (q *Queries) CountCodeAttempt(ctx context.Context, arg CountCodeAttemptParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countCodeAttempt,
 		arg.Now,
+		arg.Free,
+		arg.Many,
 		arg.Longest,
 		arg.ID,
 	)
-	var failed_logins int64
-	err := row.Scan(&failed_logins)
-	return failed_logins, err
+	var code_failures int64
+	err := row.Scan(&code_failures)
+	return code_failures, err
+}
+
+const countLoginAttempt = `-- name: CountLoginAttempt :one
+UPDATE login_attempts SET count = count + 1, at = ?1,
+    locked_until = CASE WHEN count + 1 >= ?2 THEN CAST(?1 AS INTEGER) + min(CAST(?3 AS INTEGER), 60 << min(count + 1 - ?2, 10)) ELSE 0 END
+WHERE key = ?4 AND locked_until <= ?1 RETURNING count
+`
+
+type CountLoginAttemptParams struct {
+	Now     int64
+	Free    int64
+	Longest int64
+	Key     []byte
+}
+
+// Counts an attempt before it is checked, in one statement, so parallel guesses can't slip past the lock. No row: locked.
+func (q *Queries) CountLoginAttempt(ctx context.Context, arg CountLoginAttemptParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countLoginAttempt,
+		arg.Now,
+		arg.Free,
+		arg.Longest,
+		arg.Key,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const countPasskeys = `-- name: CountPasskeys :one
@@ -241,7 +303,7 @@ func (q *Queries) CreateToken(ctx context.Context, arg CreateTokenParams) (int64
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at
+INSERT INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until
 `
 
 type CreateUserParams struct {
@@ -274,6 +336,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.LockedUntil,
 		&i.Disabled,
 		&i.CreatedAt,
+		&i.CodeFailures,
+		&i.CodesLockedUntil,
 	)
 	return i, err
 }
@@ -387,6 +451,15 @@ func (q *Queries) DeleteOldInvites(ctx context.Context, expiresAt int64) error {
 	return err
 }
 
+const deleteOldLoginAttempts = `-- name: DeleteOldLoginAttempts :exec
+DELETE FROM login_attempts WHERE at < ?
+`
+
+func (q *Queries) DeleteOldLoginAttempts(ctx context.Context, at int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOldLoginAttempts, at)
+	return err
+}
+
 const deleteOldSessions = `-- name: DeleteOldSessions :exec
 DELETE FROM sessions WHERE seen_at < ? OR created_at < ?
 `
@@ -398,6 +471,16 @@ type DeleteOldSessionsParams struct {
 
 func (q *Queries) DeleteOldSessions(ctx context.Context, arg DeleteOldSessionsParams) error {
 	_, err := q.db.ExecContext(ctx, deleteOldSessions, arg.SeenAt, arg.CreatedAt)
+	return err
+}
+
+const deleteOwnerLinks = `-- name: DeleteOwnerLinks :exec
+DELETE FROM invites WHERE email = '' AND role = 'owner'
+`
+
+// Only the command line makes owners without an address.
+func (q *Queries) DeleteOwnerLinks(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteOwnerLinks)
 	return err
 }
 
@@ -508,13 +591,22 @@ func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 	return err
 }
 
-const enableTotp = `-- name: EnableTotp :exec
-UPDATE users SET totp_enabled = 1 WHERE id = ?
+const enableTotp = `-- name: EnableTotp :execrows
+UPDATE users SET totp_enabled = 1 WHERE id = ? AND totp_enabled = 0 AND totp_enc = ?
 `
 
-func (q *Queries) EnableTotp(ctx context.Context, id int64) error {
-	_, err := q.db.ExecContext(ctx, enableTotp, id)
-	return err
+type EnableTotpParams struct {
+	ID      int64
+	TotpEnc []byte
+}
+
+// Only the secret whose code was checked: another setup may have replaced it meanwhile.
+func (q *Queries) EnableTotp(ctx context.Context, arg EnableTotpParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, enableTotp, arg.ID, arg.TotpEnc)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const getCustomer = `-- name: GetCustomer :one
@@ -562,7 +654,7 @@ func (q *Queries) GetInvite(ctx context.Context, arg GetInviteParams) (Invite, e
 }
 
 const getSession = `-- name: GetSession :one
-SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ?
+SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ?
 `
 
 type GetSessionRow struct {
@@ -597,12 +689,14 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 		&i.User.LockedUntil,
 		&i.User.Disabled,
 		&i.User.CreatedAt,
+		&i.User.CodeFailures,
+		&i.User.CodesLockedUntil,
 	)
 	return i, err
 }
 
 const getSessionByID = `-- name: GetSessionByID :one
-SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id = ?
+SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id = ?
 `
 
 type GetSessionByIDRow struct {
@@ -637,12 +731,14 @@ func (q *Queries) GetSessionByID(ctx context.Context, id int64) (GetSessionByIDR
 		&i.User.LockedUntil,
 		&i.User.Disabled,
 		&i.User.CreatedAt,
+		&i.User.CodeFailures,
+		&i.User.CodesLockedUntil,
 	)
 	return i, err
 }
 
 const getToken = `-- name: GetToken :one
-SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at FROM api_tokens JOIN users ON users.id = api_tokens.user_id
+SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM api_tokens JOIN users ON users.id = api_tokens.user_id
 WHERE token_hash = ? AND expires_at > ?
 `
 
@@ -681,12 +777,14 @@ func (q *Queries) GetToken(ctx context.Context, arg GetTokenParams) (GetTokenRow
 		&i.User.LockedUntil,
 		&i.User.Disabled,
 		&i.User.CreatedAt,
+		&i.User.CodeFailures,
+		&i.User.CodesLockedUntil,
 	)
 	return i, err
 }
 
 const getTokenByID = `-- name: GetTokenByID :one
-SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at FROM api_tokens JOIN users ON users.id = api_tokens.user_id
+SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM api_tokens JOIN users ON users.id = api_tokens.user_id
 WHERE api_tokens.id = ? AND expires_at > ?
 `
 
@@ -725,12 +823,14 @@ func (q *Queries) GetTokenByID(ctx context.Context, arg GetTokenByIDParams) (Get
 		&i.User.LockedUntil,
 		&i.User.Disabled,
 		&i.User.CreatedAt,
+		&i.User.CodeFailures,
+		&i.User.CodesLockedUntil,
 	)
 	return i, err
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at FROM users WHERE id = ?
+SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until FROM users WHERE id = ?
 `
 
 func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
@@ -749,12 +849,14 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.LockedUntil,
 		&i.Disabled,
 		&i.CreatedAt,
+		&i.CodeFailures,
+		&i.CodesLockedUntil,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at FROM users WHERE email = ?
+SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until FROM users WHERE email = ?
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -773,6 +875,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.LockedUntil,
 		&i.Disabled,
 		&i.CreatedAt,
+		&i.CodeFailures,
+		&i.CodesLockedUntil,
 	)
 	return i, err
 }
@@ -797,6 +901,32 @@ func (q *Queries) IsRetiredName(ctx context.Context, name string) (int64, error)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const lastLoginAttempt = `-- name: LastLoginAttempt :one
+SELECT at FROM login_attempts WHERE key = ?
+`
+
+func (q *Queries) LastLoginAttempt(ctx context.Context, key []byte) (int64, error) {
+	row := q.db.QueryRowContext(ctx, lastLoginAttempt, key)
+	var at int64
+	err := row.Scan(&at)
+	return at, err
+}
+
+const limitLoginAttempts = `-- name: LimitLoginAttempts :exec
+DELETE FROM login_attempts WHERE key IN (
+    SELECT o.key FROM (SELECT a.key, a.at, a.locked_until > CAST(?1 AS INTEGER) AS locked FROM login_attempts a) o ORDER BY o.locked, o.at LIMIT max(0, (SELECT count(*) FROM login_attempts) - CAST(?2 AS INTEGER)))
+`
+
+type LimitLoginAttemptsParams struct {
+	Now  int64
+	Keep int64
+}
+
+func (q *Queries) LimitLoginAttempts(ctx context.Context, arg LimitLoginAttemptsParams) error {
+	_, err := q.db.ExecContext(ctx, limitLoginAttempts, arg.Now, arg.Keep)
+	return err
 }
 
 const limitedCustomers = `-- name: LimitedCustomers :many
@@ -1006,7 +1136,7 @@ func (q *Queries) ListTokens(ctx context.Context, userID int64) ([]ApiToken, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at FROM users ORDER BY email
+SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until FROM users ORDER BY email
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -1031,6 +1161,8 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.LockedUntil,
 			&i.Disabled,
 			&i.CreatedAt,
+			&i.CodeFailures,
+			&i.CodesLockedUntil,
 		); err != nil {
 			return nil, err
 		}
@@ -1043,6 +1175,15 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const removeTotp = `-- name: RemoveTotp :exec
+UPDATE users SET totp_enc = NULL, totp_enabled = 0, totp_last_step = 0 WHERE id = ?
+`
+
+func (q *Queries) RemoveTotp(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, removeTotp, id)
+	return err
 }
 
 const resetSessionAttempts = `-- name: ResetSessionAttempts :exec
@@ -1104,21 +1245,6 @@ func (q *Queries) SetCustomer(ctx context.Context, arg SetCustomerParams) error 
 	return err
 }
 
-const setLoginFailures = `-- name: SetLoginFailures :exec
-UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?
-`
-
-type SetLoginFailuresParams struct {
-	FailedLogins int64
-	LockedUntil  int64
-	ID           int64
-}
-
-func (q *Queries) SetLoginFailures(ctx context.Context, arg SetLoginFailuresParams) error {
-	_, err := q.db.ExecContext(ctx, setLoginFailures, arg.FailedLogins, arg.LockedUntil, arg.ID)
-	return err
-}
-
 const setPasswordHash = `-- name: SetPasswordHash :exec
 UPDATE users SET password_hash = ? WHERE id = ?
 `
@@ -1161,33 +1287,37 @@ func (q *Queries) SetSessionReauth(ctx context.Context, arg SetSessionReauthPara
 	return err
 }
 
-const setTotp = `-- name: SetTotp :exec
-UPDATE users SET totp_enc = ?, totp_enabled = ?, totp_last_step = 0 WHERE id = ?
+const setTotp = `-- name: SetTotp :execrows
+UPDATE users SET totp_enc = ?, totp_last_step = 0 WHERE id = ? AND totp_enabled = 0
 `
 
 type SetTotpParams struct {
-	TotpEnc     []byte
-	TotpEnabled int64
-	ID          int64
+	TotpEnc []byte
+	ID      int64
 }
 
-func (q *Queries) SetTotp(ctx context.Context, arg SetTotpParams) error {
-	_, err := q.db.ExecContext(ctx, setTotp, arg.TotpEnc, arg.TotpEnabled, arg.ID)
-	return err
+func (q *Queries) SetTotp(ctx context.Context, arg SetTotpParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setTotp, arg.TotpEnc, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const takeBackLoginAttempt = `-- name: TakeBackLoginAttempt :exec
-UPDATE users SET failed_logins = failed_logins - 1, locked_until = 0 WHERE id = ? AND failed_logins = ?
+UPDATE login_attempts SET count = count - 1, locked_until = 0, at = ? WHERE key = ? AND count = ?
 `
 
 type TakeBackLoginAttemptParams struct {
-	ID           int64
-	FailedLogins int64
+	At    int64
+	Key   []byte
+	Count int64
 }
 
-// Takes a correct attempt back, unless another one was counted since.
+// Takes a correct attempt back, unless another one was counted since. With its time: a count that is kept longer than others would tell
+// that somebody signed in.
 func (q *Queries) TakeBackLoginAttempt(ctx context.Context, arg TakeBackLoginAttemptParams) error {
-	_, err := q.db.ExecContext(ctx, takeBackLoginAttempt, arg.ID, arg.FailedLogins)
+	_, err := q.db.ExecContext(ctx, takeBackLoginAttempt, arg.At, arg.Key, arg.Count)
 	return err
 }
 

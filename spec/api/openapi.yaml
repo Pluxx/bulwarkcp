@@ -1679,7 +1679,7 @@ paths:
         schema: {type: boolean}
       - name: overwrite
         in: query
-        description: Without it, a first chunk (offset 0) for a file that exists is refused with 409 and code "exists"
+        description: Without it, the first and the final chunk are refused with 409 and code "exists" if the file exists. Send it with every chunk
         schema: {type: boolean}
       requestBody:
         required: true
@@ -3179,6 +3179,91 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
+  /packs:
+    get:
+      operationId: listPacks
+      summary: Optional packages of the panel
+      x-role: owner
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Pack'}}
+        default: {$ref: '#/components/responses/Error'}
+  /packs/{name}:
+    put:
+      operationId: installPack
+      summary: Install or update an optional package of the panel
+      x-role: owner
+      x-reauth: true
+      parameters:
+      - $ref: '#/components/parameters/PackName'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removePack
+      summary: Remove an optional package with its keys, consents and settings
+      x-role: owner
+      x-reauth: true
+      parameters:
+      - $ref: '#/components/parameters/PackName'
+      - name: conversations
+        in: query
+        description: Delete the conversations with the assistant of all people, too
+        schema: {type: boolean}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /log-check:
+    get:
+      operationId: getLogCheck
+      summary: The last log check, its settings and earlier results
+      x-role: admin
+      x-feature: logcheck
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LogCheckPage'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: runLogCheck
+      summary: Check the logs now
+      x-role: admin
+      x-feature: logcheck
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /log-check/settings:
+    put:
+      operationId: updateLogCheck
+      summary: Change the log check
+      x-role: owner
+      x-reauth: true
+      x-feature: logcheck
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LogCheckSettings'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
   /system/php/{version}/extensions:
     get:
       operationId: listPhpExtensions
@@ -3676,7 +3761,33 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/AiSettings'}
+            schema: {$ref: '#/components/schemas/AiSettingsInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /ai/providers/{provider}:
+    put:
+      operationId: updateAiProvider
+      summary: Set the key, the region or the address for a provider of language models
+      x-role: owner
+      x-reauth: true
+      parameters:
+      - $ref: '#/components/parameters/AiProviderID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AiProviderInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteAiProvider
+      summary: Forget the key, the address and the consents of a provider
+      x-role: owner
+      x-reauth: true
+      parameters:
+      - $ref: '#/components/parameters/AiProviderID'
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
@@ -4128,6 +4239,17 @@ paths:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
 components:
+  parameters:
+    AiProviderID:
+      name: provider
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,31}$'}
+    PackName:
+      name: name
+      in: path
+      required: true
+      schema: {type: string, enum: [llm]}
   schemas:
     Terminal:
       type: object
@@ -5510,7 +5632,7 @@ components:
         databases: {type: boolean, description: 'With in_place: restore the databases. Default false'}
     Job:
       type: object
-      required: [id, kind, title, state, actor, error, run_after, created_at, started_at, finished_at]
+      required: [id, kind, title, state, cancelable, actor, error, run_after, created_at, started_at, finished_at]
       properties:
         id: {type: integer, format: int64}
         kind: {type: string}
@@ -5518,6 +5640,7 @@ components:
         state:
           type: string
           enum: [queued, running, done, failed, canceled]
+        cancelable: {type: boolean, description: 'False once it is over or being canceled, and while stopping it would leave the server different from what the panel shows'}
         actor: {type: string}
         error: {type: string}
         run_after: {type: integer, format: int64, description: A planned job waits until this time}
@@ -5731,19 +5854,21 @@ components:
         maker: {type: string}
     Disk:
       type: object
-      required: [name, model, type, bytes]
+      required: [name, model, type, bytes, raids]
       properties:
         name: {type: string}
         model: {type: string}
         type: {type: string, enum: [nvme, ssd, hdd, virtual, raid]}
         bytes: {type: integer, format: int64}
+        raids: {type: array, items: {type: string}, description: Names of the RAID arrays it is part of}
         temperature: {type: number, description: Degrees Celsius; missing without a sensor}
     DiskSpace:
       type: object
-      required: [path, file_system, total, used]
+      required: [path, file_system, disk, total, used]
       properties:
         path: {type: string}
         file_system: {type: string}
+        disk: {type: string, description: Name of the one disk or RAID it lies on. Empty when there are several or it is unknown}
         total: {type: integer, format: int64}
         used: {type: integer, format: int64}
     NetworkCard:
@@ -6019,7 +6144,7 @@ components:
           maxItems: 200
         auto_security_updates: {type: boolean}
         php_way_back: {type: boolean, description: Set PHP back when its sites have new errors after an update; on when missing}
-        confirm_actions: {type: boolean, description: 'Ask for the second factor again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep'}
+        confirm_actions: {type: boolean, description: 'Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep'}
         auto_restart_hour: {type: integer, minimum: -1, maximum: 23, description: 'Hour in which the server restarts on its own when an update needs it; -1: never. Left out in a change = keep'}
         http2: {type: boolean, description: 'HTTP/2 for all sites; off only while it has an open security hole. Left out in a change = keep'}
         http3: {type: boolean, description: 'HTTP/3 for all sites, if nginx has it. Left out in a change = keep'}
@@ -6043,36 +6168,200 @@ components:
         href: {type: string}
     AiSettings:
       type: object
-      required: [enabled, key_set, provider, base_url, model, small_model, budget_cents, consent, files, summary]
+      required: [enabled, ready, module, provider, provider_name, model, small_model, budget_cents, files, summary, key_set, consent, notice, notices, sends, providers]
       properties:
-        enabled: {type: boolean}
-        key_set: {type: boolean}
-        provider: {type: string, enum: [anthropic, own], description: 'own: a server of the operator that speaks the Anthropic Messages API, such as Ollama'}
-        base_url: {type: string, maxLength: 300, description: Address of the own server}
-        model: {type: string, maxLength: 80}
-        small_model: {type: string, maxLength: 80, description: For explanations and drafts; empty for the same model}
-        budget_cents: {type: integer, format: int64, description: US cents a month}
-        used_cents: {type: number, readOnly: true}
-        used_tokens: {type: integer, format: int64, readOnly: true}
-        consent: {type: boolean}
+        enabled: {type: boolean, description: What an owner chose; see ready}
+        ready: {type: boolean, description: 'Everything is in place: switched on, consent, key and the LLM Module'}
+        module: {$ref: '#/components/schemas/PackState'}
+        provider: {type: string, description: Empty until one is chosen}
+        provider_name: {type: string}
+        model: {type: string}
+        small_model: {type: string, description: For explanations, drafts and summaries; empty for the same model}
+        budget_cents: {type: integer, format: int64, description: 'US cents a month, for everything that asks a model'}
+        used_cents: {type: number}
+        used_tokens: {type: integer, format: int64}
         files: {type: boolean, description: The assistant may read files of sites}
         summary: {type: boolean, description: The regular report starts with a summary in plain words}
-        api_key: {type: string, maxLength: 500, description: 'Write only; leave out to keep the stored key, empty to remove it'}
-        notice: {type: string, readOnly: true, description: What leaves the server and how long the provider keeps it; show it before consent}
-        own_notice: {type: string, readOnly: true}
+        key_set: {type: boolean, description: Of the chosen provider}
+        consent: {type: boolean, description: For the assistant with the chosen provider}
+        notice: {type: string, description: 'What happens with the data at the chosen provider; empty without a provider or the LLM Module'}
+        notices:
+          type: array
+          description: What is special about the chosen region and models; show it with notice
+          items: {$ref: '#/components/schemas/AiChoice'}
+        sends: {type: string, description: What the assistant sends to any provider; show it with the notice of the provider before consent}
+        providers:
+          type: array
+          description: Only for owners. Without the LLM Module only those with something stored, without their catalogue
+          items: {$ref: '#/components/schemas/AiProvider'}
+    AiSettingsInput:
+      type: object
+      required: [enabled, provider, model, small_model, budget_cents, files, summary, consent]
+      properties:
+        enabled: {type: boolean}
+        provider: {type: string, maxLength: 32}
+        model: {type: string, maxLength: 128}
+        small_model: {type: string, maxLength: 128}
+        budget_cents: {type: integer, format: int64}
+        files: {type: boolean}
+        summary: {type: boolean}
+        consent: {type: boolean, description: To send data to this provider for the assistant. False takes it back}
+    AiProvider:
+      type: object
+      required: [id, name, company, country, notice, needs_key, key_url, own, key_set, region, regions, base_url, format, formats, models, default_model, small_model, consents]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        company: {type: string}
+        country: {type: string}
+        notice: {type: string, description: What happens with the data there}
+        needs_key: {type: boolean}
+        key_url: {type: string, description: Where an owner gets a key; may be empty}
+        own: {type: boolean, description: 'A server of the owner: it has an address and a format, and costs nothing'}
+        key_set: {type: boolean}
+        region: {type: string}
+        regions:
+          type: array
+          description: Other addresses of the provider; empty is the usual one
+          items: {$ref: '#/components/schemas/AiChoice'}
+        base_url: {type: string}
+        format: {type: string}
+        formats:
+          type: array
+          items: {$ref: '#/components/schemas/AiChoice'}
         models:
           type: array
-          readOnly: true
           items: {$ref: '#/components/schemas/AiModel'}
+        default_model: {type: string, description: Suggested for conversations}
+        small_model: {type: string, description: Suggested for short tasks and the log check}
+        consents:
+          type: array
+          items: {type: string, enum: [assistant, logcheck]}
+    AiProviderInput:
+      type: object
+      properties:
+        api_key: {type: string, maxLength: 4096, description: 'Leave out to keep the stored key, empty to remove it'}
+        region: {type: string, maxLength: 32}
+        base_url: {type: string, maxLength: 300, description: 'Of the own server. A new address needs its key and all consents again'}
+        format: {type: string, maxLength: 32}
+    AiChoice:
+      type: object
+      required: [id, name, notice]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        notice: {type: string}
     AiModel:
       type: object
-      required: [id, name, input, output, retention]
+      required: [id, name, input, output, notice]
       properties:
         id: {type: string}
         name: {type: string}
         input: {type: number, description: US dollars for a million tokens}
         output: {type: number}
-        retention: {type: boolean, description: The provider keeps the data for 30 days}
+        notice: {type: string, description: What differs from the provider's other models; may be empty}
+    PackState:
+      type: string
+      enum: [ready, missing, unfit, broken]
+      description: 'unfit: it needs another version of the panel, or the panel another one of it. broken: it does not answer as it should'
+    Pack:
+      type: object
+      required: [name, title, summary, cost, version, available_version, state]
+      properties:
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        cost: {type: string}
+        version: {type: string, description: Empty when it isn't installed}
+        available_version: {type: string, description: Empty when nothing newer is known}
+        state: {$ref: '#/components/schemas/PackState'}
+    LogCheckSettings:
+      type: object
+      required: [every, ai, provider, model, consent]
+      properties:
+        every:
+          type: string
+          enum: [day, six_hours]
+        ai: {type: boolean, description: A model judges the numbers, too}
+        provider: {type: string, maxLength: 32}
+        model: {type: string, maxLength: 128}
+        consent: {type: boolean, description: To send the numbers to this provider. False takes it back}
+    LogVerdict:
+      type: string
+      enum: [ok, suspicious, critical]
+    LogCheckPage:
+      type: object
+      required: [settings, ai_ready, ai_sends, module, running, next_at, earlier]
+      properties:
+        settings: {$ref: '#/components/schemas/LogCheckSettings'}
+        ai_ready: {type: boolean, description: 'Everything for the AI is in place: switched on, consent, key and the LLM Module'}
+        ai_sends: {type: string, description: What is sent; show it with the notice of the provider before consent}
+        module: {$ref: '#/components/schemas/PackState'}
+        running: {type: boolean}
+        next_at: {type: integer, format: int64}
+        last: {$ref: '#/components/schemas/LogCheck'}
+        earlier:
+          type: array
+          description: Newest first, without the last one
+          items: {$ref: '#/components/schemas/LogCheckResult'}
+    LogCheckResult:
+      type: object
+      required: [id, at, planned, hours, verdict, rules, ai_state, truncated]
+      properties:
+        id: {type: integer, format: int64}
+        at: {type: integer, format: int64}
+        planned: {type: boolean, description: False when a person started it. Only planned ones ask the AI}
+        hours: {type: integer, format: int64, description: That it covers}
+        verdict: {$ref: '#/components/schemas/LogVerdict'}
+        rules: {$ref: '#/components/schemas/LogVerdict'}
+        ai_state:
+          type: string
+          enum: ['off', waiting, done, failed]
+        truncated: {type: boolean, description: 'A log was too large to read completely, so the numbers are too low'}
+    LogCheck:
+      type: object
+      required: [result, days, counts]
+      properties:
+        result: {$ref: '#/components/schemas/LogCheckResult'}
+        days: {type: integer, format: int64, description: Earlier days that the numbers were compared with}
+        counts:
+          type: array
+          description: Those with a finding first. Zeros of sites are left out
+          items: {$ref: '#/components/schemas/LogCount'}
+        ai: {$ref: '#/components/schemas/LogAi'}
+    LogCount:
+      type: object
+      required: [what, title, now, percent, verdict]
+      properties:
+        what: {type: string, description: A fixed word}
+        title: {type: string, description: What was counted}
+        site_id: {type: integer, format: int64, description: Missing for the whole server}
+        site: {type: string, description: Name of the site; empty when it was deleted}
+        now: {type: integer, format: int64}
+        usual: {type: integer, format: int64, description: Median of earlier days for as many hours; missing when not enough is known}
+        percent: {type: boolean}
+        verdict: {$ref: '#/components/schemas/LogVerdict'}
+    LogAi:
+      type: object
+      required: [provider, model, findings, message, tries]
+      properties:
+        provider: {type: string}
+        model: {type: string}
+        verdict: {$ref: '#/components/schemas/LogVerdict'}
+        findings:
+          type: array
+          items: {$ref: '#/components/schemas/LogAiFinding'}
+        message: {type: string, description: Why there is no answer}
+        tries: {type: integer}
+        next_at: {type: integer, format: int64, description: 'When it is asked again, while ai_state is waiting'}
+    LogAiFinding:
+      type: object
+      required: [note, counts]
+      properties:
+        note: {type: string, description: 'Text of the model: show it as such, never as a fact of the panel'}
+        counts:
+          type: array
+          items: {$ref: '#/components/schemas/LogCount'}
     AiConversation:
       type: object
       required: [id, title, updated_at]
@@ -6080,6 +6369,11 @@ components:
         id: {type: integer, format: int64}
         title: {type: string}
         updated_at: {type: integer, format: int64}
+        provider: {type: string, description: ID of the provider it is held with}
+        closed:
+          type: string
+          enum: [provider, full, old]
+          description: 'Why it can only be read. provider: another provider, region, address or model is chosen now. All but another provider are only known when it is opened'
         messages:
           type: array
           items: {$ref: '#/components/schemas/AiMessage'}
@@ -6223,7 +6517,7 @@ components:
         at: {type: integer, format: int64}
     FeatureName:
       type: string
-      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents]
+      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck]
     Feature:
       type: object
       required: [name, title, summary, enabled, cost, needs]

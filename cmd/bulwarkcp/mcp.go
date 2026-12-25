@@ -23,7 +23,7 @@ import (
 // The bridge lets an AI app use the panel over SSH: the app speaks to this program through its input and output, and
 // this program passes each message on to the panel. The panel needs no open port for it.
 const (
-	mcpAddress  = "http://localhost:8443/api/mcp"
+	mcpAddress  = "http://127.0.0.1:8443/api/mcp" // not localhost: a site could listen on ::1
 	mcpSession  = 7 * 24 * time.Hour
 	mcpMessage  = 1 << 20
 	mcpAnswer   = 8 << 20
@@ -36,8 +36,10 @@ type bridge struct {
 	client *http.Client
 	// fresh returns a token; renew asks for a new one because the last was refused.
 	fresh func(ctx context.Context, renew bool) (string, error)
-	mu    sync.Mutex // around out
-	out   io.Writer
+	// refused gets a value once the panel takes no token of this program any more.
+	refused chan struct{}
+	mu      sync.Mutex // around out
+	out     io.Writer
 }
 
 // mcpWithToken runs the bridge for people without root, with a token that an owner made in the panel.
@@ -140,10 +142,25 @@ func (t *sshTokens) drop() {
 }
 
 func newBridge(out io.Writer, fresh func(context.Context, bool) (string, error)) *bridge {
-	return &bridge{url: mcpAddress, client: &http.Client{Timeout: 3 * time.Minute}, fresh: fresh, out: out}
+	return &bridge{url: mcpAddress, client: &http.Client{Timeout: 3 * time.Minute}, fresh: fresh, refused: make(chan struct{}, 1), out: out}
 }
 
+var errRefused = errors.New("the panel refused the token")
+
+// run ends with the input, or when the panel refuses even a new token. After a database came back from a backup, this program still has
+// the old one open, and only a new start helps. Apps start it again by themselves or when asked.
 func (b *bridge) run(ctx context.Context, in io.Reader) error {
+	done := make(chan error, 1)
+	go func() { done <- b.serve(ctx, in) }() // it may wait for input forever; the program ends without it
+	select {
+	case err := <-done:
+		return err
+	case <-b.refused:
+		return errRefused
+	}
+}
+
+func (b *bridge) serve(ctx context.Context, in io.Reader) error {
 	lines := bufio.NewScanner(in)
 	lines.Buffer(make([]byte, 0, 64<<10), mcpMessage)
 	slots := make(chan struct{}, mcpParallel)
@@ -171,6 +188,9 @@ func (b *bridge) pass(ctx context.Context, message []byte) {
 		}
 		if json.Unmarshal(message, &request) != nil || len(request.ID) == 0 {
 			fmt.Fprintln(os.Stderr, "bulwarkcp:", err)
+			if errors.Is(err, errRefused) {
+				b.end()
+			}
 			return
 		}
 		answer, _ = json.Marshal(map[string]any{"jsonrpc": "2.0", "id": request.ID, "error": map[string]any{"code": -32000, "message": err.Error()}})
@@ -180,9 +200,23 @@ func (b *bridge) pass(ctx context.Context, message []byte) {
 		return
 	}
 	line.WriteByte('\n')
+	b.write(line.Bytes())
+	if errors.Is(err, errRefused) {
+		b.end()
+	}
+}
+
+func (b *bridge) write(line []byte) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	_, _ = b.out.Write(line.Bytes())
+	_, _ = b.out.Write(line)
+}
+
+func (b *bridge) end() {
+	select {
+	case b.refused <- struct{}{}:
+	default:
+	}
 }
 
 func (b *bridge) ask(ctx context.Context, message []byte) ([]byte, error) {
@@ -209,6 +243,8 @@ func (b *bridge) ask(ctx context.Context, message []byte) ([]byte, error) {
 			return nil, errors.New("the answer of the panel broke off")
 		case res.StatusCode == http.StatusUnauthorized && !renew:
 			continue
+		case res.StatusCode == http.StatusUnauthorized:
+			return nil, errRefused
 		case res.StatusCode >= http.StatusBadRequest:
 			var problem struct {
 				Message string `json:"message"`
@@ -220,5 +256,5 @@ func (b *bridge) ask(ctx context.Context, message []byte) ([]byte, error) {
 		}
 		return body, nil
 	}
-	return nil, errors.New("the panel refused the token")
+	return nil, errRefused
 }

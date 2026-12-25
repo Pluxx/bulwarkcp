@@ -1,5 +1,6 @@
 <script lang="ts">
   import { confirmAction } from '#lib/confirm.svelte.ts';
+  import { changes, Draft } from '#lib/draft.svelte.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { LANGUAGES } from '#lib/i18n/languages.ts';
@@ -31,20 +32,25 @@
     save: 'Save settings', saved: 'Settings saved', tabs: 'Parts of the settings', onlyOwner: 'Only an owner can change the settings.',
   });
   let { settings }: { settings: Settings } = $props();
+  const inputOf = (settings: Settings) => ({ require_2fa: settings.require_2fa, auto_security_updates: settings.auto_security_updates, php_way_back: settings.php_way_back ?? true, auto_restart_hour: settings.auto_restart_hour ?? -1, http2: settings.http2 ?? true, http3: settings.http3 ?? true, save_memory: settings.save_memory, languages: [...(settings.languages ?? [])], acme_email: settings.acme_email, acme_staging: settings.acme_staging, report: settings.report, addresses: (settings.server_ips ?? []).join('\n') });
   // svelte-ignore state_referenced_locally
-  let input = $state({ require_2fa: settings.require_2fa, auto_security_updates: settings.auto_security_updates, php_way_back: settings.php_way_back ?? true, auto_restart_hour: settings.auto_restart_hour ?? -1, http2: settings.http2 ?? true, http3: settings.http3 ?? true, save_memory: settings.save_memory, languages: [...(settings.languages ?? [])], acme_email: settings.acme_email, acme_staging: settings.acme_staging, report: settings.report, addresses: (settings.server_ips ?? []).join('\n') });
+  const draft = new Draft(inputOf(settings));
+  const input = $derived(draft.value);
+  $effect.pre(() => draft.follow(inputOf(settings)));
   let tab = $state<'security' | 'certificates' | 'report' | 'languages'>();
   const PACKS = Object.entries(LANGUAGES).filter(([code]) => code !== 'en');
   const disabled = !allowed('updateSettings');
   const clock = (hour: number) => `${String(hour % 24).padStart(2, '0')}:00`;
   const hours = [{ value: -1, label: t('never') }, ...Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: t('between', { from: clock(hour), to: clock(hour + 1) }) }))];
 
+  const settingsOf = ({ addresses, ...rest }: ReturnType<typeof inputOf>) => ({ ...rest, acme_email: rest.acme_email.trim(), server_ips: splitNetworks(addresses) });
   const form = new Form(async () => {
-    const { addresses, ...rest } = $state.snapshot(input);
-    const next = { ...rest, acme_email: rest.acme_email.trim(), server_ips: splitNetworks(addresses) };
+    const sent = $state.snapshot(input);
+    const [before, next] = [settingsOf(draft.base), settingsOf(sent)];
     if (!form.check({ acme_email: next.acme_email !== '' && !/^\S+@\S+$/.test(next.acme_email) && t('badEmail') })) return;
-    if (settings.require_2fa && !next.require_2fa && !(await confirmAction({ title: t('offTitle'), body: t('offBody'), action: t('offAction'), danger: true }))) return;
-    await saveSettings(next);
+    if (before.require_2fa && !next.require_2fa && !(await confirmAction({ title: t('offTitle'), body: t('offBody'), action: t('offAction'), danger: true }))) return;
+    // Only differences, so what somebody else changed meanwhile stays.
+    await saveSettings(changes(before, next), () => draft.saved(sent));
     toast(t('saved'), { type: 'success' });
   }, ['acme_email', 'report', 'server_ips']);
   $effect(() => {

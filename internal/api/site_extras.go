@@ -286,6 +286,9 @@ func (s *Server) syncKeys(ctx context.Context, siteID int64, change func(q *db.Q
 }
 
 func (s *Server) AddSSHKey(ctx context.Context, in apigen.AddSSHKeyRequestObject) (apigen.AddSSHKeyResponseObject, error) {
+	if who(ctx).Session == nil { // the key would go on working after the token is gone
+		return nil, problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
+	}
 	name := strings.TrimSpace(in.Body.Name)
 	if name == "" {
 		return nil, badInput("name", "Give the key a name.")
@@ -304,6 +307,9 @@ func (s *Server) AddSSHKey(ctx context.Context, in apigen.AddSSHKeyRequestObject
 		if err := s.mayAddShellKey(ctx, line); err != nil {
 			return nil, err
 		}
+	}
+	if err := s.recentlyConfirmed(ctx, who(ctx)); err != nil { // the key goes on working after the session has ended
+		return nil, err
 	}
 	ref, err := s.syncKeys(ctx, in.SiteID, func(q *db.Queries) error {
 		rows, err := q.ListSshKeys(ctx, in.SiteID)

@@ -18,16 +18,21 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/agent/logcount"
 	"bulwarkcp/internal/agent/ops"
 )
 
-const fail2banJail = "sshd"
+const (
+	fail2banJail = "sshd"
+	fail2banMain = "/etc/fail2ban/jail.d/zz-bulwarkcp.local"
+	fail2banOwn  = "/etc/fail2ban/jail.d/zzz-bulwarkcp-own.local" // read after the main one
+)
 
 // fail2banFiles are read after those of the package. Like CrowdSec, fail2ban only believes what the root part of sshd wrote to the
 // journal itself: every local user can write to syslog under the name of sshd and so get any address blocked.
 func fail2banFiles() map[string]string {
 	return map[string]string{
-		"/etc/fail2ban/jail.d/zz-bulwarkcp.local": `# Managed by BulwarkCP
+		fail2banMain: `# Managed by BulwarkCP
 [DEFAULT]
 ignoreip = 127.0.0.0/8 ::1
 banaction = nftables[type=allports]
@@ -40,9 +45,33 @@ maxretry = 5
 [sshd]
 enabled = true
 backend = systemd
-journalmatch = _SYSTEMD_UNIT=ssh.service _UID=0
+journalmatch = ` + strings.Join(logcount.SSHEntries, " ") + `
 `,
 	}
+}
+
+// trustOwnAddresses writes a file that keeps a ban tool from blocking the server itself: a site that fails to sign in to the public address of
+// its own server does so from that address.
+func trustOwnAddresses(path, text string) (changed bool, err error) {
+	var tx fsx.Txn
+	if changed, err = tx.Write(path, []byte(text), 0o644, 0); err != nil {
+		return false, fmt.Errorf("keep this server from being blocked: %w", errors.Join(err, tx.Rollback()))
+	}
+	tx.Commit()
+	return changed, nil
+}
+
+// fail2banTrust: ignoreself= is no help, because it knows only the addresses that the hostname stands for.
+func fail2banTrust(own []netip.Addr) string {
+	return "# Managed by BulwarkCP: the addresses of this server\n[DEFAULT]\nignoreip = 127.0.0.0/8 ::1" + joinAddresses(own, " ", "") + "\n"
+}
+
+func finishFail2ban(ctx context.Context) (changed bool, err error) {
+	own, err := ownAddresses(ctx)
+	if err != nil {
+		return false, err
+	}
+	return trustOwnAddresses(fail2banOwn, fail2banTrust(own))
 }
 
 type banTool struct {

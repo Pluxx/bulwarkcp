@@ -47,7 +47,7 @@ for (const keep of [false, true]) {
     await expect(box).toBeChecked();
     if (keep) await box.uncheck();
     await page.getByLabel('Current password', { exact: true }).fill('a long passphrase');
-    await page.getByLabel('New password', { exact: true }).fill('another long passphrase');
+    await page.getByLabel('New password', { exact: true }).fill('Another-long-passphrase-1');
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Change password' }).click();
     await expect(page.getByText(keep ? 'Password changed' : 'Password changed, 2 API tokens deleted')).toBeVisible();

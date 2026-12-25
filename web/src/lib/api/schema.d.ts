@@ -2310,6 +2310,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Optional packages of the panel */
+        get: operations["listPacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/packs/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Install or update an optional package of the panel */
+        put: operations["installPack"];
+        post?: never;
+        /** Remove an optional package with its keys, consents and settings */
+        delete: operations["removePack"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/log-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last log check, its settings and earlier results */
+        get: operations["getLogCheck"];
+        put?: never;
+        /** Check the logs now */
+        post: operations["runLogCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/log-check/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the log check */
+        put: operations["updateLogCheck"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/php/{version}/extensions": {
         parameters: {
             query?: never;
@@ -2662,6 +2732,24 @@ export interface paths {
         put: operations["updateAiSettings"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/providers/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the key, the region or the address for a provider of language models */
+        put: operations["updateAiProvider"];
+        post?: never;
+        /** Forget the key, the address and the consents of a provider */
+        delete: operations["deleteAiProvider"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4188,6 +4276,8 @@ export interface components {
             title: string;
             /** @enum {string} */
             state: "queued" | "running" | "done" | "failed" | "canceled";
+            /** @description False once it is over or being canceled, and while stopping it would leave the server different from what the panel shows */
+            cancelable: boolean;
             actor: string;
             error: string;
             /**
@@ -4388,12 +4478,16 @@ export interface components {
             type: "nvme" | "ssd" | "hdd" | "virtual" | "raid";
             /** Format: int64 */
             bytes: number;
+            /** @description Names of the RAID arrays it is part of */
+            raids: string[];
             /** @description Degrees Celsius; missing without a sensor */
             temperature?: number;
         };
         DiskSpace: {
             path: string;
             file_system: string;
+            /** @description Name of the one disk or RAID it lies on. Empty when there are several or it is unknown */
+            disk: string;
             /** Format: int64 */
             total: number;
             /** Format: int64 */
@@ -4666,7 +4760,7 @@ export interface components {
             auto_security_updates: boolean;
             /** @description Set PHP back when its sites have new errors after an update; on when missing */
             php_way_back?: boolean;
-            /** @description Ask for the second factor again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep */
+            /** @description Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep */
             confirm_actions?: boolean;
             /** @description Hour in which the server restarts on its own when an update needs it; -1: never. Left out in a change = keep */
             auto_restart_hour?: number;
@@ -4690,37 +4784,92 @@ export interface components {
             href: string;
         };
         AiSettings: {
+            /** @description What an owner chose; see ready */
             enabled: boolean;
-            key_set: boolean;
-            /**
-             * @description own: a server of the operator that speaks the Anthropic Messages API, such as Ollama
-             * @enum {string}
-             */
-            provider: "anthropic" | "own";
-            /** @description Address of the own server */
-            base_url: string;
+            /** @description Everything is in place: switched on, consent, key and the LLM Module */
+            ready: boolean;
+            module: components["schemas"]["PackState"];
+            /** @description Empty until one is chosen */
+            provider: string;
+            provider_name: string;
             model: string;
-            /** @description For explanations and drafts; empty for the same model */
+            /** @description For explanations */
             small_model: string;
             /**
              * Format: int64
-             * @description US cents a month
+             * @description US cents a month, for everything that asks a model
              */
             budget_cents: number;
-            readonly used_cents?: number;
+            used_cents?: number;
             /** Format: int64 */
-            readonly used_tokens?: number;
-            consent: boolean;
+            used_tokens?: number;
             /** @description The assistant may read files of sites */
             files: boolean;
             /** @description The regular report starts with a summary in plain words */
             summary: boolean;
-            /** @description Write only; leave out to keep the stored key, empty to remove it */
+            /** @description Of the chosen provider */
+            key_set: boolean;
+            /** @description For the assistant with the chosen provider */
+            consent: boolean;
+            /** @description What happens with the data at the chosen provider; empty without a provider or the LLM Module */
+            notice: string;
+            /** @description What is special about the chosen region and models; show it with notice */
+            notices: components["schemas"]["AiChoice"][];
+            /** @description What the assistant sends to any provider; show it with the notice of the provider before consent */
+            sends: string;
+            /** @description Only for owners. Without the LLM Module only those with something stored, without their catalogue */
+            providers: components["schemas"]["AiProvider"][];
+        };
+        AiSettingsInput: {
+            enabled: boolean;
+            provider: string;
+            model: string;
+            small_model: string;
+            /** Format: int64 */
+            budget_cents: number;
+            files: boolean;
+            summary: boolean;
+            /** @description To send data to this provider for the assistant. False takes it back */
+            consent: boolean;
+        };
+        AiProvider: {
+            id: string;
+            name: string;
+            company: string;
+            country: string;
+            /** @description What happens with the data there */
+            notice: string;
+            needs_key: boolean;
+            /** @description Where an owner gets a key; may be empty */
+            key_url: string;
+            /** @description A server of the owner: it has an address and a format, and costs nothing */
+            own: boolean;
+            key_set: boolean;
+            region: string;
+            /** @description Other addresses of the provider; empty is the usual one */
+            regions: components["schemas"]["AiChoice"][];
+            base_url: string;
+            format: string;
+            formats: components["schemas"]["AiChoice"][];
+            models: components["schemas"]["AiModel"][];
+            /** @description Suggested for conversations */
+            default_model: string;
+            /** @description Suggested for short tasks and the log check */
+            small_model: string;
+            consents: ("assistant" | "logcheck")[];
+        };
+        AiProviderInput: {
+            /** @description Leave out to keep the stored key, empty to remove it */
             api_key?: string;
-            /** @description What leaves the server and how long the provider keeps it; show it before consent */
-            readonly notice?: string;
-            readonly own_notice?: string;
-            readonly models?: components["schemas"]["AiModel"][];
+            region?: string;
+            /** @description Of the own server. A new address needs its key and all consents again */
+            base_url?: string;
+            format?: string;
+        };
+        AiChoice: {
+            id: string;
+            name: string;
+            notice: string;
         };
         AiModel: {
             id: string;
@@ -4728,8 +4877,121 @@ export interface components {
             /** @description US dollars for a million tokens */
             input: number;
             output: number;
-            /** @description The provider keeps the data for 30 days */
-            retention: boolean;
+            /** @description What differs from the provider's other models; may be empty */
+            notice: string;
+        };
+        /**
+         * @description unfit: it needs another version of the panel, or the panel another one of it. broken: it does not answer as it should
+         * @enum {string}
+         */
+        PackState: "ready" | "missing" | "unfit" | "broken";
+        Pack: {
+            name: string;
+            title: string;
+            summary: string;
+            cost: string;
+            /** @description Empty when it isn't installed */
+            version: string;
+            /** @description Empty when nothing newer is known */
+            available_version: string;
+            state: components["schemas"]["PackState"];
+        };
+        LogCheckSettings: {
+            /** @enum {string} */
+            every: "day" | "six_hours";
+            /** @description A model judges the numbers */
+            ai: boolean;
+            provider: string;
+            model: string;
+            /** @description To send the numbers to this provider. False takes it back */
+            consent: boolean;
+        };
+        /** @enum {string} */
+        LogVerdict: "ok" | "suspicious" | "critical";
+        LogCheckPage: {
+            settings: components["schemas"]["LogCheckSettings"];
+            /** @description Everything for the AI is in place: switched on, consent, key and the LLM Module */
+            ai_ready: boolean;
+            /** @description What is sent; show it with the notice of the provider before consent */
+            ai_sends: string;
+            module: components["schemas"]["PackState"];
+            running: boolean;
+            /** Format: int64 */
+            next_at: number;
+            last?: components["schemas"]["LogCheck"];
+            /** @description Newest first, without the last one */
+            earlier: components["schemas"]["LogCheckResult"][];
+        };
+        LogCheckResult: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            at: number;
+            /** @description False when a person started it. Only planned ones ask the AI */
+            planned: boolean;
+            /**
+             * Format: int64
+             * @description That it covers
+             */
+            hours: number;
+            verdict: components["schemas"]["LogVerdict"];
+            rules: components["schemas"]["LogVerdict"];
+            /** @enum {string} */
+            ai_state: "off" | "waiting" | "done" | "failed";
+            /** @description A log was too large to read completely, so the numbers are too low */
+            truncated: boolean;
+        };
+        LogCheck: {
+            result: components["schemas"]["LogCheckResult"];
+            /**
+             * Format: int64
+             * @description Earlier days that the numbers were compared with
+             */
+            days: number;
+            /** @description Those with a finding first. Zeros of sites are left out */
+            counts: components["schemas"]["LogCount"][];
+            ai?: components["schemas"]["LogAi"];
+        };
+        LogCount: {
+            /** @description A fixed word */
+            what: string;
+            /** @description What was counted */
+            title: string;
+            /**
+             * Format: int64
+             * @description Missing for the whole server
+             */
+            site_id?: number;
+            /** @description Name of the site; empty when it was deleted */
+            site?: string;
+            /** Format: int64 */
+            now: number;
+            /**
+             * Format: int64
+             * @description Median of earlier days for as many hours; missing when not enough is known
+             */
+            usual?: number;
+            percent: boolean;
+            verdict: components["schemas"]["LogVerdict"];
+        };
+        LogAi: {
+            provider: string;
+            model: string;
+            verdict?: components["schemas"]["LogVerdict"];
+            findings: components["schemas"]["LogAiFinding"][];
+            /** @description Why there is no answer */
+            message: string;
+            tries: number;
+            /**
+             * Format: int64
+             * @description When it is asked again, while ai_state is waiting
+             */
+            next_at?: number;
+        };
+        LogAiFinding: {
+            /** @description Text of the model: show it as such, never as a fact of the panel */
+            note: string;
+            counts: components["schemas"]["LogCount"][];
         };
         AiConversation: {
             /** Format: int64 */
@@ -4737,6 +4999,13 @@ export interface components {
             title: string;
             /** Format: int64 */
             updated_at: number;
+            /** @description ID of the provider it is held with */
+            provider?: string;
+            /**
+             * @description Why it can only be read. provider: another provider, region, address or model is chosen now. All but another provider are only known when it is opened
+             * @enum {string}
+             */
+            closed?: "provider" | "full" | "old";
             messages?: components["schemas"]["AiMessage"][];
         };
         AiMessage: {
@@ -4861,7 +5130,7 @@ export interface components {
             at: number;
         };
         /** @enum {string} */
-        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents";
+        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck";
         Feature: {
             name: components["schemas"]["FeatureName"];
             title: string;
@@ -4920,7 +5189,10 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        AiProviderID: string;
+        PackName: "llm";
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -6982,7 +7254,7 @@ export interface operations {
                 path: string;
                 offset: number;
                 final: boolean;
-                /** @description Without it, a first chunk (offset 0) for a file that exists is refused with 409 and code "exists" */
+                /** @description Without it, the first and the final chunk are refused with 409 and code "exists" if the file exists. Send it with every chunk */
                 overwrite?: boolean;
             };
             header?: never;
@@ -8890,6 +9162,141 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listPacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pack"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    installPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: components["parameters"]["PackName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removePack: {
+        parameters: {
+            query?: {
+                /** @description Delete the conversations with the assistant of all people, too */
+                conversations?: boolean;
+            };
+            header?: never;
+            path: {
+                name: components["parameters"]["PackName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLogCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogCheckPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runLogCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateLogCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogCheckSettings"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listPhpExtensions: {
         parameters: {
             query?: never;
@@ -9583,9 +9990,55 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AiSettings"];
+                "application/json": components["schemas"]["AiSettingsInput"];
             };
         };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["AiProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: components["parameters"]["AiProviderID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             204: {

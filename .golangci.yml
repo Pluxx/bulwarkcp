@@ -18,11 +18,13 @@ linters:
           deny: [{ pkg: os/exec, desc: "run programs only through internal/agent/exec" }]
         unprivileged:
           list-mode: lax
-          files: ["**/internal/api/**", "**/internal/jobs/**", "**/cmd/bulwarkcp-api/**", "**/cmd/bulwarkcp-worker/**"]
+          files: ["**/internal/api/**", "**/internal/jobs/**", "**/internal/assistant/**", "**/cmd/bulwarkcp-api/**", "**/cmd/bulwarkcp-worker/**"]
           deny:
             - { pkg: bulwarkcp/internal/agent/server, desc: "only the agent runs privileged code" }
             - { pkg: bulwarkcp/internal/agent/exec, desc: "only the agent runs programs" }
             - { pkg: bulwarkcp/internal/agent/fsx, desc: "only the agent writes system files" }
+            - { pkg: bulwarkcp/internal/packs/llm, desc: "only the LLM Module talks to providers" }
+            - { pkg: github.com/anthropics/anthropic-sdk-go, desc: "only the LLM Module talks to providers" }
   exclusions:
     generated: strict
     presets: [std-error-handling, common-false-positives]

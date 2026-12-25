@@ -56,9 +56,7 @@ func TestShellKeysFollowTheFeature(t *testing.T) {
 	agent.forget()
 	job("feature.set", on)
 	job("site.ssh_keys", SiteArgs{SiteID: shop.ID})
-	if err := r.Store.SetSiteTrash(t.Context(), db.SetSiteTrashParams{State: "trashed", TrashID: "20260101-abcdefgh", TrashedAt: 1, ID: blog.ID}); err != nil {
-		t.Fatal(err)
-	}
+	inTrash(t, r, agent, blog)
 	job("site.purge", SiteArgs{SiteID: blog.ID})
 	job("feature.set", off)
 	lists("[[key0 key2] [key0 key2] [key0] []]")

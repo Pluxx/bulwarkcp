@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/user"
@@ -54,18 +55,59 @@ func (a *Agent) SiteTrash(ctx context.Context, in ops.SiteTrashIn) (out ops.Site
 	if err := a.removeVhost(ctx, in.Name); err != nil {
 		return out, err
 	}
-	if err := takeOffline(ctx, in.Name); err != nil {
-		return out, err
-	}
-	unlockPorts, err := a.lockLocalPorts(ctx)
+	timers, err := cronTimers(in.Name)
 	if err != nil {
 		return out, err
 	}
-	defer unlockPorts()
-	if err := syncLocalPorts(ctx, ""); err != nil { // its port is free again
-		return out, err
+	before, err := unitStates(ctx, timers...)
+	if err != nil {
+		return out, errors.Join(err, a.bringBack(ctx, in.Name, nil))
 	}
-	return out, moveSite(home, target)
+	var tx fsx.Txn
+	err = takeOffline(ctx, in.Name, &tx)
+	if err == nil {
+		err = a.freePorts(ctx)
+	}
+	if err == nil {
+		err = moveSite(home, target)
+	}
+	if err != nil {
+		return out, errors.Join(err, tx.Rollback(), a.bringBack(ctx, in.Name, before))
+	}
+	tx.Commit()
+	return out, errors.Join(removeBelow(render.RunDir, in.Name), removePageCache(in.Name))
+}
+
+func (a *Agent) freePorts(ctx context.Context) error {
+	unlock, err := a.lockLocalPorts(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return syncLocalPorts(ctx, "")
+}
+
+// bringBack puts a site online again that could not move to the trash. The caller has restored its files, except the vhost.
+func (a *Agent) bringBack(ctx context.Context, name string, timers map[string]unitState) error {
+	site, err := readSite(name)
+	if err != nil {
+		return nil //nolint:nilerr // nothing was online
+	}
+	undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), bringBackTimeout)
+	defer cancel()
+	account, err := lookupSite(name)
+	if err == nil {
+		err = errors.Join(systemctl(undo, "daemon-reload"), a.applySite(undo, site, account))
+	}
+	for timer, was := range timers {
+		if was.enabled {
+			err = errors.Join(err, systemctl(undo, "enable", "--now", timer))
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("bring the site back online: %w", err)
+	}
+	return nil
 }
 
 // moveSite renames a folder within /srv/sites.
@@ -78,9 +120,9 @@ func moveSite(from, to string) error {
 	return root.Rename(strings.TrimPrefix(from, render.SitesDir), strings.TrimPrefix(to, render.SitesDir))
 }
 
-// takeOffline removes everything root owns for a site besides its vhost. It also works when parts are missing.
-func takeOffline(ctx context.Context, name string) error {
-	if err := removeSFTPKeys(name); err != nil { // first, so that nobody signs in while the processes end
+// takeOffline removes everything root owns for a site besides its vhost. It also works when parts are missing. The caller ends tx.
+func takeOffline(ctx context.Context, name string, tx *fsx.Txn) error {
+	if err := removeSFTPKeys(name, tx); err != nil { // first, so that nobody signs in while the processes end
 		return err
 	}
 	units := siteUnits(name)
@@ -112,29 +154,25 @@ func takeOffline(ctx context.Context, name string) error {
 	}
 
 	files := append(render.SitePaths(name), statePath(name))
-	var tx fsx.Txn
 	for _, file := range append(files, crons...) {
 		if _, err := tx.Remove(file); err != nil {
-			return errors.Join(err, tx.Rollback())
+			return err
 		}
 	}
-	tx.Commit()
-	return errors.Join(systemctl(ctx, "daemon-reload"), removeBelow(render.RunDir, name), removePageCache(name))
+	return systemctl(ctx, "daemon-reload")
 }
 
-func removeSFTPKeys(name string) error {
-	var tx fsx.Txn
+func removeSFTPKeys(name string, tx *fsx.Txn) error {
 	for _, folder := range []string{activeKeys, parkedKeys} {
 		if _, err := tx.Remove(folder + siteUser(name)); err != nil {
-			return errors.Join(err, tx.Rollback())
+			return err
 		}
 	}
-	tx.Commit()
 	return nil
 }
 
 func (a *Agent) removeVhost(ctx context.Context, name string) error {
-	unlock, err := a.locks.lock(ctx, nginxLock)
+	unlock, err := a.lockNginx(ctx)
 	if err != nil {
 		return err
 	}
@@ -155,6 +193,8 @@ func (a *Agent) removeVhost(ctx context.Context, name string) error {
 	tx.Commit()
 	return nil
 }
+
+const bringBackTimeout = 2 * time.Minute
 
 const killTimeout = 5 * time.Second
 

@@ -30,7 +30,8 @@ that a domain is theirs: a free name goes to whoever adds it first, and an admin
 **Names are used once.** Logs and backups are kept by the name of the site, so a customer can't take the name of a deleted site.
 
 **A fair queue.** One job per customer runs at a time and two of all customers together, so one place is always free for others. At most 20 jobs of a
-customer wait. Suspending a site cancels its waiting and running work first. There are limits for requests per minute and certificates per day.
+customer wait. Suspending a site cancels its waiting and running work first. There are limits for requests per minute and certificates per day; a new site that
+asks for a certificate counts towards them.
 
 **What customers don't learn.** Names of administrators, the version, the backup storage, and failures of the server while a page loads. They do see the output of jobs on their own sites, such as a failed build, because they have to fix it.
 

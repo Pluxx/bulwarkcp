@@ -34,7 +34,7 @@
   const domain = $derived(page.url.searchParams.get('domain') ?? undefined);
   // Hidden tabs don't ask, and coming back doesn't either: that would be more than once a minute.
   const query = createQuery(() => ({ ...requestsOptions(site.id, hours, domain), placeholderData: keepPreviousData, refetchInterval: isRecent(hours) && 60_000 }));
-  const paths = createQuery(() => ({ ...trafficOptions(site.id, hours), placeholderData: keepPreviousData }));
+  const paths = createQuery(() => ({ ...trafficOptions(site.id, hours, true), placeholderData: keepPreviousData }));
   const columns = $derived(query.data && fillSteps(query.data));
 
   const nameOf = (name: string) => name || t('other');

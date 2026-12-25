@@ -1,0 +1,8 @@
+# Managed by BulwarkCP; changes are overwritten.
+# A file of its own: the configs of the sites need it, also after the panel went back to a version that doesn't write it.
+# In front of a document root it leads every path with "." or ".." into nothing, wherever a rewrite has sent the request.
+map $uri $bcp_outside {
+    volatile;
+    default "";
+    "~(?:^|/)\.\.?(?:/|$)" /dev/null;
+}

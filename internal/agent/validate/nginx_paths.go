@@ -4,14 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"regexp/syntax"
 	"strings"
 	"unicode"
 )
 
 // nginx appends paths from a snippet to the document root without cleaning them, and it can read the files of every site. So
-// neither a visitor nor the author may bring in "..". Only $uri is safe: nginx has removed the dots from it. Everything else,
-// also a variable from "set", can hold them.
+// neither a visitor nor the author may bring in "..". The vhost has guards of its own; neither relies on the other.
 
 var (
 	errDots = errors.New("paths must not contain .. or a backslash")
@@ -26,7 +24,6 @@ var (
 )
 
 func checkSnippetPaths(directives []nginxDirective) error {
-	loose, bypass := false, false
 	for _, d := range directives {
 		if len(d.args) == 0 {
 			continue // nginx refuses it, or it has no path
@@ -46,18 +43,12 @@ func checkSnippetPaths(directives []nginxDirective) error {
 			err = checkFileTest(strings.Join(d.args, " "))
 		case "location":
 			err = checkLocation(d.args)
-			bypass = bypass || d.nested || strings.HasPrefix(d.args[0], "^~")
 		case "rewrite":
-			var l bool
-			l, err = checkRewrite(d.args)
-			loose = loose || l
+			err = checkRewrite(d.args)
 		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
 		}
-	}
-	if loose && bypass {
-		return errors.New("rewrite: with ^~ or nested locations, only groups without dots can be used, such as ([^/.]+)")
 	}
 	return nil
 }
@@ -105,19 +96,6 @@ func checkInternalURI(uri string) error {
 	return checkPath(uri)
 }
 
-func checkPath(path string) error {
-	literal, names, err := splitVariables(path)
-	if err != nil {
-		return err
-	}
-	for _, n := range names {
-		if n != "uri" {
-			return fmt.Errorf("$%s could lead to files outside the site; only $uri is allowed in a path", n)
-		}
-	}
-	return checkLiteral(literal)
-}
-
 func checkLiteral(s string) error {
 	if strings.Contains(s, "..") || strings.Contains(s, `\`) || hasControl(s) {
 		return errDots
@@ -125,20 +103,25 @@ func checkLiteral(s string) error {
 	return nil
 }
 
-// splitVariables returns the text without its variables, so that dots around an empty one count as neighbours.
-func splitVariables(s string) (literal string, names []string, err error) {
-	var b strings.Builder
+type pathPiece struct {
+	text     string // or the name of the variable
+	variable bool
+}
+
+func splitVariables(s string) (pieces []pathPiece, err error) {
 	for {
 		text, rest, found := strings.Cut(s, "$")
-		b.WriteString(text)
+		if text != "" {
+			pieces = append(pieces, pathPiece{text: text})
+		}
 		if !found {
-			return b.String(), names, nil
+			return pieces, nil
 		}
 		var name string
 		if name, s = variableName(rest); name == "" {
-			return "", nil, errors.New("a $ without the name of a variable")
+			return nil, errors.New("a $ without the name of a variable")
 		}
-		names = append(names, name)
+		pieces = append(pieces, pathPiece{name, true})
 	}
 }
 
@@ -181,77 +164,17 @@ func checkLocation(args []string) error {
 	return checkLiteral(strings.Join(args, " "))
 }
 
-// checkRewrite reports a loose rewrite: "^/x(.*)$ /$1" makes "/../y" out of "/x../y". With "last" nginx looks for the location
-// again, and the vhost answers such a path with 404 before any location of the snippet, unless one of those goes first.
-func checkRewrite(args []string) (loose bool, err error) {
+func checkRewrite(args []string) error {
 	if len(args) < 2 {
-		return false, nil // nginx refuses it
+		return nil // nginx refuses it
 	}
 	flag := ""
 	if len(args) > 2 {
 		flag = args[2]
 	}
 	if isExternal(args[1]) || flag == "redirect" || flag == "permanent" {
-		return false, nil
+		return nil
 	}
 	path, _, _ := strings.Cut(args[1], "?")
-	literal, names, err := splitVariables(path)
-	if err != nil {
-		return false, err
-	}
-	dotless := dotlessGroups(args[0])
-	for _, n := range names {
-		switch {
-		case n == "uri" || dotless[n]:
-		case len(n) == 1 && n[0] >= '1' && n[0] <= '9':
-			loose = true
-		default:
-			return false, fmt.Errorf("$%s could lead to files outside the site; use $uri or a group of the pattern", n)
-		}
-	}
-	if loose && flag != "last" {
-		return false, errors.New("add the flag last, or use a group without dots, such as ([^/.]+)")
-	}
-	return loose, checkLiteral(literal)
-}
-
-// dotlessGroups names the groups that can't match a dot. A group it doesn't understand is not among them.
-func dotlessGroups(pattern string) map[string]bool {
-	out := map[string]bool{}
-	re, err := syntax.Parse(pattern, syntax.Perl)
-	if err != nil || backReference.MatchString(pattern) {
-		return out
-	}
-	var walk func(*syntax.Regexp)
-	walk = func(re *syntax.Regexp) {
-		if re.Op == syntax.OpCapture {
-			out[fmt.Sprint(re.Cap)] = !matchesDot(re)
-		}
-		for _, sub := range re.Sub {
-			walk(sub)
-		}
-	}
-	walk(re)
-	return out
-}
-
-func matchesDot(re *syntax.Regexp) bool {
-	switch re.Op {
-	case syntax.OpAnyChar, syntax.OpAnyCharNotNL:
-		return true
-	case syntax.OpLiteral:
-		return strings.ContainsRune(string(re.Rune), '.')
-	case syntax.OpCharClass:
-		for i := 0; i+1 < len(re.Rune); i += 2 {
-			if re.Rune[i] <= '.' && '.' <= re.Rune[i+1] {
-				return true
-			}
-		}
-	}
-	for _, sub := range re.Sub {
-		if matchesDot(sub) {
-			return true
-		}
-	}
-	return false
+	return checkTarget(path, groupsOf(args[0]))
 }

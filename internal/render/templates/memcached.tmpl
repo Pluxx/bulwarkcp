@@ -12,7 +12,7 @@ RestartSec=2
 {{template "sandbox" .}}
 PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX
-InaccessiblePaths=/srv/sites
+InaccessiblePaths=/srv/sites -/etc/bulwarkcp -/etc/tmpfiles.d
 ReadWritePaths={{.Run}}
 
 [Install]

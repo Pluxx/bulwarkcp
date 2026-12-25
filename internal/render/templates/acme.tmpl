@@ -3,5 +3,5 @@ location ^~ /.well-known/acme-challenge/ {
     allow all;
     disable_symlinks on from=/var/lib/bulwarkcp;
     default_type text/plain;
-    alias /var/lib/bulwarkcp/acme-challenge/;
+    alias "$bcp_outside/var/lib/bulwarkcp/acme-challenge/";
 }

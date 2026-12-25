@@ -16,11 +16,13 @@ if [ ! -s /etc/bulwarkcp/panel.key ]; then
     mv /etc/bulwarkcp/panel.key.new /etc/bulwarkcp/panel.key
 fi
 
+rm -f /usr/lib/bulwarkcp-agent.kept # from a removal that did not finish
+
 /usr/lib/bulwarkcp/bulwarkcp-agent setup
 
 if [ -d /run/systemd/system ]; then
     systemctl daemon-reload
-    systemctl enable --quiet bulwarkcp-agent bulwarkcp-api.socket bulwarkcp-api bulwarkcp-worker bulwarkcp-firewall bulwarkcp-blocks bulwarkcp-update
+    systemctl enable --quiet bulwarkcp-agent bulwarkcp-api.socket bulwarkcp-api bulwarkcp-worker bulwarkcp-update
     # A job of the old worker ends before the agent goes, and those in the queue start only when the new one is there.
     systemctl stop bulwarkcp-worker
     systemctl restart bulwarkcp-api

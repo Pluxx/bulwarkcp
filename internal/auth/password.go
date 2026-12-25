@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/crypto/argon2"
@@ -22,13 +23,24 @@ const (
 var hashing = make(chan struct{}, 4)
 
 func HashPassword(password string) (string, error) {
-	if utf8.RuneCountInString(password) < 12 {
-		return "", Message("use at least 12 characters")
+	if !allowedPassword(password) {
+		return "", Message("use at least 12 characters, with an upper and a lower case letter, a digit and a special character such as $")
 	}
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonTime, argonThreads,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(derive(password, salt, argonTime, argonMemory, argonThreads))), nil
+}
+
+// allowedPassword is the rule for new passwords. The forms check the same in password.ts.
+func allowedPassword(password string) bool {
+	special := func(r rune) bool { return unicode.IsPunct(r) || unicode.IsSymbol(r) }
+	for _, kind := range []func(rune) bool{unicode.IsLower, unicode.IsUpper, unicode.IsDigit, special} {
+		if !strings.ContainsFunc(password, kind) {
+			return false
+		}
+	}
+	return utf8.RuneCountInString(password) >= 12
 }
 
 func derive(password string, salt []byte, time, memory uint32, threads uint8) []byte {

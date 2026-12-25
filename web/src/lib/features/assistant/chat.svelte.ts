@@ -12,7 +12,7 @@ export type Message = { role: 'user' | 'assistant'; text: string; tools: string[
 /** `code` as in the API, also for errors in the middle of an answer. */
 export type Failure = { code: string; message: string };
 
-const fromServer = ({ role, text, tools, change_set_id, change_set_ids }: Schemas['AiMessage']): Message => ({ role, text, tools: tools ?? [], changes: change_set_ids ?? (change_set_id ? [change_set_id] : []) });
+const fromServer = ({ role, text, tools, change_set_id, change_set_ids }: Schemas['AiMessage']): Message => ({ role, text, tools: tools ?? [], changes: [...new Set(change_set_ids ?? (change_set_id ? [change_set_id] : []))] });
 const aborted = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';
 
 /** The open conversation. It lives outside the panel, so an answer goes on while the panel is closed. */
@@ -20,6 +20,8 @@ class Chat {
   messages = $state<Message[]>([]);
   id = $state<number>();
   busy = $state(false);
+  /** Why the open conversation can only be read. */
+  closed = $state<Schemas['AiConversation']['closed']>();
   error = $state.raw<Failure>();
   #abort: AbortController | undefined;
 
@@ -29,6 +31,7 @@ class Chat {
     this.#abort = undefined;
     this.busy = false;
     this.id = conversation?.id;
+    this.closed = conversation?.closed;
     this.messages = conversation?.messages?.map(fromServer) ?? [];
     this.error = undefined;
   }
@@ -76,7 +79,7 @@ class Chat {
       if (event === 'text') answer.text += data.text ?? '';
       else if (event === 'note') answer.note = data.text ?? '';
       else if (event === 'tool' && data.name) answer.tools.push(data.name);
-      else if (event === 'change_set' && data.id) answer.changes.push(data.id);
+      else if (event === 'change_set' && data.id && !answer.changes.includes(data.id)) answer.changes.push(data.id);
       else if (event === 'done' || event === 'error') {
         complete = true;
         if (event === 'error') this.#fail(data.code ?? '', data.message ?? t('cut'));

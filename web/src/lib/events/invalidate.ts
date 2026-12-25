@@ -8,7 +8,7 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
   switch (event.type) {
     case 'job':
       // A finished feature switch changes the navigation in every tab.
-      return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : [])];
+      return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : []), ...(event.data?.kind.startsWith('logs.') ? [keys.logCheck] : [])];
     case 'site':
       return [keys.sites.list(false), keys.sites.list(true), site ?? (event.data?.id ? keys.sites.one(event.data.id) : keys.sites.all), keys.dashboard];
     case 'stack':
@@ -24,7 +24,7 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
     case 'change_set':
       return [keys.changeSets.all, keys.agents.all];
     case 'system':
-      return [keys.system.all, keys.security, keys.settings, keys.agents.all, keys.changeSets.all, keys.features, keys.session, keys.metrics.catalog, keys.dashboard];
+      return [keys.system.all, keys.security, keys.settings, keys.ai.settings, keys.ai.conversations, keys.logCheck, keys.agents.all, keys.changeSets.all, keys.features, keys.session, keys.metrics.catalog, keys.dashboard];
     case 'resync':
       return [[]];
     default:

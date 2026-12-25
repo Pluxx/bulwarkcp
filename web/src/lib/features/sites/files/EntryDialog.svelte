@@ -30,11 +30,21 @@
     if (!form.check({ name: (badName(clean) && t('noName')) || (target === folder && clean !== entry?.name && taken.includes(clean) && t('taken')), where: target === undefined && t('badFolder') })) return;
     const path = join(target!, clean);
     if (kind === 'folder') await ok(api.POST('/sites/{site_id}/files/mkdir', { params, body: { path } }));
-    else if (kind === 'file') await ok(api.PUT('/sites/{site_id}/files/content', { params, body: { path, text: '' } }));
+    else if (kind === 'file') await create(path);
     else if (path !== join(folder, entry!.name)) await move(path, target!);
+    ondone(path); // needs what the dialog was opened with
     onclose();
-    ondone(path);
   }, ['name', 'where']);
+
+  /** As an upload, because that never replaces a file, also one that the list doesn't show. */
+  async function create(path: string) {
+    try {
+      await ok(api.PUT('/sites/{site_id}/files/raw', { params: { ...params, query: { path, offset: 0, final: true, overwrite: false } }, headers: { 'Content-Type': 'application/octet-stream' }, body: '', bodySerializer: (body) => body }));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) throw new ApiError(409, error.code, t('taken'), 'name');
+      throw error;
+    }
+  }
 
   async function move(path: string, target: string) {
     try {

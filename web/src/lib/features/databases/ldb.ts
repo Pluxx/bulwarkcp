@@ -1,7 +1,6 @@
-import { api, ApiError, CancelledError, ok } from '#lib/api/client.ts';
+import { api, ApiError, ok } from '#lib/api/client.ts';
 import { messages } from '#lib/i18n/index.ts';
-import { confirmIdentity } from '#lib/reauth.svelte.ts';
-import { identityConfirmed } from '#lib/session.svelte.ts';
+import { ensureIdentity } from '#lib/session.svelte.ts';
 
 const t = messages('databases.ldb', { opening: 'Opening LDB…', blocked: 'The browser blocked the new tab. Allow pop-ups for this page and try again.' });
 
@@ -11,7 +10,7 @@ const t = messages('databases.ldb', { opening: 'Opening LDB…', blocked: 'The b
  * it would cover.
  */
 export async function openInLdb(id: number): Promise<void> {
-  if (!identityConfirmed() && !(await confirmIdentity())) throw new CancelledError();
+  await ensureIdentity();
   const tab = window.open('', '_blank');
   if (!tab) throw new ApiError(0, 'popup_blocked', t('blocked'));
   tab.opener = null;

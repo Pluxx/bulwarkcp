@@ -12,6 +12,8 @@ func TestLocalPortsFile(t *testing.T) {
 			Sites:  []UIDRange{{1002, 1002}, {1001, 1001}, {1005, 1005}},
 			Stacks: []UIDRange{{1003, 1003}, {165536, 231071}, {100000, 165535}, {200000, 200001}},
 			Ports:  []OwnedPort{{1003, "udp", 9000}, {1001, "tcp", 3000}, {1003, "tcp", 9000}, {1001, "tcp", 3000}},
+
+			StorageGID: 997,
 		},
 	} {
 		file, err := LocalPortsFile(in)
@@ -30,6 +32,7 @@ func TestLocalPortsRefusesNonsense(t *testing.T) {
 		"CrowdSec":         {Ports: []OwnedPort{{1001, "udp", 17422}}},
 		"port":             {Ports: []OwnedPort{{1001, "tcp", 65536}}},
 		"root is a site":   {Sites: []UIDRange{{0, 0}}},
+		"group":            {StorageGID: -1},
 		"backwards":        {Stacks: []UIDRange{{200000, 100000}}},
 	} {
 		if file, err := LocalPortsFile(in); err == nil {

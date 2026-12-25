@@ -9,7 +9,9 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode"
 )
 
 type Process struct {
@@ -70,16 +72,36 @@ func TopProcesses(ctx context.Context, root string, interval time.Duration) ([]P
 func (r *reader) scan(fn func(Process)) {
 	r.eachProcess(func(dir string) {
 		pid, _ := strconv.Atoi(path.Base(dir))
-		r.lines(dir+"/stat", func(line []byte) {
-			open, end := bytes.IndexByte(line, '('), bytes.LastIndexByte(line, ')')
-			if open < 0 || end < open {
-				return
-			}
-			var f [22]float64 // from the state on: 11 and 12 are user and system time, 21 is memory
-			numbers(line[end+1:], f[:])
-			fn(Process{PID: pid, Command: string(line[open+1 : end]), CPU: f[11] + f[12], Memory: int64(f[21]) * pageSize})
-		})
+		line := r.stat(dir)
+		open, end := bytes.IndexByte(line, '('), bytes.LastIndexByte(line, ')')
+		if open < 0 || end < open {
+			return
+		}
+		var f [22]float64 // from the state on: 11 and 12 are user and system time, 21 is memory
+		numbers(line[end+1:], f[:])
+		fn(Process{PID: pid, Command: plain(line[open+1 : end]), CPU: f[11] + f[12], Memory: int64(f[21]) * pageSize})
 	})
+}
+
+// stat joins the lines again: a program can put line breaks into its name, and must not hide that way.
+func (r *reader) stat(dir string) (all []byte) {
+	r.lines(dir+"/stat", func(line []byte) {
+		if all != nil {
+			all = append(all, ' ')
+		}
+		all = append(all, line...)
+	})
+	return all
+}
+
+// plain replaces what a program's name should not contain.
+func plain(name []byte) string {
+	return strings.Map(func(c rune) rune {
+		if !unicode.IsPrint(c) {
+			return '?'
+		}
+		return c
+	}, string(name))
 }
 
 func userName(uid string) string {

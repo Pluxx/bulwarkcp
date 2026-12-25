@@ -8,7 +8,7 @@
   import Tabs from '#lib/ui/Tabs.svelte';
   import type { LayoutProps } from './$types';
 
-  const t = messages('monitoring', { title: 'Monitoring', server: 'Server', alerts: 'Alerts', uptime: 'Uptime', channels: 'Notification channels' });
+  const t = messages('monitoring', { title: 'Monitoring', server: 'Server', alerts: 'Alerts', uptime: 'Uptime', channels: 'Notification channels', logCheck: 'Log check' });
   let { children }: LayoutProps = $props();
 </script>
 
@@ -17,6 +17,7 @@
     { id: '/monitoring', href: '/monitoring', label: t('server'), icon: 'gauge' as const },
     { id: '/monitoring/alerts', href: '/monitoring/alerts', label: t('alerts'), icon: 'bell' as const },
     ...(feature('uptime') ? [{ id: '/monitoring/uptime', href: '/monitoring/uptime', label: t('uptime'), icon: 'timer' as const }] : []),
+    ...(allowed('getLogCheck') ? [{ id: '/monitoring/log-check', href: '/monitoring/log-check', label: t('logCheck'), icon: 'logs' as const }] : []),
     ...(allowed('listChannels') ? [{ id: '/monitoring/channels', href: '/monitoring/channels', label: t('channels'), icon: 'message' as const }] : []),
   ]} />
 {/snippet}

@@ -7,7 +7,7 @@ one=bcptesta two=bcptestb busybox=busybox:1.38.0-musl
 visitor=bcptestvisitor visitor_ip=10.99.7.2 # a network namespace that plays another machine
 
 component docker docker
-DEBIAN_FRONTEND=noninteractive apt-get install -y -q jq python3 >/dev/null
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q jq python3 apparmor >/dev/null # the VM image lacks it, servers have it
 [[ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]] || sysctl -qw kernel.apparmor_restrict_unprivileged_userns=1 # what a normal Ubuntu 24.04 server has
 
 equal() { [[ $2 == "$3" ]] || fail "$1: got '$2', want '$3'"; }
@@ -176,6 +176,18 @@ if [[ -e /etc/ssh/sshd_config.d/50-bulwarkcp.conf ]]; then
     settings=$(sshd -T -C user=c_$one,host=x,addr=1.2.3.4)
     grep -qx 'authorizedkeysfile none' <<<"$settings" || fail 'the stack user can sign in with keys'
 fi
+
+echo '== YAML that two readers could understand differently'
+hostile=('"\x70rivileged": true' '? privileged\n    : true' '!!str privileged: true' '<<: {privileged: true}' 'privileged: yes' 'Privileged: true' 'privileged: &a true'
+    'ports: [22:22]' 'ports: [0x4001:80]' 'ports: ["0o40001:80"]' 'ports: [{target: 80, published: 1_8099}]' 'x: 1\r    privileged: true' 'privileged:\u2028 true'
+    'volumes: ["v:/etc:nocopy"]' 'volumes: ["v:/etc"]' 'volumes: ["C:/x:/y"]' 'volumes: ["./e:/e:ro,exec"]' 'image: x'
+    'extends: {file: /etc/hostname, service: x}' 'env_file: /etc/passwd' 'label_file: /etc/passwd')
+for text in "${hostile[@]}"; do
+    refused invalid stack.apply "$(input $one "$(printf 'services:\n  a:\n    image: %s\n    %b\nvolumes: {v: }\n' $busybox "$text")" 512 true)"
+done
+refused invalid stack.apply "$(input $one "$(printf 'include: [/etc/hostname]\nservices: {a: {image: %s}}\n' $busybox)" 512 true)"
+refused invalid stack.apply "$(input $one "$(printf 'services: {a: {image: %s}}\n---\nservices: {a: {privileged: true}}\n' $busybox)" 512 true)"
+equal 'files and ports after refused projects' "$(version)" "$saved"
 
 echo '== delete'
 uid=$(id -u c_$one) sub=$(grep "^c_$one:" /etc/subuid | cut -d: -f2)

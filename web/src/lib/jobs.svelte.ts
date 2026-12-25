@@ -1,4 +1,4 @@
-import { api, ok } from './api/client.ts';
+import { api, ApiError, ok } from './api/client.ts';
 import type { Job, Schemas } from './api/types.ts';
 import { onEvent } from './events/index.svelte.ts';
 import { messages } from './i18n/index.ts';
@@ -92,11 +92,20 @@ export function watchJobs(jobs: readonly Schemas['JobRef'][]): void {
   remember();
 }
 
+const waiting = new Map<number, () => void>();
+function settle(id: number): void {
+  waiting.get(id)?.();
+  waiting.delete(id);
+}
+/** Resolves when a job that was just started here is over, or when nobody can tell any more. */
+export const jobOver = (id: number) => new Promise<void>((done) => (ended.has(id) ? done() : void waiting.set(id, done)));
+
 function tell(job: Outcome): void {
   const { id, title, state, error } = job;
   if (isOver(state)) {
     ended.set(id, job);
     if (ended.size > 20) ended.delete(ended.keys().next().value!);
+    settle(id);
   }
   if (!watched.has(id)) return;
   const progress = watched.get(id);
@@ -118,9 +127,24 @@ function tell(job: Outcome): void {
   }
 }
 
+/** Nobody will tell how it ended: it was deleted, or this person may not see it any more. */
+function forget(id: number): void {
+  const progress = watched.get(id);
+  if (progress) toasts.close(progress);
+  watched.delete(id);
+  quiet.delete(id);
+  unseen.delete(id);
+  settle(id);
+  remember();
+}
+
 /** Asks for the jobs whose events may have been missed. */
 function catchUp(): void {
-  for (const id of watched.keys()) ok(api.GET('/jobs/{id}', { params: { path: { id } } })).then(({ job }) => tell(job), () => undefined);
+  for (const id of watched.keys()) {
+    ok(api.GET('/jobs/{id}', { params: { path: { id } } })).then(({ job }) => tell(job), (error: unknown) => {
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) forget(id);
+    });
+  }
 }
 
 /** Tells the result of jobs started here. Runs with the app shell. */

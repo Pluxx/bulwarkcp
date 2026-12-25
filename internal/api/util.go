@@ -84,17 +84,34 @@ type limiter struct {
 
 const limiterKeys = 10000
 
-func (l *limiter) allow(key string, max int) bool {
+func (l *limiter) allow(key string, max int) bool { return l.count(key, max, false) }
+
+// allowNew lets keys through that find no place. For work where a flood does less harm than keeping people out.
+func (l *limiter) allowNew(key string, max int) bool { return l.count(key, max, true) }
+
+func (l *limiter) count(key string, max int, whenFull bool) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if now := time.Now().Unix() / 60; now != l.minute || l.counts == nil {
-		l.minute, l.counts = now, map[string]int{}
-	}
+	l.nextMinute()
 	if len(l.counts) >= limiterKeys && l.counts[key] == 0 {
-		return false
+		return whenFull
 	}
 	l.counts[key]++
 	return l.counts[key] <= max
+}
+
+// room says whether allow would let the key through, without counting.
+func (l *limiter) room(key string, max int) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.nextMinute()
+	return l.counts[key] < max
+}
+
+func (l *limiter) nextMinute() {
+	if now := time.Now().Unix() / 60; now != l.minute || l.counts == nil {
+		l.minute, l.counts = now, map[string]int{}
+	}
 }
 
 const maxStreams = 12

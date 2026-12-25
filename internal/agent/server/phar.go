@@ -6,12 +6,14 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 
+	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 )
 
@@ -28,30 +30,75 @@ var (
 	errPhar         = errors.New("not a readable PHP archive")
 )
 
+type pharTool struct {
+	id, file, inside string
+	version          *regexp.Regexp
+}
+
+var (
+	composerPhar = pharTool{"composer", composerFile, "src/Composer/Composer.php", composerVersion}
+	wpCLIPhar    = pharTool{"wp-cli", wpCLIFile, "vendor/wp-cli/wp-cli/VERSION", tagVersion}
+)
+
+func (t pharTool) versionOf(file string) (string, error) {
+	content, err := pharFile(file, t.inside)
+	if err != nil {
+		return "", err
+	}
+	m := t.version.FindSubmatch(content)
+	if m == nil {
+		return "", errPhar
+	}
+	return string(m[1]), nil
+}
+
+// notOlder: old releases have valid signatures, too. An installed file that nobody can read may be replaced by anything.
+func (t pharTool) notOlder(download string) error {
+	installed, err := t.versionOf(t.file)
+	if err != nil {
+		return nil //nolint:nilerr // see above
+	}
+	offered, err := t.versionOf(download)
+	if err != nil {
+		return fmt.Errorf("the version of the new %s: %w", t.id, err)
+	}
+	if olderVersion(offered, installed) {
+		return fmt.Errorf("the download of %s is version %s, which is older than the installed %s", t.id, offered, installed)
+	}
+	return nil
+}
+
+// place installs a download whose signature is valid.
+func (t pharTool) place(download string) error {
+	if err := t.notOlder(download); err != nil {
+		return err
+	}
+	phar, err := os.ReadFile(download)
+	if err != nil {
+		return err
+	}
+	return fsx.WriteFile(t.file, phar, 0o755, 0)
+}
+
 // pharTools are the PHP archives that no package manager updates. Their versions are read from the files: running them just
 // for that would run PHP as root.
 func pharTools(ctx context.Context, refresh bool) (programs []ops.Program) {
-	for _, tool := range []struct {
-		id, file, inside string
-		version          *regexp.Regexp
-		newest           func(context.Context, string) (string, error)
-	}{
-		{"composer", composerFile, "src/Composer/Composer.php", composerVersion, newestComposer},
-		{"wp-cli", wpCLIFile, "vendor/wp-cli/wp-cli/VERSION", tagVersion, newestWPCLI},
-	} {
+	for _, t := range []struct {
+		tool   pharTool
+		newest func(context.Context, string) (string, error)
+	}{{composerPhar, newestComposer}, {wpCLIPhar, newestWPCLI}} {
+		tool := t.tool
 		if !exists(tool.file) {
 			continue
 		}
 		p := ops.Program{ID: tool.id}
-		content, err := pharFile(tool.file, tool.inside)
-		if m := tool.version.FindSubmatch(content); m != nil {
-			p.Version = string(m[1])
-		} else {
-			progress(ctx, "The version of %s is not known: %v", tool.id, errors.Join(err, errPhar))
+		var err error
+		if p.Version, err = tool.versionOf(tool.file); err != nil {
+			progress(ctx, "The version of %s is not known: %v", tool.id, err)
 			continue
 		}
 		if refresh {
-			if p.Newest, err = inFolder(ctx, tool.newest); err != nil {
+			if p.Newest, err = inFolder(ctx, t.newest); err != nil {
 				progress(ctx, "The newest version of %s is not known: %v", tool.id, err)
 			}
 		}

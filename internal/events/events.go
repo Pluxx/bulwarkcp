@@ -74,20 +74,23 @@ func (h *Hub) drain(ctx context.Context) error {
 		}
 		h.last = rows[len(rows)-1].ID
 		for _, e := range rows {
-			h.send(e)
+			h.send(e, true)
 		}
 	}
 }
 
-func (h *Hub) send(e db.Event) {
+// send leaves out a subscriber without room, or cuts it off if it must not miss anything.
+func (h *Hub) send(e db.Event, must bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for ch := range h.subs {
 		select {
 		case ch <- e:
 		default:
-			delete(h.subs, ch)
-			close(ch)
+			if must {
+				delete(h.subs, ch)
+				close(ch)
+			}
 		}
 	}
 }
@@ -102,7 +105,7 @@ func (h *Hub) Broadcast(e Event) error {
 	if e.AdminOnly {
 		row.AdminOnly = 1
 	}
-	h.send(row)
+	h.send(row, false)
 	return nil
 }
 

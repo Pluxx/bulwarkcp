@@ -36,8 +36,8 @@
   const form = new Form(async () => {
     if (!form.check({ mode: !valid && t('bad') })) return;
     await ok(api.POST('/sites/{site_id}/files/chmod', { params: { path: { site_id: id } }, body: { path, mode } }));
+    ondone(); // needs what the dialog was opened with
     onclose();
-    ondone();
   }, ['mode']);
 </script>
 

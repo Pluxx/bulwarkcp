@@ -1,6 +1,7 @@
 package render
 
 import (
+	"errors"
 	"flag"
 	"os"
 	"path/filepath"
@@ -259,5 +260,42 @@ func TestRedirectDomainsNeedAName(t *testing.T) {
 	}))
 	if err == nil {
 		t.Error("a redirect to a wildcard was rendered")
+	}
+}
+
+// The folders of the settings tell the names of all sites. PHP needs its own file from one of them.
+func TestSitesCantListTheOthers(t *testing.T) {
+	for name, c := range map[string]struct {
+		in   SiteInput
+		want string
+	}{
+		"php":        {site("php", func(s *SiteInput) { s.PHPVersion = "8.3" }), "TemporaryFileSystem=/etc/bulwarkcp:ro\nBindReadOnlyPaths=/etc/bulwarkcp/php\nInaccessiblePaths=-/etc/tmpfiles.d\n"},
+		"frankenphp": {site("php", func(s *SiteInput) { s.PHPVersion, s.PHP.Runtime = "8.5", "frankenphp" }), "TemporaryFileSystem=/etc/bulwarkcp:ro\nBindReadOnlyPaths=/etc/bulwarkcp/frankenphp\nInaccessiblePaths=-/etc/tmpfiles.d\n"},
+		"app":        {site("app", func(s *SiteInput) { s.Port, s.Exec = 3000, []string{"/usr/bin/node"} }), "\nInaccessiblePaths=-/etc/bulwarkcp -/etc/tmpfiles.d\n"},
+	} {
+		files, err := SiteFiles(c.in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, f := range files {
+			found = found || strings.HasPrefix(f.Path, UnitDir) && strings.Contains(f.Content, c.want)
+		}
+		if !found {
+			t.Errorf("%s: no unit with %q", name, c.want)
+		}
+	}
+}
+
+// A second copy in the package would win or lose against the one in /etc without anybody noticing a difference.
+func TestFirewallUnitsHaveOneSource(t *testing.T) {
+	files, err := FirewallUnits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if _, err := os.Stat("../../packaging/systemd/" + filepath.Base(f.Path)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s is also in the package", filepath.Base(f.Path))
+		}
 	}
 }

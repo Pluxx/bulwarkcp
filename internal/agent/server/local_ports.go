@@ -256,7 +256,11 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 		return err
 	}
 	all = slices.DeleteFunc(all, func(t tenant) bool { return t.name == without })
-	file, err := render.LocalPortsFile(localPorts(claims, all))
+	rules := localPorts(claims, all)
+	if rules.StorageGID, err = storageGroup(); err != nil {
+		return err
+	}
+	file, err := render.LocalPortsFile(rules)
 	if err != nil {
 		return err
 	}
@@ -264,6 +268,15 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 		return err
 	}
 	return loadLocalPorts(ctx)
+}
+
+// storageGroup marks the connections of storageNetwork for nftables. No other process of root has this group.
+func storageGroup() (int, error) {
+	panel, err := user.Lookup(panelUser)
+	if err != nil {
+		return 0, err
+	}
+	return strconv.Atoi(panel.Gid)
 }
 
 // loadLocalPorts brings the kernel in line with the file.

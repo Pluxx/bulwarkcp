@@ -1,0 +1,16 @@
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 029.
+[Unit]
+Description=BulwarkCP pack {{.Name}}: where the panel asks it
+
+[Socket]
+ListenStream={{.Socket}}
+SocketUser=bulwarkcp
+SocketMode=0600
+DirectoryMode=0750
+RemoveOnStop=yes
+# One process for each request, and none in between.
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target

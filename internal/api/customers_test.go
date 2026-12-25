@@ -9,6 +9,7 @@ import (
 
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
+	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/store/db"
 )
@@ -237,6 +238,21 @@ func TestCustomerQueueIsLimited(t *testing.T) {
 		p.want(202, "", "POST", fmt.Sprintf("/sites/%d/scan", site.ID), nil)
 	}
 	p.want(429, "too_many", "POST", fmt.Sprintf("/sites/%d/scan", site.ID), nil)
+}
+
+func TestNewSitesCountTowardsTheCertificatesOfADay(t *testing.T) {
+	a := newTestAPI(t)
+	p := a.as(auth.RoleCustomer)
+	for range jobs.CustomerCertificates {
+		a.exec("INSERT INTO jobs (kind, title, args_enc, state, user_id, actor, created_at) VALUES ('certificate.issue', '', x'', 'done', ?, '', unixepoch())", p.user.ID)
+	}
+	site := customerSite("one", nil)
+	site["certificate"] = true
+	if got := p.want(422, "invalid", "POST", "/sites", site); got["field"] != "certificate" {
+		t.Errorf("%v", got)
+	}
+	site["certificate"] = false
+	p.want(202, "", "POST", "/sites", site)
 }
 
 func TestSitesFollowTheCustomer(t *testing.T) {

@@ -2,7 +2,8 @@
  * Fixture API for development and browser tests, driven by the OpenAPI file: it enforces x-role, x-reauth, x-feature and the CSRF
  * token like the real one. Everyone without a "mock" cookie shares one world. To start over, open for example
  *   /api/__mock?state=anonymous   (setup, anonymous, second_factor, enroll, full)
- *   /api/__mock?role=viewer&features=none&empty   (confirm=off: risky actions don't ask again; backups=two: ZIP files at two places)
+ *   /api/__mock?role=viewer&features=none&empty   (confirm=off: risky actions don't ask again; backups=two: ZIP files at two places;
+ *   module=missing|unfit|broken|update: the LLM Module; logs=none|first|ok|critical|waiting|retry|failed: the last log check)
  * Sign in with any password except "wrong" and the code 123456.
  */
 import { readFileSync } from 'node:fs';
@@ -105,6 +106,7 @@ export function mockMiddleware() {
         state: (url.searchParams.get('state') ?? 'full') as 'full', role: (url.searchParams.get('role') ?? 'owner') as 'owner',
         features: features === null || features === 'all' ? FEATURES : (features.split(',').filter((f) => FEATURES.includes(f as never)) as typeof FEATURES),
         empty: url.searchParams.has('empty'), full: url.searchParams.has('full'),
+        module: (url.searchParams.get('module') ?? 'ready') as 'ready', logs: (url.searchParams.get('logs') ?? 'found') as 'found',
       });
       next.settings.confirm_actions = url.searchParams.get('confirm') !== 'off';
       if (url.searchParams.get('backups') === 'two') twoPlaces(next);

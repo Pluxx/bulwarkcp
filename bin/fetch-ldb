@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
-# Put the committed state of LDB into build/ldb. LDB's folder is only read. Another place: LDB_DIR=/path bin/fetch-ldb
+# Put LDB, in the version that packaging/ldb-revision names, into build/ldb. LDB's folder is only read. Another place: LDB_DIR=/path bin/fetch-ldb
+#   bin/fetch-ldb --check    build/ldb is that version, and nobody has changed it since
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source=${LDB_DIR:-$root/../vc_ldb}
 target=$root/build/ldb
+sum=$root/build/ldb.sha256
+revision=$(<"$root/packaging/ldb-revision")
 
-rm -rf "$target"
+# Names, modes, links and content, but no times or owners.
+tree_sum() { tar -c -C "$target" --format=gnu --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner . | sha256sum | cut -d' ' -f1; }
+
+if [[ ${1:-} == --check ]]; then
+    [[ -f $sum && -f $target/REVISION && $(<"$target/REVISION") == "$revision" && $(<"$sum") == "$(tree_sum)" ]]
+    exit
+fi
+
+rm -rf "$target" "$sum"
 mkdir -p "$target"
-git -C "$source" archive HEAD index.php public src config/config.sample.php LICENSE | tar -x -C "$target"
-git -C "$source" rev-parse HEAD >"$target/REVISION"
+git -C "$source" archive "$revision" index.php public src config/config.sample.php LICENSE | tar -x -C "$target"
+echo "$revision" >"$target/REVISION"
+chmod -R u=rwX,go=rX "$target"
+tree_sum >"$sum"

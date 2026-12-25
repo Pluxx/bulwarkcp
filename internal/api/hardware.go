@@ -14,13 +14,16 @@ func (s *Server) GetHardware(ctx context.Context, _ apigen.GetHardwareRequestObj
 		s.Log.Warn("memory modules", "error", err) // the rest is worth showing without them
 	}
 	h := metrics.ReadHardware("/")
+	if !who(ctx).AllSites() { // these tell how the server is built
+		h.Disks, h.Spaces, h.Networks = nil, nil, nil
+	}
 	out := apigen.Hardware{
 		Os: h.OS, Kernel: h.Kernel, Arch: h.Arch, Machine: h.Machine, Virtual: h.Virtual, BootedAt: h.BootedAt,
 		Disks: mapAll(h.Disks, func(d metrics.Disk) apigen.Disk {
-			return apigen.Disk{Name: d.Name, Model: d.Model, Type: apigen.DiskType(d.Type), Bytes: d.Bytes, Temperature: measured(d.Temperature)}
+			return apigen.Disk{Name: d.Name, Model: d.Model, Type: apigen.DiskType(d.Type), Bytes: d.Bytes, Raids: append([]string{}, d.Raids...), Temperature: measured(d.Temperature)}
 		}),
 		Spaces: mapAll(h.Spaces, func(v metrics.Space) apigen.DiskSpace {
-			return apigen.DiskSpace{Path: v.Path, FileSystem: v.FileSystem, Total: v.Total, Used: v.Used}
+			return apigen.DiskSpace{Path: v.Path, FileSystem: v.FileSystem, Disk: v.Disk, Total: v.Total, Used: v.Used}
 		}),
 		Networks: mapAll(h.Networks, func(n metrics.Network) apigen.NetworkCard {
 			return apigen.NetworkCard{Name: n.Name, Up: n.Up, Mbps: n.Mbps}

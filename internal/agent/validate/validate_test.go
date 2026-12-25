@@ -19,7 +19,10 @@ func TestRules(t *testing.T) {
 		{"EnvValue", EnvValue, []string{"", "a $b %c \"d\""}, []string{"a\nb", "\x00", "\xff"}},
 		{"RedirectTarget", RedirectTarget, []string{"/new", "https://example.com/a?b=c"}, []string{"", "//evil.com", "javascript:alert(1)", "https://a.com/;x", "https://a.com/$host"}},
 		{"GitURL", GitURL, []string{"https://github.com/a/b.git", "git@github.com:a/b.git"}, []string{"", "file:///etc", "ext::sh", "http://a.com/b", "https://u:p@a.com/b", "git@-o:a", "git@a.com:-x", "--upload-pack=x"}},
-		{"BackupRepository", BackupRepository, []string{"s3:https://s3.example.com/b", "b2:bucket:path", "local:main", "gdrive:My Backups", "onedrive:a"}, []string{
+		{"BackupRepository", BackupRepository, []string{"s3:https://s3.example.com/b", "rest:https://192.168.1.5:8000/", "s3:https://[fd00::5]:9000/b", "s3:https://nas.lan/b", "b2:bucket:path", "local:main", "gdrive:My Backups", "onedrive:a"}, []string{
+			"rest:https://user:pass@backup.example.com/", "s3:https://key@s3.example.com/b",
+			"s3:https://127.0.0.1:9000/b", "rest:https://localhost/", "rest:https://LOCALHOST./", "rest:https://a.localhost/", "rest:https://[::1]/", "rest:https://[::ffff:127.0.0.1]/",
+			"rest:https://0.0.0.0/", "s3:https://169.254.169.254/b", "s3:https://[fe80::1%25eth0]/b", "s3:https://100.100.100.200/b", "s3:https://[fd00:a9fe:a9fe::1]/b", "s3:https://[fd00:42::42]/b",
 			"gdrive:", "gdrive:../x", "gdrive:a/b", "gdrive: a", "gdrive:a ", "gdrive:a.", "gdrive:-a", "onedrive:a\nb", "onedrive:a\x00", "gdrive:a:b", "onedrive:ä", "gdrive:%n", "gdrive:$a", "rclone:x:y", "", "/etc", "sftp:a:/b", "s3:http://a.com/b", "local:../x"}},
 		{"ZipName", ZipName, []string{"shop-20261225T020000Z.zip"}, []string{"", "shop.zip", "../shop-20261225T020000Z.zip", "-20261225T020000Z.zip", "shop-20261225T020000Z.zip\n", "shop-20261225T020000Z.zip/x", "Shop-20261225T020000Z.zip", "shop-20261225T020000Z.zip.zip"}},
 		{"ZipPassword", ZipPassword, []string{"correct horse", `a"b'c\d$e%f;g`, strings.Repeat("a", 64)}, []string{"", "elevenchars", "correct horse\n", "correct\x00horse!", " correct horse", "correct horse ", "pässwörter-lang", strings.Repeat("a", 65)}},

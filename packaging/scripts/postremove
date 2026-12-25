@@ -1,5 +1,28 @@
 #!/bin/sh
 set -e
+kept=/usr/lib/bulwarkcp-agent.kept
+agent=/usr/lib/bulwarkcp/bulwarkcp-agent
+
+in_use() { [ -e /etc/bulwarkcp/firewall/rules.nft ] || [ -n "$(find /etc/bulwarkcp/sites -name '*.json' 2>/dev/null)" ]; }
+
+if [ "$1" = remove ] && [ -e $kept ]; then
+    if in_use; then
+        mkdir -p /usr/lib/bulwarkcp
+        mv $kept $agent
+        echo "BulwarkCP is removed. The sites, their scheduled commands, Docker stacks and the firewall go on, also after a restart."
+        echo "$agent stays for them."
+        echo "Nobody does this any more: renew certificates, make backups, install updates, watch the server. SSH into sites and LDB are off."
+        echo "Installing the package again brings everything back."
+    else
+        rm -f $kept
+        [ ! -d /run/systemd/system ] || systemctl disable --quiet --now bulwarkcp-idle.timer 2>/dev/null || true
+    fi
+fi
+if [ "$1" = remove ] || [ "$1" = purge ]; then # what the agent wrote for packs, whose packages are gone
+    rm -f /etc/systemd/system/bulwarkcp-pack-*.socket /etc/systemd/system/bulwarkcp-pack-*@.service
+    rm -f /etc/apt/preferences.d/bulwarkcp-packs
+    rm -rf /var/lib/bulwarkcp-packs /etc/bulwarkcp/packs
+fi
 [ ! -d /run/systemd/system ] || systemctl daemon-reload || true
 if [ "$1" = purge ]; then
     rm -f /etc/modprobe.d/bulwarkcp.conf
@@ -9,6 +32,25 @@ if [ "$1" = purge ]; then
     fi
     rm -rf /var/lib/bulwarkcp-php # packages for the way back after an update of PHP
     rm -rf /var/lib/bulwarkcp-update # only the old package and the state of the last update
+    rm -rf /run/bulwarkcp # made by the agent
+    rm -rf /var/log/bulwarkcp # the log of what the panel did
     # Sites in /srv, their certificates and the key stay: deleting them must be a decision, not a side effect.
-    echo "Kept: /srv/sites, /srv/stacks, /etc/bulwarkcp, /var/lib/bulwarkcp. Delete them yourself if you no longer need them."
+    cat <<'TXT'
+Kept, because sites and the firewall use it:
+  /srv/sites, /srv/stacks                 files of the sites and stacks
+  /etc/bulwarkcp, /var/lib/bulwarkcp      settings, certificates, the key and the database of the panel
+  /var/lib/bulwarkcp-backups              backups on this server; their passwords are in the database above
+  /etc/systemd/system/bulwarkcp*          services of the sites and the firewall
+  /etc/nginx/conf.d/bulwarkcp*.conf       nginx reads the sites through these; delete them before /etc/bulwarkcp
+  /etc/ssh/sshd_config.d/50-bulwarkcp.conf, /etc/logrotate.d/bulwarkcp, /etc/tmpfiles.d/bulwarkcp*, /etc/sysctl.d/60-bulwarkcp.conf
+  /opt/bulwarkcp                          Node.js of the sites, and rclone
+  settings for PHP, databases and blocked addresses: /etc/apt/{sources.list,preferences}.d/bulwarkcp-*, /etc/apt/keyrings/bulwarkcp-*,
+    /etc/mysql/mariadb.conf.d/90-bulwarkcp.cnf, /etc/fail2ban/jail.d/zz*bulwarkcp*, /etc/crowdsec/**/bulwarkcp*
+  /usr/lib/bulwarkcp/bulwarkcp-agent      if there were sites or firewall rules
+  the users s_<site> and c_<stack>, bulwarkcp, bulwarkcp-ldb and webspace
+Kept, but of no use without the panel:
+  /var/lib/bulwarkcp-ldb, /var/cache/bulwarkcp-restic
+  /etc/apt/sources.list.d/bulwarkcp.sources, /etc/apt/preferences.d/bulwarkcp, /usr/share/keyrings/bulwarkcp.gpg
+The firewall stays on. To switch it off: systemctl disable bulwarkcp-firewall bulwarkcp-blocks, then restart the server.
+TXT
 fi

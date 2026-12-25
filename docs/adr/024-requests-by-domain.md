@@ -9,5 +9,6 @@ row. The graph gets at most about 600 points, summed by the database.
 **Domains** are those of the site's settings. A wildcard counts as one, everything else as "other names", because visitors can send any name
 and would fill the table.
 
-**Limits.** Requests that nginx answers without a site's log don't show up. Nothing is counted before the feature is on. Counting takes about 2 µs
+**Limits.** Requests that nginx answers without a site's log don't show up. While the feature is off, nothing is read or stored. When it is switched on, the lines
+that are still in the current access log are counted under their own time. Counting takes about 2 µs
 for each request.

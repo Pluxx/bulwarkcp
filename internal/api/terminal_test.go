@@ -187,6 +187,16 @@ func TestKeptTerminal(t *testing.T) {
 	third := read(t.Context()) // takes over, as after a reload that the server didn't notice
 	<-second
 	eventually(t, func() bool { return reader() == 3 })
+	eventually(t, func() bool { // what the shell wrote arrives on its own time
+		a.shells.mu.Lock()
+		defer a.shells.mu.Unlock()
+		for _, open := range a.shells.open {
+			open.output.mu.Lock()
+			defer open.output.mu.Unlock()
+			return strings.Contains(string(open.output.tail), "while away")
+		}
+		return false
+	})
 	dev.want(204, "", "DELETE", path, nil)
 	if w := <-third; !strings.Contains(w.Body.String(), "while away") || w.Header().Get("X-Replay") == "" {
 		t.Errorf("%q", w.Body)

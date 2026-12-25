@@ -3,7 +3,8 @@
   import CopyButton from '#lib/ui/CopyButton.svelte';
 
   const t = messages('settings.tunnel', { text: 'An SSH tunnel always works, whatever is set here. Run this on your computer, with your user and the address of the server:', then: 'Then open', copy: 'Copy command' });
-  const COMMAND = 'ssh -L 8443:localhost:8443 -L 8444:localhost:844 <user>@<server>';
+  // On the server "localhost" could mean ::1, where another user may listen. On this computer it stays: passkeys need a name.
+  const COMMAND = 'ssh -L 8443:127.0.0.1:8443 -L 8444:127.0.0.1:844 <user>@<server>';
 </script>
 
 <p class="text-[13px] text-muted">{t('text')}</p>

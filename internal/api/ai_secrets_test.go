@@ -5,14 +5,24 @@ import (
 	"strings"
 	"testing"
 
-	"bulwarkcp/internal/assistant/claudetest"
+	"bulwarkcp/internal/assistant/packtest"
 	"bulwarkcp/internal/auth"
+	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
 )
 
 // No rule can tell that these words are passwords, only the panel knows.
+func (a *testAPI) principal(userID int64) *auth.Principal {
+	a.t.Helper()
+	p, err := a.Auth.PrincipalFor(a.t.Context(), userID)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return p
+}
+
 func TestKnownSecretsStayFromTheModel(t *testing.T) {
-	answer := claudetest.Reply{Stop: "end_turn", Blocks: []map[string]any{claudetest.Text(`{"cause":"a","risk":"b","next_step":"c"}`)}}
+	answer := packtest.Reply{Blocks: []packtest.Block{packtest.Text(`{"cause":"a","risk":"b","next_step":"c"}`)}}
 	a, claude, owner := assistantAPI(t, answer, answer, answer)
 	mine, other := a.site("mine"), a.site("other")
 	for site, value := range map[int64]string{mine.ID: "bananabread", other.ID: "gingersnaps"} {
@@ -38,11 +48,21 @@ func TestKnownSecretsStayFromTheModel(t *testing.T) {
 	a.endTurn(owner.user.ID)
 	a.as(auth.RoleDeveloper, mine.ID).want(200, "", "POST", "/ai/explain", explain)
 	sent := claude.Requests()
-	if got := string(sent[len(sent)-2]["messages"]); strings.Contains(got, "bananabread") || strings.Contains(got, "gingersnaps") {
+	if got := sent[len(sent)-2].Messages; strings.Contains(got, "bananabread") || strings.Contains(got, "gingersnaps") {
 		t.Errorf("owner's text: %s", got)
 	}
+	credentials, err := a.Box.SealJSON(jobs.DNSAccountLabel("ovh"), map[string]string{"endpoint": "ovh-eu", "application_key": "cinnamonroll7", "consumer_key": "applestrudel7"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Store.CreateDNSAccount(t.Context(), db.CreateDNSAccountParams{Name: "ovh", Provider: "ovh", CredentialsEnc: credentials}); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := a.knownSecrets(t.Context(), a.principal(owner.user.ID)); err != nil || m.Text("ovh-eu cinnamonroll7 applestrudel7") != "ovh-eu [secret] [secret]" {
+		t.Errorf("DNS account: %v", err)
+	}
 	// Another site's secret stays unmarked, else a guess could be confirmed by watching it disappear.
-	if got := string(sent[len(sent)-1]["messages"]); strings.Contains(got, "bananabread") || !strings.Contains(got, "gingersnaps") {
+	if got := sent[len(sent)-1].Messages; strings.Contains(got, "bananabread") || !strings.Contains(got, "gingersnaps") {
 		t.Errorf("developer's text: %s", got)
 	}
 }

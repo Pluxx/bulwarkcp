@@ -62,16 +62,16 @@ func (s *Server) CreateChannel(ctx context.Context, in apigen.CreateChannelReque
 	if err := validConfig(kind, config); err != nil {
 		return nil, err
 	}
-	rows, err := s.Store.ListChannels(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(rows) >= maxChannels {
-		return nil, problem(http.StatusConflict, "limit", "There are %d channels already, which is the maximum. Delete one first.", maxChannels)
-	}
 	note(ctx, "kind", kind)
 	var id int64
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		rows, err := q.ListChannels(ctx)
+		if err != nil {
+			return err
+		}
+		if len(rows) >= maxChannels {
+			return problem(http.StatusConflict, "limit", "There are %d channels already, which is the maximum. Delete one first.", maxChannels)
+		}
 		id, err = q.CreateChannel(ctx, db.CreateChannelParams{Name: in.Body.Name, Kind: kind, ConfigEnc: []byte{}, MinSeverity: string(in.Body.MinSeverity), Enabled: flag(in.Body.Enabled)})
 		if err != nil {
 			return err

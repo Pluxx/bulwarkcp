@@ -1,11 +1,13 @@
 import { benchmark } from './benchmark.ts';
 import type { components } from '../src/lib/api/schema.d.ts';
+import { newAi, type Module } from './ai.ts';
+import { newLogCheck, type LogState } from './logcheck.ts';
 import { newCatalog } from './metrics.ts';
 
 type S = components['schemas'];
 export type Listener = (event: { type: string; site_id: number | null; data: unknown }) => void;
 
-export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'ssh', 'assistant', 'agents', 'cloud'];
+export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck'];
 const MIB = 1024 ** 2;
 const DAY = 86_400;
 
@@ -16,8 +18,11 @@ export const siteConfig = (domain: string, more: Partial<S['SiteConfig']> = {}):
   allow_ips: [], deny_ips: [], rate_limit_rps: 20, hotlink_protection: false, redirects: [{ from: '/old', to: '/new', code: 301 }], snippet: '', memcached_mb: 0, redis_mb: 64, basic_auth_users: [], ...more,
 });
 
+/** Like internal/jobs/cancel.go: stopping these would leave a site half made. */
+export const mustFinish = (kind: string) => /^site\.(create|apply|trash|restore|purge|suspend|resume|ssh_keys)$/.test(kind);
+
 /** Everything one test or developer sees and changes. Nothing is shared between worlds. */
-export function newWorld({ state = 'full', role = 'owner', features = FEATURES, empty = false, full = false }: { state?: S['SessionInfo']['state']; role?: S['User']['role']; features?: S['FeatureName'][]; /** A panel that was just installed. */ empty?: boolean; /** A customer who has used all sites and databases. */ full?: boolean } = {}) {
+export function newWorld({ state = 'full', role = 'owner', features = FEATURES, empty = false, full = false, module = 'ready', logs = 'found' }: { state?: S['SessionInfo']['state']; role?: S['User']['role']; features?: S['FeatureName'][]; /** A panel that was just installed. */ empty?: boolean; /** A customer who has used all sites and databases. */ full?: boolean; /** State of the LLM Module. */ module?: Module; /** How the last log check ended. */ logs?: LogState } = {}) {
   const now = Math.floor(Date.now() / 1000);
   let nextId = 1000;
   const certificate = (id: number, domain: string, days: number, more: Partial<S['Certificate']> = {}): S['Certificate'] => ({
@@ -27,7 +32,7 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
     id, name, config: siteConfig(domain, config), app: '', state: 'active', last_error: '', disk_bytes: (id * 731) % 4000 * MIB, created_at: now - id * 9 * DAY, trashed_at: 0, certificate: certificate(id, domain, 60), ...more,
   });
   const job = (id: number, kind: string, title: string, jobState: S['Job']['state'], ago: number, more: Partial<S['Job']> = {}): S['Job'] => ({
-    id, kind, title, state: jobState, actor: 'owner@example.com', error: '', run_after: 0, created_at: now - ago, started_at: jobState === 'queued' ? 0 : now - ago + 1, finished_at: ['queued', 'running'].includes(jobState) ? 0 : now - ago + 42, ...more,
+    id, kind, title, state: jobState, cancelable: ['queued', 'running'].includes(jobState) && !mustFinish(kind), actor: 'owner@example.com', error: '', run_after: 0, created_at: now - ago, started_at: jobState === 'queued' ? 0 : now - ago + 1, finished_at: ['queued', 'running'].includes(jobState) ? 0 : now - ago + 42, ...more,
   });
   const jobs = [
     job(42, 'site.cleanup', 'Remove what copying left in shopstaging', 'queued', 600, { site_id: 6, run_after: now + 7 * DAY }),
@@ -124,8 +129,9 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
       { name: 'xml', description: 'DOM, SimpleXML, XML, and XSL module for PHP', installed: true, needed: false }, { name: 'zip', description: 'Zip module for PHP', installed: true, needed: false },
     ] as S['PhpExtension'][],
     wordpress: { version: '7.0.2', updates: [{ kind: 'core', name: 'WordPress', from: '7.0.2', to: '7.1' }, { kind: 'plugin', name: 'Contact Form 7', from: '6.1.1', to: '6.1.4' }], checked_at: now - 9000, auto_update: false } as S['WordPressState'],
-    ai: { enabled: true, key_set: true, provider: 'anthropic', base_url: '', model: 'claude-opus-5-6', small_model: 'claude-haiku-5-5', budget_cents: 2000, used_cents: 412.5, used_tokens: 312_000, files: false, summary: false, consent: true, notice: 'Your questions and what the assistant looks up for them, such as settings and log lines, are sent to Anthropic. Passwords and keys are removed first.\n\nThe provider deletes this data after 30 days.', own_notice: 'Questions and what the assistant looks up go to the server you enter. Passwords and keys are removed first.', models: [{ id: 'claude-opus-5-6', name: 'Claude Opus 5.6', input: 4, output: 20, retention: true }, { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6', input: 2, output: 10, retention: true }, { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5', input: 0.1, output: 0.5, retention: false }] } as S['AiSettings'],
-    conversations: [{ id: 1, title: 'Why does legacy.example.com return 502?', updated_at: now - 5000, messages: [{ role: 'user', text: 'Why does legacy.example.com return 502?' }, { role: 'assistant', text: 'PHP-FPM does not start: the snippet contains an unknown setting. I prepared a change that removes it.', tools: ['get_site', 'get_site_logs'], change_set_id: 1 }] }] as S['AiConversation'][],
+    ai: newAi(module),
+    logCheck: newLogCheck(logs, module !== 'missing' && logs !== 'none', now),
+    conversations: [{ id: 1, title: 'Why does legacy.example.com return 502?', updated_at: now - 5000, provider: 'anthropic', messages: [{ role: 'user', text: 'Why does legacy.example.com return 502?' }, { role: 'assistant', text: 'PHP-FPM does not start: the snippet contains an unknown setting. I prepared a change that removes it.', tools: ['get_site', 'get_site_logs'], change_set_id: 1 }] }, { id: 2, title: 'How much memory does shop need?', updated_at: now - 4 * DAY, provider: 'google', messages: [{ role: 'user', text: 'How much memory does shop need?' }, { role: 'assistant', text: 'About 300 MB at its busiest hour. The limit of 512 MB leaves enough room.', tools: ['get_site'] }] }, { id: 3, title: 'Tidy up old backups', updated_at: now - 9 * DAY, provider: 'anthropic', closed: 'full', messages: [{ role: 'user', text: 'Tidy up old backups' }, { role: 'assistant', text: 'The plan keeps seven daily, four weekly and six monthly backups.' }] }] as S['AiConversation'][],
     agents: [
       { id: 1, name: 'Ops agent', owner: 'owner@example.com', policy: 'sites: ["shop", "blog"]\nallow:\n  observe: "*"\n  reversible: {tools: "*", approval: none}\n  change: {tools: "*", approval: required}\nbudget: {calls_per_minute: 30, calls_per_day: 2000, changes_per_hour: 10}\ntoken_minutes: 60\n', paused: false, paused_reason: '', calls_24h: 37, created_at: now - 15 * DAY, app: 'Claude Code', has_token: true },
       { id: 2, name: 'Night watch', owner: 'owner@example.com', policy: '# only what it needs\nsites: ["*"]\nallow:\n  observe: [get_*, list_*]\ndeny: [get_site_logs]\n', paused: true, paused_reason: 'Too many calls that were not allowed', calls_24h: 0, created_at: now - 2 * DAY },

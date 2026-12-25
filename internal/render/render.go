@@ -76,6 +76,7 @@ var templateFiles embed.FS
 var templates = template.Must(template.New("").Option("missingkey=error").Funcs(template.FuncMap{
 	"nginx":        nginxValue,
 	"nginxLiteral": nginxLiteral,
+	"nginxRoot":    nginxRoot,
 	"arg":          unitArg,
 	"raw":          unitRaw,
 	"env":          envFileValue,
@@ -95,9 +96,17 @@ func execute(name string, data any) (string, error) {
 	return out.String(), nil
 }
 
-// redirectFrom decodes the path, because nginx compares locations with the decoded URI.
+// RedirectPath decodes the source of a redirect, because nginx compares locations with the decoded URI.
+func RedirectPath(from string) (string, error) {
+	decoded, err := url.PathUnescape(from)
+	if err != nil {
+		return "", err
+	}
+	return decoded, printable(decoded)
+}
+
 func redirectFrom(path string) (string, error) {
-	decoded, err := url.PathUnescape(path)
+	decoded, err := RedirectPath(path)
 	if err != nil {
 		return "", err
 	}
@@ -330,7 +339,7 @@ func renderAll(items []item, data any) ([]File, error) {
 func SiteFiles(s SiteInput) ([]File, error) {
 	php, app, franken := s.Kind == "php", s.Kind == "app", s.FrankenPHP()
 	return renderAll([]item{
-		{true, "vhost.tmpl", File{Path: VhostPath(s.Name)}},
+		{true, "vhost.tmpl", File{Path: VhostPath(s.Name), Mode: 0o600}},
 		{len(s.BasicAuth) > 0, "auth.tmpl", File{Path: AuthPath(s.Name), Mode: 0o640, Group: GroupWeb, Secret: true}},
 		{php && !franken, "fpm.tmpl", File{Path: PHPPath(s.Name), Mode: 0o640, Group: GroupSite}},
 		{franken, "frankenphp.tmpl", File{Path: FrankenPath(s.Name), Mode: 0o640, Group: GroupSite}},
@@ -348,7 +357,7 @@ func SiteFiles(s SiteInput) ([]File, error) {
 
 // Vhost renders only the nginx config of a site.
 func Vhost(s SiteInput) (File, error) {
-	files, err := renderAll([]item{{true, "vhost.tmpl", File{Path: VhostPath(s.Name)}}}, s)
+	files, err := renderAll([]item{{true, "vhost.tmpl", File{Path: VhostPath(s.Name), Mode: 0o600}}}, s)
 	if err != nil {
 		return File{}, err
 	}
@@ -373,6 +382,7 @@ func Redact(f File) string {
 func SetupFiles(s Server) ([]File, error) {
 	return renderAll([]item{
 		{true, "shared.tmpl", File{Path: "/etc/nginx/conf.d/bulwarkcp.conf"}},
+		{true, "paths.tmpl", File{Path: "/etc/nginx/conf.d/bulwarkcp-paths.conf"}},
 		{true, "server-common.tmpl", File{Path: ConfigDir + "nginx/server.conf"}},
 		{true, "tls.tmpl", File{Path: ConfigDir + "nginx/tls.conf"}},
 		{true, "acme.tmpl", File{Path: ConfigDir + "nginx/acme.conf"}},
@@ -384,6 +394,19 @@ func SetupFiles(s Server) ([]File, error) {
 		{true, "local-ports-service.tmpl", File{Path: UnitDir + LocalPortsUnit}},
 		{true, "local-ports-nftables.tmpl", File{Path: NftablesDropInDir + "/50-bulwarkcp.conf"}},
 	}, map[string]any{"Server": s})
+}
+
+const (
+	FirewallUnit = "bulwarkcp-firewall.service"
+	BlocksUnit   = "bulwarkcp-blocks.service"
+)
+
+// FirewallUnits load the firewall and the blocked networks at boot.
+func FirewallUnits() ([]File, error) {
+	return renderAll([]item{
+		{true, "firewall-service.tmpl", File{Path: UnitDir + FirewallUnit}},
+		{true, "blocks-service.tmpl", File{Path: UnitDir + BlocksUnit}},
+	}, nil)
 }
 
 const (
@@ -419,5 +442,5 @@ func Panel(in ops.PanelExposeIn, s Server, ldb bool) (File, error) {
 	content, err := execute("panel.tmpl", map[string]any{
 		"Server": s, "Hostname": in.Hostname, "CertDir": ConfigDir + "certs/" + in.Certificate, "AllowIPs": in.AllowIPs, "LDB": ldb,
 	})
-	return File{Path: PanelPath, Content: content, Mode: 0o644}, err
+	return File{Path: PanelPath, Content: content, Mode: 0o600}, err
 }

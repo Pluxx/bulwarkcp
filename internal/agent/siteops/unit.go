@@ -24,8 +24,11 @@ const (
 var isolation = []string{
 	"UMask=0022",
 	"NoNewPrivileges=yes",
-	"CapabilityBoundingSet=",
-	"AmbientCapabilities=",
+	// The website runs as the same user, but may be able to write to less. Without a capability that it lacks it could get at the
+	// files of this command through /proc/<pid>/root. This one only lets a process keep the computer from going to sleep. The agent's
+	// helpers have another one, which this command lacks in turn, see exec.helperCapability.
+	"CapabilityBoundingSet=CAP_BLOCK_SUSPEND",
+	"AmbientCapabilities=CAP_BLOCK_SUSPEND",
 	"ProtectSystem=strict",
 	"ProtectHome=yes",
 	"PrivateTmp=yes",
@@ -45,8 +48,8 @@ var isolation = []string{
 	"RemoveIPC=yes",
 	"PrivateIPC=yes",
 	"TemporaryFileSystem=/dev/shm:mode=1777",
-	// Who signed in to the server, and from where.
-	"InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats",
+	// Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus.
+	"InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/etc/systemd/system",
 	"SystemCallArchitectures=native",
 	"SystemCallFilter=@system-service",
 	"SystemCallErrorNumber=EPERM",
@@ -60,8 +63,24 @@ func Sandbox(site string) []string {
 		"TemporaryFileSystem=/srv/sites:ro", // other sites do not exist for this one
 		"BindReadOnlyPaths=" + SiteDir(site),
 		"ReadWritePaths=" + AppDir(site) + " " + SiteDir(site) + "/tmp",
+		hiddenSettings,
 	}, isolation...)
 }
+
+// hiddenSettings tell the names, domains and keys of other sites.
+const hiddenSettings = "InaccessiblePaths=-/etc/bulwarkcp -/etc/tmpfiles.d"
+
+// ReadingSandbox is the Sandbox for work that only reads files of the site, whatever they make it do.
+func ReadingSandbox(site string) []string {
+	return slices.DeleteFunc(Sandbox(site), func(p string) bool { return strings.HasPrefix(p, "ReadWritePaths=") })
+}
+
+// HomeDir is the home of scheduled commands and builds. The website can't write to it, only to the site's tmp: programs read their
+// settings here, and these may name code to run.
+func HomeDir(site string) string { return SiteDir(site) + "/home" }
+
+// JobSandbox is the Sandbox for commands that use HomeDir.
+func JobSandbox(site string) []string { return append(Sandbox(site), "ReadWritePaths=-"+HomeDir(site)) }
 
 // EnvironmentFile is optional: a site without variables has none. systemd reads it as root.
 func EnvironmentFile(site string) string {
@@ -178,11 +197,11 @@ type CronUnit struct {
 
 func (c CronUnit) Name() string { return fmt.Sprintf("bulwarkcp-cron-%s-%d", c.Site, c.ID) }
 func (c CronUnit) App() string  { return AppDir(c.Site) }
-func (c CronUnit) Home() string { return SiteDir(c.Site) + "/tmp" }
+func (c CronUnit) Home() string { return HomeDir(c.Site) }
 
 // Render returns the service and the timer.
 func (c CronUnit) Render() (service, timer []byte, err error) {
-	c.Sandbox, c.EnvFile = Sandbox(c.Site), EnvironmentFile(c.Site)
+	c.Sandbox, c.EnvFile = JobSandbox(c.Site), EnvironmentFile(c.Site)
 	var s, t strings.Builder
 	if err := cronUnits.ExecuteTemplate(&s, "service", c); err != nil {
 		return nil, nil, err

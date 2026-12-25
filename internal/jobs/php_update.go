@@ -26,7 +26,13 @@ type phpCheckArgs struct {
 	Update ops.PHPUpdate `json:"update"`
 	Since  int64         `json:"since"`
 	Step   int           `json:"step"`
+	Tries  int           `json:"tries,omitempty"` // of this step, that failed
 }
+
+const (
+	phpTries = 3
+	phpPause = 2 * time.Minute // before a check that failed is repeated
+)
 
 type phpRollbackArgs struct {
 	Update ops.PHPUpdate `json:"update"`
@@ -56,6 +62,23 @@ func enqueueAndWake(ctx context.Context, d *Deps, s Spec) error {
 }
 
 func checkPHP(ctx context.Context, r *Run, a phpCheckArgs) error {
+	err := lookForPHPErrors(ctx, r, a)
+	if err == nil || ctx.Err() != nil && !stopping(ctx) {
+		return err
+	}
+	return errors.Join(err, repeatPHPCheck(context.WithoutCancel(ctx), r.Deps, a, err.Error()))
+}
+
+// repeatPHPCheck keeps the chain of checks going. People hear of it when that doesn't help.
+func repeatPHPCheck(ctx context.Context, d *Deps, a phpCheckArgs, reason string) error {
+	if a.Tries++; a.Tries < phpTries {
+		return planPHPCheck(ctx, d, a, time.Now().Add(phpPause))
+	}
+	return replacePHPAlert(ctx, d, a.Update.PHP, Alert{Severity: "warning", Title: phpTitle(a.Update, "could not be checked for errors since its update"),
+		Detail: "Nobody knows whether the update to " + shortVersion(a.Update, a.Update.To) + " causes errors, and it is not set back on its own. Look at the logs of the sites that use it. Reason: " + reason})
+}
+
+func lookForPHPErrors(ctx context.Context, r *Run, a phpCheckArgs) error {
 	u, since := a.Update, time.Unix(a.Since, 0)
 	res, err := r.Agent.PHPCheck(ctx, ops.PHPCheckIn{PHP: u.PHP, Since: a.Since})
 	if err != nil {
@@ -70,6 +93,7 @@ func checkPHP(ctx context.Context, r *Run, a phpCheckArgs) error {
 		return err
 	}
 	if len(problems) == 0 {
+		a.Tries = 0
 		if a.Step++; a.Step < len(phpChecks) {
 			return planPHPCheck(ctx, r.Deps, a, since.Add(phpChecks[a.Step]))
 		}
@@ -121,7 +145,7 @@ func causedByPHP(ctx context.Context, r *Run, problems []ops.PHPProblem, since t
 		if err != nil {
 			return nil, err
 		}
-		if slices.ContainsFunc(recent, func(j db.Job) bool { return j.Kind != "backup.run" && j.CreatedAt >= since.Unix() }) {
+		if slices.ContainsFunc(recent, func(j db.Job) bool { return j.CreatedAt >= since.Unix() && explainsErrors(j) }) {
 			r.Printf("%s has new errors, but was changed after the update, so they don't count", p.Site)
 			continue
 		}
@@ -130,13 +154,16 @@ func causedByPHP(ctx context.Context, r *Run, problems []ops.PHPProblem, since t
 	return left, nil
 }
 
+// explainsErrors: of what the panel does on its own, such as applying a renewed certificate, only updates of WordPress change a site's code.
+func explainsErrors(j db.Job) bool {
+	return j.Kind != "backup.run" && (j.Actor != "system" || j.Kind == wordPressUpdates)
+}
+
 func rollBackPHP(ctx context.Context, r *Run, a phpRollbackArgs) error {
 	u, sites := a.Update, strings.Join(a.Sites, ", ")
 	res, err := r.Agent.PHPRollback(ctx, ops.PHPRollbackIn{PHP: u.PHP})
 	if err != nil {
-		return errors.Join(err, replacePHPAlert(context.WithoutCancel(ctx), r.Deps, u.PHP, Alert{Severity: "critical",
-			Title:  phpTitle(u, "causes errors and could not be set back"),
-			Detail: "New errors since " + shortVersion(u, u.To) + " at: " + sites + ". Reason: " + err.Error()}))
+		return errors.Join(err, alertPHPStays(context.WithoutCancel(ctx), r.Deps, a, err.Error()))
 	}
 	detail := "New errors came up after the update to " + shortVersion(u, u.To) + " at: " + sites + ". Security holes that it closed are open again. " +
 		"The next version is installed on its own; " + shortVersion(u, u.To) + " is skipped. The logs of the sites say more."
@@ -150,6 +177,11 @@ func rollBackPHP(ctx context.Context, r *Run, a phpRollbackArgs) error {
 	}
 	return errors.Join(systemChanged(ctx, r), replacePHPAlert(ctx, r.Deps, u.PHP, Alert{Severity: "critical",
 		Title: phpTitle(u, "was set back to "+shortVersion(u, cmp.Or(res.Version, u.From))), Detail: detail}))
+}
+
+func alertPHPStays(ctx context.Context, d *Deps, a phpRollbackArgs, reason string) error {
+	return replacePHPAlert(ctx, d, a.Update.PHP, Alert{Severity: "critical", Title: phpTitle(a.Update, "causes errors and could not be set back"),
+		Detail: "New errors since " + shortVersion(a.Update, a.Update.To) + " at: " + strings.Join(a.Sites, ", ") + ". Reason: " + reason})
 }
 
 func phpTitle(u ops.PHPUpdate, text string) string { return "PHP " + u.PHP + " " + text }

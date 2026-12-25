@@ -9,6 +9,7 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"math/big"
 	"net"
 	"net/netip"
@@ -380,4 +381,29 @@ func claimed(t *testing.T, r *Run, c db.Certificate) db.Certificate {
 		t.Fatal(ok, err)
 	}
 	return reload(t, r, c)
+}
+
+func TestRenewalsComeBeforeFirstRequests(t *testing.T) {
+	r, _ := newRun(t)
+	now := time.Now()
+	site := newSite(t, r, "shop")
+	add := func(name string, notAfter int64) {
+		c := requested(t, r, name+".test")
+		execSQL(t, r.Deps, "UPDATE certificates SET renew_at = 1, created_at = ?, not_after = ?, state = 'failed' WHERE id = ?", now.Unix(), notAfter, c.ID)
+		s := site
+		if notAfter == 0 {
+			s = newSite(t, r, name)
+		}
+		if err := r.Store.SetSiteCertificate(t.Context(), db.SetSiteCertificateParams{CertificateID: &c.ID, ID: s.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 21 {
+		add(fmt.Sprintf("first%d", i), 0)
+	}
+	add("renewal", now.Add(time.Hour).Unix())
+	due, err := r.Store.DueCertificates(t.Context(), db.DueCertificatesParams{Now: now.Unix(), GiveUp: 1})
+	if err != nil || len(due) != 20 || due[0].NotAfter == 0 {
+		t.Fatalf("%v, %d due, first %+v", err, len(due), due[0])
+	}
 }

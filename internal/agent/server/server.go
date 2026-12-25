@@ -3,6 +3,8 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -74,6 +76,56 @@ func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32
 	}
 }
 
+// auditMax keeps one entry small: some inputs hold a whole snippet or thousands of networks.
+const auditMax = 4096
+
+func clipText(s string) string {
+	if len(s) <= auditMax {
+		return s
+	}
+	return strings.ToValidUTF8(s[:auditMax], "") + "…"
+}
+
+// auditInput takes an input whose secrets are already hidden. The hash stands for what is cut off. Commands stay whole, so that a long
+// argument can't push out what follows it; their number and length have limits of their own.
+func auditInput(input any) []any {
+	text, err := json.Marshal(input)
+	if err != nil {
+		return []any{"input", "it can't be written: " + clipText(err.Error())}
+	}
+	sum := sha256.Sum256(text)
+	proof := []any{"input_sha256", hex.EncodeToString(sum[:]), "input_bytes", len(text)}
+	if len(text) <= auditMax {
+		return append([]any{"input", input}, proof...)
+	}
+	attrs := append([]any{"input", clipText(string(text))}, proof...)
+	var parts any
+	if json.Unmarshal(text, &parts) == nil {
+		if found := commandsIn(parts); len(found) > 0 {
+			attrs = append(attrs, "commands", found)
+		}
+	}
+	return attrs
+}
+
+func commandsIn(part any) (found []any) {
+	switch part := part.(type) {
+	case map[string]any:
+		for key, value := range part {
+			if key == "command" && value != nil {
+				found = append(found, value)
+				continue
+			}
+			found = append(found, commandsIn(value)...)
+		}
+	case []any:
+		for _, value := range part {
+			found = append(found, commandsIn(value)...)
+		}
+	}
+	return found
+}
+
 func serveConn(ctx context.Context, conn *net.UnixConn, table map[string]ops.Op, allowedUID uint32, audit *slog.Logger) {
 	uid, err := peerUID(conn)
 	if err != nil || uid != allowedUID {
@@ -98,7 +150,7 @@ func serveConn(ctx context.Context, conn *net.UnixConn, table map[string]ops.Op,
 	}
 	input, run, err := op.Prepare(req.Input)
 	if err != nil {
-		audit.Warn("input refused", "op", req.Op, "actor", req.Actor, "error", err.Error())
+		audit.Warn("input refused", "op", req.Op, "actor", clipText(req.Actor), "error", clipText(err.Error()))
 		reply(conn, nil, proto.Errorf("invalid", "%v", err))
 		return
 	}
@@ -122,9 +174,9 @@ func serveConn(ctx context.Context, conn *net.UnixConn, table map[string]ops.Op,
 	start := time.Now()
 	out, err := safely(ctx, run)
 	if op.Mutates || err != nil {
-		attrs := []any{"op", req.Op, "actor", req.Actor, "input", input, "ms", time.Since(start).Milliseconds()}
+		attrs := append([]any{"op", req.Op, "actor", clipText(req.Actor), "ms", time.Since(start).Milliseconds()}, auditInput(input)...)
 		if err != nil {
-			audit.Error("failed", append(attrs, "error", err.Error())...)
+			audit.Error("failed", append(attrs, "error", clipText(err.Error()))...)
 		} else {
 			audit.Info("done", attrs...)
 		}

@@ -47,6 +47,43 @@ grep -qx '/etc/bulwarkcp/sites/baka.json' <<<"$list" || fail 'the site settings 
 if grep -q junk <<<"$list"; then fail 'the cache folder was saved'; fi
 [[ $(restic_as_root snapshots --json | jq -r '.[0].hostname + " " + .[0].tags[0]') == 'bulwarkcp site:baka' ]] || fail 'host or tag'
 
+echo '== a storage on the server itself'
+remote() { target baka | jq -c --arg r "$1" '.repository = $r'; }
+for address in 127.0.0.1:9 localhost:9 '[::1]:9' 169.254.169.254; do refused invalid backup.list "$(remote "rest:https://$address/")"; done
+echo '127.0.0.1 here.test' >>/etc/hosts
+start=$SECONDS
+if agentcall backup.list "$(remote rest:https://here.test:9/)" </dev/null >/tmp/here.log 2>&1; then fail 'a name of the server itself works'; fi
+grep -q "can't be on the server itself" /tmp/here.log || fail "a name of the server itself: $(tail -n 3 /tmp/here.log)"
+[[ $((SECONDS - start)) -lt 15 ]] || fail "a name was refused only after $((SECONDS - start)) s"
+sed -i '/ here\.test$/d' /etc/hosts
+# A cloud whose DNS server has the address of the metadata, as at Google: only DNS may be reached there. The second address of the name
+# gets the attempt past the lookup before it, as a name does that changes in between.
+ip address add 169.254.169.254/32 dev lo
+cat >/tmp/metadata.py <<'P'
+import socket, threading
+def answer(port):
+    s = socket.create_server(("169.254.169.254", port))
+    while True:
+        s.accept()[0].close(); print(port, flush=True)
+threading.Thread(target=answer, args=(53,), daemon=True).start()
+answer(9)
+P
+python3 /tmp/metadata.py >/tmp/metadata.log & metadata=$!
+own=$(ip -4 -o address show scope global | awk '$2 != "lo" {sub("/.*", "", $4); print $4; exit}')
+printf '%s here.test\n' 169.254.169.254 "$own" >>/etc/hosts
+mv /etc/resolv.conf /etc/resolv.conf.kept # often a link
+{ cat /etc/resolv.conf.kept; echo 'nameserver 169.254.169.254'; } >/etc/resolv.conf
+for port in 9 53; do
+    if timeout 25 agentcall backup.list "$(remote rest:https://here.test:$port/)" </dev/null >/tmp/here.log 2>&1; then fail 'the metadata service is a storage'; fi
+done
+kill $metadata
+ip address delete 169.254.169.254/32 dev lo
+mv /etc/resolv.conf.kept /etc/resolv.conf
+systemctl try-restart systemd-resolved # it took over the server from the file
+sed -i '/ here\.test$/d' /etc/hosts
+grep -q '^53$' /tmp/metadata.log || fail 'not even DNS is reached, so this proves nothing'
+if grep -q '^9$' /tmp/metadata.log; then fail 'a storage reaches the metadata service'; fi
+
 echo '== restore next to the live files'
 as_site rm -r $app/public $app/big
 agent backup.restore "$(restore baka "$first" false)" >/dev/null

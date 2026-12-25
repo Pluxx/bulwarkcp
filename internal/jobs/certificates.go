@@ -595,6 +595,9 @@ func certificateForNewSite(ctx context.Context, r *Run, site db.Site, a SiteCrea
 	// The first domain of the site names the certificate.
 	domains = append([]string{c.Domains[0]}, slices.DeleteFunc(domains, func(d string) bool { return d == c.Domains[0] })...)
 	err = r.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := RoomForCertificate(ctx, q, r.Job.UserID); err != nil { // several new sites may have waited
+			return err
+		}
 		cert, err := NewACMECertificate(ctx, q, domains, acme.HTTP01, nil)
 		if err != nil {
 			return err
@@ -607,6 +610,10 @@ func certificateForNewSite(ctx context.Context, r *Run, site db.Site, a SiteCrea
 		_, err = Enqueue(ctx, q, r.Box, spec)
 		return err
 	})
+	if errors.Is(err, ErrCertificateLimit) {
+		r.Printf("No certificate was requested: there were many today. Request it tomorrow under Certificates.")
+		return nil
+	}
 	if err != nil {
 		r.Log.Error("certificate of a new site", "site", site.Name, "error", err)
 		r.Printf("The certificate could not be requested. Request it under Certificates.")

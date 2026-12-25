@@ -20,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/render"
 )
 
 const (
@@ -93,17 +94,20 @@ func (a *Agent) FirewallBlock(ctx context.Context, in ops.FirewallBlockIn) (out 
 		return out, err
 	}
 	defer unlock()
-	// One transaction: it is loaded as a whole or not at all.
-	if _, err := hostNft(ctx, rules, "-f", "-"); err != nil {
-		return out, installed("nftables", err)
-	}
-	out.Ranges = len(blocked)
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoTimeout) // what is loaded has to be on record, too
-	defer cancel()
-	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"enable", "bulwarkcp-blocks.service"}}); err != nil {
+	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"enable", render.BlocksUnit}}); err != nil {
 		return out, fmt.Errorf("load the blocked networks at boot: %w", err)
 	}
-	return out, fsx.WriteFile(blocksFile, []byte(rules), 0o600, 0)
+	var tx fsx.Txn // first the record: what is loaded must be there after a restart, too
+	if _, err := tx.Write(blocksFile, []byte(rules), 0o600, 0); err != nil {
+		return out, fmt.Errorf("save the blocked networks: %w", err)
+	}
+	// nftables loads all of it or nothing.
+	if _, err := hostNft(ctx, rules, "-f", "-"); err != nil {
+		return out, errors.Join(installed("nftables", err), tx.Rollback())
+	}
+	tx.Commit()
+	out.Ranges = len(blocked)
+	return out, nil
 }
 
 func removeBlocks(ctx context.Context) error {

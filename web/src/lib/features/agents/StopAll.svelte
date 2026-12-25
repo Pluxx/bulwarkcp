@@ -3,7 +3,7 @@
   import { api, ok } from '#lib/api/client.ts';
   import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
-  import { aiSettingsOptions } from '#lib/features/assistant/queries.ts';
+  import { aiSettingsOptions, canStart, changeAiSettings } from '#lib/features/assistant/queries.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
@@ -25,11 +25,10 @@
   /** Everything that runs is stopped, or only the agents, for somebody who may not switch the assistant. */
   const all = $derived(mayAssistant || !assistantRuns);
   /** Agents are resumed one by one, because one may have been paused for a reason. */
-  const resumable = $derived(mayAssistant && !agentsRun && settings.data && !assistantRuns && settings.data.key_set && settings.data.consent);
+  const resumable = $derived(mayAssistant && !agentsRun && settings.data && !assistantRuns && canStart(settings.data));
   let busy = $state(false);
 
   const refresh = () => Promise.all([keys.agents.all, keys.changeSets.all, keys.ai.settings].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-  const switchAssistant = async (enabled: boolean) => ok(api.PUT('/ai/settings', { body: { ...settings.data!, enabled } }));
 
   async function act(work: () => Promise<unknown>, done: string) {
     busy = true;
@@ -42,7 +41,7 @@
     if (!(await confirmAction({ title: t(all ? 'titleAll' : 'titleAgents'), body, action: t(all ? 'all' : 'agents'), danger: true }))) return;
     await act(async () => {
       if (agentsRun) await ok(api.POST('/agents/pause'));
-      if (assistantRuns && mayAssistant) await switchAssistant(false);
+      if (assistantRuns && mayAssistant) await changeAiSettings({ enabled: false });
     }, t(all ? 'stopped' : 'agentsStopped'));
   }
 </script>
@@ -50,5 +49,5 @@
 {#if agentsRun || (assistantRuns && mayAssistant)}
   <button type="button" class="btn btn-sm btn-danger" disabled={busy} onclick={stop}><Icon name="pause" />{t(all ? 'all' : 'agents')}</button>
 {:else if resumable}
-  <button type="button" class="btn btn-sm" disabled={busy} onclick={() => act(() => switchAssistant(true), t('resumed'))}><Icon name="play" />{t('resume')}</button>
+  <button type="button" class="btn btn-sm" disabled={busy} onclick={() => act(() => changeAiSettings({ enabled: true }), t('resumed'))}><Icon name="play" />{t('resume')}</button>
 {/if}

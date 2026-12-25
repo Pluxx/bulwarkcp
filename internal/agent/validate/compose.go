@@ -2,6 +2,7 @@ package validate
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 
 const (
 	maxComposeSize     = 256 << 10
+	maxReadingSize     = 4 << 20 // Compose writes one port range out as many entries
 	maxComposeServices = 50
 	maxFindings        = 100
 )
@@ -41,6 +43,54 @@ func ComposeFile(s string) error {
 	return nil
 }
 
+// ComposeReading takes a project that passed ComposeFile and what Compose itself reads in it, as "docker compose config" shows it.
+// It refuses the project if Compose sees more than the linter did.
+func ComposeReading(project, reading string) error {
+	r := &composeLinter{count: map[bool]int{}, maxSize: maxReadingSize}
+	if root := r.parse(reading); root != nil {
+		r.project(root)
+	}
+	for _, f := range r.findings {
+		if f.Blocking {
+			return fmt.Errorf("Docker Compose reads something in it that is not allowed: %s %s", f.Service, f.Message) //nolint:staticcheck // a product name
+		}
+	}
+	seen, err := composeEssence(project, maxComposeSize)
+	if err != nil {
+		return err
+	}
+	read, err := composeEssence(reading, maxReadingSize)
+	if err != nil {
+		return err
+	}
+	if !slices.Equal(seen, read) {
+		return errors.New("Docker Compose reads other services, paths or ports in it than this check; write it more simply") //nolint:staticcheck // a product name
+	}
+	return nil
+}
+
+// composeEssence lists what the agent takes from a project for its own checks.
+func composeEssence(s string, maxSize int) (list []string, err error) {
+	l := &composeLinter{count: map[bool]int{}, maxSize: maxSize}
+	root := l.parse(s)
+	if root == nil {
+		return nil, errors.New("not a Compose file")
+	}
+	l.project(root)
+	for _, service := range servicesOf(root) {
+		list = append(list, "service "+service.Name+" "+service.Restart)
+	}
+	for _, p := range l.paths {
+		list = append(list, "path "+p.path)
+	}
+	ports, err := portsOf(root)
+	for _, p := range ports {
+		list = append(list, fmt.Sprintf("port %s %d", p.Protocol, p.Port))
+	}
+	slices.Sort(list)
+	return slices.Compact(list), err
+}
+
 // LintCompose lists everything that is wrong with a Compose project. It knows a fixed set of keys and refuses the rest:
 // Compose keeps getting keys that reach the host (provider, use_api_socket), so an unknown one is never harmless by default.
 func LintCompose(s string) []Finding {
@@ -63,7 +113,10 @@ func ComposeServices(s string) ([]ComposeService, error) {
 	if root == nil {
 		return nil, ComposeFile(s)
 	}
-	var list []ComposeService
+	return servicesOf(root), nil
+}
+
+func servicesOf(root *yaml.Node) (list []ComposeService) {
 	eachPair(child(root, "services"), func(name string, def *yaml.Node) {
 		svc := ComposeService{Name: name}
 		if n := child(def, "restart"); n != nil {
@@ -71,7 +124,7 @@ func ComposeServices(s string) ([]ComposeService, error) {
 		}
 		list = append(list, svc)
 	})
-	return list, nil
+	return list
 }
 
 // ComposePaths lists the files and folders that a project uses, relative to its folder. It refuses a project with a
@@ -97,6 +150,7 @@ type composeLinter struct {
 	service  string
 	count    map[bool]int
 	paths    []composePath
+	maxSize  int // 0: maxComposeSize
 }
 
 func (l *composeLinter) block(rule, format string, args ...any) { l.add(true, rule, format, args...) }
@@ -118,8 +172,8 @@ func (l *composeLinter) add(blocking bool, rule, format string, args ...any) {
 // parse accepts one plain YAML document. Anchors, tags and duplicate keys are refused: they are where two YAML readers
 // (this one and Compose's) can disagree, and aliases can also expand to gigabytes.
 func (l *composeLinter) parse(s string) *yaml.Node {
-	if len(s) > maxComposeSize {
-		l.block("too-large", "the file is larger than %d KB", maxComposeSize>>10)
+	if limit := cmp.Or(l.maxSize, maxComposeSize); len(s) > limit {
+		l.block("too-large", "the file is larger than %d KB", limit>>10)
 		return nil
 	}
 	if !utf8.ValidString(s) || strings.ContainsFunc(s, badComposeRune) {

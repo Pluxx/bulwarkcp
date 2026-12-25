@@ -6,26 +6,23 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"os/user"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
-	"bulwarkcp/internal/agent/proto"
 )
 
-// Stack users have their own numbers, above those of useradd and below the usual sub-IDs. No number is given out twice,
-// so files that a deleted stack left anywhere never belong to a later one.
+// Stack users have their own numbers, above those of useradd and below the usual sub-IDs.
 const (
 	firstStackUID, lastStackUID = 70000, 99999
 	firstStackSubID             = 100_000_000
 	stackSubIDs                 = 65536
-	stackCounter                = "/etc/bulwarkcp/stack-uid" // the last number given out
 	cronTabs                    = "/var/spool/cron/crontabs"
 )
+
+var stackNumbers = userNumbers{kind: "stacks", stack: true, counter: configDir + "/stack-uid", folders: stacksDir + "/*", first: firstStackUID, last: lastStackUID}
 
 func (a *Agent) createStackUser(ctx context.Context, s stack) error {
 	unlock, err := a.locks.lock(ctx, "stack-units")
@@ -33,51 +30,7 @@ func (a *Agent) createStackUser(ctx context.Context, s stack) error {
 		return err
 	}
 	defer unlock()
-	last, err := os.ReadFile(stackCounter)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	uid, err := nextStackUID(string(last), func(id int) bool {
-		_, userErr := user.LookupId(strconv.Itoa(id))
-		_, groupErr := user.LookupGroupId(strconv.Itoa(id))
-		return userErr == nil || groupErr == nil
-	})
-	if err != nil {
-		return err
-	}
-	if err := ensureConfigDir("/etc/bulwarkcp"); err != nil {
-		return err
-	}
-	// Written first: a number that is lost here is better than one used twice.
-	if err := fsx.WriteFile(stackCounter, []byte(strconv.Itoa(uid)+"\n"), 0o644, 0); err != nil {
-		return err
-	}
-	args := []string{"-K", "SUB_UID_COUNT=0", "-K", "SUB_GID_COUNT=0"} // giveSubIDs does it
-	for _, kind := range []string{"UID", "GID"} {
-		args = append(args, "-K", fmt.Sprintf("%s_MIN=%d", kind, firstStackUID), "-K", fmt.Sprintf("%s_MAX=%d", kind, lastStackUID))
-	}
-	_, err = exec.Run(ctx, exec.Cmd{Bin: exec.Useradd, Args: append(args,
-		"--uid", strconv.Itoa(uid), "--user-group", "--no-create-home", "--home-dir", s.home, "--shell", "/usr/sbin/nologin",
-		"--comment", "BulwarkCP stack", "--", s.user,
-	)})
-	return err
-}
-
-func nextStackUID(last string, taken func(int) bool) (int, error) {
-	uid := firstStackUID - 1
-	if last = strings.TrimSpace(last); last != "" {
-		n, err := strconv.Atoi(last)
-		if err != nil || n < uid {
-			return 0, fmt.Errorf("%s is damaged: %q", stackCounter, last)
-		}
-		uid = n
-	}
-	for uid++; uid <= lastStackUID; uid++ {
-		if !taken(uid) {
-			return uid, nil
-		}
-	}
-	return 0, proto.Errorf("failed", "all user numbers for stacks have been used")
+	return stackNumbers.addUser(ctx, s.user, s.home, "BulwarkCP stack") // giveSubIDs adds the sub-IDs
 }
 
 // giveSubIDs derives the range from the uid, so that it is as unique.

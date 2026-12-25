@@ -1,14 +1,15 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
+  import ModuleNotice from '#lib/features/ai/ModuleNotice.svelte';
   import { messages } from '#lib/i18n/index.ts';
   import { allowed, session } from '#lib/session.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Load from '#lib/ui/Load.svelte';
-  import { aiSettingsOptions } from './queries.ts';
+  import { aiSettingsOptions, noticeOf } from './queries.ts';
 
   const t = messages('assistant.gate', {
-    missing: 'The assistant isn’t set up yet', ask: 'An owner has to do that in the settings.', setUp: 'It needs a provider and your consent.', open: 'Set up the assistant',
+    missing: 'The assistant isn’t set up yet', ask: 'An owner has to do that in the settings.', setUp: 'It needs a provider and your consent.', noModule: 'The assistant can’t answer now', open: 'Set up the assistant',
     title: 'Before you start', accept: 'I understand, continue',
   });
   /** Shows its content once the assistant is set up and the person has read what leaves the server. */
@@ -36,8 +37,10 @@
 
 <Load {query} rows={4}>
   {#snippet children(settings)}
-    {const notice = $derived((settings.provider === 'own' ? settings.own_notice : settings.notice) ?? '')}
-    {#if !settings.enabled || (settings.provider === 'anthropic' && !settings.key_set) || !settings.consent}
+    {const notice = $derived(noticeOf(settings))}
+    {#if settings.module !== 'ready'}
+      <div class="grid gap-3 p-4"><h3 class="text-[15px] font-semibold">{t('noModule')}</h3><ModuleNotice state={settings.module} /></div>
+    {:else if !settings.ready}
       <EmptyState icon="sparkles" heading="h3" title={t('missing')} text={allowed('updateAiSettings') ? t('setUp') : t('ask')}>
         {#if allowed('updateAiSettings')}<a class="btn" href="/agents/settings">{t('open')}</a>{/if}
       </EmptyState>

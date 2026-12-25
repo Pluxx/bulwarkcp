@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/user"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"bulwarkcp/internal/agent/exec"
@@ -241,39 +243,70 @@ func (u *panelUpdate) fetchOld(ctx context.Context) error {
 	return fmt.Errorf("the repository no longer has version %s, so there would be no way back", u.plan.From)
 }
 
-// fetchPackage stores a version whose checksum is the one in the signed index. The bytes are checked after they were read,
-// because the download belongs to apt's own user.
 func fetchPackage(ctx context.Context, version, sum string) error {
+	return fetchVersion(ctx, panelupdate.Dir, panelPackage, version, sum, keptPackage(version))
+}
+
+// fetchVersion stores a version whose checksum is the one in the signed index. The bytes are checked after they were read,
+// because the download belongs to apt's own user. base is the folder for it.
+func fetchVersion(ctx context.Context, base, name, version, sum, target string) error {
 	if len(sum) != sha256.Size*2 {
 		return fmt.Errorf("the index has no checksum of version %s", version)
 	}
-	if checkSHA256(keptPackage(version), sum) == nil {
+	if checkSHA256(target, sum) == nil {
 		return nil
 	}
-	folder, err := downloadFolder()
+	folder, err := downloadFolder(base)
 	if err != nil {
 		return fmt.Errorf("prepare the download: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(folder) }()
-	if err := patiently(ctx, func() error { return downloadPackage(ctx, folder, version) }); err != nil {
+	if err := patiently(ctx, func() error { return downloadPackage(ctx, folder, name, version) }); err != nil {
 		return err
 	}
-	files, err := filepath.Glob(filepath.Join(folder, panelPackage+"_*.deb"))
+	files, err := filepath.Glob(filepath.Join(folder, name+"_*.deb"))
 	if err != nil || len(files) != 1 {
 		return errors.Join(err, fmt.Errorf("apt downloaded %d packages instead of version %s", len(files), version))
 	}
-	data, err := os.ReadFile(files[0])
+	data, err := readDownload(files[0], maxPackage)
 	if err != nil {
-		return err
+		return fmt.Errorf("read the package: %w", err)
 	}
 	if got := sha256.Sum256(data); hex.EncodeToString(got[:]) != sum {
 		return fmt.Errorf("the checksum of version %s does not match the signed index", version)
 	}
-	return fsx.WriteFile(keptPackage(version), data, 0o644, 0)
+	return fsx.WriteFile(target, data, 0o644, 0)
+}
+
+// maxPackage is several times the size of the panel's package, and fits into the memory of the agent.
+const maxPackage = 256 << 20
+
+// readDownload trusts nothing about the file, because apt's own user could have put anything there.
+func readDownload(file string, limit int64) ([]byte, error) {
+	f, err := os.OpenFile(file, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0) // a pipe would wait for a writer
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a file", file)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err == nil && int64(len(data)) > limit {
+		err = fmt.Errorf("%s is larger than %d MB", file, limit>>20)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }
 
 // downloadFolder belongs to apt's own user, so that apt downloads without root.
-func downloadFolder() (string, error) {
+func downloadFolder(base string) (string, error) {
 	const name = "download"
 	apt, err := user.Lookup("_apt")
 	if err != nil {
@@ -283,7 +316,7 @@ func downloadFolder() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	root, err := os.OpenRoot(panelupdate.Dir)
+	root, err := os.OpenRoot(base)
 	if err != nil {
 		return "", err
 	}
@@ -291,11 +324,11 @@ func downloadFolder() (string, error) {
 	if err := errors.Join(root.RemoveAll(name), root.Mkdir(name, 0o700), root.Chown(name, uid, 0)); err != nil {
 		return "", err
 	}
-	return filepath.Join(panelupdate.Dir, name), nil
+	return filepath.Join(base, name), nil
 }
 
-func downloadPackage(ctx context.Context, folder, version string) error {
-	args := append(slices.Clone(panelOnly), "download", "--", panelPackage+"="+version)
+func downloadPackage(ctx context.Context, folder, name, version string) error {
+	args := append(slices.Clone(panelOnly), "download", "--", name+"="+version)
 	_, err := exec.HostToEnd(ctx, exec.PackageUnit, exec.Cmd{Bin: exec.AptGet, Args: args, Dir: folder, Log: logLines(ctx), Env: aptEnv})
 	return err
 }

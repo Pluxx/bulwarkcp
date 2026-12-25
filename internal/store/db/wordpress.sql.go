@@ -79,7 +79,7 @@ func (q *Queries) TryWordPress(ctx context.Context, arg TryWordPressParams) erro
 }
 
 const wordPressDue = `-- name: WordPressDue :many
-SELECT sites.id, sites.name, sites.config, sites.state, sites.last_error, sites.certificate_id, sites.parent_id, sites.app, sites.disk_bytes, sites.trash_id, sites.trashed_at, sites.created_at FROM sites LEFT JOIN wordpress ON wordpress.site_id = sites.id
+SELECT sites.id, sites.name, sites.config, sites.state, sites.last_error, sites.certificate_id, sites.parent_id, sites.app, sites.disk_bytes, sites.trash_id, sites.trashed_at, sites.created_at, sites.suspended FROM sites LEFT JOIN wordpress ON wordpress.site_id = sites.id
 WHERE sites.app = 'wordpress' AND sites.state = 'active' AND COALESCE(wordpress.tried_at, 0) < ?1 ORDER BY sites.id LIMIT 200
 `
 
@@ -105,6 +105,7 @@ func (q *Queries) WordPressDue(ctx context.Context, before int64) ([]Site, error
 			&i.TrashID,
 			&i.TrashedAt,
 			&i.CreatedAt,
+			&i.Suspended,
 		); err != nil {
 			return nil, err
 		}

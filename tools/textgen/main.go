@@ -22,7 +22,7 @@ import (
 const target = "web/src/lib/i18n/sentences.json"
 
 var (
-	folders = []string{"internal/acme", "internal/agent", "internal/api", "internal/apps", "internal/auth", "internal/costs", "internal/features", "internal/jobs", "internal/metrics", "internal/netguard", "internal/pagecache", "internal/panelupdate", "internal/policy", "internal/recipes", "internal/siteconf"}
+	folders = []string{"internal/acme", "internal/agent", "internal/api", "internal/apps", "internal/assistant", "internal/auth", "internal/costs", "internal/features", "internal/jobs", "internal/metrics", "internal/netguard", "internal/packs/llm/catalogue.go", "internal/packs/protocol", "internal/pagecache", "internal/panelupdate", "internal/policy", "internal/recipes", "internal/siteconf"}
 	// Texts of these calls never reach the UI.
 	internalCalls = map[string]bool{"Error": true, "Warn": true, "Info": true, "Debug": true, "New": true, "Errorf": true, "MustCompile": true, "Println": true, "HasPrefix": true}
 	// Their errors are answers to a form or the result of a job. They start with a small letter; the UI looks for the sentence.
@@ -30,7 +30,7 @@ var (
 	// Findings in a Compose file, which start with a small letter: warn(rule, format, …).
 	composeFindings = map[string]bool{"warn": true, "block": true, "never": true}
 	// What these say, only AI models read.
-	forModels = map[string]bool{"ai_diagnosis.go": true, "ai_labels.go": true}
+	forModels = map[string]bool{"ai_diagnosis.go": true, "ai_labels.go": true, "packtest.go": true}
 	namedJobs = map[string]bool{"applySite": true, "changeSite": true, "existingCron": true}
 	titles    = map[string]bool{"Title": true, "title": true, "Detail": true, "Summary": true, "Cost": true, "Message": true}
 	verb      = regexp.MustCompile(`%(\[\d+\])?[-+#0]*\d*(\.\d+)?[a-zA-Z]`)
@@ -41,7 +41,7 @@ var (
 	// Steps of the server that an error names for its log.
 	steps = regexp.MustCompile(`^(read|start|install|stored|job|internal|unknown|pause|cancel|delete|look|plan|bring|dump|no|this function|env|port) .*|^\{0\} has no (field|port) `)
 	// Also what is said to an AI model.
-	notText = regexp.MustCompile(`^(What became of|You summarize|Two to four|POST|SELECT|INSERT|UPDATE|DELETE|PRAGMA|WITH|Bearer|Content|Mozilla|GET|ReadWritePaths|InaccessiblePaths|Signature|Files\.ReadWrite|Created-By|PRIVATE KEY|ENCRYPTED|Next elapse|No such file|Simplified Chinese|Is there a repository|You (are the|explain|turn))\b|https?://\S+$|[;{]$|=\{?\d?\}?$`)
+	notText = regexp.MustCompile(`^(PHP (Fatal|Parse|\(Fatal)|FastCGI sent|Primary script|What became of|You summarize|Two to four|POST|SELECT|INSERT|UPDATE|DELETE|PRAGMA|WITH|Bearer|Content|Mozilla|GET|ReadWritePaths|InaccessiblePaths|BindReadOnlyPaths|TemporaryFileSystem|BulwarkCP site|Signature|Files\.ReadWrite|Created-By|PRIVATE KEY|ENCRYPTED|Next elapse|No such file|Simplified Chinese|Is there a repository|You (are the|explain|turn))\b|https?://\S+$|[;{]$|=\{?\d?\}?$`)
 )
 
 func main() {
@@ -236,10 +236,13 @@ func collectErrors(root ast.Node, constants map[string]string, texts map[string]
 				return true
 			}
 		case *ast.Ident:
-			if f.Name != "pattern" || len(call.Args) != 2 {
+			switch {
+			case f.Name == "Message": // of package auth
+			case f.Name == "pattern" && len(call.Args) == 2:
+				message = call.Args[1]
+			default:
 				return true
 			}
-			message = call.Args[1]
 		default:
 			return true
 		}

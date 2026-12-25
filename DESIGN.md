@@ -36,7 +36,7 @@ December 2026 it has its own.
 | `danger`, `warning`, `success`, `info` | `#c1121f`, `#8a4600`, `#17692f`, `#14559e` | `#ff9a9a`, `#f2b65c`, `#86d98f`, `#8fc1ff` | states; each has a `-soft` tint as surface |
 | `--mon-1` to `--mon-4` | `#2468bd`, `#c8511f`, `#12855a`, `#a86f00` | `#5b9df0`, `#ea7a4a`, `#35b888`, `#dba22e` | chart lines, always in this order |
 
-**Logo:** `ui/Logo.svelte` (and `web/static/favicon.svg`, the same drawing): a wall beside three courses of blocks.
+**Logo:** `ui/Logo.svelte` (and `web/static/favicon.svg`, the same drawing): a B with two blocks in its openings. LDB has the same square in dark blue.
 Use it at 28 or 56 px, never mirrored.
 
 ## Words

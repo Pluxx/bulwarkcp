@@ -37,7 +37,7 @@ func TestTokensEndWithTheCredentials(t *testing.T) {
 	}
 	add(owner)
 	add(viewer)
-	const next = "another good password"
+	const next = "Another-good-password-1"
 	changed := viewer.do("PUT", "/account/password", map[string]any{"current": testPassword, "new": next, "delete_tokens": false})
 	if changed.Code != 204 || !strings.Contains(changed.Header().Get("Set-Cookie"), auth.DeviceCookieName(false)+"=") {
 		t.Errorf("the browser isn't known any more after a new password: %d %v", changed.Code, changed.Header())

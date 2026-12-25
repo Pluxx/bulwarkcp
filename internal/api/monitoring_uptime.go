@@ -71,8 +71,8 @@ func (s *Server) checkUptimeInput(ctx context.Context, in *apigen.UptimeInput) (
 }
 
 // uptimeRoom refuses one check too many. except is the check that is being changed, or 0.
-func (s *Server) uptimeRoom(ctx context.Context, except int64, siteID *int64) error {
-	rows, err := s.Store.ListUptimeChecks(ctx)
+func uptimeRoom(ctx context.Context, q *db.Queries, except int64, siteID *int64) error {
+	rows, err := q.ListUptimeChecks(ctx)
 	if err != nil {
 		return err
 	}
@@ -100,11 +100,15 @@ func (s *Server) CreateUptime(ctx context.Context, in apigen.CreateUptimeRequest
 	if err != nil {
 		return nil, err
 	}
-	if err := s.uptimeRoom(ctx, 0, in.Body.SiteID); err != nil {
-		return nil, err
-	}
 	from(ctx).siteID = in.Body.SiteID
-	id, err := s.Store.CreateUptimeCheck(ctx, db.CreateUptimeCheckParams{SiteID: in.Body.SiteID, Url: address, Keyword: in.Body.Keyword, IntervalS: int64(in.Body.IntervalS), Enabled: flag(in.Body.Enabled)})
+	var id int64
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := uptimeRoom(ctx, q, 0, in.Body.SiteID); err != nil {
+			return err
+		}
+		id, err = q.CreateUptimeCheck(ctx, db.CreateUptimeCheckParams{SiteID: in.Body.SiteID, Url: address, Keyword: in.Body.Keyword, IntervalS: int64(in.Body.IntervalS), Enabled: flag(in.Body.Enabled)})
+		return err
+	})
 	return apigen.CreateUptime200JSONResponse{ID: id}, err
 }
 
@@ -129,12 +133,14 @@ func (s *Server) UpdateUptime(ctx context.Context, in apigen.UpdateUptimeRequest
 	if err != nil {
 		return nil, err
 	}
-	if deref(c.SiteID) != deref(in.Body.SiteID) {
-		if err := s.uptimeRoom(ctx, c.ID, in.Body.SiteID); err != nil {
-			return nil, err
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		if deref(c.SiteID) != deref(in.Body.SiteID) {
+			if err := uptimeRoom(ctx, q, c.ID, in.Body.SiteID); err != nil {
+				return err
+			}
 		}
-	}
-	err = s.Store.UpdateUptimeCheck(ctx, db.UpdateUptimeCheckParams{SiteID: in.Body.SiteID, Url: address, Keyword: in.Body.Keyword, IntervalS: int64(in.Body.IntervalS), Enabled: flag(in.Body.Enabled), ID: c.ID})
+		return q.UpdateUptimeCheck(ctx, db.UpdateUptimeCheckParams{SiteID: in.Body.SiteID, Url: address, Keyword: in.Body.Keyword, IntervalS: int64(in.Body.IntervalS), Enabled: flag(in.Body.Enabled), ID: c.ID})
+	})
 	if err != nil {
 		return nil, err
 	}

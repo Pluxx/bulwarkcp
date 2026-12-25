@@ -597,6 +597,68 @@ type WordPressUpdate struct {
 	To   string `json:"to"`
 }
 
+type Pack struct {
+	Name             string `json:"name"`
+	Version          string `json:"version"`
+	Protocol         int    `json:"protocol"`
+	AvailableVersion string `json:"available_version"`
+	State            string `json:"state"`
+}
+
+type PackServer struct {
+	HostIP []string `json:"host_ip,omitempty"`
+	Port   int      `json:"port,omitempty"`
+}
+
+func (v PackServer) Validate() error {
+	if n := len(v.HostIP); n < 0 || n > 8 {
+		return validate.Errorf("host_ip", "wrong number of entries")
+	}
+	for _, x := range v.HostIP {
+		if err := validate.OwnServerIP(x); err != nil {
+			return validate.Wrap("host_ip", err)
+		}
+	}
+	if v.Port < 0 {
+		return validate.Errorf("port", "too small")
+	}
+	if v.Port > 65535 {
+		return validate.Errorf("port", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PackServer) Redact() PackServer {
+	return v
+}
+
+type LogSite struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func (v LogSite) Validate() error {
+	if v.ID < 1 {
+		return validate.Errorf("id", "too small")
+	}
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v LogSite) Redact() LogSite {
+	return v
+}
+
+type LogCount struct {
+	ID    string `json:"id"`
+	Site  int64  `json:"site"`
+	Value int64  `json:"value"`
+}
+
 type SystemInfoIn struct {
 }
 
@@ -1019,6 +1081,130 @@ func (v PanelUpdateIn) Redact() PanelUpdateIn {
 }
 
 type PanelUpdateOut struct {
+}
+
+type PackListIn struct {
+}
+
+func (v PackListIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PackListIn) Redact() PackListIn {
+	return v
+}
+
+type PackListOut struct {
+	Packs []Pack `json:"packs"`
+}
+
+type PackInstallIn struct {
+	Name    string `json:"name"`
+	Version string `json:"version,omitempty"`
+}
+
+func (v PackInstallIn) Validate() error {
+	switch v.Name {
+	case "llm":
+	default:
+		return validate.Errorf("name", "not an allowed value")
+	}
+	if v.Version != "" {
+		if err := validate.PanelVersion(v.Version); err != nil {
+			return validate.Wrap("version", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PackInstallIn) Redact() PackInstallIn {
+	return v
+}
+
+type PackInstallOut struct {
+	Version  string `json:"version"`
+	Previous string `json:"previous"`
+}
+
+type PackRemoveIn struct {
+	Name string `json:"name"`
+}
+
+func (v PackRemoveIn) Validate() error {
+	switch v.Name {
+	case "llm":
+	default:
+		return validate.Errorf("name", "not an allowed value")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PackRemoveIn) Redact() PackRemoveIn {
+	return v
+}
+
+type PackRemoveOut struct {
+}
+
+type PackConfigureIn struct {
+	Name      string     `json:"name"`
+	OwnServer PackServer `json:"own_server"`
+}
+
+func (v PackConfigureIn) Validate() error {
+	switch v.Name {
+	case "llm":
+	default:
+		return validate.Errorf("name", "not an allowed value")
+	}
+	if err := v.OwnServer.Validate(); err != nil {
+		return validate.Wrap("own_server", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PackConfigureIn) Redact() PackConfigureIn {
+	return v
+}
+
+type PackConfigureOut struct {
+}
+
+type LogsSummaryIn struct {
+	Hours int       `json:"hours"`
+	Sites []LogSite `json:"sites"`
+}
+
+func (v LogsSummaryIn) Validate() error {
+	if v.Hours < 1 {
+		return validate.Errorf("hours", "too small")
+	}
+	if v.Hours > 168 {
+		return validate.Errorf("hours", "too large")
+	}
+	if n := len(v.Sites); n < 0 || n > 500 {
+		return validate.Errorf("sites", "wrong number of entries")
+	}
+	for _, x := range v.Sites {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("sites", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v LogsSummaryIn) Redact() LogsSummaryIn {
+	return v
+}
+
+type LogsSummaryOut struct {
+	Counts    []LogCount `json:"counts"`
+	Truncated bool       `json:"truncated"`
 }
 
 type SiteApplyIn struct {
@@ -2091,12 +2277,13 @@ type FileReadOut struct {
 }
 
 type FileWriteIn struct {
-	Site   string `json:"site"`
-	Path   string `json:"path"`
-	Offset int64  `json:"offset"`
-	Final  bool   `json:"final"`
-	ETag   string `json:"etag,omitempty"`
-	Data   []byte `json:"data"`
+	Site      string `json:"site"`
+	Path      string `json:"path"`
+	Offset    int64  `json:"offset"`
+	Final     bool   `json:"final"`
+	Exclusive bool   `json:"exclusive,omitempty"`
+	ETag      string `json:"etag,omitempty"`
+	Data      []byte `json:"data"`
 }
 
 func (v FileWriteIn) Validate() error {
@@ -3386,6 +3573,16 @@ type Handler interface {
 	PanelRelease(ctx context.Context, in PanelReleaseIn) (PanelReleaseOut, error)
 	// PanelUpdate: Start the update to the offered version. A unit of its own does the work and goes back when the new version isn't healthy.
 	PanelUpdate(ctx context.Context, in PanelUpdateIn) (PanelUpdateOut, error)
+	// PackList: The installed packs. Asks no network and starts no pack.
+	PackList(ctx context.Context, in PackListIn) (PackListOut, error)
+	// PackInstall: Install or update a pack from the panel's signed repository. The previous one comes back when the new one doesn't answer.
+	PackInstall(ctx context.Context, in PackInstallIn) (PackInstallOut, error)
+	// PackRemove: Remove a pack with its units, its socket and the files kept for it.
+	PackRemove(ctx context.Context, in PackRemoveIn) (PackRemoveOut, error)
+	// PackConfigure: Allow a pack to reach the owner's own server, besides public addresses. Without a server only those.
+	PackConfigure(ctx context.Context, in PackConfigureIn) (PackConfigureOut, error)
+	// LogsSummary: Count in the journal and in the logs of nginx. Returns numbers and fixed words, never text from a log.
+	LogsSummary(ctx context.Context, in LogsSummaryIn) (LogsSummaryOut, error)
 	// SiteApply: Create a site or bring it to the given state. Rolls back when a config test fails.
 	SiteApply(ctx context.Context, in SiteApplyIn) (SiteApplyOut, error)
 	// SitePreview: Render the config of a site without changing anything.
@@ -3560,6 +3757,11 @@ func Table(h Handler) map[string]Op {
 		"php.rollback":           define(true, 1800*time.Second, h.PHPRollback),
 		"panel.release":          define(false, 300*time.Second, h.PanelRelease),
 		"panel.update":           define(true, 60*time.Second, h.PanelUpdate),
+		"pack.list":              define(false, 30*time.Second, h.PackList),
+		"pack.install":           define(true, 900*time.Second, h.PackInstall),
+		"pack.remove":            define(true, 300*time.Second, h.PackRemove),
+		"pack.configure":         define(true, 60*time.Second, h.PackConfigure),
+		"logs.summary":           define(false, 600*time.Second, h.LogsSummary),
 		"site.apply":             define(true, 180*time.Second, h.SiteApply),
 		"site.preview":           define(false, 30*time.Second, h.SitePreview),
 		"site.trash":             define(true, 180*time.Second, h.SiteTrash),
@@ -3740,6 +3942,31 @@ func (c *Client) PanelRelease(ctx context.Context, in PanelReleaseIn) (PanelRele
 // PanelUpdate: Start the update to the offered version. A unit of its own does the work and goes back when the new version isn't healthy.
 func (c *Client) PanelUpdate(ctx context.Context, in PanelUpdateIn) (PanelUpdateOut, error) {
 	return call[PanelUpdateIn, PanelUpdateOut](ctx, c, "panel.update", 60*time.Second, in)
+}
+
+// PackList: The installed packs. Asks no network and starts no pack.
+func (c *Client) PackList(ctx context.Context, in PackListIn) (PackListOut, error) {
+	return call[PackListIn, PackListOut](ctx, c, "pack.list", 30*time.Second, in)
+}
+
+// PackInstall: Install or update a pack from the panel's signed repository. The previous one comes back when the new one doesn't answer.
+func (c *Client) PackInstall(ctx context.Context, in PackInstallIn) (PackInstallOut, error) {
+	return call[PackInstallIn, PackInstallOut](ctx, c, "pack.install", 900*time.Second, in)
+}
+
+// PackRemove: Remove a pack with its units, its socket and the files kept for it.
+func (c *Client) PackRemove(ctx context.Context, in PackRemoveIn) (PackRemoveOut, error) {
+	return call[PackRemoveIn, PackRemoveOut](ctx, c, "pack.remove", 300*time.Second, in)
+}
+
+// PackConfigure: Allow a pack to reach the owner's own server, besides public addresses. Without a server only those.
+func (c *Client) PackConfigure(ctx context.Context, in PackConfigureIn) (PackConfigureOut, error) {
+	return call[PackConfigureIn, PackConfigureOut](ctx, c, "pack.configure", 60*time.Second, in)
+}
+
+// LogsSummary: Count in the journal and in the logs of nginx. Returns numbers and fixed words, never text from a log.
+func (c *Client) LogsSummary(ctx context.Context, in LogsSummaryIn) (LogsSummaryOut, error) {
+	return call[LogsSummaryIn, LogsSummaryOut](ctx, c, "logs.summary", 600*time.Second, in)
 }
 
 // SiteApply: Create a site or bring it to the given state. Rolls back when a config test fails.

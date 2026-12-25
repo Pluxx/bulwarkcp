@@ -3,7 +3,7 @@ import { ApiError, CancelledError, connectClient, guardedFetch, ok } from '#lib/
 
 const answer = (status: number, body?: object) => new Response(body ? JSON.stringify(body) : null, { status, headers: { 'Content-Type': 'application/json' } });
 const post = () => new Request('http://localhost/api/sites', { method: 'POST', body: '{"name":"shop"}' });
-const hooks = { csrf: vi.fn(() => 'one'), confirmIdentity: vi.fn(async () => true), sessionLost: vi.fn(async () => undefined) };
+const hooks = { csrf: vi.fn(() => 'one'), confirmIdentity: vi.fn(async () => true), sessionLost: vi.fn(async () => true) };
 const fetchMock = vi.fn<(request: Request) => Promise<Response>>();
 
 beforeEach(() => {
@@ -14,6 +14,7 @@ afterEach(() => {
   vi.resetAllMocks();
   hooks.csrf.mockReturnValue('one');
   hooks.confirmIdentity.mockResolvedValue(true);
+  hooks.sessionLost.mockResolvedValue(true);
 });
 
 describe('guardedFetch', () => {
@@ -43,6 +44,13 @@ describe('guardedFetch', () => {
     expect((await guardedFetch(post())).status).toBe(403);
     expect(hooks.sessionLost).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls.map(([request]) => request.headers.get('X-CSRF-Token'))).toEqual(['old', 'new']);
+  });
+
+  test('never repeats a call in the name of somebody else', async () => {
+    hooks.sessionLost.mockResolvedValue(false);
+    fetchMock.mockResolvedValue(answer(403, { code: 'csrf' }));
+    await expect(guardedFetch(post())).rejects.toBeInstanceOf(CancelledError);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 
   test('checks the session after a 401 but does not repeat', async () => {

@@ -39,6 +39,12 @@ func nginxValue(s string) (string, error) {
 	return nginxLiteral(s)
 }
 
+// nginxRoot quotes a document root, which leads into nothing for a path with "..", see paths.tmpl.
+func nginxRoot(s string) (string, error) {
+	quoted, err := nginxValue(s)
+	return `"$bcp_outside` + strings.TrimPrefix(quoted, `"`), err
+}
+
 // unitArg quotes one word of a systemd unit. "%" starts a specifier everywhere; "$" is only special in Exec lines,
 // where the templates switch the expansion off with the ":" prefix.
 func unitArg(s string) (string, error) {

@@ -23,10 +23,10 @@ UPDATE certificates SET state = 'valid', domains = ?, issuer = ?, not_before = ?
 -- name: SetCertificateFailed :exec
 UPDATE certificates SET state = 'failed', last_error = ?, failures = ?, renew_at = ? WHERE id = ?;
 -- name: DueCertificates :many
--- Certificates nobody uses run out. A first request is given up after a while.
+-- Certificates nobody uses run out. A first request is given up after a while, and many of them must not keep back renewals.
 SELECT * FROM certificates c WHERE c.kind = 'acme' AND c.renew_at <= sqlc.arg(now) AND (c.not_after > 0 OR c.created_at > sqlc.arg(give_up))
   AND (c.name = sqlc.arg(panel) OR EXISTS (SELECT 1 FROM sites s WHERE s.certificate_id = c.id AND s.state <> 'trashed'))
-ORDER BY c.not_after LIMIT 20;
+ORDER BY c.not_after = 0, c.not_after, c.renew_at LIMIT 20;
 -- name: RenewableCertificates :many
 SELECT * FROM certificates WHERE kind = 'acme' AND state = 'valid' AND failures = 0 AND not_after > ? ORDER BY not_after LIMIT 500;
 

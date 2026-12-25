@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -54,7 +55,55 @@ type target struct {
 	before map[string]any // the settings that the change replaces
 	state  any            // must still be the same at the approval; nil when nothing can change underneath
 	opens  []string       // ports that the change opens in the firewall
+	reads  []string       // stored variables that a new Compose file could print
+	secret bool           // the change is a way to read stored values, see stackSpec.asksForPerson
+	runs   bool           // the change decides what runs on the server, see ownProgram
 }
+
+// asksForPerson: whoever approves these needs a confirmed identity, too. No policy and no earlier approval lets them through.
+func (t target) asksForPerson() bool { return len(t.opens) > 0 || t.secret || t.runs }
+
+// ownProgram reports whether a change writes a program of the model's choice. It runs with the variables of the site and can print them
+// in a form that no mask recognizes. Running what is there already, or code that is deployed, doesn't count.
+func ownProgram(tool string, args, before map[string]any) bool {
+	body, _ := args["body"].(map[string]any)
+	switch tool {
+	case "create_cron", "update_cron":
+		return true
+	case "create_site", "update_site":
+		config, _ := body["config"].(map[string]any)
+		if before == nil {
+			command, _ := config["command"].([]any)
+			return config["kind"] == "app" || len(command) > 0
+		}
+		return config["kind"] != before["kind"] || toJSON(config["command"]) != toJSON(before["command"])
+	case "set_env":
+		name, _ := body["name"].(string)
+		return programVariable.MatchString(name) && !strings.EqualFold(name, "NODE_ENV")
+	}
+	return false
+}
+
+// programVariable names variables that make a shell or an interpreter run or load something, such as NODE_OPTIONS=--import=data:….
+var programVariable = regexp.MustCompile(`(?i)^(?:PATH|ENV|BASH_ENV|PHPRC|PHP_INI_SCAN_DIR|CLASSPATH|OPENSSL_CONF|(?:PYTHON|PERL5?|RUBY)[A-Z]+|(?:LD|DYLD|BASH_FUNC|PYTHON|RUBY|PERL5|GEM|BUNDLE|NODE|NPM_CONFIG|YARN|BUN|DENO|DOTNET|CORECLR|COMPOSER|GIT)_.*|.*_(?:OPTS|OPTIONS))$`)
+
+type baseKey struct{}
+
+// withBase makes the handler of a change check again, within its transaction, that nobody changed the settings meanwhile.
+func withBase(ctx context.Context, base []byte) context.Context {
+	return context.WithValue(ctx, baseKey{}, base)
+}
+
+// stillBase is for handlers that replace settings as a whole. Without a change of an AI it lets everything through.
+func stillBase(ctx context.Context, state any) error {
+	base, _ := ctx.Value(baseKey{}).([]byte)
+	if len(base) == 0 || bytes.Equal(target{state: state}.base(), base) {
+		return nil
+	}
+	return errChangedSince
+}
+
+var errChangedSince = &Problem{Status: http.StatusConflict, Code: "changed_since", Message: "This was changed since the proposal was made. Reject it and ask again."}
 
 // base is a hash of the state.
 func (t target) base() []byte {
@@ -68,6 +117,7 @@ func (t target) base() []byte {
 func (s *Server) findTarget(ctx context.Context, c toolCaller, t toolSpec, args map[string]any) (out target, err error) {
 	ctx = c.as(ctx)
 	out.shown = maps.Clone(args)
+	defer func() { out.runs = ownProgram(t.Name, args, out.before) }()
 	if err := s.nameIDs(ctx, out.shown); err != nil {
 		return out, err
 	}
@@ -87,10 +137,17 @@ func (s *Server) findTarget(ctx context.Context, c toolCaller, t toolSpec, args 
 	}
 	switch resource, _, _ := strings.Cut(t.Path, "/{id}"); {
 	case t.Name == "update_site":
+		siteID, _ := argID(args["site_id"])
+		row, rowErr := s.site(ctx, siteID, true) // before the config is read, so that a change in between shows as one
+		if rowErr != nil {
+			return out, rowErr
+		}
+		out.state = row.Config
 		out.before, err = s.siteConfig(ctx, c, args)
-		out.state = out.before
 	case t.Name == "create_stack":
-		out.opens, err = s.openPorts(args, nil)
+		var spec stackSpec
+		spec, err = s.proposedStack(args, nil)
+		out.opens = openPorts(spec)
 	case id == 0:
 	case resource == "/sites/{site_id}/cron":
 		siteID, _ := argID(args["site_id"])
@@ -111,8 +168,13 @@ func (s *Server) findTarget(ctx context.Context, c toolCaller, t toolSpec, args 
 		name("stack", row.Name)
 		out.state = []any{row.ID, row.Name, row.CreatedAt}
 		if t.Name == "update_stack" {
-			out.state = []any{row.ID, row.Recipe, row.Compose, row.FieldsEnc, row.EnvEnc, row.Limits, row.Ports}
-			out.opens, err = s.openPorts(args, &row)
+			out.state = stackState(row)
+			var spec stackSpec
+			spec, err = s.proposedStack(args, &row)
+			out.opens = openPorts(spec)
+			if out.secret = spec.asksForPerson(row); out.secret {
+				out.reads = spec.kept
+			}
 		}
 	case resource == "/databases":
 		row, rowErr := s.database(ctx, id)
@@ -130,6 +192,11 @@ func (s *Server) findTarget(ctx context.Context, c toolCaller, t toolSpec, args 
 		out.state = []any{row.ID, row.Name, row.CreatedAt}
 	}
 	return out, err
+}
+
+// stackState is what an update replaces.
+func stackState(row db.Stack) any {
+	return []any{row.ID, row.Recipe, row.Compose, row.FieldsEnc, row.EnvEnc, row.Limits, row.Ports}
 }
 
 func argID(v any) (int64, error) {
@@ -170,21 +237,21 @@ func (s *Server) nameIDs(ctx context.Context, args map[string]any) error {
 	return nil
 }
 
-// openPorts lists the ports of a stack that anyone could reach after the change. It builds the stack, because an app
-// from the catalog opens its ports when the input leaves them out.
-func (s *Server) openPorts(args map[string]any, old *db.Stack) ([]string, error) {
+// proposedStack builds the stack, because an app from the catalog opens its ports when the input leaves them out.
+func (s *Server) proposedStack(args map[string]any, old *db.Stack) (stackSpec, error) {
 	raw, err := json.Marshal(args["body"])
 	if err != nil {
-		return nil, err
+		return stackSpec{}, err
 	}
 	var in apigen.StackInput
 	if err := json.Unmarshal(raw, &in); err != nil {
-		return nil, badInput("body", "The input could not be read.")
+		return stackSpec{}, badInput("body", "The input could not be read.")
 	}
-	spec, err := s.buildStack(in, old)
-	if err != nil {
-		return nil, err
-	}
+	return s.buildStack(in, old)
+}
+
+// openPorts lists the ports of a stack that anyone could reach after the change.
+func openPorts(spec stackSpec) []string {
 	out := []string{}
 	for _, p := range spec.ports {
 		if !p.Open {
@@ -196,21 +263,20 @@ func (s *Server) openPorts(args map[string]any, old *db.Stack) ([]string, error)
 		}
 		out = append(out, fmt.Sprintf("%d/%s for %s", p.Port, p.Protocol, from))
 	}
-	return out, nil
+	return out
 }
 
 // unchanged refuses a change that was made for an older state: it would silently undo what people did since.
 func (s *Server) unchanged(ctx context.Context, c toolCaller, t toolSpec, args map[string]any, base []byte) (target, error) {
-	since := problem(http.StatusConflict, "changed_since", "This was changed since the proposal was made. Reject it and ask again.")
 	now, err := s.findTarget(ctx, c, t, args)
 	if errors.Is(err, errNotFound) {
-		return now, since
+		return now, errChangedSince
 	}
 	if err != nil {
 		return now, err
 	}
 	if !bytes.Equal(now.base(), base) {
-		return now, since
+		return now, errChangedSince
 	}
 	return now, nil
 }

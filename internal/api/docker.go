@@ -208,10 +208,40 @@ func (s *Server) stackFields(row db.Stack, recipe recipes.Recipe) ([]apigen.Stac
 // stackSpec is the version of a stack that a request asks for.
 type stackSpec struct {
 	recipe, compose string
+	kept            []string          // stored variables that stay, although the request doesn't show that it knows their values
+	steered         bool              // a variable changes that decides what the Compose file does
 	values          map[string]string // the recipe's form, secrets included
 	env             []ops.Env
 	limits          ops.Limits
 	ports           []jobs.StackPort
+}
+
+// asksForPerson: a Compose file can print every variable it gets, so a new text of one's own is a way to read the stored
+// values, just like asking for them. So is a variable that stands for a part of the text.
+func (spec stackSpec) asksForPerson(old db.Stack) bool {
+	return spec.recipe == "" && (old.Recipe != "" || len(spec.kept) > 0 && (spec.compose != old.Compose || spec.steered))
+}
+
+// steersCompose reports whether a variable differs that the text names, or that it hands on with all others.
+func steersCompose(compose string, env, old []ops.Env) bool {
+	passesAll := strings.Contains(compose, "env_file")
+	changed := func(list, other []ops.Env) bool {
+		return slices.ContainsFunc(list, func(e ops.Env) bool {
+			return !slices.Contains(other, e) && (passesAll || e.Name == "COMPOSE_PROFILES" || strings.Contains(compose, e.Name))
+		})
+	}
+	return changed(env, old) || changed(old, env)
+}
+
+func keptVariables(env, old []ops.Env, in *[]apigen.EnvInput) []string {
+	kept := []string{}
+	for _, e := range env {
+		supplied := slices.ContainsFunc(deref(in), func(set apigen.EnvInput) bool { return set.Name == e.Name && set.Value != "" })
+		if e.Value != "" && !supplied && slices.Contains(old, e) {
+			kept = append(kept, e.Name)
+		}
+	}
+	return kept
 }
 
 // buildStack turns the input into a checked version. old is nil for a new stack.
@@ -263,6 +293,7 @@ func (s *Server) buildStack(in apigen.StackInput, old *db.Stack) (spec stackSpec
 			return spec, err
 		}
 	}
+	spec.kept, spec.steered = keptVariables(spec.env, oldEnv, in.Env), steersCompose(spec.compose, spec.env, oldEnv)
 	spec.ports, err = composePorts(spec.compose, in.Ports)
 	return spec, err
 }
@@ -466,9 +497,13 @@ func (s *Server) idleStack(ctx context.Context, q *db.Queries, id int64) (db.Sta
 
 func (s *Server) UpdateStack(ctx context.Context, in apigen.UpdateStackRequestObject) (apigen.UpdateStackResponseObject, error) {
 	var jobID int64
+	unconfirmed := s.recentlyConfirmed(ctx, who(ctx)) // reads the database, so not within the transaction
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		row, err := s.idleStack(ctx, q, in.ID)
 		if err != nil {
+			return err
+		}
+		if err := stillBase(ctx, stackState(row)); err != nil {
 			return err
 		}
 		if in.Body.Name != row.Name {
@@ -479,9 +514,8 @@ func (s *Server) UpdateStack(ctx context.Context, in apigen.UpdateStackRequestOb
 		if err != nil {
 			return err
 		}
-		// A Compose file of one's own can print the recipe's generated passwords.
-		if row.Recipe != "" && spec.recipe == "" && !s.mayAct(ctx, who(ctx).Session) {
-			return errReauth
+		if unconfirmed != nil && spec.asksForPerson(row) && !approverConfirmed(ctx) {
+			return unconfirmed
 		}
 		if err := spec.check(row.Name); err != nil {
 			return err

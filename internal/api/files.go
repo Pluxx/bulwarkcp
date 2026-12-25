@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -177,7 +178,13 @@ func (s *Server) UploadFile(ctx context.Context, in apigen.UploadFileRequestObje
 				return nil, err
 			}
 		}
-		if _, err := s.Agent.FileWrite(agentCtx(ctx), ops.FileWriteIn{Site: site, Path: p.Path, Offset: offset, Final: last && p.Final, Data: buf[:n]}); err != nil {
+		_, err = s.Agent.FileWrite(agentCtx(ctx), ops.FileWriteIn{
+			Site: site, Path: p.Path, Offset: offset, Final: last && p.Final, Exclusive: !deref(p.Overwrite), Data: buf[:n],
+		})
+		if ops.ErrorCode(err) == "conflict" && !deref(p.Overwrite) { // maybe somebody made the file meanwhile
+			return nil, cmp.Or(s.newFile(ctx, site, p.Path), err)
+		}
+		if err != nil {
 			return nil, err
 		}
 		if last {

@@ -1,6 +1,7 @@
 import type { components, operations } from '../src/lib/api/schema.d.ts';
 import { history, valueAt } from './metrics.ts';
 import { adminHandlers, mockServices } from './admin.ts';
+import { aiHandlers } from './ai.ts';
 import { assistantHandlers } from './assistant.ts';
 import { terminalHandlers } from './terminal.ts';
 import { benchmark } from './benchmark.ts';
@@ -9,9 +10,10 @@ import { certificateHandlers } from './certificates.ts';
 import { databaseHandlers, frankenVersion, mockComponents } from './databases.ts';
 import { dockerHandlers } from './docker.ts';
 import { firewallHandlers } from './firewall.ts';
+import { logCheckHandlers } from './logcheck.ts';
 import { panelUpdateHandlers } from './panel-update.ts';
 import { siteHandlers } from './sites.ts';
-import type { World } from './world.ts';
+import { mustFinish, type World } from './world.ts';
 
 type S = components['schemas'];
 export class MockError extends Error {
@@ -46,11 +48,14 @@ export function customerOf({ user, limits, sites, databases }: World): { custome
 }
 const refuse = (text: string) => new MockError(403, 'customer_limit', `${text} Ask your administrator for more.`);
 
+/** Everybody else doesn't even learn whether it is on. */
+const mayCheckLogs = ({ user }: World) => user.role === 'owner' || user.role === 'admin';
+
 export function sessionInfo(world: World): S['SessionInfo'] {
   const { session, features, settings } = world;
-  const user = { ...world.user, ...customerOf(world) };
+  const user = { ...world.user, ...customerOf(world), ...(session.state === 'second_factor' && { id: 0, email: '', name: '' }) }; // like the server
   return {
-    state: session.state, csrf: session.csrf, version: '0.1.0', passkey_supported: true, features: session.state === 'full' ? [...features] : [], hostname: settings.hostname, languages: settings.languages,
+    state: session.state, csrf: session.csrf, version: '0.1.0', passkey_supported: true, features: session.state === 'full' ? [...features].filter((name) => name !== 'logcheck' || mayCheckLogs(world)) : [], hostname: settings.hostname, languages: settings.languages,
     ...(session.state !== 'anonymous' && session.state !== 'setup' && { user }),
     ...(session.state === 'full' && { reauth_until: settings.confirm_actions === false ? world.now() + 365 * DAY : session.reauthUntil, ldb: features.has('databases') }),
   };
@@ -59,7 +64,7 @@ export function sessionInfo(world: World): S['SessionInfo'] {
 /** Runs through its log lines and then ends; "fail" in the title makes it fail. */
 export function startJob(world: World, kind: string, title: string, { siteId, stackId, onDone }: { siteId?: number; stackId?: number; onDone?: () => void } = {}): S['JobRef'] {
   const id = world.id();
-  const job: S['Job'] = { id, kind, title, state: 'queued', actor: world.user.email, error: '', run_after: 0, created_at: world.now(), started_at: 0, finished_at: 0, ...(siteId && { site_id: siteId }), ...(stackId && { stack_id: stackId }) };
+  const job: S['Job'] = { id, kind, title, state: 'queued', cancelable: !mustFinish(kind), actor: world.user.email, error: '', run_after: 0, created_at: world.now(), started_at: 0, finished_at: 0, ...(siteId && { site_id: siteId }), ...(stackId && { stack_id: stackId }) };
   world.jobs.unshift(job);
   const log: string[] = [];
   world.logs.set(id, log);
@@ -79,7 +84,7 @@ export function startJob(world: World, kind: string, title: string, { siteId, st
       return;
     }
     const failed = /fail/i.test(title);
-    Object.assign(job, { state: failed ? 'failed' : 'done', finished_at: world.now(), error: failed ? 'The mock job was asked to fail.' : '' });
+    Object.assign(job, { state: failed ? 'failed' : 'done', cancelable: false, finished_at: world.now(), error: failed ? 'The mock job was asked to fail.' : '' });
     if (!failed) onDone?.();
     announce();
   };
@@ -122,6 +127,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   },
   login({ world, body }) {
     if (body.password === 'wrong') throw new MockError(401, 'invalid', 'Email or password is wrong.');
+    world.user = world.users.find(({ email }) => email === body.email) ?? world.user;
     return login(world, 'second_factor');
   },
   loginTotp: ({ world, body }) => (checkCode(body.code), login(world, 'full')),
@@ -195,7 +201,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   getJob: ({ world, params }) => ({ job: find(world.jobs, params.id), log: world.logs.get(Number(params.id)) ?? [] }),
   cancelJob({ world, params }) {
     const job = find(world.jobs, params.id);
-    Object.assign(job, { state: 'canceled', finished_at: world.now() });
+    Object.assign(job, { state: 'canceled', cancelable: false, finished_at: world.now() });
     world.emit('job', { id: job.id, kind: job.kind, title: job.title, state: job.state, error: '', site_id: job.site_id ?? null });
   },
   listSites: ({ world, query }) => world.sites.filter((s) => (s.state === 'trashed') === (query.get('trashed') === 'true')).map(siteSummary),
@@ -224,8 +230,8 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   },
   getSiteTraffic({ world, query }): S['Traffic'] {
     const end = Math.floor(world.now() / 3600) * 3600;
-    const hours = Array.from({ length: Number(query.get('hours') ?? 24) }, (_, i) => ({ hour: end - i * 3600, requests: 900 + ((i * 377) % 800), visitors: 120 + ((i * 37) % 90), bytes: (40 + i) * MIB, s2xx: 800, s3xx: 60, s4xx: 35, s5xx: i % 7 ? 0 : 3, avg_ms: 40 + (i % 9) * 6 })).reverse();
-    return { hours, top_paths: [{ path: '/', requests: 8210, errors: 0 }, { path: '/cart', requests: 2114, errors: 3 }, { path: '/wp-login.php', requests: 930, errors: 930 }] };
+    const hours = Array.from({ length: Number(query.get('hours') ?? 24) }, (_, i) => ({ hour: end - i * 3600, requests: 900 + ((i * 377) % 800), visitors: 120 + ((i * 37) % 90), bytes: (40 + i) * MIB, s2xx: 800, s3xx: 60, s4xx: 35, s5xx: i % 7 ? 0 : 3, avg_ms: 40 + (i % 9) * 6 })).filter((_, i) => i !== 5).reverse(); // like the server: no row for an hour without requests
+    return { hours: query.get('only_paths') === 'true' ? [] : hours, top_paths: [{ path: '/', requests: 8210, errors: 0 }, { path: '/cart', requests: 2114, errors: 3 }, { path: '/wp-login.php', requests: 930, errors: 930 }] };
   },
   getSiteRequests({ world, params, query }): S['SiteRequests'] {
     const { config } = find(world.sites, params.site_id);
@@ -288,8 +294,8 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     os: 'Ubuntu 24.04.4 LTS', kernel: '6.8.0-90-generic', arch: 'x86_64', machine: 'Supermicro X13SAE-F', virtual: false, booted_at: world.now() - 41 * 86_400,
     cpu: { model: 'AMD Ryzen 7 7700 8-Core Processor', sockets: 1, cores: 8, threads: 16, max_mhz: 5390, temperature: 52.4 },
     memory: { total: 64_205 * MIB, used: 21_811 * MIB, swap_total: 4096 * MIB, swap_used: 112 * MIB, slots: 4, ecc: true, modules: Array.from({ length: 2 }, () => ({ bytes: 32 * 1024 * MIB, type: 'DDR5', speed: 4800, maker: 'Samsung' })) },
-    disks: [{ name: 'md0', model: 'RAID1', type: 'raid', bytes: 953 * 1024 * MIB }, ...['nvme0n1', 'nvme1n1'].map((name, i) => ({ name, model: 'SAMSUNG MZVL21T0HCLR', type: 'nvme' as const, bytes: 954 * 1024 * MIB, temperature: 38 + i })), { name: 'sda', model: 'ST8000NM000A', type: 'hdd', bytes: 7452 * 1024 * MIB, temperature: 34 }],
-    spaces: [{ path: '/', file_system: 'ext4', total: 937 * 1024 * MIB, used: 312 * 1024 * MIB }, { path: '/backup', file_system: 'xfs', total: 7448 * 1024 * MIB, used: 5120 * 1024 * MIB }],
+    disks: [{ name: 'md0', model: 'RAID1', type: 'raid', bytes: 953 * 1024 * MIB, raids: [] }, ...['nvme0n1', 'nvme1n1'].map((name, i) => ({ name, model: 'SAMSUNG MZVL21T0HCLR', type: 'nvme' as const, bytes: 954 * 1024 * MIB, raids: ['md0'], temperature: 38 + i })), { name: 'sda', model: 'ST8000NM000A', type: 'hdd', bytes: 7452 * 1024 * MIB, raids: [], temperature: 34 }],
+    spaces: [{ path: '/', file_system: 'ext4', disk: 'md0', total: 937 * 1024 * MIB, used: 312 * 1024 * MIB }, { path: '/backup', file_system: 'xfs', disk: 'sda', total: 7448 * 1024 * MIB, used: 5120 * 1024 * MIB }],
     networks: [{ name: 'eno1', up: true, mbps: 10_000 }, { name: 'eno2', up: false, mbps: 0 }],
   }),
   getSoftware: ({ world }): S['Software'] => {
@@ -339,9 +345,6 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   updateChannel: ({ world, params, body: { config: _, ...body } }) => void Object.assign(find(world.channels, params.id), body),
   deleteChannel: ({ world, params }) => drop(world.channels, params.id),
   getSettings: ({ world }) => world.settings,
-  getAiSettings: ({ world }) => world.ai,
-  listConversations: ({ world }) => world.conversations.map(({ messages: _, ...c }) => c),
-  getConversation: ({ world, params }) => find(world.conversations, params.id),
   deleteConversation: ({ world, params }) => drop(world.conversations, params.id),
   listAgents: ({ world }) => world.agents,
   createAgentToken: ({ world }) => ({ id: world.id(), token: 'bcpa_5d1e0b7c9a3f42e8' }),
@@ -357,10 +360,11 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     { name: 'terminal', title: 'Site terminal', summary: 'A shell in the browser that runs as the user of one site, never as root. Opening it needs a confirmed identity.', cost: 'About 5 MB of memory while a terminal is open.', needs: [] },
     { name: 'ssh', title: 'SSH access', summary: 'Keys of a site can also open a shell over SSH, as the user of that site.', cost: 'About 5 MB of memory per open connection.', needs: [] },
     { name: 'uptime', title: 'Uptime checks', summary: 'Calls your sites regularly and alerts you when one is down.', cost: 'Almost nothing.', needs: [] },
-    { name: 'assistant', title: 'AI assistant', summary: 'Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to Anthropic.', cost: 'Almost nothing here; usage is billed by the provider.', needs: [] },
+    { name: 'assistant', title: 'AI assistant', summary: 'Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to the AI provider you choose. Needs the LLM Module.', cost: 'Almost nothing here; usage is billed by the provider.', needs: [] },
+    { name: 'logcheck', title: 'Log check', summary: 'Counts sign-ins, errors and attacks in the logs, compares them with earlier days and warns you. No line of a log is stored or sent.', cost: 'A few seconds of work once a day or every six hours, and a few MB of disk.', needs: [] },
     { name: 'cloud', title: 'Cloud storage for backups', summary: 'Google Drive and OneDrive as places for backups, and ZIP files on S3 and Backblaze B2. You need an app of your own at Google or Microsoft.', cost: 'Memory only while a backup runs, and 85 MB of disk space for rclone.', needs: [] },
     { name: 'agents', title: 'AI agent access (MCP)', summary: 'Lets external AI agents use a limited set of tools with approvals.', cost: 'Almost nothing.', needs: [] },
-  ].map((f) => ({ ...f, name: f.name as S['FeatureName'], enabled: world.features.has(f.name as S['FeatureName']) })),
+  ].filter(({ name }) => name !== 'logcheck' || mayCheckLogs(world)).map((f) => ({ ...f, name: f.name as S['FeatureName'], enabled: world.features.has(f.name as S['FeatureName']) })),
   setFeature({ world, params, body }) {
     const name = params.name as S['FeatureName'];
     return startJob(world, 'feature.set', `Switch ${body.enabled ? 'on' : 'off'} ${name}`, { onDone: () => (body.enabled ? world.features.add(name) : world.features.delete(name)) });
@@ -375,5 +379,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   ...adminHandlers,
   ...panelUpdateHandlers,
   ...assistantHandlers,
+  ...aiHandlers,
+  ...logCheckHandlers,
   ...terminalHandlers,
 };

@@ -4,9 +4,8 @@
   import { api, ok } from '#lib/api/client.ts';
   import type { FeatureName, Schemas } from '#lib/api/types.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
-  import { onEvent } from '#lib/events/index.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
-  import { isOver, startJob } from '#lib/jobs.svelte.ts';
+  import { jobOver, startJob } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { allowed, refreshSession } from '#lib/session.svelte.ts';
@@ -25,28 +24,10 @@
     offDatabases: 'The database servers and LDB stop, and stay off after a restart of the server. This works only when no database is left.',
     off: 'Switch off', onlyOwner: 'Only an owner can switch features on or off.',
   });
-  const ICONS: Record<FeatureName, IconName> = { docker: 'container', databases: 'database', traffic: 'chart', uptime: 'timer', terminal: 'terminal', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'archive' };
+  const ICONS: Record<FeatureName, IconName> = { docker: 'container', databases: 'database', traffic: 'chart', uptime: 'timer', terminal: 'terminal', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'archive', logcheck: 'logs' };
   const query = createQuery(() => ({ queryKey: keys.features, queryFn: () => ok(api.GET('/features')) }));
   /** Features with a running job. */
   const changing = new SvelteSet<FeatureName>();
-  const jobs = new Map<number, FeatureName>();
-  /** Jobs that ended, because a quick one can be over before the answer with its id is here. */
-  const ended = new Set<number>();
-
-  $effect(() =>
-    onEvent('job', ({ data }) => {
-      if (data.kind !== 'feature.set' || !isOver(data.state)) return;
-      ended.add(data.id);
-      finish(data.id);
-    }),
-  );
-
-  function finish(id: number) {
-    const name = jobs.get(id);
-    if (!name || !ended.has(id)) return;
-    jobs.delete(id);
-    void Promise.all([refreshSession(), queryClient.invalidateQueries({ queryKey: keys.features })]).finally(() => changing.delete(name));
-  }
 
   /** Says what will stop. */
   async function consequences(name: FeatureName): Promise<string> {
@@ -60,13 +41,12 @@
     try {
       if (!enabled && !(await confirmAction({ title: t('offTitle', { title }), body: await consequences(name), action: t('off'), danger: true }))) return;
       changing.add(name);
-      const id = await startJob(ok(api.PUT('/features/{name}', { params: { path: { name } }, body: { enabled } })));
-      jobs.set(id, name);
-      finish(id);
+      await jobOver(await startJob(ok(api.PUT('/features/{name}', { params: { path: { name } }, body: { enabled } }))));
+      await Promise.all([refreshSession(), queryClient.invalidateQueries({ queryKey: keys.features })]);
     } catch (error) {
-      changing.delete(name);
       toastError(error);
     }
+    changing.delete(name);
   }
 </script>
 

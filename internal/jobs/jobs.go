@@ -22,10 +22,20 @@ import (
 
 const (
 	parallel    = 3
+	urgent      = 2 // more places for urgent jobs. Alerts share a lock and take one of them at most
 	logFlush    = 250 * time.Millisecond
 	argsLabel   = "job"
 	maxLogLines = 20000
+
+	interruptedText = "The panel restarted while this job was running. Start it again."
 )
+
+var errCanceled = errors.New("canceled")
+
+// stopping tells the end of the worker from a person who canceled the job.
+func stopping(ctx context.Context) bool {
+	return ctx.Err() != nil && !errors.Is(context.Cause(ctx), errCanceled)
+}
 
 // Spec describes a job to enqueue. Jobs with the same Lock run in order.
 type Spec struct {
@@ -58,11 +68,11 @@ func Wake() { wake.Poke(wake.Worker) }
 
 // Deps is what job handlers and scheduled tasks work with.
 type Deps struct {
-	AIServer string // for tests
-	Store    *store.Store
-	Box      *secrets.Box
-	Agent    *ops.Client
-	Log      *slog.Logger
+	Store  *store.Store
+	Box    *secrets.Box
+	Agent  *ops.Client
+	Log    *slog.Logger
+	Module *Module // nil for the one of this process
 }
 
 // Run is one execution of a job.
@@ -137,17 +147,21 @@ func Handle[T any](kind string, fn func(ctx context.Context, r *Run, args T) err
 // Worker takes jobs from the queue.
 type Worker struct {
 	*Deps
-	mu      sync.Mutex
-	running map[int64]context.CancelFunc
+	mu         sync.Mutex
+	running    map[int64]context.CancelCauseFunc
+	unfinished []db.Job // over, but the database didn't take it
 }
 
 // Run blocks until ctx ends and running jobs have stopped.
 func (w *Worker) Run(ctx context.Context, wakeups <-chan struct{}) error {
-	w.running = map[int64]context.CancelFunc{}
+	w.running = map[int64]context.CancelCauseFunc{}
 	if err := alertInterruptedBackups(ctx, w.Deps); err != nil {
 		w.Log.Error("interrupted backups", "error", err)
 	}
-	if _, err := w.Store.FailInterruptedJobs(ctx, time.Now().Unix()); err != nil {
+	if err := pickUpInterrupted(ctx, w.Deps); err != nil {
+		w.Log.Error("interrupted jobs", "error", err)
+	}
+	if _, err := w.Store.FailInterruptedJobs(ctx, db.FailInterruptedJobsParams{Error: interruptedText, FinishedAt: time.Now().Unix()}); err != nil {
 		return err
 	}
 	freed := make(chan struct{}, 1)
@@ -159,38 +173,8 @@ func (w *Worker) Run(ctx context.Context, wakeups <-chan struct{}) error {
 		if err := w.cancelRequested(ctx); err != nil && ctx.Err() == nil {
 			w.Log.Error("cancel", "error", err)
 		}
-		for w.count() < parallel {
-			job, err := w.Store.ClaimJob(ctx, time.Now().Unix())
-			if errors.Is(err, sql.ErrNoRows) {
-				break
-			}
-			if err != nil {
-				if ctx.Err() == nil {
-					w.Log.Error("claim job", "error", err)
-				}
-				break
-			}
-			jobCtx, cancel := context.WithCancel(ctx)
-			w.mu.Lock()
-			w.running[job.ID] = cancel
-			w.mu.Unlock()
-			wg.Go(func() {
-				w.execute(jobCtx, job)
-				cancel()
-				w.mu.Lock()
-				delete(w.running, job.ID)
-				w.mu.Unlock()
-				select {
-				case freed <- struct{}{}:
-				default: // the loop has a signal waiting already
-				}
-			})
-		}
-		if w.count() >= parallel {
-			if err := w.answerPings(ctx); err != nil && ctx.Err() == nil {
-				w.Log.Error("health check", "error", err)
-			}
-		}
+		w.finishLate()
+		w.start(ctx, &wg, freed)
 		select {
 		case <-ctx.Done():
 			return nil
@@ -201,21 +185,39 @@ func (w *Worker) Run(ctx context.Context, wakeups <-chan struct{}) error {
 	}
 }
 
-// answerPings does the health check's jobs while long ones take all places: otherwise anyone with a few slow jobs could make a new
-// version look broken.
-func (w *Worker) answerPings(ctx context.Context) error {
-	search := db.ListJobsParams{State: new("queued")}
-	for {
-		queued, err := w.Store.ListJobs(ctx, search)
-		if err != nil || len(queued) == 0 {
-			return err
+// start fills the free places. The last ones are for urgent jobs only: anyone can start a few slow ones, which must not hold up an alert
+// or the look for running work before a restart, or make a new version of the panel look broken.
+func (w *Worker) start(ctx context.Context, wg *sync.WaitGroup, freed chan<- struct{}) {
+	for w.count() < parallel+urgent {
+		claim := w.Store.ClaimJob
+		if w.count() >= parallel {
+			claim = w.Store.ClaimUrgentJob
 		}
-		for _, job := range queued {
-			if job.Kind == PingKind {
-				w.execute(ctx, job)
+		job, err := claim(ctx, time.Now().Unix())
+		if errors.Is(err, sql.ErrNoRows) {
+			return
+		}
+		if err != nil {
+			if ctx.Err() == nil {
+				w.Log.Error("claim job", "error", err)
 			}
+			return
 		}
-		search.Before = &queued[len(queued)-1].ID // the list comes in parts
+		jobCtx, cancel := context.WithCancelCause(ctx)
+		w.mu.Lock()
+		w.running[job.ID] = cancel
+		w.mu.Unlock()
+		wg.Go(func() {
+			w.execute(jobCtx, job)
+			cancel(nil)
+			w.mu.Lock()
+			delete(w.running, job.ID)
+			w.mu.Unlock()
+			select {
+			case freed <- struct{}{}:
+			default: // the loop has a signal waiting already
+			}
+		})
 	}
 }
 
@@ -231,7 +233,7 @@ func (w *Worker) cancelRequested(ctx context.Context) error {
 	defer w.mu.Unlock()
 	for _, id := range ids {
 		if cancel := w.running[id]; cancel != nil {
-			cancel()
+			cancel(errCanceled)
 		}
 	}
 	return err
@@ -243,29 +245,77 @@ func (w *Worker) execute(ctx context.Context, job db.Job) {
 	ctx = ops.WithActor(ctx, job.Actor)
 	ctx = ops.WithLog(ctx, func(line string) { r.Printf("%s", line) })
 	err := w.call(ctx, r)
-	canceled := ctx.Err() != nil
+	canceled, stopped := ctx.Err() != nil, stopping(ctx) // before the log is written, which takes a moment
+	if err != nil && stopped {
+		r.Printf("%v", err)
+	}
 	r.flush()
 
 	job.State, job.Error, job.FinishedAt, job.Result = "done", "", time.Now().Unix(), r.Result
 	switch {
+	case job.Cancel != 0 && err == nil: // before it started
+		job.State, job.Error = "canceled", "Canceled"
+	case job.Cancel != 0:
+		job.State, job.Error = "failed", err.Error()
+	case err != nil && stopped:
+		job.State, job.Error = "failed", interruptedText
 	case err != nil && canceled:
 		job.State, job.Error = "canceled", "Canceled"
 	case err != nil:
 		job.State, job.Error = "failed", err.Error()
 	}
-	done, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	// A job left "running" would hold its lock until the next restart.
-	for try := range 5 {
-		err := w.Store.FinishJob(done, db.FinishJobParams{State: job.State, Error: job.Error, Result: job.Result, FinishedAt: job.FinishedAt, ID: job.ID})
+	w.finish(job)
+	measureAfter(ctx, w.Deps, job)
+}
+
+const (
+	finishTries = 3
+	finishLimit = 15 * time.Second // longer than the database waits for a lock
+)
+
+// finish leaves a job that can't be stored to the loop: "running", it would hold its lock until the next restart.
+func (w *Worker) finish(job db.Job) {
+	for try := range finishTries {
+		time.Sleep(time.Duration(try) * 500 * time.Millisecond)
+		err := w.storeFinished(job)
 		if err == nil {
-			break
+			return
 		}
 		w.Log.Error("finish job", "job", job.ID, "error", err)
-		time.Sleep(time.Duration(try) * 500 * time.Millisecond)
 	}
-	PublishJob(done, w.Store, job)
-	measureAfter(ctx, w.Deps, job)
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.unfinished = append(w.unfinished, job)
+}
+
+func (w *Worker) storeFinished(job db.Job) error {
+	ctx, cancel := context.WithTimeout(context.Background(), finishLimit)
+	defer cancel()
+	err := w.Store.FinishJob(ctx, db.FinishJobParams{State: job.State, Error: job.Error, Result: job.Result, FinishedAt: job.FinishedAt, ID: job.ID})
+	if err == nil {
+		PublishJob(ctx, w.Store, job)
+	}
+	return err
+}
+
+// finishLate stops at the first failure: the others would only wait for the same database.
+func (w *Worker) finishLate() {
+	for {
+		w.mu.Lock()
+		if len(w.unfinished) == 0 {
+			w.mu.Unlock()
+			return
+		}
+		job := w.unfinished[0]
+		w.mu.Unlock()
+		if err := w.storeFinished(job); err != nil {
+			w.Log.Error("finish job", "job", job.ID, "error", err)
+			return
+		}
+		w.mu.Lock()
+		w.unfinished = w.unfinished[1:] // others only append
+		w.mu.Unlock()
+	}
 }
 
 func (w *Worker) call(ctx context.Context, r *Run) (err error) {
@@ -275,6 +325,9 @@ func (w *Worker) call(ctx context.Context, r *Run) (err error) {
 			w.Log.Error("job panicked", "job", r.Job.ID, "kind", r.Job.Kind, "panic", p)
 		}
 	}()
+	if r.Job.Cancel != 0 {
+		return r.takeBack(ctx)
+	}
 	fn := handlers[r.Job.Kind]
 	if fn == nil {
 		return fmt.Errorf("unknown kind of job %q", r.Job.Kind)

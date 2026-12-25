@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"time"
 
 	"golang.org/x/net/publicsuffix"
 
@@ -63,9 +62,8 @@ func roomForDatabase(ctx context.Context, q *db.Queries, c db.Customer) error {
 }
 
 const (
-	customerRequests     = 600 // a minute
-	customerJobs         = 20  // waiting at the same time
-	customerCertificates = 20  // a day; the certificate authority limits the whole server
+	customerRequests = 600 // a minute
+	customerJobs     = 20  // waiting at the same time
 )
 
 // customerMayQueue keeps one customer from filling the queue, or using up what the certificate authority allows everybody.
@@ -80,8 +78,8 @@ func customerMayQueue(ctx context.Context, q *db.Queries, c db.Customer, kind st
 	if kind != "certificate.issue" {
 		return nil
 	}
-	today, err := q.CountJobsOfUserSince(ctx, db.CountJobsOfUserSinceParams{UserID: &c.UserID, Kind: kind, CreatedAt: time.Now().AddDate(0, 0, -1).Unix()})
-	if err == nil && today >= customerCertificates {
+	err = jobs.RoomForCertificate(ctx, q, &c.UserID)
+	if errors.Is(err, jobs.ErrCertificateLimit) {
 		err = problem(http.StatusTooManyRequests, "too_many", "You requested many certificates today. Try again tomorrow.")
 	}
 	return err
@@ -265,14 +263,14 @@ func (s *Server) saveCustomer(ctx context.Context, q *db.Queries, before db.User
 		}
 		started = append(started, found...)
 		switch {
-		case disabled && wasActive && site.State != "suspended" && site.State != "trashed":
+		case disabled && wasActive && !isSuspended(site):
 			job, err := s.suspend(ctx, q, site)
 			if err != nil {
 				return nil, err
 			}
 			started, paused = append(started, job), append(paused, id)
-		case !disabled && before.Disabled != 0 && slices.Contains(paused, id) && site.State != "trashed":
-			job, err := s.enqueueIn(ctx, q, jobs.Spec{Kind: "site.resume", Title: "Resume " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID, Args: jobs.SiteArgs{SiteID: site.ID}})
+		case !disabled && before.Disabled != 0 && slices.Contains(paused, id):
+			job, err := s.enqueueIn(ctx, q, resumeSpec(site))
 			if err != nil {
 				return nil, err
 			}
@@ -310,12 +308,15 @@ func (s *Server) alignSite(ctx context.Context, q *db.Queries, site db.Site, old
 	return started, nil
 }
 
+// isSuspended also counts a site that comes back from the trash suspended.
+func isSuspended(site db.Site) bool { return site.State == "suspended" || site.Suspended != 0 }
+
 // suspend takes a site offline ahead of the other work on it, which its people could otherwise use to delay that.
 func (s *Server) suspend(ctx context.Context, q *db.Queries, site db.Site) (int64, error) {
 	if n, err := q.IsCustomerSite(ctx, site.ID); err != nil {
 		return 0, err
 	} else if n > 0 {
-		if err := q.CancelJobsOfSite(ctx, db.CancelJobsOfSiteParams{Now: time.Now().Unix(), SiteID: &site.ID}); err != nil {
+		if err := jobs.CancelJobsOfSite(ctx, q, site.ID); err != nil {
 			return 0, err
 		}
 	}
@@ -339,7 +340,7 @@ func (s *Server) suspendSitesOf(ctx context.Context, q *db.Queries, userID int64
 		if err != nil {
 			return nil, err
 		}
-		if site.State == "trashed" || site.State == "suspended" {
+		if isSuspended(site) {
 			continue
 		}
 		job, err := s.suspend(ctx, q, site)

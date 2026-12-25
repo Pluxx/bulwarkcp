@@ -57,7 +57,41 @@ func panelIndexProblem(ctx context.Context, suite string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return judgePanelIndex(string(text), suite, time.Now()), nil
+	signed := string(text)
+	if strings.HasSuffix(file, "_InRelease") { // the signature of a Release file is in a file of its own
+		var ok bool
+		if signed, ok = signedText(signed); !ok {
+			return panelupdate.WrongIndex, nil
+		}
+	}
+	return judgePanelIndex(signed, suite, time.Now()), nil
+}
+
+// signedText cuts out what the signature of a clearsigned file covers. gpg also accepts other text around it, in which a mirror
+// could claim another suite or a later end.
+func signedText(file string) (text string, ok bool) {
+	rest, ok := strings.CutPrefix(file, "-----BEGIN PGP SIGNED MESSAGE-----\n")
+	if !ok {
+		return "", false
+	}
+	head, rest, ok := strings.Cut(rest, "\n\n")
+	if !ok {
+		return "", false
+	}
+	for line := range strings.SplitSeq(head, "\n") {
+		if !strings.HasPrefix(line, "Hash: ") {
+			return "", false
+		}
+	}
+	body, signature, ok := strings.Cut(rest, "\n-----BEGIN PGP SIGNATURE-----\n")
+	if !ok || strings.HasPrefix(body, "-") || strings.Contains(body, "\n-") { // a Release file has no such lines
+		return "", false
+	}
+	const end = "\n-----END PGP SIGNATURE-----"
+	if strings.Count(signature, "-----") != 2 || strings.TrimSpace(signature[max(0, strings.Index(signature, end)):]) != strings.TrimSpace(end) {
+		return "", false
+	}
+	return body, true
 }
 
 func judgePanelIndex(text, suite string, now time.Time) string {

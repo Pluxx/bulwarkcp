@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -241,7 +242,7 @@ func ldbURL(r *request) string {
 		return "https://" + r.host + ":" + ldb.Port + "/sso.php"
 	}
 	host := r.host
-	if host != "localhost" {
+	if ip, err := netip.ParseAddr(host); host != "localhost" && (err != nil || !ip.Is4() || !ip.IsLoopback()) { // tunnels to two servers have an address each
 		host = "127.0.0.1"
 	}
 	return "http://" + host + ":" + ldb.TunnelPort + "/sso.php"

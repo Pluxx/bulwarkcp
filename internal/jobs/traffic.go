@@ -95,6 +95,12 @@ func (t *trafficReader) follow(ctx context.Context, d *Deps, siteID int64, name 
 	return nil
 }
 
+// Paths per site and day, while the day runs and after it.
+const (
+	pathsToday = 2000
+	pathsKept  = 200
+)
+
 func saveTraffic(ctx context.Context, d *Deps, siteID int64, b traffic.Batch, cursor traffic.Cursor) error {
 	if len(b.Hours) == 0 {
 		return nil
@@ -128,7 +134,13 @@ func saveTraffic(ctx context.Context, d *Deps, siteID int64, b traffic.Batch, cu
 			}
 		}
 		for day := range days {
-			if err := q.TrimTopPaths(ctx, db.TrimTopPathsParams{SiteID: siteID, Day: day}); err != nil {
+			if err := q.TrimTopPaths(ctx, db.TrimTopPathsParams{SiteID: siteID, Day: day, Keep: pathsToday / 2, Above: pathsToday}); err != nil {
+				return err
+			}
+			if days[day-86400] {
+				continue
+			}
+			if err := q.TrimTopPaths(ctx, db.TrimTopPathsParams{SiteID: siteID, Day: day - 86400, Keep: pathsKept, Above: pathsKept}); err != nil {
 				return err
 			}
 		}

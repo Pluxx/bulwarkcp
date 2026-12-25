@@ -17,7 +17,7 @@ const (
 
 // NginxProtocols is for the days in which a hole in HTTP/2 or HTTP/3 is known and no update is there yet.
 func (a *Agent) NginxProtocols(ctx context.Context, in ops.NginxProtocolsIn) (out ops.NginxProtocolsOut, err error) {
-	unlock, err := a.locks.lock(ctx, nginxLock)
+	unlock, err := a.lockNginx(ctx)
 	if err != nil {
 		return out, err
 	}

@@ -239,14 +239,21 @@ func (s *Server) knowAccounts(ctx context.Context, m *redact.Masker) error {
 			return err
 		}
 		for name, value := range credentials {
-			m.KnowVariable(name, value)
+			if name != "endpoint" { // the only one that is no secret
+				m.Know(value)
+			}
 		}
 	}
 	config, err := jobs.LoadAIConfig(ctx, s.Store)
 	if err != nil {
 		return err
 	}
-	key, err := config.OpenKey(s.Box)
-	m.Know(key)
-	return err
+	for _, p := range config.Providers {
+		key, err := p.OpenKey(s.Box)
+		if err != nil {
+			return err
+		}
+		m.Know(key)
+	}
+	return nil
 }

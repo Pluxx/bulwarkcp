@@ -137,7 +137,7 @@ func (q *Queries) DeleteDNSAccount(ctx context.Context, id int64) (int64, error)
 const dueCertificates = `-- name: DueCertificates :many
 SELECT id, name, domains, kind, challenge, dns_account_id, state, issuer, not_before, not_after, renew_at, failures, last_error, chain_pem, key_enc, created_at FROM certificates c WHERE c.kind = 'acme' AND c.renew_at <= ?1 AND (c.not_after > 0 OR c.created_at > ?2)
   AND (c.name = ?3 OR EXISTS (SELECT 1 FROM sites s WHERE s.certificate_id = c.id AND s.state <> 'trashed'))
-ORDER BY c.not_after LIMIT 20
+ORDER BY c.not_after = 0, c.not_after, c.renew_at LIMIT 20
 `
 
 type DueCertificatesParams struct {
@@ -146,7 +146,7 @@ type DueCertificatesParams struct {
 	Panel  string
 }
 
-// Certificates nobody uses run out. A first request is given up after a while.
+// Certificates nobody uses run out. A first request is given up after a while, and many of them must not keep back renewals.
 func (q *Queries) DueCertificates(ctx context.Context, arg DueCertificatesParams) ([]Certificate, error) {
 	rows, err := q.db.QueryContext(ctx, dueCertificates, arg.Now, arg.GiveUp, arg.Panel)
 	if err != nil {

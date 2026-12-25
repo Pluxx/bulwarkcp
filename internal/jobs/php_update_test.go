@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -154,5 +155,49 @@ func TestUpgradeTellsWhatFailed(t *testing.T) {
 	failure = errors.New("no space")
 	if err := upgrade(t.Context(), r, UpgradeArgs{SecurityOnly: true}); err == nil || len(unresolved(t, r.Deps)) != 1 {
 		t.Fatalf("%v: nobody hears of it", err)
+	}
+}
+
+func TestFailedPHPCheckIsRepeated(t *testing.T) {
+	r, agent := newRun(t)
+	agent.on("php.check", func(map[string]any) (any, error) { return nil, errors.New("no answer") })
+	a := phpCheckArgs{Update: php8412, Since: time.Now().Unix(), Step: 2}
+	for a.Tries = range phpTries {
+		if len(unresolved(t, r.Deps)) != 0 {
+			t.Fatal("an alert too early")
+		}
+		if err := checkPHP(t.Context(), r, a); err == nil {
+			t.Fatal("the failure is lost")
+		}
+	}
+	if n := len(jobKinds(t, r)); n != phpTries-1 {
+		t.Errorf("repeated %d times", n)
+	}
+	if open := unresolved(t, r.Deps); len(open) != 1 || open[0].Severity != "warning" || !strings.Contains(open[0].Detail, "no answer") {
+		t.Errorf("%+v", open)
+	}
+	a.Tries = 0
+	canceled, cancel := context.WithCancelCause(t.Context())
+	cancel(errCanceled)
+	if err := checkPHP(canceled, r, a); err == nil || len(jobKinds(t, r)) != phpTries-1 {
+		t.Errorf("goes on although a person canceled it: %v", err)
+	}
+	stopped, stop := context.WithCancel(t.Context())
+	stop()
+	if err := checkPHP(stopped, r, a); err == nil || len(jobKinds(t, r)) != phpTries {
+		t.Errorf("ends with the worker: %v", err)
+	}
+}
+
+func TestWhatExplainsNewErrors(t *testing.T) {
+	for _, c := range []struct {
+		kind, actor string
+		want        bool
+	}{
+		{"site.apply", "a@example.com", true}, {"site.apply", "system", false}, {wordPressUpdates, "system", true}, {"backup.run", "a@example.com", false},
+	} {
+		if got := explainsErrors(db.Job{Kind: c.kind, Actor: c.actor}); got != c.want {
+			t.Errorf("%s by %s: %v", c.kind, c.actor, got)
+		}
 	}
 }

@@ -91,7 +91,9 @@ test('Google Drive: an app of one’s own, the sign-in, and the address that doe
   const cloud = dialog(page, 'Connect Google Drive');
   await expect(cloud.getByRole('heading', { name: 'Register an app of your own' })).toBeFocused();
   await expect(cloud.getByText('Google ends the access after a week')).toBeVisible();
-  for (const link of await cloud.getByRole('listitem').getByRole('link').all()) await expect(link).toHaveAttribute('rel', /noopener/);
+  const links = cloud.getByRole('listitem').getByRole('link');
+  await expect(links).not.toHaveCount(0);
+  for (const link of await links.all()) await expect(link).toHaveAttribute('rel', /noopener/);
   await cloud.getByRole('button', { name: 'Next' }).click();
   await expect(cloud.getByText('Enter the client ID of your app.')).toBeVisible();
   await expectAccessible(page);

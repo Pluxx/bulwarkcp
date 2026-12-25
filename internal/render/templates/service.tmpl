@@ -55,6 +55,14 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # Other sites do not exist for this one.
 TemporaryFileSystem=/srv/sites:ro
 BindReadOnlyPaths={{.Home}}
+{{- if eq .Kind "php"}}
+# PHP also reads its file again while it runs. The folder can't be listed, so it doesn't tell the names of others.
+TemporaryFileSystem=/etc/bulwarkcp:ro
+BindReadOnlyPaths=/etc/bulwarkcp/{{if .FrankenPHP}}frankenphp{{else}}php{{end}}
+InaccessiblePaths=-/etc/tmpfiles.d
+{{- else}}
+InaccessiblePaths=-/etc/bulwarkcp -/etc/tmpfiles.d
+{{- end}}
 ReadWritePaths={{range $i, $p := .Writable}}{{if $i}} {{end}}{{arg (print "-" $p)}}{{end}}
 {{- if or (eq .Kind "app") .Fast}}
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 
 	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
@@ -79,6 +80,21 @@ func Select(ctx context.Context, s *store.Store, ids []string) error {
 		return err
 	}
 	return s.SetSetting(ctx, db.SetSettingParams{Key: selectionKey, Value: string(raw)})
+}
+
+// Forget drops the metrics of a deleted site or stack, so that a new one with its name isn't recorded unasked.
+// owner is "site.<name>" or "stack.<name>".
+func Forget(ctx context.Context, s *store.Store, owner string) error {
+	o, err := Load(ctx, s)
+	if err != nil {
+		return err
+	}
+	before := len(o.Selected)
+	o.Selected = slices.DeleteFunc(o.Selected, func(id string) bool { return strings.HasPrefix(id, owner+".") })
+	if len(o.Selected) == before {
+		return nil
+	}
+	return Select(ctx, s, o.Selected)
 }
 
 func sortedValues[V any](m map[string]V, key func(V) string) []V {

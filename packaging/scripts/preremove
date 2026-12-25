@@ -1,9 +1,17 @@
 #!/bin/sh
-# Hosted sites keep running: only the panel stops.
+# Hosted sites keep running, also after a restart of the server: only the panel stops.
 set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
     systemctl disable --quiet --now bulwarkcp-worker bulwarkcp-api bulwarkcp-api.socket bulwarkcp-agent || true
     systemctl disable --quiet bulwarkcp-update || true
+    # Packs need the panel, so apt has removed them already. Only their sockets are left.
+    for unit in /etc/systemd/system/bulwarkcp-pack-*.socket; do
+        [ ! -e "$unit" ] || systemctl disable --quiet --now "${unit##*/}" || true
+    done
+fi
+# Units of the sites and the firewall start this program. postremove puts it back when dpkg has deleted it.
+if [ "$1" = remove ]; then
+    cp -p /usr/lib/bulwarkcp/bulwarkcp-agent /usr/lib/bulwarkcp-agent.kept || true
 fi
 # Going back to a version from before bulwarkcp-api.socket: its web interface opens the port itself.
 old=/var/lib/bulwarkcp-update/bulwarkcp_${2:-}.deb

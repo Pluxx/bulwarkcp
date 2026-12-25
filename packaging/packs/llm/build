@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Builds dist/bulwarkcp-pack-llm_<version>_<arch>.deb: bin/dev packaging/packs/llm/build
+# The version comes from manifest.json, because a pack is released on its own.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+
+VERSION=$(sed -n 's/^  "version": "\([0-9][0-9A-Za-z.~]*\)",$/\1/p' packaging/packs/llm/manifest.json)
+[[ -n $VERSION ]] || { echo "manifest.json has no valid version" >&2; exit 1; }
+PROTOCOL=$(sed -n 's/^  "protocol": \([0-9]*\),$/\1/p' packaging/packs/llm/manifest.json)
+[[ -n $PROTOCOL ]] || { echo "manifest.json has no valid protocol" >&2; exit 1; }
+ARCH=${ARCH:-$(go env GOARCH)}
+export VERSION PROTOCOL ARCH CGO_ENABLED=0
+
+mkdir -p dist/packs build/packs/llm
+GOARCH=$ARCH go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/packs/bulwarkcp-pack-llm ./cmd/bulwarkcp-pack-llm
+go run ./tools/packlicenses ./cmd/bulwarkcp-pack-llm build/packs/llm/THIRD-PARTY.txt
+nfpm package -f packaging/packs/llm/nfpm.yaml -p deb -t dist/

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { SseParser } from '#lib/events/connection.ts';
-import { changeLines, countdown } from '#lib/features/agents/change.ts';
+import { changeLines, countdown, isRepeatable } from '#lib/features/agents/change.ts';
 import { sshConfig } from '#lib/features/agents/client.ts';
 import { cents } from '#lib/features/agents/money.ts';
 import { newPolicy, readPolicy, writePolicy } from '#lib/features/agents/policy.ts';
@@ -10,6 +10,14 @@ import { splitNetworks, warningsFor } from '#lib/features/settings/access.ts';
 import { componentGroups } from '#lib/features/system/components.ts';
 import { reachOf } from '#lib/features/system/ports.ts';
 import { duration, period } from '#lib/format.ts';
+
+test('only a change about one thing can be allowed for an hour', () => {
+  const change = { agent: 'Ops agent', tier: 'change', tool: 'update_site', site_id: 1 } as const;
+  const about = { ...change, site_id: undefined };
+  expect([change, { ...change, tool: 'create_database' }, { ...about, tool: 'update_stack' }, { ...about, tool: 'control_service' }].map(isRepeatable)).toEqual([true, true, true, true]);
+  expect(['create_site', 'create_stack', 'create_database', 'request_certificate', 'upgrade_packages'].filter((tool) => isRepeatable({ ...about, tool }))).toEqual([]);
+  expect([{ ...change, tier: 'destructive' as const }, { ...change, agent: undefined }].map(isRepeatable)).toEqual([false, false]);
+});
 
 describe('answers of the AI', () => {
   test('knows blocks', () => {

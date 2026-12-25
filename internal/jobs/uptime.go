@@ -109,7 +109,7 @@ func checkUptime(ctx context.Context, d *Deps, now time.Time) error {
 		}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			problems[i] = checkOne(ctx, d, c)
+			problems[i] = guarded(func() error { return checkOne(ctx, d, c) })
 		})
 	}
 	wg.Wait()

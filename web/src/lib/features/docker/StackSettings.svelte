@@ -1,26 +1,32 @@
 <script lang="ts">
   import { api, ok } from '#lib/api/client.ts';
+  import { Draft } from '#lib/draft.svelte.ts';
+  import { guardLeave } from '#lib/features/sites/leave.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
+  import { keys } from '#lib/keys.ts';
+  import { queryClient } from '#lib/query.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import ComposeField from './ComposeField.svelte';
-  import EnvFields, { type EnvRow } from './EnvFields.svelte';
+  import EnvFields from './EnvFields.svelte';
   import LimitFields from './LimitFields.svelte';
   import PortFields from './PortFields.svelte';
   import RecipeFields from './RecipeFields.svelte';
-  import { fieldProblem, fieldValues, type Recipe, type Stack } from './stack.ts';
+  import { fieldProblem, settingsOf, type Recipe, type Stack } from './stack.ts';
 
   const t = messages('docker.settings', {
     save: 'Save and restart', effect: 'Changed containers are started again. If the new version does not start, the previous one comes back.', advanced: 'Edit the Compose file', advancedText: 'For changes the form does not offer. The stack is then your own: it no longer follows the app from the catalog.', simple: 'Back to the simple form', own: 'When you save, this stack stops following the app “{app}” from the catalog. This cannot be undone.', blocked: 'The Compose file has problems. Fix them and try again.', noCompose: 'Enter a Compose file.', required: 'Fill in this field.', accept: 'You have to accept this.', number: 'Enter a whole number.', range: 'This number is outside the allowed range.',
+    leave: 'Your changes to the settings are not saved and would be lost.', elsewhere: 'The settings were changed elsewhere since you started editing. Saving would overwrite that.', reload: 'Load the current settings',
   });
   let { stack, app, recipe }: { stack: Stack; app: string; recipe?: Recipe } = $props();
   // svelte-ignore state_referenced_locally
-  const draft = $state({ limits: { ...stack.limits }, ports: stack.ports.map((port) => ({ ...port })), compose: stack.compose ?? '', env: (stack.env ?? []).map(({ name }): EnvRow => ({ name, value: '', stored: true })) });
-  // svelte-ignore state_referenced_locally
-  const answers = $state({ values: fieldValues(recipe?.fields ?? [], stack.fields) });
+  const input = new Draft(settingsOf(stack, recipe?.fields));
+  const draft = $derived(input.value);
+  $effect.pre(() => input.follow(settingsOf(stack, recipe?.fields)));
+  guardLeave(() => (input.dirty ? t('leave') : undefined));
   const stored = $derived((stack.fields ?? []).filter((field) => field.set).map((field) => field.name));
   let advanced = $state(false);
   const editsFile = $derived(!stack.recipe || advanced);
@@ -30,13 +36,15 @@
     if (editsFile && !draft.compose.trim()) return void form.check({ compose: t('noCompose') });
     if (editsFile && !(await compose?.check())) return void form.check({ compose: t('blocked') });
     const asked = !editsFile && stack.fields ? (recipe?.fields ?? []) : [];
-    const problems = asked.map((field) => [`field-${field.name}`, fieldProblem(field, answers.values[field.name] ?? '')] as const);
+    const problems = asked.map((field) => [`field-${field.name}`, fieldProblem(field, draft.values[field.name] ?? '')] as const);
     if (!form.check(Object.fromEntries(problems.map(([name, problem]) => [name, problem && t(problem)])))) return;
     const env = draft.env.filter((row) => row.name).map(({ name, value }) => ({ name, value }));
-    await startJob(ok(api.PUT('/stacks/{id}', { params: { path: { id: stack.id } }, body: { name: stack.name, limits: draft.limits, ports: draft.ports, env, ...(editsFile && { compose: draft.compose }), ...(asked.length && { fields: answers.values }) } })));
+    await startJob(ok(api.PUT('/stacks/{id}', { params: { path: { id: stack.id } }, body: { name: stack.name, limits: draft.limits, ports: draft.ports, env, ...(editsFile && { compose: draft.compose }), ...(asked.length && { fields: draft.values }) } })));
     // Values were stored: from now on they are only kept or replaced.
-    for (const field of asked) if (field.type === 'password') answers.values[field.name] = '';
+    for (const field of asked) if (field.type === 'password') draft.values[field.name] = '';
     draft.env = draft.env.filter((row) => row.name).map(({ name }) => ({ name, value: '', stored: true }));
+    input.saved();
+    await queryClient.invalidateQueries({ queryKey: keys.stacks.all });
   }, ['fields', 'limits', 'ports', 'compose', 'env']);
 </script>
 
@@ -44,7 +52,7 @@
   <div class="grid gap-6 p-4 sm:p-5">
     {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
     {#if !editsFile && recipe?.fields.length && stack.fields}
-      <RecipeFields fields={recipe.fields} bind:values={answers.values} {stored} error={(name) => form.field(`field-${name}`)} />
+      <RecipeFields fields={recipe.fields} bind:values={draft.values} {stored} error={(name) => form.field(`field-${name}`)} />
     {/if}
     <PortFields bind:ports={draft.ports} fixed={editsFile} error={form.field('ports')} />
     <LimitFields bind:limits={draft.limits} min={editsFile ? undefined : recipe?.min_memory_mb} error={form.field('limits')} />
@@ -61,6 +69,7 @@
       </div>
     {/if}
   </div>
+  {#if input.elsewhere}<div class="px-4 pb-4 sm:px-5"><Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { input.reset(); form.message = undefined; form.check({}); }}>{t('reload')}</button></Notice></div>{/if}
   <footer class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-surface-2 px-4 py-3">
     <p class="min-w-0 flex-1 basis-60 text-xs text-muted">{t('effect')}</p>
     <SubmitButton label={t('save')} busy={form.busy} />

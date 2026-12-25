@@ -61,8 +61,8 @@ var (
 	signIn     = regexp.MustCompile(`(?i)(?:\b(?:login|signin|authenticate|auth|attempt|crypt|hash_hmac|password_\w+|set\w*password|ssh2_auth_\w+)|->\w*password\w*)\(`)
 )
 
-func hideSecrets(s string) string {
-	s = hidePrivateKeys(s)
+func hideSecrets(s string, list bool) string {
+	s = hidePrivateKeys(s, list)
 	apply := func(r rule) {
 		s = onLines(s, func(l string) string { return r.find.ReplaceAllString(l, r.put) }, r.words...)
 	}
@@ -88,7 +88,7 @@ func hideSecrets(s string) string {
 	}, "bearer", "basic")
 	s = hideArguments(s)
 	s = hideShortFlags(s)
-	return hideNamed(s)
+	return hideNamed(s, list)
 }
 
 func replaceGroups(find *regexp.Regexp, s string, put func(groups []string) string) string {
@@ -96,23 +96,27 @@ func replaceGroups(find *regexp.Regexp, s string, put func(groups []string) stri
 }
 
 // hideNamed hides what follows a name that says it is secret.
-func hideNamed(s string) string {
+func hideNamed(s string, list bool) string {
 	var out strings.Builder
 	last, done := 0, 0
-	for _, v := range named(s) {
+	for _, v := range named(s, list) {
 		if v.next < done {
 			if v.end <= done {
 				continue // inside a value that is dealt with
 			}
 			v.next = done // a form that reaches further: hide the rest of it too
 		}
-		parts, end := hiding(s, v)
+		parts, end := hiding(s, v, list)
 		for _, p := range parts {
 			if p[0] < last {
 				continue
 			}
+			if list && !v.block { // whoever opens a quote in a log must not hide the lines of others
+				p[1] = p[0] + lineLength(s[p[0]:p[1]])
+				end = p[1]
+			}
 			out.WriteString(s[last:p[0]])
-			out.WriteString(hidden)
+			out.WriteString(placeholder(s[p[0]:p[1]], list))
 			last = p[1]
 		}
 		done = max(done, last, end)
@@ -121,25 +125,48 @@ func hideNamed(s string) string {
 	return out.String()
 }
 
-// valueAt returns the value that starts at a position. It looks at a short piece first, else a long list of
-// parameters would be read again for each of them.
+// placeholder keeps the number of lines in a list.
+func placeholder(found string, list bool) string {
+	if !list {
+		return hidden
+	}
+	return hidden + strings.Repeat("\n"+hidden, strings.Count(found, "\n"))
+}
+
+func lineLength(s string) int {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return i
+	}
+	return len(s)
+}
+
+const shortValue = 256
+
+// valueAt returns the value that starts at a position. The piece it looks at grows with the value, else a long list of parameters
+// would be read again for each of them.
 func valueAt(s string, from int) string {
-	for _, end := range []int{min(from+256, len(s)), len(s)} {
+	for size := shortValue; ; size *= 4 {
+		end := min(from+size, len(s))
 		found := value.FindString(s[from:end])
-		if cut := parameter.FindStringIndex(found); cut != nil {
+		if cut := parameter.FindStringIndex(found); cut != nil && found[0] != '"' && found[0] != '\'' {
 			return found[:cut[0]]
 		}
-		if from+len(found) < end {
+		// The end of the piece can split an escaped quote, or a sign from what follows it.
+		if end == len(s) || strings.Trim(s[from+len(found):end], `\&,;`) != "" {
 			return found
 		}
 	}
-	return value.FindString(s[from:])
+}
+
+// startOfValue is enough to tell what kind of value it is.
+func startOfValue(s string, from, size int) string {
+	return value.FindString(s[from:min(from+size, len(s))])
 }
 
 // named finds the places in order. Every pattern ends before the value, so one name can't swallow the next.
-func named(s string) []span {
+func named(s string, list bool) []span {
 	hinted := linesWith(s, nameWords...)
-	out := formSpans(s, hinted)
+	out := formSpans(s, hinted, list)
 	for _, m := range matches(assignment, s, only(s, hinted, couldAssign), 0) {
 		name := s[m[2]:m[3]]
 		name = strings.TrimPrefix(name, "5B") // a[password] in an address
@@ -257,8 +284,8 @@ var (
 )
 
 // hidePrivateKeys drops a key line by line. Only lines that can belong to a key go, with or without an END marker:
-// otherwise a visitor could make the rest of a log vanish by sending a BEGIN marker.
-func hidePrivateKeys(s string) string {
+// otherwise a visitor could make the rest of a log vanish by sending a BEGIN marker. A list keeps its number of lines.
+func hidePrivateKeys(s string, list bool) string {
 	if !strings.Contains(s, "PRIVATE KEY") {
 		return s
 	}
@@ -268,12 +295,18 @@ func hidePrivateKeys(s string) string {
 		if column >= 0 {
 			end := keyEnd.FindStringIndex(line)
 			if end == nil && partOfKey(line, column) {
+				if list {
+					out = append(out, hiddenLine(line))
+				}
 				continue
 			}
 			if end != nil && (partOfKey(line[:end[0]], column) || end[0] == column) {
 				line = line[end[1]:]
 				if strings.TrimSpace(line) == "" {
 					column = -1
+					if list {
+						out = append(out, hidden)
+					}
 					continue
 				}
 			}
@@ -282,6 +315,13 @@ func hidePrivateKeys(s string) string {
 		out = append(out, line)
 	}
 	return strings.Join(out, "\n")
+}
+
+func hiddenLine(line string) string {
+	if strings.TrimSpace(line) == "" {
+		return line
+	}
+	return hidden
 }
 
 // partOfKey also knows lines with a prefix, such as a time. There the rest must be long, because any word would fit.

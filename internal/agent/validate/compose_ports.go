@@ -22,7 +22,10 @@ func ComposePorts(s string) ([]PublishedPort, error) {
 	if root == nil {
 		return nil, errors.Join(errors.New("not a Compose file"), ComposeFile(s))
 	}
-	var out []PublishedPort
+	return portsOf(root)
+}
+
+func portsOf(root *yaml.Node) (out []PublishedPort, err error) {
 	var errs []error
 	eachPair(child(root, "services"), func(name string, def *yaml.Node) {
 		ports := child(def, "ports")

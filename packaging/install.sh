@@ -60,14 +60,20 @@ case ${1:-} in
     host=$(printf '%s\n' "$repo" | sed -nE 's#^https://([a-z0-9.-]+)(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$#\1#p')
     [ -n "$host" ] || fail "BULWARKCP_REPO must be a plain https address"
     apt-get -o DPkg::Lock::Timeout=600 install -y -q curl gpg
-    key=$(mktemp)
-    trap 'rm -f "$key"' EXIT
-    curl -fsS --proto '=https' "$repo/key.gpg" -o "$key"
+    keys=$(mktemp -d)
+    trap 'rm -rf "$keys"' EXIT
+    curl -fsS --proto '=https' "$repo/key.gpg" -o "$keys/download"
+    keyring() { gpg --homedir "$keys" --batch --quiet --no-autostart "$@"; }
+    keyring --import "$keys/download" || fail "the repository key can't be read"
     # Exactly one key: a second one in the file would be trusted by apt as well.
-    [ "$(gpg --batch --show-keys --with-colons "$key" | grep -c '^pub:')" = 1 ] || fail "the repository key file must hold exactly one key"
-    found=$(gpg --batch --show-keys --with-colons "$key" | awk -F: '$1 == "fpr" { print $10; exit }')
+    [ "$(keyring --list-keys --with-colons | grep -c '^pub:')" = 1 ] || fail "the repository key file must hold exactly one key"
+    found=$(keyring --list-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
     [ "$found" = "$fingerprint" ] || fail "the repository key has the fingerprint $found instead of $fingerprint"
-    install -m 0644 "$key" /usr/share/keyrings/bulwarkcp.gpg
+    # apt reads keys with another program, which could find more in the downloaded file than gpg did. So it gets what gpg writes.
+    keyring --export "$fingerprint" >"$keys/checked"
+    [ -s "$keys/checked" ] || fail "the repository key can't be exported"
+    install -m 0644 "$keys/checked" /usr/share/keyrings/bulwarkcp.gpg
+    rm -rf "$keys" # the script ends with exec, which skips the trap
     allow_sources "$host" >/etc/apt/preferences.d/bulwarkcp
     printf 'Types: deb\nURIs: %s\nSuites: stable\nComponents: main\nSigned-By: /usr/share/keyrings/bulwarkcp.gpg\n' "$repo" >/etc/apt/sources.list.d/bulwarkcp.sources
     refresh_packages
@@ -110,7 +116,7 @@ offer_less_services() {
 
 if [ $# -gt 0 ]; then
     exec bulwarkcp setup "$@"
-elif [ -r /dev/tty ]; then
+elif (: </dev/tty) 2>/dev/null; then # it exists without a terminal, too, but does not open
     offer_less_services </dev/tty || echo "The services stay as they are."
     exec bulwarkcp setup </dev/tty
 fi

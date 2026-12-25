@@ -51,6 +51,7 @@ var (
 	Cscli           = Bin{"/usr/bin/cscli"}
 	Dpkg            = Bin{"/usr/bin/dpkg"}
 	DpkgQuery       = Bin{"/usr/bin/dpkg-query"}
+	DpkgDeb         = Bin{"/usr/bin/dpkg-deb"}
 	Gpg             = Bin{"/usr/bin/gpg"}
 	Gpgv            = Bin{"/usr/bin/gpgv"}
 	Curl            = Bin{"/usr/bin/curl"}
@@ -153,6 +154,11 @@ func Run(ctx context.Context, c Cmd) (string, error) {
 // the agent asks of it can be asked twice.
 var lostManager = regexp.MustCompile(`(?m)(Connection reset by peer|Transport endpoint is not connected|without replying|D-Bus connection terminated\.)$`)
 
+// helperCapability marks the agent's helpers. A process can look into another one of its user through /proc/<pid>/root only if it
+// holds every capability of the other, and here that would lead into the agent's own folders. So this one must differ from that of
+// a site's own commands, see siteops.isolation. It only allows a timer that wakes the computer up.
+const helperCapability = unix.CAP_WAKE_ALARM
+
 // run asks the process group to end when ctx does, unless cancel knows a better way.
 func run(ctx context.Context, c Cmd, cancel func(*os.Process) error) (string, error) {
 	cmd := exec.CommandContext(ctx, c.Bin.path, c.Args...) //nolint:gosec // Bin is one of a fixed list, and there is no shell
@@ -162,13 +168,17 @@ func run(ctx context.Context, c Cmd, cancel func(*os.Process) error) (string, er
 	}
 	cmd.Env = append([]string{"PATH=/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C.UTF-8", "LC_ALL=C.UTF-8"}, c.Env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	var through *stage
 	if c.User != "" {
-		cred, home, err := credential(c.User)
+		id, err := identityOf(c.User)
 		if err != nil {
 			return "", err
 		}
-		cmd.SysProcAttr.Credential = cred
-		cmd.Env = append(cmd.Env, "HOME="+home, "USER="+c.User)
+		cmd.Env = append(cmd.Env, "HOME="+id.home, "USER="+c.User)
+		if through, err = asUser(cmd, id); err != nil {
+			return "", err
+		}
+		defer through.close()
 	}
 	done := make(chan struct{})
 	defer close(done)
@@ -185,8 +195,11 @@ func run(ctx context.Context, c Cmd, cancel func(*os.Process) error) (string, er
 	}
 	var stopped atomic.Bool
 	err := cmd.Start()
+	if through != nil {
+		through.started()
+	}
 	if err == nil {
-		if c.User != "" {
+		if through != nil {
 			go killIfStopped(cmd.Process.Pid, &stopped)
 		}
 		err = cmd.Wait()
@@ -200,6 +213,11 @@ func run(ctx context.Context, c Cmd, cancel func(*os.Process) error) (string, er
 	}
 	if err != nil && stopped.Load() {
 		return text, ErrStopped
+	}
+	if err != nil && through != nil {
+		if failure := through.failure(); failure != nil {
+			return text, failure
+		}
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
@@ -260,18 +278,23 @@ const cldStopped = 5 // CLD_STOPPED
 
 func name(b Bin) string { return b.path[strings.LastIndexByte(b.path, '/')+1:] }
 
-func credential(username string) (*syscall.Credential, string, error) {
+type identity struct {
+	uid, gid int
+	home     string
+}
+
+func identityOf(username string) (identity, error) {
 	u, err := user.Lookup(username)
 	if err != nil {
-		return nil, "", err
+		return identity{}, err
 	}
-	uid, err1 := strconv.ParseUint(u.Uid, 10, 32)
-	gid, err2 := strconv.ParseUint(u.Gid, 10, 32)
+	uid, err1 := strconv.Atoi(u.Uid)
+	gid, err2 := strconv.Atoi(u.Gid)
 	if err := errors.Join(err1, err2); err != nil {
-		return nil, "", err
+		return identity{}, err
 	}
-	if uid == 0 {
-		return nil, "", errors.New("refusing to run as root")
+	if uid <= 0 || gid <= 0 || uid > maxID || gid > maxID {
+		return identity{}, errors.New("refusing to run as root")
 	}
-	return &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: []uint32{}}, u.HomeDir, nil
+	return identity{uid, gid, u.HomeDir}, nil
 }

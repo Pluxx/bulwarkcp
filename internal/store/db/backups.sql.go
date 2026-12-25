@@ -470,6 +470,21 @@ func (q *Queries) ListBackupTargets(ctx context.Context) ([]BackupTarget, error)
 	return items, nil
 }
 
+const repeatCanceledBackup = `-- name: RepeatCanceledBackup :exec
+UPDATE backup_plans SET last_run_at = 0 WHERE backup_plans.site_id = ?1 AND EXISTS (
+    SELECT 1 FROM jobs j WHERE j.site_id = backup_plans.site_id AND j.kind = 'backup.run' AND j.state = 'canceled' AND j.finished_at >= ?2)
+`
+
+type RepeatCanceledBackupParams struct {
+	SiteID int64
+	Since  int64
+}
+
+func (q *Queries) RepeatCanceledBackup(ctx context.Context, arg RepeatCanceledBackupParams) error {
+	_, err := q.db.ExecContext(ctx, repeatCanceledBackup, arg.SiteID, arg.Since)
+	return err
+}
+
 const setBackupOk = `-- name: SetBackupOk :exec
 UPDATE backup_plans SET last_ok_at = ? WHERE site_id = ?
 `

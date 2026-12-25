@@ -29,7 +29,7 @@ build() { # version, file to break, line after which it breaks
     [[ $version != 0.3.0 ]] || printf -- '-- +goose Up\nALTER TABLE settings ADD COLUMN broken TEXT;\n' >"$tree/spec/db/migrations/99999_broken.sql"
     # shellcheck disable=SC2016 # for the shell in the container
     "$tree/bin/dev" env VERSION="$version" ARCH=amd64 CGO_ENABLED=0 bash -ec '
-        for b in bulwarkcp bulwarkcp-api bulwarkcp-worker bulwarkcp-agent; do
+        for b in bulwarkcp bulwarkcp-api bulwarkcp-worker bulwarkcp-agent bulwarkcp-ssh-login; do
             go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/$b ./cmd/$b
         done
         nfpm package -f packaging/nfpm.yaml -p deb -t dist/' >/dev/null
@@ -60,12 +60,13 @@ new_key wrong
 
 ### VM
 "$root/bin/vm" reset "$name" >/dev/null
-incus file push -q "$root/packaging/install.sh" "$root/test/vm/scenario.py" "$vm/root/"
+incus file push -q "$root/packaging/install.sh" "$root/test/vm/scenario.py" "$root/test/vm/fake_cloud.py" "$vm/root/"
 # shellcheck disable=SC2016 # for the shell in the VM
 in_vm bash -ec '
     [[ $(hostname) == bcp-* ]] || exit 1
     export DEBIAN_FRONTEND=noninteractive
-    apt-get update -q >/dev/null && apt-get install -y -q openssl curl python3 >/dev/null 2>&1
+    # Up to date first: otherwise the security updates of the panel restart nginx while the requests are counted.
+    apt-get update -q >/dev/null && apt-get upgrade -y -q >/dev/null 2>&1 && apt-get install -y -q openssl curl python3 >/dev/null 2>&1
     cd /root
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj /CN=repo.test -addext subjectAltName=DNS:repo.test \
         -keyout repo.key -out repo.crt 2>/dev/null

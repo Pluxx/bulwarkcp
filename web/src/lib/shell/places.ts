@@ -18,19 +18,21 @@ const t = messages('palette.places', {
   cron: 'Cron of all sites', cronWords: 'cronjobs scheduled commands timer',
   alerts: 'Alerts', alertsWords: 'problems warnings', uptime: 'Uptime checks', uptimeWords: 'down reachable', channels: 'Notification channels', channelsWords: 'email telegram slack ntfy discord webhook alerts', dns: 'DNS accounts', dnsWords: 'wildcard cloudflare hetzner',
   targets: 'Backup targets', targetsWords: 's3 storage google drive onedrive cloud', trash: 'Trash', trashWords: 'deleted sites restore', features: 'Features', featuresWords: 'switch on off optional', access: 'Panel access', accessWords: 'host name address ip tunnel ssl', assistant: 'Assistant settings', assistantWords: 'ai key model tokens',
-  invite: 'Invite a person', inviteWords: 'user add team', tokens: 'API tokens', tokensWords: 'key', jobs: 'Job history', jobsWords: 'log failed',
+  invite: 'Invite a person', inviteWords: 'user add team', tokens: 'API tokens', tokensWords: 'key', logCheck: 'Log check', logCheckWords: 'logs attacks errors sign-ins unusual', packages: 'Packages', packagesWords: 'llm module optional plugin ai provider', jobs: 'Job history', jobsWords: 'log failed',
 });
 export type Place = { id: string; title: string; words: string; href: string; icon: IconName };
-type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'jobs';
+type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'jobs' | 'logCheck' | 'packages';
 const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] = [
   { id: 'updates', href: '/system/updates', icon: 'refresh', needs: 'listPackages' },
   { id: 'components', href: '/system/components', icon: 'box', needs: 'getHardware' },
+  { id: 'packages', href: '/system/components?tab=packages', icon: 'box', needs: 'listPacks' },
   { id: 'processes', href: '/system/processes', icon: 'cpu', needs: 'listProcesses' },
   { id: 'ports', href: '/system/ports', icon: 'plug', needs: 'listPorts' },
   { id: 'benchmark', href: '/system/benchmark', icon: 'gauge', needs: 'listBenchmarks' },
   { id: 'cron', href: '/system/cron', icon: 'clock', needs: 'getHardware' },
   { id: 'alerts', href: '/monitoring/alerts', icon: 'bell', needs: 'getMetrics' },
   { id: 'uptime', href: '/monitoring/uptime', icon: 'timer', needs: 'listUptime' },
+  { id: 'logCheck', href: '/monitoring/log-check', icon: 'logs', needs: 'getLogCheck' },
   { id: 'channels', href: '/monitoring/channels', icon: 'message', needs: 'listChannels' },
   { id: 'dns', href: '/certificates/dns-accounts', icon: 'key', needs: 'listDnsAccounts' },
   { id: 'targets', href: '/backups/targets', icon: 'archive', needs: 'listBackupTargets' },

@@ -38,12 +38,27 @@ type AiAgent struct {
 	CreatedAt    int64
 }
 
+type AiConsent struct {
+	Provider string
+	Purpose  string
+	Place    string
+	At       int64
+}
+
 type AiConversation struct {
 	ID          int64
 	UserID      int64
 	Title       string
 	MessagesEnc []byte
 	UpdatedAt   int64
+	Provider    string
+}
+
+type AiProvider struct {
+	ID     string
+	Name   string
+	KeyEnc []byte
+	Region string
 }
 
 type AiUsage struct {
@@ -64,6 +79,7 @@ type Alert struct {
 	OpenedAt   int64
 	ResolvedAt int64
 	Notified   int64
+	Cause      string
 }
 
 type ApiToken struct {
@@ -300,6 +316,35 @@ type JobLog struct {
 	Line  string
 }
 
+type LogCheck struct {
+	ID        int64
+	At        int64
+	Planned   int64
+	Hours     int64
+	Days      int64
+	Truncated int64
+	Verdict   string
+	Rules     string
+	Counts    string
+	AiState   string
+	Ai        string
+}
+
+type LogDay struct {
+	Day    string
+	SiteID int64
+	What   string
+	Value  int64
+	Hours  int64
+}
+
+type LoginAttempt struct {
+	Key         []byte
+	Count       int64
+	LockedUntil int64
+	At          int64
+}
+
 type Metric struct {
 	At     int64
 	Sample string
@@ -357,6 +402,7 @@ type Site struct {
 	TrashID       string
 	TrashedAt     int64
 	CreatedAt     int64
+	Suspended     int64
 }
 
 type SiteDomain struct {
@@ -465,18 +511,20 @@ type UptimeCheck struct {
 }
 
 type User struct {
-	ID           int64
-	Email        string
-	Name         string
-	Role         string
-	PasswordHash string
-	TotpEnc      []byte
-	TotpEnabled  int64
-	TotpLastStep int64
-	FailedLogins int64
-	LockedUntil  int64
-	Disabled     int64
-	CreatedAt    int64
+	ID               int64
+	Email            string
+	Name             string
+	Role             string
+	PasswordHash     string
+	TotpEnc          []byte
+	TotpEnabled      int64
+	TotpLastStep     int64
+	FailedLogins     int64
+	LockedUntil      int64
+	Disabled         int64
+	CreatedAt        int64
+	CodeFailures     int64
+	CodesLockedUntil int64
 }
 
 type Wordpress struct {

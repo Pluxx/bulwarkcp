@@ -4,5 +4,5 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build/noto
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work python:3.13-slim sh -c \
-  'pip install -q --no-cache-dir --disable-pip-version-check --target /tmp/lib fonttools==4.60.1 brotli==1.1.0 && PYTHONPATH=/tmp/lib python web/scripts/fonts.py ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9'
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /work python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f sh -c \
+  'pip install -q --no-cache-dir --disable-pip-version-check --target /tmp/lib --only-binary :all: --require-hashes -r bin/fonts-requirements.txt && PYTHONPATH=/tmp/lib python web/scripts/fonts.py ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9'

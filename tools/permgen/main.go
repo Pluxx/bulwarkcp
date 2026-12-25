@@ -33,9 +33,24 @@ type operation struct {
 
 var initialisms = strings.NewReplacer("Dns", "DNS", "Ssh", "SSH")
 
+var extensions = []string{"x-role", "x-customer", "x-reauth", "x-mcp", "x-mcp-help", "x-mcp-partial", "x-person-only", "x-feature", "x-max-body"}
+
+// knownExtensions: a misspelt x-reauth would switch the question off.
+func knownExtensions(spec string) error {
+	for i, line := range strings.Split(spec, "\n") {
+		if key, _, _ := strings.Cut(strings.TrimSpace(line), ":"); strings.HasPrefix(key, "x-") && !slices.Contains(extensions, key) {
+			return fmt.Errorf("line %d: unknown extension %s", i+1, key)
+		}
+	}
+	return nil
+}
+
 func main() {
 	raw, err := os.ReadFile("spec/api/openapi.yaml")
 	if err != nil {
+		log.Fatal(err)
+	}
+	if err := knownExtensions(string(raw)); err != nil {
 		log.Fatal(err)
 	}
 	var spec struct {

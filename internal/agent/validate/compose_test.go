@@ -355,3 +355,59 @@ func FuzzLintCompose(f *testing.F) {
 		}
 	})
 }
+
+// The reading has the form that "docker compose config" prints; test/vm/stacks.sh asks the real one.
+func TestComposeReading(t *testing.T) {
+	const project = `services:
+  app:
+    image: nginx:1.29
+    ports: ["18080:80", "19140-19141:19140-19141/udp"]
+    volumes: ["./html:/html:ro", "data:/data"]
+    env_file: .env
+    restart: "no"
+volumes: {data: }
+`
+	const reading = `services:
+  app:
+    env_file:
+      - path: .env
+        required: true
+    image: nginx:1.29
+    ports:
+      - {mode: ingress, protocol: tcp, published: "18080", target: 80}
+      - {mode: ingress, protocol: udp, published: "19140", target: 19140}
+      - {mode: ingress, protocol: udp, published: "19141", target: 19141}
+    restart: "no"
+    volumes:
+      - bind:
+          create_host_path: true
+        read_only: true
+        source: ./html
+        target: /html
+        type: bind
+      - {source: data, target: /data, type: volume, volume: {}}
+volumes:
+  data: null
+`
+	if err := ComposeReading(project, reading); err != nil {
+		t.Error(err)
+	}
+	for name, c := range map[string][2]string{
+		"include":           {"services:\n", "include: [other.yaml]\nservices:\n"},
+		"a program":         {"    image", "    provider: {type: /bin/sh}\n    image"},
+		"privileged":        {"    image", "    privileged: true\n    image"},
+		"a path outside":    {"./html", "/etc"},
+		"another path":      {"./html", "./other"},
+		"another port":      {`"18080"`, `"18081"`},
+		"another protocol":  {"protocol: tcp", "protocol: udp"},
+		"another service":   {"  app:", "  other: {image: x}\n  app:"},
+		"another restart":   {`restart: "no"`, "restart: always"},
+		"nothing":           {reading, ""},
+		"no project":        {reading, "[]"},
+		"a second document": {"services:\n", "x: y\n---\nservices:\n"},
+	} {
+		if err := ComposeReading(project, strings.Replace(reading, c[0], c[1], 1)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

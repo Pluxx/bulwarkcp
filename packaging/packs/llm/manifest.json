@@ -1,0 +1,8 @@
+{
+  "name": "llm",
+  "title": "LLM Module",
+  "description": "Connects the panel to language models: Anthropic, Google Gemini, OpenAI, Mistral, DeepSeek or a server of your own.",
+  "version": "0.1.0",
+  "protocol": 1,
+  "program": "bulwarkcp-pack-llm"
+}

@@ -194,3 +194,13 @@ test('live charts start with the history, also when a live value comes first', a
   await expect(page.locator('.metric').first()).toBeVisible({ timeout: 10_000 });
   expect(answered).toBe(true);
 });
+
+test('a chart stays the same one when a new value comes in', async ({ page, start }) => {
+  await start();
+  await page.goto('/monitoring?range=live');
+  const chart = page.locator('.metric canvas').first();
+  await expect(chart).toBeVisible({ timeout: 10_000 });
+  const first = await chart.elementHandle();
+  await page.waitForTimeout(5000); // the mock server sends a live value every 2 s
+  expect(await first!.evaluate((canvas) => canvas.isConnected)).toBe(true);
+});

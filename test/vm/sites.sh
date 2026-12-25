@@ -24,7 +24,7 @@ code() { get "$1" "$2" -o /dev/null -w "%{http_code}" "${@:3}"; }
 site() {
     local changes=${3:-}
     : "${changes:=null}"
-    jq -nc --arg name "$1" --arg kind "$2" "{site: ({
+    jq -nc --arg name "$1" --arg kind "$2" --arg php "$php" "{site: ({
         name: \$name, kind: \$kind, domains: [\$name + \".test\"], docroot: \"public\", php: {memory_mb: 128, upload_mb: 16,
         max_execution_s: 30, max_children: 4, display_errors: false}, front_controller: false, port: 0,
         limits: {memory_mb: 512, cpu_percent: 200, tasks: 200}, https_redirect: false, hsts: false, maintenance: false,
@@ -37,8 +37,11 @@ put() { # site file, content on stdin; written as the site's user
 }
 
 echo "== packages"
-for unit in memcached redis-server php8.3-fpm; do systemctl mask "$unit" >/dev/null 2>&1; done
-packages=(nginx acl php8.3-fpm php8.3-cli memcached redis openssh-server openssl curl jq nodejs python3)
+apt-get update -q >/dev/null
+php=$(apt-cache depends php-fpm | sed -n 's/.*Depends: php\([0-9.]*\)-fpm.*/\1/p' | head -1) # what the system itself has
+[[ -n $php ]] || { echo "no PHP-FPM to install" >&2; exit 1; }
+for unit in memcached redis-server "php$php-fpm"; do systemctl mask "$unit" >/dev/null 2>&1; done
+packages=(nginx acl "php$php-fpm" "php$php-cli" memcached redis openssh-server openssl curl jq nodejs python3)
 if ! dpkg -s "${packages[@]}" >/dev/null 2>&1; then
     apt-get update -q >/dev/null && apt-get install -y -q "${packages[@]}" >"$tmp/apt.log" 2>&1 || { tail "$tmp/apt.log"; exit 1; }
 fi
@@ -114,7 +117,7 @@ apply "and its parent" web static
 is "the inner folder stays readable" "$(get web.test /web/deep.txt)" deep
 
 echo "== PHP"
-apply "create" shop php '{php_version: "8.3", front_controller: true, env: [{name: "APP_KEY", value: "a $b `c` \"d\" \\ %h #x"}]}'
+apply "create" shop php '{php_version: $php, front_controller: true, env: [{name: "APP_KEY", value: "a $b `c` \"d\" \\ %h #x"}]}'
 echo '<?php echo "uri=", $_SERVER["REQUEST_URI"], " user=", posix_getpwuid(posix_geteuid())["name"], " key=", getenv("APP_KEY");' | put shop public/index.php
 echo '<?php echo @file_get_contents($_GET["f"]) === false ? "denied" : "READ";' | put shop public/read.php
 echo '<?php echo @file_put_contents($_GET["f"], "x") === false ? "denied" : "WRITTEN";' | put shop public/write.php
@@ -128,7 +131,7 @@ is "temporary folder" "$(get shop.test '/write.php?f=/srv/sites/shop/tmp/x')" WR
 is "logs are read-only" "$(get shop.test '/write.php?f=/srv/sites/shop/logs/x')" denied
 is "runs in its slice" "$(systemctl show -P ControlGroup bulwarkcp-site-shop.service)" "/bulwarkcpsite.slice/bulwarkcpsite-shop.slice/bulwarkcp-site-shop.service"
 is "no process runs as root" "$(xargs -a /sys/fs/cgroup/bulwarkcpsite.slice/bulwarkcpsite-shop.slice/bulwarkcp-site-shop.service/cgroup.procs ps -o user= | sort -u)" s_shop
-apply "a larger limit" shop php '{php_version: "8.3", front_controller: true, limits: {memory_mb: 700, cpu_percent: 50, tasks: 100}}'
+apply "a larger limit" shop php '{php_version: $php, front_controller: true, limits: {memory_mb: 700, cpu_percent: 50, tasks: 100}}'
 is "limits reach the running slice" "$(systemctl show -P MemoryMax bulwarkcpsite-shop.slice)" $((700 << 20))
 
 echo "== isolation"
@@ -136,7 +139,8 @@ is "PHP can't read another site" "$(get shop.test '/read.php?f=/srv/sites/web/ap
 has "a shell of the site can't either" "$(get shop.test '/sh.php?c=cat+/srv/sites/web/app/public/index.html')" "No such file"
 has "nor list the sites" "$(get shop.test '/sh.php?c=ls+/srv/sites')" shop
 is "only itself" "$(get shop.test '/sh.php?c=ls+/srv/sites')" shop
-has "nor read its env file's folder" "$(get shop.test '/sh.php?c=ls+/etc/bulwarkcp/env')" denied
+env=$(get shop.test '/sh.php?c=ls+/etc/bulwarkcp/env') # missing if the site started before the first app
+[[ $env == *"No such file"* ]] || has "nor read its env file's folder" "$env" denied
 ln -sfn /srv/sites/web/app/public/index.html /srv/sites/shop/app/public/stolen.html; chown -h s_shop: /srv/sites/shop/app/public/stolen.html
 has "link to another site's file" "$(get shop.test /stolen.html)" "uri=/stolen.html"
 ln -sfn /etc/passwd /srv/sites/shop/app/public/passwd.txt; chown -h s_shop: /srv/sites/shop/app/public/passwd.txt
@@ -148,11 +152,11 @@ has "the PHP socket can't be replaced" "$(setpriv --reuid s_shop --regid s_shop 
 setpriv --reuid s_web --regid s_web --clear-groups python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect("/run/bulwarkcp-site/shop/php.sock")' 2>/dev/null
 is "another site can't use the PHP socket" $? 1
 mv /srv/sites/shop/app/public "$tmp/public"; ln -s /etc /srv/sites/shop/app/public
-refused "document root outside the site" denied site.apply "$(site shop php '{php_version: "8.3", front_controller: true}')"
+refused "document root outside the site" denied site.apply "$(site shop php '{php_version: $php, front_controller: true}')"
 rm /srv/sites/shop/app/public; mv "$tmp/public" /srv/sites/shop/app/public
 
 echo "== PHP on demand"
-apply "back to normal" shop php '{php_version: "8.3", front_controller: true}'
+apply "back to normal" shop php '{php_version: $php, front_controller: true}'
 systemctl stop bulwarkcp-site-shop.service 2>/dev/null
 is "stopped" "$(systemctl is-active bulwarkcp-site-shop.service)" inactive
 has "usage shows an idle site as up" "$(call site.usage '{"name":"shop"}')" '"name":"bulwarkcp-site-shop","active":"active","sub":"idle"'
@@ -217,7 +221,7 @@ put vapp server.js <<'JS'
 require('http').createServer((q, r) => r.end('seen ' + (q.headers['x-forwarded-for'] || 'nothing'))).listen(process.env.PORT, '::');
 JS
 apply "victim" vapp app "$vapp"
-apply "attacker" evil php '{php_version: "8.3"}'
+apply "attacker" evil php '{php_version: $php}'
 echo '<?php echo shell_exec($_GET["c"] . " 2>&1");' | put evil public/sh.php
 is "visitors need the password" "$(code vapp.test /) $(get vapp.test / -u me:pw)" "401 seen 127.0.0.1"
 is "ATTACK: PHP of another site skips nginx" "$(get evil.test '/sh.php?c=curl+-s+-m4+-H+X-Forwarded-For:6.6.6.6+http://127.0.0.1:3200/;echo+$?')" 7
@@ -316,12 +320,12 @@ userdel c_game; rm /etc/bulwarkcp/firewall/stacks/c_game.json
 
 echo "== wildcard domains"
 for names in '["*.vapp.test"]' '["x.test", "*.vapp.test"]'; do
-    out=$(call site.apply "$(site evil php "{php_version: \"8.3\", domains: $names}")")
+    out=$(call site.apply "$(site evil php "{php_version: \$php, domains: $names}")")
     has "ATTACK: another site claims $names" "$out" "error conflict"
     is "the error names no site" "$(grep -c 'site vapp' <<<"$out")" 0
 done
 apply "a wildcard of its own" vapp app "$(jq -nc "${vapp/3200/3201} + {domains: [\"vapp.test\", \"*.vapp.test\"]}")"
-refused "ATTACK: another site below it" conflict site.apply "$(site evil php '{php_version: "8.3", domains: ["shop.vapp.test"]}')"
+refused "ATTACK: another site below it" conflict site.apply "$(site evil php '{php_version: $php, domains: ["shop.vapp.test"]}')"
 
 echo "== a trashed site keeps its user"
 uid=$(id -u s_vapp)
@@ -359,7 +363,7 @@ is "the site still works" "$(code web.test /)" 200
 nginx -t -q 2>/dev/null; is "nginx is healthy" $? 0
 refused "domain of another site" conflict site.apply "$(site web static '{domains: ["web.test", "shop.test"]}')"
 refused "PHP that isn't installed" invalid site.apply "$(site web php '{php_version: "8.0"}')"
-refused "reserved variable" invalid site.apply "$(site shop php '{php_version: "8.3", env: [{name: "FPM_SOCKETS", value: "x"}]}')"
+refused "reserved variable" invalid site.apply "$(site shop php '{php_version: $php, env: [{name: "FPM_SOCKETS", value: "x"}]}')"
 
 echo "== vhost options"
 hash=$(php -r 'echo password_hash("pw", PASSWORD_BCRYPT, ["cost" => 5]);')
@@ -389,13 +393,13 @@ apply "rate limit" web static '{rate_limit_rps: 2}'
 has "too many requests" "$(for _ in $(seq 12); do code web.test /; done)" 429
 
 echo "== lock code, caches"
-apply "locked with caches" shop php '{php_version: "8.3", front_controller: true, lock_code: true, writable_paths: ["storage", "public/up loads"], memcached_mb: 16, redis_mb: 16}'
+apply "locked with caches" shop php '{php_version: $php, front_controller: true, lock_code: true, writable_paths: ["storage", "public/up loads"], memcached_mb: 16, redis_mb: 16}'
 is "code is read-only" "$(get shop.test '/write.php?f=/srv/sites/shop/app/evil.php')" denied
 is "writable path" "$(get shop.test '/write.php?f=/srv/sites/shop/app/public/up%20loads/x')" WRITTEN
 is "Redis" "$(get shop.test '/sh.php?c=redis-cli+-s+$REDIS_SOCKET+ping')" PONG
 has "Memcached" "$(get shop.test '/sh.php?c=printf+"version\r\nquit\r\n"|python3+-c+"import+socket,os;s=socket.socket(1);s.connect(os.environ[%27MEMCACHED_SOCKET%27]);s.send(b%27version\r\n%27);print(s.recv(99))"' -g | tr '\n' ' ')" VERSION
 is "Redis has no TCP port" "$(ss -Hltnp | grep -c redis)" 0
-apply "caches off" shop php '{php_version: "8.3", front_controller: true}'
+apply "caches off" shop php '{php_version: $php, front_controller: true}'
 is "their units are gone" "$(ls /etc/systemd/system/bulwarkcp-site-shop-* 2>/dev/null)" ""
 is "code is writable again" "$(get shop.test '/write.php?f=/srv/sites/shop/app/evil.php')" WRITTEN
 
@@ -423,11 +427,11 @@ echo "== offline pages"
 apply "maintenance" web static '{maintenance: true}'
 is "maintenance status" "$(code web.test /)" 503
 has "maintenance page" "$(get web.test / -i)" "Retry-After: 600"
-apply "suspended" shop php '{php_version: "8.3", suspended: true}'
+apply "suspended" shop php '{php_version: $php, suspended: true}'
 has "suspended page" "$(get shop.test /)" "Website unavailable"
 is "suspended site runs nothing" "$(systemctl is-active bulwarkcp-site-shop.service bulwarkcp-site-shop.socket | sort -u)" inactive
 refused "restart while suspended" conflict site.restart '{"name":"shop"}'
-apply "resumed" shop php '{php_version: "8.3", front_controller: true}'
+apply "resumed" shop php '{php_version: $php, front_controller: true}'
 is "it is back" "$(code shop.test /)" 200
 
 echo "== logs, usage, SFTP"
@@ -494,7 +498,7 @@ else
     is "LDB knows it again" "${cookie:+sent} $(sid "https://panel.test:844/$status" -H "Cookie: ${cookie%%;*}")" "sent "
     is "a planted session is ignored" "$(sid "https://panel.test:844/$status" -H "Cookie: ${cookie#__Host-}" | cut -d= -f1)" __Host-ldb_sid
     keys() { ldb -o /dev/null -D - "$@" | tr -d '\r' | grep -iE '^set-cookie: [^;]*ldb_k=' | cut -d' ' -f2-; }
-    key=$(keys "https://panel.test:844/$status")
+    key=$(keys "https://panel.test:844/$status" -H "Cookie: ${cookie%%;*}") # belongs to this session only
     is "the key cookie is protected the same way" "$(grep -ciE '^__Host-ldb_k=[^;]+;.*path=/;.*secure' <<<"$key") $(grep -ci 'domain=' <<<"$key")" "1 0"
     is "LDB knows the key again" "${key:+sent} $(keys "https://panel.test:844/$status" -H "Cookie: ${cookie%%;*}; ${key%%;*}")" "sent "
     is "a planted key is ignored" "$(keys "https://panel.test:844/$status" -H "Cookie: ${cookie%%;*}; ${key#__Host-}" | cut -d= -f1)" __Host-ldb_k
@@ -523,7 +527,7 @@ is "nothing of it is configured" "$(ls -d /etc/bulwarkcp/*/shop* /etc/bulwarkcp/
 refused "another site's name with this id" not_found site.purge '{"name":"web","trash_id":"20260101-abcdefgh"}'
 is "web is still there" "$(id -un s_web)" s_web
 works "restore" site.restore "$trash"
-apply "online again" shop php '{php_version: "8.3", front_controller: true}'
+apply "online again" shop php '{php_version: $php, front_controller: true}'
 is "it works again" "$(code shop.test /)" 200
 works "trash again" site.trash "$trash"
 apply "a new site with the same name" shop static

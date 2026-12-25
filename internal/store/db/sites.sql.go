@@ -49,7 +49,7 @@ func (q *Queries) AddSshKey(ctx context.Context, arg AddSshKeyParams) (int64, er
 }
 
 const createSite = `-- name: CreateSite :one
-INSERT INTO sites (name, config, state, parent_id, created_at) VALUES (?, ?, 'pending', ?, ?) RETURNING id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at
+INSERT INTO sites (name, config, state, parent_id, created_at) VALUES (?, ?, 'pending', ?, ?) RETURNING id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at, suspended
 `
 
 type CreateSiteParams struct {
@@ -80,6 +80,7 @@ func (q *Queries) CreateSite(ctx context.Context, arg CreateSiteParams) (Site, e
 		&i.TrashID,
 		&i.TrashedAt,
 		&i.CreatedAt,
+		&i.Suspended,
 	)
 	return i, err
 }
@@ -154,7 +155,7 @@ func (q *Queries) DeleteSshKey(ctx context.Context, arg DeleteSshKeyParams) (int
 }
 
 const expiredTrash = `-- name: ExpiredTrash :many
-SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at FROM sites WHERE state = 'trashed' AND trashed_at < ?
+SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at, suspended FROM sites WHERE state = 'trashed' AND trashed_at < ?
 `
 
 func (q *Queries) ExpiredTrash(ctx context.Context, trashedAt int64) ([]Site, error) {
@@ -179,6 +180,7 @@ func (q *Queries) ExpiredTrash(ctx context.Context, trashedAt int64) ([]Site, er
 			&i.TrashID,
 			&i.TrashedAt,
 			&i.CreatedAt,
+			&i.Suspended,
 		); err != nil {
 			return nil, err
 		}
@@ -194,7 +196,7 @@ func (q *Queries) ExpiredTrash(ctx context.Context, trashedAt int64) ([]Site, er
 }
 
 const failSite = `-- name: FailSite :one
-UPDATE sites SET state = CASE state WHEN 'suspended' THEN state ELSE 'failed' END, last_error = ? WHERE id = ? RETURNING state
+UPDATE sites SET state = CASE WHEN state IN ('suspended', 'trashed') THEN state ELSE 'failed' END, last_error = ? WHERE id = ? RETURNING state
 `
 
 type FailSiteParams struct {
@@ -202,7 +204,7 @@ type FailSiteParams struct {
 	ID        int64
 }
 
-// A suspended site stays suspended: only resuming lifts that, never a failed change.
+// A suspended site stays suspended: only resuming lifts that, never a failed change. One in the trash stays there.
 func (q *Queries) FailSite(ctx context.Context, arg FailSiteParams) (string, error) {
 	row := q.db.QueryRowContext(ctx, failSite, arg.LastError, arg.ID)
 	var state string
@@ -258,7 +260,7 @@ func (q *Queries) FindShellKeys(ctx context.Context, publicKey string) ([]FindSh
 }
 
 const getSite = `-- name: GetSite :one
-SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at FROM sites WHERE id = ?
+SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at, suspended FROM sites WHERE id = ?
 `
 
 func (q *Queries) GetSite(ctx context.Context, id int64) (Site, error) {
@@ -277,6 +279,7 @@ func (q *Queries) GetSite(ctx context.Context, id int64) (Site, error) {
 		&i.TrashID,
 		&i.TrashedAt,
 		&i.CreatedAt,
+		&i.Suspended,
 	)
 	return i, err
 }
@@ -335,6 +338,33 @@ func (q *Queries) ListShellKeys(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listSiteIDs = `-- name: ListSiteIDs :many
+SELECT id FROM sites
+`
+
+func (q *Queries) ListSiteIDs(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listSiteIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSiteLogins = `-- name: ListSiteLogins :many
 SELECT site_id, username, hash FROM site_logins WHERE site_id = ? ORDER BY username
 `
@@ -363,7 +393,7 @@ func (q *Queries) ListSiteLogins(ctx context.Context, siteID int64) ([]SiteLogin
 }
 
 const listSites = `-- name: ListSites :many
-SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at FROM sites ORDER BY name
+SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at, suspended FROM sites ORDER BY name
 `
 
 func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
@@ -388,6 +418,7 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 			&i.TrashID,
 			&i.TrashedAt,
 			&i.CreatedAt,
+			&i.Suspended,
 		); err != nil {
 			return nil, err
 		}
@@ -434,6 +465,20 @@ func (q *Queries) ListSshKeys(ctx context.Context, siteID int64) ([]SshKey, erro
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveSiteToTrash = `-- name: MoveSiteToTrash :exec
+UPDATE sites SET suspended = CASE state WHEN 'suspended' THEN 1 ELSE 0 END, state = 'trashed', last_error = '', trashed_at = ? WHERE id = ?
+`
+
+type MoveSiteToTrashParams struct {
+	TrashedAt int64
+	ID        int64
+}
+
+func (q *Queries) MoveSiteToTrash(ctx context.Context, arg MoveSiteToTrashParams) error {
+	_, err := q.db.ExecContext(ctx, moveSiteToTrash, arg.TrashedAt, arg.ID)
+	return err
 }
 
 const setEnv = `-- name: SetEnv :exec
@@ -537,24 +582,17 @@ func (q *Queries) SetSiteState(ctx context.Context, arg SetSiteStateParams) erro
 	return err
 }
 
-const setSiteTrash = `-- name: SetSiteTrash :exec
-UPDATE sites SET state = ?, trash_id = ?, trashed_at = ? WHERE id = ?
+const setTrashID = `-- name: SetTrashID :exec
+UPDATE sites SET trash_id = ? WHERE id = ?
 `
 
-type SetSiteTrashParams struct {
-	State     string
-	TrashID   string
-	TrashedAt int64
-	ID        int64
+type SetTrashIDParams struct {
+	TrashID string
+	ID      int64
 }
 
-func (q *Queries) SetSiteTrash(ctx context.Context, arg SetSiteTrashParams) error {
-	_, err := q.db.ExecContext(ctx, setSiteTrash,
-		arg.State,
-		arg.TrashID,
-		arg.TrashedAt,
-		arg.ID,
-	)
+func (q *Queries) SetTrashID(ctx context.Context, arg SetTrashIDParams) error {
+	_, err := q.db.ExecContext(ctx, setTrashID, arg.TrashID, arg.ID)
 	return err
 }
 
@@ -570,7 +608,7 @@ func (q *Queries) SiteOfDomain(ctx context.Context, domain string) (int64, error
 }
 
 const sitesOfCertificate = `-- name: SitesOfCertificate :many
-SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at FROM sites WHERE certificate_id = ?
+SELECT id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at, suspended FROM sites WHERE certificate_id = ?
 `
 
 func (q *Queries) SitesOfCertificate(ctx context.Context, certificateID *int64) ([]Site, error) {
@@ -595,6 +633,7 @@ func (q *Queries) SitesOfCertificate(ctx context.Context, certificateID *int64) 
 			&i.TrashID,
 			&i.TrashedAt,
 			&i.CreatedAt,
+			&i.Suspended,
 		); err != nil {
 			return nil, err
 		}
@@ -634,4 +673,43 @@ func (q *Queries) SitesWithKey(ctx context.Context, publicKey string) ([]int64, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const suspendTrashedSite = `-- name: SuspendTrashedSite :exec
+UPDATE sites SET suspended = ? WHERE id = ? AND state = 'trashed'
+`
+
+type SuspendTrashedSiteParams struct {
+	Suspended int64
+	ID        int64
+}
+
+func (q *Queries) SuspendTrashedSite(ctx context.Context, arg SuspendTrashedSiteParams) error {
+	_, err := q.db.ExecContext(ctx, suspendTrashedSite, arg.Suspended, arg.ID)
+	return err
+}
+
+const takeSiteFromTrash = `-- name: TakeSiteFromTrash :one
+UPDATE sites SET state = CASE suspended WHEN 0 THEN 'pending' ELSE 'suspended' END, suspended = 0, trash_id = '', trashed_at = 0 WHERE id = ? RETURNING id, name, config, state, last_error, certificate_id, parent_id, app, disk_bytes, trash_id, trashed_at, created_at, suspended
+`
+
+func (q *Queries) TakeSiteFromTrash(ctx context.Context, id int64) (Site, error) {
+	row := q.db.QueryRowContext(ctx, takeSiteFromTrash, id)
+	var i Site
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Config,
+		&i.State,
+		&i.LastError,
+		&i.CertificateID,
+		&i.ParentID,
+		&i.App,
+		&i.DiskBytes,
+		&i.TrashID,
+		&i.TrashedAt,
+		&i.CreatedAt,
+		&i.Suspended,
+	)
+	return i, err
 }

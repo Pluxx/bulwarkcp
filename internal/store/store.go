@@ -5,8 +5,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/url"
+	"time"
 
 	"github.com/pressly/goose/v3"
 	"modernc.org/sqlite"
@@ -48,6 +50,38 @@ func (s *Store) Migrate(ctx context.Context) error {
 	}
 	_, err = p.Up(ctx)
 	return err
+}
+
+// WaitMigrated returns once the database fits this version. Only bulwarkcp-api migrates it; others start at the same time after a
+// reboot, which may come in the middle of an update. A newer schema fits as well.
+func (s *Store) WaitMigrated(ctx context.Context) error {
+	p, err := s.migrations()
+	if err != nil {
+		return err
+	}
+	sources := p.ListSources()
+	for {
+		current, err := s.schemaVersion(ctx)
+		if err != nil || current >= sources[len(sources)-1].Version {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("wait for the migration of the database: %w", ctx.Err())
+		case <-time.After(time.Second):
+		}
+	}
+}
+
+// schemaVersion is 0 for a new database.
+func (s *Store) schemaVersion(ctx context.Context) (version int64, err error) {
+	var tables int
+	err = s.DB.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'goose_db_version'").Scan(&tables)
+	if err != nil || tables == 0 {
+		return 0, err
+	}
+	err = s.DB.QueryRowContext(ctx, "SELECT coalesce(max(version_id), 0) FROM goose_db_version WHERE is_applied = 1").Scan(&version)
+	return version, err
 }
 
 func (s *Store) migrations() (*goose.Provider, error) {

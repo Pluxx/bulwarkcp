@@ -139,12 +139,22 @@ const (
 
 // privateNames are files that usually hold passwords or keys. Models never get them, whatever a policy says.
 var (
-	privateNames    = []string{"wp-config*.php", "settings*.php", "localconfiguration.php", "additional.php", "auth.json", "id_*", "*.pem", "*.key", "*.p12", "*.pfx", "*.crt", "*.sql", "*.sql.gz", "*.sqlite*", "*.db", "credentials*", "secrets*", "database.yml", "parameters.y*ml", "configuration.php", "config.inc.php"}
+	privateNames = []string{
+		"wp-config*", "settings*.php", "settings.py", "local_settings.py", "localsettings.php", "env.php", "config.php", "config.local.php", "database.php", "parameters.php",
+		"application*.properties", "application*.y*ml", "appsettings*.json", "client_secret*.json", "*credentials*.json", "my.cnf", "*htpasswd*",
+		"*.env", "*.ini", "*.ppk", "*.tfstate", "*.tfvars", "*.bak", "*.old", "*.orig", "*.save", "*.dist", "*~",
+		"localconfiguration.php", "additional.php", "auth.json", "id_*", "*.pem", "*.key", "*.p12", "*.pfx", "*.crt", "*.sql", "*.sql.gz", "*.sqlite*", "*.db", "credentials*", "secrets*", "database.yml", "parameters.y*ml", "configuration.php", "config.inc.php",
+	}
+	// They explain many errors. A password in them is masked like in every other result.
+	phpSettings     = []string{"php.ini", ".user.ini"}
 	privateFileText = "This file may hold passwords or keys, so AI can't read it."
 )
 
 func privateFile(name string) bool {
 	for part := range strings.SplitSeq(strings.ToLower(path.Clean("/"+name)), "/") {
+		if slices.Contains(phpSettings, part) {
+			continue
+		}
 		if strings.HasPrefix(part, ".") { // .env, .git, .htpasswd, .my.cnf, .ssh
 			return true
 		}

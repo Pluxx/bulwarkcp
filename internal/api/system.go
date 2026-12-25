@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/mail"
 	"net/netip"
@@ -17,8 +18,10 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/costs"
 	"bulwarkcp/internal/distro"
+	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/kernel"
@@ -44,6 +47,11 @@ const maxHits = 20
 func (s *Server) may(ctx context.Context, operation string) bool {
 	p, ok := permissions[operation]
 	return ok && p.openTo(who(ctx)) && (p.Feature == "" || features.Enabled(ctx, s.Store, p.Feature))
+}
+
+// hearsOf hides features about the whole server from people who only look after sites, whether they are on or off.
+func hearsOf(p *auth.Principal, feature string) bool {
+	return feature != "logcheck" || permissions["GetLogCheck"].openTo(p)
 }
 
 func (s *Server) Search(ctx context.Context, in apigen.SearchRequestObject) (apigen.SearchResponseObject, error) {
@@ -133,29 +141,31 @@ func (s *Server) findUsers(ctx context.Context, q string) ([]apigen.SearchHit, e
 }
 
 func (s *Server) settings(ctx context.Context) (out apigen.PanelSettings, err error) {
-	values := map[string]string{}
-	for _, key := range []string{jobs.SettingOptional2FA, jobs.SettingACMEEmail, jobs.SettingACMEStaging, jobs.SettingAutoUpdates, jobs.SettingPHPWayBack, jobs.SettingReport, jobs.SettingServerIPs,
-		jobs.SettingRestartHour, jobs.SettingHTTP2Off, jobs.SettingHTTP3Off} {
-		if values[key], err = s.Store.Setting(ctx, key); err != nil {
-			return out, err
-		}
-	}
 	panel, err := jobs.WantedPanel(ctx, s.Store)
 	if err != nil {
 		return out, err
 	}
+	var failed error
+	value := func(key string) string {
+		v, err := s.Store.Setting(ctx, key)
+		failed = errors.Join(failed, err)
+		return v
+	}
 	out = apigen.PanelSettings{
-		Require2Fa: values[jobs.SettingOptional2FA] != "1", AcmeEmail: values[jobs.SettingACMEEmail], AcmeStaging: values[jobs.SettingACMEStaging] == "1",
-		ConfirmActions:      new(values[jobs.SettingConfirmActions] != "0"),
-		PhpWayBack:          new(values[jobs.SettingPHPWayBack] != "0"),
-		AutoRestartHour:     new(jobs.RestartHour(values[jobs.SettingRestartHour])),
-		Http2:               new(values[jobs.SettingHTTP2Off] != "1"),
-		Http3:               new(values[jobs.SettingHTTP3Off] != "1"),
+		Require2Fa: value(jobs.SettingOptional2FA) != "1", AcmeEmail: value(jobs.SettingACMEEmail), AcmeStaging: value(jobs.SettingACMEStaging) == "1",
+		ConfirmActions:      new(value(jobs.SettingConfirmActions) != "0"),
+		PhpWayBack:          new(value(jobs.SettingPHPWayBack) != "0"),
+		AutoRestartHour:     new(jobs.RestartHour(value(jobs.SettingRestartHour))),
+		Http2:               new(value(jobs.SettingHTTP2Off) != "1"),
+		Http3:               new(value(jobs.SettingHTTP3Off) != "1"),
 		SaveMemory:          kernel.SavesMemory(),
-		AutoSecurityUpdates: values[jobs.SettingAutoUpdates] == "1", Report: apigen.PanelSettingsReport(values[jobs.SettingReport]),
+		AutoSecurityUpdates: value(jobs.SettingAutoUpdates) == "1", Report: apigen.PanelSettingsReport(value(jobs.SettingReport)),
 		Hostname: panel.Hostname, PanelIps: append([]string{}, panel.AllowIPs...),
 	}
-	entered := append([]string{}, fromJSON[[]string](values[jobs.SettingServerIPs])...)
+	entered := append([]string{}, fromJSON[[]string](value(jobs.SettingServerIPs))...)
+	if failed != nil {
+		return out, fmt.Errorf("read the settings: %w", failed)
+	}
 	out.ServerIps = &entered
 	out.Languages = ptr(languages.Enabled(ctx, s.Store))
 	if !out.Report.Valid() {
@@ -351,6 +361,8 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 	if err != nil {
 		return nil, err
 	}
+	// The change is stored already, so a lost event is no reason to report a failure.
+	_ = events.Publish(ctx, s.Store, events.Event{Type: "system", Data: map[string]any{}})
 	if protocols != 0 {
 		s.announce(ctx, protocols)
 	}

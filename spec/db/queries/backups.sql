@@ -40,6 +40,9 @@ SELECT sqlc.embed(backup_plans), sites.name FROM backup_plans JOIN sites ON site
 WHERE backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed') ORDER BY backup_plans.site_id;
 -- name: SetBackupStarted :exec
 UPDATE backup_plans SET last_run_at = ? WHERE site_id = ?;
+-- name: RepeatCanceledBackup :exec
+UPDATE backup_plans SET last_run_at = 0 WHERE backup_plans.site_id = sqlc.arg(site_id) AND EXISTS (
+    SELECT 1 FROM jobs j WHERE j.site_id = backup_plans.site_id AND j.kind = 'backup.run' AND j.state = 'canceled' AND j.finished_at >= sqlc.arg(since));
 -- name: SetBackupOk :exec
 UPDATE backup_plans SET last_ok_at = ? WHERE site_id = ?;
 

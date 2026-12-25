@@ -12,6 +12,7 @@ export const adminHandlers = {
     if (body.hostname && !body.hostname.includes('.')) throw new MockError(400, 'invalid', 'Enter a full host name such as panel.example.com.', 'hostname');
     const moved = ['hostname', 'panel_ips'].some((key) => JSON.stringify(world.settings[key as 'hostname']) !== JSON.stringify(body[key]));
     Object.assign(world.settings, body);
+    world.emit('system', {});
     return moved ? startJob(world, 'panel.apply', body.hostname ? `Set up ${body.hostname}` : 'Close the panel for the internet') : {};
   },
   getSecurityReport: (): S['SecurityReport'] => ({

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"regexp"
@@ -199,6 +200,9 @@ func rcloneHelper([]string) error {
 	}
 	ctx, stop := helperContext()
 	defer stop()
+	if err := checkStorageHost(ctx, j.Repository, net.DefaultResolver.LookupNetIP); err != nil {
+		return err
+	}
 	if err := j.configure(); err != nil {
 		return err
 	}

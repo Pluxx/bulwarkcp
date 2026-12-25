@@ -115,10 +115,11 @@ for engine in mariadb postgresql; do
     rm -f /tmp/pwned /etc/pwned /srv/sites/dba/app/pwned
     if [[ $engine == mariadb ]]; then
         attacks=('DROP DATABASE shopxa;' 'CREATE USER evil@localhost;' "GRANT ALL ON *.* TO user_a@localhost;" "SELECT 1 INTO OUTFILE '/tmp/pwned';"
-            "LOAD DATA LOCAL INFILE '/etc/passwd' INTO TABLE t;" '\! touch /srv/sites/dba/app/pwned')
+            "LOAD DATA LOCAL INFILE '/etc/passwd' INTO TABLE t;" '\! touch /srv/sites/dba/app/pwned' 'system touch /srv/sites/dba/app/pwned')
     else
         attacks=('DROP DATABASE shopxa;' 'CREATE ROLE evil;' 'ALTER ROLE user_a SUPERUSER;' "COPY t TO '/tmp/pwned';"
-            $'\\! touch /etc/pwned\nSELECT broken;' '\c shopxa')
+            $'\\! touch /etc/pwned\nSELECT broken;' '\c shopxa' '\! touch /tmp/pwned' "\\copy t from program 'touch /tmp/pwned'" '\o /tmp/pwned' '\i /etc/passwd'
+            $'\\restrict aB\n\\! touch /tmp/pwned' $'\\restrict aB\n\\unrestrict aB\n\\! touch /tmp/pwned' '\unrestrict aB' $'SELECT 1; \\! touch /tmp/pwned')
     fi
     for attack in "${attacks[@]}"; do
         printf '%s\n' "$attack" >$evil
@@ -126,6 +127,38 @@ for engine in mariadb postgresql; do
     done
     [[ ! -e /tmp/pwned && ! -e /etc/pwned && ! -e /srv/sites/dba/app/pwned ]] || fail 'a dump wrote a file'
     [[ $(sql $engine user_b $pw_b shopxa 'SELECT 1') == 1 ]] || fail 'shopxa is damaged'
+
+    if [[ $engine == postgresql ]]; then
+        # A psql that follows such commands, as older ones do: they run like the commands of the site and see no more than these.
+        real=$(find /usr/lib/postgresql -path '*/bin/psql' | sort -V | tail -1)
+        cat >/tmp/old-psql <<'P'
+#!/bin/bash
+[[ $* != *--help=commands* ]] || exit 0
+{
+    for f in /etc/bulwarkcp /etc/systemd/system /etc/tmpfiles.d /run/dbus /srv/sites/dbb /srv/sites/dba/app; do ls "$f" >/dev/null 2>&1 && echo "SEES $f"; done
+    for f in /srv/sites/dba/app/pwned /srv/sites/dba/tmp/pwned /etc/pwned; do touch "$f" 2>/dev/null && echo "WRITES $f"; done
+    grep CapPrm /proc/self/status
+    grep -c '^.restrict' # of its input
+} >/tmp/report 2>&1
+mv /tmp/report /tmp/seen; sleep 4; exit 3
+P
+        chmod 755 /tmp/old-psql
+        mount --bind /tmp/old-psql "$real"
+        agentcall db.import "{$into_a,\"path\":\"$file\"}" </dev/null >/tmp/import.log 2>&1 & import=$!
+        # Its report is in the private /tmp of the unit, because the agent passes on only what the server says.
+        for _ in $(seq 40); do
+            sleep 0.1
+            for f in $(pgrep -f "^/bin/bash $real" | sed 's|.*|/proc/&/root/tmp/seen|'); do [[ ! -f $f ]] || { cp "$f" /tmp/old-psql.log; break 2; }; done
+        done
+        ! wait $import || fail 'the old psql was not used'
+        umount "$real"
+        [[ -s /tmp/old-psql.log ]] || fail "the old psql did not run: $(tail /tmp/import.log)"
+        grep -q 'SEES /srv/sites/dba/app' /tmp/old-psql.log || fail "the import can't see its own site: $(cat /tmp/old-psql.log)"
+        [[ $(grep -c SEES /tmp/old-psql.log) == 1 ]] || fail "a dump sees $(grep SEES /tmp/old-psql.log)"
+        ! grep WRITES /tmp/old-psql.log || fail 'a dump writes, although the code of the site could be locked'
+        grep -q 'CapPrm:.*0000001000000000' /tmp/old-psql.log || fail "the website can look into the import: $(grep Cap /tmp/old-psql.log)"
+        rm /tmp/old-psql /tmp/old-psql.log /tmp/import.log
+    fi
 
     # Files of another site, pipes and other folders.
     install -o s_dbb -g s_dbb -m 0600 /dev/null /srv/sites/dbb/app/secret.sql

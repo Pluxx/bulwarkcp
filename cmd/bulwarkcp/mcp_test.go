@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -46,6 +47,29 @@ func TestBridge(t *testing.T) {
 	for _, line := range lines {
 		if !json.Valid([]byte(line)) {
 			t.Errorf("not one message a line: %q", line)
+		}
+	}
+}
+
+func TestBridgeEndsWithoutAToken(t *testing.T) {
+	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer panel.Close()
+	for _, request := range []string{`{"jsonrpc":"2.0","id":7,"method":"tools/list"}`, `{"jsonrpc":"2.0","method":"notifications/initialized"}`} {
+		var out bytes.Buffer
+		renewed := false
+		b := newBridge(&out, func(_ context.Context, renew bool) (string, error) {
+			renewed = renewed || renew
+			return "old", nil
+		})
+		b.url = panel.URL
+		in, app := io.Pipe() // stays open, like that of an app
+		go func() { _, _ = io.WriteString(app, request+"\n") }()
+		if err := b.run(t.Context(), in); !errors.Is(err, errRefused) || !renewed {
+			t.Errorf("%v, asked for a new token: %v", err, renewed)
+		}
+		app.Close()
+		if answered := strings.Contains(out.String(), `"id":7,`); answered != strings.Contains(request, `"id":7`) {
+			t.Errorf("%s: %q", request, out.String())
 		}
 	}
 }

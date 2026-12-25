@@ -37,11 +37,10 @@ func readProcesses(r *reader, now []float64) {
 	clear(now)
 	r.eachProcess(func(dir string) {
 		now[0]++
-		r.lines(dir+"/stat", func(line []byte) {
-			if i := bytes.LastIndexByte(line, ')'); i >= 0 && len(line) > i+2 && line[i+2] == 'Z' {
-				now[1]++
-			}
-		})
+		line := r.stat(dir)
+		if i := bytes.LastIndexByte(line, ')'); i >= 0 && len(line) > i+2 && line[i+2] == 'Z' {
+			now[1]++
+		}
 	})
 }
 

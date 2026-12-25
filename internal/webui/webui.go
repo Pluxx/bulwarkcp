@@ -9,12 +9,15 @@ import (
 	"io"
 	"io/fs"
 	"mime"
+	"net"
 	"net/http"
 	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"bulwarkcp/internal/ldb"
 )
 
 // `pnpm build:embed` fills dist. Without a build it holds only .gitkeep.
@@ -22,10 +25,25 @@ import (
 //go:embed all:dist
 var embedded embed.FS
 
-// The UI has no inline code and loads nothing from elsewhere. Forms are not limited (form-action), because opening LDB
-// posts a one-time token to its own port. web/scripts/serve.ts uses the same headers for the browser tests.
+// The UI has no inline code and loads nothing from elsewhere. Forms go to the panel and to LDB only, see
+// policyFor. web/scripts/serve.ts uses the same headers for the browser tests.
 // Trusted Types: only Svelte's templates and the event worker (web/src/lib/events/stream.ts) may turn text into markup or code.
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html bcp-worker"
+
+var plainHost = regexp.MustCompile(`^[a-z0-9.-]+$`) // anything else could add rules of its own
+
+// policyFor allows forms to LDB, which signs people in with a one-time token on its own port.
+func policyFor(r *http.Request) string {
+	host := strings.ToLower(r.Host)
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	policy := contentSecurityPolicy + "; form-action 'self' http://127.0.0.1:" + ldb.TunnelPort
+	if plainHost.MatchString(host) {
+		policy += " http://" + host + ":" + ldb.TunnelPort + " https://" + host + ":" + ldb.Port
+	}
+	return policy
+}
 
 // The system's MIME table may be missing or odd, so the types of our own files are fixed.
 var contentTypes = map[string]string{
@@ -56,7 +74,7 @@ func Handler(languages func(context.Context) []string) http.Handler {
 func handler(dist fs.FS, languages func(context.Context) []string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", contentSecurityPolicy)
+		h.Set("Content-Security-Policy", policyFor(r))
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin") // LDB checks that its sign-in comes from here; links leave it out
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")

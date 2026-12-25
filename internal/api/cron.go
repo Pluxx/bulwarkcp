@@ -108,9 +108,9 @@ func (s *Server) ListAllCron(ctx context.Context, _ apigen.ListAllCronRequestObj
 }
 
 // cronJob enqueues work on a stored command of a site.
-func (s *Server) cronJob(ctx context.Context, q *db.Queries, site db.Site, id int64, kind, title string) (int64, error) {
-	return s.enqueueIn(ctx, q, jobs.Spec{Kind: kind, Title: title + " " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
-		Args: jobs.CronArgs{SiteID: site.ID, ID: id}})
+func (s *Server) cronJob(ctx context.Context, q *db.Queries, site db.Site, kind, title string, args jobs.CronArgs) (int64, error) {
+	args.SiteID = site.ID
+	return s.enqueueIn(ctx, q, jobs.Spec{Kind: kind, Title: title + " " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID, Args: args})
 }
 
 // withSite runs change in a transaction and announces the job it returns.
@@ -149,7 +149,7 @@ func (s *Server) CreateCron(ctx context.Context, in apigen.CreateCronRequestObje
 		if err != nil {
 			return 0, err
 		}
-		return s.cronJob(ctx, q, site, id, "cron.apply", "Add a scheduled command of")
+		return s.cronJob(ctx, q, site, "cron.apply", "Add a scheduled command of", jobs.CronArgs{ID: id, New: true})
 	})
 	if err != nil {
 		return nil, err
@@ -163,15 +163,19 @@ func (s *Server) UpdateCron(ctx context.Context, in apigen.UpdateCronRequestObje
 		return nil, err
 	}
 	ref, err := s.withSite(ctx, in.SiteID, func(q *db.Queries, site db.Site) (int64, error) {
-		n, err := q.UpdateCronJob(ctx, db.UpdateCronJobParams{Name: c.Name, Schedule: c.Schedule, Command: toJSON(c.Command),
+		previous, err := q.GetCronJob(ctx, db.GetCronJobParams{ID: in.ID, SiteID: site.ID})
+		if err != nil {
+			return 0, notFoundOr(err)
+		}
+		if err := stillBase(ctx, previous); err != nil {
+			return 0, err
+		}
+		_, err = q.UpdateCronJob(ctx, db.UpdateCronJobParams{Name: c.Name, Schedule: c.Schedule, Command: toJSON(c.Command),
 			TimeoutS: int64(c.TimeoutS), Enabled: flag(c.Enabled), ID: in.ID, SiteID: site.ID})
 		if err != nil {
 			return 0, err
 		}
-		if n == 0 {
-			return 0, errNotFound
-		}
-		return s.cronJob(ctx, q, site, in.ID, "cron.apply", "Change a scheduled command of")
+		return s.cronJob(ctx, q, site, "cron.apply", "Change a scheduled command of", jobs.CronArgs{ID: in.ID, Previous: &previous})
 	})
 	if err != nil {
 		return nil, err
@@ -182,13 +186,17 @@ func (s *Server) UpdateCron(ctx context.Context, in apigen.UpdateCronRequestObje
 // existingCron enqueues work for a command that must belong to the site of the path.
 func (s *Server) existingCron(ctx context.Context, siteID, id int64, kind, title string) (apigen.JobRef, error) {
 	return s.withSite(ctx, siteID, func(q *db.Queries, site db.Site) (int64, error) {
-		if _, err := q.GetCronJob(ctx, db.GetCronJobParams{ID: id, SiteID: site.ID}); err != nil {
+		row, err := q.GetCronJob(ctx, db.GetCronJobParams{ID: id, SiteID: site.ID})
+		if err != nil {
 			return 0, notFoundOr(err)
+		}
+		if err := stillBase(ctx, row); err != nil {
+			return 0, err
 		}
 		if kind == "cron.run" && site.State == "suspended" {
 			return 0, errSuspended
 		}
-		return s.cronJob(ctx, q, site, id, kind, title)
+		return s.cronJob(ctx, q, site, kind, title, jobs.CronArgs{ID: id})
 	})
 }
 

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/agent/siteops"
 )
 
 func init() {
@@ -141,21 +143,9 @@ func importDump(ctx context.Context, in ops.DBImportIn) error {
 	if err != nil {
 		return err
 	}
-	props := []string{
-		"NoNewPrivileges=yes", "CapabilityBoundingSet=", "ProtectSystem=strict", "ProtectHome=yes", "PrivateTmp=yes", "PrivateDevices=yes",
-		"ProtectProc=invisible", "ProtectKernelTunables=yes", "ProtectControlGroups=yes", "RestrictNamespaces=yes", "RestrictSUIDSGID=yes",
-		"LockPersonality=yes", "MemoryMax=1G", "TasksMax=64", "RuntimeMaxSec=3600",
-		"Slice=bulwarkcpsite-" + in.Site + ".slice", // the client can start programs, so the limits of the site count
-	}
-	if in.Engine == "postgresql" {
-		// Password sign-in works over TCP only: Ubuntu's pg_hba.conf compares user names on the socket.
-		props = append(props, "RestrictAddressFamilies=AF_UNIX AF_INET", "IPAddressDeny=any", "IPAddressAllow=127.0.0.1")
-	} else {
-		props = append(props, "RestrictAddressFamilies=AF_UNIX", "PrivateNetwork=yes")
-	}
 	_, err = exec.Host(ctx, exec.Cmd{
-		Bin: exec.Self, Args: []string{"db-import"}, User: siteUser(in.Site), Stdin: bytes.NewReader(job), Log: logLines(ctx),
-	}, props...)
+		Bin: exec.Self, Args: []string{"db-import"}, Stdin: bytes.NewReader(job), Log: logLines(ctx),
+	}, importSandbox(in.Site, in.Engine)...)
 	return shortened(err, func(output string) string {
 		return keepLines(output, func(line string) string {
 			if strings.HasSuffix(line, importedSuffix) {
@@ -164,6 +154,17 @@ func importDump(ctx context.Context, in ops.DBImportIn) error {
 			return line
 		})
 	})
+}
+
+// importSandbox is that of the site's own commands, because a dump may turn the client into one.
+func importSandbox(site, engine string) []string {
+	props := append(siteops.ReadingSandbox(site), "RestrictSUIDSGID=yes", "MemoryMax=1G", "TasksMax=64", "RuntimeMaxSec=3600",
+		"RestrictAddressFamilies=") // empties the list of the sandbox
+	if engine == "postgresql" {
+		// Password sign-in works over TCP only: Ubuntu's pg_hba.conf compares user names on the socket.
+		return append(props, "RestrictAddressFamilies=AF_UNIX AF_INET", "IPAddressDeny=any", "IPAddressAllow=127.0.0.1")
+	}
+	return append(props, "RestrictAddressFamilies=AF_UNIX", "PrivateNetwork=yes")
 }
 
 const importedSuffix = " % imported"
@@ -198,8 +199,11 @@ func importHelper([]string) error {
 		if in.Engine == "mariadb" {
 			return stripDefiners(w, source)
 		}
-		_, err := io.Copy(w, source)
-		return err
+		key := ""
+		if psqlRestricts(ctx) {
+			key = rand.Text()
+		}
+		return restrictDump(w, source, key)
 	}, func(r io.Reader) error {
 		client := importClient(in)
 		client.Stdin, client.Stdout = r, io.Discard
@@ -221,6 +225,44 @@ func importClient(in ops.DBImportIn) exec.Cmd {
 	}}
 }
 
+// psqlRestricts asks for the mode that newer versions of psql have for dumps of others. Without it the sandbox has to do.
+func psqlRestricts(ctx context.Context) bool {
+	help, err := exec.Run(ctx, exec.Cmd{Bin: exec.Psql, Args: []string{"--no-psqlrc", "--help=commands"}})
+	return err == nil && strings.Contains(help, `\restrict `)
+}
+
+var (
+	dumpRestricts   = regexp.MustCompile(`^\\restrict ([0-9A-Za-z]+)\r?\n?$`)
+	dumpUnrestricts = regexp.MustCompile(`^\\unrestrict ([0-9A-Za-z]+)\r?\n?$`)
+)
+
+// restrictDump puts psql into the mode in which it follows no commands such as "\!", which starts programs, or "\copy". The key that would
+// end it stays unknown to the dump. pg_dump does the same with a key of its own; its two lines become empty, because the mode doesn't
+// nest. They only count where pg_dump writes them: after comments, and with the same key at the end.
+func restrictDump(w io.Writer, r io.Reader, key string) error {
+	if key != "" {
+		if _, err := fmt.Fprintf(w, "\\restrict %s\n", key); err != nil {
+			return err
+		}
+	}
+	atTop, own := true, ""
+	return eachLine(r, func(line []byte, start bool) error {
+		if !start {
+			_, err := w.Write(line)
+			return err
+		}
+		if m := dumpRestricts.FindSubmatch(line); m != nil && atTop && own == "" {
+			own, line = string(m[1]), []byte("\n")
+		} else if m := dumpUnrestricts.FindSubmatch(line); m != nil && string(m[1]) == own {
+			own, line, atTop = "", []byte("\n"), true // another dump may follow in the same file
+		} else if text := bytes.TrimSpace(line); len(text) > 0 && !bytes.HasPrefix(text, []byte("--")) {
+			atTop = false
+		}
+		_, err := w.Write(line)
+		return err
+	})
+}
+
 // decompress looks at the content, not at the file name.
 func decompress(r io.Reader) (io.Reader, error) {
 	buffered := bufio.NewReaderSize(r, 64<<10)
@@ -236,14 +278,22 @@ var definer = regexp.MustCompile("(?i)^(\\s*(?:CREATE\\b|/\\*M?!\\d{5,6}\\b)[^'\
 // stripDefiners removes DEFINER clauses, because naming another user needs a right that site users don't have. Views, triggers
 // and routines then belong to the importing user. Only the start of a line is checked: rows can be longer than memory.
 func stripDefiners(w io.Writer, r io.Reader) error {
+	return eachLine(r, func(line []byte, start bool) error {
+		if start {
+			line = definer.ReplaceAll(line, []byte("$1"))
+		}
+		_, err := w.Write(line)
+		return err
+	})
+}
+
+// eachLine passes long lines on in parts; start is true for the first one.
+func eachLine(r io.Reader, do func(part []byte, start bool) error) error {
 	lines := bufio.NewReaderSize(r, 64<<10)
 	start := true
 	for {
 		chunk, err := lines.ReadSlice('\n')
-		if start {
-			chunk = definer.ReplaceAll(chunk, []byte("$1"))
-		}
-		if _, err := w.Write(chunk); err != nil {
+		if err := do(chunk, start); err != nil {
 			return err
 		}
 		if errors.Is(err, io.EOF) {

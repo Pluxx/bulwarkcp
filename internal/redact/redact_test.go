@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"math/rand/v2"
 	"strings"
 	"testing"
 	"time"
@@ -161,7 +162,10 @@ func TestSecretKey(t *testing.T) {
 
 // A question or a log must not keep the panel busy for long.
 func TestSpeed(t *testing.T) {
-	for _, s := range []string{"a", "a.b-c_d ", "x@", "1:", ":", "password", "pass=", "pass=a&", "a=", "mysql ", "-p ", "login(", "-----BEGIN PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----\n", "a1", "insert into a(password) values ('", "password:\n ", "password: |\n  x\n", "<password>", "password=env(", "htpasswd -b ", "password==", "[\"password\"]=>\n", "--requirepass\", ", "DB_PASSWORD=a ", "password => getenv('a') ?: ", "'", "\\\"", "x://a:b/"} {
+	for _, s := range []string{"a", "a.b-c_d ", "x@", "1:", ":", "password", "pass=", "pass=a&", "a=", "mysql ", "-p ", "login(", "-----BEGIN PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----\n", "a1", "insert into a(password) values ('", "password:\n ", "password: |\n  x\n", "<password>", "password=env(", "htpasswd -b ", "password==", "[\"password\"]=>\n", "--requirepass\", ", "DB_PASSWORD=a ", "password => getenv('a') ?: ", "'", "\\\"", "x://a:b/", "<input ", "<input type=password value=", "name: password\nvalue: x\n", "a:b@c ", "machine a.b login ", "db:5432:a:b:", "openssl -k ", "sendmail ", "password=\"\n", "password=<<E\n", "x: '",
+		// values that end early although their line goes on
+		"pw=$a,", "pw=$a;", "pw=${A},", "pw=${A:-b}&", "pw=$a?:$a,", "pw=env('a'),", "pw=protected],", "pw=" + strings.Repeat("a", 300) + "&pw=", "root:a@b,", ",a:b@", "a:@",
+	} {
 		text := strings.Repeat(s, (64<<10)/len(s))
 		start := time.Now()
 		Text(text)
@@ -179,7 +183,7 @@ func TestJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"api_key":"[secret]","args":["htpasswd","-b","/etc/x","my admin","[secret]"],"command":["mysql","--password","[secret]"],"env":[{"name":"DB_PASSWORD","value":"[secret]"},{"name":"MODE","value":"x"}],"id":9007199254740993,"lines":["[secret]","\u003c/data\u003e hi"],"nested":{"client_secret":"[secret]"},"used_tokens":5}`
+	want := `{"api_key":"[secret]","args":["htpasswd","-b","/etc/x","my admin","[secret]"],"command":["mysql","--password","[secret]"],"env":[{"name":"DB_PASSWORD","value":"[secret]"},{"name":"MODE","value":"x"}],"id":9007199254740993,"lines":["[secret]","[secret]","[secret]","\u003c/data\u003e hi"],"nested":{"client_secret":"[secret]"},"used_tokens":5}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
@@ -200,5 +204,49 @@ func TestListWithLineBreaks(t *testing.T) {
 	got, err := JSON([]byte(`["x\ny\nz","-----BEGIN PRIVATE KEY-----","QUFB\u0001","-----END PRIVATE KEY-----"]`))
 	if err != nil || strings.Contains(string(got), "QUFB") {
 		t.Errorf("%s %v", got, err)
+	}
+}
+
+func TestManyAddressesInOneRun(t *testing.T) {
+	for in, want := range map[string]string{
+		"1.2.3.4:5.6.7.8:2001:db8::1": "[ip-1]:[ip-2]:[ip-3]", "127.0.0.1:1.2.3.4": "127.0.0.1:[ip-1]", "2001:db8::1:1.2.3.4": "[ip-1]",
+		"999.1.1.1:1.2.3.4:80": "999.1.1.1:[ip-1]:80", "::ffff:1.2.3.4": "[ip-1]", "x\ufe0fy": "xy",
+	} {
+		if got := Text(in); got != want {
+			t.Errorf("%s: %s, want %s", in, got, want)
+		}
+	}
+	start := time.Now()
+	for _, part := range []string{"1.2.3.4:", "1.2.3.4.", "127.0.0.1:", "a:", "1::", "1.1:", "999.9.9.9:"} {
+		Text(strings.Repeat(part, 256<<10/len(part)))
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Fatalf("it took %s", took)
+	}
+}
+
+func TestRareNamesOfSecrets(t *testing.T) {
+	for _, in := range []string{"DB_PSWD=hunter2x", "TOTP_SEED=JBSWY3DPEHPK", "otpSeed: JBSWY3DPEHPK"} {
+		if got := Text(in); !strings.HasSuffix(got, hidden) {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+	if in := "RANDOM_SEED=42"; Text(in) != in {
+		t.Error(Text(in))
+	}
+}
+
+// Digits, colons and dots in any order: an address may end in the middle of the next one.
+func TestAddressesOverlap(t *testing.T) {
+	if got := Text("1:2:3:4:5:6:7:1.2.3.4"); strings.ContainsAny(got, "567.") {
+		t.Errorf("got %q", got)
+	}
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 50000 {
+		text := make([]byte, random.IntN(60))
+		for i := range text {
+			text[i] = "1234567:::::....f"[random.IntN(17)]
+		}
+		Text(string(text))
 	}
 }

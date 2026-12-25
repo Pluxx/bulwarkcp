@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
+  import { changes, Draft } from '#lib/draft.svelte.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
@@ -12,7 +13,7 @@
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextArea from '#lib/ui/TextArea.svelte';
   import TextField from '#lib/ui/TextField.svelte';
-  import { splitNetworks, warningsFor } from './access.ts';
+  import { covers, splitNetworks, warningsFor } from './access.ts';
   import AddressJob from './AddressJob.svelte';
   import ConfirmActions from './ConfirmActions.svelte';
   import { saveSettings, type Settings } from './queries.ts';
@@ -27,27 +28,31 @@
     newName: 'The old name stops working. Passkeys belong to a name, so they don’t work with the new one: keep an authenticator app ready.', removed: 'Addresses you removed are refused at once. If yours changes, you are locked out too.',
   });
   let { settings }: { settings: Settings } = $props();
+  const inputOf = ({ hostname, panel_ips }: Settings) => ({ hostname, networks: panel_ips.join('\n') });
   // svelte-ignore state_referenced_locally
-  let hostname = $state(settings.hostname);
-  // svelte-ignore state_referenced_locally
-  let networks = $state(settings.panel_ips.join('\n'));
+  const draft = new Draft(inputOf(settings));
+  const input = $derived(draft.value);
+  $effect.pre(() => draft.follow(inputOf(settings)));
   let asking = $state(false);
   let setup = $state.raw<{ job: number; hostname: string }>();
   const disabled = !allowed('updateSettings');
-  const next = $derived({ hostname: hostname.trim().toLowerCase(), panel_ips: splitNetworks(networks) });
+  const accessOf = ({ hostname, networks }: ReturnType<typeof inputOf>) => ({ hostname: hostname.trim().toLowerCase(), panel_ips: splitNetworks(networks) });
+  const next = $derived(accessOf(input));
   const sessions = createQuery(() => ({ queryKey: keys.account.sessions, queryFn: () => ok(api.GET('/account/sessions')), enabled: !disabled }));
   const ownAddress = $derived(sessions.data?.find((session) => session.current)?.ip);
-  const missing = $derived(ownAddress && !/^(127\.|::1$)/.test(ownAddress) && !next.panel_ips.some((network) => network.split('/')[0] === ownAddress) ? ownAddress : undefined);
+  const missing = $derived(ownAddress && !/^(127\.|::1$)/.test(ownAddress) && !next.panel_ips.some((network) => covers(network, ownAddress)) ? ownAddress : undefined);
 
   const form = new Form(async () => {
     if (!form.check({ panel_ips: next.hostname !== '' && next.panel_ips.length === 0 && t('noIps') })) return;
-    if (next.hostname === settings.hostname && next.panel_ips.join() === settings.panel_ips.join()) return toast(t('nothing'));
+    if (!Object.keys(changes(accessOf(draft.base), next)).length) return toast(t('nothing'));
     asking = true;
   }, ['hostname', 'panel_ips']);
   const apply = new Form(async () => {
     try {
-      const job = await saveSettings(next);
-      setup = job === undefined ? undefined : { job, hostname: next.hostname };
+      const sent = $state.snapshot(input);
+      const { hostname } = accessOf(sent);
+      const job = await saveSettings(changes(accessOf(draft.base), accessOf(sent)), () => draft.saved(sent));
+      setup = job === undefined ? undefined : { job, hostname };
     } catch (error) {
       // The dialog goes, so that a message appears at its field.
       asking = false;
@@ -64,11 +69,11 @@
   <Section title={t('title')} text={t('text')}>
     <form class="grid gap-4 p-4" novalidate onsubmit={form.submit}>
       {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
-      <TextField label={t('hostname')} bind:value={hostname} help={t('hostnameHelp')} maxlength={253} autocomplete="off" autocapitalize="off" spellcheck={false} class="max-w-sm" {disabled} error={form.field('hostname')} />
+      <TextField label={t('hostname')} bind:value={input.hostname} help={t('hostnameHelp')} maxlength={253} autocomplete="off" autocapitalize="off" spellcheck={false} class="max-w-sm" {disabled} error={form.field('hostname')} />
       <div>
-        <TextArea label={t('ips')} bind:value={networks} help={t('ipsHelp')} mono rows={4} spellcheck={false} {disabled} error={form.field('panel_ips')} />
+        <TextArea label={t('ips')} bind:value={input.networks} help={t('ipsHelp')} mono rows={4} spellcheck={false} {disabled} error={form.field('panel_ips')} />
         {#if missing && !disabled}
-          <p class="mt-2 flex flex-wrap items-center gap-2 text-[13px]">{t('own', { ip: missing })}<button type="button" class="btn btn-sm" onclick={() => (networks = [...next.panel_ips, missing].join('\n'))}>{t('addOwn')}</button></p>
+          <p class="mt-2 flex flex-wrap items-center gap-2 text-[13px]">{t('own', { ip: missing })}<button type="button" class="btn btn-sm" onclick={() => (input.networks = [...next.panel_ips, missing].join('\n'))}>{t('addOwn')}</button></p>
         {/if}
       </div>
       {#if !disabled}<div><SubmitButton label={t('save')} busy={form.busy} /></div>{/if}

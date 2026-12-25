@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strings"
 
 	"bulwarkcp/internal/agent/validate"
 )
@@ -29,9 +30,25 @@ type LocalPorts struct {
 	Sites  []UIDRange
 	Stacks []UIDRange // with their sub-UIDs
 	Ports  []OwnedPort
+	// StorageGID is the group of root's processes that talk to backup storages; 0: there are none.
+	StorageGID int
 }
 
 func (p LocalPorts) Tenants() []UIDRange { return mergeRanges(slices.Concat(p.Sites, p.Stacks)) }
+
+// ClosedToStorage4 and 6 are what validate keeps backups away from.
+func (p LocalPorts) ClosedToStorage4() string { return closedToStorage(true) }
+func (p LocalPorts) ClosedToStorage6() string { return closedToStorage(false) }
+
+func closedToStorage(v4 bool) string {
+	var out []string
+	for _, n := range validate.ClosedToStorage {
+		if n.Addr().Is4() == v4 {
+			out = append(out, n.String())
+		}
+	}
+	return strings.Join(out, ", ")
+}
 
 // ServicePorts can't be owned by a tenant.
 func (p LocalPorts) ServicePorts() []int { return servicePorts(false) }
@@ -63,6 +80,9 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 		if r.First <= 0 || r.Last < r.First || r.Last > 1<<32-2 {
 			return File{}, fmt.Errorf("not the user IDs of a site or stack: %+v", r)
 		}
+	}
+	if p.StorageGID < 0 {
+		return File{}, fmt.Errorf("not a group: %d", p.StorageGID)
 	}
 	p.Stacks = mergeRanges(p.Stacks)
 	p.Ports = slices.Clone(p.Ports)

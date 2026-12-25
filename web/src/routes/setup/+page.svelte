@@ -1,18 +1,19 @@
 <script lang="ts">
   import { api, ok } from '#lib/api/client.ts';
+  import { allowedPassword } from '#lib/features/auth/password.ts';
   import AuthCard from '#lib/features/auth/AuthCard.svelte';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
-  import { session, setSession } from '#lib/session.svelte.ts';
+  import { session, startClean } from '#lib/session.svelte.ts';
   import Notice from '#lib/ui/Notice.svelte';
   import PasswordField from '#lib/ui/PasswordField.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextField from '#lib/ui/TextField.svelte';
 
   const t = messages('auth.setup', {
-    title: 'Create your account', text: 'This link works once. Next you add a second factor.', name: 'Name', email: 'Email', password: 'Password',
-    passwordHelp: 'At least 12 characters. A few words are easier to remember than symbols.', submit: 'Create account',
-    noName: 'Enter your name.', noEmail: 'Enter an email address.', short: 'Use at least 12 characters.',
+    title: 'Create your account', text: 'This link works once.', name: 'Name', email: 'Email', password: 'Password',
+    passwordHelp: 'At least 12 characters, with an upper and a lower case letter, a digit and a special character such as $.', submit: 'Create account',
+    noName: 'Enter your name.', noEmail: 'Enter an email address.', short: 'Use at least 12 characters, with an upper and a lower case letter, a digit and a special character such as $.',
     noLink: 'Open the setup link', noLinkText: 'The installer printed a one-time link. Open it in this browser to create the first account.', newLink: 'Lost it? Create a new one on the server:',
     invited: 'Your invitation link is incomplete. Ask the person who invited you for a new one.', signIn: 'Sign in',
   });
@@ -22,8 +23,9 @@
   let email = $state('');
   let password = $state('');
   const form = new Form(async () => {
-    if (!form.check({ name: !name.trim() && t('noName'), email: !/^\S+@\S+$/.test(email.trim()) && t('noEmail'), password: password.length < 12 && t('short') })) return;
-    setSession(await ok(api.POST('/setup', { body: { token, name: name.trim(), email: email.trim(), password } })));
+    if (!form.check({ name: !name.trim() && t('noName'), email: !/^\S+@\S+$/.test(email.trim()) && t('noEmail'), password: !allowedPassword(password) && t('short') })) return;
+    await ok(api.POST('/setup', { body: { token, name: name.trim(), email: email.trim(), password } }));
+    await startClean('/'); // a new account, perhaps in the browser of somebody else
   }, ['name', 'email', 'password']);
 </script>
 

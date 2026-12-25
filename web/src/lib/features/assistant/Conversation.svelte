@@ -17,8 +17,11 @@
     log: 'Conversation', empty: 'What would you like to know?', emptyText: 'Ask about sites, logs, jobs or metrics. It only looks around by itself; changes wait for your approval.',
     you: 'You', ai: 'Assistant', thinking: 'Thinking…', answering: 'The assistant is answering.', ready: 'The answer is complete.', used: 'Looked at: {tools}', stopped: 'Stopped.', lost: 'Stopped. The next question starts a new conversation.',
     question: 'Your question', send: 'Send', stop: 'Stop', page: 'The name of this page is sent along: {page}', wrong: 'Answers are written by AI and can be wrong.', change: 'This needs a developer’s approval.', restart: 'New conversation', carry: 'Let the assistant carry on', carryText: 'I decided about your proposal. Look at the result and carry on.', settings: 'Open settings',
+    provider: 'This conversation belongs to another AI provider, region or model than the one chosen now. You can read it, but not continue it.', full: 'This conversation is full. You can read it, but not continue it.', old: 'This conversation is from an older version of the panel. You can read it, but not continue it.', off: 'The assistant can’t answer at the moment, so this conversation can only be read.', fresh: 'Start a new one',
     idea1: 'Is anything wrong on this server?', idea2: 'Which jobs failed lately, and why?', idea3: 'What fills the disk?',
   });
+  /** Why this can only be read, without the field for a question. */
+  let { readonly }: { readonly?: NonNullable<typeof chat.closed> | 'off' | undefined } = $props();
   const IDEAS = [t('idea1'), t('idea2'), t('idea3')];
   let draft = $state('');
   /** The message whose proposal was just decided. */
@@ -32,7 +35,7 @@
   });
 
   /** These conversations take no more questions. */
-  const over = $derived(['conversation_full', 'conversation_closed'].includes(chat.error?.code ?? ''));
+  const over = $derived(['conversation_full', 'conversation_closed', 'conversation_provider'].includes(chat.error?.code ?? ''));
 
   /** A question from a button on a page starts a conversation of its own. */
   $effect(() => {
@@ -45,6 +48,11 @@
     });
   });
 
+  async function startOver() {
+    chat.open();
+    await tick();
+    (document.getElementById('assistant-question') ?? document.querySelector<HTMLElement>('.side-panel'))?.focus(); // the button is gone
+  }
   function send(event: Event) {
     event.preventDefault();
     const text = draft.trim();
@@ -65,7 +73,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <div class="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2" role="region" aria-label={t('log')} tabindex="0" bind:this={box}>
-  {#if chat.messages.length === 0}<EmptyState icon="sparkles" heading="h3" title={t('empty')} text={t('emptyText')}>
+  {#if chat.messages.length === 0 && !readonly}<EmptyState icon="sparkles" heading="h3" title={t('empty')} text={t('emptyText')}>
     <ul class="grid justify-items-center gap-2">{#each IDEAS as idea (idea)}<li><button type="button" class="btn btn-sm h-auto min-h-7 py-1 whitespace-normal" onclick={() => ask(idea)}>{idea}</button></li>{/each}</ul>
   </EmptyState>{/if}
   <ol class="divide-y divide-border">
@@ -79,7 +87,7 @@
           <Markdown text={message.text} />
           {#if writing && !message.text}<p class="flex items-center gap-1.5 text-[13px] text-muted"><Icon name="loader" class="spin size-3.5" /><span class="min-w-0 break-words">{message.note || t('thinking')}</span></p>{/if}
           {#each message.changes as id (id)}{#if can('developer')}<ChangeById {id} ondecided={() => (decided = i)} />{:else}<Notice>{t('change')}</Notice>{/if}{/each}
-          {#if decided === i && i === chat.messages.length - 1 && !chat.busy && !over}<div><button type="button" class="btn btn-sm" onclick={() => ask(t('carryText'))}>{t('carry')}</button></div>{/if}
+          {#if decided === i && i === chat.messages.length - 1 && !chat.busy && !over && !readonly}<div><button type="button" class="btn btn-sm" onclick={() => ask(t('carryText'))}>{t('carry')}</button></div>{/if}
           {#if message.stopped}<p class="text-xs text-muted">{chat.id ? t('stopped') : t('lost')}</p>{/if}
         {/if}
       </li>
@@ -92,15 +100,22 @@
   </Notice></div>{/if}
 </div>
 <p class="sr-only" role="status">{chat.busy ? t('answering') : chat.messages.length ? t('ready') : ''}</p>
-<form class="shrink-0 border-t border-border p-3" onsubmit={send}>
-  <label class="sr-only" for="assistant-question">{t('question')}</label>
-  <textarea
-    id="assistant-question" class="textarea" rows="2" maxlength="20000" placeholder={t('question')} bind:value={draft}
-    onkeydown={(event) => event.key === 'Enter' && !event.shiftKey && !event.isComposing && send(event)}
-  ></textarea>
-  <div class="mt-2 flex items-end gap-3">
-    <p class="min-w-0 flex-1 text-xs text-muted">{#if place.path}{t('page', { page: place.path })}.{' '}{/if}{t('wrong')}</p>
-    {#if chat.busy}<button type="button" class="btn btn-sm" onclick={() => chat.stop()}><Icon name="square" />{t('stop')}</button>
-    {:else}<button type="submit" class="btn btn-sm btn-primary" disabled={!draft.trim() || over}>{t('send')}</button>{/if}
+{#if readonly}
+  <div class="grid shrink-0 gap-2 border-t border-border p-3">
+    <Notice>{t(readonly)}</Notice>
+    {#if readonly !== 'off'}<div><button type="button" class="btn btn-sm btn-primary" onclick={startOver}><Icon name="plus" />{t('fresh')}</button></div>{/if}
   </div>
-</form>
+{:else}
+  <form class="shrink-0 border-t border-border p-3" onsubmit={send}>
+    <label class="sr-only" for="assistant-question">{t('question')}</label>
+    <textarea
+      id="assistant-question" class="textarea" rows="2" maxlength="20000" placeholder={t('question')} bind:value={draft}
+      onkeydown={(event) => event.key === 'Enter' && !event.shiftKey && !event.isComposing && send(event)}
+    ></textarea>
+    <div class="mt-2 flex items-end gap-3">
+      <p class="min-w-0 flex-1 text-xs text-muted">{#if place.path}{t('page', { page: place.path })}.{' '}{/if}{t('wrong')}</p>
+      {#if chat.busy}<button type="button" class="btn btn-sm" onclick={() => chat.stop()}><Icon name="square" />{t('stop')}</button>
+      {:else}<button type="submit" class="btn btn-sm btn-primary" disabled={!draft.trim() || over}>{t('send')}</button>{/if}
+    </div>
+  </form>
+{/if}

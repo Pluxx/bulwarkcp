@@ -362,6 +362,29 @@ func TestStackSecretsNeedConfirmation(t *testing.T) {
 	p.want(403, "reauth_required", "POST", "/stacks/1/console", map[string]any{"command": "env", "service": "web"})
 	a.work()
 	p.want(202, "", "PUT", "/stacks/1", input)
+	a.work()
+
+	// So can the stored variables of a stack that was written by hand.
+	change := func(env []map[string]string) map[string]any {
+		next := customStack("web", strings.Replace(testCompose, "nginx:1.29", "nginx:1.30", 1))
+		if env != nil {
+			next["env"] = env
+		}
+		return next
+	}
+	p.want(403, "reauth_required", "PUT", "/stacks/1", change(nil))
+	p.want(403, "reauth_required", "PUT", "/stacks/1", change([]map[string]string{{"name": "TOKEN", "value": ""}}))
+	_, token, err := a.Auth.NewAPIToken(t.Context(), p.user.ID, nil, "ci", false, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ci := &person{api: a, header: map[string][]string{"Authorization": {"Bearer " + token}}}
+	ci.want(403, "browser_only", "PUT", "/stacks/1", change(nil))
+	same := customStack("web", testCompose)
+	same["limits"] = map[string]any{"memory_mb": 1024, "cpu_percent": 100, "tasks": 128}
+	p.want(202, "", "PUT", "/stacks/1", same)
+	a.work()
+	ci.want(202, "", "PUT", "/stacks/1", change([]map[string]string{{"name": "TOKEN", "value": "s3cret-value"}}))
 
 	// Under a Compose file of one's own, the generated passwords of a recipe can be printed.
 	limits := map[string]any{"memory_mb": 2048, "cpu_percent": 200, "tasks": 256}

@@ -36,7 +36,7 @@ func (a *Agent) installLDB(ctx context.Context) error {
 		return err
 	}
 	// In a unit of its own, as after a package installation: the agent's sandbox is too narrow for a part of the setup.
-	unlock, err := a.locks.lock(ctx, nginxLock)
+	unlock, err := a.locks.lock(ctx, nginxLock) // setup itself takes the lock file
 	if err != nil {
 		return err
 	}

@@ -47,6 +47,14 @@ export function toConfig({ page_cache: cache, performance, ...draft }: SettingsD
   };
 }
 
+/** The server counts redirects without the empty rows, which are not sent. */
+export function fieldInDraft({ redirects }: Pick<SettingsDraft, 'redirects'>, field: string): string {
+  const [, index, part] = /^redirects\.(\d+)\.(.+)$/.exec(field) ?? [];
+  if (index === undefined) return field;
+  const sent = redirects.flatMap(({ from, to }, row) => (from.trim() || to.trim() ? [row] : []));
+  return `redirects.${sent[Number(index)] ?? index}.${part}`;
+}
+
 /** Each runtime has its own PHP versions; the worker belongs to FrankenPHP. */
 export const useRuntime = (draft: SettingsDraft, runtime: Runtime, version: string): SettingsDraft => ({
   ...draft, php_version: version, php: { ...draft.php, runtime, worker_script: undefined, workers: undefined },

@@ -6,23 +6,26 @@
   const t = messages('ui.secret', { once: 'Copy it now: it will not be shown again.', copy: 'Copy', download: 'Download', print: 'Print' });
   /** A secret or a list of codes that the server shows only this once. With `file`, its name, it can also be saved and printed. */
   let { label, value, note = t('once'), file }: { label: string; value: string | string[]; note?: string; file?: string } = $props();
+  let taken = $state(false);
   const text = $derived(Array.isArray(value) ? value.join('\n') : value);
 
   function download() {
+    taken = true;
     const url = URL.createObjectURL(new Blob([`${label} · ${location.host}\n\n${text}\n`], { type: 'text/plain' }));
     Object.assign(document.createElement('a'), { href: url, download: file }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 </script>
 
-<section class="print-sheet border border-warning" aria-label={label}>
+<!-- Dialog asks before it closes over a secret that nobody took. -->
+<section data-untaken={taken ? undefined : ''} class="print-sheet border border-warning" aria-label={label}>
   <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-xs">
     <Icon name="triangle-alert" class="text-warning" />
     <p class="min-w-0 flex-1 basis-48"><strong class="font-semibold">{label}.</strong> {note}</p>
-    <CopyButton value={text} label={t('copy')} text />
+    <CopyButton value={text} label={t('copy')} text oncopied={() => (taken = true)} />
     {#if file}
       <button type="button" class="btn btn-sm" onclick={download}><Icon name="download" />{t('download')}</button>
-      <button type="button" class="btn btn-sm" onclick={() => window.print()}>{t('print')}</button>
+      <button type="button" class="btn btn-sm" onclick={() => { taken = true; window.print(); }}>{t('print')}</button>
     {/if}
   </div>
   {#if Array.isArray(value)}

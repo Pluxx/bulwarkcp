@@ -26,15 +26,16 @@ var (
 
 const longestCall = 500
 
-// span is a place where a value starts. end is set when the form says where it ends, name when a name stands before it.
+// span is a place where a value starts. end is set when the form says where it ends, name when a name stands before it. A block
+// has indented lines of its own.
 type span struct {
 	at, next, end int
 	name          string
-	flag          bool
+	flag, block   bool
 }
 
 // hiding returns the parts of a value to hide, and up to where the value is dealt with.
-func hiding(s string, v span) (parts [][2]int, done int) {
+func hiding(s string, v span, list bool) (parts [][2]int, done int) {
 	if v.end > 0 {
 		if plainWord.MatchString(s[v.next:v.end]) {
 			return nil, v.end
@@ -42,18 +43,23 @@ func hiding(s string, v span) (parts [][2]int, done int) {
 		return [][2]int{{v.next, v.end}}, v.end
 	}
 	next := comparison(s, v.next)
-	found := valueAt(s, next)
+	found := startOfValue(s, next, 32) // reading all of it here would take long where many references follow each other
 	switch bare := strings.Trim(found, `"'`); {
 	case found == "" || strings.HasPrefix(found, "protected]") || strings.HasPrefix(found, "private]"):
 		return nil, 0
-	case isPath(v.name, bare):
-		return nil, next + len(found)
-	case rules.MatchString(found):
-		return nil, next + len(found)
+	case isPath(v.name, bare), rules.MatchString(found):
+		return nil, next + len(valueAt(s, next))
+	}
+	if quoted := found[0] == '"' || found[0] == '\''; quoted {
+		found = valueAt(s, next)
+		if end := closingQuote(s, next, found); end > 0 && !list {
+			return [][2]int{{next, end}}, end
+		}
 	}
 	if parts, done, ok := expression(s, next, found); ok {
 		return parts, done
 	}
+	found = valueAt(s, next)
 	if plainWord.MatchString(found) {
 		return nil, 0
 	}
@@ -176,8 +182,11 @@ func orElse(s string, from int, parts [][2]int) ([][2]int, int, bool) {
 		return parts, from, true
 	}
 	at := from + len(m)
+	if start := startOfValue(s, at, shortValue); reference.MatchString(start) || call.MatchString(start) {
+		return parts, from, true
+	}
 	found := valueAt(s, at)
-	if found == "" || plainWord.MatchString(found) || reference.MatchString(found) || call.MatchString(found) {
+	if found == "" || plainWord.MatchString(found) {
 		return parts, from, true
 	}
 	return append(parts, [2]int{at, at + len(found)}), at + len(found), true

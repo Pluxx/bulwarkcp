@@ -9,6 +9,10 @@ SELECT * FROM ai_agents WHERE id = ?;
 INSERT INTO ai_agents (name, owner_id, policy, created_at) VALUES (?, ?, ?, ?) RETURNING id;
 -- name: UpdateAgent :execrows
 UPDATE ai_agents SET name = ?, policy = ? WHERE id = ?;
+-- name: ListAgentPolicies :many
+SELECT id, policy FROM ai_agents;
+-- name: SetAgentPolicy :exec
+UPDATE ai_agents SET policy = ? WHERE id = ?;
 -- name: DeleteAgent :execrows
 DELETE FROM ai_agents WHERE id = ?;
 -- name: SetAgentPaused :execrows
@@ -88,12 +92,10 @@ UPDATE change_sets SET state = sqlc.arg(next) WHERE id = sqlc.arg(id) AND state 
 -- name: CancelAgentChangeSets :exec
 UPDATE change_sets SET state = 'rejected', comment = sqlc.arg(comment)
 WHERE agent_id IS NOT NULL AND state = 'pending' AND (sqlc.narg(agent_id) IS NULL OR agent_id = sqlc.narg(agent_id));
--- name: CancelQueuedAgentJobs :exec
-UPDATE jobs SET state = 'canceled', error = 'Canceled', finished_at = sqlc.arg(now)
-WHERE state = 'queued' AND id IN (SELECT c.job_id FROM change_sets c WHERE c.agent_id IS NOT NULL AND (sqlc.narg(agent_id) IS NULL OR c.agent_id = sqlc.narg(agent_id)));
--- name: CancelRunningAgentJobs :exec
-UPDATE jobs SET cancel = 1
-WHERE state = 'running' AND id IN (SELECT c.job_id FROM change_sets c WHERE c.agent_id IS NOT NULL AND (sqlc.narg(agent_id) IS NULL OR c.agent_id = sqlc.narg(agent_id)));
+-- name: OpenJobsOfAgents :many
+SELECT * FROM jobs
+WHERE state IN ('queued', 'running') AND id IN (SELECT c.job_id FROM change_sets c WHERE c.agent_id IS NOT NULL AND (sqlc.narg(agent_id) IS NULL OR c.agent_id = sqlc.narg(agent_id)))
+ORDER BY id;
 -- name: ExpireChangeSets :exec
 UPDATE change_sets SET state = 'expired' WHERE state = 'pending' AND expires_at <= ?;
 -- name: FailStuckChangeSets :exec
@@ -103,15 +105,17 @@ WHERE state = 'approved' AND expires_at < ?;
 DELETE FROM change_sets WHERE created_at < ?;
 
 -- name: ListConversations :many
-SELECT id, title, updated_at FROM ai_conversations WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 100;
+SELECT id, title, updated_at, provider FROM ai_conversations WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 100;
 -- name: GetConversation :one
 SELECT * FROM ai_conversations WHERE id = ? AND user_id = ?;
 -- name: CreateConversation :one
-INSERT INTO ai_conversations (user_id, title, messages_enc, updated_at) VALUES (?, ?, ?, ?) RETURNING id;
+INSERT INTO ai_conversations (user_id, title, messages_enc, updated_at, provider) VALUES (?, ?, ?, ?, ?) RETURNING id;
 -- name: SaveConversation :execrows
 UPDATE ai_conversations SET messages_enc = ?, updated_at = ? WHERE id = ? AND user_id = ?;
 -- name: DeleteConversation :execrows
 DELETE FROM ai_conversations WHERE id = ? AND user_id = ?;
+-- name: DeleteAllConversations :execrows
+DELETE FROM ai_conversations;
 -- name: DeleteOldConversations :exec
 DELETE FROM ai_conversations WHERE updated_at < ?;
 
@@ -127,3 +131,23 @@ SELECT CAST(coalesce(sum(cost_micro), 0) AS INTEGER) FROM ai_usage WHERE month =
 DELETE FROM ai_usage WHERE month < ?;
 -- name: NextChangeSet :one
 SELECT id FROM change_sets WHERE user_id = ? AND state = 'pending' AND expires_at > ? ORDER BY expires_at, id LIMIT 1;
+
+-- name: ListAiProviders :many
+SELECT * FROM ai_providers ORDER BY id;
+-- name: SaveAiProvider :exec
+INSERT INTO ai_providers (id, name, key_enc, region) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, key_enc = excluded.key_enc, region = excluded.region;
+-- name: DeleteAiProvider :exec
+DELETE FROM ai_providers WHERE id = ?;
+-- name: DeleteAiProviders :exec
+DELETE FROM ai_providers;
+-- name: ListAiConsents :many
+SELECT * FROM ai_consents ORDER BY provider, purpose;
+-- name: GiveAiConsent :exec
+INSERT INTO ai_consents (provider, purpose, place, at) VALUES (?, ?, ?, ?)
+ON CONFLICT (provider, purpose) DO UPDATE SET at = CASE place WHEN excluded.place THEN at ELSE excluded.at END, place = excluded.place;
+-- name: WithdrawAiConsent :exec
+DELETE FROM ai_consents WHERE provider = ? AND purpose = ?;
+-- name: WithdrawAiConsents :exec
+DELETE FROM ai_consents WHERE sqlc.narg(provider) IS NULL OR provider = sqlc.narg(provider);
+-- name: DeleteAiSettings :exec
+DELETE FROM settings WHERE key LIKE 'ai.%' OR key LIKE 'logcheck.ai%';

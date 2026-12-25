@@ -239,18 +239,6 @@ func TestFreePorts(t *testing.T) {
 	}
 }
 
-func TestNextStackUID(t *testing.T) {
-	free := func(int) bool { return false }
-	for last, want := range map[string]int{"": 70000, "70000\n": 70001, "80000": 80001, "99999": 0, "x": 0, "1000": 0, "-1": 0} {
-		if got, err := nextStackUID(last, free); got != want || (err == nil) != (want > 0) {
-			t.Errorf("%q: %d %v", last, got, err)
-		}
-	}
-	if got, _ := nextStackUID("70000", func(id int) bool { return id < 70005 }); got != 70005 {
-		t.Errorf("a number in use was given out: %d", got)
-	}
-}
-
 func TestWithLine(t *testing.T) {
 	for _, c := range []struct {
 		text, line string

@@ -91,6 +91,9 @@ func renderDotEnv(env []ops.Env) (string, error) {
 
 // writeProject replaces the project only if Compose accepts it. All of it happens as the stack user: the folder is its own.
 func (s stack) writeProject(ctx context.Context, files map[string]string) error {
+	if err := s.checkReading(ctx, files[composeFile]); err != nil {
+		return err
+	}
 	input, err := json.Marshal(files)
 	if err != nil {
 		return err
@@ -105,6 +108,44 @@ func (s stack) writeProject(ctx context.Context, files map[string]string) error 
 		return proto.Errorf("invalid", "compose: %v", err)
 	}
 	return s.filesHelper(ctx, "commit", nil)
+}
+
+// checkReading lints the project once more as Compose itself reads it, because two YAML readers can differ. Until then Compose may see
+// an "include" that the linter missed, so it works on the text alone: as a user who exists only for this, without the project's folder,
+// the other files of the panel, Docker and network. Variables stay as they are, and nothing is started.
+func (s stack) checkReading(ctx context.Context, project string) error {
+	reading := &tailBuffer{max: 8 << 20}
+	call := composeCall{Project: project, Args: []string{
+		"compose", "--ansi", "never", "--project-name", s.name, "--project-directory", "/project", "--file", "-", "config", "--format", "yaml",
+		"--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--no-normalize", "--no-consistency",
+	}}
+	c, err := helperCall("stack-compose", call)
+	if err != nil {
+		return err
+	}
+	c.Stdout = reading
+	_, err = exec.Host(ctx, c,
+		"DynamicUser=yes", "PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX", "ProtectHome=yes", "PrivateDevices=yes", "PrivateIPC=yes",
+		"ProtectProc=invisible", "RestrictNamespaces=yes", "CapabilityBoundingSet=", "TemporaryFileSystem=/srv:ro /run:ro",
+		"InaccessiblePaths=-/etc/bulwarkcp -/var/lib/docker", "MemoryMax=512M", "TasksMax=128", "RuntimeMaxSec=60", "Slice="+s.slice(),
+	)
+	var failed *exec.Error
+	if errors.As(err, &failed) {
+		failed.Name = "docker compose"
+		return proto.Errorf("invalid", "compose: %v", err)
+	}
+	if err != nil {
+		return err
+	}
+	if err := validate.ComposeReading(project, reading.String()); err != nil {
+		return proto.Errorf("invalid", "compose: %v", err)
+	}
+	return nil
+}
+
+func helperCall(name string, input any) (exec.Cmd, error) {
+	data, err := json.Marshal(input)
+	return exec.Cmd{Bin: exec.Self, Args: []string{name}, Stdin: bytes.NewReader(data)}, err
 }
 
 func (s stack) filesHelper(ctx context.Context, step string, input []byte) error {
@@ -201,6 +242,8 @@ type composeCall struct {
 	Args []string
 	// Starts containers, so the project's paths and ports are checked first.
 	Starts bool
+	// Project is the text of a project for "--file -".
+	Project string
 }
 
 // runCompose returns stdout and stderr together, or stderr only if out takes the rest.
@@ -211,11 +254,11 @@ func (s stack) runCompose(ctx context.Context, out *tailBuffer, log func(string)
 // runHelper starts a helper that talks to the stack's Docker. It counts towards the limits of the stack. Its input goes
 // through stdin, because every local user can read a command line.
 func (s stack) runHelper(ctx context.Context, name string, input any, out *tailBuffer, log func(string)) (string, error) {
-	data, err := json.Marshal(input)
+	c, err := helperCall(name, input)
 	if err != nil {
 		return "", err
 	}
-	c := exec.Cmd{Bin: exec.Self, Args: []string{name}, Stdin: bytes.NewReader(data), User: s.user, Dir: s.home, Env: s.env(), Log: log}
+	c.User, c.Dir, c.Env, c.Log = s.user, s.home, s.env(), log
 	if out != nil {
 		c.Stdout = out
 	}
@@ -236,14 +279,14 @@ func (s stack) runHelper(ctx context.Context, name string, input any, out *tailB
 	return text, err
 }
 
-// stackComposeHelper runs docker as the stack user and stops it when the operation is canceled.
+// stackComposeHelper runs docker as the stack user, or for checkReading as one without any rights, and stops it when the operation is canceled.
 func stackComposeHelper([]string) error {
 	var call composeCall
 	if err := json.NewDecoder(os.Stdin).Decode(&call); err != nil {
 		return fmt.Errorf("read the arguments: %w", err)
 	}
 	if len(call.Args) == 0 || call.Args[0] != "compose" || os.Geteuid() == 0 {
-		return errors.New("usage, as a stack user: stack-compose, with a call of docker compose on stdin")
+		return errors.New("usage, not as root: stack-compose, with a call of docker compose on stdin")
 	}
 	ctx, cancel := helperContext()
 	defer cancel()
@@ -252,7 +295,8 @@ func stackComposeHelper([]string) error {
 			return err
 		}
 	}
-	env := []string{"DOCKER_CONFIG=" + noDockerConfig, "BUILDX_CONFIG=/tmp/buildx"}
+	env := []string{"DOCKER_CONFIG=" + noDockerConfig, "BUILDX_CONFIG=/tmp/buildx",
+		"COMPOSE_EXPERIMENTAL_GIT_REMOTE=false", "COMPOSE_EXPERIMENTAL_OCI_REMOTE=false"} // a project never comes from elsewhere
 	for _, name := range []string{"HOME", "XDG_RUNTIME_DIR", "DOCKER_HOST"} {
 		env = append(env, name+"="+os.Getenv(name))
 	}
@@ -263,7 +307,7 @@ func stackComposeHelper([]string) error {
 		}
 		last = line
 	}
-	_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Docker, Args: call.Args, Env: env, Dir: os.Getenv("HOME"), Stdout: os.Stdout, Log: log})
+	_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Docker, Args: call.Args, Env: env, Dir: os.Getenv("HOME"), Stdin: strings.NewReader(call.Project), Stdout: os.Stdout, Log: log})
 	var failed *exec.Error
 	if errors.As(err, &failed) { // its output is already on stderr
 		os.Exit(max(failed.Code, 1))

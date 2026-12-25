@@ -167,6 +167,8 @@ func TestLdbURL(t *testing.T) {
 	}{
 		{request{host: "localhost"}, "http://localhost:8444/sso.php"},
 		{request{host: "::1"}, "http://127.0.0.1:8444/sso.php"},
+		{request{host: "127.0.0.2"}, "http://127.0.0.2:8444/sso.php"},
+		{request{host: "192.0.2.1"}, "http://127.0.0.1:8444/sso.php"},
 		{request{host: "panel.example.com", https: true}, "https://panel.example.com:844/sso.php"},
 	} {
 		if got := ldbURL(&c.in); got != c.want {
@@ -199,6 +201,9 @@ func TestBackupTargets(t *testing.T) {
 
 	mine, other := a.site("mine"), a.site("other")
 	dev := a.as(auth.RoleDeveloper, mine.ID)
+	if rows := dev.list("/backup-targets"); len(rows) != 1 || rows[0]["repository"] != "" || rows[0]["name"] != "remote" {
+		t.Errorf("somebody with one site sees %v", rows)
+	}
 	backups, foreign := fmt.Sprintf("/sites/%d/backup", mine.ID), fmt.Sprintf("/sites/%d/backup", other.ID)
 	plan := map[string]any{"target_id": created["id"], "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "enabled": true}
 	dev.want(409, "no_backup_plan", "POST", backups+"s", nil)

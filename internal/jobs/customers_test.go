@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"bulwarkcp/internal/store/db"
 )
@@ -100,11 +101,32 @@ func TestCustomersDontBlockTheQueue(t *testing.T) {
 	if !slices.Equal(got, []int64{first, second, ours}) {
 		t.Fatalf("started %v; waiting should be %d, %d and %d", got, waits, third, suspend)
 	}
-	if err := r.Store.CancelJobsOfSite(t.Context(), db.CancelJobsOfSiteParams{SiteID: &a2.ID}); err != nil {
+	if err := CancelJobsOfSite(t.Context(), r.Store.Queries, a2.ID); err != nil {
 		t.Fatal(err)
 	}
 	if job, err := r.Store.ClaimJob(t.Context(), 1<<40); err != nil || job.ID != suspend {
 		t.Fatal("the suspension has to wait for the customers:", job.ID, err)
+	}
+}
+
+func TestCertificateLimitHoldsInJobs(t *testing.T) {
+	r, _ := newRun(t)
+	site := newSite(t, r, "shop")
+	user := customerWith(t, r, "k@example.com", site)
+	r.Job.UserID = &user.ID
+	for range CustomerCertificates {
+		if _, err := Enqueue(t.Context(), r.Store.Queries, r.Box, Spec{Kind: "certificate.issue", UserID: &user.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := certificateForNewSite(t.Context(), r, site, SiteCreateArgs{SiteID: site.ID, Certificate: true}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(jobKinds(t, r)); n != CustomerCertificates {
+		t.Errorf("%d jobs", n)
+	}
+	if site, err := r.Store.GetSite(t.Context(), site.ID); err != nil || site.CertificateID != nil {
+		t.Errorf("the site waits for a certificate that nobody requests: %v", err)
 	}
 }
 
@@ -119,5 +141,50 @@ func TestDatabaseLimitHoldsInJobs(t *testing.T) {
 	}
 	if _, err := addSiteDatabase(t.Context(), r, site, "mariadb"); !errors.Is(err, ErrDatabaseLimit) {
 		t.Fatal("a second database:", err)
+	}
+}
+
+func TestSuspendingKeepsCleanupAndBackup(t *testing.T) {
+	r, _ := newRun(t)
+	site := newSite(t, r, "shop")
+	user := customerWith(t, r, "k@example.com", site)
+	newPlan(t, r, site)
+	now := time.Now()
+	if err := enqueueDueBackups(t.Context(), r.Deps, now); err != nil {
+		t.Fatal(err)
+	}
+	for kind, after := range map[string]time.Time{"site.cleanup": now.Add(time.Hour), "site.scan": {}} {
+		enqueued(t, r, Spec{Kind: kind, SiteID: &site.ID, UserID: &user.ID, After: after, Args: struct{}{}})
+	}
+	if n, err := r.Store.CountQueuedJobsOfUser(t.Context(), &user.ID); err != nil || n != 1 {
+		t.Errorf("%d jobs count towards the limit, %v", n, err)
+	}
+	for _, kind := range unstoppable {
+		enqueued(t, r, Spec{Kind: kind, SiteID: &site.ID, Args: struct{}{}})
+	}
+	if err := CancelJobsOfSite(t.Context(), r.Store.Queries, site.ID); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(jobsIn(t, r.Deps, "queued")); n != len(unstoppable)+1 {
+		t.Errorf("%d jobs go on: not what has to finish", n)
+	}
+	execSQL(t, r.Deps, "DELETE FROM jobs WHERE state = 'queued' AND kind <> 'site.cleanup'")
+	if left := jobsIn(t, r.Deps, "queued"); len(left) != 1 || left[0].Kind != "site.cleanup" || len(left[0].ArgsEnc) == 0 {
+		t.Fatalf("left: %+v", left)
+	}
+	for _, j := range jobsIn(t, r.Deps, "canceled") {
+		if len(j.ArgsEnc) != 0 {
+			t.Errorf("%s keeps its arguments", j.Kind)
+		}
+	}
+	r.Job.CreatedAt = now.Unix()
+	if err := call(t, r, "site.suspend", SiteArgs{SiteID: site.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := enqueueDueBackups(t.Context(), r.Deps, now); err != nil {
+		t.Fatal(err)
+	}
+	if left := jobsIn(t, r.Deps, "queued"); len(left) != 2 || left[0].Kind != "backup.run" {
+		t.Errorf("no backup tonight: %+v", left)
 	}
 }

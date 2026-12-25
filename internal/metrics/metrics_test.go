@@ -270,6 +270,20 @@ func TestListeners(t *testing.T) {
 	}
 }
 
+func TestLineBreakInAProcessName(t *testing.T) {
+	s := newServer(t)
+	s.write("/proc/4242/stat", "4242 (a) \n(b\x1b) S 1 1 1 0 -1 0 0 0 0 0 7 5 0 0 20 0 1 0 1 1000 3")
+	var got []Process
+	(&reader{root: s.root, buf: make([]byte, 4096)}).scan(func(p Process) {
+		if p.PID == 4242 {
+			got = append(got, p)
+		}
+	})
+	if len(got) != 1 || got[0].Command != "a)  (b?" || got[0].CPU != 12 {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestTopProcesses(t *testing.T) {
 	list, err := TopProcesses(t.Context(), "", 20*time.Millisecond)
 	if err != nil || len(list) == 0 {

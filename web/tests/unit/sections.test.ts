@@ -73,7 +73,7 @@ describe('stacks', () => {
   test('the tunnel leads to the web port of the stack', () => {
     expect(setupPort([port(25565), { ...port(13001, 'tcp'), http: true }])).toBe(13001);
     expect(setupPort([port(25565)])).toBeUndefined();
-    expect(tunnelCommand(13001)).toBe('ssh -L 13001:localhost:13001 <user>@<server>');
+    expect(tunnelCommand(13001)).toBe('ssh -L 13001:127.0.0.1:13001 <user>@<server>');
     expect(otherNotes(['The first visitor becomes the admin.', 'Works only over HTTPS.'])).toEqual(['Works only over HTTPS.']);
   });
 });

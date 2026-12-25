@@ -276,9 +276,7 @@ func TestPurgeContinues(t *testing.T) {
 	r, agent := newRun(t)
 	site := newSite(t, r, "shop")
 	newDatabase(t, r, site, "shop", DatabaseActive)
-	if err := r.Store.SetSiteTrash(t.Context(), db.SetSiteTrashParams{State: "trashed", TrashID: "20260101-abcdefgh", TrashedAt: 1, ID: site.ID}); err != nil {
-		t.Fatal(err)
-	}
+	inTrash(t, r, agent, site)
 	raw, _ := json.Marshal(SiteArgs{SiteID: site.ID})
 	agent.on("site.purge", func(map[string]any) (any, error) { return nil, errors.New("disk error") })
 	if err := handlers["site.purge"](t.Context(), r, raw); err == nil || agent.count("db.drop") != 0 {

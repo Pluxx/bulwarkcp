@@ -12,6 +12,8 @@ import (
 
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/assistant"
+	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/packs/protocol"
 	"bulwarkcp/internal/policy"
 	"bulwarkcp/internal/redact"
 	"bulwarkcp/internal/store/db"
@@ -21,6 +23,7 @@ const (
 	parallelQuestions = 4
 	maxNote           = 500
 	saveTimeout       = 10 * time.Second
+	sendTimeout       = 10 * time.Second
 
 	assistantRules = `You are the assistant inside BulwarkCP, a control panel for one Linux server (Ubuntu or Debian) that hosts websites. You help the signed-in person understand and fix problems.
 
@@ -36,21 +39,47 @@ const (
 type conversation struct {
 	// Rules and tools stay what they were at the start, also after an update of the panel: the API refuses earlier
 	// thinking after any change to them. What a tool may do is decided anew at each call.
-	System   string             `json:"system"`
-	Tools    []assistant.Tool   `json:"tools"`
-	History  []json.RawMessage  `json:"history"`
-	Messages []apigen.AiMessage `json:"messages"`
-	Full     bool               `json:"full,omitempty"` // only for reading
+	System string           `json:"system"`
+	Tools  []assistant.Tool `json:"tools"`
+	// The version before the LLM Module knows only one provider and would send it whatever stands in "history", also after a rollback.
+	History    []json.RawMessage  `json:"turns,omitempty"`
+	OldHistory []json.RawMessage  `json:"history,omitempty"`
+	Messages   []apigen.AiMessage `json:"messages"`
+	Full       bool               `json:"full,omitempty"` // only for reading
+	// Pin is where History belongs. Conversations from before the LLM Module have none.
+	Pin  *jobs.AIPin    `json:"pin,omitempty"`
+	Open assistant.Open `json:"open,omitzero"`
 }
 
 func (c conversation) size() (n int) {
 	for _, raw := range c.History {
 		n += len(raw)
 	}
+	for _, r := range c.Open.Results {
+		n += len(r.Text)
+	}
 	for _, m := range c.Messages {
 		n += len(m.Text)
 	}
-	return n
+	return n + len(c.Open.Question)
+}
+
+// closed says why a conversation can only be read, or "". Another place or model can't go on with its history.
+func (c conversation) closed(provider string, now jobs.AIPin) apigen.AiConversationClosed {
+	switch {
+	case c.Full || c.size() > assistant.MaxHistory:
+		return apigen.AiConversationClosedFull
+	case len(c.Tools) == 0 && len(c.History) > 0: // from a version that didn't keep them
+		return apigen.AiConversationClosedOld
+	case provider != now.Provider, c.Pin != nil && *c.Pin != now, c.Pin == nil && provider == jobs.OwnProvider && now.Format != jobs.OldOwnServerFormat:
+		return apigen.AiConversationClosedProvider
+	}
+	return ""
+}
+
+func (s *Server) currentPin(ctx context.Context) (jobs.AIPin, error) {
+	c, err := jobs.LoadAIConfig(ctx, s.Store)
+	return c.Pin(c.Provider, c.Model), err
 }
 
 func conversationLabel(userID int64) string {
@@ -65,14 +94,29 @@ func (s *Server) openConversation(ctx context.Context, id int64) (row db.AiConve
 	if len(row.MessagesEnc) == 0 { // its first question is being answered, or never was
 		return row, conversation{Messages: []apigen.AiMessage{}}, nil
 	}
-	return row, c, s.Box.OpenJSON(conversationLabel(userID), row.MessagesEnc, &c)
+	if err := s.Box.OpenJSON(conversationLabel(userID), row.MessagesEnc, &c); err != nil {
+		return row, c, err
+	}
+	if c.Pin == nil {
+		c.History = c.OldHistory
+	}
+	c.OldHistory = nil
+	return row, c, nil
 }
 
 func (s *Server) ListConversations(ctx context.Context, _ apigen.ListConversationsRequestObject) (apigen.ListConversationsResponseObject, error) {
+	now, err := s.currentPin(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.Store.ListConversations(ctx, who(ctx).User.ID)
 	scope := toolCaller{who: who(ctx)}.scope()
 	return apigen.ListConversations200JSONResponse(mapAll(rows, func(r db.ListConversationsRow) apigen.AiConversation {
-		return apigen.AiConversation{ID: r.ID, Title: s.ai.labels.restore(scope, r.Title), UpdatedAt: r.UpdatedAt}
+		out := apigen.AiConversation{ID: r.ID, Title: s.ai.labels.restore(scope, r.Title), UpdatedAt: r.UpdatedAt, Provider: &r.Provider}
+		if r.Provider != now.Provider {
+			out.Closed = ptr(apigen.AiConversationClosedProvider)
+		}
+		return out
 	})), err
 }
 
@@ -81,7 +125,16 @@ func (s *Server) GetConversation(ctx context.Context, in apigen.GetConversationR
 	if err != nil {
 		return nil, err
 	}
-	return apigen.GetConversation200JSONResponse{ID: row.ID, Title: row.Title, UpdatedAt: row.UpdatedAt, Messages: &c.Messages}, nil
+	now, err := s.currentPin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	title := s.ai.labels.restore(toolCaller{who: who(ctx)}.scope(), row.Title)
+	out := apigen.GetConversation200JSONResponse{ID: row.ID, Title: title, UpdatedAt: row.UpdatedAt, Provider: &row.Provider, Messages: &c.Messages}
+	if closed := c.closed(row.Provider, now); closed != "" {
+		out.Closed = &closed
+	}
+	return out, nil
 }
 
 func (s *Server) DeleteConversation(ctx context.Context, in apigen.DeleteConversationRequestObject) (apigen.DeleteConversationResponseObject, error) {
@@ -94,8 +147,7 @@ func (s *Server) DeleteConversation(ctx context.Context, in apigen.DeleteConvers
 
 // aiProblem turns a reason to stop into an answer of the API.
 func (s *Server) aiProblem(err error) error {
-	var f *assistant.Failure
-	if errors.As(err, &f) {
+	if f, ok := errors.AsType[*assistant.Failure](err); ok {
 		return &Problem{Status: http.StatusBadGateway, Code: f.Code, Message: f.Message}
 	}
 	return err
@@ -128,7 +180,8 @@ func (s *Server) endTurn(userID int64) {
 type answer struct {
 	s      *Server
 	ctx    context.Context
-	client assistant.Client
+	leave  context.CancelFunc
+	model  model
 	caller toolCaller
 	turn   assistant.Turn
 	conv   conversation
@@ -139,10 +192,15 @@ type answer struct {
 	labels labelWriter
 	doing  string
 	w      http.ResponseWriter
+	gone   bool // nobody reads any more
 }
 
 func (s *Server) AskAssistant(ctx context.Context, in apigen.AskAssistantRequestObject) (apigen.AskAssistantResponseObject, error) {
 	if err := errors.Join(checkLength("text", in.Body.Text, maxQuestion), checkLength("context", deref(in.Body.Context), maxContext)); err != nil {
+		return nil, err
+	}
+	m, err := s.askModel(ctx, false) // first, since it also limits how often secrets are opened
+	if err != nil {
 		return nil, err
 	}
 	masker, err := s.knownSecrets(ctx, who(ctx))
@@ -153,10 +211,6 @@ func (s *Server) AskAssistant(ctx context.Context, in apigen.AskAssistantRequest
 	if text == "" {
 		return nil, badInput("text", "Enter a question.")
 	}
-	client, err := s.claude(ctx, false)
-	if err != nil {
-		return nil, err
-	}
 	// The tools get the person's rights but not the session, so nothing here can pass for a confirmed person.
 	person, err := s.Auth.PrincipalFor(ctx, who(ctx).User.ID)
 	if err != nil {
@@ -165,19 +219,26 @@ func (s *Server) AskAssistant(ctx context.Context, in apigen.AskAssistantRequest
 	if err := s.takeTurn(person.User.ID); err != nil {
 		return nil, err
 	}
-	a := &answer{s: s, ctx: ctx, client: client, reply: apigen.AiMessage{Role: "assistant"}}
+	handedOver := false // from then on, sending the answer ends the turn
+	defer func() {
+		if !handedOver {
+			s.endTurn(person.User.ID)
+		}
+	}()
+	a := &answer{s: s, ctx: ctx, model: m, reply: apigen.AiMessage{Role: "assistant"}}
 	a.caller = toolCaller{who: person, policy: policy.Assistant, base: from(ctx)}
 	if err := a.prepare(in.Body, masker, text); err != nil {
-		s.endTurn(person.User.ID)
 		return nil, err
 	}
+	handedOver = true
 	return a, nil
 }
 
 func (a *answer) prepare(in *apigen.AiAsk, masker *redact.Masker, text string) error {
 	userID := a.caller.who.User.ID
-	a.turn = assistant.Turn{Call: a.call, Text: a.text, Spend: a.s.spend(a.caller.who), Note: a.note}
-	if err := a.turn.Spend(a.ctx, assistant.Usage{}); err != nil { // store nothing for a question that can't be answered
+	pin := a.model.payer.Pin
+	a.turn = assistant.Turn{Call: a.call, Refuse: a.refuse, Text: a.text, Spend: a.model.payer.Spend, Note: a.note}
+	if err := a.model.payer.Check(a.ctx); err != nil { // store nothing for a question that can't be answered
 		return a.s.aiProblem(err)
 	}
 	if in.ConversationID != nil {
@@ -185,16 +246,13 @@ func (a *answer) prepare(in *apigen.AiAsk, masker *redact.Masker, text string) e
 		if err != nil {
 			return err
 		}
-		if conv.Full || conv.size()+len(text) > assistant.MaxHistory {
-			return a.s.aiProblem(assistant.ErrFull)
-		}
-		if len(conv.Tools) == 0 && len(conv.History) > 0 { // from a version that didn't keep them
-			return problem(http.StatusConflict, "conversation_closed", "This conversation is from an older version of the panel. Start a new one.")
+		if err := a.s.mayGoOn(conv, row.Provider, pin, len(text)); err != nil {
+			return err
 		}
 		a.id, a.title, a.conv = row.ID, row.Title, conv
 	} else {
 		a.title = clipText(strings.Join(strings.Fields(text), " "), 80)
-		id, err := a.s.Store.CreateConversation(a.ctx, db.CreateConversationParams{UserID: userID, Title: a.title, MessagesEnc: []byte{}, UpdatedAt: time.Now().Unix()})
+		id, err := a.s.Store.CreateConversation(a.ctx, db.CreateConversationParams{UserID: userID, Title: a.title, MessagesEnc: []byte{}, UpdatedAt: time.Now().Unix(), Provider: pin.Provider})
 		if err != nil {
 			return err
 		}
@@ -204,7 +262,8 @@ func (a *answer) prepare(in *apigen.AiAsk, masker *redact.Masker, text string) e
 	if len(a.conv.Tools) == 0 {
 		a.conv.System, a.conv.Tools = assistantRules, a.s.assistantTools(a.ctx, a.caller)
 	}
-	a.turn.System, a.turn.Tools, a.turn.History = a.conv.System, a.conv.Tools, a.conv.History
+	a.conv.Pin = &pin
+	a.turn.System, a.turn.Tools, a.turn.History, a.turn.Open = a.conv.System, a.conv.Tools, a.conv.History, a.conv.Open
 	a.s.ai.labels.remember(a.caller.scope(), masker)
 	a.conv.Messages = append(a.conv.Messages, apigen.AiMessage{Role: "user", Text: a.restore(text)})
 	a.prompt = "Time: " + time.Now().UTC().Format(time.RFC3339) + "\n"
@@ -212,6 +271,19 @@ func (a *answer) prepare(in *apigen.AiAsk, masker *redact.Masker, text string) e
 		a.prompt += "Page open in the panel: " + strings.Join(strings.Fields(masker.Text(*in.Context)), " ") + "\n"
 	}
 	a.prompt += "\n" + text
+	return nil
+}
+
+func (s *Server) mayGoOn(c conversation, provider string, pin jobs.AIPin, more int) error {
+	closed := c.closed(provider, pin)
+	switch {
+	case closed == apigen.AiConversationClosedFull || c.size()+more > assistant.MaxHistory:
+		return s.aiProblem(protocol.ErrFull)
+	case closed == apigen.AiConversationClosedOld:
+		return problem(http.StatusConflict, "conversation_closed", "This conversation is from an older version of the panel. Start a new one.")
+	case closed != "":
+		return problem(http.StatusConflict, "conversation_provider", "This conversation belongs to another AI provider or model. Start a new one.")
+	}
 	return nil
 }
 
@@ -229,15 +301,16 @@ func (a *answer) restore(text string) string { return a.s.ai.labels.restore(a.ca
 func (a *answer) VisitAskAssistantResponse(w http.ResponseWriter) error {
 	defer a.s.endTurn(a.caller.who.User.ID)
 	a.w, a.labels.restore = w, a.restore
+	a.ctx, a.leave = context.WithCancel(a.ctx)
+	defer a.leave()
 	rc := http.NewResponseController(w)
-	_ = rc.SetWriteDeadline(time.Time{})
 	_ = rc.SetReadDeadline(time.Time{}) // else the server's read timeout ends the request
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	a.send("start", map[string]any{"conversation_id": a.id}) // first, so that a stopped conversation can go on
 
-	err := a.client.Answer(a.ctx, &a.turn, a.prompt)
+	err := a.model.client.Answer(a.ctx, &a.turn, a.prompt)
 	a.show(a.labels.rest())
 	a.save(err)
 	if err == nil {
@@ -245,8 +318,7 @@ func (a *answer) VisitAskAssistantResponse(w http.ResponseWriter) error {
 		return nil
 	}
 	out := map[string]any{"code": "internal", "message": "Something went wrong on the server.", "conversation_id": a.id}
-	var f *assistant.Failure
-	if errors.As(err, &f) {
+	if f, ok := errors.AsType[*assistant.Failure](err); ok {
 		out["code"], out["message"] = f.Code, f.Message
 	} else if a.ctx.Err() == nil {
 		a.s.Log.Error("assistant", "error", err)
@@ -258,17 +330,16 @@ func (a *answer) VisitAskAssistantResponse(w http.ResponseWriter) error {
 func (a *answer) save(failure error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(a.ctx), saveTimeout)
 	defer cancel()
-	var f *assistant.Failure
-	if errors.Is(failure, assistant.ErrRefused) {
+	if errors.Is(failure, protocol.ErrRefused) {
 		a.reply.Text = "" // what came before a refusal doesn't count
 	}
-	if errors.As(failure, &f) {
+	if f, ok := errors.AsType[*assistant.Failure](failure); ok {
 		a.reply.Text = strings.TrimSpace(a.reply.Text + "\n\n" + f.Message)
 	}
-	a.conv.History = a.turn.History
+	a.conv.History, a.conv.Open = a.turn.History, a.turn.Open
 	a.conv.Messages = append(a.conv.Messages, a.reply)
 	if a.conv.size() > assistant.MaxHistory { // people can still read it, but it can't go on
-		a.conv.History, a.conv.Full = nil, true
+		a.conv.History, a.conv.Open, a.conv.Full = nil, assistant.Open{}, true
 	}
 	userID := a.caller.who.User.ID
 	sealed, err := a.s.Box.SealJSON(conversationLabel(userID), a.conv)
@@ -280,9 +351,20 @@ func (a *answer) save(failure error) {
 	}
 }
 
+// send gives each event its own time, because the model waits for it. A browser that doesn't read counts as closed.
 func (a *answer) send(event string, data any) {
-	if _, err := fmt.Fprintf(a.w, "event: %s\ndata: %s\n\n", event, toJSON(data)); err == nil {
-		_ = http.NewResponseController(a.w).Flush()
+	if a.gone {
+		return
+	}
+	rc := http.NewResponseController(a.w)
+	_ = rc.SetWriteDeadline(time.Now().Add(sendTimeout))
+	_, err := fmt.Fprintf(a.w, "event: %s\ndata: %s\n\n", event, toJSON(data))
+	if err == nil {
+		err = rc.Flush()
+	}
+	if err != nil && !errors.Is(err, http.ErrNotSupported) {
+		a.gone = true
+		a.leave()
 	}
 }
 
@@ -318,6 +400,17 @@ func (a *answer) call(ctx context.Context, name string, input json.RawMessage) a
 	}
 	c := a.caller
 	c.who = fresh
+	a.showTool(name)
+	res := a.s.callTool(ctx, c, name, input)
+	if res.ChangeSet != 0 {
+		a.reply.ChangeSetID = &res.ChangeSet // the last one, for older versions of the panel
+		a.reply.ChangeSetIds = ptr(append(deref(a.reply.ChangeSetIds), res.ChangeSet))
+		a.send("change_set", map[string]any{"id": res.ChangeSet})
+	}
+	return assistant.Result{Text: res.Text, Error: res.Error}
+}
+
+func (a *answer) showTool(name string) {
 	shown := name
 	if _, ok := findTool(name); !ok && name != changeSetTool.Name {
 		shown = "unknown"
@@ -328,11 +421,10 @@ func (a *answer) call(ctx context.Context, name string, input json.RawMessage) a
 		tools = append(tools, shown)
 		a.reply.Tools = &tools
 	}
-	res := a.s.callTool(ctx, c, name, input)
-	if res.ChangeSet != 0 {
-		a.reply.ChangeSetID = &res.ChangeSet // the last one, for older versions of the panel
-		a.reply.ChangeSetIds = ptr(append(deref(a.reply.ChangeSetIds), res.ChangeSet))
-		a.send("change_set", map[string]any{"id": res.ChangeSet})
-	}
-	return assistant.Result{Text: res.Text, Error: res.Error}
+}
+
+// refuse records the call of a tool that this conversation doesn't have.
+func (a *answer) refuse(ctx context.Context, name string, input json.RawMessage) {
+	a.showTool(name)
+	a.s.recordRefused(ctx, a.caller, name, input)
 }

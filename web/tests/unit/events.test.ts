@@ -40,8 +40,29 @@ test('a new connection continues after the last event and a 401 ends it', async 
 
 test('events make the right data stale', () => {
   expect(staleKeys({ type: 'site', site_id: 3, data: null } as never)).toContainEqual(keys.sites.one(3));
-  expect(staleKeys({ type: 'system', data: null } as never)).toEqual(expect.arrayContaining([keys.session, keys.features]));
+  expect(staleKeys({ type: 'system', data: null } as never)).toEqual(expect.arrayContaining([keys.session, keys.features, keys.settings, keys.ai.settings]));
   expect(staleKeys({ type: 'job', data: { id: 1, kind: 'feature.set' } } as never)).toContainEqual(keys.session);
   expect(staleKeys({ type: 'job.log', data: { id: 1, lines: [] } } as never)).toEqual([]);
   expect(staleKeys({ type: 'resync', data: null })).toEqual([[]]);
+});
+
+test('the shared stream ends with the last tab, not with the first that stops', async () => {
+  const signals: AbortSignal[] = [];
+  vi.stubGlobal('fetch', vi.fn((_: string, { signal }: RequestInit) => (signals.push(signal!), new Promise(() => {}))));
+  const worker = {} as { onconnect: (event: { ports: object[] }) => void };
+  vi.stubGlobal('self', worker);
+  await import('#lib/events/shared-worker.ts');
+  const tab = () => {
+    const port = { postMessage: vi.fn(), onmessage: (_: { data: string }) => {} };
+    worker.onconnect({ ports: [port] });
+    port.onmessage({ data: 'start' });
+    return port;
+  };
+  const [one, two] = [tab(), tab()];
+  expect(signals).toHaveLength(1);
+  one.onmessage({ data: 'stop' });
+  expect(signals[0]!.aborted).toBe(false);
+  expect(one.postMessage).toHaveBeenLastCalledWith({ status: 'off' });
+  two.onmessage({ data: 'bye' });
+  expect(signals[0]!.aborted).toBe(true);
 });

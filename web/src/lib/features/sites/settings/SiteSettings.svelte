@@ -24,7 +24,7 @@
   import SiteNotice from '../SiteNotice.svelte';
   import BasicAuth from './BasicAuth.svelte';
   import DangerZone from './DangerZone.svelte';
-  import { fillSuggested, isChanged, isSuggested, problemsOf, RANGES, sameConfig, toConfig, toDraft, type RangeField } from './form.ts';
+  import { fieldInDraft, fillSuggested, isChanged, isSuggested, problemsOf, RANGES, sameConfig, toConfig, toDraft, type RangeField } from './form.ts';
   import PhpRuntime from './PhpRuntime.svelte';
   import LinesField from './LinesField.svelte';
   import PreviewDialog from './PreviewDialog.svelte';
@@ -88,7 +88,12 @@
   }
   async function send() {
     const sent = config;
-    await startJob(ok(api.PUT('/sites/{site_id}', { params: { path: { site_id: id } }, body: { config: sent } })));
+    try {
+      await startJob(ok(api.PUT('/sites/{site_id}', { params: { path: { site_id: id } }, body: { config: sent } })));
+    } catch (error) {
+      if (error instanceof ApiError && error.field) throw new ApiError(error.status, error.code, error.message, fieldInDraft(draft, error.field));
+      throw error;
+    }
     await refreshSite(id); // first, or the form would follow the old settings again
     base = sent;
     draft = toDraft(sent);
@@ -130,7 +135,7 @@
   }
   function previewFailed(error: unknown) {
     previewing = false;
-    const field = error instanceof ApiError ? error.field : undefined;
+    const field = error instanceof ApiError && error.field ? fieldInDraft(draft, error.field) : undefined;
     if (field && FIELDS.includes(field)) form.check({ [field]: (error as Error).message });
     else form.message = (error as Error).message;
   }

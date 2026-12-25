@@ -222,7 +222,13 @@ func (c *siteChange) startPHP(ctx context.Context, noCode bool) error {
 		progress(ctx, "There is no code yet, so FrankenPHP starts with the first request after that")
 		return nil
 	}
-	return restartPHP(ctx, site)
+	if err := restartPHP(ctx, site); err != nil {
+		return err
+	}
+	if was := c.before[main]; was.loaded && !was.active && !c.site.Fast() { // nobody visits it now: don't keep its memory until the idle timer comes
+		return systemctl(ctx, "stop", main)
+	}
+	return nil
 }
 
 // startWithServer is for the PHP that stays ready. The other waits for its socket after a boot.

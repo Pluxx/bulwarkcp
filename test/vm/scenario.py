@@ -31,7 +31,7 @@ import zipfile
 import fake_cloud
 
 BASE = "http://localhost:8443"
-PASSWORD = "correct horse battery staple"
+PASSWORD = "Correct-horse-battery-staple-1"
 
 
 def sh(*args, check=True, strip=True):
@@ -295,8 +295,12 @@ def page_cache():
     assert owner.call("GET", path)["page_cache_state"] == "on"
     log = pathlib.Path("/srv/sites/quick/logs/access.log")
     page_cache_is_careful("quick.test")
-    before = log.read_text().count("/index.php?a ")
-    assert ask("quick.test", "/index.php?a")[1] == "hit" and log.read_text().count("/index.php?a ") == before + 1, "a hit is missing in the log"
+    lines = lambda: log.read_text().count("/index.php?a ")
+    time.sleep(0.3)  # nginx writes a line after the answer
+    before = lines()
+    assert ask("quick.test", "/index.php?a")[1] == "hit"
+    time.sleep(0.3)
+    assert lines() == before + 1, "a hit is missing in the log"
     for excluded in ("/mine", "/MINE/x", "/%6dine/x", "/wp-admin/", "/index.php/mine/x", "/login"):
         assert [ask("quick.test", excluded)[1] for _ in range(2)] == ["bypass"] * 2, excluded
     assert [ask("quick.test", "/minery")[1] for _ in range(2)] == ["miss", "hit"]
@@ -1263,7 +1267,11 @@ def cron_of(name):
 
 def cron_works(name, title):
     cron = cron_of(name)[title]
-    answer = wait(owner.call("POST", f"/sites/{sites[name]}/cron/{cron['id']}/run")["job_id"])
+    for _ in range(30):
+        answer = wait(owner.call("POST", f"/sites/{sites[name]}/cron/{cron['id']}/run")["job_id"])
+        if answer["job"].get("error") != "the command is running already":  # its own time has just come
+            break
+        time.sleep(1)
     assert answer["job"]["state"] == "done", answer
     unit = f"bulwarkcp-cron-{name}-{cron['id']}.service"
     for _ in range(600):

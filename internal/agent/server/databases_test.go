@@ -5,8 +5,11 @@ import (
 	"compress/gzip"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
+
+	"bulwarkcp/internal/agent/siteops"
 )
 
 func TestSQLQuoting(t *testing.T) {
@@ -75,5 +78,47 @@ func TestPipeReportsBothSides(t *testing.T) {
 	}
 	if err := pipe(write, read); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestRestrictDump(t *testing.T) {
+	const dump = "--\n-- PostgreSQL database dump\n--\n\n\\restrict aB3\n\nSET x = 1;\nCOPY t FROM stdin;\n\\restrict aB3\n\\.\n\\unrestrict aB3\n\n"
+	const plain = "--\n-- PostgreSQL database dump\n--\n\n\n\nSET x = 1;\nCOPY t FROM stdin;\n\\restrict aB3\n\\.\n\n\n"
+	long := strings.Repeat("x", 100<<10) + "\\restrict a\n"
+	for in, want := range map[string]string{
+		dump:                        plain,
+		dump + dump:                 plain + plain,
+		"\\! id\n":                  "\\! id\n",
+		"\\unrestrict K\n\\! id":    "\\unrestrict K\n\\! id", // not our key: psql refuses it
+		"\\restrict a b\n":          "\\restrict a b\n",
+		"\\unrestrict \n":           "\\unrestrict \n",
+		"SELECT 1;\n\\restrict a\n": "SELECT 1;\n\\restrict a\n",
+		long:                        long,
+		"":                          "",
+	} {
+		for _, key := range []string{"", "K2"} {
+			prefix := ""
+			if key != "" {
+				prefix = "\\restrict K2\n"
+			}
+			var out strings.Builder
+			if err := restrictDump(&out, strings.NewReader(in), key); err != nil || out.String() != prefix+want {
+				t.Errorf("%.80q became %.160q, %v", in, out.String(), err)
+			}
+		}
+	}
+}
+
+func TestImportSandboxIsThatOfTheSite(t *testing.T) {
+	for _, engine := range []string{"mariadb", "postgresql"} {
+		props := importSandbox("shop", engine)
+		for _, p := range siteops.Sandbox("shop") {
+			if !slices.Contains(props, p) && !strings.HasPrefix(p, "ReadWritePaths=") {
+				t.Errorf("%s: %s is missing", engine, p)
+			}
+		}
+		if slices.ContainsFunc(props, func(p string) bool { return strings.HasPrefix(p, "ReadWritePaths=") }) {
+			t.Errorf("%s: a dump can write to the site, also when its code is locked", engine)
+		}
 	}
 }

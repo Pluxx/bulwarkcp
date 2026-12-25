@@ -1,0 +1,86 @@
+===== /etc/systemd/system/bulwarkcp-pack-llm.socket -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 029.
+[Unit]
+Description=BulwarkCP pack llm: where the panel asks it
+
+[Socket]
+ListenStream=/run/bulwarkcp/pack-llm.sock
+SocketUser=bulwarkcp
+SocketMode=0600
+DirectoryMode=0750
+RemoveOnStop=yes
+# One process for each request, and none in between.
+Accept=yes
+MaxConnections=8
+
+[Install]
+WantedBy=sockets.target
+===== /etc/systemd/system/bulwarkcp-pack-llm@.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 029.
+[Unit]
+Description=BulwarkCP pack llm: one request
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/lib/bulwarkcp/packs/llm/bulwarkcp-pack-llm
+StandardInput=socket
+StandardOutput=socket
+# Not into the socket, and nowhere else: an error could quote the key.
+StandardError=null
+LimitCORE=0
+UnsetEnvironment=PATH LANG USER LOGNAME HOME SHELL INVOCATION_ID JOURNAL_STREAM SYSTEMD_EXEC_PID MEMORY_PRESSURE_WATCH MEMORY_PRESSURE_WRITE REMOTE_ADDR REMOTE_PORT
+
+# A user for each connection: processes of the same user could read the key out of each other's memory.
+DynamicUser=yes
+User=bcpllm-%i
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# Nothing of this server but the program, certificates and what finds names. TemporaryFileSystem=/ would do nothing beside
+# ProtectSystem=strict. The panel's data and the sites are named once more in case this ever fails.
+TemporaryFileSystem=/boot:ro /etc:ro /media:ro /mnt:ro /opt:ro /run:ro /srv:ro /usr:ro /var:ro
+BindReadOnlyPaths=/usr/lib/bulwarkcp/packs/llm -/etc/ssl/certs -/usr/share/ca-certificates -/usr/local/share/ca-certificates -/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf
+InaccessiblePaths=/sys -/etc/bulwarkcp -/var/lib/bulwarkcp -/var/lib/bulwarkcp-update -/var/lib/bulwarkcp-packs -/var/log -/srv -/run/bulwarkcp -/run/bulwarkcp-api -/run/dbus
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+RemoveIPC=yes
+UMask=0077
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @debug
+SystemCallErrorNumber=EPERM
+
+# The internet, but neither this server nor its network. What is allowed counts first.
+RestrictAddressFamilies=AF_INET AF_INET6
+IPAddressDeny=0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 168.63.129.16/32 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.168.0.0/16 198.18.0.0/15 224.0.0.0/4 240.0.0.0/4 ::/96 ::ffff:0.0.0.0/96 64:ff9b::/96 64:ff9b:1::/48 2002::/16 fc00::/7 fe80::/10 fec0::/10 ff00::/8
+IPAddressDeny=203.0.113.7 2001:db8:1::5
+IPAddressAllow=127.0.0.1 192.168.1.1 192.168.1.9 fd00::53
+
+MemoryMax=64M
+MemorySwapMax=0
+CPUQuota=100%
+TasksMax=32
+LimitNOFILE=64
+LimitFSIZE=0
+OOMScoreAdjust=500
+# A little more than the pack gives itself, so that it can still say what a request has cost.
+RuntimeMaxSec=310
+TimeoutStopSec=5

@@ -41,10 +41,12 @@ A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first
 | **Monitoring** | Processor, memory, disks, network, temperatures and many more, uptime checks, reports. Alerts by email, ntfy, Telegram, Slack, Discord or webhook |
 | **Traffic (optional)** | Requests, errors, answer times and data for each site and domain, over up to 90 days. Counted from the server's log once a minute, without cookies and without storing addresses |
 | **Benchmark** | Disk, network and processor measured with YABS, which runs without rights on the server. The last 10 results stay |
-| **Users** | Owner, admin, developer and viewer, passkeys and a required second factor |
+| **Users** | Owner, admin, developer and viewer, passkeys, and a second factor that is required unless you switch that off |
 | **Customers** | People who manage only their own sites and databases. You set how many, how much storage (backups included), memory and processor for each site, and whether they may use SSH. Switching off an account takes its sites offline |
 | **Interface** | Light and dark, on phones too, usable with the keyboard alone, built for WCAG 2.2 AA. English, German, French, Spanish, Italian, Dutch, Russian, Chinese, Japanese and Korean; you choose which are offered |
-| **AI (optional)** | An assistant that explains, drafts and finds causes, with Claude or a model on your own server, and access for AI apps over SSH or the web. Changes wait for your approval |
+| **Log check (optional)** | Counts sign-ins, errors and typical attacks in the logs once a day or every six hours, compares them with the usual numbers of your server, reports what stands out and alerts you if it can't wait. Works without AI |
+| **LLM Module (optional package)** | Connects Claude, Google Gemini, OpenAI, Mistral, DeepSeek or a model on your own server. You install, update and remove it on its own. It brings an assistant that explains, drafts and finds causes, and a second opinion for the log check |
+| **Access for AI apps (optional)** | Your own AI app works with the panel over SSH or the web (MCP), with the rights you give it. Changes wait for your approval |
 
 Not included: mail server, DNS server, billing and reseller accounts, several servers in one panel, and queue workers of your own (use a Node.js app or a Docker stack).
 
@@ -59,7 +61,7 @@ The three idle processes of the panel take about 65 MB of memory; about 20 MB of
 | CrowdSec | 60 to 100 MB, more during attacks |
 | Page cache | about 2 MB, plus disk space up to your limit |
 | PHP that stays ready | about 35 MB for each site |
-| LDB, backups, SSH for sites | only while in use |
+| LDB, backups, SSH for sites, LLM Module, log check | only while in use |
 
 ### Screenshots
 
@@ -71,6 +73,7 @@ The three idle processes of the panel take about 65 MB of memory; about 20 MB of
 | ![Databases of MariaDB and PostgreSQL](docs/screenshots/databases.png) Databases | ![Backups of one site in two places, with the schedule](docs/screenshots/backups.png) Backups |
 | ![Files of a site](docs/screenshots/files.png) Files | ![Requests, answer times and data by domain](docs/screenshots/traffic.png) Traffic |
 | ![Profile and page cache of a site](docs/screenshots/speed.png) Speed | ![Users, with a customer and their limits](docs/screenshots/users.png) Users and customers |
+| ![Unusual numbers of the logs next to the usual ones, and what the AI says about them](docs/screenshots/log-check.png) Log check | ![Providers of the LLM Module, with keys and consent](docs/screenshots/llm-module.png) LLM Module |
 
 More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a site](docs/screenshots/terminal.png), [extensions of a PHP version](docs/screenshots/extensions.png) and [updates of WordPress](docs/screenshots/wordpress-updates.png). All data in the pictures is made up.
 
@@ -101,15 +104,17 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 3. The panel can't be reached from the internet at first. Open a tunnel **on your own computer** and keep it open:
 
    ```sh
-   ssh -L 8443:localhost:8443 -L 8444:localhost:844 user@server
+   ssh -L 8443:127.0.0.1:8443 -L 8444:127.0.0.1:844 user@server
    ```
 
-4. Open the sign-in link that the installer printed, and create your account. The link is valid for 48 hours; `sudo bulwarkcp setup-link` makes a new one.
+4. Open the sign-in link that the installer printed, and create your account. The link is valid for 48 hours; `sudo bulwarkcp setup-link` makes a new one,
+   also when the installer ran without a terminal and showed none.
 
 ## First steps
-1. Set up a passkey or an authenticator app, and store the recovery codes outside the server.
-   The installer asks whether the panel should ask for it again before risky actions, such as deleting a site. You can change this under Settings, Access;
-   changes to sign-in data and accounts always ask.
+1. Set up a passkey or an authenticator app, and store the recovery codes outside the server. Passkeys need a hostname with HTTPS, or `localhost`.
+   Both are optional: the installer asks whether signing in requires one (`--second-factor=false`: the password is enough), and whether the panel asks again
+   before risky actions, such as deleting a site (`--confirm-actions=false`). You can change both under Settings. Changes to sign-in data and accounts always
+   ask again, for the password if an account has nothing else. Passwords need 12 characters with an upper and a lower case letter, a digit and a special character. With only a password, keep the panel off the internet or limit the networks that may open it.
 2. **Firewall:** switch it on and confirm within 60 seconds. Without your confirmation the old rules come back.
 3. **Backups, Targets:** add a place on another server, and store its password outside this server.
 4. **Settings, Access:** optionally give the panel a hostname with HTTPS, and choose the networks that may open it.
@@ -159,12 +164,19 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 - Don't edit files that say "Managed by BulwarkCP": the panel writes them again.
 - Cron jobs that were due while the server was off aren't made up.
 - Removing the package keeps your sites, their certificates and the key.
+- Scheduled commands and deploys of a site have their home folder in `home`, which the website can't read. Move the sign-in files of Composer or npm there if you kept
+  them in `tmp`.
+- The log check is one more pair of eyes. A single successful attack can stay below what it reports.
 
 **Privacy**
 - The panel sets no tracking cookies and loads nothing from third parties. Traffic statistics don't store addresses.
 - Backups on Google Drive or OneDrive hold the personal data of your sites. Snapshots and ZIPs with a password are encrypted before they leave the server.
-- The assistant sends what you ask about to Anthropic, or to a server of your own if you enter one: also log lines, files of a site that you allow it to read,
-  and the summary in the report if you switch it on. Addresses and known passwords are masked. It is off until you switch it on; check first whether you may send that data.
+- Nothing goes to an AI provider until you install the LLM Module, enter a key and agree, for each provider and for the assistant and the log check separately.
+  The panel shows before that what is sent and what the provider says about storage and training. Check whether you may send that data.
+- The assistant sends what you ask about: also log lines, files of a site that you allow it to read, and the summary in the report if you switch it on. Addresses and
+  known passwords are masked.
+- The log check sends only numbers and fixed words: no log line, address, name, domain or path.
+- Google's free tier may use what you send for training. In the EEA, Switzerland and the UK use a Google project with billing.
 - The processor test of the benchmark publishes its result on geekbench.com. It is off until you choose it.
 - Server logs and lists of blocked addresses hold IP addresses. Mention that in your privacy policy.
 
@@ -175,13 +187,14 @@ More is listed under [known limits](docs/limits.md).
 | Command | What it does |
 |---|---|
 | `sudo bulwarkcp setup` | Choose and install more parts |
-| `sudo bulwarkcp setup-link` | New sign-in link for an owner |
+| `sudo bulwarkcp setup-link` | New sign-in link for an owner; earlier ones stop working |
 | `sudo bulwarkcp unlock <email>` | Lift a sign-in lock and end all sessions |
-| `sudo bulwarkcp reset-2fa <email>` | Remove a lost second factor |
+| `sudo bulwarkcp reset-2fa <email>` | Remove a lost second factor. Replaces the password, too, if somebody else has it and guesses codes |
 | `sudo bulwarkcp clear-blocks` | Let blocked countries and networks in again |
 | `sudo bulwarkcp update` | Update the panel, once a signed repository is set up. It goes back if the new version doesn't work |
 | `sudo bulwarkcp mcp --agent <name>` | Connect an AI app over SSH; the panel shows the whole command |
 | `sudo bulwarkcp pause-agents` | Stop all AI agents at once |
+| `sudo bulwarkcp pack install <file.deb>` | Install an optional package, such as the LLM Module, from a file. `pack list` shows them, `pack remove llm` deletes it with its keys |
 
 ## How it is built
 
@@ -208,4 +221,5 @@ bin/vm reset clean && test/vm/run    # install it in a VM and test it
 ```
 
 ## Licence
-Not chosen yet. Until then, all rights are reserved.
+[Apache 2.0](LICENSE): free to use, change, fork and sell. Whoever passes it on, changed or not, has to include the license and the credits in [NOTICE](NOTICE)
+and say which files they changed. The bundled libraries keep their own licenses; the package lists them in `/usr/share/doc/bulwarkcp/THIRD-PARTY.txt`.

@@ -33,6 +33,7 @@
     when = NOW;
     typed = '';
     force = blocked = false;
+    form.check({});
     form.message = undefined;
     open = true;
   }

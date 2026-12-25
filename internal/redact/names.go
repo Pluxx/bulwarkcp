@@ -10,7 +10,7 @@ import (
 // The one list of names that hold secrets. Names are compared in snake_case, see plainName.
 var (
 	// anywhere in a name, such as DB_PASSWORD_FILE or client-secret-v2
-	secretParts = regexp.MustCompile(`passw|pass_?phrase|pass_?code|pwd|(?:db|user|mail|smtp|ftp|sql|root|admin|redis)_?pass|` +
+	secretParts = regexp.MustCompile(`passw|pass_?phrase|pass_?code|pwd|pswd|(?:totp|otp|mfa|2fa)_?seed|(?:db|user|mail|smtp|ftp|sql|root|admin|redis)_?pass|` +
 		`kennwort|mot_?de_?passe|contrase(?:ñ|n)a|contrasenha|senha|wachtwoord|secret|token|credential|cookie|authorization|csrf|xsrf|signature|sess(?:ion)?_?id|` +
 		`(?:api|access|private|encryption|app|auth|signing|master|license|account|shared|storage|service|deploy|webhook|hmac|jwt|aes|crypt)_?key|requirepass|masterauth`)
 	// only at the end of a name, such as DB_PASS or smtp.auth

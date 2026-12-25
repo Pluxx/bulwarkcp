@@ -14,7 +14,8 @@ export async function answerAssistant({ world, body }: Call, response: ServerRes
   if (body.text.includes('budget')) throw new MockError(502, 'budget_used', "The token budget of this month is used up. An owner can raise it in the settings.");
   if (body.text.includes('full')) throw new MockError(502, 'conversation_full', 'This conversation is full. Start a new one.');
   let conversation = world.conversations.find((c) => c.id === body.conversation_id);
-  if (!conversation) world.conversations.unshift((conversation = { id: world.id(), title: body.text.slice(0, 60), updated_at: world.now(), messages: [] }));
+  if (conversation && conversation.provider !== world.ai.settings.provider) throw new MockError(409, 'conversation_provider', 'This conversation belongs to another AI provider or model. Start a new one.');
+  if (!conversation) world.conversations.unshift((conversation = { id: world.id(), title: body.text.slice(0, 60), updated_at: world.now(), provider: world.ai.settings.provider, messages: [] }));
   response.writeHead(200, { 'Content-Type': 'text/event-stream' });
   let open = true;
   response.on('close', () => (open = false));
@@ -39,10 +40,6 @@ export async function answerAssistant({ world, body }: Call, response: ServerRes
 }
 
 export const assistantHandlers = {
-  updateAiSettings({ world, body: { api_key, key_set: _, ...body } }) {
-    if (body.enabled && !body.consent) throw new MockError(400, 'invalid', 'Consent is needed first.', 'consent');
-    Object.assign(world.ai, body, api_key !== undefined && { key_set: api_key !== '' });
-  },
   explainText: () => ({ text: 'nginx could not reach PHP: its socket does not exist, because **PHP-FPM is not running**.\n\nThe site answers with an error until this is fixed.\n\nLook at the PHP log of the site for the setting it complains about.' }),
   draftConfig({ body: { kind, text } }) {
     if (text.includes('impossible')) return { value: '', explanation: '', valid: false, problem: 'The rule is not allowed.' };

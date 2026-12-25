@@ -517,3 +517,74 @@ func TestStoppedBeforeTheSecondBackup(t *testing.T) {
 		t.Errorf("%v, alerts %v", err, alertKeys(t, r))
 	}
 }
+
+func TestSafetySnapshotGoesWhereTheBackupIs(t *testing.T) {
+	r, agent := newRun(t)
+	site := newSite(t, r, "shop")
+	planBoth(t, r, site, FormatSnapshots, "", newTarget(t, r, "disk", "local:main"), newTarget(t, r, "drive", "gdrive:x"))
+	agent.on("backup.list", func(in map[string]any) (any, error) {
+		return ops.BackupListOut{Snapshots: []ops.Snapshot{snapshotAt(newer(in["repository"].(string)), time.Now())}}, nil
+	})
+	broken := []string{"local:main"}
+	agent.on("backup.run", func(in map[string]any) (any, error) {
+		if slices.Contains(broken, in["repository"].(string)) {
+			return nil, errors.New("unreachable")
+		}
+		if in["keep_all"] != true {
+			t.Error("it may push out the backup to restore")
+		}
+		return ops.BackupRunOut{Snapshot: newSnapshot, Stored: 7}, nil
+	})
+	restore := func(place string) error {
+		repository := map[string]string{FirstPlace: "local:main", SecondPlace: "gdrive:x"}[place]
+		return restoreBackup(t.Context(), r, RestoreArgs{SiteID: site.ID, Place: place, Snapshot: newer(repository), InPlace: true, Files: true})
+	}
+	if err := restore(FirstPlace); err == nil || agent.count("backup.restore") != 0 || agent.count("backup.run") != 1 {
+		t.Fatalf("restored without a way back, or the snapshot is where nobody looks: %v", err)
+	}
+	if err := restore(SecondPlace); err != nil || !strings.Contains(r.Result, "of the second backup") || planOf(t, r, site).SecondStoredBytes != 7 {
+		t.Fatalf("%v, %q", err, r.Result)
+	}
+	restored := agent.count("backup.restore")
+	broken = append(broken, "gdrive:x")
+	if err := restore(SecondPlace); err == nil || agent.count("backup.restore") != restored {
+		t.Fatalf("restored without a way back: %v", err)
+	}
+}
+
+func TestNotesOfATargetThatLeftThePlan(t *testing.T) {
+	r, agent := newRun(t)
+	site := newSite(t, r, "shop")
+	disk, drive := newTarget(t, r, "disk", "local:main"), newTarget(t, r, "drive", "gdrive:x")
+	planBoth(t, r, site, FormatSnapshots, "", disk, drive)
+	agent.on("backup.list", func(in map[string]any) (any, error) {
+		return ops.BackupListOut{Snapshots: []ops.Snapshot{snapshotAt(newer(in["repository"].(string)), time.Now())}}, nil
+	})
+	agent.on("backup.run", func(in map[string]any) (any, error) {
+		return ops.BackupRunOut{Snapshot: newer(in["repository"].(string))}, nil
+	})
+	backUp := func(want ...string) {
+		t.Helper()
+		if err := handlers["backup.run"](t.Context(), r, []byte(`{"site_id":1}`)); err != nil {
+			t.Fatal(err)
+		}
+		notes, err := readNotes(t.Context(), r.Store, site.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Sorted(maps.Keys(notes.Dumps)); !slices.Equal(got, want) || len(notes.Places) != len(want) {
+			t.Fatalf("notes about %v, want %v", got, want)
+		}
+	}
+	main, away := newer("local:main"), newer("gdrive:x")
+	backUp(main, away)
+	in := db.SetBackupPlanParams{SiteID: site.ID, TargetID: disk.ID, Format: FormatSnapshots, KeepDaily: 1, Enabled: 1}
+	if err := r.Store.SetBackupPlan(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	backUp(main, away)
+	if _, err := r.Store.DeleteBackupTarget(t.Context(), drive.ID); err != nil {
+		t.Fatal(err)
+	}
+	backUp(main)
+}

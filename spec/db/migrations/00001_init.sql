@@ -287,7 +287,7 @@ CREATE TABLE site_top_paths (
     site_id INTEGER NOT NULL REFERENCES sites (id) ON DELETE CASCADE,
     day INTEGER NOT NULL, path TEXT NOT NULL, requests INTEGER NOT NULL, errors INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (site_id, day, path)
-) STRICT;
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE uptime_checks (
     id INTEGER PRIMARY KEY,

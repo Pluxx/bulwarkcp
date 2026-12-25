@@ -6,7 +6,7 @@
   import { duration } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { serverText } from '#lib/i18n/sentences.ts';
-  import { isOver, jobsPanel } from '#lib/jobs.svelte.ts';
+  import { jobsPanel } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import { allowed } from '#lib/session.svelte.ts';
   import { toastError } from '#lib/toast.svelte.ts';
@@ -44,7 +44,7 @@
     {#if job.result}<p class="mb-3 text-[13px] break-words">{job.result}</p>{/if}
     {#if job.folder && job.site_id && allowed('listFiles')}<div class="mb-3"><a class="btn btn-sm" href="/sites/{job.site_id}/files?path={encodeURIComponent(job.folder)}" onclick={() => jobsPanel.close()}><Icon name="folder" />{t('files')}</a></div>{/if}
     <LogView label={t('log', { title: job.title })} lines={log.map((line) => serverText(line, true))} class="min-h-48 flex-1" />
-    {#if !isOver(job.state) && allowed('cancelJob')}
+    {#if job.cancelable && allowed('cancelJob')}
       <div class="mt-3"><button type="button" class="btn btn-sm" disabled={cancelling} onclick={cancel}>{cancelling ? t('cancelling') : t('cancel')}</button></div>
     {/if}
   {/snippet}

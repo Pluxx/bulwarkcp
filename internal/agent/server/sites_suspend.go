@@ -48,7 +48,7 @@ func cronTimers(site string) ([]string, error) {
 // switches the timers on again when it resumes the site.
 func (c *siteChange) suspend(ctx context.Context) error {
 	name := c.site.Name
-	if err := moveFile(&c.tx, activeKeys+siteUser(name), parkedKeys+siteUser(name)); err != nil {
+	if err := moveFile(&c.tx, activeKeys+siteUser(name), parkedKeys+siteUser(name), c.account.gid); err != nil {
 		return err
 	}
 	for _, timer := range c.timers {
@@ -91,10 +91,10 @@ func endProcesses(ctx context.Context, name string, uid int) error {
 
 // allowSFTP brings the keys back that suspend took away.
 func (c *siteChange) allowSFTP() error {
-	return moveFile(&c.tx, parkedKeys+siteUser(c.site.Name), activeKeys+siteUser(c.site.Name))
+	return moveFile(&c.tx, parkedKeys+siteUser(c.site.Name), activeKeys+siteUser(c.site.Name), c.account.gid)
 }
 
-func moveFile(tx *fsx.Txn, from, to string) error {
+func moveFile(tx *fsx.Txn, from, to string, gid int) error {
 	data, err := os.ReadFile(from)
 	if os.IsNotExist(err) {
 		return nil
@@ -105,7 +105,7 @@ func moveFile(tx *fsx.Txn, from, to string) error {
 	if err := ensureConfigDir(filepath.Dir(to)); err != nil {
 		return err
 	}
-	if _, err := tx.Write(to, data, 0o644, 0); err != nil {
+	if _, err := tx.Write(to, data, 0o640, gid); err != nil {
 		return err
 	}
 	_, err = tx.Remove(from)

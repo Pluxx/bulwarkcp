@@ -32,13 +32,6 @@ func newStack(t *testing.T, r *Run, name, state string) db.Stack {
 	return s
 }
 
-func flagOf(on bool) int64 {
-	if on {
-		return 1
-	}
-	return 0
-}
-
 func stackStates(t *testing.T, r *Run) string {
 	t.Helper()
 	rows, err := r.Store.ListStacks(t.Context())

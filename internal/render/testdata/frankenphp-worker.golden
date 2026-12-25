@@ -1,4 +1,4 @@
-===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-r--r--
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
 # Managed by BulwarkCP; changes are overwritten.
 server {
     listen 80;
@@ -8,10 +8,12 @@ server {
     include /etc/bulwarkcp/nginx/acme.conf;
     access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
     error_log "/srv/sites/demo/logs/error.log" warn;
-    root "/srv/sites/demo/app/current/public";
+    root "$bcp_outside/srv/sites/demo/app/current/public";
     disable_symlinks if_not_owner from=/srv/sites/demo/app;
     index "/my worker.php";
     location ~ "/\.(?!well-known(?:/|$))" {
+        # Never used, but without one here those of the snippet would count, which can send the request on.
+        error_page 444 /;
         return 404;
     }
     client_max_body_size 72m;
@@ -232,8 +234,8 @@ RemoveIPC=yes
 PrivateIPC=yes
 # PrivateDevices= still shares this folder, which every user of the server can write to.
 TemporaryFileSystem=/dev/shm:mode=1777
-# Who signed in to the server, and from where.
-InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats
+# Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/etc/systemd/system
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
@@ -241,4 +243,8 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 # Other sites do not exist for this one.
 TemporaryFileSystem=/srv/sites:ro
 BindReadOnlyPaths=/srv/sites/demo
+# PHP also reads its file again while it runs. The folder can't be listed, so it doesn't tell the names of others.
+TemporaryFileSystem=/etc/bulwarkcp:ro
+BindReadOnlyPaths=/etc/bulwarkcp/frankenphp
+InaccessiblePaths=-/etc/tmpfiles.d
 ReadWritePaths="-/srv/sites/demo/tmp" "-/srv/sites/demo/app"

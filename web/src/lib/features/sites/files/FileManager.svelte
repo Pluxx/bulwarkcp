@@ -48,10 +48,13 @@
   const ahead = readAhead(id);
   const missing = $derived(query.error instanceof ApiError && query.error.status === 404);
 
-  type Dialog = { kind: 'folder' | 'file' } | { kind: 'rename' | 'access'; entry: Entry };
+  /** With the folder it was opened in: "Back" changes the list behind a dialog. */
+  type Dialog = { folder: string } & ({ kind: 'folder' | 'file' | 'rename'; entry?: Entry; taken: string[] } | { kind: 'access'; entry: Entry });
   let dialog = $state.raw<Dialog>();
-  let viewing = $state.raw<Entry>();
-  let searching = $state(false);
+  const ask = (kind: 'folder' | 'file' | 'rename', entry?: Entry) => (dialog = { kind, folder, taken: query.data?.entries.map(({ name }) => name) ?? [], ...(entry && { entry }) });
+  let viewing = $state.raw<{ entry: Entry; path: string }>();
+  const view = (entry: Entry) => (viewing = { entry, path: join(folder, entry.name) });
+  let searching = $state<string>();
   let dragging = $state(false);
   let picker: HTMLInputElement;
   let list = $state<HTMLElement>();
@@ -76,7 +79,7 @@
       await ok(api.POST('/sites/{site_id}/files/delete', { params: site, body: { path } }));
       toast(t('removed', { name }), { type: 'success' });
       const next = neighbour(name);
-      await refresh();
+      await refresh(parentOf(path));
       await tick();
       focusEntry(next);
     } catch (error) {
@@ -98,7 +101,7 @@
         await move(true);
       }
       toast(t('putBackDone', { path: to }), { type: 'success', fades: true, action: { label: t('openFolder'), run: () => void goto(folderUrl(parentOf(to))) } });
-      await Promise.all([refresh(), refresh(parentOf(to))]);
+      await Promise.all([refresh(parentOf(from)), refresh(parentOf(to))]);
       await tick();
       focusEntry(next);
     } catch (error) {
@@ -113,10 +116,10 @@
     return [
       ...(origin ? [{ label: t('putBack'), icon: 'rotate-ccw' as const, hint: origin, run: () => void putBack(entry, origin) }] : []),
       entry.dir ? { label: t('open'), icon: 'folder', href: folderUrl(join(folder, entry.name)) } : { label: t('edit'), icon: 'pencil', disabled: !editable(entry), run: () => void goto(editUrl(join(folder, entry.name))) },
-      ...(viewable(entry) ? [{ label: t('view'), icon: 'eye' as const, run: () => (viewing = entry) }] : []),
+      ...(viewable(entry) ? [{ label: t('view'), icon: 'eye' as const, run: () => view(entry) }] : []),
       ...(entry.dir ? [] : [{ label: t('download'), icon: 'download' as const, run: () => download(join(folder, entry.name)) }]),
-      { label: t('rename'), icon: 'arrow-right', hint: 'F2', run: () => (dialog = { kind: 'rename', entry }), separated: true },
-      ...(entry.link ? [] : [{ label: t('permissions'), icon: 'lock' as const, run: () => (dialog = { kind: 'access', entry }) }]),
+      { label: t('rename'), icon: 'arrow-right', hint: 'F2', run: () => ask('rename', entry), separated: true },
+      ...(entry.link ? [] : [{ label: t('permissions'), icon: 'lock' as const, run: () => (dialog = { kind: 'access', folder, entry }) }]),
       ...(entry.link ? [] : [{ label: t('zip'), icon: 'archive' as const, run: () => void run(ok(api.POST('/sites/{site_id}/files/archive', body(entry)))) }]),
       ...(isZip(entry) ? [{ label: t('unzip'), icon: 'box' as const, run: () => void run(ok(api.POST('/sites/{site_id}/files/extract', body(entry)))) }] : []),
       { label: t('remove'), icon: 'trash', hint: 'Del', danger: true, run: () => void remove(entry), separated: true },
@@ -124,6 +127,7 @@
   };
 
   async function upload(files: File[]) {
+    const target = folder;
     const entries = new Map(query.data?.entries.map((entry) => [entry.name, entry]));
     const sendable = files.filter(({ name }) => {
       if (!entries.get(name)?.dir) return true;
@@ -132,7 +136,7 @@
     });
     const clashes = sendable.filter(({ name }) => entries.has(name)).map(({ name }) => name);
     if (clashes.length && !(await confirmAction({ title: t('replaceTitle'), body: t('replaceBody', { count: clashes.length, names: clashes.slice(0, 5).join(', ') + (clashes.length > 5 ? ', …' : '') }), action: t('replace'), danger: true }))) return;
-    if (sendable.length) uploads.add(sendable, folder, clashes);
+    if (sendable.length) uploads.add(sendable, target, clashes);
   }
   function drop(event: DragEvent) {
     event.preventDefault();
@@ -162,7 +166,7 @@
       ArrowDown: () => all[at + 1]?.focus(),
       ArrowUp: () => all[at - 1]?.focus(),
       Backspace: () => folder !== ROOT && void openFolder(parentOf(folder), nameOf(folder)),
-      F2: () => entry && (dialog = { kind: 'rename', entry }),
+      F2: () => entry && ask('rename', entry),
       Delete: () => entry && void remove(entry),
     }[event.key];
     if (!act) return;
@@ -202,7 +206,7 @@
     <Icon name={entry.dir ? 'folder' : isZip(entry) ? 'archive' : editable(entry) ? 'file-code' : 'file'} class={entry.dir ? 'text-fg' : 'text-subtle'} />
     {#if entry.dir}<a class="file font-medium" data-entry={entry.name} data-folder={path} href={folderUrl(path)} onclick={() => (focusNext = '')}>{entry.name}</a>
     {:else if editable(entry)}<a class="file" data-entry={entry.name} href={editUrl(path)}>{entry.name}</a>
-    {:else if viewable(entry)}<button type="button" class="file text-start" data-entry={entry.name} onclick={() => (viewing = entry)}>{entry.name}</button>
+    {:else if viewable(entry)}<button type="button" class="file text-start" data-entry={entry.name} onclick={() => view(entry)}>{entry.name}</button>
     {:else}<a class="file" data-entry={entry.name} href={rawUrl(path)} download={entry.name}>{entry.name}</a>{/if}
   </span>
 {/snippet}
@@ -227,8 +231,8 @@
       {/each}
     </ol>
   </nav>
-  <button type="button" class="btn btn-sm" disabled={loading} onclick={() => (searching = true)}><Icon name="search" />{t('search')}</button>
-  <Menu label={t('newItem')} class="btn btn-sm" items={[{ label: t('folder'), icon: 'folder', run: () => (dialog = { kind: 'folder' }) }, { label: t('file'), icon: 'file', run: () => (dialog = { kind: 'file' }) }]}>
+  <button type="button" class="btn btn-sm" disabled={loading} onclick={() => (searching = folder)}><Icon name="search" />{t('search')}</button>
+  <Menu label={t('newItem')} class="btn btn-sm" items={[{ label: t('folder'), icon: 'folder', run: () => ask('folder') }, { label: t('file'), icon: 'file', run: () => ask('file') }]}>
     {#snippet trigger()}<Icon name="plus" />{t('newItem')}<Icon name="chevron-down" />{/snippet}
   </Menu>
   <button type="button" class="btn btn-sm btn-primary" disabled={!query.data || loading} onclick={() => picker.click()}><Icon name="upload" />{t('upload')}</button>
@@ -267,18 +271,20 @@
 </div>
 
 {#if dialog?.kind === 'access'}
-  <PermissionsDialog entry={dialog.entry} path={join(folder, dialog.entry.name)} onclose={() => (dialog = undefined)} ondone={() => refresh()} />
+  {const { folder: at, entry } = $derived(dialog)}
+  <PermissionsDialog {entry} path={join(at, entry.name)} onclose={() => (dialog = undefined)} ondone={() => refresh(at)} />
 {:else if dialog}
-  <EntryDialog kind={dialog.kind} {folder} entry={'entry' in dialog ? dialog.entry : undefined} taken={query.data?.entries.map((entry) => entry.name) ?? []} onclose={() => (dialog = undefined)}
+  {const { kind, folder: at, entry, taken } = $derived(dialog)}
+  <EntryDialog {kind} folder={at} {entry} {taken} onclose={() => (dialog = undefined)}
     ondone={(path) => {
-      if (dialog?.kind === 'file') return void goto(editUrl(path));
-      void refresh();
-      if (parentOf(path) !== folder) void refresh(parentOf(path));
-      else focusNext = nameOf(path);
+      void refresh(at);
+      if (kind === 'file') return void goto(editUrl(path));
+      if (parentOf(path) !== at) void refresh(parentOf(path));
+      else if (at === folder) focusNext = nameOf(path);
     }} />
 {/if}
-{#if viewing}{const entry = $derived(viewing)}{#await import('./ImageView.svelte') then { default: ImageView }}<ImageView name={entry.name} size={entry.size} src={rawUrl(join(folder, entry.name))} onclose={() => (viewing = undefined)} />{/await}{/if}
-{#if searching}<FileSearch {folder} {editUrl} onclose={() => (searching = false)} />{/if}
+{#if viewing}{const { entry, path } = $derived(viewing)}{#await import('./ImageView.svelte') then { default: ImageView }}<ImageView name={entry.name} size={entry.size} src={rawUrl(path)} onclose={() => (viewing = undefined)} />{/await}{/if}
+{#if searching !== undefined}<FileSearch folder={searching} {editUrl} onclose={() => (searching = undefined)} />{/if}
 
 <style>
   .file { overflow-wrap: anywhere; white-space: normal; padding-block: 2px; }

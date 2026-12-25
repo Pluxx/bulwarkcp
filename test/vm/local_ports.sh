@@ -93,4 +93,15 @@ for user in s_evil c_game; do
 done
 gateway=$(ip -4 route show default | awk '{print $3; exit}')
 as s_evil python3 -c 'import socket, sys; socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", (sys.argv[1], 9))' "$gateway" || fail 'private network'
+
+# Users that systemd makes up, as for packs, may ask the DNS server at the address of a cloud's metadata, but nothing else there.
+ip addr add 169.254.169.254/32 dev lo
+for port in 53 80; do systemd-run --quiet --unit="metadata-$port" --property=RuntimeMaxSec=60 python3 -m http.server --bind 169.254.169.254 "$port"; done
+for _ in {1..50}; do curl -s -o /dev/null http://169.254.169.254:80/ && curl -s -o /dev/null http://169.254.169.254:53/ && break; sleep 0.1; done
+dynamic() { systemd-run --quiet --wait --collect --property=DynamicUser=yes curl -s -o /dev/null --max-time 4 "http://169.254.169.254:$1/"; }
+dynamic 53 || { echo 'FAIL  a dynamic user must reach the DNS server'; exit 1; }
+if dynamic 80; then echo 'FAIL  a dynamic user reaches the metadata of the cloud'; exit 1; fi
+systemctl stop metadata-53 metadata-80
+ip addr del 169.254.169.254/32 dev lo
+echo 'ok    the metadata of a cloud is closed to dynamic users'
 echo 'local_ports: OK'

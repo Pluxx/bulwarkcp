@@ -30,14 +30,14 @@ var (
 
 // Words one of which a name that holds a secret, or a parameter with a one-time code, contains.
 var nameWords = []string{
-	"pass", "pw", "secret", "token", "credential", "cookie", "auth", "csrf", "xsrf", "signature", "sess", "key", "salt", "sid",
+	"pass", "pw", "pswd", "seed", "secret", "token", "credential", "cookie", "auth", "csrf", "xsrf", "signature", "sess", "key", "salt", "sid",
 	"otp", "pin", "dsn", "sig", "code", "hash", "ticket", "kennwort", "contrase", "senha", "wachtwoord",
 }
 
 const longestTuple = 4096
 
 // formSpans finds the values of the forms above.
-func formSpans(s string, hinted []line) []span {
+func formSpans(s string, hinted []line, list bool) []span {
 	out := []span{}
 	value := func(m []int) { out = append(out, span{at: m[0], next: m[1]}) }
 	quoted := func(m []int) {
@@ -93,7 +93,8 @@ func formSpans(s string, hinted []line) []span {
 		}
 	}
 	named(arrow, only(s, hinted, endsWith("=>")), 3, quoted)
-	out = append(out, insertSpans(s)...)
+	out = append(out, insertSpans(s, list)...)
+	out = append(out, credentialSpans(s, list)...)
 	return append(out, htpasswdSpans(s)...)
 }
 
@@ -127,11 +128,11 @@ func below(s string, m []int) (span, bool) {
 		}
 		at = to + 1
 	}
-	return span{at: m[0], next: start, end: end}, start >= 0
+	return span{at: m[0], next: start, end: end, block: true}, start >= 0
 }
 
 // insertSpans finds the values of secret columns in INSERT statements.
-func insertSpans(s string) []span {
+func insertSpans(s string, list bool) []span {
 	out := []span{}
 	scanned := 0
 	for _, m := range matches(insert, s, linesWith(s, "insert", "replace"), 4) {
@@ -148,7 +149,11 @@ func insertSpans(s string) []span {
 			continue
 		}
 		for at := m[1]; at < len(s) && s[at] == '('; {
-			items, end := tuple(s[:min(len(s), at+longestTuple)], at+1)
+			limit := min(len(s), at+longestTuple)
+			if list { // the next line may be somebody else's
+				limit = min(limit, at+lineLength(s[at:]))
+			}
+			items, end := tuple(s[:limit], at+1)
 			for i, item := range items {
 				if secret[i] && item[1] > item[0] {
 					out = append(out, span{at: m[0], next: item[0], end: item[1]})

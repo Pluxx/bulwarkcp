@@ -48,5 +48,18 @@ refused invalid ban.remove '{"address":"--all"}'
 agent ban.remove '{"address":"198.18.9.2"}' >/dev/null
 until_ reach || fail 'still blocked'
 if blocked 198.18.9.2; then fail 'still in the list'; fi
+
+echo '== the server itself'
+ip addr add 11.22.33.45/32 dev lo
+systemctl restart bulwarkcp-agent # it looks for its addresses when it starts
+until_ grep -q 11.22.33.45 /etc/fail2ban/jail.d/zzz-bulwarkcp-own.local || fail 'the agent does not add its new address'
+sleep 3 # fail2ban starts again
+systemctl is-active -q fail2ban || fail 'fail2ban does not start with the list of addresses'
+for i in {1..7}; do
+    timeout 5 ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -b 11.22.33.45 "guess$i@11.22.33.45" true 2>/dev/null || true
+done
+sleep 5
+ip addr del 11.22.33.45/32 dev lo
+if blocked 11.22.33.45; then fail 'the server blocks itself'; fi
 awk '/^Pss:/ {print "memory: " int($2 / 1024) " MB"}' "/proc/$(systemctl show -P MainPID fail2ban)/smaps_rollup"
 echo 'fail2ban: OK'

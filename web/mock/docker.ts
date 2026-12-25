@@ -47,6 +47,9 @@ export const dockerHandlers = {
   },
   updateStack({ world, params, body }) {
     const stack = find(world.stacks, params.id);
+    // Like the server: a new Compose text could print the stored values.
+    const keeps = (body.env ?? []).some(({ name, value }: S['EnvInput']) => !value && stack.env?.some((one) => one.name === name));
+    if (body.compose && (stack.recipe || (body.compose !== stack.compose && keeps)) && world.settings.confirm_actions !== false && world.session.reauthUntil <= world.now()) throw new MockError(403, 'reauth_required', 'Confirm your identity to continue.');
     Object.assign(stack, { limits: body.limits, ports: body.ports, env: (body.env ?? []).map(({ name }: { name: string }) => ({ name })), ...(body.compose && { compose: body.compose, recipe: '' }), ...(body.fields && { fields: stored(body.fields, stack.recipe) }) });
     return startJob(world, 'stack.apply', `Update stack ${stack.name}`, { stackId: stack.id, onDone: () => world.emit('stack', { id: stack.id }) });
   },

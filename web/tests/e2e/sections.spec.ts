@@ -40,10 +40,12 @@ test('database: LDB is installed when it is missing, and its token never gets in
   await missing.getByRole('button', { name: /^Install/ }).click();
   await expect(missing).toHaveCount(0);
   await closeJobs(page);
+  await context.route('**/sso.php', (route) => route.fulfill({ body: 'LDB' }));
   const request = context.waitForEvent('request', (sent) => sent.url().includes('sso.php'));
   await page.getByRole('button', { name: /^Open in LDB: / }).first().click();
   const sent = await request;
   expect([sent.method(), sent.postData(), sent.url()]).toEqual(['POST', 'token=mock-one-time-token', 'http://127.0.0.1:8444/sso.php']);
+  expect((await sent.allHeaders()).origin, 'LDB refuses a sign-in of unknown origin').toBe(new URL(page.url()).origin);
 });
 
 test('database: a blocked tab opens with one more click', async ({ page, context, start }) => {
@@ -179,12 +181,12 @@ test('app that the first visitor owns: warning before and after creating it', as
   await expect(warning).toBeVisible();
   await page.getByLabel('Port on the server').fill('13005');
   await page.keyboard.press('Tab');
-  await expect(page.getByText('ssh -L 13005:localhost:13005 <user>@<server>')).toBeVisible();
+  await expect(page.getByText('ssh -L 13005:127.0.0.1:13005 <user>@<server>')).toBeVisible();
   await expect(page.getByText('Works only over HTTPS.')).toBeVisible();
   await page.getByRole('button', { name: 'Create stack' }).click();
   await expect(page).toHaveURL(/\/docker\/\d+$/);
   await page.reload();
-  await expect(page.getByText('ssh -L 13005:localhost:13005 <user>@<server>')).toBeVisible();
+  await expect(page.getByText('ssh -L 13005:127.0.0.1:13005 <user>@<server>')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'I have finished the setup' }).click();
   await page.reload();

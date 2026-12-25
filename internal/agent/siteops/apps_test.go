@@ -131,7 +131,7 @@ func TestAppSandboxes(t *testing.T) {
 	fetch := strings.Join(AppFetchSandbox("shop", []string{"10.0.0.2"}), "\n")
 	setup := strings.Join(AppSetupSandbox("shop"), "\n")
 	for name, props := range map[string]string{"fetch": fetch, "setup": setup} {
-		for _, want := range []string{"User=s_shop", "TemporaryFileSystem=/srv/sites:ro", "BindPaths=/srv/sites/shop/install:/srv/sites/shop/app", "MemoryMax=", "TasksMax=", "RuntimeMaxSec="} {
+		for _, want := range []string{"User=s_shop", "TemporaryFileSystem=/srv/sites:ro", "BindPaths=/srv/sites/shop/install:/srv/sites/shop/app", "MemoryMax=", "TasksMax=", "RuntimeMaxSec=", hiddenSettings} {
 			if !strings.Contains(props, want) {
 				t.Errorf("%s: no %s", name, want)
 			}

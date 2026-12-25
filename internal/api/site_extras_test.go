@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/crypto/ssh"
@@ -40,6 +41,9 @@ type siteAgent struct {
 	file []byte
 	path string // where the file really is
 	ops  []string
+
+	packs     []ops.Pack
+	ownServer []ops.PackServer // as allowed by pack.configure
 }
 
 func (f *siteAgent) answer(req proto.Request) any {
@@ -47,6 +51,13 @@ func (f *siteAgent) answer(req proto.Request) any {
 	defer f.mu.Unlock()
 	f.ops = append(f.ops, req.Op)
 	switch req.Op {
+	case "pack.list":
+		return ops.PackListOut{Packs: f.packs}
+	case "pack.configure":
+		var in ops.PackConfigureIn
+		_ = json.Unmarshal(req.Input, &in)
+		f.ownServer = append(f.ownServer, in.OwnServer)
+		return struct{}{}
 	case "file.read":
 		var in ops.FileReadIn
 		_ = json.Unmarshal(req.Input, &in)
@@ -213,6 +224,15 @@ func TestSSHKeyValidation(t *testing.T) {
 	add(422, "not a key")
 	add(202, line(ed)+" me@laptop")
 	add(422, line(ed))
+
+	// The key would outlive the token.
+	_, token, err := a.Auth.NewAPIToken(t.Context(), p.user.ID, nil, "ci", false, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, _ := ed25519.GenerateKey(rand.Reader)
+	ci := &person{api: a, header: map[string][]string{"Authorization": {"Bearer " + token}}}
+	ci.want(403, "browser_only", "POST", sitePathOf(site, "/ssh-keys"), map[string]string{"name": "ci", "public_key": line(other)})
 	var keys []map[string]any
 	_ = json.Unmarshal(p.do("GET", sitePathOf(site, "/ssh-keys"), nil).Body.Bytes(), &keys)
 	if len(keys) != 1 || !strings.HasPrefix(keys[0]["fingerprint"].(string), "SHA256:") {

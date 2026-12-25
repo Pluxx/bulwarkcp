@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/netip"
 	"strconv"
@@ -16,7 +17,9 @@ import (
 
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
+	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
+	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/languages"
 	"bulwarkcp/internal/store/db"
 )
@@ -54,7 +57,9 @@ func (s *Server) sessionInfo(ctx context.Context) (apigen.SessionInfo, error) {
 		info.Version = s.Version
 	}
 	for _, f := range features.List(ctx, s.Store) {
-		*info.Features = append(*info.Features, apigen.FeatureName(f))
+		if hearsOf(p, f) {
+			*info.Features = append(*info.Features, apigen.FeatureName(f))
+		}
 	}
 	name, err := s.Store.Setting(ctx, "hostname")
 	info.Hostname = &name
@@ -125,6 +130,8 @@ func signInError(err error) error {
 		return problem(http.StatusUnauthorized, "invalid_login", "The sign-in details are not correct.")
 	case errors.Is(err, auth.ErrLocked):
 		return problem(http.StatusTooManyRequests, "locked", "Too many failed attempts. Wait a few minutes, use a passkey, or a browser you have signed in with before.")
+	case errors.Is(err, auth.ErrCodesLocked):
+		return problem(http.StatusTooManyRequests, "locked", "Too many wrong codes. Use a passkey or a browser you have signed in with before, or try again later. It can take a day.")
 	case errors.Is(err, auth.ErrEnded):
 		return problem(http.StatusUnauthorized, "signed_out", "Too many failed attempts. Sign in again.")
 	}
@@ -142,6 +149,8 @@ func explain(err error, status int, code string) error {
 
 const (
 	loginsPerSource   = 20
+	loginsPerNetwork  = 100 // an IPv6 /48, which has 65,536 sources
+	loginsPerAccount  = 60  // of all its known browsers
 	loginsPerListener = 300
 )
 
@@ -161,23 +170,65 @@ func (r *request) source() string {
 	return ip.String()
 }
 
+// sourceFits counts the source, and with IPv6 the network around it first, so that one network can't fill the list of sources.
+func (r *request) sourceFits(allow func(key string, max int) bool) bool {
+	if ip, err := netip.ParseAddr(r.client.IP); err == nil && ip.Unmap().Is6() && !allow(netip.PrefixFrom(ip.WithZone(""), 48).Masked().String(), loginsPerNetwork) {
+		return false
+	}
+	return allow(r.source(), loginsPerSource)
+}
+
+var errTooFast = &Problem{Status: http.StatusTooManyRequests, Code: "locked", Message: "Too many attempts. Wait a minute."}
+
 // limitLogins counts accounts and listeners apart from the sources, whose number strangers choose.
 func (s *Server) limitLogins(ctx context.Context) error {
 	req := from(ctx)
-	var ok bool
+	ok, known := s.ownLimit(ctx)
 	switch {
-	case req.who != nil && req.who.Session != nil && req.who.Session.State == auth.StateFull:
-		// People already signed in have their own count, so a flood of strangers can't keep them out.
-		ok = s.logins.allow("user:"+strconv.FormatInt(req.who.User.ID, 10), loginsPerSource)
+	case known:
 	case !req.proxied:
 		ok = s.logins.allow("all:loopback", loginsPerListener)
 	default:
-		ok = s.sources.allow(req.source(), loginsPerSource) && s.logins.allow("all:proxy", loginsPerListener)
+		ok = req.sourceFits(s.sources.allow) && s.logins.allow("all:proxy", loginsPerListener)
 	}
 	if !ok {
-		return problem(http.StatusTooManyRequests, "locked", "Too many attempts. Wait a minute.")
+		return errTooFast
 	}
 	return nil
+}
+
+// limitPasskeys has no limit for all strangers together, and a full list of sources keeps nobody out: a passkey can't be guessed, and a
+// try costs no memory and little time.
+func (s *Server) limitPasskeys(ctx context.Context) error {
+	req := from(ctx)
+	ok, known := s.ownLimit(ctx)
+	switch {
+	case known:
+	case !req.proxied:
+		ok = s.logins.allow("passkeys:loopback", loginsPerListener)
+	default:
+		ok = req.sourceFits(s.passkeys.allowNew)
+	}
+	if !ok {
+		return errTooFast
+	}
+	return nil
+}
+
+// ownLimit is for people already signed in and for browsers they signed in with before: a flood of strangers can't keep them out.
+func (s *Server) ownLimit(ctx context.Context) (ok, known bool) {
+	req := from(ctx)
+	if req.who != nil && req.who.Session != nil && req.who.Session.State == auth.StateFull {
+		return s.logins.allow("user:"+strconv.FormatInt(req.who.User.ID, 10), loginsPerSource), true
+	}
+	device, user, known := s.Auth.KnownDevice(ctx, req.client)
+	if !known {
+		return false, false
+	}
+	// An account can collect browsers, so it has a limit of its own and comes first: they must not fill the list of devices. A browser
+	// over its limit takes nothing from the others.
+	account := "devices:" + strconv.FormatInt(user, 10)
+	return s.logins.room(account, loginsPerAccount) && s.devices.allow(device, loginsPerSource) && s.logins.allow(account, loginsPerAccount), true
 }
 
 func (s *Server) GetSession(ctx context.Context, _ apigen.GetSessionRequestObject) (apigen.GetSessionResponseObject, error) {
@@ -240,6 +291,7 @@ func (s *Server) LoginTotp(ctx context.Context, in apigen.LoginTotpRequestObject
 		return nil, err
 	}
 	if err := s.Auth.TOTP(ctx, user, in.Body.Code, from(ctx).client); err != nil {
+		s.alertGuessing(ctx, user, err)
 		return nil, signInError(err)
 	}
 	info, err := s.signIn(ctx, user, auth.StateFull)
@@ -252,10 +304,77 @@ func (s *Server) LoginRecovery(ctx context.Context, in apigen.LoginRecoveryReque
 		return nil, err
 	}
 	if err := s.Auth.Recovery(ctx, user, in.Body.Code, from(ctx).client); err != nil {
+		s.alertGuessing(ctx, user, err)
 		return nil, signInError(err)
 	}
 	info, err := s.signIn(ctx, user, auth.StateFull)
 	return apigen.LoginRecovery200JSONResponse(info), err
+}
+
+// alertGuessing tells that somebody has the password of an account. It stays open until the password changes.
+func (s *Server) alertGuessing(ctx context.Context, user db.User, failure error) {
+	if !errors.Is(failure, auth.ErrGuessing) {
+		return
+	}
+	err := s.tellGuessing(context.WithoutCancel(ctx), jobs.Alert{
+		Key: auth.GuessAlertKey(user.ID), Severity: "critical", Title: "Somebody guesses the sign-in codes of " + user.Name,
+		Detail: "The password was right, but many codes after it were wrong. If this wasn't " + user.Name + ", the password is known to somebody else: change it under Account.",
+	})
+	if err != nil {
+		s.Log.Error("alert about wrong codes", "user", user.ID, "error", err)
+	}
+}
+
+// guessAlertPause: everybody can raise and close this alert for their own account, so the channels hear of each only once in this time.
+const guessAlertPause = 24 * time.Hour
+
+// tellGuessing sends the alert, or only shows it in the panel if the channels heard of this account a short while ago. The cause holds
+// when it was sent. One that was only shown has none, so it is sent if the guessing goes on after the pause.
+func (s *Server) tellGuessing(ctx context.Context, a jobs.Alert) error {
+	now := time.Now()
+	earlier, err := s.Store.ListAlerts(ctx, 0)
+	if err != nil {
+		return fmt.Errorf("earlier alerts: %w", err)
+	}
+	quiet := false
+	for _, old := range earlier {
+		if old.Key != a.Key {
+			continue
+		}
+		sent, _ := strconv.ParseInt(old.Cause, 10, 64)
+		if old.ResolvedAt == 0 && sent > 0 {
+			return nil
+		}
+		quiet = quiet || old.Notified != 0 && sent > now.Add(-guessAlertPause).Unix()
+	}
+	if quiet {
+		return s.showAlert(ctx, a)
+	}
+	a.Cause = strconv.FormatInt(now.Unix(), 10)
+	return jobs.RaiseAlert(ctx, s.alerts(), a)
+}
+
+// showAlert opens an alert without a message to the channels.
+func (s *Server) showAlert(ctx context.Context, a jobs.Alert) error {
+	var id int64
+	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+		_, err := q.OpenAlert(ctx, a.Key)
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		id, err = q.CreateAlert(ctx, db.CreateAlertParams{Key: a.Key, Severity: a.Severity, Title: a.Title, Detail: a.Detail, Cause: a.Cause, SiteID: a.SiteID, OpenedAt: time.Now().Unix()})
+		return err
+	})
+	if err != nil || id == 0 {
+		return err
+	}
+	return events.Publish(ctx, s.Store, events.Event{Type: "alert", SiteID: a.SiteID, AdminOnly: a.SiteID == nil, Data: map[string]any{"id": id, "open": true}})
+}
+
+func (s *Server) clearGuessing(ctx context.Context, userID int64) {
+	if err := jobs.ClearAlert(context.WithoutCancel(ctx), s.alerts(), auth.GuessAlertKey(userID)); err != nil {
+		s.Log.Error("alert about wrong codes", "user", userID, "error", err)
+	}
 }
 
 func webauthnOptions(v any, err error) (apigen.WebAuthnOptions, error) {
@@ -266,7 +385,7 @@ func webauthnOptions(v any, err error) (apigen.WebAuthnOptions, error) {
 }
 
 func (s *Server) LoginPasskeyBegin(ctx context.Context, _ apigen.LoginPasskeyBeginRequestObject) (apigen.LoginPasskeyBeginResponseObject, error) {
-	if err := s.limitLogins(ctx); err != nil {
+	if err := s.limitPasskeys(ctx); err != nil {
 		return nil, err
 	}
 	out, err := webauthnOptions(s.Auth.BeginLogin(nil, from(ctx).host, from(ctx).origin))
@@ -286,7 +405,7 @@ func (s *Server) passkeyUser(ctx context.Context, session *db.Session, response 
 }
 
 func (s *Server) LoginPasskeyFinish(ctx context.Context, in apigen.LoginPasskeyFinishRequestObject) (apigen.LoginPasskeyFinishResponseObject, error) {
-	if err := s.limitLogins(ctx); err != nil {
+	if err := s.limitPasskeys(ctx); err != nil {
 		return nil, err
 	}
 	user, err := s.passkeyUser(ctx, nil, in.Body.Response)
@@ -410,12 +529,17 @@ func (s *Server) ChangePassword(ctx context.Context, in apigen.ChangePasswordReq
 				return err
 			}
 		}
+		// The count of wrong passwords stays, see auth.Service.succeeded.
+		if err := q.ClearCodeFailures(ctx, p.User.ID); err != nil {
+			return err
+		}
 		// Whoever knew the old password is signed out.
 		return q.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: p.User.ID, ID: p.Session.ID})
 	})
 	if err != nil {
 		return nil, err
 	}
+	s.clearGuessing(ctx, p.User.ID)
 	user := p.User
 	user.PasswordHash = hash
 	return apigen.ChangePassword204Response{}, s.rememberBrowser(ctx, user)
@@ -466,6 +590,9 @@ func (s *Server) TotpConfirm(ctx context.Context, in apigen.TotpConfirmRequestOb
 		return nil, err
 	}
 	if err := s.Auth.ConfirmTOTP(ctx, p.User, in.Body.Code); err != nil {
+		if !errors.Is(err, auth.ErrInvalid) {
+			return nil, explain(err, http.StatusConflict, "conflict")
+		}
 		return nil, badInput("code", "This code is not correct. Check the clock of your phone and try the next code.")
 	}
 	codes, err := s.Auth.NewRecoveryCodes(ctx, p.User.ID)
@@ -484,7 +611,7 @@ func (s *Server) TotpDisable(ctx context.Context, _ apigen.TotpDisableRequestObj
 	id := who(ctx).User.ID
 	return apigen.TotpDisable204Response{}, s.Store.Tx(ctx, func(q *db.Queries) error {
 		// The recovery codes came with the app and end with it.
-		if err := cmp.Or(q.DeleteRecoveryCodes(ctx, id), q.SetTotp(ctx, db.SetTotpParams{ID: id})); err != nil {
+		if err := cmp.Or(q.DeleteRecoveryCodes(ctx, id), q.RemoveTotp(ctx, id)); err != nil {
 			return err
 		}
 		return keepOneFactor(ctx, q, id, "Add a passkey first. This server requires a second factor.")

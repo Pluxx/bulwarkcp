@@ -5,7 +5,7 @@
   import Icon from './Icon.svelte';
   import { fadeCopy } from './motion.ts';
 
-  const t = messages('ui.dialog', { close: 'Close', discardTitle: 'Discard your changes?', discardBody: 'What you typed in “{title}” is not saved and would be lost.', discard: 'Discard changes' });
+  const t = messages('ui.dialog', { close: 'Close', discardTitle: 'Discard your changes?', discardBody: 'What you typed in “{title}” is not saved and would be lost.', discard: 'Discard changes', onceTitle: 'Close without copying?', onceBody: 'This is shown only once and cannot be called up again.', once: 'Close anyway' });
   type Props = {
     title: string;
     onclose: () => void;
@@ -38,7 +38,10 @@
   /** Escape and the × are easily hit by accident; the buttons of the dialog say what they do. */
   async function dismiss(dialog: HTMLDialogElement) {
     if (busy) return;
-    if (!hasInput(dialog) || (await confirmAction({ title: t('discardTitle'), body: t('discardBody', { title }), action: t('discard'), danger: true }))) onclose();
+    const question = dialog.querySelector('[data-untaken]')
+      ? { title: t('onceTitle'), body: t('onceBody'), action: t('once'), danger: true }
+      : hasInput(dialog) && { title: t('discardTitle'), body: t('discardBody', { title }), action: t('discard'), danger: true };
+    if (!question || (await confirmAction(question))) onclose();
   }
   /** Handled here, because a browser closes a dialog by itself when Escape is pressed again without a click in between. */
   function onkeydown(event: KeyboardEvent & { currentTarget: HTMLDialogElement }) {

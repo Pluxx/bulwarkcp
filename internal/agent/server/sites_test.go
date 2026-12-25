@@ -98,6 +98,32 @@ func TestSitePortsLeaveThePanelAlone(t *testing.T) {
 	}
 }
 
+func TestRedirectsAreComparedDecoded(t *testing.T) {
+	for _, c := range []struct {
+		from []string
+		ok   bool
+	}{
+		{[]string{"/a", "/b", "/A", "/a/", "/50%25off", "/%C3%A4"}, true},
+		{[]string{"/a", "/a"}, false},
+		{[]string{"/a", "/%61"}, false},
+		{[]string{"/%C3%A4", "/ä"}, false},
+		{[]string{"/a%2Fb", "/a/b"}, false},
+		{[]string{"/50%off"}, false},
+		{[]string{"/a%"}, false},
+		{[]string{"/%0a"}, false},
+		{[]string{"/%00"}, false},
+		{[]string{"/%ff"}, false},
+	} {
+		var list []ops.Redirect
+		for _, from := range c.from {
+			list = append(list, ops.Redirect{From: from, To: "/x", Code: 301})
+		}
+		if err := checkSiteInput(ops.Site{Name: "a", Kind: "static", Domains: []string{"a.test"}, Redirects: list}); (err == nil) != c.ok {
+			t.Errorf("%q: %v", c.from, err)
+		}
+	}
+}
+
 func TestParseListener(t *testing.T) {
 	const table = `  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode
    0: 0100007F:0BB8 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1001        0 1 1

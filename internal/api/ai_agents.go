@@ -224,15 +224,18 @@ func (s *Server) UpdateAgent(ctx context.Context, in apigen.UpdateAgentRequestOb
 	if err := s.checkPolicy(ctx, in.Body.Policy); err != nil {
 		return nil, err
 	}
-	n, err := s.Store.UpdateAgent(ctx, db.UpdateAgentParams{Name: name, Policy: in.Body.Policy, ID: in.ID})
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		n, err := q.UpdateAgent(ctx, db.UpdateAgentParams{Name: name, Policy: in.Body.Policy, ID: in.ID})
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return errNotFound
+		}
+		return q.DeleteAgentGrants(ctx, &in.ID) // allowed under the old rules
+	})
 	if store.IsUnique(err) {
 		return nil, badInput("name", "An agent with this name exists already.")
-	}
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	if err == nil {
-		err = s.Store.DeleteAgentGrants(ctx, &in.ID) // allowed under the old rules
 	}
 	note(ctx, "policy", in.Body.Policy)
 	return apigen.UpdateAgent204Response{}, err
@@ -287,6 +290,9 @@ func (s *Server) ResumeAgent(ctx context.Context, in apigen.ResumeAgentRequestOb
 			if err := q.SetSetting(ctx, db.SetSettingParams{Key: pausedSetting, Value: "0"}); err != nil {
 				return err
 			}
+		}
+		if err := q.DeleteAgentGrants(ctx, &in.ID); err != nil { // what was allowed before the pause doesn't come back
+			return err
 		}
 		n, err := q.SetAgentPaused(ctx, db.SetAgentPausedParams{ID: in.ID})
 		if err == nil && n == 0 {

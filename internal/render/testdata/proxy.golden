@@ -1,4 +1,4 @@
-===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-r--r--
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
 # Managed by BulwarkCP; changes are overwritten.
 server {
     listen 80;
@@ -13,9 +13,16 @@ server {
     include /etc/bulwarkcp/nginx/acme.conf;
     access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
     error_log "/srv/sites/demo/logs/error.log" warn;
-    # A rewrite of the snippet must not lead out of the document root.
-    location ~ "/\.\.(?:/|$)" {
-        return 404;
+    # Without this, a location of the snippet would read files of nginx's own folder.
+    root /dev/null;
+    # A rewrite of the snippet must not lead out of the document root. No error_page can redirect the 444. In a pattern "$" and "."
+    # also stop at a line break, so a group could make "/.." of a folder that only begins like that.
+    if ($uri ~ "/\.\.?[\x00-\x1f\x7f]") {
+        return 444;
+    }
+    location ~ "(?:^|/)\.\.?(?:/|$)" {
+        error_page 444 /; # for an upload that is too large, see below
+        return 444;
     }
     client_max_body_size 256m;
 

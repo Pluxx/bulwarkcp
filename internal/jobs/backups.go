@@ -37,6 +37,7 @@ type RestoreArgs struct {
 type backupNotes struct {
 	Dumps  map[string]map[string]string `json:"dumps"`              // snapshot or ZIP -> database -> file below the site's folder
 	Copies map[string]int64             `json:"unpacked,omitempty"` // snapshots somebody unpacked to look at, and when
+	Places map[string]int64             `json:"places,omitempty"`   // snapshot -> ID of its target; older notes lack it
 }
 
 // keeps says whether somebody unpacked the snapshot and the copy isn't due for removal yet. An hour less, because days differ in length.
@@ -58,6 +59,9 @@ func readNotes(ctx context.Context, st *store.Store, siteID int64) (n backupNote
 	}
 	if n.Copies == nil {
 		n.Copies = map[string]int64{}
+	}
+	if n.Places == nil {
+		n.Places = map[string]int64{}
 	}
 	return n, err
 }
@@ -142,7 +146,7 @@ func (s *backupSource) saveTo(ctx context.Context, p *BackupPlace, second, keepA
 	if err != nil {
 		return "", err
 	}
-	if err := s.noteDumps(context.WithoutCancel(ctx), id); err != nil {
+	if err := s.noteDumps(context.WithoutCancel(ctx), id, p.Target.ID); err != nil {
 		return "", err
 	}
 	if s.zip == nil || keepAll { // the safety copy before a restore must not push out the one to restore
@@ -154,12 +158,15 @@ func (s *backupSource) saveTo(ctx context.Context, p *BackupPlace, second, keepA
 	return id, nil
 }
 
-func (s *backupSource) noteDumps(ctx context.Context, id string) error {
+func (s *backupSource) noteDumps(ctx context.Context, id string, target int64) error {
 	notes, err := readNotes(ctx, s.run.Store, s.site.ID)
 	if err != nil {
 		return err
 	}
 	notes.Dumps[id] = s.dumps
+	if s.zip == nil {
+		notes.Places[id] = target
+	}
 	return writeNotes(ctx, s.run, s.site.ID, notes)
 }
 
@@ -188,6 +195,7 @@ func forgetNotes(ctx context.Context, r *Run, siteID int64, there map[string]boo
 	for id := range notes.Dumps {
 		if !there[id] {
 			delete(notes.Dumps, id)
+			delete(notes.Places, id)
 		}
 	}
 	for id := range notes.Copies {
@@ -348,11 +356,14 @@ func (s *backupSource) tidyNotes(ctx context.Context, there map[string]bool) err
 		return err
 	}
 	maps.Copy(there, zips)
+	notes, err := readNotes(ctx, s.run.Store, s.site.ID)
+	if err != nil {
+		return err
+	}
+	if err := s.addElsewhere(ctx, notes, there); err != nil {
+		return err
+	}
 	if s.zip != nil {
-		notes, err := readNotes(ctx, s.run.Store, s.site.ID)
-		if err != nil {
-			return err
-		}
 		for _, ids := range []iter.Seq[string]{maps.Keys(notes.Dumps), maps.Keys(notes.Copies)} {
 			for id := range ids {
 				there[id] = there[id] || !slices.Contains(s.removed, id)
@@ -360,6 +371,23 @@ func (s *backupSource) tidyNotes(ctx context.Context, there map[string]bool) err
 		}
 	}
 	return forgetNotes(ctx, s.run, s.site.ID, there)
+}
+
+// addElsewhere adds the snapshots at targets that the plan has left, which nobody listed. They don't become more there, and their notes
+// go when the target is deleted or used again.
+func (s *backupSource) addElsewhere(ctx context.Context, notes backupNotes, there map[string]bool) error {
+	targets, err := s.run.Store.ListBackupTargets(ctx)
+	if err != nil {
+		return err
+	}
+	left := map[int64]bool{}
+	for _, t := range targets {
+		left[t.ID] = t.ID != s.plan.TargetID && (s.plan.SecondTargetID == nil || t.ID != *s.plan.SecondTargetID)
+	}
+	for id, target := range notes.Places {
+		there[id] = there[id] || left[target]
+	}
+	return nil
 }
 
 func backupAlertKey(siteID int64) string { return fmt.Sprintf("backup:%d", siteID) }
@@ -556,18 +584,37 @@ func unpackCopy(ctx context.Context, r *Run, site db.Site, place *BackupPlace, b
 	return nil
 }
 
-// safetyCopy goes to the first target only: it is for the next hours, not for the case that the server is lost.
-func safetyCopy(ctx context.Context, r *Run, site db.Site) (string, error) {
-	plan, place, err := OpenBackup(ctx, r.Store.Queries, r.Box, site.ID, FirstPlace)
+// safetyCopy goes to one target only: it is for the next hours, not for the case that the server is lost. If the first can't take it, it goes
+// where the restore comes from. The next backup there treats it like every other: it stays for two days, then the plan decides.
+func safetyCopy(ctx context.Context, r *Run, site db.Site, from string) (id, place string, err error) {
+	plan, err := r.Store.GetBackupPlan(ctx, site.ID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	source, err := prepareBackup(ctx, r, site, plan)
 	defer source.clean(ctx)
 	if err != nil {
+		return "", "", err
+	}
+	id, err = source.saveSafety(ctx, FirstPlace)
+	if err == nil || from != SecondPlace || ctx.Err() != nil {
+		return id, FirstPlace, err
+	}
+	r.Printf("The first target can't take the safety snapshot: %v", err)
+	r.Printf("It goes to the second one instead, where the backup to restore is")
+	id, second := source.saveSafety(ctx, SecondPlace)
+	if second != nil {
+		second = errors.Join(err, second)
+	}
+	return id, SecondPlace, second
+}
+
+func (s *backupSource) saveSafety(ctx context.Context, place string) (string, error) {
+	_, p, err := OpenBackup(ctx, s.run.Store.Queries, s.run.Box, s.site.ID, place)
+	if err != nil {
 		return "", err
 	}
-	return source.saveTo(ctx, place, false, true)
+	return s.saveTo(ctx, p, place == SecondPlace, true)
 }
 
 func restoreInPlace(ctx context.Context, r *Run, site db.Site, place *BackupPlace, snapshot SavedBackup, a RestoreArgs) error {
@@ -579,11 +626,14 @@ func restoreInPlace(ctx context.Context, r *Run, site db.Site, place *BackupPlac
 		}
 	}
 	r.Printf("Taking a safety snapshot of the current state")
-	safety, err := safetyCopy(ctx, r, site)
+	safety, at, err := safetyCopy(ctx, r, site, a.Place)
 	if err != nil {
 		return fmt.Errorf("nothing was changed, because the safety snapshot failed: %w", err)
 	}
 	r.Result = fmt.Sprintf("The state before the restore is in snapshot %.8s.", safety)
+	if at == SecondPlace {
+		r.Result = fmt.Sprintf("The state before the restore is in snapshot %.8s of the second backup.", safety)
+	}
 	if err := overwrite(ctx, r, site, place, snapshot, a.Files, databases); err != nil {
 		if len(databases) > 0 {
 			scheduleCleanup(context.WithoutCancel(ctx), r, site, CleanupArgs{Folders: []string{copyFolder(snapshot.ID)}})

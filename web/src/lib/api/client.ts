@@ -32,8 +32,8 @@ type Hooks = {
   csrf: () => string;
   /** Ask the person to confirm their identity; false when they decline. */
   confirmIdentity: () => Promise<boolean>;
-  /** The session is gone or its state changed: ask the server again. */
-  sessionLost: () => Promise<unknown>;
+  /** The session is gone or its state changed: ask the server again. False when somebody else is signed in now. */
+  sessionLost: () => Promise<boolean>;
 };
 let hooks: Hooks | undefined;
 
@@ -70,7 +70,7 @@ export async function guardedFetch(request: Request): Promise<Response> {
       void hooks.sessionLost();
       return response;
     case 'csrf': // another tab signed in again
-      await hooks.sessionLost();
+      if (!(await hooks.sessionLost())) throw new CancelledError(); // never in the name of another person
       return send(again);
     case 'reauth_required':
       if (!(await hooks.confirmIdentity())) throw new CancelledError();

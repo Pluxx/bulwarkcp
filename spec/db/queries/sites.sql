@@ -4,6 +4,8 @@ INSERT INTO sites (name, config, state, parent_id, created_at) VALUES (?, ?, 'pe
 SELECT * FROM sites WHERE id = ?;
 -- name: ListSites :many
 SELECT * FROM sites ORDER BY name;
+-- name: ListSiteIDs :many
+SELECT id FROM sites;
 -- name: SetSiteConfig :exec
 UPDATE sites SET config = ? WHERE id = ?;
 -- name: SetSiteApp :exec
@@ -11,14 +13,20 @@ UPDATE sites SET app = ? WHERE id = ?;
 -- name: SetSiteState :exec
 UPDATE sites SET state = ?, last_error = ? WHERE id = ?;
 -- name: FailSite :one
--- A suspended site stays suspended: only resuming lifts that, never a failed change.
-UPDATE sites SET state = CASE state WHEN 'suspended' THEN state ELSE 'failed' END, last_error = ? WHERE id = ? RETURNING state;
+-- A suspended site stays suspended: only resuming lifts that, never a failed change. One in the trash stays there.
+UPDATE sites SET state = CASE WHEN state IN ('suspended', 'trashed') THEN state ELSE 'failed' END, last_error = ? WHERE id = ? RETURNING state;
 -- name: SetSiteCertificate :exec
 UPDATE sites SET certificate_id = ? WHERE id = ?;
 -- name: SetSiteDisk :exec
 UPDATE sites SET disk_bytes = ? WHERE id = ?;
--- name: SetSiteTrash :exec
-UPDATE sites SET state = ?, trash_id = ?, trashed_at = ? WHERE id = ?;
+-- name: SetTrashID :exec
+UPDATE sites SET trash_id = ? WHERE id = ?;
+-- name: MoveSiteToTrash :exec
+UPDATE sites SET suspended = CASE state WHEN 'suspended' THEN 1 ELSE 0 END, state = 'trashed', last_error = '', trashed_at = ? WHERE id = ?;
+-- name: TakeSiteFromTrash :one
+UPDATE sites SET state = CASE suspended WHEN 0 THEN 'pending' ELSE 'suspended' END, suspended = 0, trash_id = '', trashed_at = 0 WHERE id = ? RETURNING *;
+-- name: SuspendTrashedSite :exec
+UPDATE sites SET suspended = ? WHERE id = ? AND state = 'trashed';
 -- name: ExpiredTrash :many
 SELECT * FROM sites WHERE state = 'trashed' AND trashed_at < ?;
 -- name: DeleteSite :exec

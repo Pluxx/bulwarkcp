@@ -4,7 +4,8 @@
 | What | Value |
 |---|---|
 | Panel user, group | `bulwarkcp` |
-| Agent socket | `/run/bulwarkcp/agent.sock` (0600, `bulwarkcp`) |
+| Agent socket | `/run/bulwarkcp/agent.sock` (0600, `bulwarkcp`), folder 0750 root:`bulwarkcp`, which stays while the agent restarts |
+| Packs | `/usr/lib/bulwarkcp/packs/<name>/`, socket `/run/bulwarkcp/pack-<name>.sock` (0600, `bulwarkcp`), units `bulwarkcp-pack-<name>.socket` and `@.service`, `/etc/bulwarkcp/packs/<name>.json` (address of an own server, 0600), `/var/lib/bulwarkcp-packs/<name>/installed.deb` (the way back, folder 0700) |
 | Panel state | `/var/lib/bulwarkcp/` (`panel.db`, `acme-challenge/`, 0750 `bulwarkcp`; nginx gets read access to `acme-challenge/` by ACL) |
 | Root-owned state | `/etc/bulwarkcp/` (0755 root): `nginx/sites/<site>.conf`, `nginx/panel.conf`, `certs/<name>/{fullchain.pem,key.pem}` (0600), `php/<site>.conf`, `env/<site>.env` (0600), `firewall/rules.nft`, `sites/<site>.json` (last applied input, 0600), `ssh/keys/s_<site>`, `ssh/deploy/<site>` (deploy key, 0600), `ssh/hosts/<site>` (host keys its deploys met first, 0600) |
 | Git fetch | A transient unit with its own throwaway user, which alone can read the deploy key. It hands the files as a stream to a helper that runs as the site user, so site code never runs near the key |
@@ -16,7 +17,7 @@
 
 ## Site `<site>`
 - User and group `s_<site>`, home `/srv/sites/<site>` (root:root 0755), shell `/usr/sbin/nologin`.
-- `/srv/sites/<site>/app` (`s_<site>` 0750), `logs` (root:`s_<site>` 0750), `tmp` (`s_<site>` 0700), `backups` (`s_<site>` 0700),
+- `/srv/sites/<site>/app` (`s_<site>` 0750), `logs` (root:`s_<site>` 0750), `tmp` (`s_<site>` 0700), `home` (`s_<site>` 0700, for scheduled commands and builds; the website can't write to it), `backups` (`s_<site>` 0700),
   `.bulwarkcp` (root 0755). Document root: `app/<docroot>`. Git-deployed sites: `app/releases/<id>`, `app/shared`, `app/current` → release,
   docroot `current/public`.
 - Units: `bulwarkcp-site-<site>.service` (own PHP-FPM master or app process), `bulwarkcp-site-<site>-memcached.service`,
@@ -49,7 +50,7 @@ socket `/run/user/<uid>/docker.sock`.
 
 ## Package and setup
 - `packaging/nfpm.yaml` builds the `.deb`; `packaging/scripts/postinstall` creates the user and `/etc/bulwarkcp/panel.key` (32 random bytes in base64, 0600 root,
-  reaches the API and the worker as systemd credential `panel-key`), then runs `bulwarkcp-agent setup`. The package depends only on nginx, nftables, ACL and Git.
+  reaches the API and the worker as systemd credential `panel-key`), then runs `bulwarkcp-agent setup`. The package depends only on systemd 255 or newer, nginx, nftables, the OpenSSH server, ACL, CA certificates, Git, logrotate, curl and gpgv.
 - `bulwarkcp setup` asks what else to install and calls `component.install` for it. Nothing optional is installed without that answer.
 - LDB's SSO presets are named after the engines: `mariadb` and `postgresql`. Tokens need `database`, because site users can't open `postgres`.
 - LDB's files come from `bin/fetch-ldb` (committed state of `../vc_ldb`, read only) and are inert until component `ldb` is installed.

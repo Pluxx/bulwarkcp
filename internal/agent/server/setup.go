@@ -60,6 +60,9 @@ func setup(ctx context.Context, args []string) error {
 	if os.Geteuid() != 0 {
 		return errors.New("setup needs root")
 	}
+	if err := setupFirewallBoot(ctx); err != nil { // before anything that depends on other programs
+		return fmt.Errorf("firewall: %w", err)
+	}
 	server, err := nginxServer(ctx)
 	if err != nil {
 		return fmt.Errorf("nginx: %w", err)
@@ -78,7 +81,9 @@ func setup(ctx context.Context, args []string) error {
 		{"rules for local ports", func() error { return setupLocalPorts(ctx) }},
 		{"CrowdSec", func() error { return setupCrowdSec(ctx) }},
 		{"fail2ban", func() error { return setupFail2ban(ctx) }},
+		{"packs", func() error { setupPacks(ctx); return nil }},
 		{"SFTP", func() error { return setupSSH(ctx) }},
+		{"kernel defaults", setupKernelDefaults},
 		{"kernel modules", func() error { return setupKernelModules(ctx) }},
 		{"huge memory pages", func() error { return setupHugePages(ctx) }},
 	} {
@@ -94,10 +99,11 @@ func setupFolders() error {
 		path string
 		mode fs.FileMode
 	}{
-		{configDir, 0o755}, {configDir + "/nginx", 0o755}, {configDir + "/nginx/sites", 0o755}, {configDir + "/nginx/auth", 0o755},
+		{configDir, 0o755}, {configDir + "/nginx", 0o755}, {configDir + "/nginx/sites", 0o700}, {configDir + "/nginx/auth", 0o755},
 		{configDir + "/nginx/pages", 0o755}, {configDir + "/nginx/placeholder", 0o700}, {configDir + "/certs", 0o700},
-		{configDir + "/php", 0o755}, {configDir + "/env", 0o700}, {configDir + "/firewall", 0o755}, {configDir + "/sites", 0o700},
+		{configDir + "/env", 0o700}, {configDir + "/firewall", 0o755}, {configDir + "/sites", 0o700},
 		{sshDir, 0o755}, {sshDir + "/keys", 0o755}, {configDir + "/ldb", 0o755}, {render.NftablesDropInDir, 0o755},
+		{configDir + "/php", 0o711}, {render.FrankenDir, 0o711}, // sites can look into them, but not list the others
 		{"/srv/sites", 0o755}, {strings.TrimSuffix(trashDir, "/"), 0o700},
 	} {
 		if err := os.MkdirAll(dir.path, dir.mode); err != nil {
@@ -201,6 +207,11 @@ func placeholderCertificate() error {
 
 // setupNginx leaves LDB off after an update if the panel switched it off, unless openLDB asks for it.
 func setupNginx(ctx context.Context, server render.Server, ldb, openLDB bool) (err error) {
+	unlock, err := lockNginxFile(ctx)
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	units, err := unitStates(ctx, render.LDBSocket)
 	if err != nil {
 		return err
@@ -231,11 +242,12 @@ func setupNginx(ctx context.Context, server render.Server, ldb, openLDB bool) (e
 		files = append(files, file)
 	}
 	var tx fsx.Txn
+	vhosts := &fsx.Txn{}
 	listened := ldbListen()
 	restoreDefault := func() error { return nil }
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, tx.Rollback(), restoreDefault(), systemctl(ctx, "daemon-reload"))
+			err = errors.Join(err, vhosts.Rollback(), tx.Rollback(), restoreDefault(), systemctl(ctx, "daemon-reload"))
 		}
 	}()
 	if !ldb {
@@ -259,6 +271,9 @@ func setupNginx(ctx context.Context, server render.Server, ldb, openLDB bool) (e
 			return err
 		}
 	}
+	if vhosts, err = refreshVhosts(ctx, server); err != nil {
+		return err
+	}
 	if err := activateNginx(ctx, listened != ldbListen() && panel.Hostname != ""); err != nil {
 		return err
 	}
@@ -266,6 +281,7 @@ func setupNginx(ctx context.Context, server render.Server, ldb, openLDB bool) (e
 		return err
 	}
 	tx.Commit()
+	vhosts.Commit()
 	return nil
 }
 

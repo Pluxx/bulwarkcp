@@ -68,11 +68,8 @@ func checkSiteInput(site ops.Site) error {
 		}
 		seen[d] = true
 	}
-	for _, r := range site.Redirects {
-		if seen[r.From] {
-			return proto.Errorf("invalid", "there are two redirects for %s", r.From)
-		}
-		seen[r.From] = true
+	if err := checkRedirects(site.Redirects); err != nil {
+		return err
 	}
 	for _, e := range site.Env {
 		if render.ReservedEnv(site, e.Name) {
@@ -106,6 +103,22 @@ func checkSiteInput(site ops.Site) error {
 	}
 	if site.RedisMB > 0 && !exists("/usr/bin/redis-server") {
 		return proto.Errorf("invalid", "Redis is not installed")
+	}
+	return nil
+}
+
+// checkRedirects compares what nginx does: "/a" and "/%61" are the same location, and with one of them twice it refuses every change.
+func checkRedirects(redirects []ops.Redirect) error {
+	seen := map[string]bool{}
+	for _, r := range redirects {
+		from, err := render.RedirectPath(r.From)
+		if err != nil {
+			return proto.Errorf("invalid", "redirects: %q is not a path that a browser can ask for; write a percent sign as %%25", r.From)
+		}
+		if seen[from] {
+			return proto.Errorf("invalid", "there are two redirects for %s", r.From)
+		}
+		seen[from] = true
 	}
 	return nil
 }

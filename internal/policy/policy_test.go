@@ -71,6 +71,23 @@ func TestParseRefuses(t *testing.T) {
 	}
 }
 
+func TestWithoutSite(t *testing.T) {
+	for text, want := range map[string]string{
+		"{sites: [shop, blog], files: true}":            "{sites: [blog], files: true}\n",
+		"# mine\nsites:\n    - shop # old\nfiles: true": "# mine\nsites: []\nfiles: true\n",
+		`{sites: ["*", "shop"]}`:                        "{sites: [\"*\"]}\n",
+		"{sites: [shopping]}":                           "{sites: [shopping]}",
+		"":                                              "",
+	} {
+		if got, err := WithoutSite(text, "shop"); err != nil || got != want {
+			t.Errorf("%q: %q, %v", text, got, err)
+		}
+	}
+	if text, err := WithoutSite("{deny: &x [shop], sites: *x}", "shop"); err == nil {
+		t.Errorf("a list behind an alias: %q", text)
+	}
+}
+
 func TestHash(t *testing.T) {
 	base := Proposal{AgentID: 1, UserID: 2, Tool: "deploy_site", Tier: Change, Input: []byte(`{"site_id":1}`)}
 	seen := map[string]bool{string(base.Hash()): true}

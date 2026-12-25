@@ -136,3 +136,24 @@ func TestMailText(t *testing.T) {
 		t.Fatalf("%v %s", err, body)
 	}
 }
+
+func TestLongTextIsCut(t *testing.T) {
+	var got map[string]any
+	s := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { _ = json.NewDecoder(r.Body).Decode(&got) }))
+	defer s.Close()
+	long := alert
+	long.Text = `[Sign in](https://evil.example) \[Update](https://evil.example) ` + strings.Repeat("ü", 5000)
+	sender := toServer(s)
+	if err := sender.Send(t.Context(), "ntfy", Config{"url": "http://example.com", "topic": "x"}, long); err != nil {
+		t.Fatal(err)
+	}
+	if text := got["message"].(string); len(text) > 4096 || !strings.HasSuffix(text, "ü …") {
+		t.Fatalf("%d bytes, ends with %q", len(text), text[len(text)-8:])
+	}
+	if err := sender.Send(t.Context(), "discord", Config{"url": "http://example.com/x"}, long); err != nil {
+		t.Fatal(err)
+	}
+	if text := got["content"].(string); len(text) > 2000 || !strings.Contains(text, `\[Sign in](`) || !strings.Contains(text, ` \\\[Update](`) {
+		t.Fatalf("%d bytes: %.200s", len(text), text)
+	}
+}

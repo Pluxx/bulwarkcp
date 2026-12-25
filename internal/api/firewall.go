@@ -177,6 +177,9 @@ func (s *Server) ConfirmFirewall(ctx context.Context, in apigen.ConfirmFirewallR
 	if ops.ErrorCode(err) == "not_found" {
 		return nil, problem(http.StatusConflict, "reverted", "The minute is over: the previous firewall rules are back. Apply the change again to keep it.")
 	}
+	if err == nil {
+		err = jobs.ClearAlert(ctx, s.alerts(), jobs.StackRulesAlert) // the whole rule set was written, with the ports of the stacks
+	}
 	return apigen.ConfirmFirewall204Response{}, err
 }
 
@@ -227,16 +230,20 @@ func (s *Server) CreateFirewallRule(ctx context.Context, in apigen.CreateFirewal
 	if err != nil {
 		return nil, err
 	}
-	n, err := s.Store.CountFirewallRules(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if n >= maxFirewallRules {
-		return nil, problem(http.StatusConflict, "too_many", "There are %d rules already, which is the limit. Combine some of them.", n)
-	}
 	note(ctx, "rule", in.Body)
-	id, err := s.Store.CreateFirewallRule(ctx, db.CreateFirewallRuleParams{
-		Port: r.Port, PortEnd: r.PortEnd, Protocol: r.Protocol, Sources: r.Sources, RatePerMinute: r.RatePerMinute, Comment: r.Comment, Enabled: r.Enabled,
+	var id int64
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		n, err := q.CountFirewallRules(ctx)
+		if err != nil {
+			return err
+		}
+		if n >= maxFirewallRules {
+			return problem(http.StatusConflict, "too_many", "There are %d rules already, which is the limit. Combine some of them.", n)
+		}
+		id, err = q.CreateFirewallRule(ctx, db.CreateFirewallRuleParams{
+			Port: r.Port, PortEnd: r.PortEnd, Protocol: r.Protocol, Sources: r.Sources, RatePerMinute: r.RatePerMinute, Comment: r.Comment, Enabled: r.Enabled,
+		})
+		return err
 	})
 	if err != nil {
 		return nil, err

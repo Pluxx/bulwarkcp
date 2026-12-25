@@ -184,7 +184,7 @@ func Write(_ context.Context, root *os.Root, in ops.FileWriteIn) (out ops.FileWr
 		err = errors.Join(f.Chmod(mode), f.Sync())
 	}
 	if err = errors.Join(err, f.Close()); err == nil && in.Final {
-		err = root.Rename(tmp, target)
+		err = rename(root, tmp, target, !in.Exclusive)
 	}
 	if err != nil {
 		return out, errors.Join(err, root.Remove(tmp))

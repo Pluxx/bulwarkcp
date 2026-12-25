@@ -3,11 +3,14 @@ package server
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/agent/logcount"
 	"bulwarkcp/internal/agent/validate"
 )
 
@@ -20,8 +23,7 @@ const (
 //
 // The log sources replace those of CrowdSec's setup: files in which others can choose the text. Every local user can write to
 // syslog under the name of sshd, and the client names itself in the logs of nginx, MariaDB and PostgreSQL, whose parsers aren't
-// strict enough. A forged line gets any address banned. journald records unit and user itself; the part of sshd that reports
-// failed sign-ins always runs as root in ssh.service, also with socket activation.
+// strict enough. A forged line gets any address banned. See logcount.SSHEntries for what counts instead.
 //
 // The API moves to a port that no site or stack can answer from: a false one would receive the keys and could hand out bans.
 // Nothing needs its metrics and its profiler, which would listen for every local user.
@@ -44,12 +46,26 @@ pprof:
 		"/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml.local": head + "api_url: http://" + api + "/\n",
 		crowdsecSource: head + `source: journalctl
 journalctl_filter:
-  - _SYSTEMD_UNIT=ssh.service
-  - _UID=0
+  - ` + strings.Join(logcount.SSHEntries, "\n  - ") + `
 labels:
   type: syslog
 `,
 	}
+}
+
+// crowdsecOwn is an exception next to the one for private networks, see installCrowdSecRules.
+const crowdsecOwn = "/etc/crowdsec/parsers/s02-enrich/bulwarkcp-own-addresses.yaml"
+
+func crowdsecTrust(own []netip.Addr) string {
+	return `# Managed by BulwarkCP
+name: bulwarkcp/own-addresses
+description: "Addresses of this server"
+whitelist:
+  reason: "address of this server"
+  ip:
+    - "127.0.0.1"
+    - "::1"
+` + joinAddresses(own, `    - "`, "\"\n")
 }
 
 // installCrowdSecRules adds what recognizes attacks on SSH, and the exception for private networks. CrowdSec's own setup leaves
@@ -70,7 +86,12 @@ func installCrowdSecRules(ctx context.Context) (installed bool, err error) {
 		}
 		installed = true
 	}
-	return installed, nil
+	own, err := ownAddresses(ctx)
+	if err != nil {
+		return installed, err
+	}
+	changed, err := trustOwnAddresses(crowdsecOwn, crowdsecTrust(own))
+	return installed || changed, err
 }
 
 // writeFiles reports whether one of them changed.

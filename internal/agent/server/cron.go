@@ -63,6 +63,9 @@ func (a *Agent) CronApply(ctx context.Context, in ops.CronApplyIn) (out ops.Cron
 	if err != nil {
 		return out, err
 	}
+	if err := ensureJobHome(in.Site); err != nil {
+		return out, err
+	}
 	return out, applyCron(ctx, unit, in.Enabled && !suspended)
 }
 
@@ -97,6 +100,16 @@ func checkElapse(text, schedule string) error {
 	return nil
 }
 
+// ensureJobHome is for sites from before the folder existed.
+func ensureJobHome(site string) error {
+	account, err := lookupSite(site)
+	if err != nil {
+		return err
+	}
+	return ensureFolder(siteops.HomeDir(site), 0o700, account.uid, account.gid)
+}
+
+// applyCron keeps the units from other users: a command may hold a password.
 func applyCron(ctx context.Context, unit siteops.CronUnit, enabled bool) (err error) {
 	service, timer, err := unit.Render()
 	if err != nil {
@@ -110,10 +123,10 @@ func applyCron(ctx context.Context, unit siteops.CronUnit, enabled bool) (err er
 			err = errors.Join(err, tx.Rollback(), systemctl(undo, "daemon-reload"))
 		}
 	}()
-	if _, err := tx.Write(unitDir+unit.Name()+".service", service, 0o644, 0); err != nil {
+	if _, err := tx.Write(unitDir+unit.Name()+".service", service, 0o600, 0); err != nil {
 		return err
 	}
-	if _, err := tx.Write(unitDir+unit.Name()+".timer", timer, 0o644, 0); err != nil {
+	if _, err := tx.Write(unitDir+unit.Name()+".timer", timer, 0o600, 0); err != nil {
 		return err
 	}
 	if tx.Dirty {

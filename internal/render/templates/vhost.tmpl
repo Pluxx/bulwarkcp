@@ -95,19 +95,21 @@ server {
     set $bcp_page_cache ${{.PageCacheZone}};
 {{- end}}
 {{- if .Served}}
-    root {{nginx .Root}};
+    root {{nginxRoot .Root}};
     disable_symlinks if_not_owner from={{.App}};
 {{- if not (.Defines "index")}}
     index {{if and .Worker (ne .Worker "/index.php")}}{{nginx .Worker}}{{else}}{{if eq .Kind "php"}}index.php {{end}}index.html{{end}};
 {{- end}}
+{{- if .Snippet}}{{template "clean-paths"}}{{end}}
     location ~ "/\.(?!well-known(?:/|$))" {
+        # Never used, but without one here those of the snippet would count, which can send the request on.
+        error_page 444 /;
         return 404;
     }
 {{- else if .Snippet}}
-    # A rewrite of the snippet must not lead out of the document root.
-    location ~ "/\.\.(?:/|$)" {
-        return 404;
-    }
+    # Without this, a location of the snippet would read files of nginx's own folder.
+    root /dev/null;
+{{- template "clean-paths"}}
 {{- end}}
 {{- if not (.Defines "client_max_body_size")}}
     client_max_body_size {{if eq .Kind "php"}}{{add .PHP.UploadMB 8}}{{else if eq .Kind "static"}}1{{else}}256{{end}}m;
@@ -204,3 +206,14 @@ server {
     add_header Alt-Svc 'h3=":443"; ma=86400' always;
 {{- end}}
 }
+{{- define "clean-paths"}}
+    # A rewrite of the snippet must not lead out of the document root. No error_page can redirect the 444. In a pattern "$" and "."
+    # also stop at a line break, so a group could make "/.." of a folder that only begins like that.
+    if ($uri ~ "/\.\.?[\x00-\x1f\x7f]") {
+        return 444;
+    }
+    location ~ "(?:^|/)\.\.?(?:/|$)" {
+        error_page 444 /; # for an upload that is too large, see below
+        return 444;
+    }
+{{- end}}

@@ -12,6 +12,8 @@ StateDirectoryMode=0750
 RuntimeDirectory=bulwarkcp-worker
 LoadCredential=panel-key:/etc/bulwarkcp/panel.key
 Restart=on-failure
+# A job waits for the agent to undo its change.
+TimeoutStopSec=180
 RestartSec=2
 Environment=GOMEMLIMIT=48MiB GOGC=50
 MemoryMax=512M

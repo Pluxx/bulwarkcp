@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"strings"
 )
 
 const addAudit = `-- name: AddAudit :exec
@@ -79,25 +80,8 @@ func (q *Queries) AddJobLog(ctx context.Context, arg AddJobLogParams) error {
 	return err
 }
 
-const cancelJobsOfSite = `-- name: CancelJobsOfSite :exec
-UPDATE jobs SET state = CASE state WHEN 'queued' THEN 'canceled' ELSE state END, cancel = CASE state WHEN 'running' THEN 1 ELSE cancel END,
-    finished_at = CASE state WHEN 'queued' THEN ?1 ELSE finished_at END
-WHERE site_id = ?2 AND state IN ('queued', 'running') AND kind NOT IN ('site.create', 'site.apply', 'site.trash', 'site.restore', 'site.purge', 'site.suspend', 'site.resume')
-`
-
-type CancelJobsOfSiteParams struct {
-	Now    int64
-	SiteID *int64
-}
-
-// Work that would leave a site half made or half deleted goes on.
-func (q *Queries) CancelJobsOfSite(ctx context.Context, arg CancelJobsOfSiteParams) error {
-	_, err := q.db.ExecContext(ctx, cancelJobsOfSite, arg.Now, arg.SiteID)
-	return err
-}
-
 const cancelQueuedJob = `-- name: CancelQueuedJob :execrows
-UPDATE jobs SET state = 'canceled', finished_at = ? WHERE id = ? AND state = 'queued'
+UPDATE jobs SET state = 'canceled', error = 'Canceled', finished_at = ?, args_enc = x'' WHERE id = ? AND state = 'queued'
 `
 
 type CancelQueuedJobParams struct {
@@ -144,7 +128,7 @@ const claimJob = `-- name: ClaimJob :one
 UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
     SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= ?1
       AND (j.lock_key = '' OR NOT EXISTS (
-        SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id))))
+        SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= ?1))))
       AND (j.kind <> 'backup.run' OR NOT EXISTS (SELECT 1 FROM jobs b WHERE b.kind = 'backup.run' AND b.state = 'running'))
       AND (j.kind <> 'feature.set' OR NOT EXISTS (
         SELECT 1 FROM jobs s WHERE s.stack_id IS NOT NULL AND (s.state = 'running' OR (s.state = 'queued' AND s.id < j.id))))
@@ -158,11 +142,46 @@ UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
     ORDER BY j.id LIMIT 1) RETURNING id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at
 `
 
+// Jobs with the same lock run in order. One that waits for its time holds up nobody.
 // One backup at a time: a night full of them must not keep people's jobs waiting.
 // Switching a feature and work on stacks wait for each other in order, so that no stack starts while Docker is switched off.
 // Of each customer one job runs at a time, and of all together two, so that nobody else has to wait for them.
 func (q *Queries) ClaimJob(ctx context.Context, now int64) (Job, error) {
 	row := q.db.QueryRowContext(ctx, claimJob, now)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Title,
+		&i.ArgsEnc,
+		&i.State,
+		&i.LockKey,
+		&i.SiteID,
+		&i.StackID,
+		&i.UserID,
+		&i.Actor,
+		&i.Error,
+		&i.Result,
+		&i.Cancel,
+		&i.RunAfter,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+	)
+	return i, err
+}
+
+const claimUrgentJob = `-- name: ClaimUrgentJob :one
+UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
+    SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= ?1 AND j.kind IN ('system.ping', 'system.reboot_check', 'alert.notify')
+      AND (j.lock_key = '' OR NOT EXISTS (
+        SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= ?1))))
+    ORDER BY j.id LIMIT 1) RETURNING id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at
+`
+
+// For the places that long jobs can't take. None of these kinds belongs to a site or stack, so only the lock counts.
+func (q *Queries) ClaimUrgentJob(ctx context.Context, now int64) (Job, error) {
+	row := q.db.QueryRowContext(ctx, claimUrgentJob, now)
 	var i Job
 	err := row.Scan(
 		&i.ID,
@@ -215,9 +234,10 @@ func (q *Queries) CountJobsOfUserSince(ctx context.Context, arg CountJobsOfUserS
 }
 
 const countQueuedJobsOfUser = `-- name: CountQueuedJobsOfUser :one
-SELECT count(*) FROM jobs WHERE user_id = ? AND state = 'queued'
+SELECT count(*) FROM jobs WHERE user_id = ? AND state = 'queued' AND run_after <= unixepoch()
 `
 
+// Without those that wait for their time, such as the removal of leftovers after a week.
 func (q *Queries) CountQueuedJobsOfUser(ctx context.Context, userID *int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countQueuedJobsOfUser, userID)
 	var count int64
@@ -282,9 +302,10 @@ func (q *Queries) DeleteOldAudit(ctx context.Context, at int64) error {
 }
 
 const deleteOldEvents = `-- name: DeleteOldEvents :exec
-DELETE FROM events WHERE at < ?
+DELETE FROM events WHERE events.at < ? AND events.id < (SELECT max(e.id) FROM events e)
 `
 
+// The newest stays: with an empty table nobody could tell that a browser missed something.
 func (q *Queries) DeleteOldEvents(ctx context.Context, at int64) error {
 	_, err := q.db.ExecContext(ctx, deleteOldEvents, at)
 	return err
@@ -334,11 +355,16 @@ func (q *Queries) EventsAfter(ctx context.Context, id int64) ([]Event, error) {
 }
 
 const failInterruptedJobs = `-- name: FailInterruptedJobs :execrows
-UPDATE jobs SET state = 'failed', error = 'The panel restarted while this job was running. Start it again.', finished_at = ? WHERE state = 'running'
+UPDATE jobs SET state = 'failed', error = ?, finished_at = ?, args_enc = x'' WHERE state = 'running'
 `
 
-func (q *Queries) FailInterruptedJobs(ctx context.Context, finishedAt int64) (int64, error) {
-	result, err := q.db.ExecContext(ctx, failInterruptedJobs, finishedAt)
+type FailInterruptedJobsParams struct {
+	Error      string
+	FinishedAt int64
+}
+
+func (q *Queries) FailInterruptedJobs(ctx context.Context, arg FailInterruptedJobsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, failInterruptedJobs, arg.Error, arg.FinishedAt)
 	if err != nil {
 		return 0, err
 	}
@@ -567,10 +593,182 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 	return items, nil
 }
 
-const requestJobCancel = `-- name: RequestJobCancel :exec
-UPDATE jobs SET cancel = 1 WHERE id = ? AND state = 'running'
+const listVisibleJobs = `-- name: ListVisibleJobs :many
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE (?1 IS NULL OR id < ?1)
+  AND (?2 IS NULL OR site_id = ?2)
+  AND (?3 IS NULL OR stack_id = ?3)
+  AND (?4 IS NULL OR state = ?4)
+  AND (site_id IS NULL AND user_id = ?5 OR site_id IN (/*SLICE:sites*/?))
+ORDER BY id DESC LIMIT 100
 `
 
+type ListVisibleJobsParams struct {
+	Before  interface{}
+	SiteID  interface{}
+	StackID interface{}
+	State   interface{}
+	UserID  *int64
+	Sites   []*int64
+}
+
+// Jobs of a site follow access to the site. All others are for whoever started them. The list of sites has to be the last parameter.
+func (q *Queries) ListVisibleJobs(ctx context.Context, arg ListVisibleJobsParams) ([]Job, error) {
+	query := listVisibleJobs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Before)
+	queryParams = append(queryParams, arg.SiteID)
+	queryParams = append(queryParams, arg.StackID)
+	queryParams = append(queryParams, arg.State)
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Sites) > 0 {
+		for _, v := range arg.Sites {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:sites*/?", strings.Repeat(",?", len(arg.Sites))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:sites*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Job{}
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Title,
+			&i.ArgsEnc,
+			&i.State,
+			&i.LockKey,
+			&i.SiteID,
+			&i.StackID,
+			&i.UserID,
+			&i.Actor,
+			&i.Error,
+			&i.Result,
+			&i.Cancel,
+			&i.RunAfter,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openJobsOfSite = `-- name: OpenJobsOfSite :many
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE site_id = ? AND state IN ('queued', 'running') ORDER BY id
+`
+
+func (q *Queries) OpenJobsOfSite(ctx context.Context, siteID *int64) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, openJobsOfSite, siteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Job{}
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Title,
+			&i.ArgsEnc,
+			&i.State,
+			&i.LockKey,
+			&i.SiteID,
+			&i.StackID,
+			&i.UserID,
+			&i.Actor,
+			&i.Error,
+			&i.Result,
+			&i.Cancel,
+			&i.RunAfter,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const queuedAfter = `-- name: QueuedAfter :many
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE state = 'queued' AND kind = ? AND lock_key = ? AND id > ? ORDER BY id
+`
+
+type QueuedAfterParams struct {
+	Kind    string
+	LockKey string
+	ID      int64
+}
+
+func (q *Queries) QueuedAfter(ctx context.Context, arg QueuedAfterParams) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, queuedAfter, arg.Kind, arg.LockKey, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Job{}
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Title,
+			&i.ArgsEnc,
+			&i.State,
+			&i.LockKey,
+			&i.SiteID,
+			&i.StackID,
+			&i.UserID,
+			&i.Actor,
+			&i.Error,
+			&i.Result,
+			&i.Cancel,
+			&i.RunAfter,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const requestJobCancel = `-- name: RequestJobCancel :exec
+UPDATE jobs SET cancel = 1 WHERE id = ? AND state IN ('queued', 'running')
+`
+
+// A job that still waits takes back what was stored for it once it is its turn, see internal/jobs/cancel.go.
 func (q *Queries) RequestJobCancel(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, requestJobCancel, id)
 	return err
@@ -726,6 +924,20 @@ func (q *Queries) SearchUsers(ctx context.Context, q_ string) ([]SearchUsersRow,
 		return nil, err
 	}
 	return items, nil
+}
+
+const setJobArgs = `-- name: SetJobArgs :exec
+UPDATE jobs SET args_enc = ? WHERE id = ? AND state = 'queued'
+`
+
+type SetJobArgsParams struct {
+	ArgsEnc []byte
+	ID      int64
+}
+
+func (q *Queries) SetJobArgs(ctx context.Context, arg SetJobArgsParams) error {
+	_, err := q.db.ExecContext(ctx, setJobArgs, arg.ArgsEnc, arg.ID)
+	return err
 }
 
 const setSetting = `-- name: SetSetting :exec

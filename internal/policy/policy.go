@@ -120,6 +120,38 @@ func Parse(text string) (Policy, error) {
 	return p, p.check()
 }
 
+// WithoutSite returns the text of a policy without a site. Comments stay.
+func WithoutSite(text, site string) (string, error) {
+	p, err := Parse(text)
+	if err != nil {
+		return "", err
+	}
+	if !slices.Contains(p.Sites, site) {
+		return text, nil
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+		return "", err
+	}
+	fields := doc.Content[0].Content
+	for i := 0; i+1 < len(fields); i += 2 {
+		if fields[i].Value == "sites" {
+			fields[i+1].Content = slices.DeleteFunc(fields[i+1].Content, func(n *yaml.Node) bool { return n.Value == site })
+		}
+	}
+	out, err := yaml.Marshal(&doc)
+	if err != nil {
+		return "", err
+	}
+	if p, err = Parse(string(out)); err != nil {
+		return "", err
+	}
+	if slices.Contains(p.Sites, site) { // written in an unusual way, such as through an anchor
+		return "", fmt.Errorf("the site %q could not be removed", site)
+	}
+	return string(out), nil
+}
+
 func (p Policy) check() error {
 	for tier := range p.Allow {
 		if !slices.Contains([]Tier{Observe, Reversible, Change, Destructive}, tier) {

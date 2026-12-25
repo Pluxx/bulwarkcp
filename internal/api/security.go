@@ -12,7 +12,6 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
-	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/costs"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
@@ -221,7 +220,6 @@ func shortList(all []string) string {
 	return strings.Join(all, ", ")
 }
 
-// panelChecks are for admins: they tell how to get at the panel itself.
 func (s *Server) panelChecks(ctx context.Context) ([]securityCheck, error) {
 	set, err := s.settings(ctx)
 	if err != nil {
@@ -233,12 +231,12 @@ func (s *Server) panelChecks(ctx context.Context) ([]securityCheck, error) {
 	}
 	factor := newCheck("second_factor", "Second factor", "A stolen password alone must not open the whole server.")
 	switch {
-	case !set.Require2Fa:
-		factor = factor.is(stateCritical, "The panel doesn't require a second factor. Accounts without one: %d. An owner can change this under Settings.", without)
-	case without > 0:
-		factor = factor.is(stateWarning, "Accounts without a second factor: %d. They have to set one up at their next sign-in.", without)
-	default:
+	case without == 0:
 		factor = factor.is(stateOK, "Every account has a second factor.")
+	case !set.Require2Fa: // the owner's decision, not a fault
+		factor = factor.is(stateWarning, "The panel doesn't require a second factor. Accounts without one: %d. An owner can change this under Settings.", without)
+	default:
+		factor = factor.is(stateWarning, "Accounts without a second factor: %d. They have to set one up at their next sign-in.", without)
 	}
 
 	exposure := newCheck("panel", "Access to the panel", "The fewer addresses can open the sign-in page, the fewer can attack it.")
@@ -259,18 +257,14 @@ func (s *Server) panelChecks(ctx context.Context) ([]securityCheck, error) {
 	return []securityCheck{factor, exposure, auto}, nil
 }
 
+// securityChecks tells people with some sites only about those: the weak points of the server and the panel are for admins.
 func (s *Server) securityChecks(ctx context.Context) ([]securityCheck, error) {
-	out := s.serverChecks(ctx)
 	sites, err := s.siteChecks(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out = append(out, sites...)
-	if !who(ctx).Role().Has(auth.RoleAdmin) {
-		return out, nil
+	if err != nil || !who(ctx).AllSites() {
+		return sites, err
 	}
 	panel, err := s.panelChecks(ctx)
-	return append(out, panel...), err
+	return slices.Concat(s.serverChecks(ctx), sites, panel), err
 }
 
 // securityScore starts at 100. Unknown checks count like warnings, so that a broken agent never looks safe.

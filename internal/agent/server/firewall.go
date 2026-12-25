@@ -18,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/render"
 )
 
 func (a *Agent) FirewallApply(ctx context.Context, in ops.FirewallApplyIn) (out ops.FirewallApplyOut, err error) {
@@ -81,7 +82,7 @@ func (a *Agent) FirewallConfirm(ctx context.Context, in ops.FirewallConfirmIn) (
 	if !pending.accepts(in.ConfirmToken) {
 		return out, proto.Errorf("denied", "this token does not belong to the firewall rules loaded last")
 	}
-	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"enable", "bulwarkcp-firewall.service"}}); err != nil {
+	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"enable", render.FirewallUnit}}); err != nil {
 		return out, fmt.Errorf("load the firewall at boot: %w", err)
 	}
 	if err := fsx.WriteFile(firewallRules, []byte(pending.Rules), 0o600, 0); err != nil {

@@ -110,31 +110,6 @@ func (q *Queries) CancelAgentChangeSets(ctx context.Context, arg CancelAgentChan
 	return err
 }
 
-const cancelQueuedAgentJobs = `-- name: CancelQueuedAgentJobs :exec
-UPDATE jobs SET state = 'canceled', error = 'Canceled', finished_at = ?1
-WHERE state = 'queued' AND id IN (SELECT c.job_id FROM change_sets c WHERE c.agent_id IS NOT NULL AND (?2 IS NULL OR c.agent_id = ?2))
-`
-
-type CancelQueuedAgentJobsParams struct {
-	Now     int64
-	AgentID interface{}
-}
-
-func (q *Queries) CancelQueuedAgentJobs(ctx context.Context, arg CancelQueuedAgentJobsParams) error {
-	_, err := q.db.ExecContext(ctx, cancelQueuedAgentJobs, arg.Now, arg.AgentID)
-	return err
-}
-
-const cancelRunningAgentJobs = `-- name: CancelRunningAgentJobs :exec
-UPDATE jobs SET cancel = 1
-WHERE state = 'running' AND id IN (SELECT c.job_id FROM change_sets c WHERE c.agent_id IS NOT NULL AND (?1 IS NULL OR c.agent_id = ?1))
-`
-
-func (q *Queries) CancelRunningAgentJobs(ctx context.Context, agentID interface{}) error {
-	_, err := q.db.ExecContext(ctx, cancelRunningAgentJobs, agentID)
-	return err
-}
-
 const claimChangeSet = `-- name: ClaimChangeSet :execrows
 UPDATE change_sets SET state = 'approved', decided_by = ?, comment = ? WHERE id = ? AND state = 'pending' AND expires_at > ? AND hash = ?
 `
@@ -380,7 +355,7 @@ func (q *Queries) CreateChangeSet(ctx context.Context, arg CreateChangeSetParams
 }
 
 const createConversation = `-- name: CreateConversation :one
-INSERT INTO ai_conversations (user_id, title, messages_enc, updated_at) VALUES (?, ?, ?, ?) RETURNING id
+INSERT INTO ai_conversations (user_id, title, messages_enc, updated_at, provider) VALUES (?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateConversationParams struct {
@@ -388,6 +363,7 @@ type CreateConversationParams struct {
 	Title       string
 	MessagesEnc []byte
 	UpdatedAt   int64
+	Provider    string
 }
 
 func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversationParams) (int64, error) {
@@ -396,6 +372,7 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 		arg.Title,
 		arg.MessagesEnc,
 		arg.UpdatedAt,
+		arg.Provider,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -439,6 +416,45 @@ DELETE FROM api_tokens WHERE agent_id IS NOT NULL AND (?1 IS NULL OR agent_id = 
 func (q *Queries) DeleteAgentTokens(ctx context.Context, agentID interface{}) error {
 	_, err := q.db.ExecContext(ctx, deleteAgentTokens, agentID)
 	return err
+}
+
+const deleteAiProvider = `-- name: DeleteAiProvider :exec
+DELETE FROM ai_providers WHERE id = ?
+`
+
+func (q *Queries) DeleteAiProvider(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteAiProvider, id)
+	return err
+}
+
+const deleteAiProviders = `-- name: DeleteAiProviders :exec
+DELETE FROM ai_providers
+`
+
+func (q *Queries) DeleteAiProviders(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAiProviders)
+	return err
+}
+
+const deleteAiSettings = `-- name: DeleteAiSettings :exec
+DELETE FROM settings WHERE key LIKE 'ai.%' OR key LIKE 'logcheck.ai%'
+`
+
+func (q *Queries) DeleteAiSettings(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAiSettings)
+	return err
+}
+
+const deleteAllConversations = `-- name: DeleteAllConversations :execrows
+DELETE FROM ai_conversations
+`
+
+func (q *Queries) DeleteAllConversations(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAllConversations)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteConnectionsOfUser = `-- name: DeleteConnectionsOfUser :exec
@@ -625,7 +641,7 @@ func (q *Queries) GetChangeSet(ctx context.Context, id int64) (GetChangeSetRow, 
 }
 
 const getConversation = `-- name: GetConversation :one
-SELECT id, user_id, title, messages_enc, updated_at FROM ai_conversations WHERE id = ? AND user_id = ?
+SELECT id, user_id, title, messages_enc, updated_at, provider FROM ai_conversations WHERE id = ? AND user_id = ?
 `
 
 type GetConversationParams struct {
@@ -642,8 +658,31 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 		&i.Title,
 		&i.MessagesEnc,
 		&i.UpdatedAt,
+		&i.Provider,
 	)
 	return i, err
+}
+
+const giveAiConsent = `-- name: GiveAiConsent :exec
+INSERT INTO ai_consents (provider, purpose, place, at) VALUES (?, ?, ?, ?)
+ON CONFLICT (provider, purpose) DO UPDATE SET at = CASE place WHEN excluded.place THEN at ELSE excluded.at END, place = excluded.place
+`
+
+type GiveAiConsentParams struct {
+	Provider string
+	Purpose  string
+	Place    string
+	At       int64
+}
+
+func (q *Queries) GiveAiConsent(ctx context.Context, arg GiveAiConsentParams) error {
+	_, err := q.db.ExecContext(ctx, giveAiConsent,
+		arg.Provider,
+		arg.Purpose,
+		arg.Place,
+		arg.At,
+	)
+	return err
 }
 
 const grantAgent = `-- name: GrantAgent :exec
@@ -668,6 +707,38 @@ func (q *Queries) GrantAgent(ctx context.Context, arg GrantAgentParams) error {
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const listAgentPolicies = `-- name: ListAgentPolicies :many
+SELECT id, policy FROM ai_agents
+`
+
+type ListAgentPoliciesRow struct {
+	ID     int64
+	Policy string
+}
+
+func (q *Queries) ListAgentPolicies(ctx context.Context) ([]ListAgentPoliciesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAgentPolicies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAgentPoliciesRow{}
+	for rows.Next() {
+		var i ListAgentPoliciesRow
+		if err := rows.Scan(&i.ID, &i.Policy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAgents = `-- name: ListAgents :many
@@ -711,6 +782,70 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]ListA
 			&i.Calls,
 			&i.App,
 			&i.Tokens,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAiConsents = `-- name: ListAiConsents :many
+SELECT provider, purpose, place, at FROM ai_consents ORDER BY provider, purpose
+`
+
+func (q *Queries) ListAiConsents(ctx context.Context) ([]AiConsent, error) {
+	rows, err := q.db.QueryContext(ctx, listAiConsents)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AiConsent{}
+	for rows.Next() {
+		var i AiConsent
+		if err := rows.Scan(
+			&i.Provider,
+			&i.Purpose,
+			&i.Place,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAiProviders = `-- name: ListAiProviders :many
+SELECT id, name, key_enc, region FROM ai_providers ORDER BY id
+`
+
+func (q *Queries) ListAiProviders(ctx context.Context) ([]AiProvider, error) {
+	rows, err := q.db.QueryContext(ctx, listAiProviders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AiProvider{}
+	for rows.Next() {
+		var i AiProvider
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.KeyEnc,
+			&i.Region,
 		); err != nil {
 			return nil, err
 		}
@@ -793,13 +928,14 @@ func (q *Queries) ListChangeSets(ctx context.Context, arg ListChangeSetsParams) 
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT id, title, updated_at FROM ai_conversations WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 100
+SELECT id, title, updated_at, provider FROM ai_conversations WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 100
 `
 
 type ListConversationsRow struct {
 	ID        int64
 	Title     string
 	UpdatedAt int64
+	Provider  string
 }
 
 func (q *Queries) ListConversations(ctx context.Context, userID int64) ([]ListConversationsRow, error) {
@@ -811,7 +947,12 @@ func (q *Queries) ListConversations(ctx context.Context, userID int64) ([]ListCo
 	items := []ListConversationsRow{}
 	for rows.Next() {
 		var i ListConversationsRow
-		if err := rows.Scan(&i.ID, &i.Title, &i.UpdatedAt); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.UpdatedAt,
+			&i.Provider,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -908,6 +1049,53 @@ func (q *Queries) NextChangeSet(ctx context.Context, arg NextChangeSetParams) (i
 	return id, err
 }
 
+const openJobsOfAgents = `-- name: OpenJobsOfAgents :many
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs
+WHERE state IN ('queued', 'running') AND id IN (SELECT c.job_id FROM change_sets c WHERE c.agent_id IS NOT NULL AND (?1 IS NULL OR c.agent_id = ?1))
+ORDER BY id
+`
+
+func (q *Queries) OpenJobsOfAgents(ctx context.Context, agentID interface{}) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, openJobsOfAgents, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Job{}
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Title,
+			&i.ArgsEnc,
+			&i.State,
+			&i.LockKey,
+			&i.SiteID,
+			&i.StackID,
+			&i.UserID,
+			&i.Actor,
+			&i.Error,
+			&i.Result,
+			&i.Cancel,
+			&i.RunAfter,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pauseAgents = `-- name: PauseAgents :exec
 UPDATE ai_agents SET paused = 1, paused_reason = ?1 WHERE paused = 0 AND (?2 IS NULL OR id = ?2)
 `
@@ -938,6 +1126,27 @@ func (q *Queries) RejectChangeSet(ctx context.Context, arg RejectChangeSetParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const saveAiProvider = `-- name: SaveAiProvider :exec
+INSERT INTO ai_providers (id, name, key_enc, region) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, key_enc = excluded.key_enc, region = excluded.region
+`
+
+type SaveAiProviderParams struct {
+	ID     string
+	Name   string
+	KeyEnc []byte
+	Region string
+}
+
+func (q *Queries) SaveAiProvider(ctx context.Context, arg SaveAiProviderParams) error {
+	_, err := q.db.ExecContext(ctx, saveAiProvider,
+		arg.ID,
+		arg.Name,
+		arg.KeyEnc,
+		arg.Region,
+	)
+	return err
 }
 
 const saveConversation = `-- name: SaveConversation :execrows
@@ -980,6 +1189,20 @@ func (q *Queries) SetAgentPaused(ctx context.Context, arg SetAgentPausedParams) 
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setAgentPolicy = `-- name: SetAgentPolicy :exec
+UPDATE ai_agents SET policy = ? WHERE id = ?
+`
+
+type SetAgentPolicyParams struct {
+	Policy string
+	ID     int64
+}
+
+func (q *Queries) SetAgentPolicy(ctx context.Context, arg SetAgentPolicyParams) error {
+	_, err := q.db.ExecContext(ctx, setAgentPolicy, arg.Policy, arg.ID)
+	return err
 }
 
 const setConnectionRefresh = `-- name: SetConnectionRefresh :execrows
@@ -1087,4 +1310,27 @@ func (q *Queries) UseConnectionRefresh(ctx context.Context, refreshHash []byte) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const withdrawAiConsent = `-- name: WithdrawAiConsent :exec
+DELETE FROM ai_consents WHERE provider = ? AND purpose = ?
+`
+
+type WithdrawAiConsentParams struct {
+	Provider string
+	Purpose  string
+}
+
+func (q *Queries) WithdrawAiConsent(ctx context.Context, arg WithdrawAiConsentParams) error {
+	_, err := q.db.ExecContext(ctx, withdrawAiConsent, arg.Provider, arg.Purpose)
+	return err
+}
+
+const withdrawAiConsents = `-- name: WithdrawAiConsents :exec
+DELETE FROM ai_consents WHERE ?1 IS NULL OR provider = ?1
+`
+
+func (q *Queries) WithdrawAiConsents(ctx context.Context, provider interface{}) error {
+	_, err := q.db.ExecContext(ctx, withdrawAiConsents, provider)
+	return err
 }

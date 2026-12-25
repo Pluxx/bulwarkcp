@@ -53,6 +53,15 @@ func (p *alertPages) of(ctx context.Context, a db.Alert) (string, error) {
 		return p.allowed(ctx, "DeploySite", fmt.Sprintf("/sites/%d/deploy", topic.ID())), nil
 	case "customer-storage":
 		return p.allowed(ctx, "ListUsers", "/users"), nil
+	case "sign-in":
+		if topic.ID() == who(ctx).User.ID {
+			return "/account", nil
+		}
+		return p.allowed(ctx, "ListUsers", "/users"), nil
+	case "pack":
+		return p.allowed(ctx, "ListPacks", "/system/components"), nil
+	case "logcheck":
+		return p.allowed(ctx, "GetLogCheck", "/monitoring/log-check"), nil
 	case "changeset":
 		return p.change(ctx, topic.ID())
 	}

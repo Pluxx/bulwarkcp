@@ -298,6 +298,15 @@ func (s *Server) CreateSite(ctx context.Context, in apigen.CreateSiteRequestObje
 		}
 		from(ctx).siteID = &site.ID
 		if customer := who(ctx).Customer; customer != nil {
+			if in.Body.Certificate {
+				err := jobs.RoomForCertificate(ctx, q, &customer.UserID)
+				if errors.Is(err, jobs.ErrCertificateLimit) {
+					return badInput("certificate", "You requested many certificates today. Untick the certificate, create the site, then request it tomorrow under Certificates.")
+				}
+				if err != nil {
+					return err
+				}
+			}
 			if err := giveSite(ctx, q, *customer, site.ID, in.Body.Database != nil); err != nil {
 				return err
 			}
@@ -366,6 +375,9 @@ func (s *Server) changeConfig(ctx context.Context, siteID int64, next func(db.Si
 		site, err := q.GetSite(ctx, siteID)
 		if err != nil || site.State == "trashed" {
 			return errNotFound
+		}
+		if err := stillBase(ctx, site.Config); err != nil {
+			return err
 		}
 		c, err := next(site)
 		if err != nil {
@@ -463,7 +475,7 @@ func (s *Server) TrashSite(ctx context.Context, in apigen.TrashSiteRequestObject
 		if err != nil {
 			return nil, err
 		}
-		if site.State == "suspended" { // coming back from the trash would put it online again
+		if site.State == "suspended" { // a week later nothing would be left of it
 			return nil, problem(http.StatusConflict, "conflict", "An administrator suspended this site. Ask them.")
 		}
 	}
@@ -481,15 +493,13 @@ func (s *Server) PurgeSite(ctx context.Context, in apigen.PurgeSiteRequestObject
 	return apigen.PurgeSite202JSONResponse(ref), err
 }
 
+// SuspendSite also takes a site in the trash: it then comes back suspended. ResumeSite takes that back.
 func (s *Server) SuspendSite(ctx context.Context, in apigen.SuspendSiteRequestObject) (apigen.SuspendSiteResponseObject, error) {
 	var jobID int64
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		site, err := q.GetSite(ctx, in.SiteID)
 		if err != nil {
 			return notFoundOr(err)
-		}
-		if site.State == "trashed" {
-			return problem(http.StatusConflict, "conflict", "This doesn't fit the current state of the site.")
 		}
 		jobID, err = s.suspend(ctx, q, site)
 		return err
@@ -501,8 +511,16 @@ func (s *Server) SuspendSite(ctx context.Context, in apigen.SuspendSiteRequestOb
 }
 
 func (s *Server) ResumeSite(ctx context.Context, in apigen.ResumeSiteRequestObject) (apigen.ResumeSiteResponseObject, error) {
-	ref, err := s.siteJob(ctx, in.SiteID, false, "site.resume", "Resume", nil)
+	site, err := s.site(ctx, in.SiteID, true)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := s.enqueue(ctx, resumeSpec(site))
 	return apigen.ResumeSite202JSONResponse(ref), err
+}
+
+func resumeSpec(site db.Site) jobs.Spec {
+	return jobs.Spec{Kind: "site.resume", Title: "Resume " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID, Args: jobs.SiteArgs{SiteID: site.ID}}
 }
 
 func (s *Server) RestartSite(ctx context.Context, in apigen.RestartSiteRequestObject) (apigen.RestartSiteResponseObject, error) {

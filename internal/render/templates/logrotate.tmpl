@@ -1,3 +1,17 @@
+# What the panel did. The agent opens the file for each entry.
+/var/log/bulwarkcp/audit.log {
+    weekly
+    maxsize 20M
+    # Half a year of weekly files. Somebody who fills one each day needs 40 days to push out what came before, and gets no more than
+    # 40 times the limit of the agent, 2 GB.
+    maxage 183
+    rotate 40
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 root root
+}
 # Reload instead of USR1: nginx's workers cannot open files in a site's log folder, only its master can.
 /srv/sites/*/logs/*.log {
     daily

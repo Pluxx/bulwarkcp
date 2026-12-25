@@ -113,8 +113,11 @@ func runService(ctx context.Context, helper string, in any, stdout io.Writer, lo
 }
 
 func buildRelease(ctx context.Context, in siteops.BuildIn) error {
+	if err := ensureJobHome(in.Site); err != nil {
+		return err
+	}
 	reply := &boundedBuffer{max: proto.MaxFrame}
-	props := append(siteops.Sandbox(in.Site), "RuntimeMaxSec=1800", siteops.EnvironmentFile(in.Site))
+	props := append(siteops.JobSandbox(in.Site), "RuntimeMaxSec=1800", siteops.EnvironmentFile(in.Site))
 	if err := runService(ctx, "deploy-build", in, reply, logLines(ctx), props); err != nil {
 		return err
 	}

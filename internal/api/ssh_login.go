@@ -76,7 +76,7 @@ func (l *sshShells) leave(siteID int64) {
 	}
 }
 
-// mayAddShellKey asks for as much as opening a terminal in the browser does, because the key opens one from then on.
+// mayAddShellKey checks what only a key for a shell needs. AddSSHKey asks for the confirmation, as for every key.
 func (s *Server) mayAddShellKey(ctx context.Context, line string) error {
 	p := who(ctx)
 	switch {
@@ -87,7 +87,7 @@ func (s *Server) mayAddShellKey(ctx context.Context, line string) error {
 	case len(line) > maxShellKeyBytes:
 		return badInput("public_key", "This key is too long for a shell; use an Ed25519 key.")
 	}
-	return s.recentlyConfirmed(ctx, p)
+	return nil
 }
 
 // checkShellKey runs after the key was stored, within the same transaction. The key alone decides which site it opens.

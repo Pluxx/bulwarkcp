@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createQuery } from '@tanstack/svelte-query';
   import { assistantPanel } from '#lib/assistant.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import Icon from '#lib/ui/Icon.svelte';
@@ -7,10 +8,17 @@
   import { chat } from './chat.svelte.ts';
   import Conversation from './Conversation.svelte';
   import ConversationList from './ConversationList.svelte';
+  import { aiSettingsOptions } from './queries.ts';
 
   const t = messages('assistant', { title: 'Assistant', close: 'Close assistant', history: 'Conversations', fresh: 'New conversation' });
   let { onclose }: { onclose: () => void } = $props();
   let listing = $state(false);
+  const settings = createQuery(aiSettingsOptions);
+  /** Old conversations stay readable, also while the assistant can't answer. */
+  const reading = $derived.by(() => {
+    if (assistantPanel.question) return undefined;
+    return chat.messages.length > 0 && settings.data && !settings.data.ready ? 'off' : chat.closed;
+  });
   $effect(() => {
     if (assistantPanel.question) listing = false;
   });
@@ -25,8 +33,8 @@
     <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('close')} onclick={onclose}><Icon name="x" /></button>
   </header>
   <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">
-    <AiGate>
-      {#if listing}<ConversationList onopen={() => (listing = false)} />{:else}<Conversation />{/if}
-    </AiGate>
+    {#if listing}<ConversationList onopen={() => { assistantPanel.question = undefined; listing = false; }} />
+    {:else if reading}<Conversation readonly={reading} />
+    {:else}<AiGate><Conversation /></AiGate>{/if}
   </div>
 </aside>

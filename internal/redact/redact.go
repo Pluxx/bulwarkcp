@@ -7,8 +7,10 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -24,10 +26,10 @@ var (
 // Masker numbers what it hides, so equal addresses stay recognizable within one text.
 type Masker struct {
 	// Key makes labels that stay the same from one text to the next, instead of numbers.
-	Key      []byte
-	seen     map[string]string
-	known    map[string]bool // see Know
-	replacer *strings.Replacer
+	Key       []byte
+	seen      map[string]string
+	known     map[string]bool      // see Know
+	replacers [2]*strings.Replacer // for text and for lists
 }
 
 func (m *Masker) label(kind, value string) string {
@@ -46,8 +48,11 @@ func (m *Masker) label(kind, value string) string {
 }
 
 // Text hides secrets, email and IP addresses. Known values go first: a rule that hides a part would leave the rest.
-func (m *Masker) Text(s string) string {
-	s = m.hideRandom(hideSecrets(m.hideKnown(Clean(s))))
+func (m *Masker) Text(s string) string { return m.text(s, false) }
+
+// text doesn't change the number of lines of a list.
+func (m *Masker) text(s string, list bool) string {
+	s = m.hideRandom(hideSecrets(m.hideKnown(Clean(s), list), list))
 	s = onLines(s, func(l string) string {
 		return email.ReplaceAllStringFunc(l, func(v string) string {
 			if unit.MatchString(v) { // getty@tty1.service
@@ -70,10 +75,10 @@ func (m *Masker) hideAddresses(s string) string {
 		}
 		var out strings.Builder
 		last := start
-		for from, to := findAddress(s, start, end); from < to; from, to = findAddress(s, to, end) {
-			out.WriteString(s[last:from])
-			out.WriteString(m.label("ip", s[from:to]))
-			last = to
+		for a := range addresses(s, start, end) {
+			out.WriteString(s[last:a.from])
+			out.WriteString(m.label("ip", s[a.from:a.to]))
+			last = a.to
 		}
 		out.WriteString(s[last:end])
 		return out.String(), last > start
@@ -82,11 +87,49 @@ func (m *Masker) hideAddresses(s string) string {
 
 const longestAddress = 45
 
-// findAddress returns where an address lies in a run of digits, colons and dots. A run can also hold the colon after
+type piece struct{ from, to int }
+
+// addresses returns where addresses lie in a run of digits, colons and dots. A run can also hold the colon after
 // a name ("client:2001:db8::1") and a port. Class names such as Cache::add must not count.
-func findAddress(s string, from, to int) (int, int) {
-	colons := strings.Count(s[from:to], ":")
-	for start := from; start < to && colons > 1; start++ {
+// It looks at each place once: a run can be a megabyte long, made to keep the server busy.
+func addresses(s string, from, to int) iter.Seq[piece] {
+	return func(yield func(piece) bool) {
+		colons := strings.Count(s[from:to], ":")
+		for from < to {
+			next := piece{to, to}
+			if at := quad.FindStringIndex(s[from:to]); at != nil {
+				next = piece{from + at[0], from + at[1]}
+			}
+			// Those before the next IPv4 address. A long one without colons before it costs nothing here.
+			for from < next.to {
+				found := longAddress(s, from, next.from, to, colons)
+				if found.from == found.to {
+					found = next
+					if a, b := hideable(s, next.from, next.to); a == b {
+						colons -= strings.Count(s[from:next.to], ":")
+						from = next.to
+						break
+					}
+				}
+				if found.to > next.from && found.to < next.to { // "1:2:3:4:5:6:7:1.2.3.4" is both and neither
+					found.to = next.to
+				}
+				if !yield(found) {
+					return
+				}
+				colons -= strings.Count(s[from:found.to], ":")
+				from = found.to
+			}
+			if next.from == to {
+				return
+			}
+		}
+	}
+}
+
+// longAddress finds an IPv6 address that starts before limit. colons is their number from there to the end of the run.
+func longAddress(s string, from, limit, to, colons int) piece {
+	for start := from; start < limit && colons > 1; start++ {
 		if start > from && s[start-1] != ':' { // only where a group starts
 			continue
 		}
@@ -99,14 +142,11 @@ func findAddress(s string, from, to int) (int, int) {
 				continue
 			}
 			if a, b := hideable(s, start, end); a < b {
-				return a, b
+				return piece{a, b}
 			}
 		}
 	}
-	if at := quad.FindStringIndex(s[from:to]); at != nil {
-		return hideable(s, from+at[0], from+at[1])
-	}
-	return 0, 0
+	return piece{}
 }
 
 func hideable(s string, from, to int) (int, int) {
@@ -155,7 +195,7 @@ func Clean(s string) string {
 		if r == '\n' || r == '\t' {
 			return r
 		}
-		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) || strings.ContainsRune(blanks, r) {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, unicode.Variation_Selector) || strings.ContainsRune(blanks, r) {
 			return -1
 		}
 		return r
@@ -185,9 +225,9 @@ func (m *Masker) value(v any) any {
 		return m.list(v)
 	case map[string]any:
 		out := make(map[string]any, len(v))
-		name, _ := v["name"].(string)
+		named := namedValues(v)
 		for key, item := range v {
-			if key == "value" && SecretKey(name) && !harmless(item) { // {"name": "DB_PASSWORD", "value": …}
+			if slices.Contains(named, key) && !harmless(item) {
 				item = hidden
 			}
 			if SecretKey(key) && !harmless(item) {
@@ -200,7 +240,17 @@ func (m *Masker) value(v any) any {
 	return v
 }
 
-// list joins lines of text first, because a key in a log or a command spans several of them.
+// namedValues returns the fields that hold a secret by what another field says: {"name": "DB_PASSWORD", "value": …}.
+func namedValues(v map[string]any) (fields []string) {
+	for field, values := range pairFields {
+		if name, _ := v[field].(string); SecretKey(name) {
+			fields = append(fields, values...)
+		}
+	}
+	return fields
+}
+
+// list redacts lines of text together, because a key in a log or a command spans several of them.
 func (m *Masker) list(items []any) any {
 	lines := make([]string, len(items))
 	for i, item := range items {
@@ -218,8 +268,19 @@ func (m *Masker) list(items []any) any {
 		}
 		return out
 	}
-	masked := strings.Split(m.Text(strings.Join(lines, "\n")), "\n")
-	if strings.Contains(lines[0], " ") || len(masked) != len(lines) {
+	return m.Lines(lines)
+}
+
+// Lines redacts a list and keeps its length: no text of it can make another one vanish.
+func (m *Masker) Lines(lines []string) []string {
+	masked := together(lines, func(s string) string { return hidePrivateKeys(m.hideKnown(Clean(s), true), true) })
+	for i, line := range masked {
+		if strings.Contains(line, "\n") { // what spans the lines of one text is its own
+			masked[i] = m.Text(line)
+		}
+	}
+	masked = together(masked, func(s string) string { return m.text(s, true) })
+	if strings.Contains(lines[0], " ") {
 		return masked
 	}
 	// It may be a command, whose secrets are easier to see on one line: htpasswd -b FILE USER PASSWORD.
@@ -235,6 +296,22 @@ func (m *Masker) list(items []any) any {
 		}
 	}
 	return masked
+}
+
+// together changes the texts as one, in a way that keeps the number of lines.
+func together(texts []string, change func(string) string) []string {
+	lines := strings.Split(change(strings.Join(texts, "\n")), "\n")
+	out := make([]string, len(texts))
+	at := 0
+	for i, text := range texts {
+		next := at + strings.Count(text, "\n") + 1
+		if next > len(lines) || i == len(texts)-1 && next != len(lines) { // never seen, but then nothing says which line is whose
+			return slices.Repeat([]string{hidden}, len(texts))
+		}
+		out[i] = strings.Join(lines[at:next], "\n")
+		at = next
+	}
+	return out
 }
 
 func harmless(v any) bool {

@@ -16,20 +16,42 @@ SELECT count(*) FROM users WHERE role = 'owner' AND disabled = 0;
 DELETE FROM users WHERE id = ?;
 -- name: SetPasswordHash :exec
 UPDATE users SET password_hash = ? WHERE id = ?;
--- name: SetLoginFailures :exec
-UPDATE users SET failed_logins = ?, locked_until = ? WHERE id = ?;
--- Counts an attempt before it is checked, in one statement, so parallel guesses can't slip past the lock.
+-- name: AddLoginAddress :exec
+INSERT OR IGNORE INTO login_attempts (key, count, locked_until, at) VALUES (?, 0, 0, ?);
+-- name: LastLoginAttempt :one
+SELECT at FROM login_attempts WHERE key = ?;
+-- Counts an attempt before it is checked, in one statement, so parallel guesses can't slip past the lock. No row: locked.
 -- name: CountLoginAttempt :one
-UPDATE users SET failed_logins = failed_logins + 1,
-    locked_until = CASE WHEN failed_logins + 1 >= sqlc.arg(free) THEN CAST(sqlc.arg(now) AS INTEGER) + min(sqlc.arg(longest), 60 << min(failed_logins + 1 - sqlc.arg(free), 10)) ELSE 0 END
-WHERE id = sqlc.arg(id) AND locked_until <= sqlc.arg(now) RETURNING failed_logins;
--- Takes a correct attempt back, unless another one was counted since.
+UPDATE login_attempts SET count = count + 1, at = sqlc.arg(now),
+    locked_until = CASE WHEN count + 1 >= sqlc.arg(free) THEN CAST(sqlc.arg(now) AS INTEGER) + min(CAST(sqlc.arg(longest) AS INTEGER), 60 << min(count + 1 - sqlc.arg(free), 10)) ELSE 0 END
+WHERE key = sqlc.arg(key) AND locked_until <= sqlc.arg(now) RETURNING count;
+-- Takes a correct attempt back, unless another one was counted since. With its time: a count that is kept longer than others would tell
+-- that somebody signed in.
 -- name: TakeBackLoginAttempt :exec
-UPDATE users SET failed_logins = failed_logins - 1, locked_until = 0 WHERE id = ? AND failed_logins = ?;
--- name: EnableTotp :exec
-UPDATE users SET totp_enabled = 1 WHERE id = ?;
--- name: SetTotp :exec
-UPDATE users SET totp_enc = ?, totp_enabled = ?, totp_last_step = 0 WHERE id = ?;
+UPDATE login_attempts SET count = count - 1, locked_until = 0, at = ? WHERE key = ? AND count = ?;
+-- name: ClearLoginAttempts :exec
+DELETE FROM login_attempts WHERE key = ?;
+-- name: DeleteOldLoginAttempts :exec
+DELETE FROM login_attempts WHERE at < ?;
+-- name: LimitLoginAttempts :exec
+DELETE FROM login_attempts WHERE key IN (
+    SELECT o.key FROM (SELECT a.key, a.at, a.locked_until > CAST(sqlc.arg(now) AS INTEGER) AS locked FROM login_attempts a) o ORDER BY o.locked, o.at LIMIT max(0, (SELECT count(*) FROM login_attempts) - CAST(sqlc.arg(keep) AS INTEGER)));
+-- Like CountLoginAttempt, but from "many" on the lock doubles up to "longest".
+-- name: CountCodeAttempt :one
+UPDATE users SET code_failures = code_failures + 1,
+    codes_locked_until = CAST(sqlc.arg(now) AS INTEGER) + CASE WHEN code_failures + 1 < sqlc.arg(free) THEN 0
+        WHEN code_failures + 1 < sqlc.arg(many) THEN min(900, 60 << (code_failures + 1 - sqlc.arg(free)))
+        ELSE min(CAST(sqlc.arg(longest) AS INTEGER), 1800 << min(code_failures + 1 - sqlc.arg(many), 10)) END
+WHERE id = sqlc.arg(id) AND codes_locked_until <= sqlc.arg(now) RETURNING code_failures;
+-- name: ClearCodeFailures :exec
+UPDATE users SET code_failures = 0, codes_locked_until = 0 WHERE id = ?;
+-- Only the secret whose code was checked: another setup may have replaced it meanwhile.
+-- name: EnableTotp :execrows
+UPDATE users SET totp_enabled = 1 WHERE id = ? AND totp_enabled = 0 AND totp_enc = ?;
+-- name: SetTotp :execrows
+UPDATE users SET totp_enc = ?, totp_last_step = 0 WHERE id = ? AND totp_enabled = 0;
+-- name: RemoveTotp :exec
+UPDATE users SET totp_enc = NULL, totp_enabled = 0, totp_last_step = 0 WHERE id = ?;
 -- name: UseTotpStep :execrows
 UPDATE users SET totp_last_step = sqlc.arg(step) WHERE id = sqlc.arg(id) AND totp_last_step < sqlc.arg(step);
 
@@ -87,6 +109,9 @@ DELETE FROM invites WHERE token_hash = ?;
 SELECT * FROM invites WHERE expires_at > ? ORDER BY id DESC;
 -- name: RevokeInvite :execrows
 DELETE FROM invites WHERE id = ?;
+-- Only the command line makes owners without an address.
+-- name: DeleteOwnerLinks :exec
+DELETE FROM invites WHERE email = '' AND role = 'owner';
 -- name: DeleteOldInvites :exec
 DELETE FROM invites WHERE expires_at < ?;
 

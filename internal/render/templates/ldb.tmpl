@@ -20,7 +20,7 @@ map "$http_origin|$host" $bcp_ldb_foreign {
     default 1;
     "~^\|" "";
     "~^https://([^:/|]+)\|\1$" "";
-    "~^http://(localhost|127\.0\.0\.1)(?::\d+)?\|\1$" "";
+    "~^http://(localhost|127(?:\.\d{1,3}){3})(?::\d+)?\|\1$" "";
     "~^http://\[::1\](?::\d+)?\|127\.0\.0\.1$" "";
 }
 # On loopback for SSH tunnels. Other host names are refused (DNS rebinding).
@@ -32,7 +32,7 @@ server {
 }
 server {
     listen 127.0.0.1:844;
-    server_name localhost 127.0.0.1;
+    server_name localhost "~^127(\.\d{1,3}){3}$"; # tunnels to several servers have an address each
     include /etc/bulwarkcp/nginx/server.conf;
     include /etc/bulwarkcp/nginx/ldb-app.conf;
 }

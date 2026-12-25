@@ -21,6 +21,7 @@ import (
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/policy"
 	"bulwarkcp/internal/redact"
+	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -161,18 +162,128 @@ func (s *Server) granted(ctx context.Context, c toolCaller, t toolSpec, args map
 	if c.agent == nil || t.tierFor(args) != policy.Change {
 		return false
 	}
-	n, err := s.Store.CountAgentGrants(ctx, db.CountAgentGrantsParams{AgentID: c.agent.ID, Tool: t.Name, SiteID: deref(siteOf(t, args)), ExpiresAt: time.Now().Unix()})
+	key, siteID, err := s.similarTo(ctx, t, args)
+	if err != nil {
+		return false
+	}
+	n, err := s.Store.CountAgentGrants(ctx, db.CountAgentGrantsParams{AgentID: c.agent.ID, Tool: key, SiteID: siteID, ExpiresAt: time.Now().Unix()})
 	return err == nil && n > 0
 }
 
-func (s *Server) mayGrant(ctx context.Context, p *auth.Principal, cs db.ChangeSet) error {
+// similarTo names what a repeated change has to have in common with the approved one: the tool, and the site, stack,
+// certificate or service that it is about. IDs of stacks and certificates can come back, so their age counts, too.
+func (s *Server) similarTo(ctx context.Context, t toolSpec, args map[string]any) (key string, siteID int64, err error) {
+	body, _ := args["body"].(map[string]any)
+	if site := siteOf(t, args); site != nil {
+		if t.Name == "request_certificate" { // each other name costs a new certificate
+			return t.Name + " " + certificateKey(body), *site, nil
+		}
+		return t.Name, *site, nil
+	}
+	id, err := argID(args["id"])
+	if err != nil {
+		return "", 0, err
+	}
+	resource, _, _ := strings.Cut(t.Path, "/{id}")
+	service, _ := body["service"].(string)
+	switch {
+	case t.Name == "control_service" && service != "":
+		return t.Name + " " + service, 0, nil
+	case resource == "/stacks" && id != 0:
+		row, err := s.Store.GetStack(ctx, id)
+		return fmt.Sprintf("%s %d of %d", t.Name, id, row.CreatedAt), 0, notFoundOr(err)
+	case resource == "/certificates" && id != 0:
+		row, err := s.Store.GetCertificate(ctx, id)
+		return fmt.Sprintf("%s %d of %d", t.Name, id, row.CreatedAt), 0, notFoundOr(err)
+	}
+	return "", 0, problem(http.StatusConflict, "conflict", "This change can't be allowed for an hour, because it isn't about one site, stack, certificate or service.")
+}
+
+func certificateKey(body map[string]any) string {
+	names := []string{}
+	list, _ := body["domains"].([]any)
+	for _, name := range list {
+		names = append(names, strings.ToLower(fmt.Sprint(name)))
+	}
+	slices.Sort(names)
+	sum := sha256.Sum256([]byte(toJSON([]any{slices.Compact(names), body["challenge"], body["dns_account_id"]})))
+	return hex.EncodeToString(sum[:])
+}
+
+// agentGrant holds for the policy under which it was given.
+type agentGrant struct {
+	db.GrantAgentParams
+	policy string
+}
+
+// newGrant is made before the change runs, so that a refusal comes before anything happens.
+func (s *Server) newGrant(ctx context.Context, p *auth.Principal, cs db.ChangeSet) (grant agentGrant, err error) {
 	if cs.AgentID == nil || policy.Tier(cs.Tier) != policy.Change || !p.Role().Has(auth.RoleOwner) {
-		return problem(http.StatusConflict, "conflict", "Similar changes can only be allowed by an owner, and only for agents and changes that aren't destructive.")
+		return grant, problem(http.StatusConflict, "conflict", "Similar changes can only be allowed by an owner, and only for agents and changes that aren't destructive.")
 	}
 	if !s.mayAct(ctx, p.Session) {
-		return errReauth
+		return grant, errReauth
 	}
-	return nil
+	t, args, err := s.storedCall(cs)
+	if err != nil {
+		return grant, err
+	}
+	c, err := s.requester(ctx, cs)
+	if err != nil {
+		return grant, err
+	}
+	change, err := s.findTarget(ctx, c, t, args)
+	if err != nil {
+		return grant, err
+	}
+	if change.runs {
+		return grant, problem(http.StatusConflict, "conflict", "A person has to look at every new or changed command. Approve this one alone.")
+	}
+	key, siteID, err := s.similarTo(ctx, t, args)
+	if err != nil {
+		return grant, err
+	}
+	agent, err := s.Store.GetAgent(ctx, *cs.AgentID)
+	if err != nil {
+		return grant, notFoundOr(err)
+	}
+	return agentGrant{policy: agent.Policy, GrantAgentParams: db.GrantAgentParams{AgentID: agent.ID, Tool: key, SiteID: siteID, GrantedBy: p.User.ID, ExpiresAt: time.Now().Add(similar).Unix()}}, nil
+}
+
+// storeGrant does nothing if the agent was stopped or got another policy while the change ran.
+func (s *Server) storeGrant(ctx context.Context, grant agentGrant) error {
+	return s.Store.Tx(ctx, func(q *db.Queries) error {
+		reason, err := agentStopped(ctx, &store.Store{Queries: q}, grant.AgentID)
+		if err != nil || reason != "" {
+			return err
+		}
+		agent, err := q.GetAgent(ctx, grant.AgentID)
+		if err != nil || agent.Policy != grant.policy {
+			return err
+		}
+		return q.GrantAgent(ctx, grant.GrantAgentParams)
+	})
+}
+
+func (s *Server) storedCall(cs db.ChangeSet) (toolSpec, map[string]any, error) {
+	t, ok := findTool(cs.Tool)
+	if !ok {
+		return t, nil, problem(http.StatusConflict, "conflict", "This tool isn't offered any more.")
+	}
+	input, err := s.openText(changeInputLabel, cs.Input)
+	if err != nil {
+		return t, nil, err
+	}
+	args, err := decodeArgs(input)
+	return t, args, err
+}
+
+type approverKey struct{}
+
+// approverConfirmed tells a handler that whoever approved this change of an AI passed mayAct. An AI has no session that could.
+func approverConfirmed(ctx context.Context) bool {
+	confirmed, _ := ctx.Value(approverKey{}).(bool)
+	return confirmed
 }
 
 func (s *Server) waitingChanges(ctx context.Context, userID int64) (int64, error) {
@@ -217,6 +328,9 @@ func plan(t toolSpec, args map[string]any, change target) (diff, undo string) {
 	if len(change.opens) > 0 {
 		shown["opens in the firewall"] = strings.Join(change.opens, "; ")
 	}
+	if len(change.reads) > 0 {
+		shown["can read the stored values of"] = strings.Join(change.reads, ", ")
+	}
 	return lineDiff(nil, shown), undo
 }
 
@@ -240,11 +354,30 @@ func (s *Server) siteConfig(ctx context.Context, c toolCaller, args map[string]a
 	return config, nil
 }
 
-// lineDiff lists the fields that differ. Every value is shown in full, so nothing can hide from the person who approves.
+// field is one entry of a difference.
+type field struct {
+	text   string
+	hidden string // stands for the text if the name says that it is secret, otherwise empty
+}
+
+// lineDiff lists the fields that differ. What the change brings is shown in full, passwords included, so nothing can hide
+// from the person who approves. Only secrets that were stored before stay hidden.
 func lineDiff(before, after map[string]any) string {
-	was, is := map[string]string{}, map[string]string{}
-	flatten("", before, was)
-	flatten("", after, is)
+	was, is := map[string]field{}, map[string]field{}
+	flatten("", "", before, was)
+	flatten("", "", after, is)
+	stored := map[field]bool{} // hidden has the name in it, so a stored value shows when it turns up under another one
+	for _, f := range was {
+		if f.hidden != "" {
+			stored[f] = true
+		}
+	}
+	shown := func(f field) string {
+		if stored[f] {
+			return f.hidden
+		}
+		return f.text
+	}
 	names := []string{}
 	for name := range is {
 		names = append(names, name)
@@ -273,20 +406,21 @@ func lineDiff(before, after map[string]any) string {
 			continue
 		}
 		if had {
-			line("-", name, old)
+			line("-", name, shown(old))
 		}
 		if has {
-			line("+", name, next)
+			line("+", name, shown(next))
 		}
 	}
 	return b.String()
 }
 
-func flatten(name string, v any, into map[string]string) {
+// flatten lists the plain values under their full names. key is the last part of the name and tells whether it is a secret.
+func flatten(name, key string, v any, into map[string]field) {
 	switch v := v.(type) {
 	case map[string]any:
 		for key, item := range v {
-			flatten(join(name, key), hideValue(key, item), into)
+			flatten(join(name, key), key, item, into)
 		}
 	case []any:
 		if len(v) > 0 {
@@ -301,31 +435,28 @@ func flatten(name string, v any, into map[string]string) {
 		e := json.NewEncoder(&b)
 		e.SetEscapeHTML(false)
 		_ = e.Encode(v)
-		into[name] = visible(strings.TrimSpace(b.String()))
+		into[name] = field{text: visible(strings.TrimSpace(b.String()))}
 	case string:
-		into[name] = visible(v)
+		f := field{text: visible(v)}
+		if v != "" && redact.SecretKey(key) {
+			f.hidden = fmt.Sprintf("[value of %s hidden, %d characters]", key, len(v))
+		}
+		into[name] = f
 	default:
-		into[name] = fmt.Sprint(v)
+		into[name] = field{text: fmt.Sprint(v)}
 	}
 }
 
 // flattenItem shows {"name": "MODE", "value": "x"} under its name, which also decides whether the value is secret.
-func flattenItem(name string, item any, into map[string]string) {
+func flattenItem(name string, item any, into map[string]field) {
 	fields, _ := item.(map[string]any)
 	variable, named := fields["name"].(string)
 	value, valued := fields["value"]
 	if !named || !valued || len(fields) != 2 {
-		flatten(name, item, into)
+		flatten(name, "", item, into)
 		return
 	}
-	flatten(join(name, variable), hideValue(variable, value), into)
-}
-
-func hideValue(name string, v any) any {
-	if text, ok := v.(string); ok && text != "" && redact.SecretKey(name) {
-		return fmt.Sprintf("[value of %s hidden, %d characters]", name, len(text))
-	}
-	return v
+	flatten(join(name, variable), variable, value, into)
 }
 
 var plainKey = regexp.MustCompile(`\A[A-Za-z0-9_ -]+\z`)
@@ -386,7 +517,7 @@ func (s *Server) apply(ctx context.Context, cs db.ChangeSet, c toolCaller, appro
 		return problem(http.StatusConflict, "conflict", "This proposal has expired or was already decided.")
 	}
 	ctx = context.WithoutCancel(ctx) // claimed: finish it even when the person closes the page
-	body, runErr := s.runTool(ctx, c.who, c.base, t, args, c.audit(detail))
+	body, runErr := s.runTool(withBase(ctx, cs.Base), c.who, c.base, t, args, c.audit(detail))
 	done := db.FinishChangeSetParams{State: "applied", Comment: comment, Undo: cs.Undo, JobID: jobOf(body), ID: cs.ID}
 	if runErr != nil {
 		done.State, done.Undo, done.Comment = "failed", "", strings.TrimSpace(comment+"\n"+s.failed(ctx, c, runErr).Text)
@@ -406,11 +537,12 @@ func (s *Server) stopLateJob(ctx context.Context, agentID, jobID *int64) error {
 	if reason, err := agentStopped(ctx, s.Store, *agentID); err != nil || reason == "" {
 		return err
 	}
-	if _, err := s.Store.CancelQueuedJob(ctx, db.CancelQueuedJobParams{FinishedAt: time.Now().Unix(), ID: *jobID}); err != nil {
+	job, err := s.Store.GetJob(ctx, *jobID)
+	if err != nil || !jobs.MayCancel(job) {
 		return err
 	}
 	defer jobs.Wake()
-	return s.Store.RequestJobCancel(ctx, *jobID)
+	return jobs.Cancel(ctx, s.Store.Queries, job)
 }
 
 // rememberConfig adds what the config is now to the undo step. Without that the change can't be undone safely.
@@ -560,8 +692,9 @@ func (s *Server) DecideChangeSet(ctx context.Context, in apigen.DecideChangeSetR
 	note(ctx, "tool", cs.Tool)
 	note(ctx, "approve", in.Body.Approve)
 	repeat := in.Body.Approve && deref(in.Body.Similar)
+	var grant agentGrant
 	if repeat {
-		if err := s.mayGrant(ctx, p, cs); err != nil {
+		if grant, err = s.newGrant(ctx, p, cs); err != nil {
 			return nil, err
 		}
 		note(ctx, "similar", true)
@@ -569,7 +702,7 @@ func (s *Server) DecideChangeSet(ctx context.Context, in apigen.DecideChangeSetR
 	if in.Body.Approve {
 		err = s.approve(ctx, p, cs, deref(in.Body.Confirm), comment)
 		if err == nil && repeat {
-			err = s.Store.GrantAgent(ctx, db.GrantAgentParams{AgentID: *cs.AgentID, Tool: cs.Tool, SiteID: deref(cs.SiteID), GrantedBy: p.User.ID, ExpiresAt: time.Now().Add(similar).Unix()})
+			err = s.storeGrant(ctx, grant)
 		}
 	} else {
 		var n int64
@@ -594,23 +727,16 @@ func (s *Server) approve(ctx context.Context, p *auth.Principal, cs db.ChangeSet
 	if cs.State != "pending" || cs.ExpiresAt <= time.Now().Unix() { // apply checks again, in one step with claiming it
 		return problem(http.StatusConflict, "conflict", "This proposal has expired or was already decided.")
 	}
-	t, ok := findTool(cs.Tool)
-	if !ok {
-		return problem(http.StatusConflict, "conflict", "This tool isn't offered any more.")
-	}
-	input, err := s.openText(changeInputLabel, cs.Input)
+	t, args, err := s.storedCall(cs)
 	if err != nil {
 		return err
 	}
-	args, err := decodeArgs(input)
-	if err != nil {
-		return err
-	}
+	confirmed := s.mayAct(ctx, p.Session)
 	if err := s.mayUse(ctx, p, t, args); err != nil { // before the proposal is used up
 		return err
 	}
 	if t.tier() == policy.Destructive {
-		if !s.mayAct(ctx, p.Session) {
+		if !confirmed {
 			return errReauth
 		}
 		if want := s.confirmWord(ctx, cs); confirm != want {
@@ -629,10 +755,10 @@ func (s *Server) approve(ctx context.Context, p *auth.Principal, cs db.ChangeSet
 	if err != nil {
 		return err
 	}
-	if len(change.opens) > 0 && !s.mayAct(ctx, p.Session) { // opening the firewall by hand asks for it, too
+	if change.asksForPerson() && !confirmed {
 		return errReauth
 	}
-	return s.apply(ctx, cs, c, p, comment)
+	return s.apply(context.WithValue(ctx, approverKey{}, confirmed), cs, c, p, comment)
 }
 
 func (s *Server) confirmWord(ctx context.Context, cs db.ChangeSet) string {
@@ -667,7 +793,13 @@ func (s *Server) UndoChangeSet(ctx context.Context, in apigen.UndoChangeSetReque
 		return nil, err
 	}
 	c := toolCaller{who: p, base: from(ctx)}
+	run := ctx
 	if step.After != "" {
+		change, err := s.findTarget(ctx, c, t, args) // first, so that a later change shows as one
+		if err != nil {
+			return nil, err
+		}
+		run = withBase(ctx, change.base())
 		if now, err := s.siteConfig(ctx, c, args); err != nil {
 			return nil, err
 		} else if toJSON(now) != step.After {
@@ -678,7 +810,7 @@ func (s *Server) UndoChangeSet(ctx context.Context, in apigen.UndoChangeSetReque
 		return nil, errors.Join(err, problem(http.StatusConflict, "conflict", "This change was already undone."))
 	}
 	ctx = context.WithoutCancel(ctx)
-	body, err := s.runTool(ctx, p, c.base, t, args, map[string]any{"undo_change_set": cs.ID})
+	body, err := s.runTool(context.WithoutCancel(run), p, c.base, t, args, map[string]any{"undo_change_set": cs.ID})
 	job := jobOf(body)
 	if err == nil && job == nil {
 		err = errors.New("undo started no job")

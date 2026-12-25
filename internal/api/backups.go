@@ -31,14 +31,19 @@ var repositoryEnv = map[string][]string{
 
 func (s *Server) ListBackupTargets(ctx context.Context, _ apigen.ListBackupTargetsRequestObject) (apigen.ListBackupTargetsResponseObject, error) {
 	rows, err := s.Store.ListBackupTargets(ctx)
+	all := who(ctx).AllSites()
 	return apigen.ListBackupTargets200JSONResponse(mapAll(rows, func(t db.BackupTarget) apigen.BackupTarget {
-		return apigen.BackupTarget{
+		out := apigen.BackupTarget{
 			ID: t.ID, Name: t.Name, Repository: t.Repository, Kind: apigen.BackupTargetKind(validate.RepositoryKind(t.Repository)), SignedOut: t.SignedOut != 0, CreatedAt: t.CreatedAt,
 		}
+		if !all { // to choose one, its name is enough
+			out.Repository = ""
+		}
+		return out
 	})), err
 }
 
-// checkRepository also keeps credentials out of the address, because everyone who may back up sees it.
+// checkRepository also keeps credentials out of the address, because everybody with access to all sites sees it.
 func checkRepository(repository string) (kind string, err error) {
 	if err := validate.BackupRepository(repository); err != nil {
 		return "", badInput("repository", "%s", sentence(err))
@@ -311,13 +316,14 @@ func exposesBackups(ctx context.Context, q *db.Queries, old *db.BackupPlan, next
 	return false, nil
 }
 
-func (s *Server) confirmPlan(ctx context.Context, q *db.Queries, old *db.BackupPlan, next db.SetBackupPlanParams) error {
+// confirmPlan gets the answer of recentlyConfirmed, which reads the database and so has to come before the transaction.
+func confirmPlan(ctx context.Context, q *db.Queries, unconfirmed error, old *db.BackupPlan, next db.SetBackupPlanParams) error {
 	exposes, err := exposesBackups(ctx, q, old, next)
 	if err != nil {
 		return err
 	}
 	if exposes || old != nil && losesBackups(*old, next) {
-		return s.recentlyConfirmed(ctx, who(ctx))
+		return unconfirmed
 	}
 	return nil
 }
@@ -422,7 +428,7 @@ func (s *Server) SetBackupPlan(ctx context.Context, in apigen.SetBackupPlanReque
 	if err := checkPlan(*in.Body); err != nil {
 		return nil, err
 	}
-	made := ""
+	made, unconfirmed := "", s.recentlyConfirmed(ctx, who(ctx))
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		var old *db.BackupPlan
 		plan, err := q.GetBackupPlan(ctx, in.SiteID)
@@ -435,7 +441,7 @@ func (s *Server) SetBackupPlan(ctx context.Context, in apigen.SetBackupPlanReque
 		if err != nil {
 			return err
 		}
-		if err := s.confirmPlan(ctx, q, old, next); err != nil {
+		if err := confirmPlan(ctx, q, unconfirmed, old, next); err != nil {
 			return err
 		}
 		made = password
@@ -463,12 +469,13 @@ func (s *Server) PlanMissingBackups(ctx context.Context, in apigen.PlanMissingBa
 	}
 	out := apigen.PlanMissingBackups200JSONResponse{}
 	names := []string{}
+	unconfirmed := s.recentlyConfirmed(ctx, who(ctx))
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		first, _, err := s.nextPlan(ctx, q, 0, plan, nil) // also when no site needs it
 		if err != nil {
 			return err
 		}
-		if err := s.confirmPlan(ctx, q, nil, first); err != nil {
+		if err := confirmPlan(ctx, q, unconfirmed, nil, first); err != nil {
 			return err
 		}
 		sites, err := q.ListSites(ctx)

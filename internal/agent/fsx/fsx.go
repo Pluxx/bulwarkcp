@@ -4,6 +4,7 @@ package fsx
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -26,8 +27,7 @@ func WriteFile(path string, data []byte, mode fs.FileMode, gid int) error {
 	if st, err := root.Lstat(base); err == nil && !st.Mode().IsRegular() {
 		return fmt.Errorf("%s is not a regular file", path)
 	}
-	tmp := fmt.Sprintf(".%s.%d.tmp", base, os.Getpid())
-	_ = root.Remove(tmp)
+	tmp := fmt.Sprintf(".%s.%s.tmp", base, rand.Text())
 	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
 	if err != nil {
 		return err

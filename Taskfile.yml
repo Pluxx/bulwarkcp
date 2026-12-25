@@ -63,9 +63,16 @@ tasks:
     desc: Build dist/bulwarkcp_<version>_<arch>.deb (run bin/fetch-ldb on the host first)
     deps: [build]
     preconditions:
-      - { sh: "test -f build/ldb/public/index.php", msg: "LDB is missing: run bin/fetch-ldb on the host" }
+      - { sh: "bin/fetch-ldb --check", msg: "LDB is missing, changed or not the version in packaging/ldb-revision: run bin/fetch-ldb on the host" }
     env: { VERSION: "{{.VERSION}}", ARCH: "{{ARCH}}" }
-    cmds: [nfpm package -f packaging/nfpm.yaml -p deb -t dist/]
+    cmds:
+      - go run ./tools/licenses build/THIRD-PARTY.txt
+      - nfpm package -f packaging/nfpm.yaml -p deb -t dist/
+      - task: packs
+
+  packs:
+    desc: Build the optional packages, dist/bulwarkcp-pack-<name>_<version>_<arch>.deb
+    cmds: [packaging/packs/llm/build]
 
   release:
     desc: "Check everything and collect the package, installer, SBOM and checksums in dist/release/<version>. Needs REPO=https://… and FINGERPRINT=…; sign and publish with packaging/repo/build --sums"

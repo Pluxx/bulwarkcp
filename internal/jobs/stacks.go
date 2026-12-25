@@ -11,6 +11,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/events"
+	"bulwarkcp/internal/metrics"
 	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/store/db"
 )
@@ -99,11 +100,27 @@ func publishStack(ctx context.Context, d *Deps, id int64, state string) error {
 var afterStackRules []func(ctx context.Context, r *Run) error
 
 func stackRulesChanged(ctx context.Context, r *Run) {
+	var failed error
 	for _, fn := range afterStackRules {
-		if err := fn(ctx, r); err != nil {
-			r.Printf("The firewall was not updated: %s", err)
-		}
+		failed = errors.Join(failed, fn(ctx, r))
 	}
+	if err := reportStackRules(context.WithoutCancel(ctx), r, failed); err != nil {
+		r.Printf("The alert about the firewall could not be stored: %v", err)
+	}
+}
+
+// StackRulesAlert is open while the firewall lacks the last change of the stacks' ports.
+const StackRulesAlert = "firewall:stacks"
+
+func reportStackRules(ctx context.Context, r *Run, failure error) error {
+	if failure == nil { // each update takes over the ports of all stacks
+		return ClearAlert(ctx, r.Deps, StackRulesAlert)
+	}
+	r.Printf("The firewall was not updated: %s", failure)
+	return RaiseAlert(ctx, r.Deps, Alert{
+		Key: StackRulesAlert, Severity: "warning", Title: "The firewall did not take over the ports of a Docker stack",
+		Detail: "Ports may be open that should be closed, or closed that should be open. Look at the rules under Firewall and apply them. This message goes away when the next stack starts or stops without a problem. Reason: " + failure.Error(),
+	})
 }
 
 // stackSession forwards the agent's progress without secrets and returns the matching scrubber.
@@ -299,7 +316,7 @@ func deleteStack(ctx context.Context, r *Run, a StackArgs) error {
 		return err
 	}
 	stackRulesChanged(ctx, r)
-	return publishStack(clean, r.Deps, stack.ID, "deleted")
+	return errors.Join(metrics.Forget(clean, r.Store, "stack."+stack.Name), publishStack(clean, r.Deps, stack.ID, "deleted"))
 }
 
 func init() {

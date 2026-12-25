@@ -25,13 +25,16 @@ var version = "dev"
 const usage = `Usage: bulwarkcp <command>
 
   setup                  choose and install what this server needs; --help lists the options
-  setup-link             create a sign-in link for a new owner, valid for 48 hours
+  setup-link             create a sign-in link for a new owner, valid for 48 hours; earlier ones end
   unlock <email>         lift a sign-in lock and end all sessions of an account
-  reset-2fa <email>      remove the second factor and the API tokens of an account
+  reset-2fa <email>      remove the second factor and the API tokens of an account; replaces the password if somebody guesses codes behind it
   clear-blocks           let blocked countries and networks in again
   update [--check]       update BulwarkCP, and go back if the new version doesn't work
   features               list optional features
   feature <name> on|off  switch an optional feature
+  pack list              list the installed packs
+  pack install <file>    install or update a pack from its .deb file
+  pack remove <name>     remove a pack with everything that belongs to it
   mcp --agent <name>     connect an AI app to an agent over SSH; without root: --token-file <file>
   pause-agents           stop all AI agents at once
   version
@@ -64,6 +67,7 @@ var commands = map[string]command{
 	"features":     {0, time.Minute, listFeatures},
 	"feature":      {2, time.Minute, setFeature},
 	"mcp":          {-1, mcpSession, mcpAsAgent},
+	"pack":         {-1, packTimeout, pack},
 	"pause-agents": {0, time.Minute, pauseAgents},
 }
 
@@ -81,6 +85,9 @@ func main() {
 	if flag.NArg() == 3 && flag.Arg(0) == "mcp" && flag.Arg(1) == "--token-file" {
 		exitOn(mcpWithToken(flag.Arg(2)))
 		return
+	}
+	if flag.NArg() == 3 && flag.Arg(0) == "pack" && flag.Arg(1) == "install" {
+		exitOn(installPack(flag.Arg(2)))
 	}
 	c, ok := commands[flag.Arg(0)]
 	if !ok || (c.args >= 0 && flag.NArg() != c.args+1) {
@@ -124,7 +131,7 @@ func (p *panel) audit(ctx context.Context, action, target string) error {
 }
 
 func setupLink(ctx context.Context, p *panel, _ []string) error {
-	token, expires, err := (&auth.Service{Store: p.st, Box: p.box}).Invite(ctx, "", auth.RoleOwner, nil, nil)
+	token, expires, err := (&auth.Service{Store: p.st, Box: p.box}).OwnerLink(ctx)
 	if err != nil {
 		return err
 	}
@@ -145,16 +152,28 @@ func (p *panel) user(ctx context.Context, email string) (db.User, error) {
 	return u, nil
 }
 
+const passwordKnown = "Somebody who has the password of this account guesses its codes."
+
 func unlock(ctx context.Context, p *panel, args []string) error {
 	u, err := p.user(ctx, args[0])
 	if err != nil {
 		return err
 	}
-	if err := p.st.SetLoginFailures(ctx, db.SetLoginFailuresParams{ID: u.ID}); err != nil {
+	known, err := auth.PasswordKnown(ctx, p.st.Queries, u)
+	if err != nil {
 		return err
 	}
-	if err := p.st.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: u.ID}); err != nil {
+	err = p.st.Tx(ctx, func(q *db.Queries) error {
+		if err := (&auth.Service{Store: p.st, Box: p.box}).Unlock(ctx, q, u); err != nil {
+			return err
+		}
+		return q.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: u.ID})
+	})
+	if err != nil {
 		return err
+	}
+	if known {
+		fmt.Fprintln(os.Stderr, passwordKnown, "Change the password after signing in. The alert stays open until then.")
 	}
 	return p.audit(ctx, "unlock", u.Email)
 }
@@ -164,11 +183,37 @@ func resetSecondFactor(ctx context.Context, p *panel, args []string) error {
 	if err != nil {
 		return err
 	}
-	return p.st.Tx(ctx, func(q *db.Queries) error {
-		return errors.Join(q.SetTotp(ctx, db.SetTotpParams{ID: u.ID}), q.DeletePasskeysOfUser(ctx, u.ID), q.DeleteRecoveryCodes(ctx, u.ID),
-			q.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: u.ID}), q.DeleteTokensOfUser(ctx, db.DeleteTokensOfUserParams{UserID: u.ID, All: 1}), q.DeleteConnectionsOfUser(ctx, u.ID),
-			q.AddAudit(ctx, db.AddAuditParams{At: time.Now().Unix(), ActorType: "system", Actor: "command line", Action: "reset-2fa", Target: u.Email, Detail: "{}", Ok: 1}))
+	password, err := resetFactors(ctx, p, u)
+	if err != nil || password == "" {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, passwordKnown, "That is why the old password doesn't work any more. Sign in with this one, then change it under Account:")
+	fmt.Println(password)
+	return jobs.ClearAlert(ctx, p.deps(), auth.GuessAlertKey(u.ID))
+}
+
+// resetFactors returns a new password if somebody else has the old one, which alone would be enough to set up the next second factor.
+func resetFactors(ctx context.Context, p *panel, u db.User) (password string, err error) {
+	err = p.st.Tx(ctx, func(q *db.Queries) error {
+		if u, err = q.GetUser(ctx, u.ID); err != nil {
+			return err
+		}
+		known, err := auth.PasswordKnown(ctx, q, u)
+		if err != nil {
+			return err
+		}
+		if known {
+			if password, err = (&auth.Service{Store: p.st, Box: p.box}).ReplacePassword(ctx, q, u); err != nil {
+				return fmt.Errorf("replace the password: %w", err)
+			}
+		}
+		if err := auth.ResetFactors(ctx, q, u.ID); err != nil {
+			return err
+		}
+		return q.AddAudit(ctx, db.AddAuditParams{At: time.Now().Unix(), ActorType: "system", Actor: "command line", Action: "reset-2fa", Target: u.Email,
+			Detail: fmt.Sprintf(`{"password_replaced":%t}`, known), Ok: 1})
 	})
+	return password, err
 }
 
 func listFeatures(ctx context.Context, p *panel, _ []string) error {

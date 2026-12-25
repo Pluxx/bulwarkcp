@@ -40,6 +40,9 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer st.Close()
+	if err := st.WaitMigrated(ctx); err != nil {
+		return err
+	}
 	wakeups, err := wake.Listen(ctx, wake.Worker)
 	if err != nil {
 		return err

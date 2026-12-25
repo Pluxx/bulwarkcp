@@ -1,3 +1,5 @@
+import { tick } from 'svelte';
+
 export type Confirmation = {
   title: string;
   /** What happens, in one or two sentences. */
@@ -14,20 +16,22 @@ export type Choice = 'action' | 'other' | undefined;
 
 class Confirm {
   current = $state.raw<Confirmation>();
-  #answer: ((choice: Choice) => void) | undefined;
+  /** The first one is on screen; the others wait for their turn. */
+  readonly #queue: { question: Confirmation; answer: (choice: Choice) => void }[] = [];
 
   ask(question: Confirmation): Promise<Choice> {
-    this.finish();
-    return new Promise((resolve) => {
-      this.#answer = resolve;
-      this.current = question;
+    return new Promise((answer) => {
+      this.#queue.push({ question, answer });
+      if (this.#queue.length === 1) this.current = question;
     });
   }
 
   finish(choice?: Choice): void {
+    if (!this.current) return;
     this.current = undefined;
-    this.#answer?.(choice);
-    this.#answer = undefined;
+    this.#queue.shift()?.answer(choice);
+    // Only once the dialog is gone, so that the focus returns to the page in between.
+    void tick().then(() => (this.current ??= this.#queue[0]?.question));
   }
 }
 

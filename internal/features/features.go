@@ -23,7 +23,8 @@ var All = []Feature{
 	{"terminal", "Site terminal", "A shell in the browser that runs as the user of one site, never as root. Opening it needs a confirmed identity.", "About 5 MB of memory while a terminal is open.", nil},
 	{"ssh", "SSH for sites", "A shell over SSH that runs as the user of one site, never as root. The key decides which site it opens. SFTP works without it.", "Nothing until somebody signs in, then about 6 MB of memory for each open shell.", nil},
 	{"cloud", "Cloud storage for backups", "Google Drive and OneDrive as places for backups, and ZIP files on S3 and Backblaze B2. You need an app of your own at Google or Microsoft.", "Memory only while a backup runs, and 85 MB of disk space for rclone.", []string{"rclone"}},
-	{"assistant", "AI assistant", "Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to Anthropic.", "Almost nothing here; usage is billed by the provider.", nil},
+	{"assistant", "AI assistant", "Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to the AI provider you choose. Needs the LLM Module.", "Almost nothing here; usage is billed by the provider.", nil},
+	{"logcheck", "Log check", "Counts sign-ins, errors and attacks in the logs, compares them with earlier days and warns you. No line of a log is stored or sent.", "A few seconds of work once a day or every six hours, and a few MB of disk.", nil},
 	{"agents", "AI agent access (MCP)", "Lets external AI agents use a limited set of tools with approvals.", "Almost nothing.", nil},
 }
 

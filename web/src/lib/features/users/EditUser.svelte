@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
+  import { changes } from '#lib/draft.svelte.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
@@ -10,9 +10,9 @@
   import Dialog from '#lib/ui/Dialog.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
+  import { saveAccess } from './access.ts';
   import AccessFields from './AccessFields.svelte';
   import { LIMIT_FIELDS, limitProblems, toLimitDraft, toLimits } from './limits.ts';
-  import { choosesSites } from './roles.ts';
 
   const t = messages('users.edit', { title: 'Access of {name}', self: 'This is your own account. With a lower role you can’t undo this yourself.', cancel: 'Cancel', save: 'Save access', saved: 'Access saved' });
   let { user, onclose }: { user: Schemas['User']; onclose: () => void } = $props();
@@ -22,11 +22,16 @@
   let sites = $state([...user.site_ids]);
   // svelte-ignore state_referenced_locally
   let limits = $state(toLimitDraft(user.customer?.limits));
+  const input = () => $state.snapshot({ role, site_ids: sites, limits });
+  const before = input();
   const self = $derived(user.id === session.user?.id);
 
   const form = new Form(async () => {
     if (role === 'customer' && !form.check(limitProblems(limits))) return;
-    await ok(api.PUT('/users/{id}', { params: { path: { id: user.id } }, body: { role, disabled: user.disabled, site_ids: choosesSites(role) ? $state.snapshot(sites) : [], ...(role === 'customer' && { customer: toLimits(limits) }) } }));
+    const changed = changes(before, input());
+    // Suggested limits count as chosen when somebody becomes a customer.
+    const customer = role === 'customer' && (changed.limits || changed.role) ? toLimits(limits) : undefined;
+    await saveAccess(user, { role: changed.role, site_ids: changed.site_ids, customer });
     await Promise.all([queryClient.invalidateQueries({ queryKey: keys.users }), self && refreshSession()]);
     toast(t('saved'), { type: 'success' });
     onclose();

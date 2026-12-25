@@ -163,7 +163,7 @@ func (s *Server) certificateSite(ctx context.Context, id *int64, domains []strin
 	return &site, nil
 }
 
-func (s *Server) checkChallenge(ctx context.Context, in *apigen.CertificateInput, domains []string) error {
+func checkChallenge(ctx context.Context, q *db.Queries, in *apigen.CertificateInput, domains []string) error {
 	if in.Challenge == acme.HTTP01 {
 		in.DNSAccountID = nil
 		if i := slices.IndexFunc(domains, func(d string) bool { return strings.HasPrefix(d, "*.") }); i >= 0 {
@@ -180,7 +180,7 @@ func (s *Server) checkChallenge(ctx context.Context, in *apigen.CertificateInput
 	if in.DNSAccountID == nil {
 		return badInput("dns_account_id", "Choose a DNS account.")
 	}
-	if _, err := s.Store.GetDNSAccount(ctx, *in.DNSAccountID); err != nil {
+	if _, err := q.GetDNSAccount(ctx, *in.DNSAccountID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return badInput("dns_account_id", "This DNS account doesn't exist any more.")
 		}
@@ -203,9 +203,6 @@ func (s *Server) RequestCertificate(ctx context.Context, in apigen.RequestCertif
 	if err != nil {
 		return nil, err
 	}
-	if err := s.checkChallenge(ctx, in.Body, domains); err != nil {
-		return nil, err
-	}
 	var jobID int64
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		jobID, err = s.requestIn(ctx, q, domains, *in.Body, site)
@@ -220,19 +217,31 @@ func (s *Server) RequestCertificate(ctx context.Context, in apigen.RequestCertif
 
 // requestIn reuses a certificate for the same names, because the CA limits duplicates.
 func (s *Server) requestIn(ctx context.Context, q *db.Queries, domains []string, in apigen.CertificateInput, site *db.Site) (int64, error) {
+	// Whoever can't choose the method takes a valid certificate as it is, also one with a wildcard that they can't request.
+	limited := !who(ctx).AllSites()
+	refused := checkChallenge(ctx, q, &in, domains)
+	if refused != nil && !limited {
+		return 0, refused
+	}
 	certs, err := q.ListCertificates(ctx)
 	if err != nil {
 		return 0, err
 	}
 	var cert db.Certificate
 	method := db.SetCertificateMethodParams{Challenge: string(in.Challenge), DnsAccountID: in.DNSAccountID}
+	sameMethod := func(c db.Certificate) bool {
+		return limited || c.Challenge == method.Challenge && deref(c.DnsAccountID) == deref(method.DnsAccountID)
+	}
 	i := slices.IndexFunc(certs, func(c db.Certificate) bool { return c.Kind == "acme" && sameNames(certificateDomains(c), domains) })
+	valid := i >= 0 && certs[i].State == "valid" && certs[i].NotAfter > time.Now().Unix()
 	switch {
+	case refused != nil && !valid:
+		return 0, refused
 	case i < 0:
 		if cert, err = jobs.NewACMECertificate(ctx, q, domains, method.Challenge, method.DnsAccountID); err != nil {
 			return 0, err
 		}
-	case certs[i].State == "valid" && certs[i].NotAfter > time.Now().Unix() && certs[i].Challenge == method.Challenge && deref(certs[i].DnsAccountID) == deref(method.DnsAccountID):
+	case valid && sameMethod(certs[i]):
 		cert = certs[i]
 		if site == nil || deref(site.CertificateID) == cert.ID {
 			return 0, problem(http.StatusConflict, "exists", "There is a valid certificate for these names already. It renews by itself.")
@@ -241,6 +250,8 @@ func (s *Server) requestIn(ctx context.Context, q *db.Queries, domains []string,
 			return 0, err
 		}
 		return s.applySite(ctx, q, *site, "Switch on HTTPS for")
+	case certs[i].Challenge != method.Challenge && limited:
+		return 0, problem(http.StatusForbidden, "forbidden", "An administrator set this certificate up with the DNS check. Renew it as it is under Certificates, or ask them to change it.")
 	default:
 		cert, method.ID = certs[i], certs[i].ID
 		if err := claimCertificate(ctx, q, cert); err != nil {

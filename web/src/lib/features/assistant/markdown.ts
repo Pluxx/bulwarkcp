@@ -13,7 +13,11 @@ const TOKEN = /`([^`]{1,2000})`|!\[[^\]]{0,300}\]\([^)\s]{0,2000}\)|\[([^\]]{1,3
 /** The full address of a web link, or nothing for anything else, such as javascript: or a path. */
 function webAddress(href: string): string | undefined {
   if (!/^https?:\/\//i.test(href)) return undefined;
-  return URL.parse(href)?.href;
+  try {
+    return new URL(href).href;
+  } catch {
+    return undefined;
+  }
 }
 
 export function parseInline(text: string): Inline[] {

@@ -27,14 +27,16 @@ test('settings: turning off the second factor asks first', async ({ page, start 
 test('access: warns before a lock-out and shows the way back', async ({ page, start }) => {
   await start();
   await page.goto('/settings/access');
+  await expect(page.getByRole('button', { name: 'Add my address' })).toHaveCount(0); // the network includes it
+  await page.getByLabel('Who may open it').fill('203.0.113.0/24');
   await page.getByRole('button', { name: 'Add my address' }).click();
-  await expect(page.getByLabel('Who may open it')).toHaveValue('198.51.100.0/24\n198.51.100.24');
+  await expect(page.getByLabel('Who may open it')).toHaveValue('203.0.113.0/24\n198.51.100.24');
   await page.getByLabel('Host name').fill('panel2.example.com');
   await page.getByLabel('Who may open it').fill('0.0.0.0/0');
   await page.getByRole('button', { name: 'Save access' }).click();
   await expect(dialog(page)).toContainText('Everyone on the internet');
   await expect(dialog(page)).toContainText('Passkeys belong to a name');
-  await expect(dialog(page)).toContainText('ssh -L 8443:localhost:8443');
+  await expect(dialog(page)).toContainText('ssh -L 8443:127.0.0.1:8443');
   await expectAccessible(page);
   await dialog(page).getByRole('button', { name: 'Change access' }).click();
   await identify(page);
@@ -91,7 +93,7 @@ test('security: explains, then fixes', async ({ page, start }) => {
   await start();
   await page.goto('/security');
   await page.getByRole('button', { name: 'Explain Security updates are waiting' }).click();
-  await expect(dialog(page)).toContainText('sent to Anthropic');
+  await expect(dialog(page)).toContainText('goes to Anthropic');
   await dialog(page).getByRole('button', { name: 'I understand, continue' }).click();
   await expect(dialog(page)).toContainText('PHP-FPM is not running');
   await expectAccessible(page);
@@ -361,22 +363,22 @@ test('assistant settings: money instead of tokens, own server, new consent', asy
   await page.getByLabel('Budget per month in US dollars').fill('lots');
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Enter an amount such as 20 or 7.50.')).toBeVisible();
-  await page.getByLabel('A server of your own').check();
-  await expect(page.getByLabel('I agree that this data is sent to the provider')).not.toBeChecked();
-  await expect(page.getByText('go to the server you enter')).toBeVisible();
-  await page.getByLabel('Address of the server').fill('http://10.0.0.5:11434');
-  await page.getByLabel('Model for conversations').fill('qwen3:8b');
-  await page.getByLabel('I agree that this data is sent to the provider').check();
-  await page.getByLabel('Read files of sites').check();
-  await expectAccessible(page);
-  await page.getByLabel('Claude by Anthropic').check();
   await page.getByLabel('Budget per month in US dollars').fill('7.50');
-  await page.getByLabel('A server of your own').check();
-  await page.getByLabel('Model for conversations').fill('qwen3:8b');
-  await page.getByLabel('I agree that this data is sent to the provider').check();
-  await page.getByRole('button', { name: 'Save settings' }).click();
+  await page.getByLabel('Provider', { exact: true }).selectOption('own');
+  await page.getByRole('button', { name: 'Enter address' }).click();
+  await dialog(page).getByLabel('Address of the server').fill('http://10.0.0.5:11434/');
+  await dialog(page).getByRole('button', { name: 'Save provider' }).click();
   await identify(page);
+  await expect(page.getByText('Provider saved')).toBeVisible();
+  const agree = page.getByLabel('I agree that this data is sent to http://10.0.0.5:11434');
+  await expect(agree).not.toBeChecked();
+  await expect(page.getByText('goes to the server whose address you enter')).toBeVisible();
+  await page.getByLabel('Model for conversations').fill('qwen3:8b');
+  await agree.check();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved')).toBeVisible();
+  await expect(page.getByLabel('Budget per month in US dollars')).toHaveValue('7.5');
 });
 
 test('an app connects through the browser, and is disconnected again', async ({ page, start }) => {

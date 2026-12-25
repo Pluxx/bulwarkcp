@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"time"
 
-	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
@@ -36,14 +35,19 @@ func (a *Agent) SiteApply(ctx context.Context, in ops.SiteApplyIn) (out ops.Site
 	if _, _, err := siteFiles(ctx, in.Site); err != nil { // before anything is created
 		return out, err
 	}
-	account, created, err := ensureSiteFolder(ctx, in.Site.Name)
+	_, missing := lookupSite(in.Site.Name)
+	account, created, err := a.ensureSiteFolder(ctx, in.Site.Name)
 	if err == nil {
 		err = a.applySite(ctx, in.Site, account)
 	}
 	if err != nil && created {
 		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoTimeout)
 		defer cancel()
-		err = errors.Join(err, a.discardNewSite(undo, in.Site.Name))
+		undone := a.discardNewSite(undo, in.Site.Name)
+		if undone == nil && errors.As(missing, new(user.UnknownUserError)) { // not a user of before, who may have left files elsewhere
+			undone = a.giveBackSiteNumber(undo, account.uid)
+		}
+		err = errors.Join(err, undone)
 	}
 	return out, err
 }
@@ -98,7 +102,7 @@ func (a *Agent) applySite(ctx context.Context, site ops.Site, account siteAccoun
 
 // applyLocked is the part that holds up other sites.
 func (a *Agent) applyLocked(ctx context.Context, site ops.Site, account siteAccount, noCode bool) (input render.SiteInput, err error) {
-	unlockNginx, err := a.locks.lock(ctx, nginxLock)
+	unlockNginx, err := a.lockNginx(ctx)
 	if err != nil {
 		return input, err
 	}
@@ -209,15 +213,30 @@ func lookupSite(name string) (siteAccount, error) {
 	return siteAccount{uid, gid}, nil
 }
 
+func (a *Agent) addSiteUser(ctx context.Context, name string) error {
+	unlock, err := a.locks.lock(ctx, "site-users")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return siteNumbers.addUser(ctx, siteUser(name), render.SitesDir+name, "BulwarkCP site")
+}
+
+// giveBackSiteNumber is for a site that never came to be. Its processes could write only to its own folders, which are gone.
+func (a *Agent) giveBackSiteNumber(ctx context.Context, uid int) error {
+	unlock, err := a.locks.lock(ctx, "site-users")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return siteNumbers.giveBack(uid)
+}
+
 // ensureSiteFolder creates the user and the folders. created is true if the site had no folder before.
-func ensureSiteFolder(ctx context.Context, name string) (account siteAccount, created bool, err error) {
+func (a *Agent) ensureSiteFolder(ctx context.Context, name string) (account siteAccount, created bool, err error) {
 	account, err = lookupSite(name)
 	if errors.As(err, new(user.UnknownUserError)) {
-		_, err = exec.Run(ctx, exec.Cmd{Bin: exec.Useradd, Args: []string{
-			"--user-group", "--no-create-home", "--home-dir", render.SitesDir + name, "--shell", "/usr/sbin/nologin",
-			"--key", "SUB_UID_COUNT=0", "--key", "SUB_GID_COUNT=0", "s_" + name,
-		}})
-		if err == nil {
+		if err = a.addSiteUser(ctx, name); err == nil {
 			account, err = lookupSite(name)
 		}
 	}
@@ -238,6 +257,7 @@ func ensureSiteFolder(ctx context.Context, name string) (account siteAccount, cr
 		{"app", 0o750, account.uid, account.gid},
 		{"logs", 0o750, 0, account.gid},
 		{"tmp", 0o700, account.uid, account.gid},
+		{"home", 0o700, account.uid, account.gid}, // see siteops.HomeDir
 		{"backups", 0o700, account.uid, account.gid},
 		{".bulwarkcp", 0o755, 0, 0},
 	} {
@@ -335,7 +355,7 @@ func beginChange(ctx context.Context, site render.SiteInput, account siteAccount
 
 func (c *siteChange) write(files []render.File) error {
 	if c.site.FrankenPHP() {
-		if err := ensureFolder(render.FrankenDir, 0o755, 0, 0); err != nil {
+		if err := ensureFolder(render.FrankenDir, 0o711, 0, 0); err != nil {
 			return err
 		}
 	}

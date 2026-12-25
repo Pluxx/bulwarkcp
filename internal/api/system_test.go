@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -169,6 +170,43 @@ func TestCertificateAccess(t *testing.T) {
 	admin.want(409, "too_fresh", "POST", "/certificates/"+itoa(int(lost.ID))+"/renew", nil)
 	a.exec("UPDATE certificates SET not_before = unixepoch() - 5 * 86400 WHERE id = " + itoa(int(lost.ID)))
 	admin.want(202, "", "POST", "/certificates/"+itoa(int(lost.ID))+"/renew", nil)
+
+	// How an existing certificate proves its domains is up to admins.
+	a.exec("UPDATE certificates SET challenge = 'dns-01', state = 'failed' WHERE name = 'mine.test'")
+	dev.want(403, "forbidden", "POST", "/certificates", ask(mine.ID, "http-01", "mine.test"))
+	if n := a.number("SELECT count(*) FROM certificates WHERE name = 'mine.test' AND challenge = 'dns-01' AND state = 'failed'"); n != 1 {
+		t.Error("a developer changed the certificate of an admin")
+	}
+	admin.want(202, "", "POST", "/certificates", ask(mine.ID, "http-01", "mine.test"))
+
+	// A valid one can be used as it is, though.
+	a.exec("UPDATE jobs SET state = 'done', finished_at = 1")
+	a.exec("UPDATE certificates SET challenge = 'dns-01', state = 'valid', not_after = unixepoch() + 86400 WHERE name = 'mine.test'")
+	a.exec("UPDATE sites SET certificate_id = NULL WHERE id = ?", mine.ID)
+	dev.want(202, "", "POST", "/certificates", ask(mine.ID, "http-01", "mine.test"))
+	if n := a.number("SELECT count(*) FROM sites s JOIN certificates c ON c.id = s.certificate_id WHERE s.id = ? AND c.name = 'mine.test' AND c.challenge = 'dns-01'", mine.ID); n != 1 {
+		t.Error("the certificate of the admin isn't used")
+	}
+
+	// That goes for one with a wildcard, too, which a developer can't request.
+	a.exec("UPDATE jobs SET state = 'done', finished_at = 1")
+	wild := []string{"mine.test", "*.mine.test"}
+	a.exec(`UPDATE sites SET config = '{"kind":"static","domains":["mine.test","*.mine.test"]}' WHERE id = ?`, mine.ID)
+	if err := a.Store.AddSiteDomain(t.Context(), db.AddSiteDomainParams{Domain: "*.mine.test", SiteID: mine.ID}); err != nil {
+		t.Fatal(err)
+	}
+	dev.want(422, "invalid", "POST", "/certificates", ask(mine.ID, "http-01", wild...))
+	dev.want(403, "forbidden", "POST", "/certificates", ask(mine.ID, "dns-01", wild...))
+	made, err := jobs.NewACMECertificate(t.Context(), a.Store.Queries, wild, acme.DNS01, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev.want(403, "forbidden", "POST", "/certificates", ask(mine.ID, "dns-01", wild...))
+	a.exec("UPDATE certificates SET state = 'valid', not_after = unixepoch() + 86400 WHERE id = ?", made.ID)
+	dev.want(202, "", "POST", "/certificates", ask(mine.ID, "dns-01", wild...))
+	if n := a.number("SELECT count(*) FROM sites WHERE id = ? AND certificate_id = ?", mine.ID, made.ID); n != 1 {
+		t.Error("the certificate with a wildcard isn't used")
+	}
 
 	// Too many failures in a row wait for the limits of the CA.
 	if err := a.Store.SetCertificateFailed(t.Context(), db.SetCertificateFailedParams{ID: foreign.ID, Failures: 5, RenewAt: time.Now().Add(3 * time.Hour).Unix()}); err != nil {
@@ -449,6 +487,27 @@ func TestSettings(t *testing.T) {
 	}
 }
 
+func TestSettingsComeBackAsSaved(t *testing.T) {
+	a, _ := newSystemAPI(t)
+	owner := a.as(auth.RoleOwner)
+	want := map[string]any{
+		"require_2fa": false, "acme_email": "a@example.com", "acme_staging": true, "hostname": "panel.test", "panel_ips": []any{"203.0.113.0/24"}, "server_ips": []any{"198.51.100.7"},
+		"auto_security_updates": true, "report": "weekly", "confirm_actions": false, "php_way_back": false, "auto_restart_hour": 4.0, "http2": false, "http3": false,
+	}
+	a.exec("DELETE FROM events")
+	owner.want(200, "", "PUT", "/settings", want)
+	var told int
+	if err := a.Store.DB.QueryRow("SELECT count(*) FROM events WHERE type = 'system' AND data = '{}'").Scan(&told); err != nil || told != 1 {
+		t.Errorf("other tabs were told %d times: %v", told, err)
+	}
+	got := owner.want(200, "", "GET", "/settings", nil)
+	for key, value := range want {
+		if !reflect.DeepEqual(got[key], value) {
+			t.Errorf("%s: %v, want %v", key, got[key], value)
+		}
+	}
+}
+
 func TestSecurityReport(t *testing.T) {
 	a, agent := newSystemAPI(t)
 	agent.set("firewall.show", map[string]any{"ruleset": activeRuleset})
@@ -472,7 +531,7 @@ func TestSecurityReport(t *testing.T) {
 		}
 	}
 	limited := states(dev)
-	if limited["second_factor"] != nil || strings.Contains(limited["https"]["detail"].(string), "hidden") {
+	if len(limited) != 2 || limited["backups"] == nil || strings.Contains(limited["https"]["detail"].(string), "hidden") {
 		t.Errorf("a developer sees too much: %v", limited)
 	}
 	if n := agent.count("package.list"); n != 1 {
@@ -592,6 +651,7 @@ func TestConfirmationIsOptional(t *testing.T) {
 	path := "/sites/" + itoa(int(site.ID))
 	owner.want(403, "reauth_required", "DELETE", path, nil)
 	a.exec("INSERT INTO settings (key, value) VALUES ('confirm_actions', '0')")
+	owner.want(200, "", "PUT", "/settings", owner.want(200, "", "GET", "/settings", nil)) // saving the page unchanged keeps it off
 	owner.want(202, "", "DELETE", path, nil)
 	if until := owner.want(200, "", "GET", "/session", nil)["reauth_until"].(float64); until < float64(time.Now().Unix()) {
 		t.Error("the page would still ask")

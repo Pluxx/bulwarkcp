@@ -59,6 +59,7 @@ func installSandbox(site string) []string {
 		"CPUWeight=20",
 		"OOMScoreAdjust=500",
 		"LimitFSIZE=1G",
+		hiddenSettings,
 	}, isolation...)
 }
 

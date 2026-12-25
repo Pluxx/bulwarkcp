@@ -201,13 +201,15 @@ func reportText(ctx context.Context, d *Deps, since int64, now time.Time) (strin
 	certificates, errCertificates := reportCertificates(ctx, d, now)
 	backups, errBackups := listLastBackups(ctx, d)
 	updates, errUpdates := PendingUpdates(ctx, d.Store)
-	if err := errors.Join(errAlerts, errJobs, errCertificates, errBackups, errUpdates); err != nil {
+	logs, errLogs := reportLogCheck(ctx, d, since)
+	if err := errors.Join(errAlerts, errJobs, errCertificates, errBackups, errUpdates, errLogs); err != nil {
 		return "", err
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "Since %s\n", time.Unix(since, 0).Format("2006-01-02 15:04"))
 	fmt.Fprintf(&b, "Pending updates: %d, for security: %d\n", updates.All, updates.Security)
 	b.WriteString(reportBans(ctx, d, since))
+	b.WriteString(logs)
 	b.WriteString("Disk space: " + strings.Join(diskSpace(), "; ") + "\n")
 	section(&b, "Alerts", alerts)
 	section(&b, "Kinds of jobs that failed", failed)
@@ -226,7 +228,7 @@ func sendReport(ctx context.Context, r *Run, a reportArgs) error {
 		return err
 	}
 	if summary := reportSummary(ctx, r.Deps, text); summary != "" {
-		if full := []rune(summary + "\n\n" + text); len(full) > reportLength {
+		if full := []rune("Summary by AI: " + summary + "\n\n" + text); len(full) > reportLength {
 			text = string(full[:reportLength]) + "…"
 		} else {
 			text = string(full)

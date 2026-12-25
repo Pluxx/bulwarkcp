@@ -8,7 +8,11 @@ and people's SSH logins are not affected. The rules, on every address of the ser
 - Nobody answers from a port that another site or stack, the panel, a database or CrowdSec owns. The list of these ports is
   `validate.ServicePorts`, installed or not. So taking a port gains no visitors.
 - Broadcast, multicast and anycast packets are refused, because they reach programs of the server past the port rules.
-- The metadata addresses of cloud servers (169.254.0.0/16, fe80::/10, 168.63.129.16) are closed, except for DNS.
+- The metadata addresses of cloud servers are closed, except for DNS: 169.254.0.0/16 and fe80::/10, and the ones outside these networks:
+  100.100.100.200 (Alibaba), 168.63.129.16 (Azure), fd00:ec2::254 (AWS), fd20:ce::254 (Google), fd00:42::42 (Scaleway) and
+  fd00:a9fe:a9fe::1 (Akamai, once Linode).
+- Backups run as root with the group `bulwarkcp`. systemd keeps them away from this server, link-local addresses and metadata, but must open the address
+  of the DNS server on every port. Where that is one of these addresses, as on Google Cloud, the table leaves only port 53 open.
 
 Private networks stay open for sites and containers: a database in the LAN is a normal setup.
 

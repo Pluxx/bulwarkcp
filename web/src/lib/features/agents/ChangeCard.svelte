@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { api, ok } from '#lib/api/client.ts';
+  import { api, ApiError, ok } from '#lib/api/client.ts';
   import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
@@ -15,7 +15,7 @@
   import State from '#lib/ui/State.svelte';
   import TextField from '#lib/ui/TextField.svelte';
   import Time from '#lib/ui/Time.svelte';
-  import { countdown } from './change.ts';
+  import { countdown, isRepeatable } from './change.ts';
   import ChangeDiff from './ChangeDiff.svelte';
   import { tierName, type ChangeSet } from './queries.ts';
 
@@ -27,7 +27,7 @@
   /** One proposed change: what, why, the difference and the decision. */
   let { change, ondecided }: { change: ChangeSet; ondecided?: (() => void) | undefined } = $props();
   let similar = $state(false);
-  const repeatable = $derived(change.agent && change.tier === 'change' && can('owner'));
+  const repeatable = $derived(isRepeatable(change) && can('owner'));
   const sites = createQuery(() => sitesOptions());
   const site = $derived(sites.data?.find(({ id }) => id === change.site_id));
   let comment = $state('');
@@ -42,10 +42,21 @@
     return () => clearInterval(timer);
   });
 
+  /** The server asks for this word again before anything destructive. The list lacks sites in the trash. */
+  async function confirmWord(): Promise<string> {
+    if (!change.site_id) return change.tool;
+    if (site) return site.name;
+    try {
+      return (await ok(api.GET('/sites/{site_id}', { params: { path: { site_id: change.site_id } } }))).name;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return change.tool;
+      throw error;
+    }
+  }
   async function decide(approve: boolean) {
     const { digest } = change; // what the person sees now, not what a refresh brings while the question is open
-    // The server asks for this word again before anything destructive.
-    const confirm = change.tier === 'destructive' && approve ? (site?.name ?? change.tool) : undefined;
+    let confirm: string | undefined;
+    if (change.tier === 'destructive' && approve && !(await attempt(async () => (confirm = await confirmWord())))) return;
     if (confirm && !(await confirmAction({ title: t('dangerTitle', { summary: change.summary }), body: t('dangerBody'), action: t('approve'), danger: true, typed: confirm }))) return;
     working = true;
     await attempt(async () => {

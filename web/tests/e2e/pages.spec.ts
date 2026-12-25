@@ -5,9 +5,13 @@ const PAGES: [string, string, Start?][] = [
   ['login', '/login', { state: 'anonymous' }],
   ['second step', '/login', { state: 'second_factor' }],
   ['enroll', '/enroll', { state: 'enroll' }],
-  ...['/', '/sites', '/sites/new', '/jobs', '/account', '/account/sessions', '/account/tokens', '/monitoring', '/monitoring/alerts', '/settings', '/settings/access', '/settings/features', '/monitoring/uptime', '/monitoring/channels', '/system', '/system/updates', '/system/components', '/system/components?tab=node', '/system/cron', '/system/processes', '/system/ports', '/system/benchmark', '/security', '/audit', '/users', '/agents', '/agents/access', '/agents/activity', '/agents/settings', '/databases', '/certificates', '/certificates/dns-accounts', '/backups', '/backups?site=2', '/backups/targets', '/firewall', '/firewall?tab=blocks', '/firewall?tab=bans', '/settings?tab=certificates', '/docker', '/docker/new', '/docker/new?app=minecraft-java', '/docker/new?app=uptime-kuma', '/docker/new?app=compose', '/docker/1', '/docker/1?tab=logs', '/docker/1?tab=console', '/docker/1?tab=settings'].map((path): [string, string] => [path, path]),
+  ...['/', '/sites', '/sites/new', '/jobs', '/account', '/account/sessions', '/account/tokens', '/monitoring', '/monitoring/alerts', '/settings', '/settings/access', '/settings/features', '/monitoring/uptime', '/monitoring/channels', '/system', '/system/updates', '/system/components', '/system/components?tab=node', '/system/components?tab=packages', '/monitoring/log-check', '/monitoring/log-check?tab=settings', '/system/cron', '/system/processes', '/system/ports', '/system/benchmark', '/security', '/audit', '/users', '/agents', '/agents/access', '/agents/activity', '/agents/settings', '/databases', '/certificates', '/certificates/dns-accounts', '/backups', '/backups?site=2', '/backups/targets', '/firewall', '/firewall?tab=blocks', '/firewall?tab=bans', '/settings?tab=certificates', '/docker', '/docker/new', '/docker/new?app=minecraft-java', '/docker/new?app=uptime-kuma', '/docker/new?app=compose', '/docker/1', '/docker/1?tab=logs', '/docker/1?tab=console', '/docker/1?tab=settings'].map((path): [string, string] => [path, path]),
   ['first steps', '/', { empty: '1' }],
   ['new site without features', '/sites/new?kind=wordpress', { features: 'none' }],
+  ['AI without its module', '/agents/settings', { module: 'missing' }],
+  ['first log check', '/monitoring/log-check', { logs: 'first' }],
+  ['critical log check', '/monitoring/log-check', { logs: 'critical' }],
+  ['log check without the AI', '/monitoring/log-check', { logs: 'failed' }],
   ['docker switched off', '/docker', { features: 'none' }],
   ['not found', '/nothing/here'],
 ];
@@ -61,7 +65,7 @@ test('a viewer sees no admin pages or actions', async ({ page, start }) => {
   await start({ role: 'viewer' });
   const refused: string[] = [];
   page.on('response', (response) => response.status() === 403 && refused.push(response.url()));
-  for (const path of ['/sites', '/sites/new', '/monitoring', '/monitoring/alerts', '/jobs', '/account/tokens', '/']) {
+  for (const path of ['/sites', '/sites/new', '/monitoring', '/monitoring/alerts', '/monitoring/log-check', '/jobs', '/account/tokens', '/']) {
     await page.goto(path);
     await settled(page);
   }

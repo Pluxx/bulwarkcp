@@ -16,13 +16,16 @@
 
   let { children }: LayoutProps = $props();
   const session = createQuery(() => sessionOptions, () => queryClient);
-  const target = $derived(session.data && !current.staying ? redirectFor(session.data.state, page.url.pathname, page.url.search, page.url.searchParams.get('next')) : undefined);
+  const target = $derived(session.data && !current.staying && !current.leaving ? redirectFor(session.data.state, page.url.pathname, page.url.search, page.url.searchParams.get('next')) : undefined);
 
   $effect(() => {
     if (target) void goto(target, { replace: true });
   });
 </script>
 
+<!-- "Back" can bring this page from memory. -->
+<svelte:window onpageshow={({ persisted }) => persisted && current.leaving && location.reload()} />
+{#if !current.leaving}
 <QueryClientProvider client={queryClient}>
   {#if session.data}
     {#if !target}{@render children()}{/if}
@@ -33,3 +36,4 @@
   {#if reauth.open}<ReauthDialog />{/if}
   <Toasts />
 </QueryClientProvider>
+{/if}

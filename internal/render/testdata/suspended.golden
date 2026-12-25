@@ -1,4 +1,4 @@
-===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-r--r--
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
 # Managed by BulwarkCP; changes are overwritten.
 server {
     listen 80;

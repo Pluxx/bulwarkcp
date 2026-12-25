@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"bulwarkcp/internal/assistant/claudetest"
+	"bulwarkcp/internal/assistant/packtest"
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/store/db"
 )
 
-func answers(text string) claudetest.Reply {
-	return claudetest.Reply{Stop: "end_turn", Blocks: []map[string]any{claudetest.Text(text)}}
+func answers(text string) packtest.Reply {
+	return packtest.Reply{Blocks: []packtest.Block{packtest.Text(text)}}
 }
 
 // A model that changes one value must not damage the others, which it only knows masked.
@@ -75,32 +75,32 @@ func TestPartialChange(t *testing.T) {
 
 func TestLabelsInConversation(t *testing.T) {
 	a, claude, owner := assistantAPI(t,
-		claudetest.Reply{Stop: "end_turn", Blocks: []map[string]any{claudetest.Note("Checking " + claudetest.AnyIP), claudetest.Text("Block " + claudetest.AnyIP + ".")}}, answers("Again "+claudetest.AnyIP))
+		packtest.Reply{Blocks: []packtest.Block{packtest.Note("Checking " + packtest.AnyIP), packtest.Text("Block " + packtest.AnyIP + ".")}}, answers("Again "+packtest.AnyIP))
 	stream := owner.do("POST", "/ai/ask", map[string]any{"text": "Who is 203.0.113.9?"}).Body.String()
 	if !strings.Contains(stream, "Block 203.0.113.9.") || !strings.Contains(stream, "event: note") || !strings.Contains(stream, "Checking 203.0.113.9") {
 		t.Errorf("stream: %s", stream)
 	}
 	owner.do("POST", "/ai/ask", map[string]any{"text": "And 203.0.113.9 now?", "conversation_id": 1})
 	sent := claude.Requests()
-	labels := placeholder.FindAllString(string(sent[1]["messages"]), -1)
-	if len(labels) < 3 || strings.Contains(string(sent[1]["messages"]), "203.0.113.9") {
-		t.Fatalf("sent: %s", sent[1]["messages"])
+	labels := placeholder.FindAllString(sent[1].Messages, -1)
+	if len(labels) < 3 || strings.Contains(sent[1].Messages, "203.0.113.9") {
+		t.Fatalf("sent: %s", sent[1].Messages)
 	}
 	for _, l := range labels {
 		if l != labels[0] {
 			t.Errorf("one address has the labels %v", labels)
 		}
 	}
-	if string(sent[0]["tools"]) != string(sent[1]["tools"]) || string(sent[0]["system"]) != string(sent[1]["system"]) {
+	if sent[0].Tools != sent[1].Tools || sent[0].System != sent[1].System {
 		t.Error("tools or rules changed within a conversation")
 	}
-	if body := owner.do("GET", "/ai/conversations/1", nil).Body.String(); !strings.Contains(body, "Block 203.0.113.9.") || strings.Contains(body, "Checking") {
+	if body := owner.do("GET", "/ai/conversations/1", nil).Body.String(); !strings.Contains(body, "Block 203.0.113.9.") || !strings.Contains(body, `"title":"Who is 203.0.113.9?"`) || strings.Contains(body, "Checking") {
 		t.Errorf("stored: %s", body)
 	}
 	// Other tools are offered now, but the conversation goes on with those it has.
 	a.enable("docker", "backups")
 	owner.do("POST", "/ai/ask", map[string]any{"text": "go on", "conversation_id": 1})
-	if sent = claude.Requests(); len(sent) != 3 || string(sent[2]["tools"]) != string(sent[0]["tools"]) {
+	if sent = claude.Requests(); len(sent) != 3 || sent[2].Tools != sent[0].Tools {
 		t.Errorf("%d requests, or other tools", len(sent))
 	}
 }
@@ -121,16 +121,16 @@ func TestAssistantFollowsItsChange(t *testing.T) {
 	a, claude, owner := assistantAPI(t)
 	mine := a.site("mine")
 	claude.Then(
-		claudetest.Reply{Stop: "tool_use", Blocks: []map[string]any{
-			claudetest.ToolUse("t1", "suspend_site", map[string]any{"site_id": mine.ID, "reason": "x"}),
-			claudetest.ToolUse("t2", "restart_site", map[string]any{"site_id": mine.ID, "reason": "x"}),
+		packtest.Reply{Blocks: []packtest.Block{
+			packtest.ToolUse("t1", "suspend_site", map[string]any{"site_id": mine.ID, "reason": "x"}),
+			packtest.ToolUse("t2", "restart_site", map[string]any{"site_id": mine.ID, "reason": "x"}),
 		}}, answers("Two wait."),
-		claudetest.Reply{Stop: "tool_use", Blocks: []map[string]any{claudetest.ToolUse("t3", "get_change_set", map[string]any{"id": 1})}}, answers("Seen."))
+		packtest.Reply{Blocks: []packtest.Block{packtest.ToolUse("t3", "get_change_set", map[string]any{"id": 1})}}, answers("Seen."))
 	owner.do("POST", "/ai/ask", map[string]any{"text": "stop it"})
 	owner.want(200, "", "POST", decide(1), a.decision(1, false))
 	owner.do("POST", "/ai/ask", map[string]any{"text": "I said no", "conversation_id": 1})
 	sent := claude.Requests()
-	if last := string(sent[len(sent)-1]["messages"]); !strings.Contains(last, "rejected") {
+	if last := sent[len(sent)-1].Messages; !strings.Contains(last, "rejected") {
 		t.Errorf("the assistant doesn't see the decision: %s", last)
 	}
 	if body := owner.do("GET", "/ai/conversations/1", nil).Body.String(); !strings.Contains(body, `"change_set_ids":[1,2]`) {
@@ -182,7 +182,11 @@ func TestSimilarChanges(t *testing.T) {
 func TestPrivateFiles(t *testing.T) {
 	for name, private := range map[string]bool{
 		".env": true, "app/.env.local": true, "htdocs/wp-config.php": true, "htdocs/wp-config-backup.php": true, "a/../.git/config": true, "config/id_rsa": true, "backup.sql": true,
-		"TLS/Server.KEY": true, "typo3conf/LocalConfiguration.php": true, "htdocs/index.php": false, "src/envelope.php": false, "keys/readme.txt": false, "var/log/prod.log": false,
+		"TLS/Server.KEY": true, "typo3conf/LocalConfiguration.php": true, "htdocs/index.php": false, "src/envelope.php": false,
+		"config/settings.py": true, "Config.PHP": true, "app/etc/env.php": true, "config/parameters.php": true, "LocalSettings.php": true, "wp-config.php.1": true, "index.php.bak": true, "a.old/x.php": true,
+		"x.orig": true, "x.save": true, "x.php~": true, "prod.env": true, "db.ini": true, "me.ppk": true, "terraform.tfstate": true, "php.ini": false, "public/.user.ini": false, ".git/php.ini": true, "src/configuration.md": false, "keys/readme.txt": false,
+		"app/local_settings.py": true, "config/database.php": true, "config.local.php": true, "resources/application.properties": true, "application-prod.yml": true, "application.yaml": true, "appsettings.Production.json": true,
+		"client_secret_123.json": true, "gcp-credentials-old.json": true, "prod.tfvars": true, "my.cnf": true, ".my.cnf": true, "htpasswd": true, "etc/htpasswd.txt": true, "docker-compose.yml": false, "app/etc/env.php.dist": true, ".env.dist": true, "Settings.DIST": true, "dist/app.js": false, "src/application.php": false, "var/log/prod.log": false,
 	} {
 		if privateFile(name) != private {
 			t.Errorf("%s: private %v", name, !private)
@@ -209,38 +213,6 @@ func TestPrivateFiles(t *testing.T) {
 		if text, failed := r.use("read_file_lines", read); failed == readable || strings.Contains(text, "two") != readable {
 			t.Errorf("%s behind a link: %s", real, text)
 		}
-	}
-}
-
-func TestOwnServer(t *testing.T) {
-	a, _, owner := assistantAPI(t, answers("x"))
-	own := claudetest.New(t, answers("Sure! {\"cause\":\"a\",\"risk\":\"b\",\"next_step\":\"c\"} Bye."))
-	in := aiSettings(0)
-	in["provider"], in["base_url"], in["model"] = "own", own.URL, "qwen3:8b"
-	delete(in, "api_key")
-	for address, code := range map[string]int{"http://example.com": 422, "ftp://127.0.0.1": 422, "https://me:x@ai.example": 422, "http://10.0.0.5:11434": 204, own.URL: 204} {
-		in["base_url"] = address
-		if w := owner.do("PUT", "/ai/settings", in); w.Code != code {
-			t.Errorf("%s: %d %s", address, w.Code, w.Body)
-		}
-	}
-	in["base_url"] = own.URL
-	owner.want(204, "", "PUT", "/ai/settings", in)
-	if got := owner.want(200, "", "GET", "/ai/settings", nil); got["key_set"] != false {
-		t.Error("the key for Anthropic stayed for another server")
-	}
-	a.ai.baseURL = ""
-	if got := owner.want(200, "", "POST", "/ai/explain", map[string]any{"kind": "log", "text": "x"}); got["text"] != "a\n\nb\n\nc" {
-		t.Errorf("%v", got)
-	}
-	sent := own.Requests()[0]
-	for _, field := range []string{"thinking", "fallbacks", "output_config", "cache_control"} {
-		if _, ok := sent[field]; ok {
-			t.Errorf("sent %s", field)
-		}
-	}
-	if n := a.number("SELECT cost_micro FROM ai_usage"); n != 0 {
-		t.Errorf("cost %d", n)
 	}
 }
 

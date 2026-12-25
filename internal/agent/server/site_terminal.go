@@ -46,7 +46,6 @@ func (a *Agent) SiteTerminal(ctx context.Context, in ops.SiteTerminalIn) (out op
 	}
 	defer release()
 	props := append(siteops.Sandbox(in.Name), siteops.EnvironmentFile(in.Name), "BindsTo=bulwarkcp-api.service", "RuntimeMaxSec=8h", "TimeoutStopSec=5", "SendSIGHUP=yes",
-		"InaccessiblePaths=-/etc/bulwarkcp", // its folders tell the names and domains of the other sites
 		"StandardInput=tty", "StandardOutput=tty", "StandardError=tty", "TTYPath="+device)
 	args := []string{in.Name, siteops.PHPBinary(lastPHPVersion(in.Name)), siteops.SearchPath()}
 	return out, exec.Detach(ctx, terminalUnit(in.Terminal), exec.Cmd{Bin: exec.SiteShell, Args: args}, props...)

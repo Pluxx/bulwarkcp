@@ -5,7 +5,7 @@ test('first start: setup, authenticator, recovery codes, dashboard', async ({ pa
   await page.goto('/setup#one-time-token');
   await page.getByLabel('Name').fill('Robin');
   await page.getByLabel('Email').fill('robin@example.com');
-  await page.getByLabel('Password', { exact: true }).fill('a long passphrase');
+  await page.getByLabel('Password', { exact: true }).fill('A-long-passphrase-1');
   await page.keyboard.press('Enter');
   await expect(page, 'the token is gone from the address').toHaveURL('/enroll');
   await page.getByRole('button', { name: 'Set up an app' }).click();

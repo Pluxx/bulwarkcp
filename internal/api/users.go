@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"time"
@@ -91,7 +90,7 @@ func (s *Server) UpdateUser(ctx context.Context, in apigen.UpdateUserRequestObje
 			return err
 		}
 		if in.Body.Disabled { // or the old ones would work again once the account is enabled
-			if err := q.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: in.ID}); err != nil {
+			if err := auth.EndAccess(ctx, q, in.ID); err != nil {
 				return err
 			}
 		}
@@ -139,25 +138,26 @@ func (s *Server) DeleteUser(ctx context.Context, in apigen.DeleteUserRequestObje
 		for _, id := range started {
 			s.announce(ctx, id)
 		}
+		s.clearGuessing(ctx, in.ID)
 	}
 	return apigen.DeleteUser204Response{}, err
 }
 
+// ResetSecondFactor is something an attacker can provoke who has the password, but not the codes: they lock the person out and wait.
 func (s *Server) ResetSecondFactor(ctx context.Context, in apigen.ResetSecondFactorRequestObject) (apigen.ResetSecondFactorResponseObject, error) {
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
-		if err := q.SetTotp(ctx, db.SetTotpParams{ID: in.ID}); err != nil {
+		user, err := q.GetUser(ctx, in.ID)
+		if err != nil {
+			return notFoundOr(err)
+		}
+		known, err := auth.PasswordKnown(ctx, q, user)
+		if err != nil {
 			return err
 		}
-		if err := q.DeletePasskeysOfUser(ctx, in.ID); err != nil {
-			return err
+		if known {
+			return problem(http.StatusConflict, "password_known", "Somebody who has the password of %s guesses codes. After a reset, that person could set up the second factor. If %s can still sign in, the password has to be changed first. If not, run this on the server, which also replaces the password: sudo bulwarkcp reset-2fa <email>", user.Name, user.Name)
 		}
-		if err := q.DeleteRecoveryCodes(ctx, in.ID); err != nil {
-			return err
-		}
-		if err := errors.Join(q.DeleteTokensOfUser(ctx, db.DeleteTokensOfUserParams{UserID: in.ID, All: 1}), q.DeleteConnectionsOfUser(ctx, in.ID)); err != nil {
-			return err
-		}
-		return q.DeleteSessionsOfUser(ctx, db.DeleteSessionsOfUserParams{UserID: in.ID})
+		return auth.ResetFactors(ctx, q, in.ID)
 	})
 	return apigen.ResetSecondFactor204Response{}, err
 }

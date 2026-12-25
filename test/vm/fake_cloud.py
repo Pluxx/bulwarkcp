@@ -10,7 +10,7 @@ import threading
 import time
 import urllib.parse
 
-ADDRESS, PORT = "127.0.0.9", 9443
+ADDRESS, PORT = "10.99.8.9", 9443  # not on loopback, which the panel refuses for backups
 S3 = "s3.fake.test"  # "rclone serve s3" answers there, with the same certificate
 HOSTS = ["oauth2.googleapis.com", "www.googleapis.com", "login.microsoftonline.com", "graph.microsoft.com"]
 FOLDER = "application/vnd.google-apps.folder"
@@ -72,22 +72,24 @@ class FakeCloud:
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-subj", "/CN=BulwarkCP test",
                         "-addext", "subjectAltName=" + names, "-keyout", folder + "/key.pem", "-out", "/usr/local/share/ca-certificates/fake-cloud.crt"], check=True, capture_output=True)
         subprocess.run(["update-ca-certificates"], check=True, capture_output=True)
+        subprocess.run(["ip", "address", "replace", ADDRESS + "/32", "dev", "lo"], check=True)
         with open("/etc/hosts", "a") as hosts:
             hosts.write("".join(f"{ADDRESS} {h}\n" for h in [*HOSTS, S3]))
-        subprocess.run(["nft", "-f", "-"], input=f"table ip fakecloud {{\nchain out {{\ntype nat hook output priority -100;\nip daddr {ADDRESS} tcp dport 443 redirect to :{PORT}\n}}\n}}\n", text=True, check=True)
+        subprocess.run(["nft", "-f", "-"], input=f"table ip fakecloud {{\nchain out {{\ntype nat hook output priority -100;\nip daddr {ADDRESS} tcp dport 443 dnat to {ADDRESS}:{PORT}\n}}\n}}\n", text=True, check=True)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain("/usr/local/share/ca-certificates/fake-cloud.crt", folder + "/key.pem")
 
         class Handler(Requests):
             cloud = self
 
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server = http.server.ThreadingHTTPServer((ADDRESS, PORT), Handler)
         server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
         server.daemon_threads = True
         threading.Thread(target=server.serve_forever, daemon=True).start()
 
     def stop(self):
         subprocess.run(["nft", "delete", "table", "ip", "fakecloud"], check=True)
+        subprocess.run(["ip", "address", "delete", ADDRESS + "/32", "dev", "lo"], check=True)
         subprocess.run(["sed", "-i", f"/^{ADDRESS} /d", "/etc/hosts"], check=True)
         subprocess.run("rm -f /usr/local/share/ca-certificates/fake-cloud.crt && update-ca-certificates --fresh", shell=True, check=True, capture_output=True)
 

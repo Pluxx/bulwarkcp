@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"runtime"
 	"strconv"
+	"strings"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
@@ -75,8 +76,7 @@ func installWPCLI(ctx context.Context) error {
 	defer os.RemoveAll(dir)
 	const source = "https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar"
 	file := filepath.Join(dir, "wp-cli.phar")
-	phar, err := downloadBytes(ctx, source, file)
-	if err != nil {
+	if err := download(ctx, source, file, 16); err != nil {
 		return err
 	}
 	if err := download(ctx, source+".asc", file+".asc", 1); err != nil {
@@ -85,7 +85,7 @@ func installWPCLI(ctx context.Context) error {
 	if err := verifySignature(ctx, dir, "wp-cli.gpg", file+".asc", file); err != nil {
 		return err
 	}
-	return fsx.WriteFile(wpCLIFile, phar, 0o755, 0)
+	return wpCLIPhar.place(file)
 }
 
 var composerPath = regexp.MustCompile(`\A/download/[0-9]+\.[0-9]+\.[0-9]+/composer\.phar\z`)
@@ -102,7 +102,8 @@ func installComposer(ctx context.Context) error {
 		return err
 	}
 	source := "https://getcomposer.org" + path
-	phar, err := downloadBytes(ctx, source, filepath.Join(dir, "composer.phar"))
+	file := filepath.Join(dir, "composer.phar")
+	phar, err := downloadBytes(ctx, source, file)
 	if err != nil {
 		return err
 	}
@@ -113,7 +114,7 @@ func installComposer(ctx context.Context) error {
 	if err := verifyComposer(phar, signature); err != nil {
 		return err
 	}
-	return fsx.WriteFile(composerFile, phar, 0o755, 0)
+	return composerPhar.place(file)
 }
 
 // composerRelease returns the path of the newest stable version.
@@ -186,6 +187,9 @@ func installNode(ctx context.Context, major string) error {
 	version, archive, sum, err := nodeArchive(list, major, arch)
 	if err != nil {
 		return err
+	}
+	if current, err := os.Readlink(filepath.Join(nodeDir, major)); err == nil && olderVersion(version[1:], strings.TrimPrefix(current, "v")) {
+		return fmt.Errorf("nodejs.org offers %s, which is older than the installed %s", version, current)
 	}
 	target := filepath.Join(nodeDir, version)
 	if !exists(target) {

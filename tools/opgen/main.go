@@ -7,6 +7,7 @@ import (
 	"go/format"
 	"log"
 	"os"
+	"reflect"
 	"strings"
 	"text/template"
 
@@ -17,6 +18,7 @@ type field struct {
 	Name     string
 	Type     string `yaml:"type"`
 	Rule     string `yaml:"rule"`
+	Doc      string `yaml:"doc"` // for readers of the spec
 	Enum     []any  `yaml:"enum"`
 	Min      *int64 `yaml:"min"`
 	Max      *int64 `yaml:"max"`
@@ -31,11 +33,29 @@ type fields []field
 func (f *fields) UnmarshalYAML(n *yaml.Node) error {
 	for i := 0; i < len(n.Content); i += 2 {
 		var x field
+		if err := onlyKeys(n.Content[i+1], x); err != nil {
+			return fmt.Errorf("%s: %w", n.Content[i].Value, err)
+		}
 		if err := n.Content[i+1].Decode(&x); err != nil {
 			return err
 		}
 		x.Name = n.Content[i].Value
 		*f = append(*f, x)
+	}
+	return nil
+}
+
+// onlyKeys refuses keys that no field of the struct reads: a misspelt "secret" would put a password into the log.
+func onlyKeys(n *yaml.Node, into any) error {
+	known := map[string]bool{}
+	t := reflect.TypeOf(into)
+	for i := range t.NumField() {
+		known[t.Field(i).Tag.Get("yaml")] = true
+	}
+	for i := 0; n.Kind == yaml.MappingNode && i < len(n.Content); i += 2 {
+		if key := n.Content[i].Value; key == "" || !known[key] {
+			return fmt.Errorf("line %d: unknown key %q", n.Content[i].Line, key)
+		}
 	}
 	return nil
 }
@@ -78,6 +98,9 @@ type orderedOps []op
 func (o *orderedOps) UnmarshalYAML(n *yaml.Node) error {
 	for i := 0; i < len(n.Content); i += 2 {
 		x := op{Timeout: 30}
+		if err := onlyKeys(n.Content[i+1], x); err != nil {
+			return fmt.Errorf("%s: %w", n.Content[i].Value, err)
+		}
 		if err := n.Content[i+1].Decode(&x); err != nil {
 			return err
 		}

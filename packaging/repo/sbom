@@ -8,14 +8,20 @@ version=${1:?$usage} repo=${2:?$usage} fingerprint=${3:?$usage}
 fail() { echo "sbom: $*" >&2; exit 1; }
 [[ $repo =~ ^https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]] || fail "$repo is not a plain https address"
 [[ $fingerprint =~ ^[0-9A-F]{40}$ ]] || fail "a fingerprint has 40 digits, 0-9 and A-F"
-out=dist/release/$version
+out=dist/release/$version packs=()
 rm -rf "$out"
 mkdir -p "$out"
 cp dist/bulwarkcp_"$version"_*.deb "$out/"
+for manifest in packaging/packs/*/manifest.json; do # packs have versions of their own
+    pack=$(basename "$(dirname "$manifest")")
+    cp dist/"bulwarkcp-pack-${pack}_$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$manifest")"_*.deb "$out/"
+    packs+=(dist/packs/"bulwarkcp-pack-$pack")
+done
 sed -e "s|^release_repo=''\$|release_repo='$repo'|" -e "s|^release_fingerprint=''\$|release_fingerprint='$fingerprint'|" packaging/install.sh >"$out/install.sh"
 [[ $(grep -cxF -e "release_repo='$repo'" -e "release_fingerprint='$fingerprint'" "$out/install.sh") == 2 ]] || fail "install.sh has no place for the repository"
 # Every Go module with its checksum, as recorded inside the programs themselves.
-go version -m dist/bulwarkcp dist/bulwarkcp-api dist/bulwarkcp-worker dist/bulwarkcp-agent >"$out/sbom-go.txt"
+go version -m dist/bulwarkcp dist/bulwarkcp-api dist/bulwarkcp-worker dist/bulwarkcp-agent dist/bulwarkcp-ssh-login "${packs[@]}" >"$out/sbom-go.txt"
+{ echo "https://github.com/Pluxx/ldb $(<packaging/ldb-revision)"; grep -o "https://github.com/masonr.*" packaging/nfpm.yaml; } >"$out/sbom-other.txt"
 (cd web && pnpm sbom --lockfile-only --prod --sbom-format cyclonedx --out "../$out/sbom-web.cdx.json")
 (cd "$out" && sha256sum -- * >SHA256SUMS)
 cat "$out/SHA256SUMS"

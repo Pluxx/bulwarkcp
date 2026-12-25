@@ -180,23 +180,32 @@ func (s Sender) Send(ctx context.Context, kind string, c Config, m Message) erro
 		if m.Resolved || priority == 0 {
 			priority = 3
 		}
-		payload = map[string]any{"topic": c["topic"], "title": m.headline(), "message": strings.TrimPrefix(m.body(), m.headline()+"\n"), "priority": priority}
+		payload = map[string]any{"topic": c["topic"], "title": m.headline(), "message": clip(strings.TrimPrefix(m.body(), m.headline()+"\n"), 4000), "priority": priority}
 		if c["token"] != "" {
 			header.Set("Authorization", "Bearer "+c["token"])
 		}
 	case "telegram":
 		target = "https://api.telegram.org/bot" + c["token"] + "/sendMessage"
-		payload = map[string]any{"chat_id": c["chat_id"], "text": m.body()}
+		payload = map[string]any{"chat_id": c["chat_id"], "text": clip(m.body(), 4000)}
 	case "slack":
 		target = c["url"]
 		payload = map[string]any{"text": strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(m.body())}
 	case "discord":
 		target = c["url"]
-		payload = map[string]any{"content": m.body(), "allowed_mentions": map[string]any{"parse": []string{}}}
+		payload = map[string]any{"content": clip(strings.NewReplacer(`\`, `\\`, "[", `\[`).Replace(m.body()), 1900), // no links that hide their address
+			"allowed_mentions": map[string]any{"parse": []string{}}}
 	default:
 		return errors.New("This kind of channel is unknown.") //nolint:staticcheck // shown to the user
 	}
 	return s.post(ctx, target, header, payload, c["secret"])
+}
+
+// clip keeps a message below what a service accepts, counted in bytes. It would refuse a longer one.
+func clip(s string, most int) string {
+	if len(s) <= most {
+		return s
+	}
+	return strings.ToValidUTF8(s[:most], "") + " …"
 }
 
 func (s Sender) post(ctx context.Context, target string, header http.Header, payload any, secret string) error {

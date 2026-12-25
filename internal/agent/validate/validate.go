@@ -223,6 +223,46 @@ func IP(s string) error {
 	return errors.New("not an IP address")
 }
 
+// OwnServerIP is one address in the LAN, on this server or in public. Link-local ones are left out, because the metadata of cloud
+// servers is there, and so are the ways to write an IPv4 address in IPv6.
+func OwnServerIP(s string) error {
+	a, err := netip.ParseAddr(s)
+	switch {
+	case err != nil, a.Zone() != "", a.Is4In6(), a.IsUnspecified(), a.IsMulticast(), a.IsLinkLocalUnicast(), slices.Contains(metadataAddresses, a),
+		a.Is4() && a.As4()[0] == 0, a.Is4() && a.As4()[0] >= 240,
+		a != netip.IPv6Loopback() && slices.ContainsFunc(embeddingNetworks, func(n netip.Prefix) bool { return n.Contains(a) }):
+		return errors.New("not the IP address of a server")
+	}
+	return nil
+}
+
+// embeddingNetworks hold IPv4 addresses, for NAT64 and 6to4.
+var embeddingNetworks = []netip.Prefix{
+	netip.MustParsePrefix("::/96"), netip.MustParsePrefix("64:ff9b::/96"), netip.MustParsePrefix("64:ff9b:1::/48"), netip.MustParsePrefix("2002::/16"),
+}
+
+// metadataAddresses of cloud servers outside the link-local networks.
+var metadataAddresses = []netip.Addr{
+	netip.MustParseAddr("100.100.100.200"), netip.MustParseAddr("168.63.129.16"), netip.MustParseAddr("fd00:ec2::254"), netip.MustParseAddr("fd20:ce::254"),
+	netip.MustParseAddr("fd00:42::42"), netip.MustParseAddr("fd00:a9fe:a9fe::1"),
+}
+
+// ClosedToStorage are the addresses that no backup may go to: the server itself, link-local ones and the metadata of clouds. The LAN
+// stays open on purpose, because a storage of one's own is often there.
+var ClosedToStorage = func() []netip.Prefix {
+	closed := []netip.Prefix{
+		netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("169.254.0.0/16"),
+		netip.MustParsePrefix("::/127"), netip.MustParsePrefix("fe80::/10"),
+	}
+	for _, a := range metadataAddresses {
+		closed = append(closed, netip.PrefixFrom(a, a.BitLen()))
+	}
+	return closed
+}()
+
+// ErrStorageIsHere is also for names, whose addresses only the connection shows.
+var ErrStorageIsHere = errors.New("the storage can't be on the server itself; an address in the local network is fine")
+
 func CIDR(s string) error {
 	if p, err := netip.ParsePrefix(s); err == nil && p.Masked() == p && p.Addr().Zone() == "" {
 		return nil
@@ -352,11 +392,9 @@ func BackupRepository(s string) error {
 	case strings.HasPrefix(s, "gdrive:"), strings.HasPrefix(s, "onedrive:"):
 		return cloudFolder(s)
 	case strings.HasPrefix(s, "s3:"):
-		_, err := cleanURL(strings.TrimPrefix(s, "s3:"), "https")
-		return err
+		return repositoryURL(strings.TrimPrefix(s, "s3:"))
 	case strings.HasPrefix(s, "rest:"):
-		_, err := cleanURL(strings.TrimPrefix(s, "rest:"), "https")
-		return err
+		return repositoryURL(strings.TrimPrefix(s, "rest:"))
 	case strings.HasPrefix(s, "b2:"):
 		if repositoryPath.MatchString(strings.Replace(strings.TrimPrefix(s, "b2:"), ":", "/", 1)) {
 			return nil
@@ -365,6 +403,34 @@ func BackupRepository(s string) error {
 		return pattern(`local:[a-z0-9-]{1,40}`, "not a local repository name")(s)
 	}
 	return errors.New("use s3:https://…, rest:https://…, b2:bucket:path, local:name, gdrive:folder or onedrive:folder")
+}
+
+// repositoryURL refuses a password in the address, which would show up in logs and lists. It has a field of its own.
+func repositoryURL(s string) error {
+	u, err := cleanURL(s, "https")
+	switch {
+	case err != nil:
+		return err
+	case u.User != nil:
+		return errors.New("leave the name and password out of the address")
+	case closedHost(u.Hostname()):
+		return ErrStorageIsHere
+	}
+	return nil
+}
+
+func closedHost(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	a, err := netip.ParseAddr(host)
+	return err == nil && IsClosedToStorage(a)
+}
+
+func IsClosedToStorage(a netip.Addr) bool {
+	a = a.Unmap().WithZone("")
+	return slices.ContainsFunc(ClosedToStorage, func(n netip.Prefix) bool { return n.Contains(a) })
 }
 
 // SSHPublicKey accepts one key without options.

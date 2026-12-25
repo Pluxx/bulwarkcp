@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,6 +16,7 @@ import (
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/metrics"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -82,6 +86,9 @@ func (st eventStream) VisitStreamEventsResponse(w http.ResponseWriter) error {
 			if stored {
 				after = e.ID
 			}
+			if e.Type == "metrics" && e.SiteID == nil && !p.AllSites() {
+				e.Data = withoutDevices(e.Data)
+			}
 			if writeEvent(w, e) != nil || rc.Flush() != nil {
 				return nil
 			}
@@ -123,6 +130,20 @@ func (st eventStream) replay(w http.ResponseWriter, p *auth.Principal, after *in
 	}
 }
 
+// withoutDevices does for live values what catalog does for recorded ones.
+func withoutDevices(sample string) string {
+	var data struct {
+		At     int64                      `json:"at"`
+		Values map[string]json.RawMessage `json:"values"`
+	}
+	if json.Unmarshal([]byte(sample), &data) != nil {
+		return "null"
+	}
+	maps.DeleteFunc(data.Values, func(id string, _ json.RawMessage) bool { return metrics.OfDevice(id) })
+	out, _ := json.Marshal(data) // was just decoded
+	return string(out)
+}
+
 func writeEvent(w http.ResponseWriter, e db.Event) error {
 	site := "null"
 	if e.SiteID != nil {
@@ -147,6 +168,7 @@ func (s *Server) jobOut(j db.Job) apigen.Job {
 	out := apigen.Job{
 		ID: j.ID, Kind: j.Kind, Title: j.Title, State: apigen.JobState(j.State), Actor: j.Actor, Error: j.Error, Result: ptr(j.Result), RunAfter: j.RunAfter,
 		CreatedAt: j.CreatedAt, StartedAt: j.StartedAt, FinishedAt: j.FinishedAt, SiteID: j.SiteID, StackID: j.StackID,
+		Cancelable: j.FinishedAt == 0 && j.Cancel == 0 && jobs.MayCancel(j),
 	}
 	if folder := jobs.RestoredFolder(j, time.Now()); folder != "" {
 		out.Folder = &folder
@@ -154,7 +176,7 @@ func (s *Server) jobOut(j db.Job) apigen.Job {
 	return out
 }
 
-// maySee: jobs of a site follow access to the site, all others are for admins and whoever started them. An agent acts
+// maySeeJob: jobs of a site follow access to the site, all others are for admins and whoever started them. An agent acts
 // under the name of its owner, so what the owner started doesn't count as its own.
 func maySeeJob(p *auth.Principal, j db.Job) bool {
 	if j.SiteID != nil {
@@ -164,14 +186,30 @@ func maySeeJob(p *auth.Principal, j db.Job) bool {
 }
 
 func (s *Server) ListJobs(ctx context.Context, in apigen.ListJobsRequestObject) (apigen.ListJobsResponseObject, error) {
-	rows, err := s.Store.ListJobs(ctx, db.ListJobsParams{Before: in.Params.Before, SiteID: in.Params.SiteID, StackID: in.Params.StackID, State: in.Params.State})
-	out := apigen.ListJobs200JSONResponse{}
-	for _, j := range rows {
-		if maySeeJob(who(ctx), j) {
-			out = append(out, s.jobFor(ctx, j))
+	rows, err := s.visibleJobs(ctx, db.ListJobsParams{Before: in.Params.Before, SiteID: in.Params.SiteID, StackID: in.Params.StackID, State: in.Params.State})
+	return apigen.ListJobs200JSONResponse(mapAll(rows, func(j db.Job) apigen.Job { return s.jobFor(ctx, j) })), err
+}
+
+// visibleJobs follows maySeeJob, but in the database: its limit would otherwise cut off the jobs of people with few sites.
+func (s *Server) visibleJobs(ctx context.Context, search db.ListJobsParams) ([]db.Job, error) {
+	p := who(ctx)
+	if p.AllSites() {
+		return s.Store.ListJobs(ctx, search)
+	}
+	ids, err := s.Store.ListSiteIDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	visible := db.ListVisibleJobsParams{Before: search.Before, SiteID: search.SiteID, StackID: search.StackID, State: search.State}
+	for _, id := range ids {
+		if p.CanSite(id) {
+			visible.Sites = append(visible.Sites, &id)
 		}
 	}
-	return out, err
+	if !p.Restricted() {
+		visible.UserID = &p.User.ID
+	}
+	return s.Store.ListVisibleJobs(ctx, visible)
 }
 
 func (s *Server) visibleJob(ctx context.Context, id int64) (db.Job, error) {
@@ -205,21 +243,19 @@ func (s *Server) CancelJob(ctx context.Context, in apigen.CancelJobRequestObject
 	if p := who(ctx); !p.AllSites() && (j.UserID == nil || *j.UserID != p.User.ID) {
 		return nil, problem(http.StatusForbidden, "forbidden", "Only the person who started this job or an admin can cancel it.")
 	}
-	n, err := s.Store.CancelQueuedJob(ctx, db.CancelQueuedJobParams{FinishedAt: time.Now().Unix(), ID: j.ID})
-	if err != nil {
-		return nil, err
+	if j.FinishedAt == 0 && !jobs.MayCancel(j) {
+		return nil, problem(http.StatusConflict, "must_finish", "This job can't be canceled now, because its change is stored already. Wait until it is done, then change it back.")
 	}
-	if n == 0 {
-		if err := s.Store.RequestJobCancel(ctx, j.ID); err != nil {
-			return nil, err
-		}
+	if err := jobs.Cancel(ctx, s.Store.Queries, j); err != nil {
+		return nil, err
 	}
 	s.announce(ctx, j.ID)
 	return apigen.CancelJob204Response{}, nil
 }
 
 func (s *Server) ListFeatures(ctx context.Context, _ apigen.ListFeaturesRequestObject) (apigen.ListFeaturesResponseObject, error) {
-	return apigen.ListFeatures200JSONResponse(mapAll(features.All, func(f features.Feature) apigen.Feature {
+	list := slices.DeleteFunc(slices.Clone(features.All), func(f features.Feature) bool { return !hearsOf(who(ctx), f.Name) })
+	return apigen.ListFeatures200JSONResponse(mapAll(list, func(f features.Feature) apigen.Feature {
 		needs := f.Needs
 		if needs == nil {
 			needs = []string{}
@@ -257,7 +293,7 @@ func (s *Server) SetFeature(ctx context.Context, in apigen.SetFeatureRequestObje
 			return nil, err
 		}
 	}
-	if !in.Body.Enabled && (name == "agents" || name == "assistant" || name == "ssh") { // must not wait for a long job
+	if !in.Body.Enabled && (name == "agents" || name == "assistant" || name == "ssh" || name == "logcheck") { // must not wait for a long job
 		if err := jobs.SwitchOff(ctx, s.Store, name); err != nil {
 			return nil, err
 		}
