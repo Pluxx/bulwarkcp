@@ -199,6 +199,8 @@
  "Checking the panel",
  "Checking version {0}",
  "Choose 1 to 1440 minutes.",
+ "Choose 1 to 30 days.",
+ "Choose 1, 3, 6 or 24 hours.",
  "Choose Google Drive or OneDrive.",
  "Choose MariaDB or PostgreSQL.",
  "Choose STARTTLS or TLS.",

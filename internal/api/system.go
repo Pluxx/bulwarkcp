@@ -660,6 +660,53 @@ func (s *Server) RunBenchmark(ctx context.Context, in apigen.RunBenchmarkRequest
 	return apigen.RunBenchmark202JSONResponse(ref), err
 }
 
+func (s *Server) GetProbe(ctx context.Context, _ apigen.GetProbeRequestObject) (apigen.GetProbeResponseObject, error) {
+	plan, results, err := jobs.LoadProbe(ctx, s.Store.Queries)
+	if err != nil {
+		return nil, err
+	}
+	out := apigen.GetProbe200JSONResponse{Results: mapAll(results, probeOut)}
+	if plan != nil {
+		out.Plan = &apigen.ProbePlan{
+			EveryHours: plan.EveryHours, Days: plan.Days, Disk: plan.Disk, Network: plan.Network, StartedAt: plan.StartedAt, EndsAt: plan.EndsAt, NextAt: plan.NextAt,
+		}
+	}
+	return out, nil
+}
+
+func probeOut(r jobs.ProbeResult) apigen.ProbeResult {
+	out := apigen.ProbeResult{At: r.At, Busy: r.Busy, Steal: r.Steal}
+	if r.DiskProblem != "" {
+		out.DiskProblem = ptr(apigen.ProbeResultDiskProblem(r.DiskProblem))
+	}
+	if d := r.Disk; d != nil {
+		out.Disk = &apigen.ProbeDisk{ReadMs: d.ReadMS, WriteMs: d.WriteMS, SlowReadMs: d.SlowReadMS, SlowWriteMs: d.SlowWriteMS, ReadSpeed: d.ReadSpeed, WriteSpeed: d.WriteSpeed}
+	}
+	if n := r.Network; n != nil {
+		out.Network = &apigen.ProbeNetwork{LatencyMs: n.LatencyMS, Lost: n.Lost, Download: n.Download}
+	}
+	return out
+}
+
+func (s *Server) StartProbe(ctx context.Context, in apigen.StartProbeRequestObject) (apigen.StartProbeResponseObject, error) {
+	plan := jobs.ProbePlan{EveryHours: in.Body.EveryHours, Days: in.Body.Days, Disk: in.Body.Disk, Network: in.Body.Network}
+	switch {
+	case !jobs.ValidProbeHours(plan.EveryHours):
+		return nil, badInput("every_hours", "Choose 1, 3, 6 or 24 hours.")
+	case plan.Days < 1 || plan.Days > jobs.ProbeDays:
+		return nil, badInput("days", "Choose 1 to 30 days.")
+	case !plan.Disk && !plan.Network:
+		return nil, badInput("disk", "Choose at least one test.")
+	}
+	note(ctx, "every_hours", plan.EveryHours)
+	note(ctx, "days", plan.Days)
+	return apigen.StartProbe204Response{}, s.Store.Tx(ctx, func(q *db.Queries) error { return jobs.StartProbe(ctx, q, plan, time.Now()) })
+}
+
+func (s *Server) StopProbe(ctx context.Context, _ apigen.StopProbeRequestObject) (apigen.StopProbeResponseObject, error) {
+	return apigen.StopProbe204Response{}, s.Store.Tx(ctx, func(q *db.Queries) error { return jobs.StopProbe(ctx, q, time.Now()) })
+}
+
 func (s *Server) ControlService(ctx context.Context, in apigen.ControlServiceRequestObject) (apigen.ControlServiceResponseObject, error) {
 	service, action := in.Body.Service, in.Body.Action
 	switch {

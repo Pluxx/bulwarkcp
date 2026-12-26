@@ -1,4 +1,6 @@
 # Known limits
+- The repeated measurements use the disk of `/var/lib/bulwarkcp` and go around the memory of the server, but not that of its host. Read speeds can therefore look better than the disk is;
+  the response times of writes tell most. A measurement waits for backups, restores, installations and the benchmark, but not for a busy site.
 - The benchmark measures the disk of `/var/tmp`. Sites on a disk of their own may be faster or slower (ADR 020).
 - A program of the benchmark can write at most 4 GB to one file, but there is no limit for all its files together. A broken or manipulated download
   could fill the disk until the run ends, after an hour at most.

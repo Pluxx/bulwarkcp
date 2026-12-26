@@ -14,7 +14,7 @@ const words = messages('palette.words', {
 export const wordsOf = (id: NavItem['id']): string => words(id);
 
 const t = messages('palette.places', {
-  updates: 'Updates', updatesWords: 'packages upgrade apt security patches', components: 'Components', componentsWords: 'install php versions node redis frankenphp', processes: 'Processes', processesWords: 'cpu memory top load', ports: 'Ports', portsWords: 'listening network', benchmark: 'Benchmark', benchmarkWords: 'yabs speed test fio iperf geekbench disk network',
+  updates: 'Updates', updatesWords: 'packages upgrade apt security patches', components: 'Components', componentsWords: 'install php versions node redis frankenphp', processes: 'Processes', processesWords: 'cpu memory top load', ports: 'Ports', portsWords: 'listening network', benchmark: 'Benchmark', benchmarkWords: 'yabs slow speed test fio iperf geekbench disk network',
   cron: 'Cron of all sites', cronWords: 'cronjobs scheduled commands timer',
   alerts: 'Alerts', alertsWords: 'problems warnings', uptime: 'Uptime checks', uptimeWords: 'down reachable', channels: 'Notification channels', channelsWords: 'email telegram slack ntfy discord webhook alerts', dns: 'DNS accounts', dnsWords: 'wildcard cloudflare hetzner',
   targets: 'Backup targets', targetsWords: 's3 storage google drive onedrive cloud', trash: 'Trash', trashWords: 'deleted sites restore', features: 'Features', featuresWords: 'switch on off optional', access: 'Panel access', accessWords: 'host name address ip tunnel ssl', assistant: 'Assistant settings', assistantWords: 'ai key model tokens',

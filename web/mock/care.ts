@@ -1,5 +1,6 @@
 import type { components } from '../src/lib/api/schema.d.ts';
 import { MockError, startJob, type Handler } from './handlers.ts';
+import { probe } from './benchmark.ts';
 import { virtualMetrics } from './metrics.ts';
 import type { World } from './world.ts';
 
@@ -8,7 +9,7 @@ const MIB = 1024 ** 2;
 const DAY = 86_400;
 const TOKEN = 'mock-ssh-token';
 
-/** `care=` in /api/__mock, several with commas: rebuild, unsaved, nokeys, foreign, noquota, noswap, noclock, nodisks, nomail, stuck, virtual, traffic, nocertificates. */
+/** `care=` in /api/__mock, several with commas: rebuild, unsaved, nokeys, foreign, noquota, noswap, noclock, nodisks, nomail, stuck, virtual, traffic, nocertificates, probe. */
 function newCare(world: World) {
   const has = (name: string) => world.care.split(',').includes(name);
   const now = world.now();
@@ -77,7 +78,22 @@ export function catalogOf(world: World) {
   return [...world.catalog, ...virtual.get(world)!];
 }
 
+const probes = new WeakMap<World, S['Probe']>();
+function probeOf(world: World): S['Probe'] {
+  if (!probes.has(world)) probes.set(world, world.care.split(',').includes('probe') ? probe(world.now(), 72) : { results: [] });
+  return probes.get(world)!;
+}
+
 export const careHandlers = {
+  getProbe: ({ world }) => probeOf(world),
+  startProbe({ world, body }) {
+    const now = world.now();
+    probes.set(world, { plan: { ...body, started_at: now, ends_at: now + body.days * 86_400, next_at: now }, results: [] });
+  },
+  stopProbe({ world }) {
+    const { plan, results } = probeOf(world);
+    if (plan) probes.set(world, { plan: { ...plan, next_at: 0, ends_at: world.now() }, results });
+  },
   getServerTraffic({ world }) {
     if (!traffic.has(world)) traffic.set(world, newTraffic(world));
     return traffic.get(world)!;

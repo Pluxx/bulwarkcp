@@ -1363,6 +1363,24 @@ func (e PhpSettingsRuntime) Valid() bool {
 	}
 }
 
+// Defines values for ProbeResultDiskProblem.
+const (
+	ProbeResultDiskProblemFailed ProbeResultDiskProblem = "failed"
+	ProbeResultDiskProblemSpace  ProbeResultDiskProblem = "space"
+)
+
+// Valid indicates whether the value is a known member of the ProbeResultDiskProblem enum.
+func (e ProbeResultDiskProblem) Valid() bool {
+	switch e {
+	case ProbeResultDiskProblemFailed:
+		return true
+	case ProbeResultDiskProblemSpace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for QuotaProblem.
 const (
 	QuotaProblemEmpty      QuotaProblem = ""
@@ -4378,6 +4396,80 @@ type PhpVersionInput struct {
 	Version string  `json:"version"`
 }
 
+// Probe defines model for Probe.
+type Probe struct {
+	Plan    *ProbePlan    `json:"plan,omitempty"`
+	Results []ProbeResult `json:"results"`
+}
+
+// ProbeDisk Milliseconds of single 4k accesses and bytes a second of large ones. One access in twenty takes longer than the slow value
+type ProbeDisk struct {
+	ReadMs      float64 `json:"read_ms"`
+	ReadSpeed   int64   `json:"read_speed"`
+	SlowReadMs  float64 `json:"slow_read_ms"`
+	SlowWriteMs float64 `json:"slow_write_ms"`
+	WriteMs     float64 `json:"write_ms"`
+	WriteSpeed  int64   `json:"write_speed"`
+}
+
+// ProbeInput defines model for ProbeInput.
+type ProbeInput struct {
+	Days int `json:"days"`
+
+	// Disk Writes and reads up to 64 MB each time
+	Disk bool `json:"disk"`
+
+	// EveryHours 1, 3, 6 or 24
+	EveryHours int `json:"every_hours"`
+
+	// Network Connects to public resolvers and downloads 10 MB from Cloudflare each time
+	Network bool `json:"network"`
+}
+
+// ProbeNetwork defines model for ProbeNetwork.
+type ProbeNetwork struct {
+	// Download Bytes a second. 0 means that it failed
+	Download int64 `json:"download"`
+
+	// LatencyMs Until the nearest server accepts a connection
+	LatencyMs float64 `json:"latency_ms"`
+
+	// Lost Percent of the attempts whose first packet got lost
+	Lost float64 `json:"lost"`
+}
+
+// ProbePlan defines model for ProbePlan.
+type ProbePlan struct {
+	Days       int   `json:"days"`
+	Disk       bool  `json:"disk"`
+	EndsAt     int64 `json:"ends_at"`
+	EveryHours int   `json:"every_hours"`
+	Network    bool  `json:"network"`
+
+	// NextAt 0 once the series is over
+	NextAt    int64 `json:"next_at"`
+	StartedAt int64 `json:"started_at"`
+}
+
+// ProbeResult defines model for ProbeResult.
+type ProbeResult struct {
+	At int64 `json:"at"`
+
+	// Busy Percent of the processor that this server used meanwhile
+	Busy float64 `json:"busy"`
+
+	// Disk Milliseconds of single 4k accesses and bytes a second of large ones. One access in twenty takes longer than the slow value
+	Disk        *ProbeDisk              `json:"disk,omitempty"`
+	DiskProblem *ProbeResultDiskProblem `json:"disk_problem,omitempty"`
+	Network     *ProbeNetwork           `json:"network,omitempty"`
+
+	// Steal Percent of the processor that the host took meanwhile
+	Steal float64 `json:"steal"`
+}
+
+// ProbeResultDiskProblem defines model for ProbeResult.DiskProblem.
+type ProbeResultDiskProblem string
+
 // Process defines model for Process.
 type Process struct {
 	Command string  `json:"command"`
@@ -5960,6 +6052,9 @@ type SetPanelUpdatePlanJSONRequestBody = PanelUpdatePlan
 // ChangePhpExtensionJSONRequestBody defines body for ChangePhpExtension for application/json ContentType.
 type ChangePhpExtensionJSONRequestBody = PhpExtensionInput
 
+// StartProbeJSONRequestBody defines body for StartProbe for application/json ContentType.
+type StartProbeJSONRequestBody = ProbeInput
+
 // EndProcessJSONRequestBody defines body for EndProcess for application/json ContentType.
 type EndProcessJSONRequestBody = ProcessEnd
 
@@ -6745,6 +6840,15 @@ type ServerInterface interface {
 	// ListPorts Open ports
 	// (GET /system/ports)
 	ListPorts(w http.ResponseWriter, r *http.Request)
+	// StopProbe Stop the repeated measurements
+	// (DELETE /system/probe)
+	StopProbe(w http.ResponseWriter, r *http.Request)
+	// GetProbe Small repeated measurements of disk and network, oldest first
+	// (GET /system/probe)
+	GetProbe(w http.ResponseWriter, r *http.Request)
+	// StartProbe Measure disk and network again and again for some days
+	// (PUT /system/probe)
+	StartProbe(w http.ResponseWriter, r *http.Request)
 	// ListProcesses Top processes
 	// (GET /system/processes)
 	ListProcesses(w http.ResponseWriter, r *http.Request)
@@ -12914,6 +13018,48 @@ func (siw *ServerInterfaceWrapper) ListPorts(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// StopProbe operation middleware
+func (siw *ServerInterfaceWrapper) StopProbe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopProbe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProbe operation middleware
+func (siw *ServerInterfaceWrapper) GetProbe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProbe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartProbe operation middleware
+func (siw *ServerInterfaceWrapper) StartProbe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartProbe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProcesses operation middleware
 func (siw *ServerInterfaceWrapper) ListProcesses(w http.ResponseWriter, r *http.Request) {
 
@@ -13690,6 +13836,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/ports", wrapper.ListPorts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/benchmarks", wrapper.ListBenchmarks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/benchmarks", wrapper.RunBenchmark)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/system/probe", wrapper.StopProbe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/probe", wrapper.GetProbe)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/probe", wrapper.StartProbe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security", wrapper.GetSecurityReport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/security/{check}/fix", wrapper.FixSecurityCheck)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListAudit)
@@ -23316,6 +23465,109 @@ func (response ListPortsdefaultJSONResponse) VisitListPortsResponse(w http.Respo
 	return err
 }
 
+type StopProbeRequestObject struct {
+}
+
+type StopProbeResponseObject interface {
+	VisitStopProbeResponse(w http.ResponseWriter) error
+}
+
+type StopProbe204Response struct {
+}
+
+func (response StopProbe204Response) VisitStopProbeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StopProbedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StopProbedefaultJSONResponse) VisitStopProbeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProbeRequestObject struct {
+}
+
+type GetProbeResponseObject interface {
+	VisitGetProbeResponse(w http.ResponseWriter) error
+}
+
+type GetProbe200JSONResponse Probe
+
+func (response GetProbe200JSONResponse) VisitGetProbeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProbedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetProbedefaultJSONResponse) VisitGetProbeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartProbeRequestObject struct {
+	Body *StartProbeJSONRequestBody
+}
+
+type StartProbeResponseObject interface {
+	VisitStartProbeResponse(w http.ResponseWriter) error
+}
+
+type StartProbe204Response struct {
+}
+
+func (response StartProbe204Response) VisitStartProbeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type StartProbedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartProbedefaultJSONResponse) VisitStartProbeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProcessesRequestObject struct {
 }
 
@@ -24987,6 +25239,15 @@ type StrictServerInterface interface {
 	// ListPorts Open ports
 	// (GET /system/ports)
 	ListPorts(ctx context.Context, request ListPortsRequestObject) (ListPortsResponseObject, error)
+	// StopProbe Stop the repeated measurements
+	// (DELETE /system/probe)
+	StopProbe(ctx context.Context, request StopProbeRequestObject) (StopProbeResponseObject, error)
+	// GetProbe Small repeated measurements of disk and network, oldest first
+	// (GET /system/probe)
+	GetProbe(ctx context.Context, request GetProbeRequestObject) (GetProbeResponseObject, error)
+	// StartProbe Measure disk and network again and again for some days
+	// (PUT /system/probe)
+	StartProbe(ctx context.Context, request StartProbeRequestObject) (StartProbeResponseObject, error)
 	// ListProcesses Top processes
 	// (GET /system/processes)
 	ListProcesses(ctx context.Context, request ListProcessesRequestObject) (ListProcessesResponseObject, error)
@@ -32070,6 +32331,85 @@ func (sh *strictHandler) ListPorts(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPortsResponseObject); ok {
 		if err := validResponse.VisitListPortsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopProbe operation middleware
+func (sh *strictHandler) StopProbe(w http.ResponseWriter, r *http.Request) {
+	var request StopProbeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopProbe(ctx, request.(StopProbeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopProbe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopProbeResponseObject); ok {
+		if err := validResponse.VisitStopProbeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProbe operation middleware
+func (sh *strictHandler) GetProbe(w http.ResponseWriter, r *http.Request) {
+	var request GetProbeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProbe(ctx, request.(GetProbeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProbe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProbeResponseObject); ok {
+		if err := validResponse.VisitGetProbeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartProbe operation middleware
+func (sh *strictHandler) StartProbe(w http.ResponseWriter, r *http.Request) {
+	var request StartProbeRequestObject
+
+	var body StartProbeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartProbe(ctx, request.(StartProbeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartProbe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartProbeResponseObject); ok {
+		if err := validResponse.VisitStartProbeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

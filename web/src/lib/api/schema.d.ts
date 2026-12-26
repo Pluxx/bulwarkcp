@@ -3033,6 +3033,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Small repeated measurements of disk and network, oldest first */
+        get: operations["getProbe"];
+        /**
+         * Measure disk and network again and again for some days
+         * @description Replaces the results of the last series
+         */
+        put: operations["startProbe"];
+        post?: never;
+        /** Stop the repeated measurements */
+        delete: operations["stopProbe"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security": {
         parameters: {
             query?: never;
@@ -5571,6 +5593,84 @@ export interface components {
             /** Format: int64 */
             multi: number;
             url: string;
+        };
+        ProbeInput: {
+            /** @description 1, 3, 6 or 24 */
+            every_hours: number;
+            days: number;
+            /** @description Writes and reads up to 64 MB each time */
+            disk: boolean;
+            /** @description Connects to public resolvers and downloads 10 MB from Cloudflare each time */
+            network: boolean;
+        };
+        Probe: {
+            plan?: components["schemas"]["ProbePlan"];
+            results: components["schemas"]["ProbeResult"][];
+        };
+        ProbePlan: {
+            every_hours: number;
+            days: number;
+            disk: boolean;
+            network: boolean;
+            /** Format: int64 */
+            started_at: number;
+            /** Format: int64 */
+            ends_at: number;
+            /**
+             * Format: int64
+             * @description 0 once the series is over
+             */
+            next_at: number;
+        };
+        ProbeResult: {
+            /** Format: int64 */
+            at: number;
+            disk?: components["schemas"]["ProbeDisk"];
+            /** @enum {string} */
+            disk_problem?: "space" | "failed";
+            network?: components["schemas"]["ProbeNetwork"];
+            /**
+             * Format: double
+             * @description Percent of the processor that this server used meanwhile
+             */
+            busy: number;
+            /**
+             * Format: double
+             * @description Percent of the processor that the host took meanwhile
+             */
+            steal: number;
+        };
+        /** @description Milliseconds of single 4k accesses and bytes a second of large ones. One access in twenty takes longer than the slow value */
+        ProbeDisk: {
+            /** Format: double */
+            read_ms: number;
+            /** Format: double */
+            write_ms: number;
+            /** Format: double */
+            slow_read_ms: number;
+            /** Format: double */
+            slow_write_ms: number;
+            /** Format: int64 */
+            read_speed: number;
+            /** Format: int64 */
+            write_speed: number;
+        };
+        ProbeNetwork: {
+            /**
+             * Format: double
+             * @description Until the nearest server accepts a connection
+             */
+            latency_ms: number;
+            /**
+             * Format: double
+             * @description Percent of the attempts whose first packet got lost
+             */
+            lost: number;
+            /**
+             * Format: int64
+             * @description Bytes a second. 0 means that it failed
+             */
+            download: number;
         };
         UpgradeInput: {
             security_only: boolean;
@@ -11618,6 +11718,69 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobRef"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Probe"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    stopProbe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

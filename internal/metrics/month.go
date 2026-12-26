@@ -11,9 +11,10 @@ import (
 	"bulwarkcp/internal/store/db"
 )
 
+// The settings with what this server counts.
 const (
-	trafficPlanKey   = "server_traffic.plan"
-	trafficMonthsKey = "server_traffic.months"
+	TrafficPlanKey   = "server_traffic.plan"
+	TrafficMonthsKey = "server_traffic.months"
 	keepMonths       = 13
 )
 
@@ -50,11 +51,11 @@ type TrafficMonths struct {
 
 func LoadTrafficPlan(ctx context.Context, s *store.Store) (TrafficPlan, error) {
 	p := TrafficPlan{StartDay: 1}
-	return p, loadJSON(ctx, s, trafficPlanKey, &p)
+	return p, loadJSON(ctx, s, TrafficPlanKey, &p)
 }
 
 func LoadTrafficMonths(ctx context.Context, s *store.Store) (m TrafficMonths, err error) {
-	return m, loadJSON(ctx, s, trafficMonthsKey, &m)
+	return m, loadJSON(ctx, s, TrafficMonthsKey, &m)
 }
 
 func loadJSON(ctx context.Context, s *store.Store, key string, out any) error {
@@ -74,11 +75,11 @@ func saveJSON(ctx context.Context, s *store.Store, key string, v any) error {
 }
 
 func SaveTrafficPlan(ctx context.Context, s *store.Store, p TrafficPlan) error {
-	return saveJSON(ctx, s, trafficPlanKey, p)
+	return saveJSON(ctx, s, TrafficPlanKey, p)
 }
 
 func SaveTrafficMonths(ctx context.Context, s *store.Store, m TrafficMonths) error {
-	return saveJSON(ctx, s, trafficMonthsKey, m)
+	return saveJSON(ctx, s, TrafficMonthsKey, m)
 }
 
 // monthStart is the last time that the day began, in the time zone of the server.

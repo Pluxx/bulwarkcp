@@ -38,7 +38,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 | **Backups** | Files and databases together: encrypted snapshots, or a ZIP with an optional password. To this server, S3, Backblaze B2, a REST server, ○ Google Drive or OneDrive, also to two places |
 | **Updates** | Security updates within hours. PHP goes back by itself if a new version causes errors |
 | **Monitoring** | Hardware, processes, versions, websites, ports and certificates. Alerts by email, ntfy, Telegram, Slack, Discord or webhook. ○ Requests per domain, ○ disk health |
-| **Administration** | Time zone, swap, SSH port and sign-in with a way back, system log, held packages, benchmark, history of all settings |
+| **Administration** | Time zone, swap, SSH port and sign-in with a way back, system log, held packages, benchmark, ○ disk and network measured over days, history of all settings |
 
 **People and AI**
 

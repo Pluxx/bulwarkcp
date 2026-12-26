@@ -4165,6 +4165,39 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
+  /system/probe:
+    get:
+      operationId: getProbe
+      summary: Small repeated measurements of disk and network, oldest first
+      x-role: admin
+      x-mcp: observe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Probe'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: startProbe
+      summary: Measure disk and network again and again for some days
+      description: Replaces the results of the last series
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProbeInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: stopProbe
+      summary: Stop the repeated measurements
+      x-role: admin
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
   /security:
     get:
       operationId: getSecurityReport
@@ -7101,6 +7134,63 @@ components:
         single: {type: integer, format: int64}
         multi: {type: integer, format: int64}
         url: {type: string}
+    ProbeInput:
+      type: object
+      required: [every_hours, days, disk, network]
+      properties:
+        every_hours: {type: integer, minimum: 1, maximum: 24, description: '1, 3, 6 or 24'}
+        days: {type: integer, minimum: 1, maximum: 30}
+        disk: {type: boolean, description: Writes and reads up to 64 MB each time}
+        network: {type: boolean, description: Connects to public resolvers and downloads 10 MB from Cloudflare each time}
+    Probe:
+      type: object
+      required: [results]
+      properties:
+        plan: {$ref: '#/components/schemas/ProbePlan'}
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/ProbeResult'}
+    ProbePlan:
+      type: object
+      required: [every_hours, days, disk, network, started_at, ends_at, next_at]
+      properties:
+        every_hours: {type: integer}
+        days: {type: integer}
+        disk: {type: boolean}
+        network: {type: boolean}
+        started_at: {type: integer, format: int64}
+        ends_at: {type: integer, format: int64}
+        next_at: {type: integer, format: int64, description: 0 once the series is over}
+    ProbeResult:
+      type: object
+      required: [at, busy, steal]
+      properties:
+        at: {type: integer, format: int64}
+        disk: {$ref: '#/components/schemas/ProbeDisk'}
+        disk_problem:
+          type: string
+          enum: [space, failed]
+        network: {$ref: '#/components/schemas/ProbeNetwork'}
+        busy: {type: number, format: double, description: Percent of the processor that this server used meanwhile}
+        steal: {type: number, format: double, description: Percent of the processor that the host took meanwhile}
+    ProbeDisk:
+      type: object
+      description: Milliseconds of single 4k accesses and bytes a second of large ones. One access in twenty takes longer than the slow value
+      required: [read_ms, write_ms, slow_read_ms, slow_write_ms, read_speed, write_speed]
+      properties:
+        read_ms: {type: number, format: double}
+        write_ms: {type: number, format: double}
+        slow_read_ms: {type: number, format: double}
+        slow_write_ms: {type: number, format: double}
+        read_speed: {type: integer, format: int64}
+        write_speed: {type: integer, format: int64}
+    ProbeNetwork:
+      type: object
+      required: [latency_ms, lost, download]
+      properties:
+        latency_ms: {type: number, format: double, description: Until the nearest server accepts a connection}
+        lost: {type: number, format: double, description: Percent of the attempts whose first packet got lost}
+        download: {type: integer, format: int64, description: Bytes a second. 0 means that it failed}
     UpgradeInput:
       type: object
       required: [security_only]

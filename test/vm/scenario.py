@@ -753,6 +753,13 @@ def benchmark_of_the_disk():
 
 
 @step
+def small_measurements_begin():
+    plan = {"every_hours": 1, "days": 1, "disk": True, "network": True}
+    owner.call("PUT", "/system/probe", plan | {"every_hours": 2}, want=422)
+    owner.call("PUT", "/system/probe", plan)
+
+
+@step
 def huge_pages_save_memory():
     mode = lambda: open("/sys/kernel/mm/transparent_hugepage/enabled").read().split("[")[1].split("]")[0]
     assert mode() == "madvise", mode()
@@ -3087,6 +3094,21 @@ def processes_end():
     assert main and "Restart the site" in end(main, want=409)["message"]
     noted = next(e for e in owner.call("GET", "/audit") if e["action"] == "EndProcess" and e["ok"])
     assert noted["detail"]["user"] == "s_door" and noted["detail"]["command"], noted
+
+
+@step
+def small_measurements_have_a_result():
+    until(lambda: owner.call("GET", "/system/probe")["results"], 150)
+    seen = owner.call("GET", "/system/probe")
+    disk, network = seen["results"][0]["disk"], seen["results"][0]["network"]
+    print("   ", disk, network)
+    assert min(disk.values()) > 0 and disk["slow_write_ms"] >= disk["write_ms"], seen
+    assert network["latency_ms"] > 0 and network["lost"] < 100, seen
+    assert seen["plan"]["next_at"] == seen["plan"]["started_at"] + 3600, seen
+    assert not list(pathlib.Path("/var/lib/bulwarkcp").glob("probe-*"))
+    owner.call("DELETE", "/system/probe")
+    after = owner.call("GET", "/system/probe")
+    assert after["plan"]["next_at"] == 0 and len(after["results"]) == 1, after
 
 
 @step

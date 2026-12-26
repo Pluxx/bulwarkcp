@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"bulwarkcp/internal/metrics"
 	"bulwarkcp/internal/panelrestore"
 	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/siteconf"
@@ -24,7 +25,7 @@ const settingPanelApplied = "panel_applied" // see AppliedPanel
 var machineSettings = []string{
 	SettingHostname, SettingHostnameWanted, SettingPanelIPs, settingPanelApplied, SettingServerIPs, settingFirewallKept, settingFirewallPending, settingBlocks,
 	SettingHTTP2Off, SettingHTTP3Off, settingRestartFor, settingPanelRelease, settingPanelTried, settingRolloutID, settingBenchmarks, SettingPHPWayBack,
-	settingPacksChanged, settingSSHMove,
+	settingPacksChanged, settingSSHMove, settingProbePlan, settingProbeResults, metrics.TrafficPlanKey, metrics.TrafficMonthsKey,
 }
 
 // PanelCopy is a database of the panel with the key that opens its secrets.

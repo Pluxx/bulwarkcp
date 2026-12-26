@@ -10,3 +10,10 @@
 - Nothing runs or is installed until someone starts it. The last 10 results stay in the settings table.
 
 **Rejected:** own tests with fio (numbers that can't be compared with those of others), running as root as most people do (not needed).
+
+## Repeated measurements
+**Decision:** a series of small measurements (every 1, 3, 6 or 24 hours for at most 30 days) shows when a server is slow and whether its host is the reason. YABS is too heavy for that: 2 GB written and many GB sent
+each time.
+- `internal/hostprobe` runs in the worker without rights and without other programs: up to 64 MB with `O_DIRECT` in a file without a name, connections to public resolvers instead of pings, which would need rights,
+  and a download of 10 MB from Cloudflare.
+- Off until someone starts it, ends by itself. The next series replaces the results, which stay in the settings table (at most 720).

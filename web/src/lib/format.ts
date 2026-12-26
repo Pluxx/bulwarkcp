@@ -72,6 +72,11 @@ export function metric(value: number, unit: MetricUnit): string {
 /** Amounts of the AI provider, which bills in US dollars. */
 export const dollars = (value: number): string => new Intl.NumberFormat(currentLocale(), { style: 'currency', currency: 'USD', maximumFractionDigits: 2, trailingZeroDisplay: 'stripIfInteger' }).format(value);
 
+/** A whole hour of the day, "8 PM" or "20 Uhr"; 24 is midnight. */
+export function clock(hour: number): string {
+  return memo('h', () => new Intl.DateTimeFormat(currentLocale(), { hour: 'numeric' })).format(new Date(2026, 0, 1, hour));
+}
+
 /** Traffic as hosters bill it, in steps of 1000. */
 export function traffic(value: number): string {
   const step = value >= 1e12 ? 1e12 : value >= 1e9 ? 1e9 : 1e6;

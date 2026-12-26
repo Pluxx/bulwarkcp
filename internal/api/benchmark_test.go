@@ -33,3 +33,30 @@ func TestBenchmark(t *testing.T) {
 		t.Errorf("result: %s", w.Body)
 	}
 }
+
+func TestProbe(t *testing.T) {
+	a := newTestAPI(t)
+	admin := a.as(auth.RoleAdmin)
+	plan := func(hours, days int, disk bool) map[string]any {
+		return map[string]any{"every_hours": hours, "days": days, "disk": disk, "network": false}
+	}
+	if got := admin.want(200, "", "GET", "/system/probe", nil); got["plan"] != nil || len(got["results"].([]any)) != 0 {
+		t.Fatalf("%v", got)
+	}
+	a.as(auth.RoleDeveloper).want(403, "forbidden", "PUT", "/system/probe", plan(1, 1, true))
+	for _, bad := range []map[string]any{plan(2, 1, true), plan(1, 31, true), plan(1, 0, true), plan(1, 1, false)} {
+		admin.want(422, "invalid", "PUT", "/system/probe", bad)
+	}
+	if w := admin.do("PUT", "/system/probe", plan(3, 7, true)); w.Code != 204 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if got := admin.want(200, "", "GET", "/system/probe", nil)["plan"].(map[string]any); got["next_at"] == 0.0 || got["ends_at"].(float64)-got["started_at"].(float64) != 7*86400 {
+		t.Fatalf("%v", got)
+	}
+	if w := admin.do("DELETE", "/system/probe", nil); w.Code != 204 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if got := admin.want(200, "", "GET", "/system/probe", nil)["plan"].(map[string]any); got["next_at"] != 0.0 {
+		t.Fatalf("%v", got)
+	}
+}

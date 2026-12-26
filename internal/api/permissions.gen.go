@@ -100,6 +100,7 @@ var permissions = map[string]Permission{
 	"GetPanelBackup":        {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Backup plan of the panel itself", Route: "GET /panel-backup"},
 	"GetPanelRebuild":       {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "What still has to be set up after the panel came back on another server", Route: "GET /panel-rebuild"},
 	"GetPanelUpdate":        {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Version of the panel, offered update and last result", Route: "GET /system/panel-update"},
+	"GetProbe":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Small repeated measurements of disk and network, oldest first", Route: "GET /system/probe"},
 	"GetQuota":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "quota", Summary: "Limits in the file system", Route: "GET /system/quota"},
 	"GetRevision":           {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Settings before and after a change", Route: "GET /revisions/{id}"},
 	"GetSSH":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "How people sign in over SSH", Route: "GET /system/ssh"},
@@ -249,6 +250,8 @@ var permissions = map[string]Permission{
 	"StartCloudSignIn":      {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "cloud", Summary: "Start the sign-in at Google Drive or OneDrive for a new target, or for one that has to be connected again", Route: "POST /backup-targets/sign-in", Body: shapeCloudSignInInput},
 	"StartPanelRebuild":     {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Set up what is waiting or failed", Route: "POST /panel-rebuild"},
 	"StartPanelUpdate":      {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Update the panel now", Route: "POST /system/panel-update", Body: shapePanelUpdateInput},
+	"StartProbe":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Measure disk and network again and again for some days", Route: "PUT /system/probe", Body: shapeProbeInput},
+	"StopProbe":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Stop the repeated measurements", Route: "DELETE /system/probe"},
 	"StreamEvents":          {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Live events (SSE)", Route: "GET /events"},
 	"StreamTerminal":        {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: true, Write: false, Tier: "", Feature: "terminal", Summary: "Output of a terminal, first what it remembers; it closes when this stream ends, unless it is kept", Route: "GET /sites/{site_id}/terminal/{terminal}"},
 	"SuspendSite":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Take a site offline", Route: "POST /sites/{site_id}/suspend"},
@@ -413,6 +416,8 @@ var shapePhpExtensionInput = &shape{Fields: map[string]*shape{"installed": {}, "
 var shapePhpSettings = &shape{Fields: map[string]*shape{"display_errors": {}, "max_children": {}, "max_execution_s": {}, "max_input_vars": {Min: 0, Max: 100000, Number: true}, "memory_mb": {}, "opcache": {}, "runtime": {Enum: []string{"fpm", "frankenphp"}}, "session_minutes": {Min: 0, Max: 525600, Number: true}, "timezone": {Max: 64}, "upload_mb": {}, "worker_script": {Max: 500}, "workers": {Min: 0, Max: 200, Number: true}}}
 
 var shapePhpVersionInput = &shape{Fields: map[string]*shape{"site_ids": {Max: 500, Items: &shape{}}, "version": {Max: 10}}}
+
+var shapeProbeInput = &shape{Fields: map[string]*shape{"days": {Min: 1, Max: 30, Number: true}, "disk": {}, "every_hours": {Min: 1, Max: 24, Number: true}, "network": {}}}
 
 var shapeProcessEnd = &shape{Fields: map[string]*shape{"force": {}, "pid": {Min: 2, Max: 4194304, Number: true}, "started": {}}}
 
