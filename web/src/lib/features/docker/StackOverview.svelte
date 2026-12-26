@@ -8,6 +8,7 @@
   import Icon from '#lib/ui/Icon.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import Section from '#lib/ui/Section.svelte';
+  import UsageBar from '#lib/ui/UsageBar.svelte';
   import State from '#lib/ui/State.svelte';
   import RecipeNotes from './RecipeNotes.svelte';
   import type { Recipe, Stack } from './stack.ts';
@@ -62,7 +63,7 @@
         <dt class="text-muted">{t('memory')}</dt>
         <dd>
           {stack.memory ? t('used', { used: bytes(stack.memory), limit: memoryText(stack.limits.memory_mb) }) : memoryText(stack.limits.memory_mb)}
-          {#if stack.memory}<progress class="meter max-w-60 {stack.memory / limit > 0.9 ? 'is-high' : ''}" max={limit} value={stack.memory} aria-hidden="true"></progress>{/if}
+          {#if stack.memory}<UsageBar label={t('memory')} used={stack.memory} total={limit} class="max-w-60" />{/if}
         </dd>
         <dt class="text-muted">{t('cpu')}</dt><dd>{coresText(stack.limits.cpu_percent)}</dd>
         <dt class="text-muted">{t('tasks')}</dt><dd>{stack.limits.tasks}</dd>

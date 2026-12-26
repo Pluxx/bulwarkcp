@@ -1646,7 +1646,9 @@
    "languagesText": "英语始终可用。每个人可在顶部菜单中选择其他语言。",
    "languagesHelp": "浏览器只加载其显示的语言。",
    "signIn": "使用新浏览器登录时发出警报",
-   "signInHelp": "当有人使用面板尚不认识的浏览器登录时，您会收到警报。"
+   "signInHelp": "当有人使用面板尚不认识的浏览器登录时，您会收到警报。",
+   "auto": "为新网站申请证书",
+   "autoHelp": "失败的申请会在一个月内每天重试一次。关闭后，新网站使用未加密的 HTTP，直到您申请证书或上传自己的证书。有效的证书仍会续期。"
   },
   "settings.tunnel": {
    "text": "无论此处如何设置，SSH 隧道始终可用。请在您的计算机上运行以下命令，并填入您的用户名和服务器地址：",
@@ -2262,7 +2264,8 @@
    "uptime": "宕机时通知我",
    "uptimeHelp": "从现在起每 5 分钟打开一次网站。在域名指向此处且代码就位之前，请保持关闭。",
    "leave": "网站尚未创建，您输入的内容将丢失。",
-   "noWildcard": "请输入不含通配符的域名。管理员可以设置通配符域名。"
+   "noWildcard": "请输入不含通配符的域名。管理员可以设置通配符域名。",
+   "noAuto": "新网站不会自动获得证书；此功能已在设置中关闭。您可以在“证书”中申请。"
   },
   "sites.tile": {
    "failed": "无法加载",
@@ -4384,7 +4387,8 @@
    "web": "同时屏蔽网站和面板",
    "from": "发件人",
    "to": "收件人",
-   "code": "状态码"
+   "code": "状态码",
+   "auto_certificates": "为新网站申请证书"
   },
   "history.link": {
    "history": "历史"
@@ -4695,7 +4699,6 @@
    "limit": "限额",
    "share": "占比",
    "none": "无",
-   "percent": "{percent} %",
    "empty": "尚无网站"
   },
   "system.time": {
@@ -4761,6 +4764,61 @@
   },
   "ui.command": {
    "copy": "复制命令"
+  },
+  "certificates.https": {
+   "off": "关闭 HTTPS",
+   "stop": "停止尝试",
+   "offTitle": "关闭 {site} 的 HTTPS？",
+   "offBody": "之后该网站只能通过 HTTP 访问：密码和表单将以未加密方式传输。已记住此网站使用 HTTPS 的浏览器将无法再打开它。证书会保留在“证书”中，直到您将其删除。",
+   "stopTitle": "停止为 {site} 申请证书？",
+   "stopBody": "该网站仍可通过 HTTP 访问，但未加密。您可以随时重新申请证书。"
+  },
+  "monitoring.traffic": {
+   "title": "每月流量",
+   "text": "整台服务器发送和接收的数据。许多主机商包含固定的流量。",
+   "off": "目前未统计。",
+   "turnOn": "统计流量",
+   "settings": "设置",
+   "waiting": "首批数据将在一分钟内出现。",
+   "used": "已用 {used}，共 {total}",
+   "free": "已用 {used}，未设置限额",
+   "month": "月份",
+   "received": "接收",
+   "sent": "发送",
+   "since": "自 {date} 起统计",
+   "from": "自 {date} 起"
+  },
+  "monitoring.trafficPlan": {
+   "title": "按月统计流量",
+   "enabled": "统计此服务器的流量",
+   "enabledHelp": "每分钟只需一次小的读取。从现在开始统计；之前的流量未知。",
+   "limit": "包含的流量（GB）",
+   "limitHelp": "1 TB 为 1000 GB。达到 80 % 和 100 % 时会发出警报。留空表示无限额。",
+   "badLimit": "请输入不超过 100000000 的整数。",
+   "received": "接收的数据也计入",
+   "receivedHelp": "大多数主机商只计算服务器发送的数据。",
+   "day": "每月第一天",
+   "dayHelp": "主机商开始新一个月的日期，1 到 28。",
+   "badDay": "请输入 1 到 28 之间的日期。",
+   "cancel": "取消",
+   "save": "保存",
+   "saved": "设置已保存"
+  },
+  "monitoring.trafficUse": {
+   "label": "本月流量",
+   "of": "{used} / {total}"
+  },
+  "overview.virtual": {
+   "title": "宿主机共享或过载的迹象",
+   "steal": "被宿主机占用",
+   "memory": "全部在等待内存",
+   "disks": "全部在等待磁盘",
+   "killed": "因内存不足而终止",
+   "swap": "交换流量",
+   "latency": "每次磁盘访问时间",
+   "firewall": "防火墙表使用率",
+   "repeated": "重传的数据包",
+   "hour": "过去一小时"
   }
  },
  "server": {
@@ -7102,6 +7160,16 @@
   "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.": "此密钥已在别处使用。Shell 需要单独的密钥；请用 ssh-keygen 新建一个。",
   "Waiting updates: {0}. The page of the site lists them.": "待安装的更新：{0} 个。网站页面中列出了它们。",
   "The panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again.": "面板在用备份替换此网站的文件时重新启动。网站可能已下线，新旧文件混在一起。请再次恢复备份。",
-  "{0} signed in with a new browser": "{0} 使用新的浏览器登录"
+  "{0} signed in with a new browser": "{0} 使用新的浏览器登录",
+  "Choose a day from 1 to 28.": "请选择 1 到 28 之间的日期。",
+  "Enter up to 100000000 GB, or 0 for no limit.": "请输入不超过 100000000 GB 的数值，或输入 0 表示无限额。",
+  "No certificate was requested: that is switched off in the settings.": "未申请证书：此功能已在设置中关闭。",
+  "No certificate was requested: {0} only works in private networks, so no public authority can check it.": "未申请证书：{0} 仅在专用网络中有效，因此没有公共机构能够验证它。",
+  "Switch off HTTPS for {0}": "关闭 {0} 的 HTTPS",
+  "The server has used more than 80 % of its traffic for this month": "服务器已使用本月流量的 80 % 以上",
+  "The server has used up its traffic for this month": "服务器已用完本月流量",
+  "This site has no certificate.": "此网站没有证书。",
+  "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "您的限额为 {0} GB。超出部分可能产生额外费用或使服务器变慢，具体取决于主机商。请查看各网站的流量，或在“监控”中更改限额。",
+  "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} 仅在专用网络中有效，因此没有公共机构能够验证它。请改为上传您自己的证书。"
  }
 }

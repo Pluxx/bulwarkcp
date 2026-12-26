@@ -27,7 +27,7 @@ var cpuMetrics = []def{
 	{Metric: Metric{ID: "cpu.system", Title: "Kernel", Help: "Time the operating system needs for itself.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuSystem, per: cpuTotal, scale: 100},
 	{Metric: Metric{ID: "cpu.iowait", Title: "Waiting for disks", Help: "Idle time while something waits for a disk. High values point to a slow disk.", Unit: percent, Chart: "cpu.states", Max: 100, Warn: 30}, calc: share, slot: cpuIOWait, per: cpuTotal, scale: 100},
 	{Metric: Metric{ID: "cpu.irq", Title: "Interrupts", Help: "Time spent answering hardware, mostly the network card.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuIRQ, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.steal", Title: "Taken by the host", Help: "Time a virtual server wanted to work but had to wait for its host. High values mean the host is overbooked.", Unit: percent, Chart: "cpu.states", Max: 100, Warn: 10}, calc: share, slot: cpuSteal, per: cpuTotal, scale: 100},
+	{Metric: Metric{ID: "cpu.steal", Title: "Taken by the host", Help: "Time a virtual server wanted to work but had to wait for its host. High values mean the host is overbooked.", Unit: percent, Chart: "cpu.states", Max: 100, Warn: 10, Virtual: true}, calc: share, slot: cpuSteal, per: cpuTotal, scale: 100},
 	{Metric: Metric{ID: "cpu.guest", Title: "Virtual machines", Help: "Time given to virtual machines on this server.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuGuest, per: cpuTotal, scale: 100},
 }
 

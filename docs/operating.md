@@ -51,6 +51,9 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
 - Don't edit files that say "Managed by BulwarkCP": the panel writes them again.
 - Commands that were due while the server was off are made up only if you choose that for the command.
 - Removing the package keeps your sites, their certificates and the key.
+- A certificate request that fails is repeated once a day for a month; "Try again" repeats it at once. Names such as `shop.local` never get one, because no public authority can
+  check them. Settings, Certificates switches requests for new sites off; a site's overview switches off its HTTPS.
+- The monthly traffic under Monitoring is what the network cards count. The bill of your hoster can differ, for example when traffic inside its network is free.
 - Scheduled commands and deploys of a site have their home folder in `home`, which the website can't read. Move the sign-in files of Composer or npm there if you kept
   them in `tmp`.
 - The log check is one more pair of eyes. A single successful attack can stay below what it reports.

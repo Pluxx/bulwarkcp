@@ -83,6 +83,24 @@ export function newCatalog(): Entry[] {
   return list;
 }
 
+/** What a virtual server adds. One disk is slow and a program was ended, so that the warnings show. */
+export function virtualMetrics(): Entry[] {
+  const mark = { ...on, virtual: true };
+  const list = [
+    metric('cpu.steal', 'cpu', 'Taken by the host', 'percent', { base: 14, swing: 1, noise: 1 }, { ...mark, chart: 'cpu.states', max: 100, warn: 10, help: 'Time a virtual server was ready to run, but the host gave the processor to others.' }),
+    metric('pressure.memory.full', 'memory', 'Everything waits for memory', 'percent', { base: 0.2, swing: 0.2, noise: 0.1 }, { ...mark, chart: 'pressure', max: 100, warn: 20, help: 'Share of time in which nothing could run because of memory.' }),
+    metric('memory.oom_kills', 'memory', 'Ended programs', 'per_second', { base: 0, swing: 0, noise: 0 }, { ...mark, warn: 0.001, help: 'Programs the kernel ended because no memory was left.' }),
+    metric('swap.in', 'memory', 'swap in', 'bytes_per_second', { base: 60_000, swing: 20_000, noise: 9000 }, { ...mark, chart: 'swap.traffic', help: 'Memory read back from the disk.' }),
+    metric('swap.out', 'memory', 'swap out', 'bytes_per_second', { base: 30_000, swing: 20_000, noise: 9000 }, { ...mark, chart: 'swap.traffic', help: 'Memory written to the disk.' }),
+    metric('pressure.io.full', 'disk', 'Everything waits for disks', 'percent', { base: 1.7, swing: 1, noise: 0.5 }, { ...mark, chart: 'pressure', max: 100, warn: 20, help: 'Share of time in which nothing could run because of the disks.' }),
+    metric('disk.sda.read_time', 'disk', 'sda time per read', 'milliseconds', { base: 1.2, swing: 0.6, noise: 0.4 }, { ...mark, chart: 'disk.sda.time', help: 'How long a read takes on average.' }),
+    metric('disk.sda.write_time', 'disk', 'sda time per write', 'milliseconds', { base: 6, swing: 3, noise: 2 }, { ...mark, chart: 'disk.sda.time', help: 'How long a write takes on average.' }),
+    metric('conntrack.used', 'network', 'Connection table of the firewall', 'percent', { base: 3, swing: 1, noise: 0.5 }, { ...mark, max: 100, warn: 80, help: 'Share of the table in use. New connections fail when it is full.' }),
+    metric('tcp.retransmits', 'network', 'Repeated packets', 'per_second', { base: 0.7, swing: 0.4, noise: 0.3 }, { ...mark, chart: 'tcp.trouble', help: 'Packets sent again because no answer came.' }),
+  ];
+  return list;
+}
+
 const hash = (text: string) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16_777_619), 2_166_136_261) >>> 0;
 const noise = (seed: number) => {
   const x = Math.sin(seed) * 43_758.5453;

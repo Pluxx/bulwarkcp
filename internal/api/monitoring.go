@@ -83,6 +83,9 @@ func (s *Server) ListMetrics(ctx context.Context, in apigen.ListMetricsRequestOb
 	})
 	return apigen.ListMetrics200JSONResponse(mapAll(all, func(m metrics.Metric) apigen.Metric {
 		out := apigen.Metric{ID: m.ID, Group: apigen.MetricGroup(m.Group), Title: m.Title, Help: &m.Help, Unit: apigen.MetricUnit(m.Unit), Kind: "gauge", Max: positive(m.Max), Warn: positive(m.Warn), Enabled: m.Enabled, Default: m.Default}
+		if m.Virtual {
+			out.Virtual = &m.Virtual
+		}
 		if m.Rate() {
 			out.Kind = "rate"
 		}
@@ -164,6 +167,41 @@ func (s *Server) SelectMetrics(ctx context.Context, in apigen.SelectMetricsReque
 	slices.Sort(chosen)
 	note(ctx, "count", len(chosen))
 	return apigen.SelectMetrics204Response{}, metrics.Select(ctx, s.Store, chosen)
+}
+
+func (s *Server) GetServerTraffic(ctx context.Context, _ apigen.GetServerTrafficRequestObject) (apigen.GetServerTrafficResponseObject, error) {
+	plan, err := metrics.LoadTrafficPlan(ctx, s.Store)
+	if err != nil {
+		return nil, err
+	}
+	counted, err := metrics.LoadTrafficMonths(ctx, s.Store)
+	if err != nil {
+		return nil, err
+	}
+	out := apigen.GetServerTraffic200JSONResponse{
+		Plan: apigen.TrafficPlan{Enabled: plan.Enabled, LimitGb: plan.LimitGB, Received: plan.Received, StartDay: plan.StartDay},
+	}
+	slices.Reverse(counted.Months)
+	if len(counted.Months) > 0 {
+		out.Used = plan.Used(counted.Months[0])
+	}
+	raw, err := json.Marshal(append([]metrics.TrafficMonth{}, counted.Months...))
+	if err != nil {
+		return nil, err
+	}
+	return out, json.Unmarshal(raw, &out.Months)
+}
+
+func (s *Server) SetServerTraffic(ctx context.Context, in apigen.SetServerTrafficRequestObject) (apigen.SetServerTrafficResponseObject, error) {
+	plan := metrics.TrafficPlan{Enabled: in.Body.Enabled, LimitGB: in.Body.LimitGb, Received: in.Body.Received, StartDay: in.Body.StartDay}
+	if plan.LimitGB < 0 || plan.LimitGB > 100_000_000 {
+		return nil, badInput("limit_gb", "Enter up to 100000000 GB, or 0 for no limit.")
+	}
+	if plan.StartDay < 1 || plan.StartDay > 28 {
+		return nil, badInput("start_day", "Choose a day from 1 to 28.")
+	}
+	note(ctx, "plan", plan)
+	return apigen.SetServerTraffic204Response{}, metrics.SaveTrafficPlan(ctx, s.Store, plan)
 }
 
 func (s *Server) GetMetrics(ctx context.Context, in apigen.GetMetricsRequestObject) (apigen.GetMetricsResponseObject, error) {

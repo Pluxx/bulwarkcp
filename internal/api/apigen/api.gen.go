@@ -3880,7 +3880,10 @@ type Metric struct {
 	Max   *float32   `json:"max,omitempty"`
 	Title string     `json:"title"`
 	Unit  MetricUnit `json:"unit"`
-	Warn  *float32   `json:"warn,omitempty"`
+
+	// Virtual Belongs to those that matter on a virtual server; only set where the server is one
+	Virtual *bool    `json:"virtual,omitempty"`
+	Warn    *float32 `json:"warn,omitempty"`
 }
 
 // MetricGroup defines model for Metric.Group.
@@ -4191,6 +4194,9 @@ type PanelBackupPlan struct {
 type PanelSettings struct {
 	AcmeEmail   string `json:"acme_email"`
 	AcmeStaging bool   `json:"acme_staging"`
+
+	// AutoCertificates New sites get a certificate, and first requests that failed are repeated once a day; on when missing. Working certificates are renewed anyway. Left out in a change = keep
+	AutoCertificates *bool `json:"auto_certificates,omitempty"`
 
 	// AutoRestartHour Hour in which the server restarts on its own when an update needs it; -1: never. Left out in a change = keep
 	AutoRestartHour     *int `json:"auto_restart_hour,omitempty"`
@@ -4644,6 +4650,23 @@ type ServerTime struct {
 	Zone    string `json:"zone"`
 }
 
+// ServerTraffic defines model for ServerTraffic.
+type ServerTraffic struct {
+	// Months Newest first, with the running one
+	Months []struct {
+		Received int64 `json:"received"`
+		Sent     int64 `json:"sent"`
+
+		// Since Later than start when counting began in between
+		Since int64 `json:"since"`
+		Start int64 `json:"start"`
+	} `json:"months"`
+	Plan TrafficPlan `json:"plan"`
+
+	// Used Bytes of the running month that count towards the limit
+	Used int64 `json:"used"`
+}
+
 // ServiceAction defines model for ServiceAction.
 type ServiceAction struct {
 	Action  ServiceActionAction `json:"action"`
@@ -4665,9 +4688,11 @@ type Session struct {
 
 // SessionInfo defines model for SessionInfo.
 type SessionInfo struct {
-	Csrf     string         `json:"csrf"`
-	Features *[]FeatureName `json:"features,omitempty"`
-	Hostname *string        `json:"hostname,omitempty"`
+	// AutoCertificates New sites can get a certificate by themselves
+	AutoCertificates *bool          `json:"auto_certificates,omitempty"`
+	Csrf             string         `json:"csrf"`
+	Features         *[]FeatureName `json:"features,omitempty"`
+	Hostname         *string        `json:"hostname,omitempty"`
 
 	// Languages Language packs people can use besides English
 	Languages        *[]string        `json:"languages,omitempty"`
@@ -5229,6 +5254,20 @@ type TrafficHour struct {
 	Visitors int64 `json:"visitors"`
 }
 
+// TrafficPlan defines model for TrafficPlan.
+type TrafficPlan struct {
+	Enabled bool `json:"enabled"`
+
+	// LimitGb Included each month, in GB of 10^9 bytes; an alert comes at 80 and 100 %. 0 means no limit
+	LimitGb int64 `json:"limit_gb"`
+
+	// Received Received data counts towards the limit, too, and not only what is sent
+	Received bool `json:"received"`
+
+	// StartDay Day on which a month of the plan begins
+	StartDay int `json:"start_day"`
+}
+
 // UndoResult defines model for UndoResult.
 type UndoResult struct {
 	JobID *int64 `json:"job_id,omitempty"`
@@ -5762,6 +5801,9 @@ type SetMailJSONRequestBody = MailInput
 // SelectMetricsJSONRequestBody defines body for SelectMetrics for application/json ContentType.
 type SelectMetricsJSONRequestBody = MetricSelection
 
+// SetServerTrafficJSONRequestBody defines body for SetServerTraffic for application/json ContentType.
+type SetServerTrafficJSONRequestBody = TrafficPlan
+
 // AddModuleJSONRequestBody defines body for AddModule for application/json ContentType.
 type AddModuleJSONRequestBody = ModuleInput
 
@@ -6283,6 +6325,12 @@ type ServerInterface interface {
 	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
 	WatchMetrics(w http.ResponseWriter, r *http.Request)
+	// GetServerTraffic Traffic of the whole server by month, and what the plan of the hoster includes
+	// (GET /metrics/traffic)
+	GetServerTraffic(w http.ResponseWriter, r *http.Request)
+	// SetServerTraffic Count the traffic of the server by month
+	// (PUT /metrics/traffic)
+	SetServerTraffic(w http.ResponseWriter, r *http.Request)
 	// ListModules Scripts that extend the panel
 	// (GET /modules)
 	ListModules(w http.ResponseWriter, r *http.Request)
@@ -6418,6 +6466,9 @@ type ServerInterface interface {
 	// SetBasicAuth Add or change a password-protected user
 	// (PUT /sites/{site_id}/basic-auth)
 	SetBasicAuth(w http.ResponseWriter, r *http.Request, siteID int64)
+	// RemoveSiteCertificate Run a site without a certificate
+	// (DELETE /sites/{site_id}/certificate)
+	RemoveSiteCertificate(w http.ResponseWriter, r *http.Request, siteID int64)
 	// CloneSite Copy a site, optionally as staging
 	// (POST /sites/{site_id}/clone)
 	CloneSite(w http.ResponseWriter, r *http.Request, siteID int64)
@@ -9116,6 +9167,34 @@ func (siw *ServerInterfaceWrapper) WatchMetrics(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetServerTraffic operation middleware
+func (siw *ServerInterfaceWrapper) GetServerTraffic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetServerTraffic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetServerTraffic operation middleware
+func (siw *ServerInterfaceWrapper) SetServerTraffic(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetServerTraffic(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListModules operation middleware
 func (siw *ServerInterfaceWrapper) ListModules(w http.ResponseWriter, r *http.Request) {
 
@@ -10150,6 +10229,32 @@ func (siw *ServerInterfaceWrapper) SetBasicAuth(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetBasicAuth(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveSiteCertificate operation middleware
+func (siw *ServerInterfaceWrapper) RemoveSiteCertificate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveSiteCertificate(w, r, siteID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13411,6 +13516,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sites/{site_id}/wordpress", wrapper.SetWordPressUpdates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/wordpress/updates", wrapper.UpdateWordPress)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/app", wrapper.InstallApp)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sites/{site_id}/certificate", wrapper.RemoveSiteCertificate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/suspend", wrapper.SuspendSite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/resume", wrapper.ResumeSite)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/restart", wrapper.RestartSite)
@@ -13629,6 +13735,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/features/{name}", wrapper.SetFeature)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics/catalog", wrapper.ListMetrics)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/metrics/catalog", wrapper.SelectMetrics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/metrics/traffic", wrapper.GetServerTraffic)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/metrics/traffic", wrapper.SetServerTraffic)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/metrics/live", wrapper.WatchMetrics)
 
 	return m
@@ -17776,6 +17884,77 @@ func (response WatchMetricsdefaultJSONResponse) VisitWatchMetricsResponse(w http
 	return err
 }
 
+type GetServerTrafficRequestObject struct {
+}
+
+type GetServerTrafficResponseObject interface {
+	VisitGetServerTrafficResponse(w http.ResponseWriter) error
+}
+
+type GetServerTraffic200JSONResponse ServerTraffic
+
+func (response GetServerTraffic200JSONResponse) VisitGetServerTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetServerTrafficdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetServerTrafficdefaultJSONResponse) VisitGetServerTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetServerTrafficRequestObject struct {
+	Body *SetServerTrafficJSONRequestBody
+}
+
+type SetServerTrafficResponseObject interface {
+	VisitSetServerTrafficResponse(w http.ResponseWriter) error
+}
+
+type SetServerTraffic204Response struct {
+}
+
+func (response SetServerTraffic204Response) VisitSetServerTrafficResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetServerTrafficdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetServerTrafficdefaultJSONResponse) VisitSetServerTrafficResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListModulesRequestObject struct {
 }
 
@@ -19516,6 +19695,45 @@ type SetBasicAuthdefaultJSONResponse struct {
 }
 
 func (response SetBasicAuthdefaultJSONResponse) VisitSetBasicAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSiteCertificateRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type RemoveSiteCertificateResponseObject interface {
+	VisitRemoveSiteCertificateResponse(w http.ResponseWriter) error
+}
+
+type RemoveSiteCertificate202JSONResponse JobRef
+
+func (response RemoveSiteCertificate202JSONResponse) VisitRemoveSiteCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSiteCertificatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveSiteCertificatedefaultJSONResponse) VisitRemoveSiteCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -24349,6 +24567,12 @@ type StrictServerInterface interface {
 	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
 	WatchMetrics(ctx context.Context, request WatchMetricsRequestObject) (WatchMetricsResponseObject, error)
+	// GetServerTraffic Traffic of the whole server by month, and what the plan of the hoster includes
+	// (GET /metrics/traffic)
+	GetServerTraffic(ctx context.Context, request GetServerTrafficRequestObject) (GetServerTrafficResponseObject, error)
+	// SetServerTraffic Count the traffic of the server by month
+	// (PUT /metrics/traffic)
+	SetServerTraffic(ctx context.Context, request SetServerTrafficRequestObject) (SetServerTrafficResponseObject, error)
 	// ListModules Scripts that extend the panel
 	// (GET /modules)
 	ListModules(ctx context.Context, request ListModulesRequestObject) (ListModulesResponseObject, error)
@@ -24484,6 +24708,9 @@ type StrictServerInterface interface {
 	// SetBasicAuth Add or change a password-protected user
 	// (PUT /sites/{site_id}/basic-auth)
 	SetBasicAuth(ctx context.Context, request SetBasicAuthRequestObject) (SetBasicAuthResponseObject, error)
+	// RemoveSiteCertificate Run a site without a certificate
+	// (DELETE /sites/{site_id}/certificate)
+	RemoveSiteCertificate(ctx context.Context, request RemoveSiteCertificateRequestObject) (RemoveSiteCertificateResponseObject, error)
 	// CloneSite Copy a site, optionally as staging
 	// (POST /sites/{site_id}/clone)
 	CloneSite(ctx context.Context, request CloneSiteRequestObject) (CloneSiteResponseObject, error)
@@ -27894,6 +28121,61 @@ func (sh *strictHandler) WatchMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetServerTraffic operation middleware
+func (sh *strictHandler) GetServerTraffic(w http.ResponseWriter, r *http.Request) {
+	var request GetServerTrafficRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetServerTraffic(ctx, request.(GetServerTrafficRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetServerTraffic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetServerTrafficResponseObject); ok {
+		if err := validResponse.VisitGetServerTrafficResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetServerTraffic operation middleware
+func (sh *strictHandler) SetServerTraffic(w http.ResponseWriter, r *http.Request) {
+	var request SetServerTrafficRequestObject
+
+	var body SetServerTrafficJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetServerTraffic(ctx, request.(SetServerTrafficRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetServerTraffic")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetServerTrafficResponseObject); ok {
+		if err := validResponse.VisitSetServerTrafficResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListModules operation middleware
 func (sh *strictHandler) ListModules(w http.ResponseWriter, r *http.Request) {
 	var request ListModulesRequestObject
@@ -29115,6 +29397,32 @@ func (sh *strictHandler) SetBasicAuth(w http.ResponseWriter, r *http.Request, si
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetBasicAuthResponseObject); ok {
 		if err := validResponse.VisitSetBasicAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveSiteCertificate operation middleware
+func (sh *strictHandler) RemoveSiteCertificate(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request RemoveSiteCertificateRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveSiteCertificate(ctx, request.(RemoveSiteCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveSiteCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveSiteCertificateResponseObject); ok {
+		if err := validResponse.VisitRemoveSiteCertificateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

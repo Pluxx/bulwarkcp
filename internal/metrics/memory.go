@@ -114,11 +114,11 @@ func vmstat() *source {
 	}
 	page := func(slot int, id, chart, title, help string, scale float64) def {
 		d := event(slot, id, chart, title, help)
-		d.Unit, d.scale = bytesPerSec, scale
+		d.Unit, d.scale, d.Virtual = bytesPerSec, scale, chart == "swap.traffic"
 		return d
 	}
 	killed := event(6, "memory.oom_kills", "", "Programs ended for lack of memory", "Programs the kernel ended because memory ran out.")
-	killed.Warn = 0.001
+	killed.Warn, killed.Default, killed.Virtual = 0.001, true, true
 	return &source{name: "vmstat", size: 9,
 		read: keyed("/proc/vmstat", "pswpin", "pswpout", "pgpgin", "pgpgout", "pgfault", "pgmajfault", "oom_kill", "pgscan_direct", "pgsteal_kswapd"),
 		defs: []def{
@@ -201,7 +201,7 @@ func pressureSources(r *reader) (out []*source) {
 			s.defs = append(s.defs, def{Metric: Metric{ID: "pressure." + p.id, Group: p.group, Title: "Waiting for " + p.what, Help: p.some, Unit: percent, Chart: "pressure", Max: 100, Warn: 40}, calc: rate, scale: 1e-4})
 		}
 		if p.full != "" {
-			s.defs = append(s.defs, def{Metric: Metric{ID: "pressure." + p.id + ".full", Group: p.group, Title: "Everything waits for " + p.what, Help: p.full, Unit: percent, Chart: "pressure", Max: 100, Warn: 20}, calc: rate, slot: 1, scale: 1e-4})
+			s.defs = append(s.defs, def{Metric: Metric{ID: "pressure." + p.id + ".full", Group: p.group, Title: "Everything waits for " + p.what, Help: p.full, Unit: percent, Chart: "pressure", Max: 100, Warn: 20, Default: p.id != "irq", Virtual: p.id != "irq"}, calc: rate, slot: 1, scale: 1e-4})
 		}
 		out = append(out, s)
 	}

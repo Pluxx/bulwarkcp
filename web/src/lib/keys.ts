@@ -3,7 +3,7 @@ export const keys = {
   session: ['session'],
   features: ['features'],
   dashboard: ['dashboard'],
-  metrics: { all: ['metrics'], catalog: ['metrics', 'catalog'], history: (hours: number, ids = '') => ['metrics', 'history', hours, ids] },
+  metrics: { all: ['metrics'], traffic: ['metrics', 'traffic'], catalog: ['metrics', 'catalog'], history: (hours: number, ids = '') => ['metrics', 'history', hours, ids] },
   search: (q: string) => ['search', q],
   jobs: { all: ['jobs'], list: (filter: object = {}) => ['jobs', 'list', filter], one: (id: number) => ['jobs', 'one', id] },
   sites: {

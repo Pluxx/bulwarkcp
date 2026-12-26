@@ -1,5 +1,6 @@
 import type { components } from '../src/lib/api/schema.d.ts';
 import { MockError, startJob, type Handler } from './handlers.ts';
+import { virtualMetrics } from './metrics.ts';
 import type { World } from './world.ts';
 
 type S = components['schemas'];
@@ -7,7 +8,7 @@ const MIB = 1024 ** 2;
 const DAY = 86_400;
 const TOKEN = 'mock-ssh-token';
 
-/** `care=` in /api/__mock, several with commas: rebuild, unsaved, nokeys, foreign, noquota, noswap, noclock, nodisks, nomail, stuck. */
+/** `care=` in /api/__mock, several with commas: rebuild, unsaved, nokeys, foreign, noquota, noswap, noclock, nodisks, nomail, stuck, virtual, traffic, nocertificates. */
 function newCare(world: World) {
   const has = (name: string) => world.care.split(',').includes(name);
   const now = world.now();
@@ -59,7 +60,32 @@ function sshOf(world: World) {
 const LINES = ['nginx[812]: 2026/12/26 02:11:40 [warn] 812#812: *5 an upstream response is buffered to a temporary file', 'systemd[1]: Started bulwarkcp-api.service - BulwarkCP panel.', 'sshd[4711]: Accepted publickey for robin from 198.51.100.24 port 51122 ssh2: ED25519 SHA256:mock', 'mariadbd[903]: [ERROR] Aborted connection 88 to db: "shop" user: "shop" host: "localhost"', 'kernel: nvme nvme0: 16/0/0 default/read/poll queues', '(s_shop) sshd[5120]: Accepted password for root'];
 
 /** Looking after the server (ADR 33). */
+const GB = 1e9;
+/** Several months that a server has counted; without `traffic` nobody counts. */
+function newTraffic(world: World): S['ServerTraffic'] {
+  if (!world.care.split(',').includes('traffic')) return { plan: { enabled: false, limit_gb: 0, received: false, start_day: 1 }, used: 0, months: [] };
+  const start = (back: number) => Date.UTC(2026, 11 - back, 1) / 1000;
+  const months = [[90, 921], [140, 660], [118, 702]].map(([received, sent], back) => ({ start: start(back), since: start(back) + (back === 2 ? 11 * 86_400 : 0), received: received! * GB, sent: sent! * GB }));
+  return { plan: { enabled: true, limit_gb: 1000, received: false, start_day: 1 }, used: months[0]!.sent, months };
+}
+const traffic = new WeakMap<World, S['ServerTraffic']>();
+const virtual = new WeakMap<World, ReturnType<typeof virtualMetrics>>();
+/** The catalog of the server; a virtual one has more in it. */
+export function catalogOf(world: World) {
+  if (!world.care.split(',').includes('virtual')) return world.catalog;
+  if (!virtual.has(world)) virtual.set(world, virtualMetrics());
+  return [...world.catalog, ...virtual.get(world)!];
+}
+
 export const careHandlers = {
+  getServerTraffic({ world }) {
+    if (!traffic.has(world)) traffic.set(world, newTraffic(world));
+    return traffic.get(world)!;
+  },
+  setServerTraffic({ world, body }) {
+    if (body.start_day > 28) throw new MockError(422, 'invalid', 'Choose a day from 1 to 28.', 'start_day');
+    traffic.set(world, { ...newTraffic(world), ...traffic.get(world), plan: body });
+  },
   getPanelBackup: ({ world }) => careOf(world).backup,
   setPanelBackup({ world, body: { password, ...plan } }) {
     const { backup } = careOf(world);

@@ -6,6 +6,8 @@ export type Range = (typeof RANGES)[number];
 
 export const catalogOptions = () => ({ queryKey: keys.metrics.catalog, queryFn: () => ok(api.GET('/metrics/catalog')), staleTime: 10 * 60_000 });
 
+export const trafficOptions = () => ({ queryKey: keys.metrics.traffic, queryFn: () => ok(api.GET('/metrics/traffic')), staleTime: 60_000 });
+
 /** `ids` empty: everything that is recorded. */
 export const historyOptions = (hours: number, ids: string[] = []) => ({
   queryKey: keys.metrics.history(hours, ids.join()),

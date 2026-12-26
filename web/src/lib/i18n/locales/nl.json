@@ -1646,7 +1646,9 @@
    "languagesText": "Engels is er altijd. Iedereen kiest een van de andere in het menu bovenaan.",
    "languagesHelp": "Een browser laadt alleen de taal die hij toont.",
    "signIn": "Waarschuwen bij aanmelding met een nieuwe browser",
-   "signInHelp": "U krijgt een waarschuwing als iemand zich aanmeldt met een browser die het paneel nog niet kent."
+   "signInHelp": "U krijgt een waarschuwing als iemand zich aanmeldt met een browser die het paneel nog niet kent.",
+   "auto": "Certificaten voor nieuwe sites aanvragen",
+   "autoHelp": "Een mislukte aanvraag wordt een maand lang één keer per dag herhaald. Als dit uit staat, gebruiken nieuwe sites gewone HTTP tot u een certificaat aanvraagt of er zelf een uploadt. Werkende certificaten worden nog steeds vernieuwd."
   },
   "settings.tunnel": {
    "text": "Een SSH-tunnel werkt altijd, wat hier ook is ingesteld. Voer dit uit op uw computer, met uw gebruiker en het adres van de server:",
@@ -2262,7 +2264,8 @@
    "uptime": "Melden als de site offline is",
    "uptimeHelp": "Opent de site elke 5 minuten, met ingang van nu. Laat dit uitgeschakeld tot het domein hierheen wijst en de code aanwezig is.",
    "leave": "De site is nog niet aangemaakt en de ingevoerde gegevens gaan verloren.",
-   "noWildcard": "Voer een domein zonder wildcard in. Een beheerder kan er een instellen."
+   "noWildcard": "Voer een domein zonder wildcard in. Een beheerder kan er een instellen.",
+   "noAuto": "Nieuwe sites krijgen niet vanzelf een certificaat; dat is uitgeschakeld in de instellingen. U kunt er een aanvragen onder Certificaten."
   },
   "sites.tile": {
    "failed": "Kan niet worden geladen",
@@ -4384,7 +4387,8 @@
    "web": "Ook websites en het paneel blokkeren",
    "from": "Van",
    "to": "Aan",
-   "code": "Status"
+   "code": "Status",
+   "auto_certificates": "Certificaten voor nieuwe sites aanvragen"
   },
   "history.link": {
    "history": "Geschiedenis"
@@ -4695,7 +4699,6 @@
    "limit": "Limiet",
    "share": "Aandeel",
    "none": "Geen",
-   "percent": "{percent} %",
    "empty": "Nog geen sites"
   },
   "system.time": {
@@ -4761,6 +4764,61 @@
   },
   "ui.command": {
    "copy": "Opdracht kopiëren"
+  },
+  "certificates.https": {
+   "off": "HTTPS uitschakelen",
+   "stop": "Niet meer proberen",
+   "offTitle": "HTTPS voor {site} uitschakelen?",
+   "offBody": "De site is dan alleen nog via HTTP bereikbaar: wachtwoorden en formulieren worden onversleuteld verzonden. Browsers die HTTPS voor deze site hebben onthouden, kunnen de site niet meer openen. Het certificaat blijft onder Certificaten staan tot het wordt verwijderd.",
+   "stopTitle": "Geen certificaat meer aanvragen voor {site}?",
+   "stopBody": "De site blijft via HTTP bereikbaar, onversleuteld. U kunt op elk moment opnieuw een certificaat aanvragen."
+  },
+  "monitoring.traffic": {
+   "title": "Dataverkeer per maand",
+   "text": "Wat de hele server verzendt en ontvangt. Bij veel hosters is een vaste hoeveelheid inbegrepen.",
+   "off": "Op dit moment wordt er niet geteld.",
+   "turnOn": "Dataverkeer tellen",
+   "settings": "Instellingen",
+   "waiting": "De eerste cijfers komen binnen een minuut.",
+   "used": "{used} van {total} gebruikt",
+   "free": "{used} gebruikt, geen limiet ingesteld",
+   "month": "Maand",
+   "received": "Ontvangen",
+   "sent": "Verzonden",
+   "since": "geteld sinds {date}",
+   "from": "vanaf {date}"
+  },
+  "monitoring.trafficPlan": {
+   "title": "Dataverkeer per maand tellen",
+   "enabled": "Het dataverkeer van deze server tellen",
+   "enabledHelp": "Kost één kleine meting per minuut. Het tellen begint nu; eerder dataverkeer is niet bekend.",
+   "limit": "Inbegrepen dataverkeer in GB",
+   "limitHelp": "1 TB is 1000 GB. U krijgt een waarschuwing bij 80 en bij 100 %. Leeg betekent geen limiet.",
+   "badLimit": "Voer een geheel getal tot 100000000 in.",
+   "received": "Ontvangen data telt ook mee",
+   "receivedHelp": "De meeste hosters tellen alleen wat de server verzendt.",
+   "day": "Eerste dag van de maand",
+   "dayHelp": "De dag waarop bij uw hoster een nieuwe maand begint, van 1 tot 28.",
+   "badDay": "Voer een dag van 1 tot 28 in.",
+   "cancel": "Annuleren",
+   "save": "Opslaan",
+   "saved": "Instellingen opgeslagen"
+  },
+  "monitoring.trafficUse": {
+   "label": "Dataverkeer deze maand",
+   "of": "{used} van {total}"
+  },
+  "overview.virtual": {
+   "title": "Tekenen van een gedeelde of overbelaste host",
+   "steal": "Door de host ingenomen",
+   "memory": "Alles wacht op geheugen",
+   "disks": "Alles wacht op schijven",
+   "killed": "Beëindigd door geheugentekort",
+   "swap": "Swapverkeer",
+   "latency": "Tijd per schijftoegang",
+   "firewall": "Firewalltabel in gebruik",
+   "repeated": "Herhaalde pakketten",
+   "hour": "in het afgelopen uur"
   }
  },
  "server": {
@@ -7102,6 +7160,16 @@
   "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.": "Deze sleutel is elders in gebruik. Een shell heeft een eigen sleutel nodig; maak een nieuwe met ssh-keygen.",
   "Waiting updates: {0}. The page of the site lists them.": "Wachtende updates: {0}. De pagina van de site toont ze.",
   "The panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again.": "Het paneel is opnieuw gestart terwijl een back-up de bestanden van deze site verving. De site is mogelijk offline, met oude en nieuwe bestanden door elkaar. Zet de back-up opnieuw terug.",
-  "{0} signed in with a new browser": "{0} heeft zich aangemeld met een nieuwe browser"
+  "{0} signed in with a new browser": "{0} heeft zich aangemeld met een nieuwe browser",
+  "Choose a day from 1 to 28.": "Kies een dag van 1 tot 28.",
+  "Enter up to 100000000 GB, or 0 for no limit.": "Voer maximaal 100000000 GB in, of 0 voor geen limiet.",
+  "No certificate was requested: that is switched off in the settings.": "Er is geen certificaat aangevraagd: dat is uitgeschakeld in de instellingen.",
+  "No certificate was requested: {0} only works in private networks, so no public authority can check it.": "Er is geen certificaat aangevraagd: {0} werkt alleen in privénetwerken, dus geen openbare instantie kan de naam controleren.",
+  "Switch off HTTPS for {0}": "HTTPS uitschakelen voor {0}",
+  "The server has used more than 80 % of its traffic for this month": "De server heeft meer dan 80 % van het dataverkeer voor deze maand gebruikt",
+  "The server has used up its traffic for this month": "De server heeft het dataverkeer voor deze maand opgebruikt",
+  "This site has no certificate.": "Deze site heeft geen certificaat.",
+  "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Uw limiet is {0} GB. Meer kan extra kosten of de server vertragen, afhankelijk van uw hoster. Bekijk het dataverkeer van uw sites of wijzig de limiet onder Monitoring.",
+  "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} werkt alleen in privénetwerken, dus geen openbare instantie kan de naam controleren. Upload in plaats daarvan een eigen certificaat."
  }
 }

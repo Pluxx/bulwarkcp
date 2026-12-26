@@ -1646,7 +1646,9 @@
    "languagesText": "L’inglese è sempre disponibile. Ogni persona sceglie una delle altre nel menu in alto.",
    "languagesHelp": "Il browser carica solo la lingua che mostra.",
    "signIn": "Avvisa per gli accessi con un nuovo browser",
-   "signInHelp": "Ricevi un avviso quando qualcuno accede con un browser che il pannello non conosce ancora."
+   "signInHelp": "Ricevi un avviso quando qualcuno accede con un browser che il pannello non conosce ancora.",
+   "auto": "Richiedi certificati per i nuovi siti",
+   "autoHelp": "Una richiesta non riuscita viene ripetuta una volta al giorno per un mese. Se è disattivato, i nuovi siti usano HTTP senza crittografia finché non si richiede un certificato o se ne carica uno proprio. I certificati funzionanti continuano a essere rinnovati."
   },
   "settings.tunnel": {
    "text": "Un tunnel SSH funziona sempre, indipendentemente da queste impostazioni. Eseguire questo comando sul proprio computer, con il proprio utente e l’indirizzo del server:",
@@ -2262,7 +2264,8 @@
    "uptime": "Avvisami se non è disponibile",
    "uptimeHelp": "Apre il sito ogni 5 minuti, a partire da ora. Lascialo disattivato finché il dominio non punta qui e il codice non è pronto.",
    "leave": "Il sito non è ancora creato e i dati inseriti andrebbero persi.",
-   "noWildcard": "Inserire un dominio senza wildcard. Un amministratore può configurarne uno."
+   "noWildcard": "Inserire un dominio senza wildcard. Un amministratore può configurarne uno.",
+   "noAuto": "I nuovi siti non ricevono un certificato da soli; è disattivato nelle impostazioni. È possibile richiederne uno in Certificati."
   },
   "sites.tile": {
    "failed": "Impossibile caricare",
@@ -4384,7 +4387,8 @@
    "web": "Blocca anche i siti e il pannello",
    "from": "Da",
    "to": "A",
-   "code": "Stato"
+   "code": "Stato",
+   "auto_certificates": "Richiedi certificati per i nuovi siti"
   },
   "history.link": {
    "history": "Cronologia"
@@ -4695,7 +4699,6 @@
    "limit": "Limite",
    "share": "Quota",
    "none": "Nessuno",
-   "percent": "{percent} %",
    "empty": "Ancora nessun sito"
   },
   "system.time": {
@@ -4761,6 +4764,61 @@
   },
   "ui.command": {
    "copy": "Copia comando"
+  },
+  "certificates.https": {
+   "off": "Disattiva HTTPS",
+   "stop": "Non riprovare più",
+   "offTitle": "Disattivare HTTPS per {site}?",
+   "offBody": "Il sito sarà raggiungibile solo tramite HTTP: password e moduli viaggiano senza crittografia. I browser che ricordano HTTPS per questo sito non potranno più aprirlo. Il certificato resta in Certificati finché non viene eliminato.",
+   "stopTitle": "Non richiedere più un certificato per {site}?",
+   "stopBody": "Il sito resta raggiungibile tramite HTTP, senza crittografia. È possibile richiedere di nuovo un certificato in qualsiasi momento."
+  },
+  "monitoring.traffic": {
+   "title": "Traffico per mese",
+   "text": "Ciò che l'intero server invia e riceve. Molti provider includono una quantità fissa.",
+   "off": "Al momento non viene conteggiato.",
+   "turnOn": "Conteggia il traffico",
+   "settings": "Impostazioni",
+   "waiting": "I primi valori arrivano entro un minuto.",
+   "used": "{used} di {total} usati",
+   "free": "{used} usati, nessun limite impostato",
+   "month": "Mese",
+   "received": "Ricevuto",
+   "sent": "Inviato",
+   "since": "conteggiato dal {date}",
+   "from": "dal {date}"
+  },
+  "monitoring.trafficPlan": {
+   "title": "Conteggia il traffico per mese",
+   "enabled": "Conteggia il traffico di questo server",
+   "enabledHelp": "Richiede una piccola lettura al minuto. Il conteggio inizia ora; il traffico precedente non è noto.",
+   "limit": "Traffico incluso in GB",
+   "limitHelp": "1 TB corrisponde a 1000 GB. Si riceve un avviso all'80 e al 100 %. Vuoto significa nessun limite.",
+   "badLimit": "Inserire un numero intero fino a 100000000.",
+   "received": "Contano anche i dati ricevuti",
+   "receivedHelp": "La maggior parte dei provider conta solo ciò che il server invia.",
+   "day": "Primo giorno del mese",
+   "dayHelp": "Il giorno in cui il provider inizia un nuovo mese, da 1 a 28.",
+   "badDay": "Inserire un giorno da 1 a 28.",
+   "cancel": "Annulla",
+   "save": "Salva",
+   "saved": "Impostazioni salvate"
+  },
+  "monitoring.trafficUse": {
+   "label": "Traffico di questo mese",
+   "of": "{used} di {total}"
+  },
+  "overview.virtual": {
+   "title": "Segnali di un host condiviso o sovraccarico",
+   "steal": "Sottratto dall'host",
+   "memory": "Tutto attende la memoria",
+   "disks": "Tutto attende i dischi",
+   "killed": "Terminati per mancanza di memoria",
+   "swap": "Traffico di swap",
+   "latency": "Tempo per accesso al disco",
+   "firewall": "Tabella del firewall in uso",
+   "repeated": "Pacchetti ripetuti",
+   "hour": "nell'ultima ora"
   }
  },
  "server": {
@@ -7102,6 +7160,16 @@
   "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.": "Questa chiave è già in uso altrove. Una shell ha bisogno di una chiave propria; ne crei una nuova con ssh-keygen.",
   "Waiting updates: {0}. The page of the site lists them.": "Aggiornamenti in attesa: {0}. La pagina del sito li elenca.",
   "The panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again.": "Il pannello è stato riavviato mentre un backup sostituiva i file di questo sito. Il sito potrebbe essere offline, con file vecchi e nuovi mescolati. Ripristini di nuovo il backup.",
-  "{0} signed in with a new browser": "{0} ha effettuato l’accesso con un nuovo browser"
+  "{0} signed in with a new browser": "{0} ha effettuato l’accesso con un nuovo browser",
+  "Choose a day from 1 to 28.": "Scegliere un giorno da 1 a 28.",
+  "Enter up to 100000000 GB, or 0 for no limit.": "Inserire fino a 100000000 GB, oppure 0 per nessun limite.",
+  "No certificate was requested: that is switched off in the settings.": "Non è stato richiesto alcun certificato: è disattivato nelle impostazioni.",
+  "No certificate was requested: {0} only works in private networks, so no public authority can check it.": "Non è stato richiesto alcun certificato: {0} funziona solo nelle reti private, quindi nessuna autorità pubblica può verificarlo.",
+  "Switch off HTTPS for {0}": "Disattiva HTTPS per {0}",
+  "The server has used more than 80 % of its traffic for this month": "Il server ha usato più dell'80 % del traffico di questo mese",
+  "The server has used up its traffic for this month": "Il server ha esaurito il traffico di questo mese",
+  "This site has no certificate.": "Questo sito non ha un certificato.",
+  "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Il limite è di {0} GB. Superarlo può comportare costi aggiuntivi o rallentare il server, a seconda del provider. Controllare il traffico dei siti o modificare il limite in Monitoraggio.",
+  "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} funziona solo nelle reti private, quindi nessuna autorità pubblica può verificarlo. Caricare invece un certificato proprio."
  }
 }

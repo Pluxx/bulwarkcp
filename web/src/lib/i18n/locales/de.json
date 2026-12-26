@@ -1646,7 +1646,9 @@
    "languagesText": "Englisch ist immer dabei. Jede Person wählt eine der anderen im Menü oben.",
    "languagesHelp": "Ein Browser lädt nur die Sprache, die er anzeigt.",
    "signIn": "Bei Anmeldungen mit einem neuen Browser warnen",
-   "signInHelp": "Sie erhalten einen Alarm, wenn sich jemand mit einem Browser anmeldet, den das Panel noch nicht kennt."
+   "signInHelp": "Sie erhalten einen Alarm, wenn sich jemand mit einem Browser anmeldet, den das Panel noch nicht kennt.",
+   "auto": "Zertifikate für neue Websites anfordern",
+   "autoHelp": "Eine fehlgeschlagene Anfrage wird einen Monat lang einmal am Tag wiederholt. Ist das ausgeschaltet, nutzen neue Websites unverschlüsseltes HTTP, bis ein Zertifikat angefordert oder ein eigenes hochgeladen wird. Funktionierende Zertifikate werden weiterhin erneuert."
   },
   "settings.tunnel": {
    "text": "Ein SSH-Tunnel funktioniert immer, unabhängig von den Einstellungen hier. Führen Sie diesen Befehl auf Ihrem Computer aus, mit Ihrem Benutzer und der Adresse des Servers:",
@@ -2262,7 +2264,8 @@
    "uptime": "Benachrichtigen, wenn sie nicht erreichbar ist",
    "uptimeHelp": "Ruft die Website alle 5 Minuten ab, ab sofort. Erst einschalten, wenn die Domain hierher zeigt und Ihr Code vorhanden ist.",
    "leave": "Die Website wurde noch nicht erstellt, und Ihre Eingaben würden verloren gehen.",
-   "noWildcard": "Geben Sie eine Domain ohne Wildcard ein. Ein Administrator kann eine Wildcard einrichten."
+   "noWildcard": "Geben Sie eine Domain ohne Wildcard ein. Ein Administrator kann eine Wildcard einrichten.",
+   "noAuto": "Neue Websites erhalten nicht von selbst ein Zertifikat; das ist in den Einstellungen ausgeschaltet. Unter Zertifikate lässt sich eines anfordern."
   },
   "sites.tile": {
    "failed": "Konnte nicht geladen werden",
@@ -4384,7 +4387,8 @@
    "web": "Auch Websites und das Panel blockieren",
    "from": "Von",
    "to": "An",
-   "code": "Status"
+   "code": "Status",
+   "auto_certificates": "Zertifikate für neue Websites anfordern"
   },
   "history.link": {
    "history": "Verlauf"
@@ -4695,7 +4699,6 @@
    "limit": "Limit",
    "share": "Anteil",
    "none": "Keines",
-   "percent": "{percent} %",
    "empty": "Noch keine Websites"
   },
   "system.time": {
@@ -4761,6 +4764,61 @@
   },
   "ui.command": {
    "copy": "Befehl kopieren"
+  },
+  "certificates.https": {
+   "off": "HTTPS ausschalten",
+   "stop": "Nicht mehr versuchen",
+   "offTitle": "HTTPS für {site} ausschalten?",
+   "offBody": "Die Website ist dann nur noch über HTTP erreichbar: Passwörter und Formulare werden unverschlüsselt übertragen. Browser, die sich HTTPS für diese Website gemerkt haben, können sie nicht mehr öffnen. Das Zertifikat bleibt unter Zertifikate, bis es gelöscht wird.",
+   "stopTitle": "Kein Zertifikat mehr für {site} anfordern?",
+   "stopBody": "Die Website bleibt über HTTP erreichbar, unverschlüsselt. Ein Zertifikat lässt sich jederzeit wieder anfordern."
+  },
+  "monitoring.traffic": {
+   "title": "Datenverkehr nach Monat",
+   "text": "Was der ganze Server sendet und empfängt. Bei vielen Hostern ist eine feste Menge enthalten.",
+   "off": "Zurzeit wird nicht gezählt.",
+   "turnOn": "Datenverkehr zählen",
+   "settings": "Einstellungen",
+   "waiting": "Die ersten Zahlen kommen innerhalb einer Minute.",
+   "used": "{used} von {total} verbraucht",
+   "free": "{used} verbraucht, kein Limit festgelegt",
+   "month": "Monat",
+   "received": "Empfangen",
+   "sent": "Gesendet",
+   "since": "gezählt seit {date}",
+   "from": "ab {date}"
+  },
+  "monitoring.trafficPlan": {
+   "title": "Datenverkehr nach Monat zählen",
+   "enabled": "Datenverkehr dieses Servers zählen",
+   "enabledHelp": "Braucht eine kleine Messung pro Minute. Gezählt wird ab jetzt; früherer Datenverkehr ist nicht bekannt.",
+   "limit": "Enthaltener Datenverkehr in GB",
+   "limitHelp": "1 TB sind 1000 GB. Bei 80 und bei 100 % kommt eine Warnung. Leer bedeutet kein Limit.",
+   "badLimit": "Eine ganze Zahl bis 100000000 eingeben.",
+   "received": "Empfangene Daten zählen mit",
+   "receivedHelp": "Die meisten Hoster zählen nur, was der Server sendet.",
+   "day": "Erster Tag des Monats",
+   "dayHelp": "Der Tag, an dem beim Hoster ein neuer Monat beginnt, von 1 bis 28.",
+   "badDay": "Einen Tag von 1 bis 28 eingeben.",
+   "cancel": "Abbrechen",
+   "save": "Speichern",
+   "saved": "Einstellungen gespeichert"
+  },
+  "monitoring.trafficUse": {
+   "label": "Datenverkehr diesen Monat",
+   "of": "{used} von {total}"
+  },
+  "overview.virtual": {
+   "title": "Anzeichen für einen geteilten oder überlasteten Host",
+   "steal": "Vom Host entzogen",
+   "memory": "Alles wartet auf Speicher",
+   "disks": "Alles wartet auf Datenträger",
+   "killed": "Wegen Speichermangel beendet",
+   "swap": "Swap-Verkehr",
+   "latency": "Zeit pro Datenträgerzugriff",
+   "firewall": "Firewall-Tabelle belegt",
+   "repeated": "Wiederholte Pakete",
+   "hour": "in der letzten Stunde"
   }
  },
  "server": {
@@ -7102,6 +7160,16 @@
   "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.": "Dieser Schlüssel wird bereits an anderer Stelle verwendet. Eine Shell braucht einen eigenen Schlüssel; erstellen Sie mit ssh-keygen einen neuen.",
   "Waiting updates: {0}. The page of the site lists them.": "Ausstehende Updates: {0}. Die Seite der Website listet sie auf.",
   "The panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again.": "Das Panel wurde neu gestartet, während ein Backup die Dateien dieser Website ersetzte. Sie ist möglicherweise offline, und alte und neue Dateien sind gemischt. Stellen Sie das Backup noch einmal wieder her.",
-  "{0} signed in with a new browser": "{0} hat sich mit einem neuen Browser angemeldet"
+  "{0} signed in with a new browser": "{0} hat sich mit einem neuen Browser angemeldet",
+  "Choose a day from 1 to 28.": "Einen Tag von 1 bis 28 wählen.",
+  "Enter up to 100000000 GB, or 0 for no limit.": "Bis zu 100000000 GB eingeben, oder 0 für kein Limit.",
+  "No certificate was requested: that is switched off in the settings.": "Es wurde kein Zertifikat angefordert: Das ist in den Einstellungen ausgeschaltet.",
+  "No certificate was requested: {0} only works in private networks, so no public authority can check it.": "Es wurde kein Zertifikat angefordert: {0} funktioniert nur in privaten Netzen, daher kann keine öffentliche Zertifizierungsstelle den Namen prüfen.",
+  "Switch off HTTPS for {0}": "HTTPS für {0} ausschalten",
+  "The server has used more than 80 % of its traffic for this month": "Der Server hat mehr als 80 % seines Datenverkehrs für diesen Monat verbraucht",
+  "The server has used up its traffic for this month": "Der Server hat seinen Datenverkehr für diesen Monat aufgebraucht",
+  "This site has no certificate.": "Diese Website hat kein Zertifikat.",
+  "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Das Limit beträgt {0} GB. Mehr kann je nach Hoster zusätzlich kosten oder den Server verlangsamen. Den Datenverkehr der Websites ansehen oder das Limit unter Überwachung ändern.",
+  "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} funktioniert nur in privaten Netzen, daher kann keine öffentliche Zertifizierungsstelle den Namen prüfen. Stattdessen ein eigenes Zertifikat hochladen."
  }
 }

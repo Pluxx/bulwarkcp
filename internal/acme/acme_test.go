@@ -52,22 +52,16 @@ func TestBriefCertificateRenewsHalfway(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, got, c.want)
 		}
 	}
-	if got := RetryAfter(20, true); got != 4*time.Hour {
-		t.Errorf("an address waits %v", got)
-	}
 }
 
-func TestRetryAfter(t *testing.T) {
-	last := time.Duration(0)
-	for failures := range int64(20) {
-		got := RetryAfter(failures, false)
-		if got < time.Hour || got > day || got < last {
-			t.Fatalf("%d failures: %v after %v", failures, got, last)
+func TestPrivateName(t *testing.T) {
+	for name, private := range map[string]bool{
+		"shop.example.com": false, "xn--bcher-kva.de": false, "203.0.113.5": false, "2001:db8::5": false, "local.example.org": false, "shop.app": false,
+		"test.local": true, "nas": true, "db.internal": true, "a.home.arpa": true, "www.shop.lan": true,
+	} {
+		if got := PrivateName([]string{"fine.example.com", name}); (got == name) != private {
+			t.Errorf("%s: %q", name, got)
 		}
-		last = got
-	}
-	if last != day {
-		t.Fatalf("the pause ends at %v", last)
 	}
 }
 

@@ -63,7 +63,12 @@ func (s *Server) sessionInfo(ctx context.Context) (apigen.SessionInfo, error) {
 		}
 	}
 	name, err := s.Store.Setting(ctx, "hostname")
+	if err != nil {
+		return info, err
+	}
 	info.Hostname = &name
+	off, err := s.Store.Setting(ctx, jobs.SettingCertificatesOff)
+	info.AutoCertificates = ptr(off != "1")
 	return info, err
 }
 

@@ -299,3 +299,22 @@ func TestUptimeAddressIsAName(t *testing.T) {
 		}
 	}
 }
+
+func TestServerTraffic(t *testing.T) {
+	a := newTestAPI(t)
+	admin := a.as(auth.RoleAdmin)
+	if got := admin.want(200, "", "GET", "/metrics/traffic", nil); got["used"] != 0.0 || got["plan"].(map[string]any)["enabled"] != false || len(got["months"].([]any)) != 0 {
+		t.Fatalf("%v", got)
+	}
+	plan := map[string]any{"enabled": true, "limit_gb": 1000, "received": true, "start_day": 15}
+	a.as(auth.RoleDeveloper).want(403, "forbidden", "PUT", "/metrics/traffic", plan)
+	admin.want(422, "invalid", "PUT", "/metrics/traffic", map[string]any{"enabled": true, "limit_gb": 1, "received": true, "start_day": 31})
+	if w := admin.do("PUT", "/metrics/traffic", plan); w.Code != 204 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	a.exec(`INSERT INTO settings (key, value) VALUES ('server_traffic.months', '{"cards":{},"months":[{"start":1,"since":1,"received":9,"sent":9},{"start":2,"since":3,"received":10,"sent":5}]}')`)
+	got := admin.want(200, "", "GET", "/metrics/traffic", nil)
+	if first := got["months"].([]any)[0].(map[string]any); got["used"] != 15.0 || first["start"] != 2.0 || first["since"] != 3.0 || got["plan"].(map[string]any)["start_day"] != 15.0 {
+		t.Fatalf("%v", got)
+	}
+}

@@ -928,6 +928,24 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/certificate:
+    delete:
+      operationId: removeSiteCertificate
+      summary: Run a site without a certificate
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
   /sites/{site_id}/suspend:
     post:
       operationId: suspendSite
@@ -4906,6 +4924,31 @@ paths:
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
+  /metrics/traffic:
+    get:
+      operationId: getServerTraffic
+      summary: Traffic of the whole server by month, and what the plan of the hoster includes
+      x-role: viewer
+      x-mcp: observe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ServerTraffic'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setServerTraffic
+      summary: Count the traffic of the server by month
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrafficPlan'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
   /metrics/live:
     post:
       operationId: watchMetrics
@@ -5030,6 +5073,7 @@ components:
         passkey_supported: {type: boolean}
         reauth_until: {type: integer, format: int64}
         ldb: {type: boolean}
+        auto_certificates: {type: boolean, description: New sites can get a certificate by themselves}
         hostname: {type: string}
         languages: {type: array, items: {type: string}, description: Language packs people can use besides English}
         features:
@@ -7249,6 +7293,7 @@ components:
         require_2fa: {type: boolean}
         acme_email: {type: string, maxLength: 200}
         acme_staging: {type: boolean}
+        auto_certificates: {type: boolean, description: 'New sites get a certificate, and first requests that failed are repeated once a day; on when missing. Working certificates are renewed anyway. Left out in a change = keep'}
         hostname: {type: string, maxLength: 253, description: 'A name, or the public IP address of this server'}
         panel_ips:
           type: array
@@ -7671,6 +7716,32 @@ components:
         warn: {type: number}
         enabled: {type: boolean}
         default: {type: boolean}
+        virtual: {type: boolean, description: 'Belongs to those that matter on a virtual server; only set where the server is one'}
+    TrafficPlan:
+      type: object
+      required: [enabled, limit_gb, received, start_day]
+      properties:
+        enabled: {type: boolean}
+        limit_gb: {type: integer, format: int64, minimum: 0, maximum: 100000000, description: 'Included each month, in GB of 10^9 bytes; an alert comes at 80 and 100 %. 0 means no limit'}
+        received: {type: boolean, description: 'Received data counts towards the limit, too, and not only what is sent'}
+        start_day: {type: integer, minimum: 1, maximum: 28, description: Day on which a month of the plan begins}
+    ServerTraffic:
+      type: object
+      required: [plan, used, months]
+      properties:
+        plan: {$ref: '#/components/schemas/TrafficPlan'}
+        used: {type: integer, format: int64, description: Bytes of the running month that count towards the limit}
+        months:
+          type: array
+          description: Newest first, with the running one
+          items:
+            type: object
+            required: [start, since, received, sent]
+            properties:
+              start: {type: integer, format: int64}
+              since: {type: integer, format: int64, description: Later than start when counting began in between}
+              received: {type: integer, format: int64}
+              sent: {type: integer, format: int64}
     MetricSelection:
       type: object
       required: [enabled]

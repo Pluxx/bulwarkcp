@@ -159,6 +159,7 @@ func (s *Server) settings(ctx context.Context) (out apigen.PanelSettings, err er
 		PhpWayBack:          new(value(jobs.SettingPHPWayBack) != "0"),
 		SignInAlerts:        new(value(jobs.SettingSignInAlerts) != "0"),
 		AutoRestartHour:     new(jobs.RestartHour(value(jobs.SettingRestartHour))),
+		AutoCertificates:    new(value(jobs.SettingCertificatesOff) != "1"),
 		Http2:               new(value(jobs.SettingHTTP2Off) != "1"),
 		Http3:               new(value(jobs.SettingHTTP3Off) != "1"),
 		SaveMemory:          kernel.SavesMemory(),
@@ -370,6 +371,9 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 	if next.AutoRestartHour == nil {
 		next.AutoRestartHour = old.AutoRestartHour
 	}
+	if next.AutoCertificates == nil {
+		next.AutoCertificates = old.AutoCertificates
+	}
 	if next.Http2 == nil {
 		next.Http2 = old.Http2
 	}
@@ -404,10 +408,11 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 		for key, value := range map[string]string{
 			jobs.SettingOptional2FA: itoa(int(flag(!next.Require2Fa))), jobs.SettingACMEEmail: next.AcmeEmail, jobs.SettingACMEStaging: itoa(int(flag(next.AcmeStaging))),
 			jobs.SettingRestartHour: itoa(*next.AutoRestartHour), jobs.SettingHTTP2Off: itoa(int(flag(!*next.Http2))), jobs.SettingHTTP3Off: itoa(int(flag(!*next.Http3))),
-			jobs.SettingPHPWayBack:     itoa(int(flag(*next.PhpWayBack))),
-			jobs.SettingSignInAlerts:   itoa(int(flag(*next.SignInAlerts))),
-			jobs.SettingConfirmActions: itoa(int(flag(*next.ConfirmActions))),
-			jobs.SettingAutoUpdates:    itoa(int(flag(next.AutoSecurityUpdates))), jobs.SettingReport: string(next.Report),
+			jobs.SettingCertificatesOff: itoa(int(flag(!*next.AutoCertificates))),
+			jobs.SettingPHPWayBack:      itoa(int(flag(*next.PhpWayBack))),
+			jobs.SettingSignInAlerts:    itoa(int(flag(*next.SignInAlerts))),
+			jobs.SettingConfirmActions:  itoa(int(flag(*next.ConfirmActions))),
+			jobs.SettingAutoUpdates:     itoa(int(flag(next.AutoSecurityUpdates))), jobs.SettingReport: string(next.Report),
 			jobs.SettingHostnameWanted: next.Hostname, jobs.SettingPanelIPs: toJSON(next.PanelIps), jobs.SettingServerIPs: toJSON(next.ServerIps),
 		} {
 			if err := q.SetSetting(ctx, db.SetSettingParams{Key: key, Value: value}); err != nil {

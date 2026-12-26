@@ -178,8 +178,8 @@ func TestIssueFailures(t *testing.T) {
 		t.Fatalf("wrong DNS must not reach the CA: %v %+v", err, c)
 	}
 
-	if wait := time.Until(time.Unix(c.RenewAt, 0)); wait > time.Hour {
-		t.Fatalf("a new domain is looked at again only in %s", wait)
+	if wait := time.Until(time.Unix(c.RenewAt, 0)); wait < 23*time.Hour {
+		t.Fatalf("a domain that isn't ready is looked at again after %s", wait)
 	}
 
 	newDNS := newCA(t, ownAddress)
@@ -426,7 +426,7 @@ func TestPanelAtAddress(t *testing.T) {
 			t.Fatal("no error")
 		}
 	}
-	if again := time.Until(time.Unix(reload(t, r, cert).RenewAt, 0)); again > 4*time.Hour {
+	if again := time.Until(time.Unix(reload(t, r, cert).RenewAt, 0)); again > 12*time.Hour {
 		t.Errorf("the next attempt is in %s", again)
 	}
 
@@ -575,5 +575,61 @@ func TestRenewalsComeBeforeFirstRequests(t *testing.T) {
 	due, err := r.Store.DueCertificates(t.Context(), db.DueCertificatesParams{Now: now.Unix(), GiveUp: 1})
 	if err != nil || len(due) != 20 || due[0].NotAfter == 0 {
 		t.Fatalf("%v, %d due, first %+v", err, len(due), due[0])
+	}
+}
+
+func TestHopelessRequestsAreNotRepeated(t *testing.T) {
+	r, _ := newRun(t)
+	newCA(t, "")
+	now := time.Now()
+	used := func(name, domain string, notAfter int64) db.Certificate {
+		t.Helper()
+		c, site := requested(t, r, domain), newSite(t, r, name)
+		_, err := r.Store.DB.ExecContext(t.Context(), "UPDATE certificates SET renew_at = 1, state = 'failed', not_after = ? WHERE id = ?", notAfter, c.ID)
+		if err == nil {
+			err = r.Store.SetSiteCertificate(t.Context(), db.SetSiteCertificateParams{CertificateID: &c.ID, ID: site.ID})
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	private, first, working := used("nas", "nas.local", 0), used("fresh", "fresh.test", 0), used("old", "old.test", now.AddDate(0, 0, 9).Unix())
+	round := func(want ...string) {
+		t.Helper()
+		if err := renewDue(t.Context(), r.Deps); err != nil {
+			t.Fatal(err)
+		}
+		if got := len(jobKinds(t, r)); got != len(want) {
+			t.Fatalf("%d jobs, want %v", got, want)
+		}
+	}
+	if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: SettingCertificatesOff, Value: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	round("old")
+	if reload(t, r, working).State != "pending" || reload(t, r, first).State != "failed" || reload(t, r, private).State != "failed" {
+		t.Fatal("only certificates that worked are renewed while it is switched off")
+	}
+	if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: SettingCertificatesOff, Value: "0"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Store.DB.ExecContext(t.Context(), "UPDATE certificates SET renew_at = 1 WHERE not_after = 0"); err != nil {
+		t.Fatal(err)
+	}
+	round("old", "fresh")
+	if reload(t, r, private).RenewAt < now.Add(23*time.Hour).Unix() {
+		t.Fatal("a name of a private network stays due")
+	}
+}
+
+func TestNewSitesWithoutCertificate(t *testing.T) {
+	r, _ := newRun(t)
+	site := newSite(t, r, "shop")
+	if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: SettingCertificatesOff, Value: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := certificateForNewSite(t.Context(), r, site, SiteCreateArgs{SiteID: site.ID, Certificate: true}); err != nil || len(jobKinds(t, r)) != 0 {
+		t.Fatalf("%v %v", err, jobKinds(t, r))
 	}
 }

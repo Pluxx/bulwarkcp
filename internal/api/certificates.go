@@ -199,6 +199,9 @@ func (s *Server) RequestCertificate(ctx context.Context, in apigen.RequestCertif
 	if err != nil {
 		return nil, err
 	}
+	if name := acme.PrivateName(domains); name != "" {
+		return nil, badInput("domains", "%s only works in private networks, so no public authority can check it. Upload a certificate of your own instead.", name)
+	}
 	note(ctx, "domains", domains)
 	site, err := s.certificateSite(ctx, in.Body.SiteID, domains)
 	if err != nil {
@@ -592,4 +595,51 @@ func (s *Server) CheckDNS(ctx context.Context, in apigen.CheckDNSRequestObject) 
 	return apigen.CheckDNS200JSONResponse{
 		Domain: domain, Addresses: mapAll(result.Addresses, netip.Addr.String), PointsHere: result.Status == acme.DNSHere, Message: result.Message,
 	}, nil
+}
+
+// RemoveSiteCertificate takes a site back to plain HTTP. A request that never worked goes with it, so that nothing repeats it.
+func (s *Server) RemoveSiteCertificate(ctx context.Context, in apigen.RemoveSiteCertificateRequestObject) (apigen.RemoveSiteCertificateResponseObject, error) {
+	if _, err := s.site(ctx, in.SiteID, false); err != nil {
+		return nil, err
+	}
+	var ids []int64
+	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+		site, err := q.GetSite(ctx, in.SiteID)
+		if err != nil {
+			return notFoundOr(err)
+		}
+		if site.CertificateID == nil {
+			return problem(http.StatusConflict, "no_certificate", "This site has no certificate.")
+		}
+		cert, err := q.GetCertificate(ctx, *site.CertificateID)
+		if err != nil {
+			return err
+		}
+		if cert.State == "pending" && cert.RenewAt > time.Now().Unix() { // its job would switch HTTPS on again
+			return problem(http.StatusConflict, "running", "A job for this certificate is running already.")
+		}
+		note(ctx, "name", cert.Name)
+		if err := q.SetSiteCertificate(ctx, db.SetSiteCertificateParams{ID: site.ID}); err != nil {
+			return err
+		}
+		id, err := s.applySite(ctx, q, site, "Switch off HTTPS for")
+		if err != nil {
+			return err
+		}
+		ids = append(ids, id)
+		others, err := q.SitesOfCertificate(ctx, &cert.ID)
+		if err != nil || cert.Kind != "acme" || cert.NotAfter > 0 || len(others) > 0 {
+			return err
+		}
+		id, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "certificate.delete", Title: "Delete the certificate " + cert.Name, Lock: jobs.CertificateLock, SiteID: &site.ID, Args: jobs.CertificateArgs{ID: cert.ID}})
+		ids = append(ids, id)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		s.announce(ctx, id)
+	}
+	return apigen.RemoveSiteCertificate202JSONResponse{JobID: ids[0]}, nil
 }

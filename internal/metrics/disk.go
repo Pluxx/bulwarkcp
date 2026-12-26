@@ -37,8 +37,8 @@ var diskMetrics = []def{
 	{Metric: Metric{ID: "reads", Title: "reads", Help: "Read operations per second.", Unit: perSecond, Chart: "ops"}, calc: rate, slot: ioReads},
 	{Metric: Metric{ID: "writes", Title: "writes", Help: "Write operations per second.", Unit: perSecond, Chart: "ops"}, calc: rate, slot: ioWrites},
 	{Metric: Metric{ID: "busy", Title: "busy", Help: "Share of time with at least one operation in progress. SSDs can do more even at 100 %.", Unit: percent, Chart: "busy", Max: 100}, calc: rate, slot: ioBusyMillis, scale: 0.1},
-	{Metric: Metric{ID: "read_time", Title: "time per read", Help: "How long a read takes on average.", Unit: millis, Chart: "time"}, calc: share, slot: ioReadMillis, per: ioReads},
-	{Metric: Metric{ID: "write_time", Title: "time per write", Help: "How long a write takes on average.", Unit: millis, Chart: "time"}, calc: share, slot: ioWriteMillis, per: ioWrites},
+	{Metric: Metric{ID: "read_time", Title: "time per read", Help: "How long a read takes on average.", Unit: millis, Chart: "time", Virtual: true}, calc: share, slot: ioReadMillis, per: ioReads},
+	{Metric: Metric{ID: "write_time", Title: "time per write", Help: "How long a write takes on average.", Unit: millis, Chart: "time", Virtual: true}, calc: share, slot: ioWriteMillis, per: ioWrites},
 	{Metric: Metric{ID: "queue", Title: "queue", Help: "Operations waiting or in progress, on average.", Unit: count, Chart: "queue"}, calc: rate, slot: ioWaitMillis, scale: 1e-3},
 	{Metric: Metric{ID: "in_flight", Title: "in progress", Help: "Operations in progress at this moment.", Unit: count, Chart: "queue"}, slot: ioInFlight},
 	{Metric: Metric{ID: "discard", Title: "released", Help: "Space an SSD was told is free again.", Unit: bytesPerSec, Chart: "discard"}, calc: rate, slot: ioDiscardSectors, scale: sector},
@@ -112,8 +112,8 @@ const (
 )
 
 var mountMetrics = []def{
-	{Metric: Metric{ID: "used", Title: "space used", Help: "Share of the space in use.", Unit: percent, ChartTitle: "how full it is", Max: 100, Warn: 85}, calc: part, slot: spaceUsed, per: spaceUsable, scale: 100},
-	{Metric: Metric{ID: "inodes", Title: "file entries used", Help: "Share of the possible number of files. When it is full, no file can be created even with free space.", Unit: percent, ChartTitle: "how full it is", Max: 100, Warn: 85}, calc: part, slot: inodesUsed, per: inodesTotal, scale: 100},
+	{Metric: Metric{ID: "used", Title: "space used", Help: "Share of the space in use.", Unit: percent, ChartTitle: "how full it is", Max: 100, Warn: 85, Default: true}, calc: part, slot: spaceUsed, per: spaceUsable, scale: 100},
+	{Metric: Metric{ID: "inodes", Title: "file entries used", Help: "Share of the possible number of files. When it is full, no file can be created even with free space.", Unit: percent, ChartTitle: "how full it is", Max: 100, Warn: 85, Default: true}, calc: part, slot: inodesUsed, per: inodesTotal, scale: 100},
 	{Metric: Metric{ID: "used_bytes", Title: "used", Help: "Space in use.", Unit: bytesUnit, Chart: "bytes"}, slot: spaceUsed},
 	{Metric: Metric{ID: "free", Title: "free", Help: "Space that is still free.", Unit: bytesUnit, Chart: "bytes"}, slot: spaceFree},
 	{Metric: Metric{ID: "files", Title: "files", Help: "Number of files and folders.", Unit: count, Chart: "files"}, slot: inodesUsed},
@@ -166,7 +166,9 @@ func mountSources(r *reader) (out []*source) {
 		seen[name] = true
 		id := "space." + name
 		defs := instance(mountMetrics, "disk", id, "Disk "+m.point, 0)
-		defs[0].Default = m.point == "/"
+		for i := range defs {
+			defs[i].Default = defs[i].Default && m.point == "/"
+		}
 		var st unix.Statfs_t
 		if unix.Statfs(r.root+m.point, &st) != nil || st.Blocks == 0 {
 			continue

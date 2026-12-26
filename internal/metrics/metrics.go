@@ -33,6 +33,7 @@ type Metric struct {
 	ChartTitle                          string // for charts that can show several metrics
 	Max, Warn                           float64
 	Default, Enabled                    bool
+	Virtual                             bool  // recorded by default only on a virtual server, where Discover keeps the mark
 	SiteID                              int64 // set for metrics of a site
 }
 
@@ -73,6 +74,7 @@ type source struct {
 type Collector struct {
 	reader  reader
 	sources []*source
+	virtual *bool // doesn't change while the server runs
 }
 
 // New returns a collector for the file system below root; "" is the server itself.
@@ -88,8 +90,12 @@ func (c *Collector) Discover(o Options) {
 	}
 	c.sources = c.sources[:0:0]
 	r := &c.reader
+	if c.virtual == nil {
+		_, virtual := r.machine()
+		c.virtual = &virtual
+	}
 	for _, family := range [][]*source{
-		cpuSources(r), memorySources(r), pressureSources(r), diskSources(r), mountSources(r), networkSources(r), sensorSources(r), systemSources(r),
+		cpuSources(r), memorySources(r), diskSources(r), mountSources(r), networkSources(r), pressureSources(r), sensorSources(r), systemSources(r),
 		serviceSources(r), siteSources(r, o.Sites), stackSources(r, o.Stacks),
 	} {
 		c.sources = append(c.sources, family...)
@@ -101,6 +107,8 @@ func (c *Collector) Discover(o Options) {
 			if d.ChartTitle == "" {
 				d.ChartTitle = chartTitles[d.Chart]
 			}
+			d.Virtual = d.Virtual && *c.virtual
+			d.Default = d.Default || d.Virtual
 			d.Enabled = o.enabled(d.Metric)
 			s.active = s.active || d.Enabled
 		}

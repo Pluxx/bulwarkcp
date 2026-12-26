@@ -8,12 +8,14 @@
   import { chartsByGroup } from '#lib/features/monitoring/series.ts';
   import ErrorState from '#lib/ui/ErrorState.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
+  import VirtualServer from './VirtualServer.svelte';
 
   /** The first chart of the four groups everybody needs; the rest is under Monitoring. */
   const SHOWN = ['cpu', 'memory', 'disk', 'network'];
   const catalog = createQuery(catalogOptions);
   const charts = $derived(chartsByGroup(catalog.data ?? []).filter(({ group }) => SHOWN.includes(group)).map(({ charts }) => charts[0]!));
-  const ids = $derived(charts.flatMap(({ metrics }) => metrics.map(({ id }) => id)));
+  const virtual = $derived((catalog.data ?? []).filter((metric) => metric.virtual && metric.enabled));
+  const ids = $derived([...new Set([...charts.flatMap(({ metrics }) => metrics), ...virtual].map(({ id }) => id))]);
   const history = metricHistory(() => ({ hours: 1, ids, enabled: ids.length > 0 }));
 </script>
 
@@ -23,6 +25,7 @@
   {#if history.data}
     {const now = $derived(history.data)}
     <ChartGrid {charts} columns={4}>{#snippet chart(spec)}<MetricChart {spec} data={now} sync="overview" cause={causeOf(spec.group)} />{/snippet}</ChartGrid>
+    {#if virtual.length}<VirtualServer metrics={virtual} data={now} />{/if}
   {:else if catalog.isPending || ids.length}
     <div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">{#each SHOWN as group (group)}<Skeleton class="h-48" />{/each}</div>
   {/if}

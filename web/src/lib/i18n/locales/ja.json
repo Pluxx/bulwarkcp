@@ -1646,7 +1646,9 @@
    "languagesText": "英語は常に使用できます。その他の言語は、各ユーザーが上部のメニューで選択します。",
    "languagesHelp": "ブラウザーは表示する言語だけを読み込みます。",
    "signIn": "新しいブラウザーでのサインインを通知",
-   "signInHelp": "パネルがまだ認識していないブラウザーで誰かがサインインすると、アラートが届きます。"
+   "signInHelp": "パネルがまだ認識していないブラウザーで誰かがサインインすると、アラートが届きます。",
+   "auto": "新しいサイトの証明書を取得する",
+   "autoHelp": "失敗した場合は 1 か月間、1 日 1 回再試行します。無効にすると、証明書を取得するか独自の証明書をアップロードするまで、新しいサイトは暗号化されない HTTP を使用します。有効な証明書は引き続き更新されます。"
   },
   "settings.tunnel": {
    "text": "ここで何を設定していても、SSH トンネルは常に利用できます。お使いのコンピューターで、ユーザー名とサーバーのアドレスを指定して、次を実行してください：",
@@ -2262,7 +2264,8 @@
    "uptime": "ダウン時に通知",
    "uptimeHelp": "今から 5 分ごとにサイトへアクセスします。ドメインがこのサーバーを指し、コードが配置されるまではオフにしてください。",
    "leave": "サイトはまだ作成されていません。入力内容は失われます。",
-   "noWildcard": "ワイルドカードを含まないドメインを入力してください。ワイルドカードは管理者が設定できます。"
+   "noWildcard": "ワイルドカードを含まないドメインを入力してください。ワイルドカードは管理者が設定できます。",
+   "noAuto": "新しいサイトの証明書は自動では取得されません。設定で無効になっています。「証明書」から取得できます。"
   },
   "sites.tile": {
    "failed": "読み込めませんでした",
@@ -4384,7 +4387,8 @@
    "web": "サイトとパネルもブロック",
    "from": "送信元",
    "to": "宛先",
-   "code": "ステータス"
+   "code": "ステータス",
+   "auto_certificates": "新しいサイトの証明書を取得する"
   },
   "history.link": {
    "history": "履歴"
@@ -4695,7 +4699,6 @@
    "limit": "上限",
    "share": "割合",
    "none": "なし",
-   "percent": "{percent} %",
    "empty": "サイトはまだありません"
   },
   "system.time": {
@@ -4761,6 +4764,61 @@
   },
   "ui.command": {
    "copy": "コマンドをコピー"
+  },
+  "certificates.https": {
+   "off": "HTTPS を無効にする",
+   "stop": "試行をやめる",
+   "offTitle": "{site} の HTTPS を無効にしますか？",
+   "offBody": "サイトには HTTP でのみ接続できるようになり、パスワードやフォームは暗号化されずに送信されます。このサイトの HTTPS を記憶しているブラウザーでは開けなくなります。証明書は削除するまで「証明書」に残ります。",
+   "stopTitle": "{site} の証明書の取得をやめますか？",
+   "stopBody": "サイトには引き続き HTTP で接続できますが、暗号化されません。証明書はいつでも再度取得できます。"
+  },
+  "monitoring.traffic": {
+   "title": "月別の通信量",
+   "text": "サーバー全体の送受信量です。多くのホスティング会社では一定量が含まれています。",
+   "off": "現在は計測していません。",
+   "turnOn": "通信量を計測",
+   "settings": "設定",
+   "waiting": "最初の数値は 1 分以内に表示されます。",
+   "used": "{total} 中 {used} 使用",
+   "free": "{used} 使用、上限なし",
+   "month": "月",
+   "received": "受信",
+   "sent": "送信",
+   "since": "{date} から計測",
+   "from": "{date} から"
+  },
+  "monitoring.trafficPlan": {
+   "title": "通信量を月別に計測",
+   "enabled": "このサーバーの通信量を計測する",
+   "enabledHelp": "1 分に 1 回、小さな読み取りを行います。計測は今から始まり、以前の通信量は分かりません。",
+   "limit": "含まれる通信量（GB）",
+   "limitHelp": "1 TB は 1000 GB です。80 % と 100 % で通知されます。空欄は上限なしを意味します。",
+   "badLimit": "100000000 以下の整数を入力してください。",
+   "received": "受信データも数える",
+   "receivedHelp": "多くのホスティング会社では、サーバーが送信した分だけを数えます。",
+   "day": "月の最初の日",
+   "dayHelp": "ホスティング会社で新しい月が始まる日（1～28）。",
+   "badDay": "1～28 の日を入力してください。",
+   "cancel": "キャンセル",
+   "save": "保存",
+   "saved": "設定を保存しました"
+  },
+  "monitoring.trafficUse": {
+   "label": "今月の通信量",
+   "of": "{used} / {total}"
+  },
+  "overview.virtual": {
+   "title": "ホストの共有や過負荷の兆候",
+   "steal": "ホストに取られた時間",
+   "memory": "すべてがメモリ待ち",
+   "disks": "すべてがディスク待ち",
+   "killed": "メモリ不足で終了",
+   "swap": "スワップの転送量",
+   "latency": "ディスクアクセスの時間",
+   "firewall": "ファイアウォール表の使用率",
+   "repeated": "再送パケット",
+   "hour": "過去 1 時間"
   }
  },
  "server": {
@@ -7102,6 +7160,16 @@
   "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.": "この鍵は別の場所で使われています。シェルには専用の鍵が必要です。ssh-keygen で新しい鍵を作成してください。",
   "Waiting updates: {0}. The page of the site lists them.": "未適用の更新: {0} 件。サイトのページに一覧があります。",
   "The panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again.": "バックアップがこのサイトのファイルを置き換えている間に、パネルが再起動しました。サイトがオフラインで、新旧のファイルが混在している可能性があります。もう一度バックアップを復元してください。",
-  "{0} signed in with a new browser": "{0} が新しいブラウザーでサインインしました"
+  "{0} signed in with a new browser": "{0} が新しいブラウザーでサインインしました",
+  "Choose a day from 1 to 28.": "1～28 の日を選択してください。",
+  "Enter up to 100000000 GB, or 0 for no limit.": "100000000 GB 以下、または上限なしの場合は 0 を入力してください。",
+  "No certificate was requested: that is switched off in the settings.": "証明書は取得されませんでした。設定で無効になっています。",
+  "No certificate was requested: {0} only works in private networks, so no public authority can check it.": "証明書は取得されませんでした。{0} はプライベートネットワークでのみ有効なため、公的な認証局では確認できません。",
+  "Switch off HTTPS for {0}": "{0} の HTTPS を無効にする",
+  "The server has used more than 80 % of its traffic for this month": "サーバーは今月の通信量の 80 % 以上を使用しました",
+  "The server has used up its traffic for this month": "サーバーは今月の通信量を使い切りました",
+  "This site has no certificate.": "このサイトには証明書がありません。",
+  "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "上限は {0} GB です。ホスティング会社によっては、超過すると追加料金がかかったり、サーバーが遅くなったりすることがあります。サイトの通信量を確認するか、「監視」で上限を変更してください。",
+  "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} はプライベートネットワークでのみ有効なため、公的な認証局では確認できません。代わりに独自の証明書をアップロードしてください。"
  }
 }

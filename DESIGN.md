@@ -76,6 +76,7 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
 - **Subtabs:** a page with several parts of its own (`SubTabs`) shows one at a time and keeps the open one in the address (`?tab=`). A field with an
   error opens its part. Not for parts that people compare.
 - **Tables:** thin rules, quiet header, room between the rows. Less important columns leave first on narrow screens (`from`).
+- **Usage** (`UsageBar.svelte`): how much of a limit is in use, with the percentage in the bar; from 90 % in the warning colour. The thin `.meter` is for progress.
 - **Charts:** one unit per chart, at most 4 lines, more become highest, average and lowest. Labels sit at the line ends, there
   is no legend. The dashed red line is the warning level. Every chart can be shown as a table.
 - **Slow work** is a job; the page stays usable. A toast says that it runs and how it ended, and links to the log. The jobs panel

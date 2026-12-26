@@ -5,10 +5,10 @@ test('the overview shows the hardware and what needs an update', async ({ page, 
   await page.goto('/');
   const hardware = page.getByRole('region', { name: 'Hardware' });
   await expect(hardware).toContainText('NVMe');
-  await expect(hardware.getByRole('progressbar', { name: 'md0' })).toHaveAttribute('value', String(312 * 1024 ** 3));
-  await expect(hardware.getByRole('progressbar', { name: 'sda' })).toBeVisible();
+  await expect(hardware.getByRole('meter', { name: 'md0' })).toHaveAttribute('aria-valuenow', '33');
+  await expect(hardware.getByRole('meter', { name: 'sda' })).toBeVisible();
   await expect(hardware).toContainText('2 × NVMe SSD 954 GiB · 1 × Hard disk 7.28 TiB · RAID1');
-  await expect(hardware.getByRole('progressbar', { name: 'nvme' })).toHaveCount(0);
+  await expect(hardware.getByRole('meter', { name: 'nvme' })).toHaveCount(0);
   await expect(hardware).toContainText(/Running for 41 days, since \w+/);
   const versions = page.getByRole('region', { name: 'Versions' });
   await expect(versions).toContainText('4 updates available, one version without support');

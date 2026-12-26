@@ -796,6 +796,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Run a site without a certificate */
+        delete: operations["removeSiteCertificate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/suspend": {
         parameters: {
             query?: never;
@@ -3589,6 +3606,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Traffic of the whole server by month, and what the plan of the hoster includes */
+        get: operations["getServerTraffic"];
+        /** Count the traffic of the server by month */
+        put: operations["setServerTraffic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/metrics/live": {
         parameters: {
             query?: never;
@@ -3708,6 +3743,8 @@ export interface components {
             /** Format: int64 */
             reauth_until?: number;
             ldb?: boolean;
+            /** @description New sites can get a certificate by themselves */
+            auto_certificates?: boolean;
             hostname?: string;
             /** @description Language packs people can use besides English */
             languages?: string[];
@@ -5730,6 +5767,8 @@ export interface components {
             require_2fa: boolean;
             acme_email: string;
             acme_staging: boolean;
+            /** @description New sites get a certificate, and first requests that failed are repeated once a day; on when missing. Working certificates are renewed anyway. Left out in a change = keep */
+            auto_certificates?: boolean;
             /** @description A name, or the public IP address of this server */
             hostname: string;
             panel_ips: string[];
@@ -6142,6 +6181,42 @@ export interface components {
             warn?: number;
             enabled: boolean;
             default: boolean;
+            /** @description Belongs to those that matter on a virtual server; only set where the server is one */
+            virtual?: boolean;
+        };
+        TrafficPlan: {
+            enabled: boolean;
+            /**
+             * Format: int64
+             * @description Included each month, in GB of 10^9 bytes; an alert comes at 80 and 100 %. 0 means no limit
+             */
+            limit_gb: number;
+            /** @description Received data counts towards the limit, too, and not only what is sent */
+            received: boolean;
+            /** @description Day on which a month of the plan begins */
+            start_day: number;
+        };
+        ServerTraffic: {
+            plan: components["schemas"]["TrafficPlan"];
+            /**
+             * Format: int64
+             * @description Bytes of the running month that count towards the limit
+             */
+            used: number;
+            /** @description Newest first, with the running one */
+            months: {
+                /** Format: int64 */
+                start: number;
+                /**
+                 * Format: int64
+                 * @description Later than start when counting began in between
+                 */
+                since: number;
+                /** Format: int64 */
+                received: number;
+                /** Format: int64 */
+                sent: number;
+            }[];
         };
         MetricSelection: {
             enabled: string[];
@@ -7395,6 +7470,29 @@ export interface operations {
                 "application/json": components["schemas"]["AppInstall"];
             };
         };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeSiteCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             202: {
@@ -12550,6 +12648,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MetricSelection"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getServerTraffic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerTraffic"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setServerTraffic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrafficPlan"];
             };
         };
         responses: {

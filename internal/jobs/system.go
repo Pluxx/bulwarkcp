@@ -17,13 +17,15 @@ const (
 	SettingPanelIPs       = "panel_ips"
 	SettingACMEEmail      = "acme_email"
 	SettingACMEStaging    = "acme_staging"
-	SettingAutoUpdates    = "auto_security_updates"
-	SettingReport         = "report"
-	SettingOptional2FA    = "second_factor_optional"
-	SettingConfirmActions = "confirm_actions" // "0": off
-	SettingServerIPs      = "server_ips"
-	SettingSignInAlerts   = "sign_in_alerts" // "0": off
-	SystemLock            = "system"
+	// SettingCertificatesOff is "1" while sites get no certificate by themselves. Those that work are still renewed.
+	SettingCertificatesOff = "certificates_off"
+	SettingAutoUpdates     = "auto_security_updates"
+	SettingReport          = "report"
+	SettingOptional2FA     = "second_factor_optional"
+	SettingConfirmActions  = "confirm_actions" // "0": off
+	SettingServerIPs       = "server_ips"
+	SettingSignInAlerts    = "sign_in_alerts" // "0": off
+	SystemLock             = "system"
 )
 
 const updatesFailed = "updates:failed"

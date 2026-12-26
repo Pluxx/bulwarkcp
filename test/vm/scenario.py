@@ -701,13 +701,22 @@ def clone_has_its_own_database():
 def certificate_and_https():
     sh("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "90", "-subj", "/CN=alpha.test",
        "-addext", "subjectAltName=DNS:alpha.test", "-keyout", "/root/k.pem", "-out", "/root/c.pem")
-    owner.job("POST", "/certificates/upload", {"name": "alpha", "certificate_pem": open("/root/c.pem").read(), "key_pem": open("/root/k.pem").read(), "site_id": sites["alpha"]})
-    for _ in range(50):  # a second job switches HTTPS on
-        if visit("alpha.test")[1] == "301":
-            break
-        time.sleep(0.2)
+    def https_on():
+        owner.job("POST", "/certificates/upload", {"name": "alpha", "certificate_pem": open("/root/c.pem").read(), "key_pem": open("/root/k.pem").read(), "site_id": sites["alpha"]})
+        for _ in range(50):  # a second job switches HTTPS on
+            if visit("alpha.test")[1] == "301":
+                break
+            time.sleep(0.2)
+
+    https_on()
     secure, plain, unknown = visit("alpha.test", scheme="https")[1], visit("alpha.test")[1], visit("unknown.test", scheme="https")[1]
     assert (secure, plain) == ("200", "301") and unknown != "200", (secure, plain, unknown)
+    owner.job("DELETE", f"/sites/{sites['alpha']}/certificate")
+    assert visit("alpha.test")[1] == "200" and visit("alpha.test", scheme="https")[1] != "200"
+    assert any(c["name"] == "alpha" for c in owner.call("GET", "/certificates"))
+    https_on()
+    owner.call("POST", "/certificates", {"domains": ["nas.local"], "challenge": "http-01"}, want=422)
+    owner.call("PUT", "/metrics/traffic", {"enabled": True, "limit_gb": 1000, "received": True, "start_day": 1})  # metrics_and_system reads it
 
 
 @step
@@ -1126,6 +1135,13 @@ def metrics_and_system():
     assert programs["panel"] and programs["nginx"] and programs["nginx"] in sh("sh", "-c", "nginx -v 2>&1"), programs
     catalog = owner.call("GET", "/metrics/catalog")
     assert any(m["id"].startswith("cpu") for m in catalog), catalog[:3]
+    signs = {m["id"] for m in catalog if m.get("virtual") and m["enabled"]}
+    assert {"cpu.steal", "memory.oom_kills", "pressure.io.full", "swap.in"} <= signs, signs
+    for _ in range(80):  # counted once a minute
+        if (months := owner.call("GET", "/metrics/traffic")["months"]):
+            break
+        time.sleep(1)
+    assert months and months[0]["since"] > months[0]["start"], months
     assert len(owner.call("GET", "/system/ports")) > 2
 
 

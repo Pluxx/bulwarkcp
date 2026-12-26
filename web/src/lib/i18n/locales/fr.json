@@ -1646,7 +1646,9 @@
    "languagesText": "L’anglais est toujours disponible. Chaque personne choisit l’une des autres dans le menu en haut.",
    "languagesHelp": "Le navigateur ne charge que la langue affichée.",
    "signIn": "Alerter en cas de connexion avec un nouveau navigateur",
-   "signInHelp": "Vous recevez une alerte quand quelqu’un se connecte avec un navigateur que le panneau ne connaît pas encore."
+   "signInHelp": "Vous recevez une alerte quand quelqu’un se connecte avec un navigateur que le panneau ne connaît pas encore.",
+   "auto": "Demander des certificats pour les nouveaux sites",
+   "autoHelp": "Une demande qui échoue est répétée une fois par jour pendant un mois. Si cette option est désactivée, les nouveaux sites utilisent HTTP en clair jusqu’à ce que vous demandiez un certificat ou en envoyiez un. Les certificats qui fonctionnent restent renouvelés."
   },
   "settings.tunnel": {
    "text": "Un tunnel SSH fonctionne toujours, quels que soient les réglages ici. Exécutez ceci sur votre ordinateur, avec votre utilisateur et l’adresse du serveur :",
@@ -2262,7 +2264,8 @@
    "uptime": "Me prévenir en cas d’indisponibilité",
    "uptimeHelp": "Ouvre le site toutes les 5 minutes, dès maintenant. Désactivez-le jusqu’à ce que le domaine pointe ici et que votre code soit en place.",
    "leave": "Le site n’est pas encore créé et vos saisies seraient perdues.",
-   "noWildcard": "Saisissez un domaine sans caractère générique. Un administrateur peut en configurer un."
+   "noWildcard": "Saisissez un domaine sans caractère générique. Un administrateur peut en configurer un.",
+   "noAuto": "Les nouveaux sites n’obtiennent pas de certificat d’eux-mêmes ; c’est désactivé dans les paramètres. Vous pouvez en demander un sous Certificats."
   },
   "sites.tile": {
    "failed": "Impossible de charger",
@@ -4384,7 +4387,8 @@
    "web": "Bloquer aussi les sites et le panneau",
    "from": "De",
    "to": "À",
-   "code": "Statut"
+   "code": "Statut",
+   "auto_certificates": "Demander des certificats pour les nouveaux sites"
   },
   "history.link": {
    "history": "Historique"
@@ -4695,7 +4699,6 @@
    "limit": "Limite",
    "share": "Part",
    "none": "Aucune",
-   "percent": "{percent} %",
    "empty": "Aucun site pour l’instant"
   },
   "system.time": {
@@ -4761,6 +4764,61 @@
   },
   "ui.command": {
    "copy": "Copier la commande"
+  },
+  "certificates.https": {
+   "off": "Désactiver HTTPS",
+   "stop": "Ne plus essayer",
+   "offTitle": "Désactiver HTTPS pour {site} ?",
+   "offBody": "Le site ne sera plus accessible qu’en HTTP : les mots de passe et les formulaires circulent en clair. Les navigateurs qui ont retenu HTTPS pour ce site ne pourront plus l’ouvrir. Le certificat reste sous Certificats jusqu’à sa suppression.",
+   "stopTitle": "Ne plus demander de certificat pour {site} ?",
+   "stopBody": "Le site reste accessible en HTTP, sans chiffrement. Vous pouvez redemander un certificat à tout moment."
+  },
+  "monitoring.traffic": {
+   "title": "Trafic par mois",
+   "text": "Ce que tout le serveur envoie et reçoit. Beaucoup d’hébergeurs incluent un volume fixe.",
+   "off": "Rien n’est compté pour le moment.",
+   "turnOn": "Compter le trafic",
+   "settings": "Paramètres",
+   "waiting": "Les premiers chiffres arrivent dans la minute.",
+   "used": "{used} utilisés sur {total}",
+   "free": "{used} utilisés, aucune limite définie",
+   "month": "Mois",
+   "received": "Reçu",
+   "sent": "Envoyé",
+   "since": "compté depuis le {date}",
+   "from": "à partir du {date}"
+  },
+  "monitoring.trafficPlan": {
+   "title": "Compter le trafic par mois",
+   "enabled": "Compter le trafic de ce serveur",
+   "enabledHelp": "Nécessite une petite mesure par minute. Le comptage commence maintenant ; le trafic antérieur n’est pas connu.",
+   "limit": "Trafic inclus en Go",
+   "limitHelp": "1 To correspond à 1000 Go. Vous recevez une alerte à 80 et à 100 %. Vide signifie sans limite.",
+   "badLimit": "Saisissez un nombre entier jusqu’à 100000000.",
+   "received": "Les données reçues comptent aussi",
+   "receivedHelp": "La plupart des hébergeurs ne comptent que ce que le serveur envoie.",
+   "day": "Premier jour du mois",
+   "dayHelp": "Le jour où un nouveau mois commence chez votre hébergeur, de 1 à 28.",
+   "badDay": "Saisissez un jour de 1 à 28.",
+   "cancel": "Annuler",
+   "save": "Enregistrer",
+   "saved": "Paramètres enregistrés"
+  },
+  "monitoring.trafficUse": {
+   "label": "Trafic de ce mois",
+   "of": "{used} sur {total}"
+  },
+  "overview.virtual": {
+   "title": "Signes d’un hôte partagé ou surchargé",
+   "steal": "Pris par l’hôte",
+   "memory": "Tout attend la mémoire",
+   "disks": "Tout attend les disques",
+   "killed": "Arrêtés par manque de mémoire",
+   "swap": "Trafic de swap",
+   "latency": "Temps par accès au disque",
+   "firewall": "Table du pare-feu utilisée",
+   "repeated": "Paquets répétés",
+   "hour": "au cours de la dernière heure"
   }
  },
  "server": {
@@ -7102,6 +7160,16 @@
   "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.": "Cette clé est déjà utilisée ailleurs. Un shell a besoin de sa propre clé ; créez-en une avec ssh-keygen.",
   "Waiting updates: {0}. The page of the site lists them.": "Mises à jour en attente : {0}. La page du site les énumère.",
   "The panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again.": "Le panneau a redémarré pendant qu'une sauvegarde remplaçait les fichiers de ce site. Il est peut-être hors ligne, avec d'anciens et de nouveaux fichiers mélangés. Restaurez de nouveau la sauvegarde.",
-  "{0} signed in with a new browser": "{0} s’est connecté avec un nouveau navigateur"
+  "{0} signed in with a new browser": "{0} s’est connecté avec un nouveau navigateur",
+  "Choose a day from 1 to 28.": "Choisissez un jour de 1 à 28.",
+  "Enter up to 100000000 GB, or 0 for no limit.": "Saisissez jusqu’à 100000000 Go, ou 0 pour aucune limite.",
+  "No certificate was requested: that is switched off in the settings.": "Aucun certificat n’a été demandé : c’est désactivé dans les paramètres.",
+  "No certificate was requested: {0} only works in private networks, so no public authority can check it.": "Aucun certificat n’a été demandé : {0} ne fonctionne que dans les réseaux privés, aucune autorité publique ne peut donc le vérifier.",
+  "Switch off HTTPS for {0}": "Désactiver HTTPS pour {0}",
+  "The server has used more than 80 % of its traffic for this month": "Le serveur a utilisé plus de 80 % de son trafic pour ce mois",
+  "The server has used up its traffic for this month": "Le serveur a épuisé son trafic pour ce mois",
+  "This site has no certificate.": "Ce site n’a pas de certificat.",
+  "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Votre limite est de {0} Go. Un dépassement peut entraîner des frais ou ralentir le serveur, selon l’hébergeur. Consultez le trafic de vos sites ou modifiez la limite sous Supervision.",
+  "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} ne fonctionne que dans les réseaux privés, aucune autorité publique ne peut donc le vérifier. Envoyez plutôt votre propre certificat."
  }
 }

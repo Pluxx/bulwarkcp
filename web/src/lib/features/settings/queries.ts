@@ -15,6 +15,6 @@ export async function saveSettings(change: Partial<Settings>, onsaved?: () => vo
   const current = await queryClient.fetchQuery({ ...settingsOptions(), staleTime: 0 });
   const { job_id } = await ok(api.PUT('/settings', { body: { ...current, ...change } }));
   onsaved?.();
-  await Promise.all([queryClient.invalidateQueries({ queryKey: keys.settings }), queryClient.invalidateQueries({ queryKey: keys.security }), ('languages' in change || 'confirm_actions' in change) && refreshSession()]);
+  await Promise.all([queryClient.invalidateQueries({ queryKey: keys.settings }), queryClient.invalidateQueries({ queryKey: keys.security }), ['languages', 'confirm_actions', 'auto_certificates'].some((key) => key in change) && refreshSession()]);
   return job_id === undefined ? undefined : startJob(Promise.resolve({ job_id }));
 }

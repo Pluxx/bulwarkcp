@@ -29,6 +29,9 @@ export function bytes(value: number): string {
   return `${i === 0 ? number(size) : short(size)} ${BYTE_UNITS[i]}`;
 }
 
+export function month(at: number): string {
+  return memo('m', () => new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric' })).format(at * 1000);
+}
 /** API times are Unix seconds. */
 export function dateTime(at: number): string {
   return memo('dt', () => new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' })).format(at * 1000);
@@ -68,6 +71,12 @@ export function metric(value: number, unit: MetricUnit): string {
 
 /** Amounts of the AI provider, which bills in US dollars. */
 export const dollars = (value: number): string => new Intl.NumberFormat(currentLocale(), { style: 'currency', currency: 'USD', maximumFractionDigits: 2, trailingZeroDisplay: 'stripIfInteger' }).format(value);
+
+/** Traffic as hosters bill it, in steps of 1000. */
+export function traffic(value: number): string {
+  const step = value >= 1e12 ? 1e12 : value >= 1e9 ? 1e9 : 1e6;
+  return `${short(value / step)} ${step === 1e12 ? 'TB' : step === 1e9 ? 'GB' : 'MB'}`;
+}
 
 /** Speeds as sellers of servers and disks give them, in steps of 1000. */
 const rate = (value: number, units: readonly string[]): string => {

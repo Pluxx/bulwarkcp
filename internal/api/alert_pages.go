@@ -25,6 +25,8 @@ func (p *alertPages) of(ctx context.Context, a db.Alert) (string, error) {
 	switch topic.Kind {
 	case "metric":
 		return p.metric(ctx, topic.Object)
+	case jobs.ServerTrafficTopic:
+		return p.allowed(ctx, "GetMetrics", "/monitoring"), nil
 	case "service":
 		return p.allowed(ctx, "ControlService", "/system?service="+topic.Object), nil
 	case "reboot":

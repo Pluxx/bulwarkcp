@@ -1646,7 +1646,9 @@
    "languagesText": "영어는 항상 사용할 수 있습니다. 다른 언어는 각 사용자가 위쪽 메뉴에서 선택합니다.",
    "languagesHelp": "브라우저는 표시하는 언어만 불러옵니다.",
    "signIn": "새 브라우저 로그인 알림",
-   "signInHelp": "패널이 아직 모르는 브라우저로 누군가 로그인하면 알림을 받습니다."
+   "signInHelp": "패널이 아직 모르는 브라우저로 누군가 로그인하면 알림을 받습니다.",
+   "auto": "새 사이트의 인증서 요청",
+   "autoHelp": "실패한 요청은 한 달 동안 하루에 한 번 다시 시도합니다. 이 설정을 끄면 인증서를 요청하거나 직접 업로드할 때까지 새 사이트는 암호화되지 않은 HTTP를 사용합니다. 유효한 인증서는 계속 갱신됩니다."
   },
   "settings.tunnel": {
    "text": "여기에서 무엇을 설정하든 SSH 터널은 항상 작동합니다. 사용자 이름과 서버 주소를 넣어 내 컴퓨터에서 다음 명령을 실행하세요:",
@@ -2262,7 +2264,8 @@
    "uptime": "중단 시 알림",
    "uptimeHelp": "지금부터 5분마다 사이트를 엽니다. 도메인이 이 서버를 가리키고 코드가 준비될 때까지는 꺼 두십시오.",
    "leave": "사이트가 아직 생성되지 않았으며 입력한 내용이 사라집니다.",
-   "noWildcard": "와일드카드가 없는 도메인을 입력하십시오. 와일드카드는 관리자가 설정할 수 있습니다."
+   "noWildcard": "와일드카드가 없는 도메인을 입력하십시오. 와일드카드는 관리자가 설정할 수 있습니다.",
+   "noAuto": "새 사이트에는 인증서가 자동으로 발급되지 않습니다. 설정에서 꺼져 있습니다. 인증서 메뉴에서 요청할 수 있습니다."
   },
   "sites.tile": {
    "failed": "불러올 수 없음",
@@ -4384,7 +4387,8 @@
    "web": "사이트와 패널도 차단",
    "from": "보내는 사람",
    "to": "받는 사람",
-   "code": "상태"
+   "code": "상태",
+   "auto_certificates": "새 사이트의 인증서 요청"
   },
   "history.link": {
    "history": "기록"
@@ -4695,7 +4699,6 @@
    "limit": "한도",
    "share": "비율",
    "none": "없음",
-   "percent": "{percent} %",
    "empty": "아직 사이트가 없습니다"
   },
   "system.time": {
@@ -4761,6 +4764,61 @@
   },
   "ui.command": {
    "copy": "명령 복사"
+  },
+  "certificates.https": {
+   "off": "HTTPS 끄기",
+   "stop": "시도 중지",
+   "offTitle": "{site}의 HTTPS를 끄시겠습니까?",
+   "offBody": "그러면 사이트에 HTTP로만 접속할 수 있으며 비밀번호와 양식이 암호화되지 않고 전송됩니다. 이 사이트의 HTTPS를 기억하는 브라우저에서는 더 이상 열 수 없습니다. 인증서는 삭제할 때까지 인증서 메뉴에 남아 있습니다.",
+   "stopTitle": "{site}의 인증서 요청을 중지하시겠습니까?",
+   "stopBody": "사이트는 암호화되지 않은 HTTP로 계속 접속할 수 있습니다. 인증서는 언제든지 다시 요청할 수 있습니다."
+  },
+  "monitoring.traffic": {
+   "title": "월별 트래픽",
+   "text": "서버 전체가 보내고 받는 양입니다. 많은 호스팅 업체가 일정량을 포함합니다.",
+   "off": "현재 집계하지 않습니다.",
+   "turnOn": "트래픽 집계",
+   "settings": "설정",
+   "waiting": "첫 수치는 1분 이내에 표시됩니다.",
+   "used": "{total} 중 {used} 사용",
+   "free": "{used} 사용, 한도 없음",
+   "month": "월",
+   "received": "수신",
+   "sent": "송신",
+   "since": "{date}부터 집계",
+   "from": "{date}부터"
+  },
+  "monitoring.trafficPlan": {
+   "title": "월별 트래픽 집계",
+   "enabled": "이 서버의 트래픽 집계",
+   "enabledHelp": "1분에 한 번 작은 측정을 합니다. 집계는 지금부터 시작되며 이전 트래픽은 알 수 없습니다.",
+   "limit": "포함된 트래픽(GB)",
+   "limitHelp": "1 TB는 1000 GB입니다. 80 %와 100 %에서 알림을 받습니다. 비워 두면 한도가 없습니다.",
+   "badLimit": "100000000 이하의 정수를 입력하십시오.",
+   "received": "받은 데이터도 포함",
+   "receivedHelp": "대부분의 호스팅 업체는 서버가 보내는 양만 집계합니다.",
+   "day": "월의 첫날",
+   "dayHelp": "호스팅 업체에서 새 달이 시작되는 날(1~28).",
+   "badDay": "1에서 28 사이의 날짜를 입력하십시오.",
+   "cancel": "취소",
+   "save": "저장",
+   "saved": "설정을 저장했습니다"
+  },
+  "monitoring.trafficUse": {
+   "label": "이번 달 트래픽",
+   "of": "{used} / {total}"
+  },
+  "overview.virtual": {
+   "title": "공유되거나 과부하된 호스트의 징후",
+   "steal": "호스트가 가져간 시간",
+   "memory": "모두 메모리를 기다림",
+   "disks": "모두 디스크를 기다림",
+   "killed": "메모리 부족으로 종료됨",
+   "swap": "스왑 트래픽",
+   "latency": "디스크 접근당 시간",
+   "firewall": "방화벽 테이블 사용률",
+   "repeated": "재전송된 패킷",
+   "hour": "지난 1시간"
   }
  },
  "server": {
@@ -7102,6 +7160,16 @@
   "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.": "이 키는 다른 곳에서 사용 중입니다. 셸에는 전용 키가 필요합니다. ssh-keygen으로 새 키를 만드세요.",
   "Waiting updates: {0}. The page of the site lists them.": "대기 중인 업데이트: {0}개. 사이트 페이지에 목록이 있습니다.",
   "The panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again.": "백업이 이 사이트의 파일을 교체하는 동안 패널이 다시 시작되었습니다. 사이트가 오프라인이고 이전 파일과 새 파일이 섞여 있을 수 있습니다. 백업을 다시 복원하세요.",
-  "{0} signed in with a new browser": "{0} 계정이 새 브라우저로 로그인했습니다"
+  "{0} signed in with a new browser": "{0} 계정이 새 브라우저로 로그인했습니다",
+  "Choose a day from 1 to 28.": "1에서 28 사이의 날짜를 선택하십시오.",
+  "Enter up to 100000000 GB, or 0 for no limit.": "100000000 GB 이하 또는 한도가 없으면 0을 입력하십시오.",
+  "No certificate was requested: that is switched off in the settings.": "인증서를 요청하지 않았습니다. 설정에서 꺼져 있습니다.",
+  "No certificate was requested: {0} only works in private networks, so no public authority can check it.": "인증서를 요청하지 않았습니다. {0}은(는) 사설 네트워크에서만 작동하므로 공인 기관이 확인할 수 없습니다.",
+  "Switch off HTTPS for {0}": "{0}의 HTTPS 끄기",
+  "The server has used more than 80 % of its traffic for this month": "서버가 이번 달 트래픽의 80 % 이상을 사용했습니다",
+  "The server has used up its traffic for this month": "서버가 이번 달 트래픽을 모두 사용했습니다",
+  "This site has no certificate.": "이 사이트에는 인증서가 없습니다.",
+  "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "한도는 {0} GB입니다. 호스팅 업체에 따라 초과하면 추가 비용이 들거나 서버가 느려질 수 있습니다. 사이트의 트래픽을 확인하거나 모니터링에서 한도를 변경하십시오.",
+  "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0}은(는) 사설 네트워크에서만 작동하므로 공인 기관이 확인할 수 없습니다. 대신 자체 인증서를 업로드하십시오."
  }
 }

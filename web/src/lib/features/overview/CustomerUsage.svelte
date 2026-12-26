@@ -5,6 +5,7 @@
   import Icon from '#lib/ui/Icon.svelte';
   import type { IconName } from '#lib/ui/icons.ts';
   import Section from '#lib/ui/Section.svelte';
+  import UsageBar from '#lib/ui/UsageBar.svelte';
 
   const t = messages('overview.usage', {
     title: 'Usage', text: 'What you use and what an admin has set as your limits', sites: 'Sites', databases: 'Databases', storage: 'Storage', of: '{used} of {total}', full: 'Limit reached',
@@ -26,7 +27,7 @@
       <li class="min-w-0">
         <h3 class="flex items-center gap-1.5 text-xs text-muted"><Icon name={icon} class="size-3.5" />{label}</h3>
         <p class="mt-0.5 text-[15px] font-semibold tabular-nums">{text}</p>
-        {#if total}<progress class="meter {used / total >= 0.9 ? 'is-high' : ''}" max={total} value={Math.min(used, total)} aria-label={label}></progress>{/if}
+        {#if total}<UsageBar {label} {used} {total} />{/if}
         {#if full}<p class="mt-1 flex items-center gap-1 text-xs text-warning"><Icon name="triangle-alert" class="size-3" />{t('full')}</p>{/if}
         {#each notes as note (note)}<p class="mt-1 text-xs text-muted">{note}</p>{/each}
       </li>

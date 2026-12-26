@@ -114,7 +114,7 @@ func networkSources(r *reader) (out []*source) {
 			counter{"Tcp:ActiveOpens", Metric{ID: "tcp.opened", Title: "Connections made", Help: "New connections from this server to others or itself.", Unit: perSecond, Chart: "tcp.opened"}},
 			counter{"Tcp:AttemptFails", Metric{ID: "tcp.failed", Title: "Failed connections", Help: "Connections that could not be set up.", Unit: perSecond, Chart: "tcp.trouble"}},
 			counter{"Tcp:EstabResets", Metric{ID: "tcp.resets", Title: "Broken connections", Help: "Connections that ended abruptly.", Unit: perSecond, Chart: "tcp.trouble"}},
-			counter{"Tcp:RetransSegs", Metric{ID: "tcp.retransmits", Title: "Repeated packets", Help: "Packets sent again because no answer came. Many mean a bad network.", Unit: perSecond, Chart: "tcp.trouble"}},
+			counter{"Tcp:RetransSegs", Metric{ID: "tcp.retransmits", Title: "Repeated packets", Help: "Packets sent again because no answer came. Many mean a bad network.", Unit: perSecond, Chart: "tcp.trouble", Virtual: true}},
 			counter{"Tcp:InErrs", Metric{ID: "tcp.errors", Title: "Damaged TCP packets", Help: "Packets received with errors.", Unit: perSecond, Chart: "tcp.trouble"}},
 			counter{"Tcp:InSegs", Metric{ID: "tcp.in", Title: "TCP packets received", Help: "TCP packets received per second.", Unit: perSecond, Chart: "tcp.packets"}},
 			counter{"Tcp:OutSegs", Metric{ID: "tcp.out", Title: "TCP packets sent", Help: "TCP packets sent per second.", Unit: perSecond, Chart: "tcp.packets"}},
@@ -158,7 +158,7 @@ func networkSources(r *reader) (out []*source) {
 	const tracked = "/proc/sys/net/netfilter/nf_conntrack_count"
 	if r.readable(tracked) {
 		out = append(out, &source{name: tracked, size: 2, defs: grouped("network", []def{
-			{Metric: Metric{ID: "conntrack.used", Title: "Firewall table", Help: "Share of the connections the firewall can remember. When it is full, new connections fail.", Unit: percent, Chart: "conntrack", Max: 100, Warn: 80}, calc: part, slot: 0, per: 1, scale: 100},
+			{Metric: Metric{ID: "conntrack.used", Title: "Firewall table", Help: "Share of the connections the firewall can remember. When it is full, new connections fail.", Unit: percent, Chart: "conntrack", Max: 100, Warn: 80, Default: true, Virtual: true}, calc: part, slot: 0, per: 1, scale: 100},
 			{Metric: Metric{ID: "conntrack.count", Title: "Connections in the firewall table", Help: "Connections the firewall remembers.", Unit: count}, slot: 0},
 		}), read: func(r *reader, now []float64) {
 			now[0], now[1] = r.number(tracked), r.number("/proc/sys/net/netfilter/nf_conntrack_max")

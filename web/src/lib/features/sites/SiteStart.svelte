@@ -3,7 +3,7 @@
   import { api, ok } from '#lib/api/client.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
-  import { allowed } from '#lib/session.svelte.ts';
+  import { allowed, session } from '#lib/session.svelte.ts';
   import CopyButton from '#lib/ui/CopyButton.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import SecretOnce from '#lib/ui/SecretOnce.svelte';
@@ -31,7 +31,8 @@
   /** The certificate that has never worked; later failures are the business of alerts. */
   const failed = $derived(site.certificate?.state === 'failed' && !site.certificate.not_after ? site.certificate : undefined);
   const away = $derived(site.certificate?.not_after ? [] : (start?.away ?? []).map(({ domain }) => domain));
-  const retries = $derived(failed ? failed.renew_at > Date.now() / 1000 : Boolean(site.certificate));
+  /** Names of private networks and requests that were switched off have no next try, or one far away. */
+  const retries = $derived(session.info?.auto_certificates !== false && (failed ? failed.renew_at * 1000 > Date.now() && failed.renew_at * 1000 < Date.now() + 3 * 86_400_000 : Boolean(site.certificate)));
   const names = $derived(away.length ? away : [...site.config.domains, ...site.config.redirect_domains].slice(0, 4));
 </script>
 
@@ -56,8 +57,8 @@
     <div class="grid gap-2">
       <p><span class="font-medium">{away.length ? t('away', { names: away.join(', ') }) : t('noCertificate')}</span> {away.length ? '' : failed?.last_error}</p>
       <DnsRecords {names} />
-      {#if retries}<p>{t('follows')} {#if failed}{t('next')} <Time at={failed.renew_at} />{/if}</p>
-      {:else if failed && allowed('requestCertificate')}<p><a class="link" href="/certificates?site={site.id}">{t('retry')}</a></p>{/if}
+      {#if retries}<p>{t('follows')} {#if failed}{t('next')} <Time at={failed.renew_at} />{/if}</p>{/if}
+      {#if failed && allowed('requestCertificate')}<p><a class="link" href="/certificates?site={site.id}">{t('retry')}</a></p>{/if}
     </div>
   </Notice>
 {/if}

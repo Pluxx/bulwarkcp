@@ -6,7 +6,7 @@ import { assistantHandlers } from './assistant.ts';
 import { terminalHandlers } from './terminal.ts';
 import { benchmark } from './benchmark.ts';
 import { backupHandlers } from './backups.ts';
-import { careHandlers } from './care.ts';
+import { careHandlers, catalogOf } from './care.ts';
 import { certificateHandlers } from './certificates.ts';
 import { databaseHandlers, frankenVersion, mockComponents } from './databases.ts';
 import { dockerHandlers } from './docker.ts';
@@ -60,7 +60,7 @@ export function sessionInfo(world: World): S['SessionInfo'] {
   return {
     state: session.state, csrf: session.csrf, version: '0.1.0', passkey_supported: true, features: session.state === 'full' ? [...features].filter((name) => name !== 'logcheck' || mayCheckLogs(world)) : [], hostname: settings.hostname, languages: settings.languages,
     ...(session.state !== 'anonymous' && session.state !== 'setup' && { user }),
-    ...(session.state === 'full' && { reauth_until: settings.confirm_actions === false ? world.now() + 365 * DAY : session.reauthUntil, ldb: features.has('databases') }),
+    ...(session.state === 'full' && { reauth_until: settings.confirm_actions === false ? world.now() + 365 * DAY : session.reauthUntil, ldb: features.has('databases'), auto_certificates: settings.auto_certificates !== false && !world.care.split(',').includes('nocertificates') }),
   };
 }
 
@@ -122,6 +122,11 @@ const recoveryCodes = () => ({ codes: Array.from({ length: 10 }, (_, i) => `k${i
 
 /** One handler per operation. Operations without one start a job, answer 204 or an example of their schema. */
 export const handlers: { [Id in keyof operations]?: Handler } = {
+  removeSiteCertificate({ world, params }) {
+    const site = find(world.sites, params.site_id);
+    if (!site.certificate) throw new MockError(409, 'no_certificate', 'This site has no certificate.');
+    return startJob(world, 'site.apply', `Switch off HTTPS for ${site.name}`, { siteId: site.id, onDone: () => ((site.certificate = undefined), world.emit('certificate', {}), world.emit('site', { id: site.id }, site.id)) });
+  },
   getSession: ({ world }) => sessionInfo(world),
   setup({ world, body }) {
     if (body.token === 'expired') throw new MockError(400, 'invalid', 'This link was used already or is too old. Create a new one on the server.');
@@ -182,11 +187,11 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   }),
   getMetrics({ world, query }) {
     const ids = query.get('ids')?.split(',');
-    return history(world.catalog.filter((m) => m.enabled && (!ids || ids.includes(m.id))), Number(query.get('hours') ?? 24), world.now());
+    return history(catalogOf(world).filter((m) => m.enabled && (!ids || ids.includes(m.id))), Number(query.get('hours') ?? 24), world.now());
   },
-  listMetrics: ({ world }) => world.catalog.map(({ shape: _, ...metric }) => metric),
+  listMetrics: ({ world }) => catalogOf(world).map(({ shape: _, ...metric }) => metric),
   selectMetrics({ world, body }) {
-    for (const metric of world.catalog) metric.enabled = body.enabled.includes(metric.id);
+    for (const metric of catalogOf(world)) metric.enabled = body.enabled.includes(metric.id);
   },
   watchMetrics: ({ world }) => void (world.liveUntil = Date.now() + 30_000),
   search({ world, query }): S['SearchHit'][] {
@@ -294,7 +299,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     components: mockComponents(world),
   }),
   getHardware: ({ world }): S['Hardware'] => ({
-    os: 'Ubuntu 24.04.4 LTS', kernel: '6.8.0-90-generic', arch: 'x86_64', machine: 'Supermicro X13SAE-F', virtual: false, booted_at: world.now() - 41 * 86_400,
+    os: 'Ubuntu 24.04.4 LTS', kernel: '6.8.0-90-generic', arch: 'x86_64', machine: 'Supermicro X13SAE-F', virtual: catalogOf(world) !== world.catalog, booted_at: world.now() - 41 * 86_400,
     cpu: { model: 'AMD Ryzen 7 7700 8-Core Processor', sockets: 1, cores: 8, threads: 16, max_mhz: 5390, temperature: 52.4 },
     memory: { total: 64_205 * MIB, used: 21_811 * MIB, swap_total: 4096 * MIB, swap_used: 112 * MIB, slots: 4, ecc: true, modules: Array.from({ length: 2 }, () => ({ bytes: 32 * 1024 * MIB, type: 'DDR5', speed: 4800, maker: 'Samsung' })) },
     disks: [{ name: 'md0', model: 'RAID1', type: 'raid', bytes: 953 * 1024 * MIB, raids: [] }, ...['nvme0n1', 'nvme1n1'].map((name, i) => ({ name, model: 'SAMSUNG MZVL21T0HCLR', type: 'nvme' as const, bytes: 954 * 1024 * MIB, raids: ['md0'], temperature: 38 + i })), { name: 'sda', model: 'ST8000NM000A', type: 'hdd', bytes: 7452 * 1024 * MIB, raids: [], temperature: 34 }],

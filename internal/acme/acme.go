@@ -137,12 +137,16 @@ func RenewInWindow(current, start, end, notBefore, notAfter time.Time, random fu
 	return current
 }
 
-// RetryAfter is the pause after a number of failures in a row. Let's Encrypt allows five failed checks per name and hour.
-// A certificate for an address has only three days left when its renewal begins.
-func RetryAfter(failures int64, address bool) time.Duration {
-	steps := []time.Duration{time.Hour, 4 * time.Hour, 12 * time.Hour, day}
-	if address {
-		steps = []time.Duration{time.Hour, 2 * time.Hour, 4 * time.Hour}
+// privateEndings are top-level names that no public authority signs. ".test" is one as well, but authorities of one's own are tried with it.
+var privateEndings = []string{"local", "localhost", "localdomain", "internal", "lan", "home", "corp", "intranet", "private", "invalid", "example", "onion"}
+
+// PrivateName returns the first name that exists only in private networks, or "".
+func PrivateName(domains []string) string {
+	for _, name := range domains {
+		ending := name[strings.LastIndexByte(name, '.')+1:]
+		if !IsAddress(name) && (ending == name || slices.Contains(privateEndings, ending) || strings.HasSuffix(name, ".home.arpa")) {
+			return name
+		}
 	}
-	return steps[min(max(failures-1, 0), int64(len(steps)-1))]
+	return ""
 }

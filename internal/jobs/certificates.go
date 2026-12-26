@@ -37,12 +37,10 @@ const (
 	CertificateLock = "certificates"
 	// claim is how long a pending certificate waits for its job before another one may take over.
 	claim = 30 * time.Minute
-	// recheck is the pause when the DNS wasn't ready; no CA was asked. A new domain is usually ready within its first days.
-	recheck    = 6 * time.Hour
-	recheckNew = 50 * time.Minute // less than the hour between two looks, so that none is skipped
-	newFor     = 3 * 24 * time.Hour
+	// recheck is the pause when the DNS wasn't ready; no CA was asked.
+	recheck = 24 * time.Hour
 	// recheckAddress is for the certificate of an IP address, which ends within days.
-	recheckAddress = 3 * time.Hour
+	recheckAddress = 12 * time.Hour
 	// firstPatience is how long a new site may wait for its certificate before people hear of it.
 	firstPatience = 24 * time.Hour
 	giveUp        = 30 * 24 * time.Hour
@@ -186,15 +184,11 @@ func (e notReady) Error() string { return e.message }
 
 func certificateFailed(ctx context.Context, r *Run, cert db.Certificate, failure error) error {
 	failures, wait := cert.Failures, recheck
-	if cert.NotAfter == 0 && time.Since(time.Unix(cert.CreatedAt, 0)) < newFor {
-		wait = recheckNew
-	}
 	if forAddress(cert) {
-		wait = min(wait, recheckAddress)
+		wait = recheckAddress
 	}
 	if early := (notReady{}); !errors.As(failure, &early) && !errors.Is(failure, context.Canceled) {
 		failures++
-		wait = acme.RetryAfter(failures, forAddress(cert))
 	}
 	next := time.Now().Add(wait)
 	if limited := new(acme.RateLimited); errors.As(failure, &limited) && limited.Until.After(next) {
@@ -204,7 +198,11 @@ func certificateFailed(ctx context.Context, r *Run, cert db.Certificate, failure
 	if err != nil {
 		return errors.Join(failure, err)
 	}
-	if len(sites) > 0 && next.Before(time.Unix(cert.CreatedAt, 0).Add(giveUp)) {
+	off, err := r.Store.Setting(ctx, SettingCertificatesOff)
+	if err != nil {
+		return errors.Join(failure, err)
+	}
+	if len(sites) > 0 && (cert.NotAfter > 0 || off != "1") && next.Before(time.Unix(cert.CreatedAt, 0).Add(giveUp)) {
 		r.Result = "The panel tries it again by itself, after " + next.Format("2006-01-02 15:04") + "."
 	}
 	err = r.Store.SetCertificateFailed(ctx, db.SetCertificateFailedParams{LastError: failure.Error(), Failures: failures, RenewAt: next.Unix(), ID: cert.ID})
@@ -650,7 +648,17 @@ func certificateForNewSite(ctx context.Context, r *Run, site db.Site, a SiteCrea
 	if err != nil {
 		return err
 	}
+	if off, err := r.Store.Setting(ctx, SettingCertificatesOff); err != nil {
+		return err
+	} else if off == "1" {
+		r.Printf("No certificate was requested: that is switched off in the settings.")
+		return nil
+	}
 	domains := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(c.RedirectDomains), c.Domains...))))
+	if name := acme.PrivateName(domains); name != "" {
+		r.Printf("No certificate was requested: %s only works in private networks, so no public authority can check it.", name)
+		return nil
+	}
 	if i := slices.IndexFunc(domains, func(d string) bool { return strings.HasPrefix(d, "*.") }); i >= 0 {
 		r.Printf("No certificate was requested: %s needs the DNS check. Request it under Certificates.", domains[i])
 		return nil
@@ -707,6 +715,19 @@ func dropSiteCertificate(ctx context.Context, r *Run, site db.Site) error {
 	return enqueueCertificateDelete(ctx, r, cert, site.ID)
 }
 
+// putOff moves a first request that nobody should repeat, because it would fill the list of those that are due.
+func putOff(ctx context.Context, d *Deps, cert db.Certificate, private string, now time.Time) error {
+	next := db.SetCertificateFailedParams{LastError: cert.LastError, Failures: cert.Failures, RenewAt: now.Add(recheck).Unix(), ID: cert.ID}
+	if private != "" {
+		next.LastError = private + " only works in private networks, so no public authority can check it. Upload a certificate of your own instead."
+		next.RenewAt = now.Add(giveUp).Unix()
+	}
+	if err := d.Store.SetCertificateFailed(ctx, next); err != nil {
+		return err
+	}
+	return ClearAlert(ctx, d, certificateAlertKey(cert.ID))
+}
+
 func renewDue(ctx context.Context, d *Deps) error {
 	panel, err := AppliedPanel(ctx, d.Store)
 	if err != nil {
@@ -717,7 +738,17 @@ func renewDue(ctx context.Context, d *Deps) error {
 	if err != nil {
 		return err
 	}
+	off, err := d.Store.Setting(ctx, SettingCertificatesOff)
+	if err != nil {
+		return err
+	}
 	for _, cert := range due {
+		if name := acme.PrivateName(certificateDomains(cert)); cert.NotAfter == 0 && (off == "1" || name != "") {
+			if err := putOff(ctx, d, cert, name, now); err != nil {
+				return err
+			}
+			continue
+		}
 		err := d.Store.Tx(ctx, func(q *db.Queries) error {
 			claimed, err := ClaimCertificate(ctx, q, cert.ID)
 			if err != nil || !claimed {

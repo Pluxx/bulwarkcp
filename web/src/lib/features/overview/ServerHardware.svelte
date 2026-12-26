@@ -4,12 +4,14 @@
   import { hardwareOptions } from '#lib/features/system/queries.ts';
   import { bytes, dateTime, metric, number, period } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
+  import TrafficUse from '#lib/features/monitoring/TrafficUse.svelte';
   import { allowed } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import type { IconName } from '#lib/ui/icons.ts';
   import Load from '#lib/ui/Load.svelte';
   import Section from '#lib/ui/Section.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
+  import UsageBar from '#lib/ui/UsageBar.svelte';
 
   const t = messages('overview.hardware', {
     title: 'Hardware', cpu: 'Processor', cores: 'one core|{count} cores', threads: 'one thread|{count} threads', sockets: 'one socket|{count} sockets', upTo: 'up to {speed} GHz', temperature: 'Temperature', none: 'N/A', noSensor: 'This server reports no temperature, which is normal for virtual servers.',
@@ -69,7 +71,7 @@
 {#snippet usage(label: string, used: number, total: number, note = '', details = '')}
   <div class="mt-2" title={details || undefined}>
     <p class="flex justify-between gap-3 text-xs">{@render drive(label, note, details)}<span class="shrink-0 text-muted tabular-nums">{t('used', { used: bytes(used), total: bytes(total) })}</span></p>
-    <progress class="meter" max={total} value={used} aria-label={label}></progress>
+    <UsageBar {label} {used} {total} />
   </div>
 {/snippet}
 {#snippet fact(label: string, value: string)}<div class="flex justify-between gap-3"><dt class="text-muted">{label}</dt><dd class="min-w-0 text-end break-words">{value}</dd></div>{/snippet}
@@ -114,6 +116,7 @@
             {@render fact(t('machine'), [hardware.virtual && t('virtualMachine'), hardware.machine].filter(Boolean).join(', ') || t('unknown'))}
             {#each networks as card (card.name)}{@render fact(`${t('network')} ${card.name}`, card.up ? (card.mbps ? speed(card.mbps) : t('unknown')) : t('offline'))}{/each}
           </dl>
+          {#if allowed('getServerTraffic')}<TrafficUse />{/if}
         </div>
       </div>
     {/snippet}

@@ -6,13 +6,16 @@
   import { date } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
+  import { queryClient } from '#lib/query.ts';
   import { allowed } from '#lib/session.svelte.ts';
+  import { sitesOptions } from '#lib/features/sites/queries.ts';
   import { toast } from '#lib/toast.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import Menu, { type MenuItem } from '#lib/ui/Menu.svelte';
   import State from '#lib/ui/State.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import { expiryOf, type Certificate } from './certificate.ts';
+  import { offLabel, switchOffHttps } from './https.ts';
 
   const t = messages('certificates.table', {
     label: 'Certificates', filter: 'Filter certificates', domains: 'Domains', state: 'State', expires: 'Expires', issuer: 'Issued by', sites: 'Used by', unused: 'Not used', actions: 'Actions', more: 'Actions for {name}', moreDomains: 'and one more|and {count} more',
@@ -34,11 +37,19 @@
     if (!(await confirmAction({ title: t('removeTitle', { name }), body: t('removeBody'), action: t('removeAction'), danger: true }))) return;
     await attempt(() => startJob(ok(api.DELETE('/certificates/{id}', { params: { path: { id } } }))));
   }
+  /** Certificates name their sites, the server wants the number. */
+  async function switchOff(certificate: Certificate) {
+    await attempt(async () => {
+      const site = (await queryClient.fetchQuery(sitesOptions())).find(({ name }) => name === certificate.sites[0]);
+      if (site) await switchOffHttps(site, certificate);
+    });
+  }
   function menu(certificate: Certificate): MenuItem[] {
     const { kind, state, name } = certificate;
     return [
       ...(kind === 'acme' && state !== 'pending' && allowed('renewCertificate') ? [{ label: state === 'failed' ? t('retry') : t('renew'), icon: 'refresh' as const, run: () => void renew(certificate) }] : []),
       ...(kind === 'custom' && allowed('uploadCertificate') ? [{ label: t('replace'), icon: 'upload' as const, run: () => onreplace(name) }] : []),
+      ...(certificate.sites.length === 1 && state !== 'pending' && allowed('removeSiteCertificate') ? [{ label: offLabel(certificate), icon: 'x' as const, separated: true, run: () => void switchOff(certificate) }] : []),
       ...(allowed('deleteCertificate') ? [{ label: t('remove'), icon: 'trash' as const, danger: true, separated: true, run: () => void remove(certificate) }] : []),
     ];
   }

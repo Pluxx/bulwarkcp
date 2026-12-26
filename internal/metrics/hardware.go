@@ -114,7 +114,8 @@ func (r *reader) machine() (name string, virtual bool) {
 		}
 	}
 	name = strings.Join(parts, " ")
-	virtual = virtual || kernel.MadeByHypervisor(name)
+	// ARM processors have no such flag. A container shares its host with others, too.
+	virtual = virtual || kernel.MadeByHypervisor(name) || r.exists("/sys/hypervisor/type") || r.exists("/run/systemd/container")
 	return name, virtual
 }
 

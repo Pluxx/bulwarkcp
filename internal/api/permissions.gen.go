@@ -104,6 +104,7 @@ var permissions = map[string]Permission{
 	"GetRevision":           {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Settings before and after a change", Route: "GET /revisions/{id}"},
 	"GetSSH":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "How people sign in over SSH", Route: "GET /system/ssh"},
 	"GetSecurityReport":     {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Security checks", Route: "GET /security"},
+	"GetServerTraffic":      {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Traffic of the whole server by month, and what the plan of the hoster includes", Route: "GET /metrics/traffic"},
 	"GetSession":            {Role: auth.RolePublic, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Who is signed in", Route: "GET /session"},
 	"GetSettings":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Panel settings", Route: "GET /settings"},
 	"GetSite":               {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "", Summary: "One site", Route: "GET /sites/{site_id}"},
@@ -198,6 +199,7 @@ var permissions = map[string]Permission{
 	"RemoveBan":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Let an address in again", Route: "POST /firewall/bans/remove", Body: shapeBanInput},
 	"RemoveModule":          {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove a module. Stacks keep what it has set", Route: "DELETE /modules/{module}"},
 	"RemovePack":            {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove an optional package with its keys, consents and settings", Route: "DELETE /packs/{name}"},
+	"RemoveSiteCertificate": {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Run a site without a certificate", Route: "DELETE /sites/{site_id}/certificate"},
 	"RenameFile":            {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Move or rename", Route: "POST /sites/{site_id}/files/rename", Body: shapeRenameInput},
 	"RenewCertificate":      {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: false, Write: true, Tier: "change", Feature: "", Summary: "Renew now", Route: "POST /certificates/{id}/renew"},
 	"RequestCertificate":    {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: false, Write: true, Tier: "change", Feature: "", Summary: "Request a certificate", Route: "POST /certificates", Body: shapeCertificateInput},
@@ -234,6 +236,7 @@ var permissions = map[string]Permission{
 	"SetMail":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "mail", Summary: "Change the mail provider", Route: "PUT /mail", Body: shapeMailInput},
 	"SetPanelBackup":        {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change the backup plan of the panel", Route: "PUT /panel-backup", Body: shapePanelBackupPlan},
 	"SetPanelUpdatePlan":    {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change automatic panel updates", Route: "PUT /system/panel-update", Body: shapePanelUpdatePlan},
+	"SetServerTraffic":      {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Count the traffic of the server by month", Route: "PUT /metrics/traffic", Body: shapeTrafficPlan},
 	"SetStackBackupPlan":    {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Set the backup schedule of a stack", Route: "PUT /stacks/{id}/backup-plan", Body: shapeStackBackupPlan},
 	"SetSwap":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Create, resize or remove the swap file", Route: "PUT /system/swap", Body: shapeSwapInput},
 	"SetTime":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change the time zone or set the clock over the network", Route: "PUT /system/time", Body: shapeTimeInput},
@@ -395,7 +398,7 @@ var shapePageCache = &shape{Fields: map[string]*shape{"disk_mb": {Min: 10, Max: 
 
 var shapePanelBackupPlan = &shape{Fields: map[string]*shape{"enabled": {}, "hour": {Min: 0, Max: 23, Number: true}, "keep_daily": {Min: 1, Max: 365, Number: true}, "keep_monthly": {Min: 0, Max: 120, Number: true}, "keep_weekly": {Min: 0, Max: 520, Number: true}, "password": {Max: 512}, "target_id": {}}}
 
-var shapePanelSettings = &shape{Fields: map[string]*shape{"acme_email": {Max: 200}, "acme_staging": {}, "auto_restart_hour": {Min: -1, Max: 23, Number: true}, "auto_security_updates": {}, "confirm_actions": {}, "hostname": {Max: 253}, "http2": {}, "http3": {}, "languages": {Max: 50, Items: &shape{Max: 10}}, "panel_ips": {Max: 200, Items: &shape{Max: 50}}, "php_way_back": {}, "report": {Enum: []string{"off", "daily", "weekly"}}, "require_2fa": {}, "save_memory": {}, "server_ips": {Max: 10, Items: &shape{Max: 50}}, "sign_in_alerts": {}}}
+var shapePanelSettings = &shape{Fields: map[string]*shape{"acme_email": {Max: 200}, "acme_staging": {}, "auto_certificates": {}, "auto_restart_hour": {Min: -1, Max: 23, Number: true}, "auto_security_updates": {}, "confirm_actions": {}, "hostname": {Max: 253}, "http2": {}, "http3": {}, "languages": {Max: 50, Items: &shape{Max: 10}}, "panel_ips": {Max: 200, Items: &shape{Max: 50}}, "php_way_back": {}, "report": {Enum: []string{"off", "daily", "weekly"}}, "require_2fa": {}, "save_memory": {}, "server_ips": {Max: 10, Items: &shape{Max: 50}}, "sign_in_alerts": {}}}
 
 var shapePanelUpdateInput = &shape{Fields: map[string]*shape{"version": {Max: 64}}}
 
@@ -458,6 +461,8 @@ var shapeTerminalInput = &shape{Fields: map[string]*shape{"data": {Max: 16384}, 
 var shapeTerminalSize = &shape{Fields: map[string]*shape{"cols": {Min: 2, Max: 500, Number: true}, "rows": {Min: 2, Max: 300, Number: true}}}
 
 var shapeTimeInput = &shape{Fields: map[string]*shape{"sync": {}, "zone": {Max: 64}}}
+
+var shapeTrafficPlan = &shape{Fields: map[string]*shape{"enabled": {}, "limit_gb": {Min: 0, Max: 100000000, Number: true}, "received": {}, "start_day": {Min: 1, Max: 28, Number: true}}}
 
 var shapeUpgradeInput = &shape{Fields: map[string]*shape{"security_only": {}}}
 

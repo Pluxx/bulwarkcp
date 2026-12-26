@@ -10,6 +10,7 @@
   import Load from '#lib/ui/Load.svelte';
   import Section from '#lib/ui/Section.svelte';
   import State from '#lib/ui/State.svelte';
+  import { offLabel, switchOffHttps } from '#lib/features/certificates/https.ts';
   import JobState from '#lib/features/jobs/JobState.svelte';
   import Time from '#lib/ui/Time.svelte';
   import { kindOf, uptimeOptions } from '#lib/features/monitoring/uptime.ts';
@@ -94,7 +95,7 @@
   {/if}
   <Tile icon="certificate" label={t('certificate')}>
     {#if tls === 'none'}{t('none')}{:else}<State state={tls} />{/if}
-    {#snippet note()}{#if tls === 'none'}{t('noCertText')}. {#if allowed('requestCertificate')}<a class="link" href="/certificates?request={site.id}">{t('get')}</a>{/if}{:else}{site.certificate?.last_error || (site.certificate?.not_after ? t('until', { date: date(site.certificate.not_after) }) : '')} <a class="link" href="/certificates?site={site.id}">{t('manage')}</a>{/if}{/snippet}
+    {#snippet note()}{#if tls === 'none'}{t('noCertText')}. {#if allowed('requestCertificate')}<a class="link" href="/certificates?request={site.id}">{t('get')}</a>{/if}{:else}{site.certificate?.last_error || (site.certificate?.not_after ? t('until', { date: date(site.certificate.not_after) }) : '')} <a class="link" href="/certificates?site={site.id}">{t('manage')}</a>{#if site.certificate && site.certificate.state !== 'pending' && site.state !== 'trashed' && allowed('removeSiteCertificate')}<br /><button type="button" class="link mt-1 min-h-7 text-start" onclick={() => void switchOffHttps(site, site.certificate!)}>{offLabel(site.certificate)}</button>{/if}{/if}{/snippet}
   </Tile>
   {#if allowed('getBackupStatus')}
     {const state = $derived(backup.data?.state ?? 'none')}
