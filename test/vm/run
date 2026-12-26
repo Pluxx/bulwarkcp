@@ -15,5 +15,6 @@ incus file push --quiet "$package" "$vm/root/bulwarkcp.deb"
 incus file push --quiet "$root/packaging/install.sh" "$vm/root/install.sh"
 incus file push --quiet "$root/test/vm/scenario.py" "$vm/root/scenario.py"
 incus file push --quiet "$root/test/vm/fake_cloud.py" "$vm/root/fake_cloud.py"
-incus exec "$vm" -- sh /root/install.sh /root/bulwarkcp.deb --yes --php=8.4 --database=mariadb --ldb --features=traffic </dev/null
+# No updates in between: they restart the services that a scenario is using.
+incus exec "$vm" -- sh /root/install.sh /root/bulwarkcp.deb --yes --php=8.4 --database=mariadb --ldb --features=traffic --auto-updates=false </dev/null
 incus exec "$vm" -- python3 -u /root/scenario.py ${ALL:+--all} </dev/null

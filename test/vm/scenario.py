@@ -137,6 +137,16 @@ def first_sign_in():
 
 
 @step
+def fail2ban_is_the_default():
+    assert sh("systemctl", "is-active", "fail2ban", check=False) == "active", "a new server has no fail2ban"
+    sh("apt-get", "purge", "-y", "-q", "fail2ban")
+    sh("bulwarkcp", "setup", "--yes")
+    assert sh("systemctl", "is-active", "fail2ban", check=False) != "active", "a later setup brings back what the owner removed"
+    sh("bulwarkcp", "setup", "--yes", "--fail2ban")
+    assert "sshd" in sh("fail2ban-client", "status")
+
+
+@step
 def php_site():
     owner.job("POST", "/sites", {"name": "alpha", "certificate": False, "config": config("php", "alpha.test", php_version="8.4")})
     sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
@@ -489,6 +499,24 @@ def site_terminal():
 
 
 @step
+def terminal_cannot_harm_the_system():
+    owner.job("POST", "/sites", {"name": "wiped", "certificate": False, "config": config("php", "wiped.test", php_version="8.4")})
+    site = next(s["id"] for s in owner.call("GET", "/sites") if s["name"] == "wiped")
+    files = lambda: set(sh("find", "/boot", "/etc", "/home", "/root", "/usr", "/srv/sites/alpha", "/var/lib/mysql/mysql", "/var/backups").splitlines())
+    before = files()
+    shell = Terminal(owner, site)
+    shell.type("rm -rf --no-preserve-root / 2>/dev/null; echo wi''ped\r")
+    end = time.time() + 120
+    while "wiped\r\n" not in shell.text.replace("wi''ped", ""):
+        assert time.time() < end and not shell.ended, shell.text[-600:]
+        time.sleep(0.2)
+    assert not before - files(), sorted(before - files())[:20]
+    assert not os.listdir("/srv/sites/wiped/app"), "it deleted nothing at all"  # its own files are its own
+    assert visit("alpha.test")[1] == "200" and owner.call("GET", "/sites")
+    owner.job("DELETE", f"/sites/{site}")
+
+
+@step
 def cron_runs_as_the_site():
     site = f"/sites/{sites['shop']}/cron"
     owner.job("POST", site, {"name": "mark", "schedule": "*-*-* 03:00:00", "command": ["php", "-r", "file_put_contents('cron.txt', get_current_user().posix_getuid());"], "timeout_s": 30, "enabled": True})
@@ -509,7 +537,8 @@ def processes(user):
 @step
 def suspended_site_runs_nothing():
     site = f"/sites/{sites['shop']}"
-    owner.job("POST", site + "/cron", {"name": "tick", "schedule": "*-*-* *:*:00", "command": ["php", "-r", "sleep(600);"], "timeout_s": 900, "enabled": True})
+    later = f"*-*-* {(time.gmtime().tm_hour + 12) % 24:02}:00:00"  # not now, else the timer is faster than the start by hand
+    owner.job("POST", site + "/cron", {"name": "tick", "schedule": later, "command": ["php", "-r", "sleep(600);"], "timeout_s": 900, "enabled": True})
     tick = next(c for c in owner.call("GET", site + "/cron") if c["name"] == "tick")
     timer = f"bulwarkcp-cron-shop-{tick['id']}.timer"
     state = lambda: (sh("systemctl", "is-enabled", timer, check=False), sh("systemctl", "is-active", timer, check=False))

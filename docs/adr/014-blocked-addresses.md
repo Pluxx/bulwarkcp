@@ -3,7 +3,8 @@
 Status: accepted and built 2026-12-24.
 
 **fail2ban and CrowdSec** are both optional. fail2ban takes about 21 MB and only watches SSH; CrowdSec takes far more (60 MB idle, 146 MB measured after a
-test with many attacks) and also knows attackers from elsewhere. The page Firewall shows the bans of both and lifts them; the report counts them. Both
+test with many attacks) and also knows attackers from elsewhere. Since 2026-12-26 the setup of a new server installs fail2ban unless told otherwise or CrowdSec is
+chosen, because bots try every server on the internet within hours; a later setup leaves the choice alone. The page Firewall shows the bans of both and lifts them; the report counts them. Both
 read only what the root part of sshd wrote to the journal, because every local user can forge lines in syslog.
 
 **Countries** are blocked with nftables sets built from the list that the five address registries publish together. Alternatives need an account

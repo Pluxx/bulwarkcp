@@ -51,7 +51,8 @@ socket `/run/user/<uid>/docker.sock`.
 ## Package and setup
 - `packaging/nfpm.yaml` builds the `.deb`; `packaging/scripts/postinstall` creates the user and `/etc/bulwarkcp/panel.key` (32 random bytes in base64, 0600 root,
   reaches the API and the worker as systemd credential `panel-key`), then runs `bulwarkcp-agent setup`. The package depends only on systemd 255 or newer, nginx, nftables, the OpenSSH server, ACL, CA certificates, Git, logrotate, curl and gpgv.
-- `bulwarkcp setup` asks what else to install and calls `component.install` for it. Nothing optional is installed without that answer.
+- `bulwarkcp setup` asks what else to install and calls `component.install` for it. Nothing optional is installed without that answer, except
+  fail2ban on a new server (ADR 014).
 - LDB's SSO presets are named after the engines: `mariadb` and `postgresql`. Tokens need `database`, because site users can't open `postgres`.
 - LDB's files come from `bin/fetch-ldb` (committed state of `../vc_ldb`, read only) and are inert until component `ldb` is installed.
 - API and worker wake each other through `/run/bulwarkcp-{api,worker}/wake.sock`; nginx reaches the API through `/run/bulwarkcp-api/api.sock`, and

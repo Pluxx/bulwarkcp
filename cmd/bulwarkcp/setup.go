@@ -25,7 +25,7 @@ import (
 
 const setupTimeout = 45 * time.Minute
 
-// choices is what the owner wants on this server. The zero value is the smallest useful setup: nginx and the panel.
+// choices is what the owner wants on this server. The zero value is the smallest useful setup: nginx, the panel and, on a new server, fail2ban.
 type choices struct {
 	PHP          []string
 	Node         string
@@ -34,7 +34,7 @@ type choices struct {
 	Docker       bool
 	CrowdSec     bool
 	AutoUpdates  *bool // nil: on for a new server, otherwise as it is
-	Fail2ban     bool
+	Fail2ban     *bool // nil: on for a new server without CrowdSec, otherwise as it is
 	PanelUpdates *bool // nil: leave it as it is
 	SecondFactor *bool // required at sign-in; nil: leave it as it is
 	Confirm      *bool // nil: leave it as it is
@@ -77,13 +77,17 @@ func setup(ctx context.Context, p *panel, args []string) error {
 	if err != nil {
 		return err
 	}
+	fresh, err := newServer(ctx, p)
+	if err != nil {
+		return err
+	}
 	if ask {
-		w := wizard{in: bufio.NewScanner(os.Stdin), out: os.Stdout}
+		w := wizard{in: bufio.NewScanner(os.Stdin), out: os.Stdout, fresh: fresh}
 		if c, err = w.run(open, optional == "", confirm == ""); err != nil {
 			return err
 		}
 	}
-	if err := install(ctx, p, c); err != nil {
+	if err := install(ctx, p, c.withDefaults(fresh)); err != nil {
 		return err
 	}
 	users, err := p.st.CountUsers(ctx)
@@ -101,6 +105,20 @@ func setup(ctx context.Context, p *panel, args []string) error {
 	}
 	fmt.Println("\nA hostname with HTTPS can be set later under Settings, Access.")
 	return nil
+}
+
+// newServer says whether no setup has finished here yet.
+func newServer(ctx context.Context, p *panel) (bool, error) {
+	answered, err := p.st.Setting(ctx, jobs.SettingAutoUpdates)
+	return answered == "", err
+}
+
+func (c choices) withDefaults(fresh bool) choices {
+	if c.Fail2ban == nil {
+		on := fresh && !c.CrowdSec
+		c.Fail2ban = &on
+	}
+	return c
 }
 
 // offerLink keeps the link out of files: whoever reads it in the log of an installation could become the owner.
@@ -137,14 +155,14 @@ func panelUpdatesOpen(ctx context.Context, p *panel) (bool, error) {
 func parseSetup(args []string) (c choices, ask bool, err error) {
 	f := flag.NewFlagSet("setup", flag.ContinueOnError)
 	packs := f.String("languages", "", "languages of the panel besides English, comma-separated: "+strings.Join(languages.Packs, ", "))
-	yes := f.Bool("yes", false, "don't ask; install the panel, automatic security updates and what the other options name")
+	yes := f.Bool("yes", false, "don't ask; install the panel, automatic security updates, fail2ban on a new server and what the other options name")
 	php := f.String("php", "", "PHP versions, comma-separated: "+strings.Join(phpVersions, ", "))
 	f.StringVar(&c.Node, "node", "", "Node.js version: "+strings.Join(nodeVersions, ", "))
 	f.StringVar(&c.Database, "database", "", strings.Join(databases, " or "))
 	f.BoolVar(&c.LDB, "ldb", false, "LDB, the database tool; needs --database")
 	f.BoolVar(&c.Docker, "docker", false, "Docker")
-	f.BoolVar(&c.CrowdSec, "crowdsec", false, "CrowdSec")
-	f.BoolVar(&c.Fail2ban, "fail2ban", false, "fail2ban")
+	f.BoolVar(&c.CrowdSec, "crowdsec", false, "CrowdSec, instead of fail2ban")
+	fail2ban := f.Bool("fail2ban", true, "block addresses that keep failing to sign in over SSH; on by default only for a new server")
 	autoUpdates := f.Bool("auto-updates", true, "install security updates automatically")
 	panelUpdates := f.Bool("panel-updates", true, "update BulwarkCP itself automatically at night")
 	factor := f.Bool("second-factor", true, "require an authenticator app or passkey at sign-in; false: the password is enough")
@@ -156,6 +174,8 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 	c.PHP, c.Features, c.Languages = list(*php), list(*extra), list(*packs)
 	f.Visit(func(used *flag.Flag) {
 		switch used.Name {
+		case "fail2ban":
+			c.Fail2ban = fail2ban
 		case "auto-updates":
 			c.AutoUpdates = autoUpdates
 		case "panel-updates":
@@ -239,7 +259,7 @@ func (c choices) components() []string {
 	for _, o := range []struct {
 		on   bool
 		name string
-	}{{c.LDB, "ldb"}, {c.Docker, "docker"}, {c.CrowdSec, "crowdsec"}, {c.Fail2ban, "fail2ban"}} {
+	}{{c.LDB, "ldb"}, {c.Docker, "docker"}, {c.CrowdSec, "crowdsec"}, {c.Fail2ban != nil && *c.Fail2ban, "fail2ban"}} {
 		if o.on {
 			out = append(out, o.name)
 		}
@@ -316,8 +336,9 @@ func setSwitch(ctx context.Context, p *panel, key string, on bool) error {
 
 // wizard asks plain questions, so it works in every terminal and with a screen reader.
 type wizard struct {
-	in  *bufio.Scanner
-	out io.Writer
+	in    *bufio.Scanner
+	out   io.Writer
+	fresh bool // no setup has finished yet
 }
 
 func (w wizard) run(askPanelUpdates, askFactor, askConfirm bool) (c choices, err error) {
@@ -353,9 +374,14 @@ func (w wizard) run(askPanelUpdates, askFactor, askConfirm bool) (c choices, err
 			return err
 		},
 		func() error {
+			preset := "none"
+			if w.fresh {
+				preset = "fail2ban"
+			}
 			tool, err := w.choose("Block addresses that attack this server? fail2ban takes about "+costs.Fail2ban+", CrowdSec "+costs.CrowdSec+" and also blocks known attackers.",
-				[]string{"none", "fail2ban", "crowdsec"}, "none")
-			c.Fail2ban, c.CrowdSec = tool == "fail2ban", tool == "crowdsec"
+				[]string{"none", "fail2ban", "crowdsec"}, preset)
+			fail2ban := tool == "fail2ban"
+			c.Fail2ban, c.CrowdSec = &fail2ban, tool == "crowdsec"
 			return err
 		},
 		func() error {

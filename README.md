@@ -51,13 +51,13 @@ A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first
 Not included: mail server, DNS server, billing and reseller accounts, several servers in one panel, and queue workers of your own (use a Node.js app or a Docker stack).
 
 ### Small by default
-The three idle processes of the panel take about 65 MB of memory; about 20 MB of it is their own, the rest is mostly program files that Linux can drop. Everything else is optional; what you don't choose isn't installed and doesn't run.
+The three idle processes of the panel take about 65 MB of memory; about 20 MB of it is their own, the rest is mostly program files that Linux can drop. Everything else is optional; what you don't choose isn't installed and doesn't run. Only fail2ban is chosen from the start.
 
 | Optional part | Memory |
 |---|---|
 | MariaDB or PostgreSQL | 80 to 150 MB |
 | Docker | about 100 MB for each stack, plus the app |
-| fail2ban | 20 to 30 MB |
+| fail2ban, on by default | 20 to 30 MB |
 | CrowdSec | 60 to 100 MB, more during attacks |
 | Page cache | about 2 MB, plus disk space up to your limit |
 | PHP that stays ready | about 35 MB for each site |
@@ -96,9 +96,10 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
    Or without questions:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.0_amd64.deb --yes --php=8.4 --database=mariadb --ldb --fail2ban
+   sudo sh install.sh bulwarkcp_0.1.0_amd64.deb --yes --php=8.4 --database=mariadb --ldb
    ```
 
+   A new server also gets fail2ban, which blocks addresses that keep failing to sign in over SSH; `--fail2ban=false` leaves it out.
    `bulwarkcp setup --help` lists all options.
 
 3. The panel can't be reached from the internet at first. Open a tunnel **on your own computer** and keep it open:

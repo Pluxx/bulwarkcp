@@ -120,6 +120,46 @@ func TestParseSetup(t *testing.T) {
 	}
 }
 
+func TestFail2banOnNewServers(t *testing.T) {
+	for args, want := range map[string]struct{ fresh, later bool }{
+		"--yes":                             {true, false},
+		"--yes --fail2ban":                  {true, true},
+		"--yes --fail2ban=false":            {false, false},
+		"--yes --crowdsec":                  {false, false},
+		"--yes --crowdsec --fail2ban":       {true, true},
+		"--yes --database=mariadb --docker": {true, false},
+	} {
+		c, _, err := parseSetup(strings.Fields(args))
+		if err != nil {
+			t.Fatal(err)
+		}
+		has := func(fresh bool) bool { return slices.Contains(c.withDefaults(fresh).components(), "fail2ban") }
+		if has(true) != want.fresh || has(false) != want.later {
+			t.Errorf("%q: new server %v, later %v", args, has(true), has(false))
+		}
+	}
+	for answer, want := range map[string]string{"": "fail2ban", "none": "", "crowdsec": "crowdsec"} {
+		input := "\nnone\n\n\n\n" + answer + "\n\n\n"
+		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard, fresh: true}.run(false, false, false)
+		if s := strings.Join(got.withDefaults(true).components(), " "); err != nil || s != want {
+			t.Errorf("answer %q: %q, %v", answer, s, err)
+		}
+	}
+}
+
+func TestNewServerUntilSetupFinished(t *testing.T) {
+	p := newPanel(t)
+	if fresh, err := newServer(t.Context(), p); err != nil || !fresh {
+		t.Errorf("before: %v, %v", fresh, err)
+	}
+	if err := saveAutoUpdates(t.Context(), p, nil); err != nil {
+		t.Fatal(err)
+	}
+	if fresh, err := newServer(t.Context(), p); err != nil || fresh {
+		t.Errorf("after: %v, %v", fresh, err)
+	}
+}
+
 // Running setup again to add something leaves the choice of the owner alone.
 func TestSetupKeepsAutomaticUpdatesOff(t *testing.T) {
 	p, off := newPanel(t), false
