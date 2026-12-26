@@ -1,0 +1,253 @@
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name "example.com" "www.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
+    error_log "/srv/sites/demo/logs/error.log" warn;
+    # No real path has one, but "." and "$" in the patterns of the panel, of apps and of snippets stop at a line break.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 444;
+    }
+    root "$bcp_outside/srv/sites/demo/app/public";
+    disable_symlinks if_not_owner from=/srv/sites/demo/app;
+    index index.php index.html;
+    location ~ "/\.(?!well-known(?:/|$))" {
+        # Never used, but without one here those of the snippet would count, which can send the request on.
+        error_page 444 /;
+        return 404;
+    }
+    client_max_body_size 72m;
+    location / {
+        try_files $uri $uri/ =404;
+    }
+    location ~ "\.php(?:/|$)" {
+        fastcgi_split_path_info "^(.+?\.php)(/.*)$";
+        # try_files clears $fastcgi_path_info
+        set $bcp_path_info $fastcgi_path_info;
+        if ($uri ~ "\?") {
+            return 404;
+        }
+        # Only the script goes on as the path: FrankenPHP must never resolve what a visitor sent.
+        rewrite "^(.+?\.php)(?:/.*)?$" $1 break;
+        try_files $uri =404;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        proxy_set_header Proxy "";
+        proxy_set_header X-Bcp-Uri $request_uri;
+        proxy_set_header X-Bcp-Path-Info $bcp_path_info;
+        proxy_set_header X-Bcp-Addr $remote_addr;
+        proxy_set_header X-Bcp-Addr-Port $remote_port;
+        proxy_set_header X-Bcp-Https $https;
+        proxy_set_header X-Bcp-Scheme $scheme;
+        proxy_set_header X-Bcp-Server-Addr $server_addr;
+        proxy_set_header X-Bcp-Server-Name $server_name;
+        proxy_set_header X-Bcp-Server-Port $server_port;
+        proxy_set_header X-Bcp-Protocol $server_protocol;
+        proxy_redirect off;
+        proxy_buffer_size 32k;
+        proxy_buffers 16 16k;
+        proxy_read_timeout 65s;
+        proxy_pass http://unix:/run/bulwarkcp-site/demo/frankenphp.sock;
+    }
+    # The maps are empty when the site sends its own value.
+    add_header X-Content-Type-Options $bcp_nosniff always;
+    add_header X-Frame-Options $bcp_frame_options always;
+    add_header Referrer-Policy $bcp_referrer_policy always;
+}
+===== /etc/bulwarkcp/frankenphp/demo.Caddyfile -rw-r-----
+# Managed by BulwarkCP; changes are overwritten.
+{
+	admin off
+	auto_https off
+	persist_config off
+	skip_install_trust
+	grace_period 10s
+	log {
+		output stderr
+		level WARN
+		exclude http.handlers.php
+	}
+	# What PHP itself reports, without the frame that only makes sense to Caddy.
+	log php {
+		output stderr
+		format filter {
+			wrap console {
+				time_key ""
+				level_key ""
+				name_key ""
+				stacktrace_key ""
+			}
+			fields {
+				syslog_level delete
+			}
+		}
+		include http.handlers.php
+	}
+	frankenphp {
+		num_threads 1
+		max_threads 5
+		max_wait_time 30s
+		max_requests 1000
+		php_ini {
+			open_basedir "/srv/sites/demo/:/tmp/:/usr/share/php/"
+			sys_temp_dir "/srv/sites/demo/tmp"
+			upload_tmp_dir "/srv/sites/demo/tmp"
+			session.save_path "/srv/sites/demo/tmp"
+			session.gc_probability 1
+			session.gc_divisor 100
+			session.gc_maxlifetime 5400
+			date.timezone "Europe/Berlin"
+			max_input_vars 5000
+			memory_limit 256M
+			upload_max_filesize 64M
+			post_max_size 72M
+			max_execution_time 60
+			display_errors Off
+			log_errors On
+			expose_php Off
+			opcache.memory_consumption 64
+			opcache.interned_strings_buffer 8
+			opcache.enable 0
+		}
+	}
+}
+
+http:// {
+	# The socket comes from systemd. nginx is the only client: it resolves the script and sends it as the path.
+	bind fd/3 {
+		protocols h1
+	}
+	root "/srv/sites/demo/app/public"
+	route {
+		@other not path_regexp \.php$
+		respond @other 404
+		vars {
+			bcp_uri {http.request.header.X-Bcp-Uri}
+			bcp_path_info {http.request.header.X-Bcp-Path-Info}
+			bcp_addr {http.request.header.X-Bcp-Addr}
+			bcp_addr_port {http.request.header.X-Bcp-Addr-Port}
+			bcp_https {http.request.header.X-Bcp-Https}
+			bcp_scheme {http.request.header.X-Bcp-Scheme}
+			bcp_server_addr {http.request.header.X-Bcp-Server-Addr}
+			bcp_server_name {http.request.header.X-Bcp-Server-Name}
+			bcp_server_port {http.request.header.X-Bcp-Server-Port}
+			bcp_protocol {http.request.header.X-Bcp-Protocol}
+		}
+		request_header -X-Bcp-*
+		php {
+			root "/srv/sites/demo/app/public"
+			env REQUEST_URI {http.vars.bcp_uri}
+			env PATH_INFO {http.vars.bcp_path_info}
+			env PHP_SELF {http.request.uri.path}{http.vars.bcp_path_info}
+			env REMOTE_ADDR {http.vars.bcp_addr}
+			env REMOTE_PORT {http.vars.bcp_addr_port}
+			env HTTPS {http.vars.bcp_https}
+			env REQUEST_SCHEME {http.vars.bcp_scheme}
+			env SERVER_ADDR {http.vars.bcp_server_addr}
+			env SERVER_NAME {http.vars.bcp_server_name}
+			env SERVER_PORT {http.vars.bcp_server_port}
+			env SERVER_PROTOCOL {http.vars.bcp_protocol}
+		}
+	}
+}
+===== /etc/bulwarkcp/env/demo.env -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+SITE_DOMAINS="example.com www.example.com"
+
+===== /etc/tmpfiles.d/bulwarkcp-site-demo.conf -rw-r--r--
+# Sticky and owned by root, so the site cannot replace the PHP socket nginx connects to.
+d /run/bulwarkcp-site/demo 1771 root s_demo -
+===== /etc/systemd/system/bulwarkcpsite-demo.slice -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+
+[Slice]
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128
+===== /etc/systemd/system/bulwarkcp-site-demo-frankenphp.socket -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo: PHP on demand
+
+[Socket]
+ListenStream=/run/bulwarkcp-site/demo/frankenphp.sock
+SocketUser=root
+SocketGroup=www-data
+SocketMode=0660
+Backlog=511
+
+[Install]
+WantedBy=sockets.target
+===== /etc/systemd/system/bulwarkcp-site-demo-frankenphp.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+After=network.target
+# A worker script that fails takes some seconds to say so.
+StartLimitIntervalSec=120
+StartLimitBurst=5
+Requires=bulwarkcp-site-demo-frankenphp.socket
+After=bulwarkcp-site-demo-frankenphp.socket
+
+[Service]
+Environment="PATH=/usr/local/bin:/usr/bin:/bin"
+Environment=HOME=/srv/sites/demo/tmp TMPDIR=/srv/sites/demo/tmp
+EnvironmentFile=/etc/bulwarkcp/env/demo.env
+# Started by the first request through the socket, stopped by bulwarkcp-idle.timer.
+Type=notify
+WorkingDirectory=/etc/bulwarkcp/frankenphp
+ExecStart=/usr/bin/frankenphp run --adapter caddyfile --config /etc/bulwarkcp/frankenphp/demo.Caddyfile
+TimeoutStartSec=20
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=15
+RestartSec=2
+
+Slice=bulwarkcpsite-demo.slice
+User=s_demo
+Group=s_demo
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+# No RestrictSUIDSGID=: TYPO3 sets 2775 on its folders, and NoNewPrivileges= already takes the effect from set-user-ID files.
+LockPersonality=yes
+KeyringMode=private
+RemoveIPC=yes
+PrivateIPC=yes
+# PrivateDevices= still shares this folder, which every user of the server can write to.
+TemporaryFileSystem=/dev/shm:mode=1777
+# Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/etc/systemd/system
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Other sites do not exist for this one.
+TemporaryFileSystem=/srv/sites:ro
+BindReadOnlyPaths=/srv/sites/demo
+# PHP also reads its file again while it runs. The folder can't be listed, so it doesn't tell the names of others.
+TemporaryFileSystem=/etc/bulwarkcp:ro
+BindReadOnlyPaths=/etc/bulwarkcp/frankenphp
+InaccessiblePaths=-/etc/tmpfiles.d
+ReadWritePaths="-/srv/sites/demo/tmp" "-/srv/sites/demo/app"

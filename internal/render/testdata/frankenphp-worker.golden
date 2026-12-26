@@ -8,6 +8,10 @@ server {
     include /etc/bulwarkcp/nginx/acme.conf;
     access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
     error_log "/srv/sites/demo/logs/error.log" warn;
+    # No real path has one, but "." and "$" in the patterns of the panel, of apps and of snippets stop at a line break.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 444;
+    }
     root "$bcp_outside/srv/sites/demo/app/current/public";
     disable_symlinks if_not_owner from=/srv/sites/demo/app;
     index "/my worker.php";
@@ -24,7 +28,7 @@ server {
         fastcgi_split_path_info "^(.+?\.php)(/.*)$";
         # try_files clears $fastcgi_path_info
         set $bcp_path_info $fastcgi_path_info;
-        if ($uri ~ "[\x00-\x1f\x7f?]") {
+        if ($uri ~ "\?") {
             return 404;
         }
         # Only the script goes on as the path: FrankenPHP must never resolve what a visitor sent.

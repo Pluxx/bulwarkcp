@@ -35,6 +35,7 @@ type Recipe struct {
 	Ports       []Port    `yaml:"ports" json:"ports"`
 	Resources   Resources `yaml:"resources" json:"resources"`
 	Console     *Console  `yaml:"console" json:"console,omitempty"`
+	Module      *Module   `yaml:"module" json:"-"` // nil: no script can change this app
 	// Env goes to the stack's .env file. The values are templates too; secrets are only available here.
 	Env     map[string]string `yaml:"env" json:"-"`
 	Compose string            `yaml:"compose" json:"-"`
@@ -114,6 +115,18 @@ func Load(files fs.FS) ([]Recipe, error) {
 	return list, errors.Join(errs...)
 }
 
+// Find reads one recipe, for whoever needs no other. It is false for one that isn't in the catalog any more.
+func Find(files fs.FS, id string) (r Recipe, known bool, err error) {
+	if !idPattern.MatchString(id) {
+		return r, false, nil
+	}
+	r, err = load(files, "docker/"+id+".yaml")
+	if errors.Is(err, fs.ErrNotExist) {
+		return Recipe{}, false, nil
+	}
+	return r, err == nil, err
+}
+
 func load(files fs.FS, name string) (r Recipe, err error) {
 	data, err := fs.ReadFile(files, name)
 	if err != nil {
@@ -165,6 +178,9 @@ func (r *Recipe) check() error {
 	if err := r.checkLogin(); err != nil {
 		return err
 	}
+	if err := r.checkModule(); err != nil {
+		return err
+	}
 	for name := range r.Env {
 		if !envPattern.MatchString(name) || strings.HasPrefix(name, "DOCKER_") || strings.HasPrefix(name, "COMPOSE_") {
 			return fmt.Errorf("env: %q is not a valid name", name)
@@ -174,7 +190,10 @@ func (r *Recipe) check() error {
 	if err != nil {
 		return err
 	}
-	return r.checkProject(project)
+	if err := r.checkProject(project); err != nil {
+		return err
+	}
+	return r.checkModuleEnv()
 }
 
 // checkLogin makes every recipe say who gets in first. There is no value for a publicly known login, on purpose.

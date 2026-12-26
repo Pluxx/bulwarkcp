@@ -22,6 +22,8 @@
     ['', 'trash', ['trashed']],
   ];
   const LOOK = new Map(GROUPS.flatMap(([tone, icon, states]) => states.map((state) => [state, { tone, icon }] as const)));
+  /** For a box that shows the state as its colour: the sign and the word have to be in it, too. */
+  export const stateLook = (state: string) => ({ tone: '' as Tone, icon: 'minus' as IconName, ...LOOK.get(state), word: LOOK.has(state) ? names(state as 'ok') : state });
 </script>
 
 <script lang="ts">

@@ -114,12 +114,19 @@ func (a *Agent) PanelExpose(ctx context.Context, in ops.PanelExposeIn) (out ops.
 	if err != nil {
 		return out, proto.Errorf("invalid", "%v", err)
 	}
+	unnamed, err := render.DefaultTLS(in)
+	if err != nil {
+		return out, err
+	}
 	state, err := json.Marshal(in)
 	if err != nil {
 		return out, err
 	}
 	return out, switchPanel(ctx, func(tx *fsx.Txn) error {
 		if _, err := tx.Write(panelStatePath, state, 0o600, 0); err != nil {
+			return err
+		}
+		if _, err := tx.Write(unnamed.Path, []byte(unnamed.Content), unnamed.Mode, 0); err != nil {
 			return err
 		}
 		_, err := tx.Write(file.Path, []byte(file.Content), file.Mode, 0)
@@ -133,10 +140,15 @@ func (a *Agent) PanelUnexpose(ctx context.Context, _ ops.PanelUnexposeIn) (out o
 		return out, err
 	}
 	defer unlock()
+	unnamed, err := render.DefaultTLS(ops.PanelExposeIn{})
+	if err != nil {
+		return out, err
+	}
 	return out, switchPanel(ctx, func(tx *fsx.Txn) error {
 		_, err1 := tx.Remove(render.PanelPath)
 		_, err2 := tx.Remove(panelStatePath)
-		return errors.Join(err1, err2)
+		_, err3 := tx.Write(unnamed.Path, []byte(unnamed.Content), unnamed.Mode, 0)
+		return errors.Join(err1, err2, err3)
 	})
 }
 

@@ -221,8 +221,11 @@ func lockPackFile(ctx context.Context) (unlock func(), err error) {
 	}
 }
 
-// needsPackStart is also true for an installation that ended before it wrote the units.
-func needsPackStart(name string) bool { return hasPackUnits(name) || exists(newPack(name)) }
+// needsPackStart is also true for an installation that ended before it wrote the units, and for the runner for modules, whose units
+// depend on the same addresses.
+func needsPackStart(name string) bool {
+	return hasPackUnits(name) || exists(newPack(name)) || hasPackUnits(render.ScriptRunner)
+}
 
 // startWithPacks also ends an installation that the last agent could not finish.
 func (a *Agent) startWithPacks(ctx context.Context, own []netip.Addr) error {

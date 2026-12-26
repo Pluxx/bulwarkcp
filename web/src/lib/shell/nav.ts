@@ -19,7 +19,7 @@ const HOME: Entry[] = [{ id: 'overview', href: '/', icon: 'layout-dashboard' }];
 const HOSTING: Entry[] = [
   { id: 'sites', href: '/sites', icon: 'globe' },
   { id: 'files', href: '/files', icon: 'folder', needs: 'listFiles' },
-  { id: 'docker', href: '/docker', icon: 'container', needs: 'listStacks' },
+  { id: 'docker', href: '/docker', icon: 'docker', needs: 'listStacks' },
   { id: 'databases', href: '/databases', icon: 'database', needs: 'listDatabases' },
   { id: 'certificates', href: '/certificates', icon: 'certificate' },
   { id: 'backups', href: '/backups', icon: 'archive', needs: 'getBackupPlan' },

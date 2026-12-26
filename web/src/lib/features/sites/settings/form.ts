@@ -1,5 +1,6 @@
 import type { Schemas } from '#lib/api/types.ts';
 import { messages } from '#lib/i18n/index.ts';
+import { isZone } from '#lib/zones.ts';
 import { cleanDomain, isDomain, joinCommand, splitCommand } from '../draft.ts';
 import type { SiteConfig } from '../site.ts';
 
@@ -32,17 +33,19 @@ export function toDraft({ basic_auth_users: _, page_cache, ...config }: SiteConf
 }
 
 /** `users` only completes the shape: the server keeps logins apart and ignores them here. */
-export function toConfig({ page_cache: cache, performance, ...draft }: SettingsDraft, users: string[]): SiteConfig {
+export function toConfig({ page_cache: cache, performance, mail, ...draft }: SettingsDraft, users: string[]): SiteConfig {
   const number = (value: number | null | undefined) => Number(value ?? 0);
-  const { runtime, worker_script, workers, ...php } = draft.php;
+  const { runtime, worker_script, workers, timezone, max_input_vars, session_minutes, opcache, ...php } = draft.php;
+  // What is left at its default isn't sent.
+  const more = { ...(timezone?.trim() && { timezone: timezone.trim() }), ...(number(max_input_vars) && { max_input_vars: number(max_input_vars) }), ...(number(session_minutes) && { session_minutes: number(session_minutes) }), ...(opcache === false && { opcache }) };
   const script = worker_script?.trim();
   return {
-    ...draft, php: { ...php, ...(runtime === 'frankenphp' && { runtime, ...(script && { worker_script: script, workers: number(workers) }) }) }, command: splitCommand(draft.command), basic_auth_users: users,
+    ...draft, php: { ...php, ...more, ...(runtime === 'frankenphp' && { runtime, ...(script && { worker_script: script, workers: number(workers) }) }) }, command: splitCommand(draft.command), basic_auth_users: users,
     domains: linesOf(draft.domains).map(cleanDomain), redirect_domains: linesOf(draft.redirect_domains).map(cleanDomain),
     allow_ips: linesOf(draft.allow_ips), deny_ips: linesOf(draft.deny_ips), writable_paths: linesOf(draft.writable_paths),
     redirects: draft.redirects.filter(({ from, to }) => from.trim() || to.trim()).map(({ from, to, code }) => ({ from: from.trim(), to: to.trim(), code })),
     port: number(draft.port), rate_limit_rps: number(draft.rate_limit_rps), memcached_mb: number(draft.memcached_mb), redis_mb: number(draft.redis_mb),
-    ...(performance === 'fast' && { performance }),
+    ...(performance === 'fast' && { performance }), ...(mail && { mail }),
     ...(cache && { page_cache: { enabled: cache.enabled, seconds: number(cache.seconds), disk_mb: number(cache.disk_mb), exclude: linesOf(cache.exclude) } }),
   };
 }
@@ -65,14 +68,14 @@ export const isChanged = (draft: SettingsDraft, config: SiteConfig) => JSON.stri
 
 /** Limits of the server, by name of the field. */
 export const RANGES = {
-  'php.memory_mb': [32, 4096], 'php.upload_mb': [1, 4096], 'php.max_execution_s': [5, 3600], 'php.max_children': [1, 200], 'php.workers': [1, 200],
+  'php.memory_mb': [32, 4096], 'php.upload_mb': [1, 4096], 'php.max_execution_s': [5, 3600], 'php.max_children': [1, 200], 'php.workers': [1, 200], 'php.max_input_vars': [0, 100_000], 'php.session_minutes': [0, 525_600],
   'limits.memory_mb': [64, 262_144], 'limits.cpu_percent': [5, 6400], 'limits.tasks': [16, 8192], port: [1024, 65_535], rate_limit_rps: [0, 10_000], memcached_mb: [0, 4096], redis_mb: [0, 16_384],
   'page_cache.seconds': [1, 86_400], 'page_cache.disk_mb': [10, 10_240],
 } as const satisfies Record<string, readonly [number, number]>;
 export type RangeField = keyof typeof RANGES;
 
 const t = messages('sites.settingsErrors', {
-  range: 'Enter a whole number from {min} to {max}.', noDomain: 'Enter at least one domain.', domain: '“{name}” is not a domain such as example.com.', twice: '“{name}” is entered twice.', php: 'Choose a PHP version.', command: 'Enter the command that starts the app.',
+  range: 'Enter a whole number from {min} to {max}.', noDomain: 'Enter at least one domain.', domain: '“{name}” is not a domain such as example.com.', twice: '“{name}” is entered twice.', php: 'Choose a PHP version.', zone: 'Choose a time zone from the list, such as Europe/Berlin.', command: 'Enter the command that starts the app.',
   worker: 'Enter a PHP file inside the public folder, such as index.php.',
   address: '“{name}” is not an IP address or network such as 203.0.113.0/24.', path: '“{name}” has to be a folder inside the site’s files, without a leading slash.', tooMany: 'Enter at most {max} paths.', urlPath: '“{name}” is not a path such as /members.', from: 'Start the old address with a slash, e.g. /old-page.', to: 'Enter a path that starts with a slash, or a full address with https://.',
 });
@@ -100,7 +103,7 @@ export function problemsOf(draft: SettingsDraft): Record<string, string | false>
   const cache = config.page_cache;
   const worker = config.kind === 'php' && draft.php.runtime === 'frankenphp' && draft.php.worker_script !== undefined;
   const values: Partial<Record<RangeField, number>> = {
-    ...(config.kind === 'php' && { 'php.memory_mb': draft.php.memory_mb, 'php.upload_mb': draft.php.upload_mb, 'php.max_execution_s': draft.php.max_execution_s, 'php.max_children': draft.php.max_children }),
+    ...(config.kind === 'php' && { 'php.memory_mb': draft.php.memory_mb, 'php.upload_mb': draft.php.upload_mb, 'php.max_execution_s': draft.php.max_execution_s, 'php.max_children': draft.php.max_children, 'php.max_input_vars': draft.php.max_input_vars ?? 0, 'php.session_minutes': draft.php.session_minutes ?? 0 }),
     ...(worker && { 'php.workers': draft.php.workers }),
     ...((config.kind === 'app' || config.kind === 'proxy') && { port: draft.port }),
     ...(config.kind !== 'proxy' && { 'limits.memory_mb': draft.limits.memory_mb, 'limits.cpu_percent': draft.limits.cpu_percent, 'limits.tasks': draft.limits.tasks }),
@@ -120,6 +123,7 @@ export function problemsOf(draft: SettingsDraft): Record<string, string | false>
     domains: (!config.domains.length && t('noDomain')) || wrong(config.domains, isDomain, 'domain') || (twice !== undefined && t('twice', { name: twice })),
     redirect_domains: wrong(config.redirect_domains, isDomain, 'domain'),
     php_version: config.kind === 'php' && !config.php_version && t('php'),
+    'php.timezone': config.kind === 'php' && !!config.php.timezone && !isZone(config.php.timezone) && t('zone'),
     'php.worker_script': worker && !isWorker(draft.php.worker_script?.trim() ?? '') && t('worker'),
     command: config.kind === 'app' && !config.command.length && t('command'),
     docroot: (config.kind === 'php' || config.kind === 'static') && !isInside(config.docroot) && t('path', { name: config.docroot }),

@@ -2638,6 +2638,10 @@ paths:
         in: query
         required: false
         schema: {type: integer, minimum: 1, maximum: 2000}
+      - name: q
+        in: query
+        required: false
+        schema: {type: string, maxLength: 200, description: Only lines with this text}
       responses:
         '200':
           description: OK
@@ -2670,6 +2674,251 @@ paths:
               schema: {$ref: '#/components/schemas/LogLines'}
         default: {$ref: '#/components/responses/Error'}
       x-feature: docker
+  /stacks/{id}/backup-plan:
+    get:
+      operationId: getStackBackupPlan
+      summary: Backup schedule of a stack. 404 without one
+      x-role: admin
+      x-mcp: observe
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StackBackupPlan'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setStackBackupPlan
+      summary: Set the backup schedule of a stack
+      x-role: admin
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StackBackupPlan'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StackBackupPlan'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteStackBackupPlan
+      summary: Remove the backup schedule of a stack. Its snapshots stay at the target
+      x-role: admin
+      x-reauth: true
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/backups:
+    get:
+      operationId: listStackBackups
+      summary: Snapshots of a stack, newest first
+      x-role: admin
+      x-mcp: observe
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/StackBackup'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: runStackBackup
+      summary: Back up a stack now
+      x-role: admin
+      x-mcp: reversible
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/backups/restore:
+    post:
+      operationId: restoreStackBackup
+      summary: Replace the data of a stack with a snapshot
+      x-role: admin
+      x-reauth: true
+      x-mcp: destructive
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StackRestoreInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/modules/{module}:
+    post:
+      operationId: showStackModule
+      summary: Page of a module for a stack, or the change that one of its buttons proposes. Changes nothing
+      x-role: admin
+      x-max-body: 65536
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - $ref: '#/components/parameters/ModuleName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModuleCall'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModuleAnswer'}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/modules/{module}/apply:
+    post:
+      operationId: applyStackModule
+      summary: Carry out a change that showStackModule returned
+      x-role: admin
+      x-max-body: 65536
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - $ref: '#/components/parameters/ModuleName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModuleApply'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /modules:
+    get:
+      operationId: listModules
+      summary: Scripts that extend the panel
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Module'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: addModule
+      summary: Add or update a module. The owner agrees to this file
+      x-role: owner
+      x-reauth: true
+      x-max-body: 524288
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModuleInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /modules/check:
+    post:
+      operationId: checkModule
+      summary: Read the header of a module without running it
+      x-role: owner
+      x-max-body: 524288
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ModuleScript'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModuleCheck'}
+        default: {$ref: '#/components/responses/Error'}
+  /modules/{module}:
+    delete:
+      operationId: removeModule
+      summary: Remove a module. Stacks keep what it has set
+      x-role: owner
+      x-reauth: true
+      parameters:
+      - $ref: '#/components/parameters/ModuleName'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /modules/{module}/back:
+    post:
+      operationId: revertModule
+      summary: Go back to the script before the last update
+      x-role: owner
+      x-reauth: true
+      parameters:
+      - $ref: '#/components/parameters/ModuleName'
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
   /compose/check:
     post:
       operationId: checkCompose
@@ -3424,6 +3673,433 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/Process'}
+        default: {$ref: '#/components/responses/Error'}
+  /panel-backup:
+    get:
+      operationId: getPanelBackup
+      summary: Backup plan of the panel itself
+      x-role: owner
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PanelBackup'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setPanelBackup
+      summary: Change the backup plan of the panel
+      x-role: owner
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PanelBackupPlan'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PanelBackup'}
+        default: {$ref: '#/components/responses/Error'}
+  /panel-backup/run:
+    post:
+      operationId: runPanelBackup
+      summary: Back up the panel now
+      x-role: owner
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /panel-backup/snapshots:
+    get:
+      operationId: listPanelBackups
+      summary: Snapshots of the panel
+      x-role: owner
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Snapshot'}}
+        default: {$ref: '#/components/responses/Error'}
+  /panel-rebuild:
+    get:
+      operationId: getPanelRebuild
+      summary: What still has to be set up after the panel came back on another server
+      x-role: owner
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/RebuildItem'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: startPanelRebuild
+      summary: Set up what is waiting or failed
+      x-role: owner
+      x-reauth: true
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: endPanelRebuild
+      summary: Leave the rest as it is
+      x-role: owner
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /system/ssh:
+    get:
+      operationId: getSsh
+      summary: How people sign in over SSH
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SshSettings'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: changeSsh
+      summary: Change how people sign in over SSH. Goes back by itself without a confirmation
+      x-role: owner
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SshInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SshPending'}
+        default: {$ref: '#/components/responses/Error'}
+  /system/ssh/confirm:
+    post:
+      operationId: confirmSsh
+      summary: Keep the last change of the SSH sign-in
+      x-role: owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SshConfirm'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /system/time:
+    get:
+      operationId: getTime
+      summary: Time zone and clock
+      x-role: viewer
+      x-customer: true
+      x-mcp: observe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ServerTime'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setTime
+      summary: Change the time zone or set the clock over the network
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TimeInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ServerTime'}
+        default: {$ref: '#/components/responses/Error'}
+  /system/swap:
+    get:
+      operationId: getSwap
+      summary: Swap file
+      x-role: admin
+      x-mcp: observe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Swap'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setSwap
+      summary: Create, resize or remove the swap file
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SwapInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /system/logs:
+    get:
+      operationId: readSystemLog
+      summary: System log
+      x-role: admin
+      x-mcp: observe
+      parameters:
+      - name: source
+        in: query
+        required: false
+        schema: {type: string, maxLength: 40, description: 'all, kernel, signin, a service from get_system, or panel'}
+      - name: lines
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 1000}
+      - name: priority
+        in: query
+        required: false
+        schema: {type: string, enum: [err, warning]}
+      - name: since
+        in: query
+        required: false
+        schema: {type: integer, format: int64, minimum: 0}
+      - name: q
+        in: query
+        required: false
+        schema: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemLog'}
+        default: {$ref: '#/components/responses/Error'}
+  /system/processes/end:
+    post:
+      operationId: endProcess
+      summary: End a process of a site or a stack
+      x-role: admin
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProcessEnd'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /system/packages/held:
+    get:
+      operationId: listHeldPackages
+      summary: Packages that stay at their version
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HeldPackages'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: holdPackage
+      summary: Keep a package at its version, or let it go on
+      x-role: admin
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PackageHold'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /system/disk-health:
+    get:
+      operationId: listDiskHealth
+      summary: What the disks report about themselves
+      x-role: admin
+      x-mcp: observe
+      x-feature: diskhealth
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DiskHealth'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: testDisk
+      summary: Start a short self-test
+      x-role: admin
+      x-feature: diskhealth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DiskTest'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /system/quota:
+    get:
+      operationId: getQuota
+      summary: Limits in the file system
+      x-role: admin
+      x-feature: quota
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Quota'}
+        default: {$ref: '#/components/responses/Error'}
+  /mail:
+    get:
+      operationId: getMail
+      summary: Sending for sites
+      x-role: admin
+      x-feature: mail
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Mail'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setMail
+      summary: Change the mail provider
+      x-role: owner
+      x-reauth: true
+      x-feature: mail
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MailInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /mail/test:
+    post:
+      operationId: testMail
+      summary: Send a test message to yourself
+      x-role: owner
+      x-feature: mail
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /revisions:
+    get:
+      operationId: listRevisions
+      summary: Earlier settings
+      x-role: viewer
+      x-mcp: observe
+      parameters:
+      - name: kind
+        in: query
+        required: false
+        schema: {type: string, enum: [site, cron, firewall, stack, settings]}
+      - name: site_id
+        in: query
+        required: false
+        schema: {type: integer, format: int64}
+      - name: object_id
+        in: query
+        required: false
+        schema: {type: integer, format: int64}
+      - name: before
+        in: query
+        required: false
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Revision'}}
+        default: {$ref: '#/components/responses/Error'}
+  /revisions/{id}:
+    get:
+      operationId: getRevision
+      summary: Settings before and after a change
+      x-role: viewer
+      x-mcp: observe
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RevisionDetail'}
+        default: {$ref: '#/components/responses/Error'}
+  /revisions/{id}/undo:
+    post:
+      operationId: undoRevision
+      summary: Go back to the settings before a change
+      x-role: developer
+      x-reauth: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UndoResult'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/files/fetch:
+    post:
+      operationId: fetchFile
+      summary: Load a file from a URL into the site
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FetchInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
   /system/ports:
     get:
@@ -4245,6 +4921,11 @@ components:
       in: path
       required: true
       schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,31}$'}
+    ModuleName:
+      name: module
+      in: path
+      required: true
+      schema: {type: string, maxLength: 32, pattern: '^[a-z][a-z0-9-]{1,31}$'}
     PackName:
       name: name
       in: path
@@ -4507,6 +5188,10 @@ components:
           description: PHP-FPM unless set. FrankenPHP needs its component and the PHP version that comes with it.
         worker_script: {type: string, maxLength: 500, description: 'Only with FrankenPHP: a script below the public folder that stays loaded, e.g. index.php. Empty starts the app anew for every request.'}
         workers: {type: integer, minimum: 0, maximum: 200, description: 'How many copies of the worker script run, from 1 to max_children'}
+        timezone: {type: string, maxLength: 64, description: 'Such as Europe/Berlin. Empty = that of the server'}
+        max_input_vars: {type: integer, minimum: 0, maximum: 100000, description: 'Fields a form may have. 0 = the default of PHP, 1000'}
+        session_minutes: {type: integer, minimum: 0, maximum: 525600, description: 'How long a session without a visit stays. 0 = the default of PHP, 24 minutes'}
+        opcache: {type: boolean, description: Keep compiled code in memory; on when missing}
     Limits:
       type: object
       required: [memory_mb, cpu_percent, tasks]
@@ -4582,6 +5267,7 @@ components:
           enum: [save_memory, fast]
           description: 'Only for PHP. save_memory, the default, stops PHP on a quiet site. fast keeps PHP and its compiled code in memory, also after a restart of the server'
         page_cache: {$ref: '#/components/schemas/PageCache'}
+        mail: {type: boolean, description: 'May send through the mail provider of the server, see feature mail'}
     PageCache:
       type: object
       description: nginx keeps pages for visitors who are not signed in. Not for static sites
@@ -5002,6 +5688,8 @@ components:
           items: {type: string}
         timeout_s: {type: integer}
         enabled: {type: boolean}
+        catch_up: {type: boolean, description: Make up for a run that was missed while the server was off}
+        once_at: {type: integer, format: int64, minimum: 0, description: 'Run only then, as a Unix time; schedule is empty'}
         last_run: {type: string}
         next_run: {type: string}
         result: {type: string}
@@ -5026,6 +5714,8 @@ components:
           maxItems: 32
         timeout_s: {type: integer}
         enabled: {type: boolean}
+        catch_up: {type: boolean, description: Make up for a run that was missed while the server was off}
+        once_at: {type: integer, format: int64, minimum: 0, description: 'Run only then, as a Unix time; schedule is empty'}
     Database:
       type: object
       required: [id, engine, name, username, size, state, created_at]
@@ -5217,6 +5907,15 @@ components:
           items: {$ref: '#/components/schemas/Container'}
         memory: {type: integer, format: int64}
         console: {type: boolean}
+        modules:
+          description: Modules that have a page for this stack, only in getStack
+          type: array
+          items:
+            type: object
+            required: [name, title]
+            properties:
+              name: {type: string}
+              title: {type: string}
         env:
           description: Names of the stored variables; values are never returned
           type: array
@@ -5235,6 +5934,410 @@ components:
         firewall_active:
           description: Whether the firewall is on. When it is off, every published port is open to everyone. Missing when the agent can't say
           type: boolean
+    StackBackupPlan:
+      type: object
+      required: [target_id, hour, keep_daily, keep_weekly, keep_monthly, stop, enabled]
+      properties:
+        target_id: {type: integer, format: int64}
+        hour: {type: integer, minimum: 0, maximum: 23}
+        keep_daily: {type: integer, minimum: 1, maximum: 365}
+        keep_weekly: {type: integer, minimum: 0, maximum: 520}
+        keep_monthly: {type: integer, minimum: 0, maximum: 120}
+        stop: {type: boolean, description: Stop the containers while their files are read. Without it a database or game world can be damaged in the copy}
+        enabled: {type: boolean}
+        last_run_at: {type: integer, format: int64, readOnly: true}
+        last_ok_at: {type: integer, format: int64, readOnly: true}
+        stored_bytes: {type: integer, format: int64, readOnly: true}
+    StackBackup:
+      type: object
+      required: [id, time, size, reason, settings]
+      properties:
+        id: {type: string}
+        time: {type: string}
+        size: {type: integer, format: int64, description: 0 when unknown}
+        reason:
+          type: string
+          enum: [planned, restore, module, unknown]
+          description: planned is also a backup by hand. The others are the safety copy before a restore or a change by a module
+        settings: {type: boolean, description: Whether the settings of that day can be restored, too}
+    StackRestoreInput:
+      type: object
+      required: [snapshot, settings]
+      properties:
+        snapshot: {type: string, maxLength: 64, pattern: '^[0-9a-f]{8,64}$'}
+        settings: {type: boolean, description: 'Also the Compose file, variables, limits and ports of that day'}
+    ModuleScript:
+      type: object
+      required: [script]
+      properties:
+        script: {type: string, maxLength: 262144}
+    ModuleInput:
+      type: object
+      required: [script, sha256]
+      properties:
+        script: {type: string, maxLength: 262144}
+        sha256: {type: string, maxLength: 64, pattern: '^[0-9a-f]{64}$', description: What checkModule returned and the owner agreed to}
+    ModuleHeader:
+      type: object
+      required: [name, title, summary, version, author, recipes, hosts, sha256]
+      properties:
+        name: {type: string}
+        title: {type: string}
+        summary: {type: string}
+        version: {type: string}
+        author: {type: string, description: As the file says; nobody has checked it}
+        recipes: {type: array, items: {type: string}}
+        hosts: {type: array, items: {type: string}}
+        background: {type: boolean, description: Wants to be asked once a minute for stacks that need it}
+        sha256: {type: string}
+    ModuleCheck:
+      type: object
+      required: [header, new_hosts, new_recipes]
+      properties:
+        header: {$ref: '#/components/schemas/ModuleHeader'}
+        installed_version: {type: string, description: Missing when the module is new}
+        new_hosts: {type: array, items: {type: string}, description: Hosts that the installed version may not reach}
+        new_recipes: {type: array, items: {type: string}}
+        new_background: {type: boolean, description: 'It asks for work every minute, and the installed version does not'}
+    Module:
+      type: object
+      required: [header, added_at, previous_version, stacks]
+      properties:
+        header: {$ref: '#/components/schemas/ModuleHeader'}
+        added_at: {type: integer, format: int64}
+        previous_version: {type: string, description: Empty without a way back}
+        stacks: {type: integer, description: How many stacks it has set something for}
+    ModuleCall:
+      type: object
+      required: [language]
+      properties:
+        language: {type: string, maxLength: 8}
+        action: {type: string, maxLength: 32, pattern: '^[a-z][a-z0-9_]{0,31}$', description: 'Left out for the first page, which a button with the action home also leads to'}
+        args: {type: object, maxProperties: 20, additionalProperties: {type: string, maxLength: 2000}}
+    ModuleApply:
+      type: object
+      required: [call, change, without_backup]
+      properties:
+        call: {$ref: '#/components/schemas/ModuleCall'}
+        change: {type: string, maxLength: 64, pattern: '^[0-9a-f]{64}$', description: The id of the change that was shown}
+        without_backup: {type: boolean, description: Needed when the stack has no backup plan}
+    ModuleAnswer:
+      type: object
+      description: Either blocks or a change
+      properties:
+        blocks: {type: array, items: {$ref: '#/components/schemas/ModuleBlock'}}
+        change: {$ref: '#/components/schemas/ModuleChange'}
+    ModuleBlock:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [heading, text, notice, table, form, buttons]}
+        text: {type: string, description: Plain text of a heading, text or notice}
+        tone: {type: string, enum: [info, warning, danger, success]}
+        caption: {type: string, description: Name of a table}
+        columns: {type: array, items: {type: string}}
+        rows: {type: array, items: {$ref: '#/components/schemas/ModuleRow'}}
+        empty: {type: string, description: Shown instead of a table without rows}
+        fields: {type: array, items: {$ref: '#/components/schemas/ModuleField'}}
+        buttons: {type: array, items: {$ref: '#/components/schemas/ModuleButton'}, description: A form has exactly one}
+    ModuleRow:
+      type: object
+      required: [cells, buttons]
+      properties:
+        cells: {type: array, items: {$ref: '#/components/schemas/ModuleCell'}}
+        buttons: {type: array, items: {$ref: '#/components/schemas/ModuleButton'}}
+    ModuleCell:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
+        note: {type: string, description: A second, quieter line}
+        url: {type: string, description: https and a host of the header}
+        tone: {type: string, enum: [info, warning, danger, success]}
+    ModuleField:
+      type: object
+      required: [name, label, type, value]
+      properties:
+        name: {type: string}
+        label: {type: string}
+        type: {type: string, enum: [text, search, select]}
+        value: {type: string}
+        options: {type: array, items: {$ref: '#/components/schemas/ModuleOption'}}
+    ModuleOption:
+      type: object
+      required: [value, label]
+      properties:
+        value: {type: string}
+        label: {type: string}
+    ModuleButton:
+      type: object
+      required: [label, action, args]
+      properties:
+        label: {type: string}
+        action: {type: string}
+        args: {type: object, additionalProperties: {type: string}}
+        primary: {type: boolean}
+        danger: {type: boolean}
+    ModuleChange:
+      type: object
+      required: [id, title, lines, warnings, sets, commands, restarts, has_plan]
+      properties:
+        id: {type: string, description: SHA-256 of everything the change would set}
+        title: {type: string}
+        lines: {type: array, items: {type: string}}
+        warnings: {type: array, items: {type: string}}
+        sets: {type: array, items: {$ref: '#/components/schemas/ModuleSetting'}, description: 'What the change really sets, by the panel. The title, lines and warnings are the words of the module'}
+        commands: {type: array, items: {type: string}, description: What the panel sends to the console of the app}
+        background: {type: boolean, description: Missing unless the change switches the work of every minute on or off}
+        restarts: {type: boolean, description: Something is set. Then a backup comes first and the stack restarts}
+        has_plan: {type: boolean, description: Whether the stack has a backup plan whose target takes the backup before the change}
+    PanelBackupPlan:
+      type: object
+      required: [target_id, hour, keep_daily, keep_weekly, keep_monthly, enabled]
+      properties:
+        target_id: {type: integer, format: int64}
+        hour: {type: integer, minimum: 0, maximum: 23}
+        keep_daily: {type: integer, minimum: 1, maximum: 365}
+        keep_weekly: {type: integer, minimum: 0, maximum: 520}
+        keep_monthly: {type: integer, minimum: 0, maximum: 120}
+        enabled: {type: boolean}
+        password: {type: string, writeOnly: true, maxLength: 512, description: 'Of the repository that only the panel uses, at least 12 characters. Without it the panel makes one for the first plan and keeps it later'}
+    PanelBackup:
+      type: object
+      required: [last_run_at, last_ok_at, stored_bytes, password_set]
+      properties:
+        plan: {$ref: '#/components/schemas/PanelBackupPlan'}
+        password_set: {type: boolean}
+        password: {type: string, description: 'Only once, in the answer to the plan that the panel made it for'}
+        last_run_at: {type: integer, format: int64}
+        last_ok_at: {type: integer, format: int64}
+        stored_bytes: {type: integer, format: int64}
+    RebuildItem:
+      type: object
+      required: [id, kind, name, state, error]
+      properties:
+        id: {type: integer, format: int64}
+        kind: {type: string, enum: [component, site, stack]}
+        name: {type: string}
+        state: {type: string, enum: [waiting, running, done, failed, skipped]}
+        error: {type: string}
+    SshSettings:
+      type: object
+      required: [installed, port, root_login, password_login, admins, pending_until, foreign]
+      properties:
+        installed: {type: boolean}
+        port: {type: integer}
+        root_login: {type: string, enum: ['no', keys, 'yes']}
+        password_login: {type: boolean}
+        admins:
+          description: Accounts that are root or can become it
+          type: array
+          items:
+            type: object
+            required: [user, keys]
+            properties:
+              user: {type: string}
+              keys: {type: integer}
+        pending_until: {type: integer, format: int64, description: A change waits for its confirmation until then; 0 without one}
+        foreign: {type: boolean, description: A setting outside the panel wins over its own}
+    SshInput:
+      type: object
+      required: [port, root_login, password_login]
+      properties:
+        port: {type: integer, minimum: 1, maximum: 65535}
+        root_login: {type: string, enum: ['no', keys, 'yes']}
+        password_login: {type: boolean}
+    SshPending:
+      type: object
+      required: [confirm_token, until]
+      properties:
+        confirm_token: {type: string}
+        until: {type: integer, format: int64}
+    SshConfirm:
+      type: object
+      required: [confirm_token]
+      properties:
+        confirm_token: {type: string, maxLength: 100}
+    ServerTime:
+      type: object
+      required: [zone, service, synced, now]
+      properties:
+        zone: {type: string}
+        service: {type: string, description: What sets the clock; empty without anything}
+        synced: {type: boolean}
+        now: {type: integer, format: int64}
+    TimeInput:
+      type: object
+      required: [zone, sync]
+      properties:
+        zone: {type: string, maxLength: 64, description: Empty leaves it as it is}
+        sync: {type: boolean, description: Switch on a service that sets the clock. False leaves it as it is}
+    Swap:
+      type: object
+      required: [file_bytes, active, other_bytes, used_bytes, free_bytes, suggested_mb, problem]
+      properties:
+        file_bytes: {type: integer, format: int64, description: 'The file of the panel, 0 without one'}
+        active: {type: boolean, description: The server uses the file}
+        other_bytes: {type: integer, format: int64}
+        used_bytes: {type: integer, format: int64}
+        free_bytes: {type: integer, format: int64, description: Room on the disk}
+        suggested_mb: {type: integer, description: 0 when there is enough}
+        problem: {type: string, enum: ['', filesystem, container], description: "Why there can't be a file"}
+    SwapInput:
+      type: object
+      required: [size_mb]
+      properties:
+        size_mb: {type: integer, minimum: 0, maximum: 65536, description: 0 removes the file}
+    SystemLog:
+      type: object
+      required: [lines, truncated]
+      properties:
+        lines: {type: array, items: {type: string}}
+        truncated: {type: boolean}
+    ProcessEnd:
+      type: object
+      required: [pid, started, force]
+      properties:
+        pid: {type: integer, minimum: 2, maximum: 4194304}
+        started: {type: integer, format: int64, minimum: 1}
+        force: {type: boolean, description: At once instead of asking it to end}
+    HeldPackages:
+      type: object
+      required: [names]
+      properties:
+        names: {type: array, items: {type: string}}
+    PackageHold:
+      type: object
+      required: [name, held]
+      properties:
+        name: {type: string, maxLength: 200}
+        held: {type: boolean}
+    DiskHealth:
+      type: object
+      required: [name, model, state, reasons, checked_at]
+      properties:
+        name: {type: string}
+        model: {type: string}
+        state: {type: string, enum: [ok, warning, failing, unknown]}
+        reasons: {type: array, items: {type: string, enum: [failed, reallocated, pending, wear, spare, media_errors, temperature, test_failed, unsupported, no_answer, gone]}}
+        hours: {type: integer, format: int64}
+        temperature: {type: integer}
+        wear_percent: {type: integer}
+        bad_sectors: {type: integer, format: int64}
+        test: {type: string, enum: [running, passed, failed]}
+        checked_at: {type: integer, format: int64}
+    DiskTest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 40}
+    Quota:
+      type: object
+      required: [active, problem, sites]
+      properties:
+        active: {type: boolean}
+        problem: {type: string, enum: ['', filesystem, kernel, package, restart]}
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site, used, limit]
+            properties:
+              site: {type: string}
+              used: {type: integer, format: int64}
+              limit: {type: integer, format: int64, description: 0 without one}
+    MailInput:
+      type: object
+      required: [host, port, security, username, sender, hourly_limit]
+      properties:
+        host: {type: string, maxLength: 253}
+        port: {type: integer, minimum: 1, maximum: 65535}
+        security: {type: string, enum: [starttls, tls]}
+        username: {type: string, maxLength: 200}
+        password: {type: string, maxLength: 500, description: Left out = keep}
+        sender: {type: string, maxLength: 200, description: 'Address that messages come from when a site names none, or one the provider does not allow'}
+        hourly_limit: {type: integer, minimum: 1, maximum: 100000, description: 'Messages of each site, counted once for each recipient'}
+    Mail:
+      type: object
+      required: [host, port, security, username, password_set, sender, hourly_limit, sites]
+      properties:
+        host: {type: string}
+        port: {type: integer}
+        security: {type: string, enum: [starttls, tls]}
+        username: {type: string}
+        password_set: {type: boolean}
+        sender: {type: string}
+        hourly_limit: {type: integer}
+        sites:
+          description: Sites that may send, with their numbers of the last 24 hours
+          type: array
+          items:
+            type: object
+            required: [site_id, site, sent, failed, refused, last_error]
+            properties:
+              site_id: {type: integer, format: int64}
+              site: {type: string}
+              sent: {type: integer, format: int64}
+              failed: {type: integer, format: int64}
+              refused: {type: integer, format: int64, description: Over the limit}
+              last_error: {type: string}
+    Revision:
+      type: object
+      required: [id, at, actor, kind, object_id, name, fields, undoable, undone]
+      properties:
+        id: {type: integer, format: int64}
+        at: {type: integer, format: int64}
+        actor: {type: string}
+        kind: {type: string, enum: [site, cron, firewall, stack, settings]}
+        object_id: {type: integer, format: int64}
+        name: {type: string}
+        site_id: {type: integer, format: int64}
+        fields: {type: array, items: {type: string}, description: 'Names of the settings that changed; empty for something new or deleted'}
+        created: {type: boolean}
+        deleted: {type: boolean}
+        undoable: {type: boolean, description: The person may go back to the settings before}
+        undone: {type: boolean}
+    RevisionDetail:
+      type: object
+      required: [revision, changes]
+      properties:
+        revision: {$ref: '#/components/schemas/Revision'}
+        changes:
+          type: array
+          items:
+            type: object
+            required: [field, before, after]
+            properties:
+              field: {type: string, description: 'Path of the setting, such as php.memory_mb'}
+              before: {type: string}
+              after: {type: string}
+              later: {type: string, description: What it is now, if somebody has changed it since}
+    UndoResult:
+      type: object
+      properties:
+        job_id: {type: integer, format: int64}
+    FetchInput:
+      type: object
+      required: [url, folder, name, overwrite]
+      properties:
+        url: {type: string, maxLength: 2000}
+        folder: {type: string, maxLength: 1024}
+        name: {type: string, maxLength: 200, description: Empty = the name in the address}
+        overwrite: {type: boolean}
+    UptimeOptions:
+      type: object
+      properties:
+        warn_days: {type: integer, minimum: 1, maximum: 90, description: 'certificate: alert when it ends sooner, 14 when missing'}
+        max_age_minutes: {type: integer, minimum: 1, maximum: 5256000, description: 'file: alert when it is older'}
+        max_bytes: {type: integer, format: int64, minimum: 1, description: 'file: alert when it is larger'}
+        min_bytes: {type: integer, format: int64, minimum: 1, description: 'file: alert when it is smaller'}
+    ModuleSetting:
+      type: object
+      required: [name, old, new]
+      properties:
+        name: {type: string, description: Label of a field or name of a variable}
+        old: {type: string}
+        new: {type: string}
     StackField:
       type: object
       required: [name, set]
@@ -5908,6 +7011,7 @@ components:
         current: {type: string}
         candidate: {type: string}
         security: {type: boolean}
+        held: {type: boolean}
     BenchmarkInput:
       type: object
       required: [disk, network, processor]
@@ -5967,6 +7071,8 @@ components:
         command: {type: string}
         cpu: {type: number}
         memory: {type: integer, format: int64}
+        started: {type: integer, format: int64, description: Needed to end it}
+        endable: {type: boolean, description: It belongs to a site or a stack}
     Listener:
       type: object
       required: [port, protocol, address, process]
@@ -6047,6 +7153,9 @@ components:
         id: {type: integer, format: int64}
         url: {type: string}
         keyword: {type: string}
+        kind: {type: string, enum: [http, tcp, certificate, file], description: 'http when missing'}
+        alert_after: {type: integer, minimum: 1, maximum: 10, description: 'Failures in a row before the alert, 3 when missing'}
+        options: {$ref: '#/components/schemas/UptimeOptions'}
         interval_s: {type: integer}
         enabled: {type: boolean}
         state:
@@ -6060,8 +7169,11 @@ components:
       type: object
       required: [url, keyword, interval_s, enabled]
       properties:
-        url: {type: string, maxLength: 1000}
+        url: {type: string, maxLength: 1000, description: 'http: a web address. tcp: host:port. certificate: host or host:port. file: a path in the site'}
         keyword: {type: string, maxLength: 200}
+        kind: {type: string, enum: [http, tcp, certificate, file], description: 'http when missing'}
+        alert_after: {type: integer, minimum: 1, maximum: 10, description: 'Failures in a row before the alert, 3 when missing'}
+        options: {$ref: '#/components/schemas/UptimeOptions'}
         interval_s: {type: integer, minimum: 60, maximum: 86400}
         enabled: {type: boolean}
         site_id: {type: integer, format: int64}
@@ -6137,12 +7249,13 @@ components:
         require_2fa: {type: boolean}
         acme_email: {type: string, maxLength: 200}
         acme_staging: {type: boolean}
-        hostname: {type: string, maxLength: 253}
+        hostname: {type: string, maxLength: 253, description: 'A name, or the public IP address of this server'}
         panel_ips:
           type: array
           items: {type: string, maxLength: 50}
           maxItems: 200
         auto_security_updates: {type: boolean}
+        sign_in_alerts: {type: boolean, description: 'Alert when somebody signs in with a browser that the panel does not know; on when missing. Left out in a change = keep'}
         php_way_back: {type: boolean, description: Set PHP back when its sites have new errors after an update; on when missing}
         confirm_actions: {type: boolean, description: 'Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep'}
         auto_restart_hour: {type: integer, minimum: -1, maximum: 23, description: 'Hour in which the server restarts on its own when an update needs it; -1: never. Left out in a change = keep'}
@@ -6517,7 +7630,7 @@ components:
         at: {type: integer, format: int64}
     FeatureName:
       type: string
-      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck]
+      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, diskhealth, mail, quota]
     Feature:
       type: object
       required: [name, title, summary, enabled, cost, needs]

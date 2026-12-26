@@ -309,9 +309,9 @@ func (s *Server) countResources(ctx context.Context, out *apigen.GetDashboard200
 	if err != nil {
 		return err
 	}
-	soon := time.Now().AddDate(0, 0, 14).Unix()
+	now := time.Now()
 	for _, c := range certificates {
-		if c.NotAfter > 0 && c.NotAfter < soon && (p.AllSites() || siteCertificates[c.ID]) {
+		if jobs.RunsOutSoon(c, now, 14*24*time.Hour) && (p.AllSites() || siteCertificates[c.ID]) {
 			out.CertificatesExpiring++
 		}
 	}
@@ -432,9 +432,8 @@ const processInterval = 500 * time.Millisecond
 
 func (s *Server) ListProcesses(ctx context.Context, _ apigen.ListProcessesRequestObject) (apigen.ListProcessesResponseObject, error) {
 	list, err := metrics.TopProcesses(ctx, "", processInterval)
-	return apigen.ListProcesses200JSONResponse(mapAll(list, func(p metrics.Process) apigen.Process {
-		return apigen.Process{Pid: p.PID, User: p.User, Command: p.Command, CPU: float32(p.CPU), Memory: p.Memory}
-	})), err
+	subuid := readSubUIDs()
+	return apigen.ListProcesses200JSONResponse(mapAll(list, func(p metrics.Process) apigen.Process { return processOut(p, subuid) })), err
 }
 
 // ListPorts names the user a port belongs to, because only root may see the process itself.
@@ -452,9 +451,9 @@ func alertOut(a db.Alert) apigen.Alert {
 func (s *Server) visibleAlerts(ctx context.Context, open bool) ([]apigen.Alert, error) {
 	rows, err := s.Store.ListAlerts(ctx, flag(open))
 	p := who(ctx)
-	own := auth.GuessAlertKey(p.User.ID)
+	own := []string{auth.GuessAlertKey(p.User.ID), jobs.NewBrowserKey(p.User.ID)}
 	rows = slices.DeleteFunc(rows, func(a db.Alert) bool {
-		return a.Key != own && !p.AllSites() && (a.SiteID == nil || !p.CanSite(*a.SiteID))
+		return !slices.Contains(own, a.Key) && !p.AllSites() && (a.SiteID == nil || !p.CanSite(*a.SiteID))
 	})
 	if err != nil {
 		return nil, err

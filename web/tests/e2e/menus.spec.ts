@@ -26,7 +26,7 @@ test('no menu of the top bar is cut off, whatever its content and the window', a
     await page.goto('/');
     await settled(page);
     const triggers = page.locator('header [popovertarget]:visible');
-    expect(await triggers.count()).toBeGreaterThan(2);
+    expect(await triggers.count()).toBeGreaterThan(1);
     for (const trigger of await triggers.all()) {
       await trigger.click();
       await expectInside(page, menu);

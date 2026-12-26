@@ -71,7 +71,7 @@ test('server: updates, components, services', async ({ page, start }) => {
   await page.getByRole('tab', { name: 'Tools and protection' }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Git' })).toContainText('Version 2.43.0');
   await page.getByRole('button', { name: 'Update WP-CLI' }).click();
-  await expect(page.getByRole('complementary', { name: 'Jobs' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Installation' })).toBeVisible();
 });
 
 test('server: the panel updates itself', async ({ page, start }) => {

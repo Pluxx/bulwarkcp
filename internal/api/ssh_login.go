@@ -90,6 +90,9 @@ func (s *Server) mayAddShellKey(ctx context.Context, line string) error {
 	return nil
 }
 
+// errKeyInUse doesn't say how the key is used, which would tell about the sites of others.
+var errKeyInUse = badInput("public_key", "This key is in use elsewhere. A shell needs a key of its own; make a new one with ssh-keygen.")
+
 // checkShellKey runs after the key was stored, within the same transaction. The key alone decides which site it opens.
 func checkShellKey(ctx context.Context, q *db.Queries, siteID int64, line string) error {
 	rows, err := q.FindShellKeys(ctx, line)
@@ -97,7 +100,7 @@ func checkShellKey(ctx context.Context, q *db.Queries, siteID int64, line string
 		return err
 	}
 	if len(rows) != 1 {
-		return badInput("public_key", "This key already opens a shell elsewhere. Every site needs a key of its own for that; make a new one with ssh-keygen.")
+		return errKeyInUse
 	}
 	// Public keys are no secret. Somebody who signs in with this one for their own site must not land in the site of another.
 	holders, err := q.SitesWithKey(ctx, line)
@@ -105,7 +108,7 @@ func checkShellKey(ctx context.Context, q *db.Queries, siteID int64, line string
 		return err
 	}
 	if slices.ContainsFunc(holders, func(site int64) bool { return !who(ctx).CanSite(site) }) {
-		return badInput("public_key", "This key is in use elsewhere. Make a new one with ssh-keygen.")
+		return errKeyInUse
 	}
 	if rows[0].Barred > 0 {
 		return problem(http.StatusConflict, "conflict", "A customer of this site may not use SSH, so no key can open a shell here. Allow it for the customer first.")

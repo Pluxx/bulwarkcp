@@ -52,8 +52,9 @@ func pageCacheMB(c apigen.SiteConfig) int {
 }
 
 // withoutPerformance is for copies of a site: what costs memory and disk is a decision for each site.
+// A copy with the mail of the original would write to its visitors.
 func withoutPerformance(c *apigen.SiteConfig) {
-	c.Performance, c.PageCache = nil, nil
+	c.Performance, c.PageCache, c.Mail = nil, nil, nil
 }
 
 func (s *Server) databaseServers(ctx context.Context) ([]string, error) {

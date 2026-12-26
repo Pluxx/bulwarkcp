@@ -16,7 +16,7 @@ func pickUpInterrupted(ctx context.Context, d *Deps) error {
 	if err != nil {
 		return err
 	}
-	problems := []error{failHalfMadeDatabases(ctx, d)}
+	problems := []error{failHalfMadeDatabases(ctx, d), d.Store.FailRunningRebuildItems(ctx, interruptedRebuild)}
 	for _, job := range running {
 		if err := pickUp(ctx, d, job); err != nil {
 			problems = append(problems, fmt.Errorf("job %d: %w", job.ID, err))
@@ -26,8 +26,20 @@ func pickUpInterrupted(ctx context.Context, d *Deps) error {
 }
 
 func pickUp(ctx context.Context, d *Deps, job db.Job) error {
+	if job.Kind == FetchKind {
+		return dropInterruptedFetch(ctx, d, job)
+	}
 	if job.SiteID != nil {
+		if job.Kind == "backup.restore" {
+			var a RestoreArgs
+			if err := d.Box.OpenJSON(argsLabel, job.ArgsEnc, &a); err != nil || !a.InPlace || !a.Files {
+				return err
+			}
+		}
 		return failHalfDoneSite(ctx, d, *job.SiteID, job.Kind)
+	}
+	if job.StackID != nil {
+		return pickUpStack(ctx, d, job)
 	}
 	if job.Cancel != 0 {
 		return nil
@@ -45,6 +57,8 @@ func pickUp(ctx context.Context, d *Deps, job db.Job) error {
 			return err
 		}
 		return alertPHPStays(ctx, d, a, interruptedText)
+	case panelBackup:
+		return alertInterruptedPanelBackup(ctx, d)
 	case "alert.notify":
 		var a noticeArgs
 		if err := d.Box.OpenJSON(argsLabel, job.ArgsEnc, &a); err != nil {
@@ -78,6 +92,8 @@ func failHalfDoneSite(ctx context.Context, d *Deps, id int64, kind string) error
 	switch {
 	case kind == "site.push" && site.State != "trashed":
 		failSite(ctx, d, id, errors.New("the panel restarted while the staging files were copied to this site. It may be offline, with old and new files mixed. Push again, or put the previous files back from its newest folder .before-clone and apply its settings again"))
+	case kind == "backup.restore" && site.State != "trashed" && !isOffline(site):
+		failSite(ctx, d, id, errors.New("the panel restarted while a backup replaced the files of this site. It may be offline, with old and new files mixed. Restore the backup again"))
 	case kind == "site.clone" && pending:
 		failSite(ctx, d, id, errors.New("the panel restarted while this copy was made, so it is incomplete. Delete it and make a new one"))
 	case kind == "site.create" && pending:

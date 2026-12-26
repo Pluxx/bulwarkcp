@@ -27,3 +27,8 @@ function countWide(line: NonNullable<ReturnType<IBuffer['getLine']>>, columns: n
   for (let x = 0; x < columns; x++) if (line.getCell(x)?.getWidth() === 2) wide++;
   return wide;
 }
+
+/** What a letter becomes with Ctrl held, such as Ctrl+R; anything longer or without such a code stays as it is. */
+export function withCtrl(data: string): string {
+  return /^[a-z@[\\\]^_]$/i.test(data) ? String.fromCharCode(data.toUpperCase().charCodeAt(0) & 0x1f) : data;
+}

@@ -86,6 +86,14 @@ func TestSiteFiles(t *testing.T) {
 			s.PHP.WorkerScript, s.PHP.Workers, s.PHP.MaxChildren = "my worker.php", 2, 2
 			s.Env = []ops.Env{{Name: "APP_ENV", Value: "prod"}}
 		}),
+		"php-settings": site("php", func(s *SiteInput) {
+			s.PHPVersion = "8.4"
+			s.PHP.Timezone, s.PHP.MaxInputVars, s.PHP.SessionMinutes, s.PHP.Opcache = "America/Argentina/Buenos_Aires", 5000, 90, "off"
+		}),
+		"php-settings-frankenphp": site("php", func(s *SiteInput) {
+			s.PHPVersion, s.PHP.Runtime = "8.5", "frankenphp"
+			s.PHP.Timezone, s.PHP.MaxInputVars, s.PHP.SessionMinutes, s.PHP.Opcache = "Europe/Berlin", 5000, 90, "off"
+		}),
 		"performance": site("php", func(s *SiteInput) {
 			s.PHPVersion, s.FrontController, s.Performance, s.LockCode = "8.3", true, "fast", true
 			s.PageCacheSeconds, s.PageCacheMB, s.PageCacheExclude = 30, 200, []string{"/shop/", "/", "/a%20b.c"}
@@ -96,6 +104,13 @@ func TestSiteFiles(t *testing.T) {
 		}),
 		"page-cache-app": site("app", func(s *SiteInput) {
 			s.Docroot, s.Port, s.Exec, s.PageCacheSeconds, s.PageCacheMB = ".", 3000, []string{"/usr/bin/node"}, 600, 50
+		}),
+		"mail": site("php", func(s *SiteInput) {
+			s.PHPVersion, s.Mail, s.MailRelay, s.UID, s.RedirectDomains = "8.3", true, true, 1001, []string{"example.net"}
+			s.MailDomains = []string{"example.com", "example.net", "bank.example"} // the last isn't the site's
+		}),
+		"mail-frankenphp": site("php", func(s *SiteInput) {
+			s.PHPVersion, s.PHP.Runtime, s.Mail = "8.5", "frankenphp", true // without a provider
 		}),
 		"maintenance": site("php", func(s *SiteInput) { s.PHPVersion, s.Maintenance = "8.3", true }),
 		"suspended":   site("static", func(s *SiteInput) { s.Suspended, s.Maintenance = true, true }),
@@ -163,6 +178,24 @@ func TestSharedFiles(t *testing.T) {
 	panel, _ := Panel(ops.PanelExposeIn{Hostname: "panel.example.com"}, ubuntu, false)
 	if strings.Contains(panel.Content, "844 ssl") {
 		t.Error("LDB is exposed although it is not set up")
+	}
+}
+
+func TestPanelAtAddress(t *testing.T) {
+	for address, name := range map[string]string{"203.0.113.5": `server_name "203.0.113.5";`, "2001:db8::5": `server_name "[2001:db8::5]";`} {
+		in := ops.PanelExposeIn{Hostname: address, Certificate: "address", AllowIPs: []string{"10.8.0.0/24"}}
+		panel, err := Panel(in, ubuntu, true)
+		if err != nil || strings.Count(panel.Content, name) != 2 {
+			t.Errorf("%s: %v\n%s", address, err, panel.Content)
+		}
+		if unnamed, err := DefaultTLS(in); err != nil || !strings.Contains(unnamed.Content, `"/etc/bulwarkcp/certs/address/fullchain.pem"`) {
+			t.Errorf("%s: %v\n%s", address, err, unnamed.Content)
+		}
+	}
+	for _, in := range []ops.PanelExposeIn{{}, {Hostname: "panel.example.com", Certificate: "panel"}} {
+		if unnamed, err := DefaultTLS(in); err != nil || !strings.Contains(unnamed.Content, `"/etc/bulwarkcp/nginx/placeholder/key.pem"`) {
+			t.Errorf("visitors without a name see the certificate of %q: %v\n%s", in.Hostname, err, unnamed.Content)
+		}
 	}
 }
 
@@ -297,5 +330,19 @@ func TestFirewallUnitsHaveOneSource(t *testing.T) {
 		if _, err := os.Stat("../../packaging/systemd/" + filepath.Base(f.Path)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s is also in the package", filepath.Base(f.Path))
 		}
+	}
+}
+
+func TestSSHLogin(t *testing.T) {
+	keys, err := SSHLogin(2222, "keys", false)
+	if err != nil || !strings.HasSuffix(keys.Content, "\nPort 2222\nPermitRootLogin prohibit-password\nPasswordAuthentication no\n# With PAM this asks for the password, too.\nKbdInteractiveAuthentication no\n") {
+		t.Errorf("%v\n%s", err, keys.Content)
+	}
+	open, err := SSHLogin(0, "yes", true)
+	if err != nil || !strings.HasSuffix(open.Content, "others.\nPermitRootLogin yes\nPasswordAuthentication yes\n") {
+		t.Errorf("%v\n%s", err, open.Content)
+	}
+	if _, err := SSHLogin(22, "yes\nPermitEmptyPasswords yes", true); err == nil {
+		t.Error("took a line that isn't its own")
 	}
 }

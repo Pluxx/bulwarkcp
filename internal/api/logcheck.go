@@ -7,9 +7,9 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"time"
 
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/packs/protocol"
 	"bulwarkcp/internal/store/db"
@@ -26,7 +26,7 @@ func (s *Server) GetLogCheck(ctx context.Context, _ apigen.GetLogCheckRequestObj
 	if err != nil {
 		return nil, err
 	}
-	next, err := c.NextFor(ctx, s.Store, time.Now())
+	next, err := c.NextFor(ctx, s.Store, clock.Now())
 	if err != nil {
 		return nil, err
 	}

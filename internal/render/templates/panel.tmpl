@@ -8,9 +8,10 @@
 server {
 {{template "listen443" .Server}}
 {{template "certificate" .CertDir}}
-    server_name {{nginx .Hostname}};
+    server_name {{nginx .Name}};
     include /etc/bulwarkcp/nginx/server.conf;
 {{- template "panelAccess" .}}
+    add_header Strict-Transport-Security "max-age=31536000" always;
     client_max_body_size 16m;
     proxy_http_version 1.1;
     proxy_set_header Connection "";
@@ -38,8 +39,7 @@ server {
 {{- end}}
     server_name _;
     include /etc/bulwarkcp/nginx/tls.conf;
-    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
-    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    include /etc/bulwarkcp/nginx/default-tls.conf;
     access_log off;
     return 444;
 }
@@ -49,7 +49,7 @@ server {
     listen [::]:844 ssl;
 {{- end}}
 {{template "certificate" .CertDir}}
-    server_name {{nginx .Hostname}};
+    server_name {{nginx .Name}};
     include /etc/bulwarkcp/nginx/server.conf;
 {{- template "panelAccess" .}}
     include /etc/bulwarkcp/nginx/ldb-app.conf;

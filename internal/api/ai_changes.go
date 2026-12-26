@@ -150,7 +150,7 @@ func (s *Server) alertPendingChange(ctx context.Context, c toolCaller, siteID *i
 // panelLink is an address that works for whoever reads it elsewhere: the panel's name, or the tunnel.
 func (s *Server) panelLink(ctx context.Context, page string) string {
 	if name, err := s.Store.Setting(ctx, "hostname"); err == nil && name != "" {
-		return "https://" + name + page
+		return jobs.PanelURL(name) + page
 	}
 	return "http://localhost:8443" + page
 }

@@ -4,6 +4,7 @@
   import { hardwareOptions } from '#lib/features/system/queries.ts';
   import { bytes, dateTime, metric, number, period } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
+  import { allowed } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import type { IconName } from '#lib/ui/icons.ts';
   import Load from '#lib/ui/Load.svelte';
@@ -13,7 +14,7 @@
   const t = messages('overview.hardware', {
     title: 'Hardware', cpu: 'Processor', cores: 'one core|{count} cores', threads: 'one thread|{count} threads', sockets: 'one socket|{count} sockets', upTo: 'up to {speed} GHz', temperature: 'Temperature', none: 'N/A', noSensor: 'This server reports no temperature, which is normal for virtual servers.',
     memory: 'Memory', slots: '{used} of {total} slots', used: '{used} of {total} used', swap: 'Swap', noSwap: 'None', typeUnknown: 'Type not reported',
-    disks: 'Disks', diskCount: 'one disk|{count} disks', nvme: 'NVMe SSD', ssd: 'SSD', hdd: 'Hard disk', virtual: 'Virtual disk', raid: 'RAID', usageUnknown: 'Usage unknown',
+    disks: 'Disks', diskCount: 'one disk|{count} disks', nvme: 'NVMe SSD', ssd: 'SSD', hdd: 'Hard disk', virtual: 'Virtual disk', raid: 'RAID', usageUnknown: 'Usage unknown', health: 'Disk health',
     system: 'System', kernel: 'Kernel', machine: 'Machine', virtualMachine: 'Virtual server', uptime: 'Running for {time}, since {date}', network: 'Network', offline: 'not connected', unknown: 'Unknown',
   });
   const query = createQuery(hardwareOptions);
@@ -103,6 +104,7 @@
               {#if total}{@render usage(name, used, total, note, details)}{:else}<p class="mt-2 flex justify-between gap-3 text-xs" title={details || undefined}>{@render drive(name, note, details)}<span class="shrink-0 text-muted">{t('usageUnknown')}</span></p>{/if}
             {/each}
             {#each spaces.filter((space) => !disks.some(({ name }) => name === space.disk)) as space (space.path)}{@render usage(`${space.path} (${space.file_system})`, space.used, space.total)}{/each}
+            {#if allowed('listDiskHealth')}<p class="mt-2 text-xs"><a class="link" href="/monitoring/disks">{t('health')}</a></p>{/if}
           </div>
         {/if}
         <div class="min-w-0">

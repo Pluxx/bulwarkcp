@@ -5,6 +5,7 @@
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
   import { allowed, feature } from '#lib/session.svelte.ts';
+  import ModuleList from '#lib/features/modules/ModuleList.svelte';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import Load from '#lib/ui/Load.svelte';
@@ -18,7 +19,7 @@
   const t = messages('system.components', {
     intro: 'Install only what your sites need. Everything comes from its publisher or from your Linux distribution and is updated with the system. Node.js, Composer and WP-CLI have their own button when a new version is out.', source: 'Source: {source}', installed: 'Installed', install: 'Install', installLabel: 'Install {name}', extensions: 'Extensions', extensionsLabel: 'Extensions of {name}', tabs: 'Kinds of components', version: 'Version {version}', renew: 'Update', renewLabel: 'Update {name}', update: '{version} is available', ended: 'No more security updates', sites: 'Used by one site|Used by {count} sites', unused: 'Not used by any site',
   });
-  const groupName = messages('system.components.groups', { php: 'PHP', node: 'Node.js', databases: 'Databases', caches: 'Caches', tools: 'Tools and protection', other: 'More', packages: 'Packages' });
+  const groupName = messages('system.components.groups', { php: 'PHP', node: 'Node.js', databases: 'Databases', caches: 'Caches', tools: 'Tools and protection', other: 'More', packages: 'Packages', modules: 'Modules' });
   const query = createQuery(systemOptions);
   const seesAll = allowed('getSoftware'); // others know only the sites they have access to
   const software = createQuery(() => ({ ...softwareOptions(), enabled: seesAll }));
@@ -28,22 +29,22 @@
   /** The PHP version whose extensions are open. */
   let php = $state<string>();
   const phpVersion = (id: string) => /^php(\d.*)$/.exec(id)?.[1];
-  const install = (component: Component) => attempt(() => startJob(ok(api.POST('/system/components', { body: { component: component.id } })), { log: true }));
+  const install = (component: Component) => attempt(() => startJob(ok(api.POST('/system/components', { body: { component: component.id } })), { log: 'window' }));
 </script>
 
-<p class="text-[13px] text-muted">{t('intro')}</p>
 <Load {query} rows={8}>
   {#snippet children(system)}
     {const groups = $derived(componentGroups(system.components, feature))}
-    <SubTabs label={t('tabs')} items={[...groups.map(({ group }) => group), ...(allowed('listPacks') ? (['packages'] as const) : [])].map((id) => ({ id, label: groupName(id) }))}>
+    <SubTabs label={t('tabs')} items={[...groups.map(({ group }) => group), ...(allowed('listPacks') ? (['packages'] as const) : []), ...(allowed('listModules') ? (['modules'] as const) : [])].map((id) => ({ id, label: groupName(id) }))}>
       {#snippet children(open)}
-        {#if open === 'packages'}<PackList />{:else}
+        {#if open === 'packages'}<PackList />{:else if open === 'modules'}<ModuleList />{:else}
           {const { group, items } = $derived(groups.find((one) => one.group === open)!)}
+          <p class="text-[13px] text-muted">{t('intro')}</p>
           <Section title={groupName(group)}>
             <ul class="divide-y divide-border">
               {#each items as item (item.id)}
-                <li class="flex items-center gap-3 px-4 py-2">
-                  <div class="min-w-0 flex-1">
+                <li class="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2">
+                  <div class="min-w-0 flex-1 basis-60">
                     <h3 class="text-[13px] font-medium">{item.name}</h3>
                     {#if item.installed}
                       {const program = $derived(programOf(item.id))}

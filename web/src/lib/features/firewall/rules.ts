@@ -17,8 +17,3 @@ export const parseSources = (text: string): string[] => [...new Set(text.split(/
 
 /** A first look; the server decides. */
 export const looksLikeNetwork = (text: string) => /^(\d{1,3}\.){3}\d{1,3}(\/\d{1,2})?$/.test(text) || (text.includes(':') && /^[\da-f:.]+(\/\d{1,3})?$/i.test(text));
-
-/** Seconds at which the remaining time is read out: often enough to act, rare enough not to talk over everything. */
-export const ANNOUNCE_AT = [60, 45, 30, 20, 10, 5];
-/** The mark a countdown passed last, so the live region changes only at marks. */
-export const lastMark = (left: number) => ANNOUNCE_AT.findLast((mark) => left <= mark);

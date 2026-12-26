@@ -107,7 +107,7 @@ type group struct {
 }
 
 // groupsOf leaves out the groups that it doesn't understand. Go refuses to read what only PCRE knows, such as (?|…), \K or \R.
-// The vhost keeps a line break away from the patterns, because "$" and "." also stop in front of one.
+// The vhost refuses paths with a line break before any pattern sees them, because "$" and "." also stop in front of one.
 func groupsOf(pattern string) map[string]group {
 	out := map[string]group{}
 	re, err := syntax.Parse(pattern, syntax.Perl)

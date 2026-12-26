@@ -6,7 +6,7 @@
   import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
-  import { allowed, can, isCustomer } from '#lib/session.svelte.ts';
+  import { allowed, can, feature, isCustomer } from '#lib/session.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import DraftBox from '#lib/features/assistant/DraftBox.svelte';
@@ -18,6 +18,7 @@
   import SubTabs from '#lib/ui/SubTabs.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextField from '#lib/ui/TextField.svelte';
+  import HistoryList from '#lib/features/history/HistoryList.svelte';
   import { refreshSite } from '../actions.ts';
   import { guardLeave } from '../leave.ts';
   import { hasProcess, openSite, uncovered } from '../site.ts';
@@ -25,6 +26,7 @@
   import BasicAuth from './BasicAuth.svelte';
   import DangerZone from './DangerZone.svelte';
   import { fieldInDraft, fillSuggested, isChanged, isSuggested, problemsOf, RANGES, sameConfig, toConfig, toDraft, type RangeField } from './form.ts';
+  import PhpMore from './PhpMore.svelte';
   import PhpRuntime from './PhpRuntime.svelte';
   import LinesField from './LinesField.svelte';
   import PreviewDialog from './PreviewDialog.svelte';
@@ -38,10 +40,11 @@
     uncovered: 'The certificate does not cover {names}. Browsers will warn visitors there.', getCertificate: 'Get a new certificate', https: 'Always use HTTPS', httpsHelp: 'Visitors who come over plain HTTP are sent to the encrypted address.', hsts: 'Browsers remember to use HTTPS only', hstsHelp: 'Called HSTS. Only switch it on if the site will keep its certificate: for months, browsers refuse to open it without one.', noCertificate: 'Both take effect once the site has a certificate.',
     runtime: 'Runtime', runtimeText: 'How the site runs', version: 'PHP version', otherVersion: 'Install another version', docroot: 'Public folder', docrootHelp: 'Inside the site’s files. Only this folder is served; “.” serves everything.', front: 'Send all requests without a file to index.php', frontHelp: 'Needed by WordPress, Laravel, Symfony, TYPO3 and most other systems.',
     phpMemory: 'Memory per request (MB)', upload: 'Largest upload (MB)', time: 'Longest run time (seconds)', children: 'Requests at the same time', childrenHelp: 'More need more memory.', errors: 'Show PHP errors to visitors', errorsHelp: 'Only for development: errors can reveal passwords and paths.',
+    mail: 'May send mail', mailUse: 'Through the mail provider of this server. The site never learns its password. A customer’s site without a certificate of its own sends from the configured sender, and answers go to the site’s address.',
     command: 'Start command', commandHelp: 'Runs in the site’s files without a shell, e.g. node server.js', port: 'Port', portHelp: 'The app has to listen here on 127.0.0.1. It also finds the number in the variable PORT.', proxyPort: 'Requests are passed on to this port on 127.0.0.1.',
     limits: 'Limits', limitsText: 'At most {memory} memory, {cpu} % processor, {tasks} processes', limitsLocked: 'Only an admin can change this, because it takes memory and processor time from all other sites.', memory: 'Memory (MB)', memoryHelp: 'Above it, the site’s processes are ended.', cpu: 'Processor (%)', cpuHelp: '100 is one full core.', tasks: 'Processes and threads', suggested: 'Sensible for one busy site on this server: {memory} memory and {cpu} % processor.', suggestedPhp: 'Sensible for one busy site on this server: {memory} memory, {cpu} % processor and {count} requests at the same time.', fill: 'Fill in',
     caches: 'Caches', cachesText: 'On: {names}', cachesOff: 'Fast storage in memory, only for this site. Off', redis: 'Redis', redisHelp: 'Your app finds it through the variable REDIS_SOCKET.', memcached: 'Memcached', memcachedHelp: 'Your app finds it through the variable MEMCACHED_SOCKET.', size: 'Memory (MB)',
-    tabs: 'Parts of the settings', speed: 'Speed', danger: 'Danger zone', access: 'Access', accessText: 'Who may open the site', allow: 'Only these addresses may visit', allowHelp: 'One IP address or network per line. Empty means everyone.', deny: 'Blocked addresses', denyHelp: 'One IP address or network per line, e.g. 203.0.113.0/24.', rate: 'Requests per second and visitor', rateHelp: 'Slows down attacks and bots. 0 means no limit; 20 suits most sites. Short peaks are allowed.', hotlink: 'Keep other sites from embedding your images and videos',
+    tabs: 'Parts of the settings', speed: 'Speed', danger: 'Danger zone', history: 'History', access: 'Access', accessText: 'Who may open the site', allow: 'Only these addresses may visit', allowHelp: 'One IP address or network per line. Empty means everyone.', deny: 'Blocked addresses', denyHelp: 'One IP address or network per line, e.g. 203.0.113.0/24.', rate: 'Requests per second and visitor', rateHelp: 'Slows down attacks and bots. 0 means no limit; 20 suits most sites. Short peaks are allowed.', hotlink: 'Keep other sites from embedding your images and videos',
     protect: 'Maintenance and protection', maintenance: 'Maintenance mode', maintenanceHelp: 'Visitors see a maintenance page. Files, SFTP and scheduled commands keep working.', lock: 'Lock the code', lockHelp: 'The running site can no longer change its own files, so a break-in cannot plant code. You, deploys, SFTP and scheduled commands still can. Updates from inside the site, as in WordPress, do not work while it is on.', writable: 'Folders the site may still write to', writableHelp: 'One per line, e.g. public/uploads or var.',
     redirects: 'Redirects', redirectsText: 'Send visitors from an old address to a new one', snippet: 'Own nginx rules', snippetText: 'For experts: added to the web server configuration of this site', snippetSet: 'One line is added to the web server configuration of this site|{count} lines are added to the web server configuration of this site', snippetHelp: 'Only rules that cannot harm other sites are accepted, such as add_header, location, rewrite, return and expires. The preview shows where they end up. To block a PHP file, use location ~ "^/name\\.php(?:/|$)", because location = /name.php leaves /name.php/ open.', snippetLabel: 'nginx rules of this site',
   });
@@ -73,7 +76,7 @@
   const config = $derived(toConfig(draft, site.config.basic_auth_users));
   const missing = $derived(site.certificate?.not_after ? uncovered([...config.domains, ...config.redirect_domains], site.certificate.domains) : []);
 
-  const FIELDS = [...Object.keys(RANGES), 'domains', 'redirect_domains', 'php_version', 'php.runtime', 'php.worker_script', 'command', 'docroot', 'writable_paths', 'allow_ips', 'deny_ips', 'snippet', 'performance', 'page_cache', 'page_cache.exclude', ...Array.from({ length: 500 }, (_, i) => [`redirects.${i}.from`, `redirects.${i}.to`]).flat()];
+  const FIELDS = [...Object.keys(RANGES), 'domains', 'redirect_domains', 'php_version', 'php.runtime', 'php.worker_script', 'php.timezone', 'php.opcache', 'mail', 'command', 'docroot', 'writable_paths', 'allow_ips', 'deny_ips', 'snippet', 'performance', 'page_cache', 'page_cache.exclude', ...Array.from({ length: 500 }, (_, i) => [`redirects.${i}.from`, `redirects.${i}.to`]).flat()];
   const check = () => form.check(problemsOf(draft));
   const form = new Form(async () => {
     if (!check()) return;
@@ -99,10 +102,10 @@
     draft = toDraft(sent);
     void backToField();
   }
-  type Tab = keyof typeof TABS | 'danger';
+  type Tab = keyof typeof TABS | 'history' | 'danger';
   /** The parts of the page, with the start of the names of their fields. */
   const TABS = { domains: ['domains', 'redirect'], runtime: ['php', 'command', 'docroot', 'port', 'limits.', 'redis_mb', 'memcached_mb'], speed: ['performance', 'page_cache'], access: ['allow_ips', 'deny_ips', 'rate_limit', 'writable_paths'], rules: ['snippet'] };
-  const tabs: Tab[] = [...(Object.keys(TABS) as (keyof typeof TABS)[]).filter((id) => !(customer && id === 'rules') && !(kind === 'static' && id === 'speed')), ...(allowed('trashSite') || allowed('suspendSite') ? (['danger'] as const) : [])];
+  const tabs: Tab[] = [...(Object.keys(TABS) as (keyof typeof TABS)[]).filter((id) => !(customer && id === 'rules') && !(kind === 'static' && id === 'speed')), ...(allowed('listRevisions') ? (['history'] as const) : []), ...(allowed('trashSite') || allowed('suspendSite') ? (['danger'] as const) : [])];
   let opened = $state<Tab>();
   /** A tab opens when one of its fields has an error and the open one has none. */
   $effect(() => {
@@ -193,12 +196,14 @@
             {#if kind === 'app'}
               <TextField label={t('command')} help={t('commandHelp')} bind:value={draft.command} readonly={customer} mono autocomplete="off" autocapitalize="off" spellcheck={false} required error={form.field('command')} />
             {/if}
+            {#if hasProcess(kind) && feature('mail') && !locked}<div><Checkbox label={t('mail')} help={t('mailUse')} bind:checked={() => draft.mail ?? false, (on) => (draft.mail = on)} />{#if form.field('mail')}<p class="mt-1 text-xs text-danger" role="alert">{form.field('mail')}</p>{/if}</div>{/if}
             {#if kind === 'app' || kind === 'proxy'}
               <div class="max-w-md">{@render amount(t('port'), 'port', () => draft.port, (value) => (draft.port = value), kind === 'app' ? t('portHelp') : t('proxyPort'), customer)}</div>
             {/if}
           </div>
         </Section>
 
+        {#if kind === 'php'}<PhpMore bind:php={draft.php} error={(name) => form.field(name)} />{/if}
         {#if hasProcess(kind)}
           <Section folded reveal={invalid('limits.')} title={t('limits')} text={t('limitsText', { memory: bytes(draft.limits.memory_mb * 1024 ** 2), cpu: draft.limits.cpu_percent, tasks: draft.limits.tasks })}>
             {#if locked}<p class="help px-4 pt-4">{t('limitsLocked')}</p>{/if}
@@ -261,7 +266,7 @@
         </div>
       {/if}
     </form>
-    <div class="max-w-4xl">{#if tab === 'access'}<BasicAuth {site} />{:else if tab === 'danger'}<DangerZone {site} />{/if}</div>
+    <div class="max-w-4xl">{#if tab === 'access'}<BasicAuth {site} />{:else if tab === 'history'}<HistoryList filter={{ site: id }} />{:else if tab === 'danger'}<DangerZone {site} />{/if}</div>
   {/snippet}
 </SubTabs>
 {#if previewing}<PreviewDialog {id} {config} onclose={() => (previewing = false)} onsave={saveFromPreview} onfail={previewFailed} />{/if}

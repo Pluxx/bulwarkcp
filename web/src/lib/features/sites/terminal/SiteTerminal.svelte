@@ -12,12 +12,14 @@
   import { guardLeave } from '../leave.ts';
   import { Connection } from './connection.ts';
   import { refreshKept, wanted, type KeptTerminal } from './kept.svelte.ts';
+  import { withCtrl } from './cursor.ts';
   import type { Screen } from './xterm.ts';
 
   const t = messages('sites.terminal', {
     title: 'Terminal', text: 'A command line in the folder of this site. It runs as the site’s own user, never as root, and sees no other site.', suspended: 'The site is suspended. Resume it to open a terminal.', open: 'Open terminal', again: 'Open again', close: 'Close',
     label: 'Terminal of {site}', opening: 'Opening…', on: 'Open', off: 'Closed', copy: 'Copy', paste: 'Paste', copied: 'Copied', noCopy: 'The browser did not allow copying.', noPaste: 'The browser did not allow reading the clipboard. Press Ctrl+V instead.',
     reader: 'Screen reader', keys: 'Ctrl+C copies the selection, or stops a program when nothing is selected. Ctrl+V pastes. Ctrl+Shift+X leaves the terminal.',
+    extra: 'Extra keys', up: 'Arrow up', down: 'Arrow down', left: 'Arrow left', right: 'Arrow right',
     linesTitle: 'Paste {n} lines?', lines: 'The program in the terminal runs each line at once.', leaveTitle: 'Close the terminal?', keepText: 'It can go on in the background, where you find it at the top right until you sign out. Ending it stops every program in it.', keep: 'Keep running', end: 'End terminal', kept: 'The terminal goes on in the background. You find it at the top right.',
   });
   const READER = 'bcp.terminal-reader';
@@ -33,6 +35,22 @@
   let host = $state<HTMLElement>();
   let copyButton = $state<HTMLButtonElement>();
   let selected = $state(false);
+  /** Ctrl was tapped and holds for the next letter. */
+  let ctrl = $state(false);
+  const KEYS: { label: string; name?: 'up' | 'down' | 'left' | 'right'; run: () => void }[] = [
+    { label: 'Esc', run: () => screen?.press('\u001b') },
+    { label: 'Tab', run: () => screen?.press('\t') },
+    { label: 'Ctrl+C', run: () => screen?.press('\u0003') },
+    { label: '←', name: 'left', run: () => screen?.arrow('D') },
+    { label: '↑', name: 'up', run: () => screen?.arrow('A') },
+    { label: '↓', name: 'down', run: () => screen?.arrow('B') },
+    { label: '→', name: 'right', run: () => screen?.arrow('C') },
+    ...['/', '-', '|', '~'].map((label) => ({ label, run: () => screen?.press(label) })),
+  ];
+  function type(data: string) {
+    connection?.type(ctrl ? withCtrl(data) : data);
+    ctrl = false;
+  }
   let reader = $state(storedReader());
   let screen: Screen | undefined;
   let connection: Connection | undefined;
@@ -76,6 +94,8 @@
     untrack(() => screen?.colours());
   });
 
+  const hold = (event: Event) => event.preventDefault();
+
   async function copy() {
     const text = screen?.selection();
     if (!text) return;
@@ -111,13 +131,13 @@
   async function open(kept?: KeptTerminal) {
     shut();
     phase = 'opening';
-    selected = false;
+    selected = ctrl = false;
     await tick();
     try {
       const { openScreen } = await import('./xterm.ts');
       const next = await openScreen(host!, {
         label: t('label', { site: site.domain }), describedBy: 'terminal-keys', reader,
-        type: (data) => connection?.type(data), resize: () => connection?.resize(next.size()), selected: (any) => (selected = any), copy: () => void copy(), leave: () => copyButton?.focus(),
+        type, resize: () => connection?.resize(next.size()), selected: (any) => (selected = any), copy: () => void copy(), leave: () => copyButton?.focus(),
         confirmLines: (n) => confirmAction({ title: t('linesTitle', { n }), body: t('lines'), action: t('paste') }),
       });
       if (gone) return next.destroy();
@@ -152,16 +172,23 @@
     </EmptyState>
   </div>
 {:else}
-  <section class="card overflow-hidden" aria-label={t('title')}>
+  <section class="card overflow-hidden" data-keep-visible aria-label={t('title')}>
     <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
       <span class="me-auto text-xs text-muted" role="status">{phase === 'opening' ? t('opening') : phase === 'open' ? t('on') : t('off')}</span>
       <label class="inline-flex min-h-6 items-center gap-2 text-[13px]"><input type="checkbox" checked={reader} onchange={(event) => setReader(event.currentTarget.checked)} />{t('reader')}</label>
-      <button bind:this={copyButton} type="button" class="btn btn-sm" aria-disabled={!selected} onclick={copy}><Icon name="copy" />{t('copy')}</button>
-      <button type="button" class="btn btn-sm" disabled={phase !== 'open'} onclick={paste}><Icon name="clipboard-paste" />{t('paste')}</button>
+      <button bind:this={copyButton} type="button" class="btn btn-sm" aria-disabled={!selected} onclick={copy}><Icon name="copy" /><span class="max-sm:sr-only">{t('copy')}</span></button>
+      <button type="button" class="btn btn-sm" disabled={phase !== 'open'} onclick={paste}><Icon name="clipboard-paste" /><span class="max-sm:sr-only">{t('paste')}</span></button>
       {#if phase === 'closed'}<button type="button" class="btn btn-sm btn-primary" onclick={() => open()}>{t('again')}</button>
       {:else}<button type="button" class="btn btn-sm" disabled={phase !== 'open'} onclick={close}><Icon name="x" />{t('close')}</button>{/if}
     </div>
     <div bind:this={host} class="terminal-host"></div>
+    {#if phase === 'open'}
+      <!-- For touch screens. Holding on to the focus keeps the keyboard open. -->
+      <div class="flex gap-1 overflow-x-auto border-t border-border p-1.5 pointer-fine:hidden" role="group" aria-label={t('extra')}>
+        <button type="button" class="btn btn-sm shrink-0" aria-pressed={ctrl} onpointerdown={hold} onmousedown={hold} onclick={() => (ctrl = !ctrl)}>Ctrl</button>
+        {#each KEYS as key (key.label)}<button type="button" class="btn btn-sm min-w-[40px] shrink-0" aria-label={key.name && t(key.name)} onpointerdown={hold} onmousedown={hold} onclick={key.run}>{key.label}</button>{/each}
+      </div>
+    {/if}
   </section>
-  <p id="terminal-keys" class="text-xs text-subtle">{t('keys')}</p>
+  <p id="terminal-keys" class="text-xs text-subtle pointer-coarse:sr-only">{t('keys')}</p>
 {/if}

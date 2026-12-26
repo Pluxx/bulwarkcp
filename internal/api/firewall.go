@@ -136,7 +136,7 @@ func (s *Server) firewall(ctx context.Context) (apigen.Firewall, error) {
 		}
 	}
 	want := jobs.EnabledRules(rows)
-	out.Changed = !out.Active || loaded == nil || !sameRules(want, loaded.Rules)
+	out.Changed = !out.Active || loaded == nil || loaded.Outdated || !sameRules(want, loaded.Rules)
 	out.Warnings = ptr(firewallWarnings(want, jobs.SSHPorts(shown.Ruleset), from(ctx).client.IP))
 	if !out.Active {
 		*out.Warnings = append(*out.Warnings, "The firewall is off. Once switched on, it closes every port except SSH, web (80, 443), LDB (844) and the ports of these rules.")
@@ -155,9 +155,15 @@ func (s *Server) ApplyFirewall(ctx context.Context, _ apigen.ApplyFirewallReques
 	if err != nil {
 		return nil, err
 	}
-	rules := jobs.EnabledRules(rows)
-	note(ctx, "rules", len(rules))
-	token, err := jobs.LoadFirewall(ops.WithActor(ctx, who(ctx).Name()), s.Store, s.Agent, rules)
+	note(ctx, "rules", len(jobs.EnabledRules(rows)))
+	waits, err := jobs.SSHMoveWaits(ctx, s.Store, s.Agent)
+	if err != nil {
+		return nil, err
+	}
+	if waits {
+		return nil, problem(http.StatusConflict, "conflict", "A change of the SSH port waits for its confirmation. Confirm it or let it go back first, then apply the firewall rules.")
+	}
+	token, err := jobs.LoadFirewall(ops.WithActor(ctx, who(ctx).Name()), s.Store, s.Agent, s.Box, jobs.WantedRules)
 	if err != nil {
 		return nil, err
 	}
@@ -232,23 +238,34 @@ func (s *Server) CreateFirewallRule(ctx context.Context, in apigen.CreateFirewal
 	}
 	note(ctx, "rule", in.Body)
 	var id int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
-		n, err := q.CountFirewallRules(ctx)
-		if err != nil {
-			return err
-		}
-		if n >= maxFirewallRules {
-			return problem(http.StatusConflict, "too_many", "There are %d rules already, which is the limit. Combine some of them.", n)
-		}
-		id, err = q.CreateFirewallRule(ctx, db.CreateFirewallRuleParams{
-			Port: r.Port, PortEnd: r.PortEnd, Protocol: r.Protocol, Sources: r.Sources, RatePerMinute: r.RatePerMinute, Comment: r.Comment, Enabled: r.Enabled,
-		})
+	err = s.changeRules(ctx, func(q *db.Queries) error {
+		id, err = addRule(ctx, q, r)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return apigen.CreateFirewallRule200JSONResponse{ID: id}, s.firewallChanged(ctx)
+}
+
+// changeRules records what change does to the rules.
+func (s *Server) changeRules(ctx context.Context, change func(q *db.Queries) error) error {
+	return s.Store.Tx(ctx, func(q *db.Queries) error {
+		return jobs.ChangeFirewall(ctx, q, s.Box, func() error { return change(q) })
+	})
+}
+
+func addRule(ctx context.Context, q *db.Queries, r db.UpdateFirewallRuleParams) (int64, error) {
+	n, err := q.CountFirewallRules(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if n >= maxFirewallRules {
+		return 0, problem(http.StatusConflict, "too_many", "There are %d rules already, which is the limit. Combine some of them.", n)
+	}
+	return q.CreateFirewallRule(ctx, db.CreateFirewallRuleParams{
+		Port: r.Port, PortEnd: r.PortEnd, Protocol: r.Protocol, Sources: r.Sources, RatePerMinute: r.RatePerMinute, Comment: r.Comment, Enabled: r.Enabled,
+	})
 }
 
 // ownRule loads a rule that people may change.
@@ -273,7 +290,7 @@ func (s *Server) UpdateFirewallRule(ctx context.Context, in apigen.UpdateFirewal
 	}
 	note(ctx, "rule", in.Body)
 	r.ID = in.ID
-	if err := s.Store.UpdateFirewallRule(ctx, r); err != nil {
+	if err := s.changeRules(ctx, func(q *db.Queries) error { return q.UpdateFirewallRule(ctx, r) }); err != nil {
 		return nil, err
 	}
 	return apigen.UpdateFirewallRule204Response{}, s.firewallChanged(ctx)
@@ -285,7 +302,7 @@ func (s *Server) DeleteFirewallRule(ctx context.Context, in apigen.DeleteFirewal
 		return nil, err
 	}
 	note(ctx, "rule", ruleName(r))
-	if err := s.Store.DeleteFirewallRule(ctx, in.ID); err != nil {
+	if err := s.changeRules(ctx, func(q *db.Queries) error { return q.DeleteFirewallRule(ctx, in.ID) }); err != nil {
 		return nil, err
 	}
 	return apigen.DeleteFirewallRule204Response{}, s.firewallChanged(ctx)

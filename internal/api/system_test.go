@@ -128,7 +128,8 @@ func (a *testAPI) withDomains(site db.Site) db.Site {
 func TestCertificateAccess(t *testing.T) {
 	a, _ := newSystemAPI(t)
 	mine, other := a.withDomains(a.site("mine")), a.withDomains(a.site("other"))
-	dev, admin := a.as(auth.RoleDeveloper, mine.ID), a.as(auth.RoleAdmin)
+	second := a.site("second")
+	dev, admin := a.as(auth.RoleDeveloper, mine.ID, second.ID), a.as(auth.RoleAdmin)
 	ask := func(site any, challenge string, domains ...string) map[string]any {
 		return map[string]any{"domains": domains, "challenge": challenge, "site_id": site}
 	}
@@ -179,10 +180,25 @@ func TestCertificateAccess(t *testing.T) {
 	}
 	admin.want(202, "", "POST", "/certificates", ask(mine.ID, "http-01", "mine.test"))
 
-	// A valid one can be used as it is, though.
-	a.exec("UPDATE jobs SET state = 'done', finished_at = 1")
-	a.exec("UPDATE certificates SET challenge = 'dns-01', state = 'valid', not_after = unixepoch() + 86400 WHERE name = 'mine.test'")
+	// A valid one of a site that is gone proves nothing about whoever has the name now. Neither does one that can't be renewed any more.
 	a.exec("UPDATE sites SET certificate_id = NULL WHERE id = ?", mine.ID)
+	for _, state := range []string{"failed", "valid"} {
+		a.exec("UPDATE jobs SET state = 'done', finished_at = 1")
+		a.exec("DELETE FROM certificates WHERE name = 'mine.test-2'")
+		a.exec("UPDATE certificates SET challenge = 'http-01', state = ?, not_after = unixepoch() + 86400 WHERE name = 'mine.test'", state)
+		a.exec("UPDATE sites SET state = 'trashed', certificate_id = (SELECT id FROM certificates WHERE name = 'mine.test') WHERE id = ?", second.ID)
+		dev.want(202, "", "POST", "/certificates", ask(mine.ID, "http-01", "mine.test"))
+		if n := a.number("SELECT count(*) FROM sites s JOIN certificates c ON c.id = s.certificate_id WHERE s.id = ? AND c.name = 'mine.test-2' AND c.not_after = 0", mine.ID); n != 1 {
+			t.Errorf("%s: no new certificate is requested", state)
+		}
+		dev.want(409, "running", "POST", "/certificates", ask(mine.ID, "http-01", "mine.test")) // its tries still count
+		a.exec("UPDATE sites SET certificate_id = NULL WHERE id = ?", mine.ID)
+	}
+
+	// A valid one of another own site can be used as it is, though.
+	a.exec("UPDATE jobs SET state = 'done', finished_at = 1")
+	a.exec("UPDATE sites SET state = 'active' WHERE id = ?", second.ID)
+	a.exec("UPDATE certificates SET challenge = 'dns-01' WHERE name = 'mine.test'")
 	dev.want(202, "", "POST", "/certificates", ask(mine.ID, "http-01", "mine.test"))
 	if n := a.number("SELECT count(*) FROM sites s JOIN certificates c ON c.id = s.certificate_id WHERE s.id = ? AND c.name = 'mine.test' AND c.challenge = 'dns-01'", mine.ID); n != 1 {
 		t.Error("the certificate of the admin isn't used")
@@ -203,6 +219,8 @@ func TestCertificateAccess(t *testing.T) {
 	}
 	dev.want(403, "forbidden", "POST", "/certificates", ask(mine.ID, "dns-01", wild...))
 	a.exec("UPDATE certificates SET state = 'valid', not_after = unixepoch() + 86400 WHERE id = ?", made.ID)
+	dev.want(403, "forbidden", "POST", "/certificates", ask(mine.ID, "dns-01", wild...))
+	a.exec("UPDATE sites SET certificate_id = ? WHERE id = ?", made.ID, second.ID)
 	dev.want(202, "", "POST", "/certificates", ask(mine.ID, "dns-01", wild...))
 	if n := a.number("SELECT count(*) FROM sites WHERE id = ? AND certificate_id = ?", mine.ID, made.ID); n != 1 {
 		t.Error("the certificate with a wildcard isn't used")
@@ -242,6 +260,19 @@ func TestUploadCertificate(t *testing.T) {
 	delete(replacement, "site_id")
 	if got := admin.want(422, "invalid", "POST", "/certificates/upload", replacement); !strings.Contains(got["message"].(string), "shop.test") {
 		t.Fatalf("%v", got)
+	}
+
+	// The one in front of the panel is for owners.
+	if err := a.Store.SetSetting(t.Context(), db.SetSettingParams{Key: "panel_applied", Value: `{"hostname":"shop.test","certificate":"bought"}`}); err != nil {
+		t.Fatal(err)
+	}
+	if got := admin.want(422, "invalid", "POST", "/certificates/upload", body(selfSigned(t, "shop.test"))); !strings.Contains(got["message"].(string), "owner") {
+		t.Fatalf("%v", got)
+	}
+	owner := a.as(auth.RoleOwner)
+	owner.want(202, "", "POST", "/certificates/upload", body(selfSigned(t, "shop.test")))
+	if got, _ := a.Store.Setting(t.Context(), "owner_certificates"); got != `["bought"]` {
+		t.Errorf("uploaded by an owner: %s", got)
 	}
 }
 
@@ -482,6 +513,13 @@ func TestSettings(t *testing.T) {
 	if code := remote(with(nil)); code != 422 {
 		t.Errorf("locked out by name: %d", code)
 	}
+	otherKind := with(map[string]any{"hostname": "2001:db8::5", "panel_ips": []string{"203.0.113.0/24", "::/0"}, "server_ips": []string{"2001:db8::5"}})
+	if code := remote(otherKind); code != 422 {
+		t.Errorf("locked out by the kind of address: %d", code)
+	}
+	if code := owner.do("PUT", "/settings", otherKind).Code; code != 200 {
+		t.Errorf("the same through the tunnel: %d", code)
+	}
 	if code := remote(with(map[string]any{"hostname": "next.test", "panel_ips": []string{"203.0.113.0/24"}})); code != 200 {
 		t.Errorf("a fine change: %d", code)
 	}
@@ -662,5 +700,7 @@ func TestConfirmationIsOptional(t *testing.T) {
 		}
 	}
 	owner.want(403, "reauth_required", "DELETE", "/users/"+itoa(int(owner.user.ID)), nil)
+	key := map[string]any{"name": "x", "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4f"}
+	owner.want(403, "reauth_required", "POST", "/sites/"+itoa(int(a.site("other").ID))+"/ssh-keys", key)
 	owner.want(403, "reauth_required", "POST", "/users/invite", map[string]any{"email": "a@example.com", "role": "owner"})
 }

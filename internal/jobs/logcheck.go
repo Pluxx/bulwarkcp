@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/packs/protocol"
@@ -187,7 +188,7 @@ func checkLogs(ctx context.Context, r *Run, a logCheckArgs) error {
 	if err != nil {
 		return err
 	}
-	now := time.Now()
+	now := clock.Now()
 	hours, err := hoursToCheck(ctx, r.Store, c, a, now)
 	if err != nil {
 		return err
@@ -288,7 +289,7 @@ func countPanel(ctx context.Context, r *Run, since int64) ([]LogRow, error) {
 
 // storeLogCheck judges the numbers and stores them together with their day and the job for the AI.
 func storeLogCheck(ctx context.Context, r *Run, c LogCheckConfig, a logCheckArgs, rows []LogRow, p db.CreateLogCheckParams) (check db.LogCheck, err error) {
-	today, asks := time.Unix(p.At, 0).Format(time.DateOnly), false
+	today, asks := clock.At(p.At).Format(time.DateOnly), false
 	err = r.Store.Tx(ctx, func(q *db.Queries) error {
 		days, err := compare(ctx, q, rows, today, p.Hours)
 		if err != nil {
@@ -303,7 +304,7 @@ func storeLogCheck(ctx context.Context, r *Run, c LogCheckConfig, a logCheckArgs
 			if err := q.SetSetting(ctx, db.SetSettingParams{Key: settingLogCounted, Value: strconv.FormatInt(p.At, 10)}); err != nil {
 				return err
 			}
-			if asks, err = mayAskAI(ctx, q, c, time.Unix(p.At, 0)); err != nil {
+			if asks, err = mayAskAI(ctx, q, c, clock.At(p.At)); err != nil {
 				return err
 			}
 		}
@@ -459,5 +460,5 @@ func (r LogRow) line(names map[int64]string) string {
 
 func init() {
 	Handle(logCheckJob, checkLogs)
-	Every("log check", time.Hour, func(ctx context.Context, d *Deps) error { return planLogCheck(ctx, d, time.Now()) })
+	Every("log check", time.Hour, func(ctx context.Context, d *Deps) error { return planLogCheck(ctx, d, clock.Now()) })
 }

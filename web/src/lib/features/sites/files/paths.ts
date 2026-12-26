@@ -27,6 +27,17 @@ export function cleanFolder(input: string): string | undefined {
   return parts.includes('..') ? undefined : parts.join('/') || ROOT;
 }
 
+/** The last part of an address, which names the file unless somebody chooses another name; empty without one. */
+export function nameInUrl(url: string): string {
+  if (!/^https?:/i.test(url) || !URL.canParse(url)) return '';
+  const last = new URL(url).pathname.split('/').at(-1)!;
+  try {
+    const name = decodeURIComponent(last);
+    return badName(name) ? '' : name;
+  } catch {
+    return '';
+  }
+}
 export const badName = (name: string) => !name || name === '.' || name === '..' || /[/\p{Cc}]/u.test(name);
 
 const LANGUAGES: Record<string, Language> = {

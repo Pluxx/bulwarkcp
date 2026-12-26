@@ -56,7 +56,9 @@
     dialog.showModal();
     const body = dialog.querySelector('[data-body]');
     const target = body?.querySelector<HTMLElement>('[data-autofocus]') ?? body?.querySelector<HTMLElement>('input:not([type=hidden]):not(:disabled), select, textarea') ?? dialog.querySelector<HTMLElement>('[data-footer] button');
-    target?.focus();
+    // On a touch screen the keyboard would cover the dialog before anybody has read it.
+    if (target && !target.matches('[data-autofocus]') && (isText(target) || target.matches('[type=search]')) && matchMedia('(pointer: coarse)').matches) dialog.querySelector('h2')?.focus();
+    else target?.focus();
     let scrolled = 0;
     body?.addEventListener('scroll', () => (scrolled = body.scrollTop), { passive: true });
     return () => {
@@ -85,7 +87,7 @@
   }}
 >
   <header class="flex min-h-12 items-center gap-2 border-b border-border ps-4 pe-2">
-    <h2 id="{id}-title" class="min-w-0 flex-1 py-2 text-[15px] font-semibold break-words">{title}</h2>
+    <h2 id="{id}-title" tabindex="-1" class="min-w-0 flex-1 py-2 text-[15px] font-semibold break-words">{title}</h2>
     <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('close')} disabled={busy} onclick={({ currentTarget }) => dismiss(currentTarget.closest('dialog')!)}><Icon name="x" /></button>
   </header>
   {#if onsubmit}

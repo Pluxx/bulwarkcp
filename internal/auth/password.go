@@ -5,7 +5,10 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
+	"runtime/debug"
 	"strings"
+	"sync"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -21,6 +24,11 @@ const (
 
 // hashing bounds memory use when many sign-ins arrive at once.
 var hashing = make(chan struct{}, 4)
+
+// giveBack returns the 19 MB of a hash to the system once no more follow. Go would keep them for hours.
+var giveBack = sync.OnceValue(func() *time.Timer { return time.AfterFunc(giveBackAfter, debug.FreeOSMemory) })
+
+const giveBackAfter = 5 * time.Second
 
 func HashPassword(password string) (string, error) {
 	if !allowedPassword(password) {
@@ -43,21 +51,24 @@ func allowedPassword(password string) bool {
 	return utf8.RuneCountInString(password) >= 12
 }
 
-func derive(password string, salt []byte, time, memory uint32, threads uint8) []byte {
+func derive(password string, salt []byte, passes, memory uint32, threads uint8) []byte {
 	hashing <- struct{}{}
-	defer func() { <-hashing }()
-	return argon2.IDKey([]byte(password), salt, time, memory, threads, 32)
+	defer func() {
+		giveBack().Reset(giveBackAfter)
+		<-hashing
+	}()
+	return argon2.IDKey([]byte(password), salt, passes, memory, threads, 32)
 }
 
 func CheckPassword(hash, password string) bool {
 	var v int
-	var memory, time uint32
+	var memory, passes uint32
 	var threads uint8
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false
 	}
-	if _, err := fmt.Sscanf(parts[2]+" "+parts[3], "v=%d m=%d,t=%d,p=%d", &v, &memory, &time, &threads); err != nil || v != argon2.Version {
+	if _, err := fmt.Sscanf(parts[2]+" "+parts[3], "v=%d m=%d,t=%d,p=%d", &v, &memory, &passes, &threads); err != nil || v != argon2.Version {
 		return false
 	}
 	salt, err1 := base64.RawStdEncoding.DecodeString(parts[4])
@@ -65,7 +76,7 @@ func CheckPassword(hash, password string) bool {
 	if err1 != nil || err2 != nil {
 		return false
 	}
-	return subtle.ConstantTimeCompare(derive(password, salt, time, memory, threads), want) == 1
+	return subtle.ConstantTimeCompare(derive(password, salt, passes, memory, threads), want) == 1
 }
 
 // dummyHash makes a sign-in with an unknown address as slow as one with a wrong password.

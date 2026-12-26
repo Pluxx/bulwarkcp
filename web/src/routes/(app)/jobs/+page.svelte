@@ -43,7 +43,7 @@
 <PageHeader title={t('title')} />
 <Page>
   {#if jobs}
-    <Table label={t('title')} rows={jobs} {columns} key={(j) => j.id} filter={t('filter')}>
+    <Table folds={false} label={t('title')} rows={jobs} {columns} key={(j) => j.id} filter={t('filter')}>
       {#snippet toolbar()}
         <select class="select input-sm w-36" aria-label={t('stateLabel')} bind:value={state}>
           <option value="">{t('all')}</option><option value="running">{t('running')}</option><option value="failed">{t('failed')}</option><option value="done">{t('done')}</option>

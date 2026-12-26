@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -48,14 +49,16 @@ func wantCanceled(t *testing.T, j db.Job) {
 
 func TestCanceledStackComesBack(t *testing.T) {
 	r, agent := newRun(t)
-	stack, err := r.Store.CreateStack(t.Context(), db.CreateStackParams{Name: "web", Compose: "old", FieldsEnc: []byte{1}, EnvEnc: []byte{2}, Limits: "{}", Ports: "[]", CreatedAt: 1})
+	env := r.Box.Seal(StackEnvLabel("web"), []byte("[]"))
+	other := r.Box.Seal(StackEnvLabel("web"), []byte(`[{"name":"NEW","value":"x"}]`))
+	stack, err := r.Store.CreateStack(t.Context(), db.CreateStackParams{Name: "web", Compose: "old", EnvEnc: env, Limits: "{}", Ports: "[]", CreatedAt: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stack.State = StackActive
 	update := func(kind string, a StackArgs) db.Stack {
 		t.Helper()
-		if err := r.Store.SetStackSpec(t.Context(), db.SetStackSpecParams{Compose: "new", FieldsEnc: []byte{3}, EnvEnc: []byte{4}, Limits: "{}", Ports: "[]", State: StackPending, ID: stack.ID}); err != nil {
+		if err := r.Store.SetStackSpec(t.Context(), db.SetStackSpecParams{Compose: "new", EnvEnc: other, Limits: "{}", Ports: "[]", State: StackPending, ID: stack.ID}); err != nil {
 			t.Fatal(err)
 		}
 		a.StackID = stack.ID
@@ -66,7 +69,7 @@ func TestCanceledStackComesBack(t *testing.T) {
 		}
 		return row
 	}
-	if got := update("stack.apply", StackArgs{Previous: &stack}); got.Compose != "old" || got.State != StackActive || string(got.EnvEnc) != "\x02" {
+	if got := update("stack.apply", StackArgs{Previous: &stack}); got.Compose != "old" || got.State != StackActive || !bytes.Equal(got.EnvEnc, env) {
 		t.Errorf("an update: %+v", got)
 	}
 	for _, kind := range []string{"stack.apply", "stack.delete"} {

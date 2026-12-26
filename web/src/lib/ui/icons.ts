@@ -29,6 +29,7 @@ export type IconName =
   | 'copy'
   | 'cpu'
   | 'database'
+  | 'docker'
   | 'download'
   | 'ellipsis'
   | 'external-link'

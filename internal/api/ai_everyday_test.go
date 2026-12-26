@@ -220,7 +220,7 @@ func TestDiagnosis(t *testing.T) {
 	a := newTestAPI(t)
 	owner := a.as(auth.RoleOwner)
 	mine := a.site("mine")
-	id, err := a.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: &mine.ID, Url: "https://mine.example", IntervalS: 60, Enabled: 1})
+	id, err := a.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: &mine.ID, Kind: "http", Options: "{}", AlertAfter: 3, Url: "https://mine.example", IntervalS: 60, Enabled: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

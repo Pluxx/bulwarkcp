@@ -29,9 +29,11 @@ import (
 // the password and the keys of the storage.
 type sealedUnit struct {
 	helper             string
-	job                any      // reaches the helper through stdin
-	site               []string // what the site can change while the helper reads it
+	job                any       // reaches the helper through stdin
+	stdin              io.Reader // follows the job there
+	site               []string  // what the site can change while the helper reads it
 	readable, writable []string
+	hidden             []string // below one of these, for the same reason as above
 	offline            bool
 	rclone             bool
 	maxFile            int64    // no file gets larger; 0: no limit
@@ -98,6 +100,9 @@ func (u sealedUnit) props() ([]string, error) {
 	)
 	if len(u.writable) > 0 {
 		props = append(props, "BindPaths="+strings.Join(u.writable, " "))
+	}
+	if len(u.hidden) > 0 {
+		props = append(props, "InaccessiblePaths="+strings.Join(u.hidden, " "))
 	}
 	if u.offline {
 		return append(props, "PrivateNetwork=yes"), nil
@@ -174,9 +179,13 @@ func (u sealedUnit) run(ctx context.Context, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	var input io.Reader = bytes.NewReader(stdin)
+	if u.stdin != nil {
+		input = io.MultiReader(input, u.stdin)
+	}
 	hide := hider(u.secrets)
 	_, err = exec.Host(ctx, exec.Cmd{
-		Bin: exec.Self, Args: []string{u.helper}, Stdin: bytes.NewReader(stdin), Stdout: stdout,
+		Bin: exec.Self, Args: []string{u.helper}, Stdin: input, Stdout: stdout,
 		Log: func(line string) { progress(ctx, "%s", hide.Replace(line)) },
 	}, props...)
 	var failed *exec.Error

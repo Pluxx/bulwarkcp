@@ -21,6 +21,8 @@ import (
 
 type dockerContainer struct {
 	ID     string `json:"Id"`
+	State  string
+	Labels map[string]string
 	Mounts []struct{ Type, Source string }
 }
 
@@ -107,6 +109,18 @@ func copyFrames(out io.Writer, in io.Reader) error {
 	}
 }
 
+type dockerError struct {
+	Status  int
+	Message string
+}
+
+func (e *dockerError) Error() string { return fmt.Sprintf("docker: %s (%d)", e.Message, e.Status) }
+
+func isGone(err error) bool {
+	var e *dockerError
+	return errors.As(err, &e) && e.Status == http.StatusNotFound
+}
+
 // dockerContainers lists the running containers with these labels.
 func dockerContainers(ctx context.Context, labels []string) ([]dockerContainer, error) {
 	filters, err := json.Marshal(map[string][]string{"label": labels})
@@ -166,7 +180,7 @@ func dockerRequest(ctx context.Context, method, path string, body any) (*net.Uni
 		defer conn.Close()
 		var problem struct{ Message string }
 		_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&problem)
-		return nil, nil, fmt.Errorf("docker: %s (%d)", problem.Message, resp.StatusCode)
+		return nil, nil, &dockerError{resp.StatusCode, problem.Message}
 	}
 	return conn, resp.Body, nil
 }

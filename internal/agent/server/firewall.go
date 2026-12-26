@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/netip"
 	"os"
 	"slices"
@@ -22,7 +21,12 @@ import (
 )
 
 func (a *Agent) FirewallApply(ctx context.Context, in ops.FirewallApplyIn) (out ops.FirewallApplyOut, err error) {
-	ports, err := sshPorts(ctx)
+	unlock, err := lockFirewall()
+	if err != nil {
+		return out, err
+	}
+	defer unlock()
+	ports, err := sshPorts(ctx) // under the lock, because a change of them writes its port into the loaded rules
 	if err != nil {
 		return out, err
 	}
@@ -33,11 +37,6 @@ func (a *Agent) FirewallApply(ctx context.Context, in ops.FirewallApplyIn) (out 
 	if _, err := hostNft(ctx, rules, "--check", "-f", "-"); err != nil {
 		return out, installed("nftables", err)
 	}
-	unlock, err := lockFirewall()
-	if err != nil {
-		return out, err
-	}
-	defer unlock()
 	before, err := readPending()
 	if err != nil {
 		return out, err
@@ -118,28 +117,21 @@ func (a *Agent) FirewallShow(ctx context.Context, in ops.FirewallShowIn) (out op
 	return out, nil
 }
 
-// sshPorts asks sshd for its effective config. ssh.socket can listen elsewhere, so its ports count too.
+// sshPorts are those the firewall has to keep open: of the settings, and of the ones before while a change of them waits.
 func sshPorts(ctx context.Context) ([]uint16, error) {
-	// sshd refuses to answer without this folder, which exists only once it has run: not yet at boot, or with ssh.socket.
-	if err := ensureFolder("/run/sshd", 0o755, 0, 0); err != nil {
-		return nil, err
-	}
-	config, err := exec.Run(ctx, exec.Cmd{Bin: exec.Sshd, Args: []string{"-T"}})
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil // no SSH server
-	}
-	if err != nil {
-		return nil, fmt.Errorf("find the SSH port, so it stays open: %w", sshdError(err))
-	}
-	socket, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"show", "--property=Listen", "--value", "ssh.socket"}})
+	ports, err := configuredSSHPorts(ctx)
 	if err != nil {
 		return nil, err
 	}
-	ports := parseSSHPorts(config, socket)
-	if len(ports) == 0 {
-		return nil, errors.New("sshd names no port; the firewall stays unchanged, because it could lock you out")
+	waiting, err := readPendingLogin()
+	if err != nil {
+		return nil, err
 	}
-	return ports, nil
+	if waiting != nil {
+		ports = append(ports, waiting.Ports...)
+		slices.Sort(ports)
+	}
+	return slices.Compact(ports), nil
 }
 
 func parseSSHPorts(config, socket string) []uint16 {

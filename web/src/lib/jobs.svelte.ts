@@ -33,6 +33,9 @@ class JobsPanel {
 }
 export const jobsPanel = new JobsPanel();
 
+/** The window with the log of an installation, or of what `title` says. Closing it stops nothing. */
+export const jobWindow = $state<{ id?: number; title?: string }>({});
+
 type Outcome = Pick<Job, 'id' | 'title' | 'state' | 'error'>;
 const STORE = 'bcp.jobs';
 const QUIET_STORE = 'bcp.jobs.quiet';
@@ -68,14 +71,16 @@ const showLog = (id: number) => ({ label: t('show'), run: () => jobsPanel.show(i
 
 /**
  * For calls that answer with a job. A toast tells how it goes; with `log` the drawer opens at its log, for work that takes
- * long or whose log matters; with 'here' the caller shows the log itself. Returns the job's id.
+ * long or whose log matters; with 'window' a dialog
+ * does, for installations and, with a `title` of its own, for other work people wait for; with 'here' the caller shows the log itself. Returns the job's id.
  * `await startJob(ok(api.POST('/sites/{site_id}/restart', …)))`
  */
-export async function startJob(call: Promise<Schemas['JobRef']>, { log = false }: { log?: boolean | 'here' } = {}): Promise<number> {
+export async function startJob(call: Promise<Schemas['JobRef']>, { log = false, title }: { log?: boolean | 'window' | 'here'; title?: string } = {}): Promise<number> {
   const { job_id: id } = await call;
   watched.set(id, log ? undefined : toast(t('started'), { type: 'progress', action: showLog(id) }));
   remember();
   if (log === true) jobsPanel.show(id);
+  if (log === 'window') Object.assign(jobWindow, { id, title });
   const outcome = ended.get(id);
   if (outcome) tell(outcome);
   return id;

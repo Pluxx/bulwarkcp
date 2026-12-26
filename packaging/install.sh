@@ -49,7 +49,7 @@ case ${1:-} in
     package=$(readlink -f "$1")
     shift
     [ -e /etc/apt/preferences.d/bulwarkcp ] || allow_sources '' >/etc/apt/preferences.d/bulwarkcp
-    apt-get -o DPkg::Lock::Timeout=600 install -y -q "$package"
+    apt-get -o DPkg::Lock::Timeout=600 install -y -q --reinstall "$package" # also a new build of the same version
     ;;
 *)
     # The key belongs to this script's release: its fingerprint is compared, never just trusted.

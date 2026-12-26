@@ -20,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/render"
+	"bulwarkcp/internal/sshports"
 )
 
 // Sites and stacks share the loopback interface. An nftables table of its own, apart from the user's firewall, keeps them
@@ -229,8 +230,8 @@ func (c portClaims) check(username string, ports []publishedPort) error {
 	return nil
 }
 
-func localPorts(claims portClaims, all []tenant) render.LocalPorts {
-	var out render.LocalPorts
+func localPorts(claims portClaims, all []tenant, ssh []int) render.LocalPorts {
+	out := render.LocalPorts{SSH: ssh}
 	for _, t := range all {
 		ids := append([]render.UIDRange{{First: t.uid, Last: t.uid}}, t.extra...)
 		if t.stack {
@@ -239,7 +240,7 @@ func localPorts(claims portClaims, all []tenant) render.LocalPorts {
 			out.Sites = append(out.Sites, ids...)
 		}
 		for _, p := range claims[t.name] {
-			if _, ok := validate.ServicePortIn(p.Port, p.Port); ok {
+			if _, ok := validate.ServicePortIn(p.Port, p.Port); ok || slices.Contains(ssh, p.Port) {
 				continue // saved before these ports were refused: it can't answer, and all others keep their rules
 			}
 			out.Ports = append(out.Ports, render.OwnedPort{UID: t.uid, Protocol: p.Protocol, Port: p.Port})
@@ -256,7 +257,11 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 		return err
 	}
 	all = slices.DeleteFunc(all, func(t tenant) bool { return t.name == without })
-	rules := localPorts(claims, all)
+	ssh, err := knownSSHPorts(ctx)
+	if err != nil {
+		return err
+	}
+	rules := localPorts(claims, all, ssh)
 	if rules.StorageGID, err = storageGroup(); err != nil {
 		return err
 	}
@@ -267,7 +272,11 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 	if _, err := tx.Write(file.Path, []byte(file.Content), file.Mode, 0); err != nil {
 		return err
 	}
-	return loadLocalPorts(ctx)
+	before := sshports.Read()
+	if _, err := tx.Write(sshports.File, []byte(sshports.Format(ssh)), 0o644, 0); err != nil {
+		return err
+	}
+	return loadLocalPorts(ctx, slices.DeleteFunc(before, func(p int) bool { return slices.Contains(ssh, p) })...)
 }
 
 // storageGroup marks the connections of storageNetwork for nftables. No other process of root has this group.
@@ -279,8 +288,8 @@ func storageGroup() (int, error) {
 	return strconv.Atoi(panel.Gid)
 }
 
-// loadLocalPorts brings the kernel in line with the file.
-func loadLocalPorts(ctx context.Context) error {
+// loadLocalPorts brings the kernel in line with the file. released are ports that SSH has given up.
+func loadLocalPorts(ctx context.Context, released ...int) error {
 	rules, err := os.ReadFile(render.LocalPortsPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		rules, err = []byte("add table inet bulwarkcp_local\ndelete table inet bulwarkcp_local\n"), nil
@@ -291,6 +300,7 @@ func loadLocalPorts(ctx context.Context) error {
 	if _, err := hostNft(ctx, string(rules), "-f", "-"); err != nil {
 		return fmt.Errorf("load the rules for local ports: %w", err)
 	}
+	loadSSHGuard(ctx, released)
 	return nil
 }
 
@@ -330,7 +340,7 @@ func (a *Agent) claimStackPorts(ctx context.Context, username, compose string) e
 	if err != nil {
 		return err
 	}
-	if err := claims.check(username, ports); err != nil {
+	if err := errors.Join(claims.check(username, ports), checkSSHFree(ctx, ports)); err != nil {
 		return err
 	}
 	saved := stackPorts{Current: ports}

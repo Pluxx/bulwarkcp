@@ -15,6 +15,7 @@ import (
 
 	qr "rsc.io/qr"
 
+	"bulwarkcp/internal/acme"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/events"
@@ -25,7 +26,7 @@ import (
 )
 
 func (s *Server) sessionInfo(ctx context.Context) (apigen.SessionInfo, error) {
-	info := apigen.SessionInfo{State: "anonymous", Features: &[]apigen.FeatureName{}, Languages: ptr(languages.Enabled(ctx, s.Store)), PasskeySupported: ptr(from(ctx).host != "127.0.0.1" && from(ctx).host != "::1")}
+	info := apigen.SessionInfo{State: "anonymous", Features: &[]apigen.FeatureName{}, Languages: ptr(languages.Enabled(ctx, s.Store)), PasskeySupported: ptr(!acme.IsAddress(from(ctx).host))}
 	p := who(ctx)
 	if p == nil {
 		n, err := s.Store.CountUsers(ctx)
@@ -103,7 +104,11 @@ func (s *Server) signIn(ctx context.Context, user db.User, state string) (apigen
 		return apigen.SessionInfo{}, err
 	}
 	http.SetCookie(req.w, auth.Cookie(token, req.https))
-	if state == auth.StateFull {
+	created := req.allowed == "Setup" // this browser made the account, so it is no stranger when the second factor follows
+	if state == auth.StateFull && !created {
+		s.tellNewBrowser(ctx, user)
+	}
+	if state == auth.StateFull || created {
 		if err := s.rememberBrowser(ctx, user); err != nil {
 			return apigen.SessionInfo{}, err
 		}
@@ -240,6 +245,9 @@ func (s *Server) Setup(ctx context.Context, in apigen.SetupRequestObject) (apige
 	if err := s.limitLogins(ctx); err != nil {
 		return nil, err
 	}
+	if err := checkAccount(in.Body.Name, in.Body.Email); err != nil {
+		return nil, err
+	}
 	user, err := s.Auth.Accept(ctx, in.Body.Token, in.Body.Name, in.Body.Email, in.Body.Password)
 	if err != nil {
 		return nil, explain(err, http.StatusUnprocessableEntity, "invalid")
@@ -311,14 +319,14 @@ func (s *Server) LoginRecovery(ctx context.Context, in apigen.LoginRecoveryReque
 	return apigen.LoginRecovery200JSONResponse(info), err
 }
 
-// alertGuessing tells that somebody has the password of an account. It stays open until the password changes.
+// alertGuessing tells that somebody has the password of an account, by its address: people choose their names. It stays open until the password changes.
 func (s *Server) alertGuessing(ctx context.Context, user db.User, failure error) {
 	if !errors.Is(failure, auth.ErrGuessing) {
 		return
 	}
 	err := s.tellGuessing(context.WithoutCancel(ctx), jobs.Alert{
-		Key: auth.GuessAlertKey(user.ID), Severity: "critical", Title: "Somebody guesses the sign-in codes of " + user.Name,
-		Detail: "The password was right, but many codes after it were wrong. If this wasn't " + user.Name + ", the password is known to somebody else: change it under Account.",
+		Key: auth.GuessAlertKey(user.ID), Severity: "critical", Title: "Somebody guesses the sign-in codes of " + user.Email,
+		Detail: "The password was right, but many codes after it were wrong. If this wasn't " + user.Email + ", the password is known to somebody else: change it under Account.",
 	})
 	if err != nil {
 		s.Log.Error("alert about wrong codes", "user", user.ID, "error", err)
@@ -377,6 +385,38 @@ func (s *Server) clearGuessing(ctx context.Context, userID int64) {
 	}
 }
 
+var errNoPasskeyHere = &Problem{Status: http.StatusConflict, Code: "passkey_unavailable", Message: "Browsers use passkeys only with a name, not at an IP address. Use your authenticator app or a recovery code, or open the panel by name."}
+
+// passkeysWork: WebAuthn binds a passkey to a domain, and an IP address isn't one.
+func passkeysWork(ctx context.Context) error {
+	if acme.IsAddress(from(ctx).host) {
+		return errNoPasskeyHere
+	}
+	return nil
+}
+
+// panelAtAddress reports whether the panel opens at an IP address, or is about to. Everybody with a passkey needs an authenticator app then:
+// a passkey asks for a second factor that can't be used there.
+func (s *Server) panelAtAddress(ctx context.Context) (bool, error) {
+	wanted, err := jobs.WantedPanel(ctx, s.Store)
+	if err != nil {
+		return false, err
+	}
+	now, err := s.Store.Setting(ctx, jobs.SettingHostname)
+	return acme.IsAddress(wanted.Hostname) || acme.IsAddress(now), err
+}
+
+// mayAddPasskey keeps an account without an authenticator app from locking itself out of a panel at an IP address.
+func (s *Server) mayAddPasskey(ctx context.Context, user db.User) error {
+	if err := passkeysWork(ctx); err != nil || user.TotpEnabled != 0 {
+		return err
+	}
+	if at, err := s.panelAtAddress(ctx); err != nil || !at {
+		return err
+	}
+	return problem(http.StatusConflict, "passkey_unavailable", "Set up an authenticator app first. The panel opens at an IP address, where a passkey alone couldn't sign you in.")
+}
+
 func webauthnOptions(v any, err error) (apigen.WebAuthnOptions, error) {
 	if err != nil {
 		return apigen.WebAuthnOptions{}, explain(err, http.StatusBadRequest, "passkey")
@@ -385,7 +425,7 @@ func webauthnOptions(v any, err error) (apigen.WebAuthnOptions, error) {
 }
 
 func (s *Server) LoginPasskeyBegin(ctx context.Context, _ apigen.LoginPasskeyBeginRequestObject) (apigen.LoginPasskeyBeginResponseObject, error) {
-	if err := s.limitPasskeys(ctx); err != nil {
+	if err := cmp.Or(passkeysWork(ctx), s.limitPasskeys(ctx)); err != nil {
 		return nil, err
 	}
 	out, err := webauthnOptions(s.Auth.BeginLogin(nil, from(ctx).host, from(ctx).origin))
@@ -463,6 +503,8 @@ func (s *Server) Reauth(ctx context.Context, in apigen.ReauthRequestObject) (api
 		if code = deref(in.Body.Code); code == "" {
 			return nil, badInput("code", "Enter the code from your authenticator app.")
 		}
+	case keys > 0 && passkeysWork(ctx) != nil:
+		return nil, errNoPasskeyHere
 	case keys > 0:
 		return nil, problem(http.StatusForbidden, "passkey_required", "Confirm with your passkey. The password alone is not enough for this account.")
 	case password == "":
@@ -480,7 +522,7 @@ func (s *Server) ReauthPasskeyBegin(ctx context.Context, _ apigen.ReauthPasskeyB
 	if err != nil {
 		return nil, err
 	}
-	if err := s.limitLogins(ctx); err != nil {
+	if err := cmp.Or(passkeysWork(ctx), s.limitLogins(ctx)); err != nil {
 		return nil, err
 	}
 	out, err := webauthnOptions(s.Auth.BeginLogin(p.Session, from(ctx).host, from(ctx).origin))
@@ -609,6 +651,15 @@ func (s *Server) TotpConfirm(ctx context.Context, in apigen.TotpConfirmRequestOb
 
 func (s *Server) TotpDisable(ctx context.Context, _ apigen.TotpDisableRequestObject) (apigen.TotpDisableResponseObject, error) {
 	id := who(ctx).User.ID
+	keys, err := s.Store.CountPasskeys(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if at, err := s.panelAtAddress(ctx); err != nil {
+		return nil, err
+	} else if at && keys > 0 {
+		return nil, problem(http.StatusConflict, "last_factor", "The panel opens at an IP address, where your passkeys don't work. Keep the authenticator app, or remove the passkeys first.")
+	}
 	return apigen.TotpDisable204Response{}, s.Store.Tx(ctx, func(q *db.Queries) error {
 		// The recovery codes came with the app and end with it.
 		if err := cmp.Or(q.DeleteRecoveryCodes(ctx, id), q.RemoveTotp(ctx, id)); err != nil {
@@ -653,6 +704,9 @@ func (s *Server) PasskeyBegin(ctx context.Context, _ apigen.PasskeyBeginRequestO
 	if err != nil {
 		return nil, err
 	}
+	if err := s.mayAddPasskey(ctx, p.User); err != nil {
+		return nil, err
+	}
 	out, err := webauthnOptions(s.Auth.BeginRegistration(ctx, p.User, from(ctx).host, from(ctx).origin))
 	return apigen.PasskeyBegin200JSONResponse(out), err
 }
@@ -660,6 +714,9 @@ func (s *Server) PasskeyBegin(ctx context.Context, _ apigen.PasskeyBeginRequestO
 func (s *Server) PasskeyFinish(ctx context.Context, in apigen.PasskeyFinishRequestObject) (apigen.PasskeyFinishResponseObject, error) {
 	p, err := s.mayEnroll(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.mayAddPasskey(ctx, p.User); err != nil {
 		return nil, err
 	}
 	if err := checkName(deref(in.Body.Name)); err != nil {

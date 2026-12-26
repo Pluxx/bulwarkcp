@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/packs/protocol"
 	"bulwarkcp/internal/store/db"
@@ -46,7 +46,7 @@ func describeLogCheck(ctx context.Context, d *Deps, check db.LogCheck, checks in
 	var b strings.Builder
 	fmt.Fprintf(&b, "Log check: %s", check.Verdict)
 	if checks > 1 {
-		fmt.Fprintf(&b, " at %s, the worst of %d", time.Unix(check.At, 0).Format("2006-01-02 15:04"), checks)
+		fmt.Fprintf(&b, " at %s, the worst of %d", clock.At(check.At).Format("2006-01-02 15:04"), checks)
 	}
 	b.WriteString("\n")
 	left := reportLines

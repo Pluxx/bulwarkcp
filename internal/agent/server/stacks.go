@@ -58,6 +58,9 @@ func (a *Agent) StackApply(ctx context.Context, in ops.StackApplyIn) (out ops.St
 	if !in.Start {
 		return out, nil
 	}
+	if err := (pausedStack{stack: s}).forget(); err != nil {
+		return out, err
+	}
 	if _, err := s.compose(ctx, "up", "--detach", "--build", "--remove-orphans"); err != nil {
 		return out, err
 	}
@@ -92,6 +95,11 @@ func (a *Agent) StackControl(ctx context.Context, in ops.StackControlIn) (out op
 		return out, err
 	}
 	defer unlock()
+	if in.Action != "pull" { // what somebody wants now counts, not what ran before a backup
+		if err := (pausedStack{stack: s}).forget(); err != nil {
+			return out, err
+		}
+	}
 	if in.Action == "shutdown" {
 		return out, s.shutDown(ctx)
 	}
@@ -146,6 +154,10 @@ func (a *Agent) StackLogs(ctx context.Context, in ops.StackLogsIn) (out ops.Stac
 	if err != nil || !s.daemonRuns(ctx) {
 		return out, err
 	}
+	if in.Search != "" {
+		out.Lines, err = s.searchLogs(ctx, in.Search, in.Lines)
+		return out, err
+	}
 	text, err := s.composeOutput(ctx, "logs", "--no-color", "--timestamps", "--tail", strconv.Itoa(in.Lines))
 	if err != nil {
 		return out, err
@@ -166,7 +178,7 @@ func (a *Agent) StackExec(ctx context.Context, in ops.StackExecIn) (out ops.Stac
 	if err != nil {
 		return out, err
 	}
-	lines := outputLines(text)
+	lines := cleanLines(text, maxAnswerBytes)
 	out.Lines = lastLines(lines, len(lines))
 	return out, nil
 }
@@ -182,6 +194,9 @@ func (a *Agent) StackDelete(ctx context.Context, in ops.StackDeleteIn) (out ops.
 		return out, nil
 	}
 	if err != nil {
+		return out, err
+	}
+	if err := (pausedStack{stack: s}).forget(); err != nil {
 		return out, err
 	}
 	return out, a.removeStack(ctx, s)

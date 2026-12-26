@@ -6,11 +6,14 @@ import { assistantHandlers } from './assistant.ts';
 import { terminalHandlers } from './terminal.ts';
 import { benchmark } from './benchmark.ts';
 import { backupHandlers } from './backups.ts';
+import { careHandlers } from './care.ts';
 import { certificateHandlers } from './certificates.ts';
 import { databaseHandlers, frankenVersion, mockComponents } from './databases.ts';
 import { dockerHandlers } from './docker.ts';
 import { firewallHandlers } from './firewall.ts';
+import { historyHandlers } from './history.ts';
 import { logCheckHandlers } from './logcheck.ts';
+import { moduleHandlers, modulesOf } from './modules.ts';
 import { panelUpdateHandlers } from './panel-update.ts';
 import { siteHandlers } from './sites.ts';
 import { mustFinish, type World } from './world.ts';
@@ -62,7 +65,7 @@ export function sessionInfo(world: World): S['SessionInfo'] {
 }
 
 /** Runs through its log lines and then ends; "fail" in the title makes it fail. */
-export function startJob(world: World, kind: string, title: string, { siteId, stackId, onDone }: { siteId?: number; stackId?: number; onDone?: () => void } = {}): S['JobRef'] {
+export function startJob(world: World, kind: string, title: string, { siteId, stackId, onDone }: { siteId?: number; stackId?: number; onDone?: (job: S['Job']) => void } = {}): S['JobRef'] {
   const id = world.id();
   const job: S['Job'] = { id, kind, title, state: 'queued', cancelable: !mustFinish(kind), actor: world.user.email, error: '', run_after: 0, created_at: world.now(), started_at: 0, finished_at: 0, ...(siteId && { site_id: siteId }), ...(stackId && { stack_id: stackId }) };
   world.jobs.unshift(job);
@@ -85,7 +88,7 @@ export function startJob(world: World, kind: string, title: string, { siteId, st
     }
     const failed = /fail/i.test(title);
     Object.assign(job, { state: failed ? 'failed' : 'done', cancelable: false, finished_at: world.now(), error: failed ? 'The mock job was asked to fail.' : '' });
-    if (!failed) onDone?.();
+    if (!failed) onDone?.(job);
     announce();
   };
   setTimeout(step, 150).unref();
@@ -266,9 +269,9 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   listDnsAccounts: ({ world }) => world.dnsAccounts,
   deleteDnsAccount: ({ world, params }) => drop(world.dnsAccounts, params.id),
   listStacks: ({ world }) => world.stacks,
-  getStack: ({ world, params }) => find(world.stacks, params.id),
+  getStack: ({ world, params }) => { const stack = find(world.stacks, params.id); return { ...stack, modules: modulesOf(world, stack.recipe) }; },
   deleteStack: ({ world, params }) => startJob(world, 'stack.delete', `Delete ${find(world.stacks, params.id).name}`, { stackId: Number(params.id), onDone: () => (drop(world.stacks, params.id), world.emit('stack', {})) }),
-  getStackLogs: ({ query }) => ({ lines: Array.from({ length: Math.min(Number(query.get('lines') ?? 200), 2000) }, (_, i) => `[01:0${i % 10}:12] [Server thread/INFO]: There are ${i % 5} of a max of 20 players online`) }),
+  getStackLogs: ({ query }) => ({ lines: Array.from({ length: Math.min(Number(query.get('lines') ?? 200), 2000) }, (_, i) => `[01:0${i % 10}:12] [Server thread/INFO]: ${i % 40 === 7 ? `<Alex> ${'ha'.repeat(120)} <script>alert(1)</script>` : `There are ${i % 5} of a max of 20 players online`}`).filter((line) => line.includes(query.get('q') ?? '')) }),
   stackConsole: ({ body }) => ({ lines: [`> ${body.command}`, 'There are 3 of a max of 20 players online: Alex, Sam, Kim'] }),
   createFirewallRule: ({ world, body }) => (world.firewall.rules.push({ id: world.id(), ...body }), (world.firewall.changed = true), { id: world.id() }),
   updateFirewallRule: ({ world, params, body }) => (Object.assign(find(world.firewall.rules, params.id), body), void (world.firewall.changed = true)),
@@ -312,8 +315,6 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     return { at: world.rebootAt };
   },
   cancelReboot: ({ world }) => void (world.rebootAt = 0),
-  listPackages: () => [{ name: 'openssl', current: '3.0.13-0ubuntu3.6', candidate: '3.0.13-0ubuntu3.7', security: true }, { name: 'curl', current: '8.5.0-2ubuntu10.6', candidate: '8.5.0-2ubuntu10.7', security: true }, { name: 'git', current: '1:2.43.0-1ubuntu7.3', candidate: '1:2.43.0-1ubuntu7.4', security: false }],
-  listProcesses: () => Array.from({ length: 260 }, (_, i) => ({ pid: 400 + i * 7, user: ['root', 's_shop', 'www-data', 'mysql'][i % 4]!, command: ['/usr/sbin/nginx -g daemon off;', 'php-fpm: pool shop', 'nginx: worker process', '/usr/sbin/mariadbd'][i % 4]!, cpu: ((i * 13) % 90) / 10, memory: ((i * 17) % 300) * MIB })),
   listBenchmarks: ({ world }) => world.benchmarks,
   runBenchmark: ({ world, body }) => {
     if (!body.disk && !body.network && !body.processor) throw new MockError(422, 'invalid', 'Choose at least one test.', 'disk');
@@ -363,6 +364,9 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     { name: 'assistant', title: 'AI assistant', summary: 'Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to the AI provider you choose. Needs the LLM Module.', cost: 'Almost nothing here; usage is billed by the provider.', needs: [] },
     { name: 'logcheck', title: 'Log check', summary: 'Counts sign-ins, errors and attacks in the logs, compares them with earlier days and warns you. No line of a log is stored or sent.', cost: 'A few seconds of work once a day or every six hours, and a few MB of disk.', needs: [] },
     { name: 'cloud', title: 'Cloud storage for backups', summary: 'Google Drive and OneDrive as places for backups, and ZIP files on S3 and Backblaze B2. You need an app of your own at Google or Microsoft.', cost: 'Memory only while a backup runs, and 85 MB of disk space for rclone.', needs: [] },
+    { name: 'diskhealth', title: 'Disk health', summary: 'Reads what the disks report about wear and errors, and warns before one fails.', cost: 'A few seconds of work once a day. Nothing keeps running.', needs: ['smartmontools'] },
+    { name: 'mail', title: 'Mail for sites', summary: 'Sites send through your mail provider, without knowing its password.', cost: 'Memory only while a message is sent.', needs: [] },
+    { name: 'quota', title: 'Storage limits in the file system', summary: 'The file system stops a site at its limit at once, instead of a count every hour.', cost: 'Almost nothing.', needs: ['quota'] },
     { name: 'agents', title: 'AI agent access (MCP)', summary: 'Lets external AI agents use a limited set of tools with approvals.', cost: 'Almost nothing.', needs: [] },
   ].filter(({ name }) => name !== 'logcheck' || mayCheckLogs(world)).map((f) => ({ ...f, name: f.name as S['FeatureName'], enabled: world.features.has(f.name as S['FeatureName']) })),
   setFeature({ world, params, body }) {
@@ -376,10 +380,13 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   ...backupHandlers,
   ...firewallHandlers,
   ...dockerHandlers,
+  ...moduleHandlers,
   ...adminHandlers,
   ...panelUpdateHandlers,
   ...assistantHandlers,
   ...aiHandlers,
   ...logCheckHandlers,
+  ...historyHandlers,
   ...terminalHandlers,
+  ...careHandlers,
 };

@@ -26,7 +26,20 @@ php_admin_value[upload_tmp_dir] = {{ini (print .Home "/tmp")}}
 php_value[session.save_path] = {{ini (print .Home "/tmp")}}
 ; Debian's cron job only cleans its own session folder.
 php_value[session.gc_probability] = 1
-php_value[session.gc_divisor] = 1000
+php_value[session.gc_divisor] = {{.SessionDivisor}}
+{{- if .PHP.SessionMinutes}}
+; The cookie keeps the lifetime the site gives it: PHP doesn't renew it, so a limit would sign out people who are still active.
+php_value[session.gc_maxlifetime] = {{mul .PHP.SessionMinutes 60}}
+{{- end}}
+{{- if .PHP.Timezone}}
+php_value[date.timezone] = {{ini .PHP.Timezone}}
+{{- end}}
+{{- if .PHP.MaxInputVars}}
+php_value[max_input_vars] = {{.PHP.MaxInputVars}}
+{{- end}}
+{{- if .Mail}}
+php_admin_value[sendmail_path] = {{ini .MailCommand}}
+{{- end}}
 php_admin_value[memory_limit] = {{.PHP.MemoryMB}}M
 php_admin_value[upload_max_filesize] = {{.PHP.UploadMB}}M
 php_admin_value[post_max_size] = {{add .PHP.UploadMB 8}}M

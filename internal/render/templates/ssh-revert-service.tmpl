@@ -1,0 +1,14 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP takes back an SSH change that nobody confirmed before the restart
+ConditionPathExists=/etc/bulwarkcp/ssh/login-pending.json
+After=ssh.socket ssh.service bulwarkcp-firewall.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent ssh-revert
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

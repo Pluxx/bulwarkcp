@@ -25,6 +25,8 @@ type serverFacts struct {
 	services []ops.ServiceState
 	packages *ops.PackageListOut
 	firewall *ops.FirewallShowOut
+	ssh      *ops.SSHShowOut
+	clock    *ops.TimeShowOut
 }
 
 func (s *Server) refreshFacts(ctx context.Context) {
@@ -34,7 +36,7 @@ func (s *Server) refreshFacts(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), factsTimeout)
 	defer cancel()
-	f.info, f.services, f.packages, f.firewall = nil, nil, nil, nil
+	f.info, f.services, f.packages, f.firewall, f.clock, f.ssh = nil, nil, nil, nil, nil, nil
 	info, err1 := s.Agent.SystemInfo(ctx, ops.SystemInfoIn{})
 	if err1 == nil {
 		f.info = &info
@@ -51,7 +53,15 @@ func (s *Server) refreshFacts(ctx context.Context) {
 	if err4 == nil {
 		f.packages = &packages
 	}
-	if err := errors.Join(err1, err2, err3, err4); err != nil {
+	clock, err5 := s.Agent.TimeShow(ctx, ops.TimeShowIn{})
+	if err5 == nil {
+		f.clock = &clock
+	}
+	signIn, err6 := s.Agent.SSHShow(ctx, ops.SSHShowIn{})
+	if err6 == nil {
+		f.ssh = &signIn
+	}
+	if err := errors.Join(err1, err2, err3, err4, err5, err6); err != nil {
 		s.Log.Warn("security report is incomplete", "error", err)
 	}
 	f.at = time.Now()
@@ -90,18 +100,6 @@ func (s *Server) serverChecks(ctx context.Context) []securityCheck {
 	s.refreshFacts(ctx)
 	f := &s.facts
 
-	updates := newCheck("updates", "Security updates", "Most break-ins use holes that an update has closed already.")
-	if f.packages != nil {
-		n := 0
-		for _, p := range f.packages.Packages {
-			if p.Security {
-				n++
-			}
-		}
-		if updates = updates.is(stateOK, "No security updates are waiting."); n > 0 {
-			updates = updates.is(stateCritical, "%d security updates are waiting.", n).fixedBy("Install security updates", jobs.UpgradeSpec(true))
-		}
-	}
 	reboot := newCheck("reboot", "Restart", "Updates of the kernel and of core libraries take effect only after a restart.")
 	if f.info != nil {
 		if reboot = reboot.is(stateOK, "No restart is needed."); f.info.RebootRequired {
@@ -127,7 +125,55 @@ func (s *Server) serverChecks(ctx context.Context) []securityCheck {
 			nginx = nginx.is(stateCritical, "nginx isn't running.").fixedBy("Start nginx", jobs.ServiceSpec("nginx", "start"))
 		}
 	}
-	return []securityCheck{updates, reboot, firewall, nginx, attackerCheck(f.services)}
+	return []securityCheck{updatesCheck(f.packages), reboot, firewall, nginx, attackerCheck(f.services), sshCheck(f.ssh), clockCheck(f.clock)}
+}
+
+// updatesCheck also warns of holes that stay open because somebody holds the package: no automatic update closes them.
+func updatesCheck(packages *ops.PackageListOut) securityCheck {
+	c := newCheck("updates", "Security updates", "Most break-ins use holes that an update has closed already.")
+	if packages == nil {
+		return c
+	}
+	waiting, held := 0, []string{}
+	for _, p := range packages.Packages {
+		switch {
+		case !p.Security:
+		case p.Held:
+			held = append(held, p.Name)
+		default:
+			waiting++
+		}
+	}
+	install := func(c securityCheck) securityCheck {
+		return c.fixedBy("Install security updates", jobs.UpgradeSpec(true))
+	}
+	switch {
+	case waiting > 0 && len(held) > 0:
+		return install(c.is(stateCritical, "%d security updates are waiting. More can't be installed, because you keep packages at their version: %s.", waiting, shortList(held)))
+	case waiting > 0:
+		return install(c.is(stateCritical, "%d security updates are waiting.", waiting))
+	case len(held) > 0:
+		return c.is(stateWarning, "Security updates can't be installed, because you keep packages at their version: %s. Let the packages go on under System, Updates.", shortList(held))
+	}
+	return c.is(stateOK, "No security updates are waiting.")
+}
+
+// clockCheck leaves the reason for a clock that isn't set yet to people: mostly a firewall in front of the server.
+func clockCheck(clock *ops.TimeShowOut) securityCheck {
+	c := newCheck("clock", "Clock", "With a wrong clock, codes for signing in fail, and certificates look as if they had run out.")
+	switch {
+	case clock == nil:
+		return c
+	case clock.Service == "" && clock.Synced:
+		return c.is(stateOK, "The clock is set over the network.")
+	case clock.Service == "":
+		return c.is(stateWarning, "Nothing sets the clock over the network, so it drifts away.").fixedBy("Set the clock over the network", jobs.ClockSpec())
+	case clock.Service == "host":
+		return c.is(stateOK, "The server is a container and uses the clock of its host.")
+	case !clock.Synced:
+		return c.is(stateWarning, "%s runs, but hasn't reached a time server yet. That takes some minutes after a start. If it stays like this, let UDP port 123 out of your network.", clock.Service)
+	}
+	return c.is(stateOK, "%s sets the clock over the network.", clock.Service)
 }
 
 // attackerCheck keeps the ID of the time when CrowdSec was the only choice. One of the two programs is enough.
@@ -206,10 +252,34 @@ func (s *Server) siteChecks(ctx context.Context) ([]securityCheck, error) {
 		}
 	}
 	backups := newCheck("backups", "Backups", "A backup outside this server is the only way back after an attack, a broken disk or a wrong click.")
-	if backups = backups.is(stateOK, "Every site has a backup plan."); len(bare) > 0 {
+	stacks, err := s.bareStacks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case len(bare) > 0 && len(stacks) > 0:
+		backups = backups.is(stateWarning, "Without a backup plan: the sites %s, and the Docker stacks %s.", shortList(bare), shortList(stacks))
+	case len(bare) > 0:
 		backups = backups.is(stateWarning, "Sites without a backup plan: %s.", shortList(bare))
+	case len(stacks) > 0:
+		backups = backups.is(stateWarning, "Docker stacks without a backup plan: %s.", shortList(stacks))
+	default:
+		backups = backups.is(stateOK, "Every site has a backup plan.")
+	}
+	if len(sites) > 0 {
+		if backups, err = s.withPanelBackup(ctx, backups); err != nil {
+			return nil, err
+		}
 	}
 	return []securityCheck{https, backups}, nil
+}
+
+// bareStacks lists stacks without a backup plan, for those who may see stacks.
+func (s *Server) bareStacks(ctx context.Context) ([]string, error) {
+	if !s.may(ctx, "ListStacks") {
+		return nil, nil
+	}
+	return s.Store.StacksWithoutBackup(ctx)
 }
 
 func shortList(all []string) string {

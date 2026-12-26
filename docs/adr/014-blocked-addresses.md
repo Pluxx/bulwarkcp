@@ -17,3 +17,7 @@ read only what the root part of sshd wrote to the journal, because every local u
   countries; the dialog says so.
 - A change that would block the person making it is refused. Way back on the server's console: `bulwarkcp clear-blocks`.
 - It says where a network is registered, not where a person is. A VPN gets around it.
+
+**The firewall** is on after the setup of a new server since 2026-12-26 (`--firewall=false` leaves it off). In the panel new rules go back unless a person
+confirms them; during the setup nobody may be there, so it stays off with a message if a rule limits SSH or somebody is connected through a port that
+it would close, such as a second SSH server. The setup names every other port that is no longer reachable from outside.

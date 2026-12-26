@@ -86,10 +86,10 @@ export const api = createClient<paths>({
   fetch: guardedFetch,
 });
 
-/** Data of a call, or an ApiError. `ok(api.GET('/sites'))` */
-export async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+/** Data of a call, or an ApiError. `ok(api.GET('/sites'))`. With `foreign` the texts aren't the server's own and stay as they are. */
+export async function ok<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>, { foreign = false } = {}): Promise<T> {
   const { data, error, response } = await call;
-  if (response.ok) return translateAnswer(data as T);
+  if (response.ok) return foreign ? (data as T) : translateAnswer(data as T);
   const body = (error && typeof error === 'object' ? error : {}) as { code?: string; message?: string; field?: string };
   throw new ApiError(response.status, body.code ?? 'unknown', body.message ? serverText(body.message) : t('unknown', { status: response.status }), body.field || undefined);
 }

@@ -173,7 +173,7 @@ func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) (int64
 }
 
 const createChannel = `-- name: CreateChannel :one
-INSERT INTO channels (name, kind, config_enc, min_severity, enabled) VALUES (?, ?, ?, ?, ?) RETURNING id
+INSERT INTO channels (id, name, kind, config_enc, min_severity, enabled) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'channels'), ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateChannelParams struct {
@@ -198,22 +198,28 @@ func (q *Queries) CreateChannel(ctx context.Context, arg CreateChannelParams) (i
 }
 
 const createUptimeCheck = `-- name: CreateUptimeCheck :one
-INSERT INTO uptime_checks (site_id, url, keyword, interval_s, enabled) VALUES (?, ?, ?, ?, ?) RETURNING id
+INSERT INTO uptime_checks (id, site_id, kind, url, keyword, options, alert_after, interval_s, enabled) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'uptime_checks'), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateUptimeCheckParams struct {
-	SiteID    *int64
-	Url       string
-	Keyword   string
-	IntervalS int64
-	Enabled   int64
+	SiteID     *int64
+	Kind       string
+	Url        string
+	Keyword    string
+	Options    string
+	AlertAfter int64
+	IntervalS  int64
+	Enabled    int64
 }
 
 func (q *Queries) CreateUptimeCheck(ctx context.Context, arg CreateUptimeCheckParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, createUptimeCheck,
 		arg.SiteID,
+		arg.Kind,
 		arg.Url,
 		arg.Keyword,
+		arg.Options,
+		arg.AlertAfter,
 		arg.IntervalS,
 		arg.Enabled,
 	)
@@ -373,9 +379,9 @@ func (q *Queries) DomainsOfSite(ctx context.Context, siteID int64) ([]string, er
 }
 
 const dueUptimeChecks = `-- name: DueUptimeChecks :many
-SELECT c.id, c.site_id, c.url, c.keyword, c.interval_s, c.enabled, c.state, c.failures, c.last_ms, c.last_error, c.checked_at FROM uptime_checks c LEFT JOIN sites s ON s.id = c.site_id
+SELECT c.id, c.site_id, c.url, c.keyword, c.interval_s, c.enabled, c.state, c.failures, c.last_ms, c.last_error, c.checked_at, c.kind, c.alert_after, c.options FROM uptime_checks c LEFT JOIN sites s ON s.id = c.site_id
 WHERE c.enabled = 1 AND (c.site_id IS NULL OR s.state = 'active')
-  AND c.checked_at + CASE WHEN c.failures IN (1, 2) THEN 30 ELSE c.interval_s END <= CAST(?1 AS INTEGER) ORDER BY c.checked_at LIMIT 200
+  AND c.checked_at + CASE WHEN c.failures > 0 AND c.failures < c.alert_after THEN 30 ELSE c.interval_s END <= CAST(?1 AS INTEGER) ORDER BY c.checked_at LIMIT 200
 `
 
 func (q *Queries) DueUptimeChecks(ctx context.Context, now int64) ([]UptimeCheck, error) {
@@ -399,6 +405,9 @@ func (q *Queries) DueUptimeChecks(ctx context.Context, now int64) ([]UptimeCheck
 			&i.LastMs,
 			&i.LastError,
 			&i.CheckedAt,
+			&i.Kind,
+			&i.AlertAfter,
+			&i.Options,
 		); err != nil {
 			return nil, err
 		}
@@ -487,7 +496,7 @@ func (q *Queries) GetChannel(ctx context.Context, id int64) (Channel, error) {
 }
 
 const getUptimeCheck = `-- name: GetUptimeCheck :one
-SELECT id, site_id, url, keyword, interval_s, enabled, state, failures, last_ms, last_error, checked_at FROM uptime_checks WHERE id = ?
+SELECT id, site_id, url, keyword, interval_s, enabled, state, failures, last_ms, last_error, checked_at, kind, alert_after, options FROM uptime_checks WHERE id = ?
 `
 
 func (q *Queries) GetUptimeCheck(ctx context.Context, id int64) (UptimeCheck, error) {
@@ -505,6 +514,9 @@ func (q *Queries) GetUptimeCheck(ctx context.Context, id int64) (UptimeCheck, er
 		&i.LastMs,
 		&i.LastError,
 		&i.CheckedAt,
+		&i.Kind,
+		&i.AlertAfter,
+		&i.Options,
 	)
 	return i, err
 }
@@ -610,7 +622,7 @@ func (q *Queries) ListChannels(ctx context.Context) ([]Channel, error) {
 }
 
 const listUptimeChecks = `-- name: ListUptimeChecks :many
-SELECT id, site_id, url, keyword, interval_s, enabled, state, failures, last_ms, last_error, checked_at FROM uptime_checks ORDER BY url, id
+SELECT id, site_id, url, keyword, interval_s, enabled, state, failures, last_ms, last_error, checked_at, kind, alert_after, options FROM uptime_checks ORDER BY url, id
 `
 
 func (q *Queries) ListUptimeChecks(ctx context.Context) ([]UptimeCheck, error) {
@@ -634,6 +646,9 @@ func (q *Queries) ListUptimeChecks(ctx context.Context) ([]UptimeCheck, error) {
 			&i.LastMs,
 			&i.LastError,
 			&i.CheckedAt,
+			&i.Kind,
+			&i.AlertAfter,
+			&i.Options,
 		); err != nil {
 			return nil, err
 		}
@@ -879,7 +894,7 @@ func (q *Queries) SetChannelError(ctx context.Context, arg SetChannelErrorParams
 }
 
 const setUptimeResult = `-- name: SetUptimeResult :execrows
-UPDATE uptime_checks SET state = ?, failures = ?, last_ms = ?, last_error = ?, checked_at = ? WHERE id = ? AND url = ?
+UPDATE uptime_checks SET state = ?, failures = ?, last_ms = ?, last_error = ?, checked_at = ? WHERE id = ? AND kind = ? AND url = ? AND options = ?
 `
 
 type SetUptimeResultParams struct {
@@ -889,7 +904,9 @@ type SetUptimeResultParams struct {
 	LastError string
 	CheckedAt int64
 	ID        int64
+	Kind      string
 	Url       string
+	Options   string
 }
 
 func (q *Queries) SetUptimeResult(ctx context.Context, arg SetUptimeResultParams) (int64, error) {
@@ -900,7 +917,9 @@ func (q *Queries) SetUptimeResult(ctx context.Context, arg SetUptimeResultParams
 		arg.LastError,
 		arg.CheckedAt,
 		arg.ID,
+		arg.Kind,
 		arg.Url,
+		arg.Options,
 	)
 	if err != nil {
 		return 0, err
@@ -1172,23 +1191,29 @@ func (q *Queries) UpdateChannel(ctx context.Context, arg UpdateChannelParams) er
 }
 
 const updateUptimeCheck = `-- name: UpdateUptimeCheck :exec
-UPDATE uptime_checks SET site_id = ?, url = ?, keyword = ?, interval_s = ?, enabled = ?, state = 'unknown', failures = 0, last_error = '', checked_at = 0 WHERE id = ?
+UPDATE uptime_checks SET site_id = ?, kind = ?, url = ?, keyword = ?, options = ?, alert_after = ?, interval_s = ?, enabled = ?, state = 'unknown', failures = 0, last_error = '', checked_at = 0 WHERE id = ?
 `
 
 type UpdateUptimeCheckParams struct {
-	SiteID    *int64
-	Url       string
-	Keyword   string
-	IntervalS int64
-	Enabled   int64
-	ID        int64
+	SiteID     *int64
+	Kind       string
+	Url        string
+	Keyword    string
+	Options    string
+	AlertAfter int64
+	IntervalS  int64
+	Enabled    int64
+	ID         int64
 }
 
 func (q *Queries) UpdateUptimeCheck(ctx context.Context, arg UpdateUptimeCheckParams) error {
 	_, err := q.db.ExecContext(ctx, updateUptimeCheck,
 		arg.SiteID,
+		arg.Kind,
 		arg.Url,
 		arg.Keyword,
+		arg.Options,
+		arg.AlertAfter,
 		arg.IntervalS,
 		arg.Enabled,
 		arg.ID,

@@ -40,8 +40,8 @@ func (q *Queries) CountDNSAccountUses(ctx context.Context, dnsAccountID *int64) 
 }
 
 const createCertificate = `-- name: CreateCertificate :one
-INSERT INTO certificates (name, domains, kind, challenge, dns_account_id, renew_at, chain_pem, key_enc, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, domains, kind, challenge, dns_account_id, state, issuer, not_before, not_after, renew_at, failures, last_error, chain_pem, key_enc, created_at
+INSERT INTO certificates (id, name, domains, kind, challenge, dns_account_id, renew_at, chain_pem, key_enc, created_at)
+VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'certificates'), ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, domains, kind, challenge, dns_account_id, state, issuer, not_before, not_after, renew_at, failures, last_error, chain_pem, key_enc, created_at
 `
 
 type CreateCertificateParams struct {
@@ -91,7 +91,7 @@ func (q *Queries) CreateCertificate(ctx context.Context, arg CreateCertificatePa
 }
 
 const createDNSAccount = `-- name: CreateDNSAccount :one
-INSERT INTO dns_accounts (name, provider, credentials_enc, created_at) VALUES (?, ?, ?, ?) RETURNING id
+INSERT INTO dns_accounts (id, name, provider, credentials_enc, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'dns_accounts'), ?, ?, ?, ?) RETURNING id
 `
 
 type CreateDNSAccountParams struct {

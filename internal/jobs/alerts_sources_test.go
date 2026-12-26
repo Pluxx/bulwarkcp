@@ -48,6 +48,26 @@ func TestRenewalAlert(t *testing.T) {
 	}
 }
 
+func TestRenewalAlertOfAnAddress(t *testing.T) {
+	d := newDeps(t)
+	const title = " The certificate for 203.0.113.5 could not be renewed"
+	for _, c := range []struct {
+		hours, failures int64
+		want            string
+	}{{80, 1, ""}, {79, 2, "warning" + title}, {30, 5, "critical" + title}} {
+		cert := db.Certificate{ID: 1, Kind: "acme", Domains: `["203.0.113.5"]`, NotAfter: time.Now().Add(time.Duration(c.hours) * time.Hour).Unix()}
+		if err := alertRenewal(t.Context(), d, cert, c.failures); err != nil {
+			t.Fatal(err)
+		}
+		if got := openTitles(t, d); got != c.want {
+			t.Errorf("%d hours left: %q", c.hours, got)
+		}
+		if soon := RunsOutSoon(cert, time.Now(), renewalAlertBefore); soon != (c.hours < 60) {
+			t.Errorf("%d hours left: runs out soon: %v", c.hours, soon)
+		}
+	}
+}
+
 func TestUploadedCertificateAlert(t *testing.T) {
 	r, _ := newRun(t)
 	site := newSite(t, r, "shop")

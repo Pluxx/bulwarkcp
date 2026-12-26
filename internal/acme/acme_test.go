@@ -38,10 +38,29 @@ func TestRenewInWindow(t *testing.T) {
 	}
 }
 
+func TestBriefCertificateRenewsHalfway(t *testing.T) {
+	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	at := func(hours int) time.Time { return from.Add(time.Duration(hours) * time.Hour) }
+	first := func(int64) int64 { return 0 }
+	for name, c := range map[string]struct{ start, end, want time.Time }{
+		"no information":    {time.Time{}, time.Time{}, at(80)},
+		"what the CA says":  {at(82), at(84), at(82)},
+		"a window too late": {at(100), at(104), at(80)},
+		"renew now":         {at(-9), at(-8), at(24)},
+	} {
+		if got := RenewInWindow(RenewAt(from, at(160)), c.start, c.end, from, at(160), first); !got.Equal(c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	if got := RetryAfter(20, true); got != 4*time.Hour {
+		t.Errorf("an address waits %v", got)
+	}
+}
+
 func TestRetryAfter(t *testing.T) {
 	last := time.Duration(0)
 	for failures := range int64(20) {
-		got := RetryAfter(failures)
+		got := RetryAfter(failures, false)
 		if got < time.Hour || got > day || got < last {
 			t.Fatalf("%d failures: %v after %v", failures, got, last)
 		}

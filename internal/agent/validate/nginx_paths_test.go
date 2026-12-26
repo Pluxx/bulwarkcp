@@ -22,7 +22,7 @@ func TestSnippetPaths(t *testing.T) {
 		"rewrite ^/(.*)$ /new/$1 permanent;",
 		"rewrite ^ /app$uri break;",
 		"return 301 https://example.com$request_uri;",
-		"add_header X-Q $arg_q;",
+		"add_header X-Q $arg_q;", "set $mobile 1;",
 		"rewrite ^/(.*)$ /$1.php last;", "rewrite ^/(.+?)/?$ /$1.html last;", `rewrite ^(/.*\.php) $1 last;`, "rewrite ^/([^/]+)/(.+)$ /$2/$1 last;",
 		"rewrite ^/blog(.*)$ /news$1 last;", "location / { rewrite ^/(.*)$ /index.php/$1 last; }",
 		"error_page 404 = @app; location @app { rewrite ^/old/(.*)$ /new/$1 last; }",
@@ -59,6 +59,8 @@ func TestSnippetPaths(t *testing.T) {
 		"if ($arg_x ~ (.*)) { rewrite ^ /$1 break; }", "rewrite ^/a(\\x2e+)/(a)$ /$1/x break;", "rewrite \"^/a(\\\\x2e+)/(a)$\" /$1/x break;",
 		"rewrite ^/a([.-]+)$ /$1/x break;", "rewrite ^/a([+-0]+)$ /$1/x break;", "rewrite ^/(?:(a)|(.*))$ /$2 break;",
 		`rewrite "^/(.)((?:[^.]*\1){2})$" /$2/$2/x break;`, `rewrite "^/(?:y((?:\10){2})y|()()()()()()()()a(.)b)+$" /$1/$1/x break;`,
+		// the guards of the vhost
+		"set $bcp_outside '';", "location / { set $BCP_outside /srv; }", "set $bcpc_shop on;",
 		// a name would be a variable for all sites
 		"location ~ (?<args>.*) { try_files $uri /index.php$is_args$args; }", "location ~ (?P<args>.*) { return 200; }", "location ~ (?'args'.*) { return 200; }",
 		`location ~ "^/zz(?<http_authorization>q)?(?<bcp_nosniff>q)?$" { return 204; }`, `location ~ '^/(?\'host\'q)' { return 204; }`, "location ~^/(?<x>q) { return 204; }",

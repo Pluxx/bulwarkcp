@@ -1,3 +1,5 @@
+import type { Schemas } from '#lib/api/types.ts';
+import { dateTime } from '#lib/format.ts';
 import { messages } from '#lib/i18n/index.ts';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -35,7 +37,7 @@ export function fromCalendar(text: string): Schedule {
 }
 
 const t = messages('sites.schedule', {
-  minutes: 'Every minute|Every {count} minutes', hour: 'Every hour at minute {minute}', day: 'Every day at {time}', week: 'Every {day} at {time}', month: 'On the 1st of every month at {time}',
+  minutes: 'Every minute|Every {count} minutes', hour: 'Every hour at minute {minute}', day: 'Every day at {time}', week: 'Every {day} at {time}', month: 'On the 1st of every month at {time}', once: 'Once, {time}',
   Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday',
 });
 export const dayOptions = () => DAYS.map((value) => ({ value, label: t(value) }));
@@ -52,6 +54,32 @@ export function describeCalendar(text: string): string {
     case 'custom': return text;
   }
 }
+
+type Cron = Pick<Schemas['CronJob'], 'schedule' | 'once_at' | 'last_run'>;
+/** When a command runs, also one that runs only once. */
+export const describeRuns = ({ schedule, once_at }: Pick<Cron, 'schedule' | 'once_at'>): string => (once_at ? t('once', { time: dateTime(once_at) }) : describeCalendar(schedule));
+
+/** Of a command that runs once; undefined for the others. Its timer may start it a little late, and a run by hand before its time doesn't count. */
+export function onceState({ once_at: at, last_run }: Cron, now = Date.now() / 1000): 'planned' | 'done' | 'missed' | undefined {
+  if (!at) return undefined;
+  if (unixTime(last_run) >= at - 1) return 'done';
+  return at + 120 < now ? 'missed' : 'planned';
+}
+
+/** Its only time is over, so there is nothing left to switch on or off. */
+export const isSpent = (cron: Cron): boolean => ['done', 'missed'].includes(onceState(cron) ?? '');
+
+const two = (value: number) => String(value).padStart(2, '0');
+/** Unix time as a field for date and time holds it, in the time zone of the browser. */
+export function toLocalInput(at: number): string {
+  const day = new Date(at * 1000);
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}T${two(day.getHours())}:${two(day.getMinutes())}`;
+}
+/** NaN when the field is empty or incomplete. */
+export const fromLocalInput = (text: string): number => Math.floor(new Date(text).getTime() / 1000);
+
+/** All that the server stores of a command; without this a change of one setting would lose the others. */
+export const cronInput = ({ name, schedule, command, timeout_s, enabled, catch_up, once_at }: Schemas['CronJob']): Schemas['CronInput'] => ({ name, schedule, command, timeout_s, enabled, ...(catch_up && { catch_up }), ...(once_at && { once_at }) });
 
 /** The API sends run times as text; 0 when there is none. */
 export const unixTime = (text: string | undefined): number => (text ? Math.floor(Date.parse(text) / 1000) || 0 : 0);

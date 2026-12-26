@@ -3,11 +3,13 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/siteconf"
+	"bulwarkcp/internal/sshports"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -16,6 +18,9 @@ func takenPorts(ctx context.Context, q *db.Queries, exceptSite int64) (map[int]s
 	taken := map[int]string{}
 	for _, s := range validate.ServicePorts {
 		taken[s.Port] = s.Owner
+	}
+	for _, port := range sshports.Read() {
+		taken[port] = sshports.Owner
 	}
 	stacks, err := q.ListStacks(ctx)
 	if err != nil {
@@ -51,6 +56,9 @@ func checkSitePort(ctx context.Context, q *db.Queries, siteID int64, c apigen.Si
 			return badInput("port", "Port %d belongs to the panel. Publish the panel under Settings, Access instead.", c.Port)
 		}
 		return badInput("port", "Port %d belongs to %s, which must not become a public site.", c.Port, s.Owner)
+	}
+	if c.Kind == "proxy" && slices.Contains(sshports.Read(), c.Port) {
+		return badInput("port", "Port %d belongs to %s, which must not become a public site.", c.Port, sshports.Owner)
 	}
 	if c.Kind != "app" {
 		return nil

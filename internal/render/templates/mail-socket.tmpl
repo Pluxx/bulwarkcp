@@ -1,0 +1,20 @@
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 033.
+[Unit]
+Description=BulwarkCP site {{.Name}}: messages of the site
+
+[Socket]
+ListenStream={{.MailSocket}}
+SocketUser=root
+SocketGroup={{.User}}
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+Backlog=16
+# A site that connects all the time has to wait. The other limit would close the socket for good.
+PollLimitIntervalSec=2s
+PollLimitBurst=20
+TriggerLimitIntervalSec=0
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

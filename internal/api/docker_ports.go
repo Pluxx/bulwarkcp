@@ -14,7 +14,6 @@ import (
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/recipes"
-	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -228,32 +227,6 @@ func composeVolumes(compose string) []string {
 // reservePorts refuses ports that the panel, another stack or a site's app already uses. Call it in the transaction
 // that stores the ports.
 func reservePorts(ctx context.Context, q *db.Queries, stackID int64, ports []jobs.StackPort) error {
-	used := map[portKey]string{}
-	stacks, err := q.ListStacks(ctx)
-	if err != nil {
-		return err
-	}
-	for _, other := range stacks {
-		if other.ID == stackID {
-			continue
-		}
-		for _, p := range fromJSON[[]jobs.StackPort](other.Ports) {
-			used[portKey{p.Port, p.Protocol}] = "the stack " + other.Name
-		}
-	}
-	sites, err := q.ListSites(ctx)
-	if err != nil {
-		return err
-	}
-	for _, site := range sites {
-		c, err := siteconf.Parse(site)
-		if err != nil {
-			return err
-		}
-		if c.Port > 0 && c.Kind == "app" { // a proxy only points at a port, often that of a stack
-			used[portKey{c.Port, "tcp"}] = "the site " + site.Name
-		}
-	}
 	for _, p := range ports {
 		if p.Port == 0 {
 			continue
@@ -261,9 +234,13 @@ func reservePorts(ctx context.Context, q *db.Queries, stackID int64, ports []job
 		if err := validate.HostPorts(p.Port, p.Port); err != nil {
 			return badInput("ports", "%s", sentence(err))
 		}
-		if owner, ok := used[portKey{p.Port, p.Protocol}]; ok {
-			return badInput("ports", "Port %d/%s is already used by %s. Choose another one.", p.Port, p.Protocol, owner)
-		}
+	}
+	p, owner, err := jobs.PortOwner(ctx, q, stackID, ports)
+	if err != nil {
+		return err
+	}
+	if owner != "" {
+		return badInput("ports", "Port %d/%s is already used by %s. Choose another one.", p.Port, p.Protocol, owner)
 	}
 	return nil
 }

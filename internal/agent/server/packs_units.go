@@ -154,7 +154,7 @@ func writePackUnits(ctx context.Context, tx *fsx.Txn, name string, own []netip.A
 
 // setupPacks runs with each upgrade of the panel, whose units for packs may be new. An update must never fail or wait because of a pack.
 func setupPacks(ctx context.Context) {
-	if !slices.ContainsFunc(packNames, hasPackUnits) {
+	if !anyPackUnits() {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, packSetupTime)
@@ -168,8 +168,12 @@ func setupPacks(ctx context.Context) {
 	}
 }
 
+func anyPackUnits() bool {
+	return slices.ContainsFunc(packNames, hasPackUnits) || hasPackUnits(render.ScriptRunner)
+}
+
 func refreshPacks(ctx context.Context, own []netip.Addr) error {
-	if !slices.ContainsFunc(packNames, hasPackUnits) {
+	if !anyPackUnits() {
 		return nil
 	}
 	unlock, err := lockPackFile(ctx)
@@ -183,6 +187,9 @@ func refreshPacks(ctx context.Context, own []netip.Addr) error {
 			errs = append(errs, refreshPack(ctx, name, own))
 		}
 	}
+	if hasPackUnits(render.ScriptRunner) {
+		errs = append(errs, refreshPackUnits(ctx, render.ScriptRunner, own))
+	}
 	return errors.Join(errs...)
 }
 
@@ -194,6 +201,10 @@ func refreshPack(ctx context.Context, name string, own []netip.Addr) error {
 	if installed == nil { // somebody removed it with apt
 		return forgetPack(ctx, name)
 	}
+	return refreshPackUnits(ctx, name, own)
+}
+
+func refreshPackUnits(ctx context.Context, name string, own []netip.Addr) error {
 	if err := changePackUnits(ctx, func(tx *fsx.Txn) error { return writePackUnits(ctx, tx, name, own) }); err != nil {
 		return err
 	}

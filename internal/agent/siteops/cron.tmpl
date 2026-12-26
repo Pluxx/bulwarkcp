@@ -2,6 +2,10 @@
 [Unit]
 Description=BulwarkCP scheduled command {{.ID}} of {{.Site}}
 After=network.target
+{{- if .CatchUp}}
+# A run that is made up comes while the server starts.
+After=network-online.target mariadb.service postgresql.service bulwarkcp-site-{{.Site}}-redis.service bulwarkcp-site-{{.Site}}-memcached.service
+{{- end}}
 
 [Service]
 Type=oneshot
@@ -19,8 +23,11 @@ ExecStart={{exec .Command}}
 Description=BulwarkCP schedule {{.ID}} of {{.Site}}
 
 [Timer]
-OnCalendar={{literal .Schedule}}
+OnCalendar={{literal .Calendar}}
 AccuracySec=1s
+{{- if .CatchUp}}
+Persistent=yes
+{{- end}}
 
 [Install]
 WantedBy=timers.target

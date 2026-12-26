@@ -9,6 +9,7 @@ import (
 
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/store/db"
 )
@@ -72,7 +73,7 @@ func (s *Server) AddMissingUptime(ctx context.Context, _ apigen.AddMissingUptime
 		}
 		total := len(checks)
 		for _, site := range sites {
-			has := slices.ContainsFunc(checks, func(c db.UptimeCheck) bool { return deref(c.SiteID) == site.ID })
+			has := slices.ContainsFunc(checks, func(c db.UptimeCheck) bool { return c.Kind == "http" && deref(c.SiteID) == site.ID })
 			if has || site.State == "trashed" || site.State == "suspended" || !who(ctx).CanSite(site.ID) {
 				continue
 			}
@@ -91,7 +92,7 @@ func (s *Server) AddMissingUptime(ctx context.Context, _ apigen.AddMissingUptime
 				out.Skipped = append(out.Skipped, apigen.SkippedSite{SiteID: site.ID, Reason: reason})
 				continue
 			}
-			if _, err := q.CreateUptimeCheck(ctx, db.CreateUptimeCheckParams{SiteID: &site.ID, Url: address, IntervalS: defaultUptimeInterval, Enabled: 1}); err != nil {
+			if _, err := q.CreateUptimeCheck(ctx, db.CreateUptimeCheckParams{SiteID: &site.ID, Kind: "http", Url: address, Options: "{}", AlertAfter: jobs.DefaultAlertAfter, IntervalS: defaultUptimeInterval, Enabled: 1}); err != nil {
 				return err
 			}
 			total++

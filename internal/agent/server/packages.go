@@ -101,21 +101,33 @@ func (a *Agent) PackageList(ctx context.Context, in ops.PackageListIn) (out ops.
 			return out, err
 		}
 	}
-	out.Packages, err = pendingUpdates(ctx)
+	if out.Packages, err = pendingUpdates(ctx); err != nil {
+		return out, err
+	}
+	if out.Held, err = heldPackages(ctx); err != nil || len(out.Held) == 0 {
+		return out, err
+	}
+	waiting, err := heldUpdates(ctx, out.Packages)
+	out.Packages = append(out.Packages, waiting...)
 	return out, err
 }
 
 // pendingUpdates asks for a dry run, so held back and phased packages are left out as in the real upgrade.
 func pendingUpdates(ctx context.Context) ([]ops.Package, error) {
-	var stdout strings.Builder
-	_, err := exec.Run(ctx, exec.Cmd{
-		Bin: exec.AptGet, Args: []string{"--simulate", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade"}, Stdout: &stdout,
-	})
+	packages, err := simulateUpgrade(ctx)
 	if err != nil {
 		return nil, err
 	}
-	packages := parseSimulation(stdout.String())
 	return packages, markManaged(ctx, packages)
+}
+
+func simulateUpgrade(ctx context.Context, options ...string) ([]ops.Package, error) {
+	var stdout strings.Builder
+	args := append([]string{"--simulate", "-o", "Debug::NoLocking=1", "--with-new-pkgs"}, options...)
+	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.AptGet, Args: append(args, "upgrade"), Stdout: &stdout}); err != nil {
+		return nil, fmt.Errorf("ask apt for the waiting updates: %w", err)
+	}
+	return parseSimulation(stdout.String()), nil
 }
 
 // managedRepos are the repositories that the panel adds. They publish security fixes together with others and mark neither, so

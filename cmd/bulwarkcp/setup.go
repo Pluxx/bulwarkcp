@@ -17,6 +17,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/costs"
 	"bulwarkcp/internal/features"
+	"bulwarkcp/internal/history"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/languages"
 	"bulwarkcp/internal/phpver"
@@ -25,7 +26,8 @@ import (
 
 const setupTimeout = 45 * time.Minute
 
-// choices is what the owner wants on this server. The zero value is the smallest useful setup: nginx, the panel and, on a new server, fail2ban.
+// choices is what the owner wants on this server. The zero value is the smallest useful setup: nginx, the panel and, on a new server, fail2ban and the
+// firewall.
 type choices struct {
 	PHP          []string
 	Node         string
@@ -35,6 +37,7 @@ type choices struct {
 	CrowdSec     bool
 	AutoUpdates  *bool // nil: on for a new server, otherwise as it is
 	Fail2ban     *bool // nil: on for a new server without CrowdSec, otherwise as it is
+	Firewall     *bool // nil: on for a new server, otherwise as it is
 	PanelUpdates *bool // nil: leave it as it is
 	SecondFactor *bool // required at sign-in; nil: leave it as it is
 	Confirm      *bool // nil: leave it as it is
@@ -118,6 +121,9 @@ func (c choices) withDefaults(fresh bool) choices {
 		on := fresh && !c.CrowdSec
 		c.Fail2ban = &on
 	}
+	if c.Firewall == nil {
+		c.Firewall = &fresh
+	}
 	return c
 }
 
@@ -155,7 +161,7 @@ func panelUpdatesOpen(ctx context.Context, p *panel) (bool, error) {
 func parseSetup(args []string) (c choices, ask bool, err error) {
 	f := flag.NewFlagSet("setup", flag.ContinueOnError)
 	packs := f.String("languages", "", "languages of the panel besides English, comma-separated: "+strings.Join(languages.Packs, ", "))
-	yes := f.Bool("yes", false, "don't ask; install the panel, automatic security updates, fail2ban on a new server and what the other options name")
+	yes := f.Bool("yes", false, "don't ask; install the panel, automatic security updates, on a new server also the firewall and fail2ban, and what the other options name")
 	php := f.String("php", "", "PHP versions, comma-separated: "+strings.Join(phpVersions, ", "))
 	f.StringVar(&c.Node, "node", "", "Node.js version: "+strings.Join(nodeVersions, ", "))
 	f.StringVar(&c.Database, "database", "", strings.Join(databases, " or "))
@@ -163,6 +169,7 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 	f.BoolVar(&c.Docker, "docker", false, "Docker")
 	f.BoolVar(&c.CrowdSec, "crowdsec", false, "CrowdSec, instead of fail2ban")
 	fail2ban := f.Bool("fail2ban", true, "block addresses that keep failing to sign in over SSH; on by default only for a new server")
+	firewall := f.Bool("firewall", true, "close all ports except SSH, web and LDB; on by default only for a new server")
 	autoUpdates := f.Bool("auto-updates", true, "install security updates automatically")
 	panelUpdates := f.Bool("panel-updates", true, "update BulwarkCP itself automatically at night")
 	factor := f.Bool("second-factor", true, "require an authenticator app or passkey at sign-in; false: the password is enough")
@@ -176,6 +183,8 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 		switch used.Name {
 		case "fail2ban":
 			c.Fail2ban = fail2ban
+		case "firewall":
+			c.Firewall = firewall
 		case "auto-updates":
 			c.AutoUpdates = autoUpdates
 		case "panel-updates":
@@ -302,10 +311,15 @@ func install(ctx context.Context, p *panel, c choices) error {
 	}
 	if len(c.Languages) > 0 {
 		if err := p.st.Tx(ctx, func(q *db.Queries) error {
-			return languages.Save(ctx, q, append(languages.Enabled(ctx, p.st), c.Languages...))
+			return jobs.ChangeSetup(byCommandLine(ctx), q, p.box, func() error {
+				return languages.Save(ctx, q, append(languages.Enabled(ctx, p.st), c.Languages...))
+			})
 		}); err != nil {
 			return err
 		}
+	}
+	if c.Firewall != nil && *c.Firewall {
+		protect(ctx, p, agent)
 	}
 	if err := saveAutoUpdates(ctx, p, c.AutoUpdates); err != nil {
 		return err
@@ -331,8 +345,14 @@ func setSwitch(ctx context.Context, p *panel, key string, on bool) error {
 	if on {
 		value = "1"
 	}
-	return p.st.SetSetting(ctx, db.SetSettingParams{Key: key, Value: value})
+	return p.st.Tx(ctx, func(q *db.Queries) error {
+		return jobs.ChangeSetup(byCommandLine(ctx), q, p.box, func() error {
+			return q.SetSetting(ctx, db.SetSettingParams{Key: key, Value: value})
+		})
+	})
 }
+
+func byCommandLine(ctx context.Context) context.Context { return history.By(ctx, commandLine) }
 
 // wizard asks plain questions, so it works in every terminal and with a screen reader.
 type wizard struct {
@@ -382,6 +402,14 @@ func (w wizard) run(askPanelUpdates, askFactor, askConfirm bool) (c choices, err
 				[]string{"none", "fail2ban", "crowdsec"}, preset)
 			fail2ban := tool == "fail2ban"
 			c.Fail2ban, c.CrowdSec = &fail2ban, tool == "crowdsec"
+			return err
+		},
+		func() error {
+			if !w.fresh {
+				return nil
+			}
+			on, err := w.yes("Switch on the firewall? It closes every port except SSH, web (80, 443) and LDB (844). More can be opened in the panel.", true)
+			c.Firewall = &on
 			return err
 		},
 		func() error {

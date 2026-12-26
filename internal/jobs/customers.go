@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -90,7 +91,10 @@ func checkCustomerStorage(ctx context.Context, d *Deps) error {
 	if err != nil {
 		return err
 	}
-	over := map[string]bool{}
+	over, rest := map[string]bool{}, "Until this changes, uploads and new sites are refused, but SFTP and the sites can still write."
+	if features.Enabled(ctx, d.Store, quotaFeature) {
+		rest = "Until this changes, uploads and new sites are refused, and the sites can't take more space."
+	}
 	for _, c := range rows {
 		if err := measureCustomer(ctx, d, c.UserID); err != nil {
 			return err
@@ -106,13 +110,13 @@ func checkCustomerStorage(ctx context.Context, d *Deps) error {
 		over[id] = true
 		if err := RaiseAlert(ctx, d, Alert{
 			Key: customerStorageAlert + id, Severity: "warning", Title: "Storage of customer " + c.Name + " is used up",
-			Detail: fmt.Sprintf("%.1f of %.1f GB. Until this changes, uploads and new sites are refused, but SFTP and the sites can still write.",
+			Detail: fmt.Sprintf("%.1f of %.1f GB. "+rest,
 				float64(used.LiveBytes+used.BackupBytes)/(1<<30), float64(c.DiskMb)/1024),
 		}); err != nil {
 			return err
 		}
 	}
-	return clearStaleAlerts(ctx, d, customerStorageAlert, func(id string) bool { return over[id] })
+	return errors.Join(clearStaleAlerts(ctx, d, customerStorageAlert, func(id string) bool { return over[id] }), syncQuotas(ctx, d))
 }
 
 func measureCustomer(ctx context.Context, d *Deps, userID int64) error {
@@ -120,17 +124,19 @@ func measureCustomer(ctx context.Context, d *Deps, userID int64) error {
 	if err != nil {
 		return err
 	}
+	var sites []db.Site
 	for _, id := range ids {
 		site, err := d.Store.GetSite(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := measureSite(ctx, d, site); err != nil {
-			if ctx.Err() != nil {
-				return err
-			}
-			d.Log.Warn("measure site", "site", id, "error", err) // the others still count
+		sites = append(sites, site)
+	}
+	if err := measureSites(ctx, d, sites...); err != nil {
+		if ctx.Err() != nil {
+			return err
 		}
+		d.Log.Warn("measure the sites of a customer", "user", userID, "error", err) // those that could be measured count
 	}
 	return nil
 }

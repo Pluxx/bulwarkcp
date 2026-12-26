@@ -17,7 +17,7 @@
   import JobState from '#lib/features/jobs/JobState.svelte';
   import Time from '#lib/ui/Time.svelte';
 
-  const t = messages('jobs.view', { log: 'Log of {title}', by: 'by {actor}', took: 'took {time}', cancel: 'Cancel job', cancelling: 'Cancelling…', files: 'Open the restored copy in Files' });
+  const t = messages('jobs.view', { log: 'Log of {title}', by: 'by {actor}', took: 'took {time}', cancel: 'Cancel job', result: 'Result', cancelling: 'Cancelling…', files: 'Open the restored copy in Files' });
   /** One job with its live log. Fills the height of its flex parent. */
   let { id }: { id: number } = $props();
   const query = createQuery(() => ({ queryKey: keys.jobs.one(id), queryFn: () => ok(api.GET('/jobs/{id}', { params: { path: { id } } })) }));
@@ -41,7 +41,8 @@
     </div>
     <p class="mb-3 text-xs text-muted"><Time at={job.created_at} /> {t('by', { actor: job.actor })}{#if took(job)}, {t('took', { time: took(job)! })}{/if}</p>
     {#if job.error}<div class="mb-3 grid gap-2"><Notice type="error">{job.error}</Notice><div><ExplainButton kind="job" siteId={job.site_id} subject={job.title} text={`${job.title}\n${job.error}\n\n${log.join('\n')}`} /></div></div>{/if}
-    {#if job.result}<p class="mb-3 text-[13px] break-words">{job.result}</p>{/if}
+    <!-- Its words may be those of an app, and as long as it likes. -->
+    <div role="status" class="text-[13px] [overflow-wrap:anywhere] not-empty:mb-3">{#if job.result}{#if job.kind === 'stack.module'}<h4 class="text-xs text-muted">{t('result')}</h4>{/if}<p>{job.result}</p>{/if}</div>
     {#if job.folder && job.site_id && allowed('listFiles')}<div class="mb-3"><a class="btn btn-sm" href="/sites/{job.site_id}/files?path={encodeURIComponent(job.folder)}" onclick={() => jobsPanel.close()}><Icon name="folder" />{t('files')}</a></div>{/if}
     <LogView label={t('log', { title: job.title })} lines={log.map((line) => serverText(line, true))} class="min-h-48 flex-1" />
     {#if job.cancelable && allowed('cancelJob')}

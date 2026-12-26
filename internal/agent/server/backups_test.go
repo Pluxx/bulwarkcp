@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -38,7 +39,12 @@ func TestSealedUnitsHoldOneSite(t *testing.T) {
 		"dump":         {resticUnit(resticJob{Action: "dump", Site: "demo", Repository: "local:repo"}), restic, true},
 		"list":         {resticUnit(resticJob{Action: "list", Site: "demo", Repository: "local:repo"}), restic, true},
 		"prepare":      {resticUnit(resticJob{Action: "prepare", Site: "demo", Repository: "local:repo"}), restic, true},
+		"stack save":   {resticUnit(resticJob{Action: "save", Stack: "demo", Repository: "local:repo"}), restic, true},
+		"stack load":   {resticUnit(resticJob{Action: "load", Stack: "demo", Repository: "local:repo"}), restic, true},
+		"cloud save":   {resticUnit(resticJob{Action: "save", Stack: "demo", Repository: "gdrive:x"}), rclone, false},
 		"cloud backup": {resticUnit(resticJob{Action: "backup", Site: "demo", Repository: "gdrive:x"}), append(site, rclone...), false},
+		"panel":        {resticUnit(resticJob{Action: "panel", Panel: true, Repository: "local:repo"}), append(slices.Clone(restic), panelStage), true},
+		"panel dump":   {resticUnit(resticJob{Action: "dump", Panel: true, Repository: "local:repo"}), restic, true},
 		"cloud list":   {resticUnit(resticJob{Action: "list", Site: "demo", Repository: "onedrive:x"}), rclone, false},
 	} {
 		props, err := test.unit.props()
@@ -58,7 +64,13 @@ func TestSealedUnitsHoldOneSite(t *testing.T) {
 		if closed := slices.ContainsFunc(props, func(p string) bool { return strings.HasPrefix(p, "IPAddressDeny=0.0.0.0/8 127.0.0.0/8 ") }); closed == test.offline {
 			t.Errorf("%s: the server itself is closed: %v", name, closed)
 		}
+		if strings.HasPrefix(test.unit.job.(resticJob).Repository, "local:") && !slices.Contains(props, "InaccessiblePaths=-"+localBackups+"/repo/panel") {
+			t.Errorf("%s: the panel's own backup is reachable", name)
+		}
 		for _, p := range props {
+			if strings.HasPrefix(p, "InaccessiblePaths=") {
+				continue
+			}
 			_, bound, _ := strings.Cut(p, "Paths=")
 			for _, path := range strings.Fields(bound) {
 				path, _, _ = strings.Cut(strings.TrimPrefix(path, "-"), ":")
@@ -68,6 +80,31 @@ func TestSealedUnitsHoldOneSite(t *testing.T) {
 			}
 		}
 	}
+}
+
+// A restore reads only: if it succeeds after one that was cut off, the lock of that one is still there.
+func TestReadingKeepsTheMarkOfALock(t *testing.T) {
+	for action, stays := range map[string]bool{"dump": true, "load": true, "backup": false} {
+		job := resticJob{Action: action, Repository: "local:" + t.Name() + action, CutOff: true}
+		if err := markIn(t, job); err != nil {
+			t.Skip("needs the cache folder: ", err)
+		}
+		if err := job.ended(nil); err != nil {
+			t.Fatal(err)
+		}
+		if exists(job.unfinishedMark()) != stays {
+			t.Errorf("%s: the mark stays: %v", action, !stays)
+		}
+	}
+}
+
+func markIn(t *testing.T, job resticJob) error {
+	t.Helper()
+	if err := os.MkdirAll(resticCache, 0o700); err != nil {
+		return err
+	}
+	t.Cleanup(func() { _ = os.Remove(job.unfinishedMark()) })
+	return os.WriteFile(job.unfinishedMark(), nil, 0o600)
 }
 
 // The backup is the one action whose files a site can link to, so its settings must not need a file.
@@ -188,6 +225,18 @@ func TestCheckStorageHost(t *testing.T) {
 	} {
 		if err := checkStorageHost(t.Context(), repository, lookup); errors.Is(err, validate.ErrStorageIsHere) != refused || (err != nil) != refused {
 			t.Errorf("%s: %v", repository, err)
+		}
+	}
+}
+
+func TestCurrentKey(t *testing.T) {
+	list := `[{"current":false,"id":"11aa","userName":"root"},{"current":true,"id":"22bb","userName":"root","hostName":"x","created":"2026-12-26 04:00:00"}]`
+	if id, err := currentKey([]byte(list)); err != nil || id != "22bb" {
+		t.Error(id, err)
+	}
+	for _, odd := range []string{`[]`, `{}`, `[{"current":true}]`} { // never another key than the old one
+		if id, err := currentKey([]byte(odd)); err == nil {
+			t.Error(odd, id)
 		}
 	}
 }

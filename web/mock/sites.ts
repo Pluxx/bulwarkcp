@@ -31,6 +31,7 @@ function newParts(world: World, { id, name, config }: S['Site']) {
       ? [
           { id: 1, name: 'Queue', schedule: '*:0/5', command: ['php', 'bin/console', 'messenger:consume', '--time-limit=240'], timeout_s: 300, enabled: true, last_run: new Date((now - 200) * 1000).toISOString(), next_run: new Date((now + 100) * 1000).toISOString(), result: 'success', exit_code: 0 },
           { id: 2, name: 'Nightly report', schedule: '*-*-* 03:00:00', command: ['php', 'bin/console', 'app:report'], timeout_s: 3600, enabled: true, last_run: new Date((now - 40_000) * 1000).toISOString(), next_run: new Date((now + 46_000) * 1000).toISOString(), result: 'exit-code', exit_code: 255 },
+          { id: 3, name: 'Move the pictures', schedule: '', once_at: now - 7200, command: ['php', 'bin/console', 'app:move'], timeout_s: 3600, enabled: true, last_run: new Date((now - 7199) * 1000).toISOString(), result: 'success', exit_code: 0 },
         ]
       : []) as S['CronJob'][],
   };
@@ -133,6 +134,7 @@ export const siteHandlers = {
     const site = siteOf(call);
     if (/proxy_pass/.test(call.body.config.snippet)) throw invalid('proxy_pass is not allowed here.', 'snippet');
     if (call.world.sites.some((one) => one !== site && one.config.domains.some((domain) => call.body.config.domains.includes(domain)))) throw invalid('Another site uses this domain.', 'domains');
+    if (!!call.body.config.mail !== !!site.config.mail && !['admin', 'owner'].includes(call.world.user.role)) throw new MockError(403, 'forbidden', 'Only an administrator can decide whether a site sends mail.');
     site.config = { ...call.body.config, basic_auth_users: site.config.basic_auth_users };
     return job(call, 'site.apply', `Apply the settings of ${site.name}`);
   },
@@ -299,6 +301,14 @@ export const siteHandlers = {
       files.set(to + path.slice(from.length), files.get(path)!);
       files.delete(path);
     }
+  },
+  fetchFile(call) {
+    const { url, folder, name, overwrite } = call.body as S['FetchInput'];
+    const last = name || decodeURIComponent(new URL(url).pathname.split('/').at(-1)!);
+    const path = clean(folder) ? `${clean(folder)}/${last}` : last;
+    if (/localhost|\/\/(10|127|192\.168)\./.test(url)) throw invalid('This address is not on the internet.', 'url');
+    if (partsOf(call).files.has(path) && !overwrite) throw new MockError(409, 'exists', 'A file with this name exists already.');
+    return job(call, 'files.fetch', `Load ${last}`, () => void put(call, path, '', 5 * MIB));
   },
   deleteFile(call) {
     const { files } = partsOf(call);

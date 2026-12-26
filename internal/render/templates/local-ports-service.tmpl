@@ -11,6 +11,7 @@ Conflicts=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecStartPost=-/usr/lib/bulwarkcp/bulwarkcp-agent ssh-guard
 
 [Install]
 WantedBy=multi-user.target

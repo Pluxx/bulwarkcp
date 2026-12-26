@@ -52,6 +52,9 @@ func (s *backupSource) removeOld(ctx context.Context, p *BackupPlace) error {
 	if err != nil {
 		return err
 	}
+	if files, err = ownFiles(ctx, d.Store, files); err != nil {
+		return err
+	}
 	for part := range slices.Chunk(outdatedFiles(files, s.plan), 500) {
 		var names []string
 		for _, f := range part {

@@ -23,7 +23,7 @@
 - The LLM Module was never tried with a real key of any provider, only with stand-ins. A server of your own counts as free, so the budget doesn't limit it.
 - The LLM Module can reach every port of the DNS server and of your own AI server, because systemd filters addresses only. If one of them is this server, that includes its
   databases, which still ask for a password (ADR 029).
-- Guessed SSH passwords from the server itself, for example by a taken-over site, are never banned, because a ban of the server's own address would cut off the server. Use keys only.
+- Bans leave out the server's own addresses, or they would cut it off. That is why sites and stacks can't reach SSH on this server, not even for Git over SSH.
 - We couldn't confirm what Mistral and DeepSeek do by default with data from their API; the panel says so before you agree.
 - If the address behind the name of your own AI server changes, save its settings again, because the module may reach only the stored address (ADR 029).
 - An answer of the AI starts only if the most that it can cost still fits into the month's budget, so a small rest stays unused. The share of a person who is no owner
@@ -50,12 +50,13 @@
   up to 60 lines after it.
 - An AI agent needs a person for every new program: cron commands, the start command of an app and variables known to load code, such as `NODE_OPTIONS`. A variable of an app's own that
   holds a command isn't recognised.
-- Fetching code, installing apps, the benchmark and backups to a storage can reach every port of the server's DNS resolvers, because systemd filters addresses only.
+- Fetching code, installing apps, the benchmark and backups to a storage reach the DNS resolvers of the server although they may be in a private network. Backups can use every port there, because systemd filters addresses only.
 - A backup storage is refused only at loopback, link-local and metadata addresses. The server's own address in the LAN or on the internet stays reachable.
+- Whoever took over the panel's own processes can use the test message of the mail feature to find out which ports of other servers are open. It never sends the password without TLS.
 - Stacks from earlier versions are checked with Compose's own reading only at their next change.
 - Once the agent's `audit.log` reaches 50 MB, entries go to the journal until logrotate runs, with only the operation, the person, a hash and the length, at most 20 a second. Refused
   requests are only counted then. Whoever controls the panel's own user can push old entries out in about 40 days, because at most 40 rotated files are kept.
-- PostgreSQL dumps with commands of psql such as `\connect` are refused. psql before 16.10 or 17.6 has no mode for that; there only the sandbox protects.
+- PostgreSQL dumps with commands of psql such as `\connect` are refused. psql before 16.10 or 17.6 has no mode for that, so nothing is imported until the server is updated.
 - With access to files switched on, the AI may read docker-compose files. Passwords in them are hidden by the same filter as everywhere else.
 - A running change of a site can't be canceled. It holds back other changes of that site until it ends or its time is up.
 - Without access to all sites, people don't see the address of a backup target, but the output of a backup job of their sites can name it.
@@ -68,7 +69,14 @@
 - FrankenPHP comes from a repository run by one person; WordPress offers only weak checksums (ADR 010, 011).
 - A site that stops or starts slowly can hold back other changes of nginx for about 90 seconds.
 - Not supported: GitLab signing tokens, Bitbucket Data Center.
-- After sshd moves to another port, the firewall keeps the previous one open until the rules are confirmed again, so that nobody is locked out.
+- If somebody moves sshd to another port by hand, the firewall keeps the previous one open until the rules are confirmed again, so that nobody is locked out. A move under Security, SSH closes it with the confirmation.
+- The panel knows administrators from the accounts of the server and the plain rules of sudo, without aliases. Keys that a program gives to sshd, such as OS Login of Google, aren't counted, so there the
+  panel can refuse to switch passwords off. A rule in a Match block for certain addresses is reported, but not judged.
+- New ports for SSH have to be below 1024, because any program can listen on a higher one while sshd restarts. A server that has a higher one keeps it, and a small program in the kernel lets only root
+  listen there. Without BPF in the kernel, a site could still keep sshd from starting there, but not answer in its place. The panel takes 1024 as given: if somebody lowers
+  `net.ipv4.ip_unprivileged_port_start`, programs of sites can also take lower ports while sshd restarts, so keep it above the port of SSH.
+- While a change of the SSH port waits for its confirmation, firewall rules can't be applied, because they could lock people out of the new port.
+- SSH keys that work only from certain addresses (`from=`) don't count as a way in, because the panel can't know where people sit.
 - If the page's own frame can't be loaded, SvelteKit's plain error page stays empty, because Trusted Types block it.
 - Translations were made by an AI model and not yet read by native speakers. Alerts by email and chat, the setup in the terminal and output
   of commands stay in English (ADR 015), and so do errors of single nginx rules, of policies for agents and of the root agent, and log lines
@@ -79,13 +87,25 @@
   leaves (ADR 022).
 - Countries go by where a network is registered; a VPN gets around the block (ADR 014).
 - The storage limit of a customer stops uploads and new sites, but SFTP and the sites themselves can write past it; an hourly check then alerts
-  the owner (ADR 023).
-- Backups cover sites and their databases, not Docker stacks and not the panel itself.
+  the owner (ADR 023). With the feature for limits in the file system (ADR 033) they can't, except that several sites of one customer can go past it together until the next
+  hourly count. A full site can still delete files, but saving one may need space that isn't there.
+- Mail for sites has no queue: while the provider is down, messages fail and the site is told so. Without the panel's package, sites can't send this way (ADR 033).
+- Backups cover sites with their databases and Docker stacks, not the panel itself.
+- A backup of a stack stops its containers while the files are read, unless you switch that off; then a database or game world can be damaged in the copy. Volumes without a name aren't
+  included. Restoring replaces the data completely: volumes that didn't exist at that time are emptied. A power cut in the short moment of the swap can leave some volumes new and others old.
+- Modules: nobody checks a script that comes from others. It can't reach the server, but it can propose bad software for its stack. Backups of stacks weren't tried with cloud targets.
 - Through an SSH tunnel LDB opens on port 8444 of the same address as the panel. For tunnels to two servers at once, use `localhost` for one and `127.0.0.2` for the other.
 - A page cache can't know that a page differs by language, device or address unless the site says so. An answer without an end can fill the disk for
   up to 2 minutes; a proxy's target isn't stopped at all (ADR 027).
 - If a link in a site's folder is replaced while a backup runs, that link can be missing after a restore. The restore says how many it left out.
 - A restart of the panel lifts the locks for guessed codes of known browsers and of the tunnel. Those for strangers stay.
+- At an IP address the certificate lasts about 6 days, so port 80 must stay open to everyone and an outage of the certificate authority shows sooner. Passkeys don't work there,
+  so every account with a passkey needs an authenticator app as well. Strangers who guess a lot can keep out browsers that never signed in there, and after a move to a new address
+  that is every browser. The way in is then the SSH tunnel, which always works. At an IPv6 address LDB can't be opened with one click.
+- When the panel gets another address, everybody has to sign in again. Its last 10 names stay closed for sites until an owner gives one to a site; other programs that still use an
+  old name, such as AI agents with a token, need the new one first.
+- An uploaded certificate serves the panel only if an owner uploaded it or this system trusts its issuer. The panel can't know that of uploads from earlier versions, so the one in use
+  stays, and others have to be uploaded again by an owner.
 - Cookies belong to a host name, not to a port. Through the tunnel every program on `localhost` of your computer receives those of the panel; open two panels as `localhost`
   and `127.0.0.2`.
 - Never tried: arm64, FrankenPHP with Laravel, a real mail provider, real DNS providers, and Google Drive and OneDrive with a real account (only
@@ -93,3 +113,14 @@
 - Scheduled commands that were missed while the server was off aren't made up. A site can't have daemons of its own, such as queue workers,
   except as a Node.js app or a Docker stack.
 - A PHP update that is set back reopens the holes it closed (ADR 013).
+- The history of settings knows that a password or variable changed, but not its value, so nobody can go back from such a change there. Values of a site's variables, its logins,
+  switched features, and the settings of AI, alerts and backups are only in the audit log. The history of a site ends when it is deleted for good (ADR 033).
+  Settings of more than 64 KB are only compared, too. A site keeps at most 8 MB of each kind, and so do the stacks together: the oldest changes go first.
+- Docker stacks have limits for memory, CPU and processes, but none for the disk: a stack can fill it.
+- A log of a site is rotated early once it passes 100 MB, checked every two minutes. At most 100 such files stay, so a long flood shortens the 14 days that logs are kept.
+- While a backup replaces the files of a site, the site is offline and its scheduled commands wait.
+- The backup of the panel has the keys that sites use for their private Git repositories. Whoever took over the panel's own processes could send such a backup to a place of
+  their own and read them. After a break-in, make new deploy keys.
+- The firewall that a new server starts with stays off if somebody is connected through a port that it would close, or if the server runs a VPN. The setup says so.
+- Lower limits of a customer reach a site with its next successful change. If that job fails, the site is marked as failed and keeps the old ones until its settings are applied again.
+- A database row deleted before the update to this version can still give its number to one new entry; history and audit log then name both.

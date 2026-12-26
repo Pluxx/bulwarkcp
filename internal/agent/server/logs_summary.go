@@ -20,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/logcount"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/packs/protocol"
 	"bulwarkcp/internal/render"
 )
@@ -250,7 +251,7 @@ func (s *logSummary) site(site ops.LogSite, fatal map[string]int64, budget *logc
 	} else {
 		s.access(site.ID, &access)
 	}
-	log := logcount.Errors{Since: s.since, Location: time.Local}
+	log := logcount.Errors{Since: s.since, Location: clock.Zone()}
 	if err := readLogs(dir, "error.log", s.since, budget, log.Line); err != nil {
 		s.failed("the errors of a site", err)
 		return

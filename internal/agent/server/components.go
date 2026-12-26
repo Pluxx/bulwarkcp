@@ -76,6 +76,8 @@ type aptComponent struct {
 	finish func(context.Context) (bool, error)
 	// mask lists default services that must never run, because sites and stacks get their own instances.
 	mask []string
+	// noRemove fails instead of taking away a package that is in the way.
+	noRemove bool
 }
 
 func (a *Agent) ComponentInstall(ctx context.Context, in ops.ComponentInstallIn) (out ops.ComponentInstallOut, err error) {
@@ -159,6 +161,12 @@ func aptComponentFor(name string, release map[string]string) (aptComponent, erro
 		return aptComponent{packages: []string{"redis-server"}, mask: []string{"redis-server.service"}}, nil
 	case "restic":
 		return aptComponent{packages: []string{"restic"}}, nil
+	case "smartmontools":
+		c := aptComponent{packages: []string{"smartmontools"}}
+		if !exists(exec.Smartctl.String()) { // where somebody uses its daemon already, it stays as it is
+			c.mask = []string{"smartmontools.service"}
+		}
+		return c, nil
 	case "crowdsec":
 		return aptComponent{
 			repo: &aptRepo{
@@ -246,7 +254,11 @@ func installFromApt(ctx context.Context, c aptComponent) (err error) {
 		if len(packages) == 0 {
 			continue
 		}
-		if err := aptGet(ctx, append([]string{"install", "--"}, packages...)...); err != nil {
+		install := []string{"install", "--"}
+		if c.noRemove {
+			install = []string{"--no-remove", "install", "--"}
+		}
+		if err := aptGet(ctx, append(install, packages...)...); err != nil {
 			return err
 		}
 		repo.Commit() // from now on it supplies the security fixes, whatever fails later

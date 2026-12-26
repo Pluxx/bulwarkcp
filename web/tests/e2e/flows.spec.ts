@@ -218,6 +218,16 @@ test('switching off a feature asks, needs a fresh identity check and updates the
   await expect(identity).toBeHidden();
   await expect(page.getByRole('switch', { name: /Docker/ })).not.toBeChecked({ timeout: 10_000 });
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Docker' })).toHaveCount(0);
+
+  // Switching it on installs it: the log is there at once, and closing it stops nothing.
+  await page.getByRole('switch', { name: /Docker/ }).click();
+  const log = page.getByRole('dialog', { name: 'Installation' });
+  await expect(log).toContainText('Switch on docker');
+  await expect(log.getByLabel(/^Log of/).first()).toBeVisible();
+  await expectAccessible(page);
+  await log.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByRole('switch', { name: /Docker/ })).toBeChecked({ timeout: 10_000 });
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Docker' }).locator('use')).toHaveAttribute('href', /#docker$/);
 });
 
 test('choose metrics: a new chart appears, charts have a table', async ({ page, start }) => {

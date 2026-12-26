@@ -150,7 +150,7 @@ func refreshSite(ctx context.Context, r *Run, a SiteArgs) error {
 		err = errors.Join(err, RaiseAlert(clean, r.Deps, Alert{
 			Key: refreshAlertKey(site.ID), Severity: "warning", SiteID: &site.ID,
 			Title:  "The site " + site.Name + " could not be brought to the new version of the panel",
-			Detail: "It goes on as before, without the protection that the new version adds. Correct its settings and save them again. The reason: " + err.Error(),
+			Detail: "It goes on as before, without the protection that the new version adds. Correct its settings and save them again. The reason: " + outsideReason(err),
 		}))
 	}
 	return errors.Join(err, refreshDone(clean, r.Deps, site.ID))

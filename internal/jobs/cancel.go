@@ -106,10 +106,7 @@ func takeBackStack(ctx context.Context, r *Run, a StackArgs) error {
 	if p == nil {
 		return SetStackState(ctx, r.Deps, a.StackID, StackFailed, "This was canceled before it started. Save the settings to start it.")
 	}
-	err := r.Store.SetStackSpec(ctx, db.SetStackSpecParams{
-		Recipe: p.Recipe, Compose: p.Compose, FieldsEnc: p.FieldsEnc, EnvEnc: p.EnvEnc, Limits: p.Limits, Ports: p.Ports, State: p.State, LastError: p.LastError, ID: p.ID,
-	})
-	if err != nil {
+	if err := storeStackAlone(ctx, r.Deps, *p); err != nil {
 		return err
 	}
 	return publishStack(ctx, r.Deps, p.ID, p.State)
@@ -161,12 +158,13 @@ func takeBackCron(ctx context.Context, r *Run, a CronArgs) error {
 	}
 	switch {
 	case a.New && site.State == "trashed": // the server has none of its commands
-		err = r.Store.DeleteCronJob(ctx, db.DeleteCronJobParams{ID: a.ID, SiteID: a.SiteID})
+		err = r.Store.Tx(ctx, func(q *db.Queries) error {
+			return RemoveCron(ctx, q, r.Box, db.DeleteCronJobParams{ID: a.ID, SiteID: a.SiteID})
+		})
 	case a.New:
 		err = undoNewCron(ctx, r, site, stored)
 	case a.Previous != nil && site.State == "trashed":
-		p := a.Previous
-		_, err = r.Store.UpdateCronJob(ctx, db.UpdateCronJobParams{Name: p.Name, Schedule: p.Schedule, Command: p.Command, TimeoutS: p.TimeoutS, Enabled: p.Enabled, ID: a.ID, SiteID: a.SiteID})
+		err = r.Store.Tx(ctx, func(q *db.Queries) error { return ChangeCron(ctx, q, r.Box, asBefore(*a.Previous)) })
 	case a.Previous != nil:
 		err = undoCronChange(ctx, r, site, stored, *a.Previous)
 	}

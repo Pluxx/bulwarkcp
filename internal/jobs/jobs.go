@@ -14,6 +14,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/events"
+	"bulwarkcp/internal/history"
 	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
@@ -73,6 +74,8 @@ type Deps struct {
 	Agent  *ops.Client
 	Log    *slog.Logger
 	Module *Module // nil for the one of this process
+	// Scripts is nil outside of tests.
+	Scripts ScriptRunner
 }
 
 // Run is one execution of a job.
@@ -242,7 +245,7 @@ func (w *Worker) cancelRequested(ctx context.Context) error {
 func (w *Worker) execute(ctx context.Context, job db.Job) {
 	r := &Run{Deps: w.Deps, Job: job}
 	PublishJob(ctx, w.Store, job)
-	ctx = ops.WithActor(ctx, job.Actor)
+	ctx = history.By(ops.WithActor(ctx, job.Actor), job.Actor)
 	ctx = ops.WithLog(ctx, func(line string) { r.Printf("%s", line) })
 	err := w.call(ctx, r)
 	canceled, stopped := ctx.Err() != nil, stopping(ctx) // before the log is written, which takes a moment

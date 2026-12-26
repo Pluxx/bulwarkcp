@@ -57,8 +57,7 @@ server {
     server_name _;
     include /etc/bulwarkcp/nginx/server.conf;
     include /etc/bulwarkcp/nginx/tls.conf;
-    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
-    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    include /etc/bulwarkcp/nginx/default-tls.conf;
     access_log off;
     return 444;
 }

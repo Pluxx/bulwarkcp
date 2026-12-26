@@ -17,7 +17,7 @@ export const systemOptions = () => ({ queryKey: keys.system.info, queryFn: () =>
 /** False only when the server says so: while that is unknown, nothing is blocked. */
 export const isInstalled = (system: Schemas['System'] | undefined, id: string) => system?.components.find((component) => component.id === id)?.installed ?? true;
 
-export const installComponent = (component: string) => startJob(ok(api.POST('/system/components', { body: { component } })), { log: true });
+export const installComponent = (component: string) => startJob(ok(api.POST('/system/components', { body: { component } })), { log: 'window' });
 
 /** Dumps in backups that were unpacked into the site's files, for restoring a single database. */
 async function restoredDumps(siteId: number): Promise<Schemas['Dump'][]> {

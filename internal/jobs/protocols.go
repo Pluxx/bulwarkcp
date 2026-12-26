@@ -33,7 +33,11 @@ func init() {
 		off := map[bool]string{true: "0", false: "1"}
 		clean := context.WithoutCancel(ctx)
 		return errors.Join(err,
-			r.Store.SetSetting(clean, db.SetSettingParams{Key: SettingHTTP2Off, Value: off[a.PreviousHTTP2]}),
-			r.Store.SetSetting(clean, db.SetSettingParams{Key: SettingHTTP3Off, Value: off[a.PreviousHTTP3]}))
+			r.Store.Tx(clean, func(q *db.Queries) error {
+				return errors.Join(
+					q.SetSetting(clean, db.SetSettingParams{Key: SettingHTTP2Off, Value: off[a.PreviousHTTP2]}),
+					q.SetSetting(clean, db.SetSettingParams{Key: SettingHTTP3Off, Value: off[a.PreviousHTTP3]}),
+					RecordSettings(clean, q, r.Box, map[string]bool{"http2": a.HTTP2, "http3": a.HTTP3}, map[string]bool{"http2": a.PreviousHTTP2, "http3": a.PreviousHTTP3}))
+			}))
 	})
 }

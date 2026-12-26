@@ -18,14 +18,23 @@ const t = messages('palette.places', {
   cron: 'Cron of all sites', cronWords: 'cronjobs scheduled commands timer',
   alerts: 'Alerts', alertsWords: 'problems warnings', uptime: 'Uptime checks', uptimeWords: 'down reachable', channels: 'Notification channels', channelsWords: 'email telegram slack ntfy discord webhook alerts', dns: 'DNS accounts', dnsWords: 'wildcard cloudflare hetzner',
   targets: 'Backup targets', targetsWords: 's3 storage google drive onedrive cloud', trash: 'Trash', trashWords: 'deleted sites restore', features: 'Features', featuresWords: 'switch on off optional', access: 'Panel access', accessWords: 'host name address ip tunnel ssl', assistant: 'Assistant settings', assistantWords: 'ai key model tokens',
-  invite: 'Invite a person', inviteWords: 'user add team', tokens: 'API tokens', tokensWords: 'key', logCheck: 'Log check', logCheckWords: 'logs attacks errors sign-ins unusual', packages: 'Packages', packagesWords: 'llm module optional plugin ai provider', jobs: 'Job history', jobsWords: 'log failed',
+  invite: 'Invite a person', inviteWords: 'user add team', tokens: 'API tokens', tokensWords: 'key', logCheck: 'Log check', logCheckWords: 'logs attacks errors sign-ins unusual', packages: 'Packages', packagesWords: 'llm module optional plugin ai provider', panelBackup: 'Backup of this panel', panelBackupWords: 'restore move server rebuild', ssh: 'SSH sign-in', sshWords: 'root password port key', time: 'Time and swap', timeWords: 'clock timezone ntp swap memory', log: 'System log', logWords: 'journal syslog kernel messages errors', held: 'Held packages', heldWords: 'hold pin version', disks: 'Disk health', disksWords: 'smart wear ssd failure', mail: 'Mail for sites', mailWords: 'smtp email send provider', quota: 'Storage limits', quotaWords: 'quota space disk', modules: 'Modules', modulesWords: 'scripts extend plugin mods minecraft star', history: 'History of settings', historyWords: 'changes undo go back earlier settings', jobs: 'Job history', jobsWords: 'log failed',
 });
 export type Place = { id: string; title: string; words: string; href: string; icon: IconName };
-type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'jobs' | 'logCheck' | 'packages';
+type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'jobs' | 'history' | 'logCheck' | 'packages' | 'modules' | 'panelBackup' | 'ssh' | 'time' | 'log' | 'held' | 'disks' | 'mail' | 'quota';
 const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] = [
   { id: 'updates', href: '/system/updates', icon: 'refresh', needs: 'listPackages' },
   { id: 'components', href: '/system/components', icon: 'box', needs: 'getHardware' },
   { id: 'packages', href: '/system/components?tab=packages', icon: 'box', needs: 'listPacks' },
+  { id: 'modules', href: '/system/components?tab=modules', icon: 'plug', needs: 'listModules' },
+  { id: 'held', href: '/system/updates', icon: 'lock', needs: 'listHeldPackages' },
+  { id: 'time', href: '/system/time', icon: 'timer', needs: 'setTime' },
+  { id: 'log', href: '/system/log', icon: 'logs', needs: 'readSystemLog' },
+  { id: 'mail', href: '/system/mail', icon: 'message', needs: 'getMail' },
+  { id: 'quota', href: '/system/storage-limits', icon: 'hard-drive', needs: 'getQuota' },
+  { id: 'disks', href: '/monitoring/disks', icon: 'hard-drive', needs: 'listDiskHealth' },
+  { id: 'ssh', href: '/security/ssh', icon: 'key', needs: 'getSsh' },
+  { id: 'panelBackup', href: '/backups/panel', icon: 'archive', needs: 'getPanelBackup' },
   { id: 'processes', href: '/system/processes', icon: 'cpu', needs: 'listProcesses' },
   { id: 'ports', href: '/system/ports', icon: 'plug', needs: 'listPorts' },
   { id: 'benchmark', href: '/system/benchmark', icon: 'gauge', needs: 'listBenchmarks' },
@@ -42,6 +51,7 @@ const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] 
   { id: 'assistant', href: '/agents/settings', icon: 'sparkles', needs: 'askAssistant' },
   { id: 'invite', href: '/users?invite=1', icon: 'user', needs: 'inviteUser' },
   { id: 'tokens', href: '/account/tokens', icon: 'terminal', needs: 'listTokens' },
+  { id: 'history', href: '/audit/history', icon: 'history', needs: 'listRevisions' },
   { id: 'jobs', href: '/jobs', icon: 'layers' },
 ];
 /** Pages below the sections. They only show up in a search. */

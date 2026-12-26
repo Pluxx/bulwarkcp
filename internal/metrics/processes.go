@@ -94,6 +94,12 @@ func (r *reader) stat(dir string) (all []byte) {
 	return all
 }
 
+// PlainName is the name of a program in a form that can be shown.
+func PlainName(name string) string { return plain([]byte(name)) }
+
+// UserName is the name of a user, or the number without one.
+func UserName(uid int) string { return userName(strconv.Itoa(uid)) }
+
 // plain replaces what a program's name should not contain.
 func plain(name []byte) string {
 	return strings.Map(func(c rune) rune {
@@ -151,6 +157,25 @@ func Listeners(root string) []Listener {
 	slices.SortFunc(out, func(a, b Listener) int {
 		return slices.Compare([]string{strconv.Itoa(a.Port + 1e5), a.Protocol, a.Address}, []string{strconv.Itoa(b.Port + 1e5), b.Protocol, b.Address})
 	})
+	return out
+}
+
+// ConnectedPorts are the TCP ports of this server that somebody from elsewhere is connected to right now.
+func ConnectedPorts(root string) map[int]bool {
+	r, out := New(root).reader, map[int]bool{}
+	for _, file := range []string{"tcp", "tcp6"} {
+		r.lines("/proc/net/"+file, func(line []byte) {
+			_, line = field(line)
+			local, line := field(line)
+			remote, line := field(line)
+			state, _ := field(line)
+			_, port, ok := bytes.Cut(local, []byte(":"))
+			address, _, _ := bytes.Cut(remote, []byte(":"))
+			if a, err := netip.ParseAddr(hexAddress(address)); ok && err == nil && string(state) == "01" && !a.IsLoopback() {
+				out[int(hex(port))] = true
+			}
+		})
+	}
 	return out
 }
 

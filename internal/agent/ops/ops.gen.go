@@ -135,14 +135,18 @@ func (v BasicAuth) Redact() BasicAuth {
 }
 
 type PHPSettings struct {
-	MemoryMB      int    `json:"memory_mb"`
-	UploadMB      int    `json:"upload_mb"`
-	MaxExecutionS int    `json:"max_execution_s"`
-	MaxChildren   int    `json:"max_children"`
-	DisplayErrors bool   `json:"display_errors"`
-	Runtime       string `json:"runtime,omitempty"`
-	WorkerScript  string `json:"worker_script,omitempty"`
-	Workers       int    `json:"workers,omitempty"`
+	MemoryMB       int    `json:"memory_mb"`
+	UploadMB       int    `json:"upload_mb"`
+	MaxExecutionS  int    `json:"max_execution_s"`
+	MaxChildren    int    `json:"max_children"`
+	DisplayErrors  bool   `json:"display_errors"`
+	Runtime        string `json:"runtime,omitempty"`
+	WorkerScript   string `json:"worker_script,omitempty"`
+	Workers        int    `json:"workers,omitempty"`
+	Timezone       string `json:"timezone,omitempty"`
+	MaxInputVars   int    `json:"max_input_vars,omitempty"`
+	SessionMinutes int    `json:"session_minutes,omitempty"`
+	Opcache        string `json:"opcache,omitempty"`
 }
 
 func (v PHPSettings) Validate() error {
@@ -185,6 +189,28 @@ func (v PHPSettings) Validate() error {
 	}
 	if v.Workers > 200 {
 		return validate.Errorf("workers", "too large")
+	}
+	if v.Timezone != "" {
+		if err := validate.TimeZone(v.Timezone); err != nil {
+			return validate.Wrap("timezone", err)
+		}
+	}
+	if v.MaxInputVars < 0 {
+		return validate.Errorf("max_input_vars", "too small")
+	}
+	if v.MaxInputVars > 100000 {
+		return validate.Errorf("max_input_vars", "too large")
+	}
+	if v.SessionMinutes < 0 {
+		return validate.Errorf("session_minutes", "too small")
+	}
+	if v.SessionMinutes > 525600 {
+		return validate.Errorf("session_minutes", "too large")
+	}
+	switch v.Opcache {
+	case "", "off":
+	default:
+		return validate.Errorf("opcache", "not an allowed value")
 	}
 	return nil
 }
@@ -260,6 +286,8 @@ type Site struct {
 	PageCacheSeconds  int         `json:"page_cache_seconds,omitempty"`
 	PageCacheMB       int         `json:"page_cache_mb,omitempty"`
 	PageCacheExclude  []string    `json:"page_cache_exclude,omitempty"`
+	Mail              bool        `json:"mail,omitempty"`
+	MailDomains       []string    `json:"mail_domains,omitempty"`
 }
 
 func (v Site) Validate() error {
@@ -416,6 +444,14 @@ func (v Site) Validate() error {
 			return validate.Wrap("page_cache_exclude", err)
 		}
 	}
+	if n := len(v.MailDomains); n < 0 || n > 200 {
+		return validate.Errorf("mail_domains", "wrong number of entries")
+	}
+	for _, x := range v.MailDomains {
+		if err := validate.Domain(x); err != nil {
+			return validate.Wrap("mail_domains", err)
+		}
+	}
 	return nil
 }
 
@@ -476,6 +512,38 @@ type Ban struct {
 	Until   int64  `json:"until"`
 }
 
+type AdminKeys struct {
+	User string `json:"user"`
+	Keys int    `json:"keys"`
+}
+
+type DiskReport struct {
+	Name        string   `json:"name"`
+	Model       string   `json:"model"`
+	Removable   bool     `json:"removable"`
+	State       string   `json:"state"`
+	Reasons     []string `json:"reasons"`
+	Hours       int64    `json:"hours"`
+	Temperature int      `json:"temperature"`
+	WearPercent int      `json:"wear_percent"`
+	BadSectors  int64    `json:"bad_sectors"`
+	Test        string   `json:"test"`
+}
+
+type MailCount struct {
+	Site      string `json:"site"`
+	Sent      int64  `json:"sent"`
+	Failed    int64  `json:"failed"`
+	Refused   int64  `json:"refused"`
+	LastError string `json:"last_error"`
+}
+
+type QuotaUse struct {
+	Site  string `json:"site"`
+	Used  int64  `json:"used"`
+	Limit int64  `json:"limit"`
+}
+
 type PHPUpdate struct {
 	PHP     string `json:"php"`
 	From    string `json:"from"`
@@ -500,6 +568,7 @@ type Package struct {
 	Current   string `json:"current"`
 	Candidate string `json:"candidate"`
 	Security  bool   `json:"security"`
+	Held      bool   `json:"held"`
 }
 
 type DBInfo struct {
@@ -570,6 +639,7 @@ type Snapshot struct {
 	ID   string `json:"id"`
 	Time string `json:"time"`
 	Size int64  `json:"size"`
+	Host string `json:"host"`
 }
 
 type RestorePath struct {
@@ -917,6 +987,7 @@ func (v PackageListIn) Redact() PackageListIn {
 
 type PackageListOut struct {
 	Packages []Package `json:"packages"`
+	Held     []string  `json:"held"`
 }
 
 type SoftwareVersionsIn struct {
@@ -1147,6 +1218,22 @@ func (v PackRemoveIn) Redact() PackRemoveIn {
 }
 
 type PackRemoveOut struct {
+}
+
+type PackScriptRunnerIn struct {
+	Enabled bool `json:"enabled"`
+}
+
+func (v PackScriptRunnerIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PackScriptRunnerIn) Redact() PackScriptRunnerIn {
+	return v
+}
+
+type PackScriptRunnerOut struct {
 }
 
 type PackConfigureIn struct {
@@ -2496,7 +2583,9 @@ type FileExtractOut struct {
 type CronApplyIn struct {
 	Site     string   `json:"site"`
 	ID       int64    `json:"id"`
-	Schedule string   `json:"schedule"`
+	Schedule string   `json:"schedule,omitempty"`
+	OnceAt   int64    `json:"once_at,omitempty"`
+	CatchUp  bool     `json:"catch_up,omitempty"`
 	Command  []string `json:"command"`
 	TimeoutS int      `json:"timeout_s"`
 	Enabled  bool     `json:"enabled"`
@@ -2509,8 +2598,13 @@ func (v CronApplyIn) Validate() error {
 	if v.ID < 1 {
 		return validate.Errorf("id", "too small")
 	}
-	if err := validate.CalendarSpec(v.Schedule); err != nil {
-		return validate.Wrap("schedule", err)
+	if v.Schedule != "" {
+		if err := validate.CalendarSpec(v.Schedule); err != nil {
+			return validate.Wrap("schedule", err)
+		}
+	}
+	if v.OnceAt < 0 {
+		return validate.Errorf("once_at", "too small")
 	}
 	if n := len(v.Command); n < 1 || n > 32 {
 		return validate.Errorf("command", "wrong number of entries")
@@ -2641,6 +2735,9 @@ func (v FirewallApplyIn) Validate() error {
 
 // Redact returns a copy that is safe to log.
 func (v FirewallApplyIn) Redact() FirewallApplyIn {
+	if v.ConfirmToken != "" {
+		v.ConfirmToken = redacted
+	}
 	return v
 }
 
@@ -2660,6 +2757,9 @@ func (v FirewallConfirmIn) Validate() error {
 
 // Redact returns a copy that is safe to log.
 func (v FirewallConfirmIn) Redact() FirewallConfirmIn {
+	if v.ConfirmToken != "" {
+		v.ConfirmToken = redacted
+	}
 	return v
 }
 
@@ -2743,6 +2843,7 @@ type BackupRunIn struct {
 	KeepWeekly  int            `json:"keep_weekly"`
 	KeepMonthly int            `json:"keep_monthly"`
 	KeepAll     bool           `json:"keep_all"`
+	Host        string         `json:"host,omitempty"`
 }
 
 func (v BackupRunIn) Validate() error {
@@ -2788,6 +2889,11 @@ func (v BackupRunIn) Validate() error {
 	}
 	if v.KeepMonthly > 120 {
 		return validate.Errorf("keep_monthly", "too large")
+	}
+	if v.Host != "" {
+		if err := validate.BackupHost(v.Host); err != nil {
+			return validate.Wrap("host", err)
+		}
 	}
 	return nil
 }
@@ -3392,8 +3498,9 @@ type StackStatusOut struct {
 }
 
 type StackLogsIn struct {
-	Name  string `json:"name"`
-	Lines int    `json:"lines"`
+	Name   string `json:"name"`
+	Lines  int    `json:"lines"`
+	Search string `json:"search,omitempty"`
 }
 
 func (v StackLogsIn) Validate() error {
@@ -3406,6 +3513,11 @@ func (v StackLogsIn) Validate() error {
 	if v.Lines > 2000 {
 		return validate.Errorf("lines", "too large")
 	}
+	if v.Search != "" {
+		if err := validate.SearchText(v.Search); err != nil {
+			return validate.Wrap("search", err)
+		}
+	}
 	return nil
 }
 
@@ -3416,6 +3528,215 @@ func (v StackLogsIn) Redact() StackLogsIn {
 
 type StackLogsOut struct {
 	Lines []string `json:"lines"`
+}
+
+type StackBackupIn struct {
+	Name        string         `json:"name"`
+	Repository  string         `json:"repository"`
+	Password    string         `json:"password"`
+	Env         []Env          `json:"env,omitempty"`
+	Cloud       []CloudAccount `json:"cloud,omitempty"`
+	KeepDaily   int            `json:"keep_daily"`
+	KeepWeekly  int            `json:"keep_weekly"`
+	KeepMonthly int            `json:"keep_monthly"`
+	KeepAll     bool           `json:"keep_all"`
+	Host        string         `json:"host,omitempty"`
+	Stop        bool           `json:"stop"`
+}
+
+func (v StackBackupIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	if v.KeepDaily < 1 {
+		return validate.Errorf("keep_daily", "too small")
+	}
+	if v.KeepDaily > 365 {
+		return validate.Errorf("keep_daily", "too large")
+	}
+	if v.KeepWeekly < 0 {
+		return validate.Errorf("keep_weekly", "too small")
+	}
+	if v.KeepWeekly > 520 {
+		return validate.Errorf("keep_weekly", "too large")
+	}
+	if v.KeepMonthly < 0 {
+		return validate.Errorf("keep_monthly", "too small")
+	}
+	if v.KeepMonthly > 120 {
+		return validate.Errorf("keep_monthly", "too large")
+	}
+	if v.Host != "" {
+		if err := validate.BackupHost(v.Host); err != nil {
+			return validate.Wrap("host", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackBackupIn) Redact() StackBackupIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type StackBackupOut struct {
+	Snapshot string `json:"snapshot"`
+	Size     int64  `json:"size"`
+	Stored   int64  `json:"stored"`
+	Token    string `json:"token,omitempty"`
+}
+
+type StackBackupListIn struct {
+	Name       string         `json:"name"`
+	Repository string         `json:"repository"`
+	Password   string         `json:"password"`
+	Env        []Env          `json:"env,omitempty"`
+	Cloud      []CloudAccount `json:"cloud,omitempty"`
+}
+
+func (v StackBackupListIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackBackupListIn) Redact() StackBackupListIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type StackBackupListOut struct {
+	Snapshots []Snapshot `json:"snapshots"`
+	Token     string     `json:"token,omitempty"`
+}
+
+type StackRestoreIn struct {
+	Name       string         `json:"name"`
+	Repository string         `json:"repository"`
+	Password   string         `json:"password"`
+	Env        []Env          `json:"env,omitempty"`
+	Cloud      []CloudAccount `json:"cloud,omitempty"`
+	Snapshot   string         `json:"snapshot"`
+}
+
+func (v StackRestoreIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	if err := validate.SnapshotID(v.Snapshot); err != nil {
+		return validate.Wrap("snapshot", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackRestoreIn) Redact() StackRestoreIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type StackRestoreOut struct {
+	Skipped []string `json:"skipped"`
+	Token   string   `json:"token,omitempty"`
 }
 
 type StackExecIn struct {
@@ -3489,7 +3810,7 @@ type PanelExposeIn struct {
 }
 
 func (v PanelExposeIn) Validate() error {
-	if err := validate.Domain(v.Hostname); err != nil {
+	if err := validate.DomainOrIP(v.Hostname); err != nil {
 		return validate.Wrap("hostname", err)
 	}
 	if err := validate.CertName(v.Certificate); err != nil {
@@ -3527,6 +3848,652 @@ func (v PanelUnexposeIn) Redact() PanelUnexposeIn {
 }
 
 type PanelUnexposeOut struct {
+}
+
+type PanelBackupIn struct {
+	Repository  string         `json:"repository"`
+	Password    string         `json:"password"`
+	Env         []Env          `json:"env,omitempty"`
+	Cloud       []CloudAccount `json:"cloud,omitempty"`
+	KeepDaily   int            `json:"keep_daily"`
+	KeepWeekly  int            `json:"keep_weekly"`
+	KeepMonthly int            `json:"keep_monthly"`
+	Host        string         `json:"host,omitempty"`
+}
+
+func (v PanelBackupIn) Validate() error {
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	if v.KeepDaily < 1 {
+		return validate.Errorf("keep_daily", "too small")
+	}
+	if v.KeepDaily > 365 {
+		return validate.Errorf("keep_daily", "too large")
+	}
+	if v.KeepWeekly < 0 {
+		return validate.Errorf("keep_weekly", "too small")
+	}
+	if v.KeepWeekly > 520 {
+		return validate.Errorf("keep_weekly", "too large")
+	}
+	if v.KeepMonthly < 0 {
+		return validate.Errorf("keep_monthly", "too small")
+	}
+	if v.KeepMonthly > 120 {
+		return validate.Errorf("keep_monthly", "too large")
+	}
+	if v.Host != "" {
+		if err := validate.BackupHost(v.Host); err != nil {
+			return validate.Wrap("host", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PanelBackupIn) Redact() PanelBackupIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type PanelBackupOut struct {
+	Snapshot string `json:"snapshot"`
+	Stored   int64  `json:"stored"`
+	Token    string `json:"token,omitempty"`
+}
+
+type PanelBackupListIn struct {
+	Repository string         `json:"repository"`
+	Password   string         `json:"password"`
+	Env        []Env          `json:"env,omitempty"`
+	Cloud      []CloudAccount `json:"cloud,omitempty"`
+}
+
+func (v PanelBackupListIn) Validate() error {
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PanelBackupListIn) Redact() PanelBackupListIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type PanelBackupListOut struct {
+	Snapshots []Snapshot `json:"snapshots"`
+	Token     string     `json:"token,omitempty"`
+}
+
+type PanelBackupPasswordIn struct {
+	Repository  string         `json:"repository"`
+	Password    string         `json:"password"`
+	NewPassword string         `json:"new_password"`
+	Env         []Env          `json:"env,omitempty"`
+	Cloud       []CloudAccount `json:"cloud,omitempty"`
+}
+
+func (v PanelBackupPasswordIn) Validate() error {
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if err := validate.PanelBackupPassword(v.NewPassword); err != nil {
+		return validate.Wrap("new_password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PanelBackupPasswordIn) Redact() PanelBackupPasswordIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	if v.NewPassword != "" {
+		v.NewPassword = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type PanelBackupPasswordOut struct {
+	Token string `json:"token,omitempty"`
+}
+
+type SSHShowIn struct {
+}
+
+func (v SSHShowIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SSHShowIn) Redact() SSHShowIn {
+	return v
+}
+
+type SSHShowOut struct {
+	Installed     bool        `json:"installed"`
+	Port          int         `json:"port"`
+	RootLogin     string      `json:"root_login"`
+	PasswordLogin bool        `json:"password_login"`
+	Admins        []AdminKeys `json:"admins"`
+	PendingUntil  int64       `json:"pending_until"`
+	Foreign       bool        `json:"foreign"`
+}
+
+type SSHApplyIn struct {
+	Port          int    `json:"port"`
+	RootLogin     string `json:"root_login"`
+	PasswordLogin bool   `json:"password_login"`
+	ConfirmToken  string `json:"confirm_token"`
+}
+
+func (v SSHApplyIn) Validate() error {
+	if v.Port < 1 {
+		return validate.Errorf("port", "too small")
+	}
+	if v.Port > 65535 {
+		return validate.Errorf("port", "too large")
+	}
+	switch v.RootLogin {
+	case "no", "keys", "yes":
+	default:
+		return validate.Errorf("root_login", "not an allowed value")
+	}
+	if err := validate.Token(v.ConfirmToken); err != nil {
+		return validate.Wrap("confirm_token", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SSHApplyIn) Redact() SSHApplyIn {
+	if v.ConfirmToken != "" {
+		v.ConfirmToken = redacted
+	}
+	return v
+}
+
+type SSHApplyOut struct {
+	Until int64 `json:"until"`
+}
+
+type SSHConfirmIn struct {
+	ConfirmToken string `json:"confirm_token"`
+}
+
+func (v SSHConfirmIn) Validate() error {
+	if err := validate.Token(v.ConfirmToken); err != nil {
+		return validate.Wrap("confirm_token", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SSHConfirmIn) Redact() SSHConfirmIn {
+	if v.ConfirmToken != "" {
+		v.ConfirmToken = redacted
+	}
+	return v
+}
+
+type SSHConfirmOut struct {
+}
+
+type TimeShowIn struct {
+}
+
+func (v TimeShowIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v TimeShowIn) Redact() TimeShowIn {
+	return v
+}
+
+type TimeShowOut struct {
+	Zone    string `json:"zone"`
+	Service string `json:"service"`
+	Synced  bool   `json:"synced"`
+	Now     int64  `json:"now"`
+}
+
+type TimeSetIn struct {
+	Zone string `json:"zone,omitempty"`
+	Sync bool   `json:"sync"`
+}
+
+func (v TimeSetIn) Validate() error {
+	if v.Zone != "" {
+		if err := validate.TimeZone(v.Zone); err != nil {
+			return validate.Wrap("zone", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v TimeSetIn) Redact() TimeSetIn {
+	return v
+}
+
+type TimeSetOut struct {
+}
+
+type SwapShowIn struct {
+}
+
+func (v SwapShowIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SwapShowIn) Redact() SwapShowIn {
+	return v
+}
+
+type SwapShowOut struct {
+	FileBytes  int64  `json:"file_bytes"`
+	Active     bool   `json:"active"`
+	OtherBytes int64  `json:"other_bytes"`
+	UsedBytes  int64  `json:"used_bytes"`
+	FreeBytes  int64  `json:"free_bytes"`
+	Problem    string `json:"problem"`
+}
+
+type SwapSetIn struct {
+	SizeMB int `json:"size_mb"`
+}
+
+func (v SwapSetIn) Validate() error {
+	if v.SizeMB < 0 {
+		return validate.Errorf("size_mb", "too small")
+	}
+	if v.SizeMB > 65536 {
+		return validate.Errorf("size_mb", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SwapSetIn) Redact() SwapSetIn {
+	return v
+}
+
+type SwapSetOut struct {
+}
+
+type PackageHoldIn struct {
+	Name string `json:"name"`
+	Hold bool   `json:"hold"`
+}
+
+func (v PackageHoldIn) Validate() error {
+	if err := validate.PackageName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v PackageHoldIn) Redact() PackageHoldIn {
+	return v
+}
+
+type PackageHoldOut struct {
+}
+
+type ProcessEndIn struct {
+	Pid     int   `json:"pid"`
+	Started int64 `json:"started"`
+	Force   bool  `json:"force"`
+}
+
+func (v ProcessEndIn) Validate() error {
+	if v.Pid < 2 {
+		return validate.Errorf("pid", "too small")
+	}
+	if v.Pid > 4194304 {
+		return validate.Errorf("pid", "too large")
+	}
+	if v.Started < 1 {
+		return validate.Errorf("started", "too small")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v ProcessEndIn) Redact() ProcessEndIn {
+	return v
+}
+
+type ProcessEndOut struct {
+}
+
+type JournalReadIn struct {
+	Source   string `json:"source"`
+	Lines    int    `json:"lines"`
+	Priority string `json:"priority"`
+	Since    int64  `json:"since,omitempty"`
+	Search   string `json:"search,omitempty"`
+}
+
+func (v JournalReadIn) Validate() error {
+	if err := validate.JournalSource(v.Source); err != nil {
+		return validate.Wrap("source", err)
+	}
+	if v.Lines < 1 {
+		return validate.Errorf("lines", "too small")
+	}
+	if v.Lines > 1000 {
+		return validate.Errorf("lines", "too large")
+	}
+	switch v.Priority {
+	case "", "err", "warning":
+	default:
+		return validate.Errorf("priority", "not an allowed value")
+	}
+	if v.Since < 0 {
+		return validate.Errorf("since", "too small")
+	}
+	if v.Search != "" {
+		if err := validate.SearchText(v.Search); err != nil {
+			return validate.Wrap("search", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v JournalReadIn) Redact() JournalReadIn {
+	return v
+}
+
+type JournalReadOut struct {
+	Lines     []string `json:"lines"`
+	Truncated bool     `json:"truncated"`
+}
+
+type DiskHealthIn struct {
+}
+
+func (v DiskHealthIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DiskHealthIn) Redact() DiskHealthIn {
+	return v
+}
+
+type DiskHealthOut struct {
+	Disks []DiskReport `json:"disks"`
+}
+
+type DiskTestIn struct {
+	Name string `json:"name"`
+}
+
+func (v DiskTestIn) Validate() error {
+	if err := validate.DiskName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DiskTestIn) Redact() DiskTestIn {
+	return v
+}
+
+type DiskTestOut struct {
+}
+
+type MailApplyIn struct {
+	Enabled     bool   `json:"enabled"`
+	Host        string `json:"host,omitempty"`
+	Port        int    `json:"port"`
+	Security    string `json:"security"`
+	Username    string `json:"username,omitempty"`
+	Password    string `json:"password,omitempty"`
+	Sender      string `json:"sender,omitempty"`
+	HourlyLimit int    `json:"hourly_limit"`
+}
+
+func (v MailApplyIn) Validate() error {
+	if v.Host != "" {
+		if err := validate.Domain(v.Host); err != nil {
+			return validate.Wrap("host", err)
+		}
+	}
+	if v.Port < 0 {
+		return validate.Errorf("port", "too small")
+	}
+	if v.Port > 65535 {
+		return validate.Errorf("port", "too large")
+	}
+	switch v.Security {
+	case "", "starttls", "tls":
+	default:
+		return validate.Errorf("security", "not an allowed value")
+	}
+	if v.Username != "" {
+		if err := validate.EnvValue(v.Username); err != nil {
+			return validate.Wrap("username", err)
+		}
+	}
+	if v.Password != "" {
+		if err := validate.EnvValue(v.Password); err != nil {
+			return validate.Wrap("password", err)
+		}
+	}
+	if v.Sender != "" {
+		if err := validate.Email(v.Sender); err != nil {
+			return validate.Wrap("sender", err)
+		}
+	}
+	if v.HourlyLimit < 0 {
+		return validate.Errorf("hourly_limit", "too small")
+	}
+	if v.HourlyLimit > 100000 {
+		return validate.Errorf("hourly_limit", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v MailApplyIn) Redact() MailApplyIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	return v
+}
+
+type MailApplyOut struct {
+	Failed []string `json:"failed,omitempty"`
+}
+
+type MailTestIn struct {
+	To string `json:"to"`
+}
+
+func (v MailTestIn) Validate() error {
+	if err := validate.Email(v.To); err != nil {
+		return validate.Wrap("to", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v MailTestIn) Redact() MailTestIn {
+	if v.To != "" {
+		v.To = redacted
+	}
+	return v
+}
+
+type MailTestOut struct {
+}
+
+type MailStatusIn struct {
+}
+
+func (v MailStatusIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v MailStatusIn) Redact() MailStatusIn {
+	return v
+}
+
+type MailStatusOut struct {
+	Sites []MailCount `json:"sites"`
+}
+
+type QuotaStatusIn struct {
+}
+
+func (v QuotaStatusIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v QuotaStatusIn) Redact() QuotaStatusIn {
+	return v
+}
+
+type QuotaStatusOut struct {
+	Active  bool       `json:"active"`
+	Problem string     `json:"problem"`
+	Sites   []QuotaUse `json:"sites"`
+}
+
+type QuotaSwitchIn struct {
+	On bool `json:"on"`
+}
+
+func (v QuotaSwitchIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v QuotaSwitchIn) Redact() QuotaSwitchIn {
+	return v
+}
+
+type QuotaSwitchOut struct {
+}
+
+type QuotaSetIn struct {
+	Site       string `json:"site"`
+	LimitBytes int64  `json:"limit_bytes"`
+}
+
+func (v QuotaSetIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if v.LimitBytes < 0 {
+		return validate.Errorf("limit_bytes", "too small")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v QuotaSetIn) Redact() QuotaSetIn {
+	return v
+}
+
+type QuotaSetOut struct {
 }
 
 // Handler implements every operation.
@@ -3579,6 +4546,8 @@ type Handler interface {
 	PackInstall(ctx context.Context, in PackInstallIn) (PackInstallOut, error)
 	// PackRemove: Remove a pack with its units, its socket and the files kept for it.
 	PackRemove(ctx context.Context, in PackRemoveIn) (PackRemoveOut, error)
+	// PackScriptRunner: Write or remove the units of the script runner for modules (ADR 032). Nothing runs between calls.
+	PackScriptRunner(ctx context.Context, in PackScriptRunnerIn) (PackScriptRunnerOut, error)
 	// PackConfigure: Allow a pack to reach the owner's own server, besides public addresses. Without a server only those.
 	PackConfigure(ctx context.Context, in PackConfigureIn) (PackConfigureOut, error)
 	// LogsSummary: Count in the journal and in the logs of nginx. Returns numbers and fixed words, never text from a log.
@@ -3723,6 +4692,12 @@ type Handler interface {
 	StackStatus(ctx context.Context, in StackStatusIn) (StackStatusOut, error)
 	// StackLogs: Last log lines of a stack.
 	StackLogs(ctx context.Context, in StackLogsIn) (StackLogsOut, error)
+	// StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
+	StackBackup(ctx context.Context, in StackBackupIn) (StackBackupOut, error)
+	// StackBackupList: Snapshots of a stack.
+	StackBackupList(ctx context.Context, in StackBackupListIn) (StackBackupListOut, error)
+	// StackRestore: Replace the volumes and the bind-mounted project files of a stack with those of a snapshot. The Compose file, .env and the panel's files stay. Containers are stopped afterwards; stack.control starts them.
+	StackRestore(ctx context.Context, in StackRestoreIn) (StackRestoreOut, error)
 	// StackExec: Run a command inside a container of the stack, for game consoles.
 	StackExec(ctx context.Context, in StackExecIn) (StackExecOut, error)
 	// StackDelete: Remove a stack, its volumes and its system user.
@@ -3731,6 +4706,48 @@ type Handler interface {
 	PanelExpose(ctx context.Context, in PanelExposeIn) (PanelExposeOut, error)
 	// PanelUnexpose: Back to loopback only.
 	PanelUnexpose(ctx context.Context, in PanelUnexposeIn) (PanelUnexposeOut, error)
+	// PanelBackup: Encrypted restic snapshot of the panel, its database and its key included.
+	PanelBackup(ctx context.Context, in PanelBackupIn) (PanelBackupOut, error)
+	// PanelBackupList: Snapshots of the panel.
+	PanelBackupList(ctx context.Context, in PanelBackupListIn) (PanelBackupListOut, error)
+	// PanelBackupPassword: Change the password of the panel's repository, if there is one. It can run again with the same input.
+	PanelBackupPassword(ctx context.Context, in PanelBackupPasswordIn) (PanelBackupPasswordOut, error)
+	// SSHShow: How people can sign in over SSH. Takes back a change whose time is over.
+	SSHShow(ctx context.Context, in SSHShowIn) (SSHShowOut, error)
+	// SSHApply: Change how people sign in over SSH. Goes back by itself after two minutes without ssh.confirm.
+	SSHApply(ctx context.Context, in SSHApplyIn) (SSHApplyOut, error)
+	// SSHConfirm: Keep the last change of ssh.apply.
+	SSHConfirm(ctx context.Context, in SSHConfirmIn) (SSHConfirmOut, error)
+	// TimeShow: Time zone and whether the clock is set over the network.
+	TimeShow(ctx context.Context, in TimeShowIn) (TimeShowOut, error)
+	// TimeSet: Set the time zone, and switch the clock's service on.
+	TimeSet(ctx context.Context, in TimeSetIn) (TimeSetOut, error)
+	// SwapShow: The panel's swap file and what else there is.
+	SwapShow(ctx context.Context, in SwapShowIn) (SwapShowOut, error)
+	// SwapSet: Create, resize or remove the panel's swap file. 0 removes it.
+	SwapSet(ctx context.Context, in SwapSetIn) (SwapSetOut, error)
+	// PackageHold: Keep a package at its version, or let it go on.
+	PackageHold(ctx context.Context, in PackageHoldIn) (PackageHoldOut, error)
+	// ProcessEnd: End a process of a site or a stack, never one of the system. started protects against a number that was given away again.
+	ProcessEnd(ctx context.Context, in ProcessEndIn) (ProcessEndOut, error)
+	// JournalRead: Lines of the system log.
+	JournalRead(ctx context.Context, in JournalReadIn) (JournalReadOut, error)
+	// DiskHealth: What the disks report about themselves. Serial numbers stay on the server.
+	DiskHealth(ctx context.Context, in DiskHealthIn) (DiskHealthOut, error)
+	// DiskTest: Start the short self-test of a disk.
+	DiskTest(ctx context.Context, in DiskTestIn) (DiskTestOut, error)
+	// MailApply: Let sites send through a mail provider. enabled false removes the socket and the password.
+	MailApply(ctx context.Context, in MailApplyIn) (MailApplyOut, error)
+	// MailTest: Send a test message with the stored settings.
+	MailTest(ctx context.Context, in MailTestIn) (MailTestOut, error)
+	// MailStatus: Numbers of the last 24 hours. Never a recipient.
+	MailStatus(ctx context.Context, in MailStatusIn) (MailStatusOut, error)
+	// QuotaStatus: Whether the file system can limit each site, and what they use.
+	QuotaStatus(ctx context.Context, in QuotaStatusIn) (QuotaStatusOut, error)
+	// QuotaSwitch: Switch the limits of the file system on or off. Off keeps all files.
+	QuotaSwitch(ctx context.Context, in QuotaSwitchIn) (QuotaSwitchOut, error)
+	// QuotaSet: The most that a site's files may take. 0 removes the limit.
+	QuotaSet(ctx context.Context, in QuotaSetIn) (QuotaSetOut, error)
 }
 
 // Table maps operation names to handlers.
@@ -3760,6 +4777,7 @@ func Table(h Handler) map[string]Op {
 		"pack.list":              define(false, 30*time.Second, h.PackList),
 		"pack.install":           define(true, 900*time.Second, h.PackInstall),
 		"pack.remove":            define(true, 300*time.Second, h.PackRemove),
+		"pack.script_runner":     define(true, 120*time.Second, h.PackScriptRunner),
 		"pack.configure":         define(true, 60*time.Second, h.PackConfigure),
 		"logs.summary":           define(false, 600*time.Second, h.LogsSummary),
 		"site.apply":             define(true, 180*time.Second, h.SiteApply),
@@ -3832,10 +4850,34 @@ func Table(h Handler) map[string]Op {
 		"stack.control":          define(true, 1800*time.Second, h.StackControl),
 		"stack.status":           define(false, 30*time.Second, h.StackStatus),
 		"stack.logs":             define(false, 30*time.Second, h.StackLogs),
+		"stack.backup":           define(true, 14400*time.Second, h.StackBackup),
+		"stack.backup_list":      define(false, 120*time.Second, h.StackBackupList),
+		"stack.restore":          define(true, 14400*time.Second, h.StackRestore),
 		"stack.exec":             define(true, 60*time.Second, h.StackExec),
 		"stack.delete":           define(true, 600*time.Second, h.StackDelete),
 		"panel.expose":           define(true, 30*time.Second, h.PanelExpose),
 		"panel.unexpose":         define(true, 30*time.Second, h.PanelUnexpose),
+		"panel.backup":           define(true, 3600*time.Second, h.PanelBackup),
+		"panel.backup_list":      define(false, 120*time.Second, h.PanelBackupList),
+		"panel.backup_password":  define(true, 120*time.Second, h.PanelBackupPassword),
+		"ssh.show":               define(false, 60*time.Second, h.SSHShow),
+		"ssh.apply":              define(true, 120*time.Second, h.SSHApply),
+		"ssh.confirm":            define(true, 60*time.Second, h.SSHConfirm),
+		"time.show":              define(false, 30*time.Second, h.TimeShow),
+		"time.set":               define(true, 300*time.Second, h.TimeSet),
+		"swap.show":              define(false, 30*time.Second, h.SwapShow),
+		"swap.set":               define(true, 900*time.Second, h.SwapSet),
+		"package.hold":           define(true, 60*time.Second, h.PackageHold),
+		"process.end":            define(true, 30*time.Second, h.ProcessEnd),
+		"journal.read":           define(false, 60*time.Second, h.JournalRead),
+		"disk.health":            define(false, 900*time.Second, h.DiskHealth),
+		"disk.test":              define(true, 30*time.Second, h.DiskTest),
+		"mail.apply":             define(true, 30*time.Second, h.MailApply),
+		"mail.test":              define(true, 60*time.Second, h.MailTest),
+		"mail.status":            define(false, 30*time.Second, h.MailStatus),
+		"quota.status":           define(false, 30*time.Second, h.QuotaStatus),
+		"quota.switch":           define(true, 1800*time.Second, h.QuotaSwitch),
+		"quota.set":              define(true, 30*time.Second, h.QuotaSet),
 	}
 }
 
@@ -3957,6 +4999,11 @@ func (c *Client) PackInstall(ctx context.Context, in PackInstallIn) (PackInstall
 // PackRemove: Remove a pack with its units, its socket and the files kept for it.
 func (c *Client) PackRemove(ctx context.Context, in PackRemoveIn) (PackRemoveOut, error) {
 	return call[PackRemoveIn, PackRemoveOut](ctx, c, "pack.remove", 300*time.Second, in)
+}
+
+// PackScriptRunner: Write or remove the units of the script runner for modules (ADR 032). Nothing runs between calls.
+func (c *Client) PackScriptRunner(ctx context.Context, in PackScriptRunnerIn) (PackScriptRunnerOut, error) {
+	return call[PackScriptRunnerIn, PackScriptRunnerOut](ctx, c, "pack.script_runner", 120*time.Second, in)
 }
 
 // PackConfigure: Allow a pack to reach the owner's own server, besides public addresses. Without a server only those.
@@ -4319,6 +5366,21 @@ func (c *Client) StackLogs(ctx context.Context, in StackLogsIn) (StackLogsOut, e
 	return call[StackLogsIn, StackLogsOut](ctx, c, "stack.logs", 30*time.Second, in)
 }
 
+// StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
+func (c *Client) StackBackup(ctx context.Context, in StackBackupIn) (StackBackupOut, error) {
+	return call[StackBackupIn, StackBackupOut](ctx, c, "stack.backup", 14400*time.Second, in)
+}
+
+// StackBackupList: Snapshots of a stack.
+func (c *Client) StackBackupList(ctx context.Context, in StackBackupListIn) (StackBackupListOut, error) {
+	return call[StackBackupListIn, StackBackupListOut](ctx, c, "stack.backup_list", 120*time.Second, in)
+}
+
+// StackRestore: Replace the volumes and the bind-mounted project files of a stack with those of a snapshot. The Compose file, .env and the panel's files stay. Containers are stopped afterwards; stack.control starts them.
+func (c *Client) StackRestore(ctx context.Context, in StackRestoreIn) (StackRestoreOut, error) {
+	return call[StackRestoreIn, StackRestoreOut](ctx, c, "stack.restore", 14400*time.Second, in)
+}
+
 // StackExec: Run a command inside a container of the stack, for game consoles.
 func (c *Client) StackExec(ctx context.Context, in StackExecIn) (StackExecOut, error) {
 	return call[StackExecIn, StackExecOut](ctx, c, "stack.exec", 60*time.Second, in)
@@ -4337,4 +5399,109 @@ func (c *Client) PanelExpose(ctx context.Context, in PanelExposeIn) (PanelExpose
 // PanelUnexpose: Back to loopback only.
 func (c *Client) PanelUnexpose(ctx context.Context, in PanelUnexposeIn) (PanelUnexposeOut, error) {
 	return call[PanelUnexposeIn, PanelUnexposeOut](ctx, c, "panel.unexpose", 30*time.Second, in)
+}
+
+// PanelBackup: Encrypted restic snapshot of the panel, its database and its key included.
+func (c *Client) PanelBackup(ctx context.Context, in PanelBackupIn) (PanelBackupOut, error) {
+	return call[PanelBackupIn, PanelBackupOut](ctx, c, "panel.backup", 3600*time.Second, in)
+}
+
+// PanelBackupList: Snapshots of the panel.
+func (c *Client) PanelBackupList(ctx context.Context, in PanelBackupListIn) (PanelBackupListOut, error) {
+	return call[PanelBackupListIn, PanelBackupListOut](ctx, c, "panel.backup_list", 120*time.Second, in)
+}
+
+// PanelBackupPassword: Change the password of the panel's repository, if there is one. It can run again with the same input.
+func (c *Client) PanelBackupPassword(ctx context.Context, in PanelBackupPasswordIn) (PanelBackupPasswordOut, error) {
+	return call[PanelBackupPasswordIn, PanelBackupPasswordOut](ctx, c, "panel.backup_password", 120*time.Second, in)
+}
+
+// SSHShow: How people can sign in over SSH. Takes back a change whose time is over.
+func (c *Client) SSHShow(ctx context.Context, in SSHShowIn) (SSHShowOut, error) {
+	return call[SSHShowIn, SSHShowOut](ctx, c, "ssh.show", 60*time.Second, in)
+}
+
+// SSHApply: Change how people sign in over SSH. Goes back by itself after two minutes without ssh.confirm.
+func (c *Client) SSHApply(ctx context.Context, in SSHApplyIn) (SSHApplyOut, error) {
+	return call[SSHApplyIn, SSHApplyOut](ctx, c, "ssh.apply", 120*time.Second, in)
+}
+
+// SSHConfirm: Keep the last change of ssh.apply.
+func (c *Client) SSHConfirm(ctx context.Context, in SSHConfirmIn) (SSHConfirmOut, error) {
+	return call[SSHConfirmIn, SSHConfirmOut](ctx, c, "ssh.confirm", 60*time.Second, in)
+}
+
+// TimeShow: Time zone and whether the clock is set over the network.
+func (c *Client) TimeShow(ctx context.Context, in TimeShowIn) (TimeShowOut, error) {
+	return call[TimeShowIn, TimeShowOut](ctx, c, "time.show", 30*time.Second, in)
+}
+
+// TimeSet: Set the time zone, and switch the clock's service on.
+func (c *Client) TimeSet(ctx context.Context, in TimeSetIn) (TimeSetOut, error) {
+	return call[TimeSetIn, TimeSetOut](ctx, c, "time.set", 300*time.Second, in)
+}
+
+// SwapShow: The panel's swap file and what else there is.
+func (c *Client) SwapShow(ctx context.Context, in SwapShowIn) (SwapShowOut, error) {
+	return call[SwapShowIn, SwapShowOut](ctx, c, "swap.show", 30*time.Second, in)
+}
+
+// SwapSet: Create, resize or remove the panel's swap file. 0 removes it.
+func (c *Client) SwapSet(ctx context.Context, in SwapSetIn) (SwapSetOut, error) {
+	return call[SwapSetIn, SwapSetOut](ctx, c, "swap.set", 900*time.Second, in)
+}
+
+// PackageHold: Keep a package at its version, or let it go on.
+func (c *Client) PackageHold(ctx context.Context, in PackageHoldIn) (PackageHoldOut, error) {
+	return call[PackageHoldIn, PackageHoldOut](ctx, c, "package.hold", 60*time.Second, in)
+}
+
+// ProcessEnd: End a process of a site or a stack, never one of the system. started protects against a number that was given away again.
+func (c *Client) ProcessEnd(ctx context.Context, in ProcessEndIn) (ProcessEndOut, error) {
+	return call[ProcessEndIn, ProcessEndOut](ctx, c, "process.end", 30*time.Second, in)
+}
+
+// JournalRead: Lines of the system log.
+func (c *Client) JournalRead(ctx context.Context, in JournalReadIn) (JournalReadOut, error) {
+	return call[JournalReadIn, JournalReadOut](ctx, c, "journal.read", 60*time.Second, in)
+}
+
+// DiskHealth: What the disks report about themselves. Serial numbers stay on the server.
+func (c *Client) DiskHealth(ctx context.Context, in DiskHealthIn) (DiskHealthOut, error) {
+	return call[DiskHealthIn, DiskHealthOut](ctx, c, "disk.health", 900*time.Second, in)
+}
+
+// DiskTest: Start the short self-test of a disk.
+func (c *Client) DiskTest(ctx context.Context, in DiskTestIn) (DiskTestOut, error) {
+	return call[DiskTestIn, DiskTestOut](ctx, c, "disk.test", 30*time.Second, in)
+}
+
+// MailApply: Let sites send through a mail provider. enabled false removes the socket and the password.
+func (c *Client) MailApply(ctx context.Context, in MailApplyIn) (MailApplyOut, error) {
+	return call[MailApplyIn, MailApplyOut](ctx, c, "mail.apply", 30*time.Second, in)
+}
+
+// MailTest: Send a test message with the stored settings.
+func (c *Client) MailTest(ctx context.Context, in MailTestIn) (MailTestOut, error) {
+	return call[MailTestIn, MailTestOut](ctx, c, "mail.test", 60*time.Second, in)
+}
+
+// MailStatus: Numbers of the last 24 hours. Never a recipient.
+func (c *Client) MailStatus(ctx context.Context, in MailStatusIn) (MailStatusOut, error) {
+	return call[MailStatusIn, MailStatusOut](ctx, c, "mail.status", 30*time.Second, in)
+}
+
+// QuotaStatus: Whether the file system can limit each site, and what they use.
+func (c *Client) QuotaStatus(ctx context.Context, in QuotaStatusIn) (QuotaStatusOut, error) {
+	return call[QuotaStatusIn, QuotaStatusOut](ctx, c, "quota.status", 30*time.Second, in)
+}
+
+// QuotaSwitch: Switch the limits of the file system on or off. Off keeps all files.
+func (c *Client) QuotaSwitch(ctx context.Context, in QuotaSwitchIn) (QuotaSwitchOut, error) {
+	return call[QuotaSwitchIn, QuotaSwitchOut](ctx, c, "quota.switch", 1800*time.Second, in)
+}
+
+// QuotaSet: The most that a site's files may take. 0 removes the limit.
+func (c *Client) QuotaSet(ctx context.Context, in QuotaSetIn) (QuotaSetOut, error) {
+	return call[QuotaSetIn, QuotaSetOut](ctx, c, "quota.set", 30*time.Second, in)
 }

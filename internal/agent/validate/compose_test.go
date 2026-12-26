@@ -53,6 +53,18 @@ configs: {site: {file: ./site.conf}, inline: {content: "x ${Y}"}}
 secrets: {token: {environment: TOKEN}}
 `
 
+func TestStopTimeIsLimited(t *testing.T) {
+	for value, fine := range map[string]bool{
+		"90s": true, "2m": true, "1m30s": true, "2m0s": true, "10m": true, "10m0.1s": false, "11m": false, "1h": false, "1d": false, "30": false, "-1s": false,
+		"${GRACE}": false, "99999999999h": false, "999999999h999999999h": false, "[1s]": false, "": false,
+	} {
+		err := ComposeFile("services: {a: {image: x, stop_grace_period: " + value + "}}")
+		if (err == nil) != fine {
+			t.Errorf("%q: %v", value, err)
+		}
+	}
+}
+
 func TestLintComposeAccepts(t *testing.T) {
 	for _, f := range LintCompose(goodCompose) {
 		if f.Blocking {

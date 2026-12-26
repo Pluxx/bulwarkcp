@@ -66,7 +66,7 @@ func installSandbox(site string) []string {
 // AppFetchSandbox has the internet, but reaches neither this server nor its network.
 func AppFetchSandbox(site string, resolvers []string) []string {
 	return append(installSandbox(site), "RuntimeMaxSec=1200",
-		"IPAddressDeny="+strings.Join(privateRanges, " "), "IPAddressAllow="+strings.Join(resolvers, " "))
+		"IPAddressDeny="+closedNetworks(), "IPAddressAllow="+strings.Join(resolvers, " "))
 }
 
 // AppSetupSandbox reaches the database and nothing else.

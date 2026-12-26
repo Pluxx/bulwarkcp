@@ -12,7 +12,7 @@
   import State from '#lib/ui/State.svelte';
   import JobState from '#lib/features/jobs/JobState.svelte';
   import Time from '#lib/ui/Time.svelte';
-  import { uptimeOptions } from '#lib/features/monitoring/uptime.ts';
+  import { kindOf, uptimeOptions } from '#lib/features/monitoring/uptime.ts';
   import { failedDeploy } from './builds.ts';
   import { joinCommand } from './draft.ts';
   import { APPS, isApp } from './apps.ts';
@@ -47,7 +47,7 @@
   const checks = createQuery(() => ({ ...uptimeOptions(), enabled: allowed('listUptime') }));
   const ORDER = ['down', 'unknown', 'up'];
   /** The worst of the site's checks; one that is off counts last. */
-  const check = $derived((checks.data ?? []).filter((one) => one.site_id === site.id).sort((a, b) => Number(b.enabled) - Number(a.enabled) || ORDER.indexOf(a.state) - ORDER.indexOf(b.state))[0]);
+  const check = $derived((checks.data ?? []).filter((one) => one.site_id === site.id && kindOf(one) === 'http').sort((a, b) => Number(b.enabled) - Number(a.enabled) || ORDER.indexOf(a.state) - ORDER.indexOf(b.state))[0]);
   const failed = $derived(failedDeploy(jobs.data));
 
   const running = $derived(jobs.data?.findLast((job) => !isOver(job.state) && !isPlanned(job)));
@@ -76,7 +76,7 @@
 <SiteStart {site} />
 {#if git.data && !git.data.repository && site.state === 'active' && !running && allowed('listFiles')}<PutCode {site} />{/if}
 
-<ul class="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+<ul class="grid grid-cols-2 gap-2 wrap-break-word hyphens-auto sm:grid-cols-3 sm:gap-3 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
   <Tile icon="activity" label={t('process')} loading={units.isLoading} failed={units.isError}>
     {#if !hasProcess(site.config.kind)}{t('noProcess')}
     {:else if main}<State state={main.active === 'active' ? 'running' : main.active} good />{:else}{t('unknown')}{/if}
@@ -111,7 +111,7 @@
       {#if !check}{t('unwatched')}{:else}<State state={check.enabled ? check.state : 'disabled'} label={check.enabled && check.state === 'unknown' ? t('waiting') : undefined} />{/if}
       {#snippet note()}
         {#if !check}{#if allowed('createUptime')}<a class="link" href="/monitoring/uptime?site={site.id}">{t('watch')}</a>{/if}
-        {:else}{!check.enabled ? `${t('checkOff')}. ` : check.state === 'down' ? `${check.last_error} ` : check.state === 'up' ? `${t('answered', { ms: check.last_ms })}. ` : ''}<a class="link" href="/monitoring/uptime">{t('checks')}</a>{/if}
+        {:else}{!check.enabled ? `${t('checkOff')}. ` : check.state === 'down' ? `${check.last_error} ` : check.state === 'up' && check.last_ms ? `${t('answered', { ms: check.last_ms })}. ` : ''}<a class="link" href="/monitoring/uptime">{t('checks')}</a>{/if}
       {/snippet}
     </Tile>
   {/if}

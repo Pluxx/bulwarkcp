@@ -2,15 +2,22 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/agent/siteops"
+	"bulwarkcp/internal/agent/validate"
 )
 
 const (
@@ -23,6 +30,8 @@ const (
 type resticJob struct {
 	Action      string
 	Site        string
+	Stack       string // instead of Site
+	Panel       bool   // the panel itself, instead of Site
 	Repository  string
 	Password    string
 	Env         []ops.Env
@@ -30,9 +39,13 @@ type resticJob struct {
 	KeepWeekly  int
 	KeepMonthly int
 	KeepAll     bool
+	Host        string // see host
+	CutOff      bool   // the last work of this server with the repository did not end, so its lock may be left
+	NewPassword string
 	Snapshot    string
 	Folder      string
 	Cloud       []ops.CloudAccount
+	stdin       io.Reader // what follows the job on the helper's stdin, and in the helper what restic reads
 }
 
 func (j resticJob) storage() storage { return storage{j.Repository, j.Env, j.Cloud} }
@@ -49,6 +62,13 @@ var resticEnv = []string{
 
 func (j resticJob) check() error {
 	if err := checkStorage(j.Repository, j.Env, j.Cloud); err != nil {
+		return err
+	}
+	if j.Panel {
+		return nil
+	}
+	if j.Stack != "" {
+		_, err := findStack(j.Stack)
 		return err
 	}
 	return checkSite(j.Site)
@@ -70,7 +90,7 @@ func checkStorage(repository string, env []ops.Env, cloud []ops.CloudAccount) er
 func (a *Agent) BackupRun(ctx context.Context, in ops.BackupRunIn) (out ops.BackupRunOut, err error) {
 	job := resticJob{
 		Action: "backup", Site: in.Site, Repository: in.Repository, Password: in.Password, Env: in.Env, Cloud: in.Cloud,
-		KeepDaily: in.KeepDaily, KeepWeekly: in.KeepWeekly, KeepMonthly: in.KeepMonthly, KeepAll: in.KeepAll,
+		KeepDaily: in.KeepDaily, KeepWeekly: in.KeepWeekly, KeepMonthly: in.KeepMonthly, KeepAll: in.KeepAll, Host: in.Host,
 	}
 	if err := job.check(); err != nil {
 		return out, err
@@ -91,11 +111,14 @@ func (a *Agent) BackupRun(ctx context.Context, in ops.BackupRunIn) (out ops.Back
 	}
 	err = askRestic(ctx, job, &out)
 	out.Token = ready.Token
-	return out, err
+	return out, job.ended(err)
 }
 
 // prepareRepository runs without the site, so that rclone has a place for a new token. The backup then starts with that one.
 func prepareRepository(ctx context.Context, job *resticJob) (out ops.BackupRunOut, err error) {
+	if err := job.begin(); err != nil {
+		return out, err
+	}
 	first := *job
 	first.Action = "prepare"
 	if err := askRestic(ctx, first, &out); err != nil || out.Token == "" {
@@ -105,6 +128,38 @@ func prepareRepository(ctx context.Context, job *resticJob) (out ops.BackupRunOu
 	account.Token = out.Token
 	job.Cloud = []ops.CloudAccount{account}
 	return out, nil
+}
+
+// unfinishedMark is there from the start of a backup or restore until one succeeds, also when the server stops in between.
+func (j resticJob) unfinishedMark() string {
+	return filepath.Join(resticCache, fmt.Sprintf("unfinished-%x", sha256.Sum256([]byte(j.Repository))))
+}
+
+func (j *resticJob) begin() error {
+	if err := os.MkdirAll(resticCache, 0o700); err != nil {
+		return err
+	}
+	j.CutOff = exists(j.unfinishedMark())
+	return fsx.WriteFile(j.unfinishedMark(), nil, 0o600, 0)
+}
+
+func (j resticJob) ended(err error) error {
+	if err != nil && !lockedByOthers(err) {
+		return err
+	}
+	if err == nil && j.CutOff && slices.Contains([]string{"dump", "list", "load"}, j.Action) { // these leave the old lock where it is
+		return nil
+	}
+	if gone := os.Remove(j.unfinishedMark()); gone != nil && !errors.Is(gone, fs.ErrNotExist) { // a restore can end at the same time
+		return errors.Join(err, gone)
+	}
+	return err
+}
+
+// lockedByOthers: our own locks were removed before, so this one isn't ours, and the next run must not take it for that.
+func lockedByOthers(err error) bool {
+	var e *exec.Error
+	return errors.As(err, &e) && strings.Contains(e.Output, "repository is already locked")
 }
 
 func (a *Agent) BackupList(ctx context.Context, in ops.BackupListIn) (out ops.BackupListOut, err error) {
@@ -164,7 +219,14 @@ func (a *Agent) unpackSite(ctx context.Context, site, id string, inPlace bool, l
 			return err
 		}
 		defer unlock()
-	} else {
+	}
+	// At its limit, a site would be left with half of its live files. Its own limit bounds the room: the panel doesn't let more come back.
+	done, err := giveRoom(ctx, site, func(own int64) (int64, error) { return min(limit, own), nil })
+	if err != nil {
+		return err
+	}
+	defer done()
+	if !inPlace {
 		target += "/" + ops.RestoredCopy(id)
 		// Only the site's user may enter: the copy also holds what lies outside of the document root, and database dumps.
 		if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Env, Args: []string{"mkdir", "-p", "--mode=0700", "--", target}, User: siteUser(site)}); err != nil {
@@ -182,7 +244,8 @@ func (a *Agent) unpackSite(ctx context.Context, site, id string, inPlace bool, l
 	err = pipe(source, func(r io.Reader) error {
 		bound.Reader = r
 		stream := &meter{Reader: bound, report: func(n int64) { progress(ctx, "%d MB restored", n>>20) }}
-		_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Tar, Args: args, User: siteUser(site), Stdin: stream})
+		// The sandbox bounds where links lead that the site puts in the way.
+		_, err := exec.Host(ctx, exec.Cmd{Bin: exec.Tar, Args: args, Stdin: stream}, siteops.Sandbox(site)...)
 		return err
 	})
 	if bound.reached != nil { // what the programs say about the end of the stream explains nothing
@@ -198,10 +261,10 @@ func localRepository(repository string) (string, bool) {
 
 // runRestic starts the helper as root with a single capability: reading all files.
 func runRestic(ctx context.Context, job resticJob, stdout io.Writer) error {
-	if err := os.MkdirAll(resticCache, 0o700); err != nil {
+	if err := job.begin(); err != nil {
 		return err
 	}
-	return resticUnit(job).run(ctx, stdout)
+	return job.ended(resticUnit(job).run(ctx, stdout))
 }
 
 func askRestic(ctx context.Context, job resticJob, out any) error {
@@ -212,14 +275,20 @@ func askRestic(ctx context.Context, job resticJob, out any) error {
 }
 
 func resticUnit(job resticJob) sealedUnit {
-	u := sealedUnit{helper: "restic", job: job, readable: []string{exec.Restic.String()}, writable: []string{resticCache}, secrets: storageSecrets(job.Env, job.Cloud)}
-	u.secrets = append(u.secrets, job.Password)
+	u := sealedUnit{helper: "restic", job: job, stdin: job.stdin, readable: []string{exec.Restic.String()}, writable: []string{resticCache}, secrets: storageSecrets(job.Env, job.Cloud)}
+	u.secrets = append(u.secrets, job.Password, job.NewPassword)
 	if job.readsSite() {
 		site := sitePath(job.Site)
 		u.site = []string{site + "/app", site + "/backups", "-" + siteState(job.Site)}
 	}
+	if job.Action == "panel" {
+		u.readable = append(u.readable, panelStage)
+	}
 	if name, ok := localRepository(job.Repository); ok {
 		u.writable, u.offline = append(u.writable, name), true
+		if panel, ok := localRepository(validate.PanelRepository(job.Repository)); ok { // has a password of its own, which a site could try to guess
+			u.hidden = []string{"-" + panel}
+		}
 	}
 	u.rclone = isCloud(job.Repository)
 	return u

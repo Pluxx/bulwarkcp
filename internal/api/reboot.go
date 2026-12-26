@@ -8,6 +8,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/jobs"
 )
@@ -38,7 +39,7 @@ func rebootDelay(in apigen.RebootInput, now time.Time) (time.Duration, error) {
 }
 
 func (s *Server) ScheduleReboot(ctx context.Context, in apigen.ScheduleRebootRequestObject) (apigen.ScheduleRebootResponseObject, error) {
-	delay, err := rebootDelay(*in.Body, time.Now())
+	delay, err := rebootDelay(*in.Body, clock.Now())
 	if err != nil {
 		return nil, err
 	}

@@ -32,14 +32,14 @@
   const THEME_ICONS: Record<ThemeChoice, IconName> = { light: 'sun', dark: 'moon', system: 'monitor' };
 </script>
 
-<header class="safe-x z-30 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-surface px-2 sm:gap-1.5 sm:px-4">
+<header class="safe-x z-30 flex h-14 shrink-0 items-center border-b border-border bg-surface px-1.5 max-sm:[&_.btn-icon]:min-w-[40px] sm:gap-1.5 sm:px-4">
   <button type="button" class="btn btn-ghost btn-icon lg:hidden" aria-label={t('menu')} aria-controls="sidebar" aria-expanded={menuOpen} onclick={onmenu}><Icon name="menu" /></button>
-  <a href="/" class="flex shrink-0 items-center gap-2 rounded-md px-1 lg:hidden" aria-label={t('home')}>
+  <a href="/" class="flex shrink-0 items-center gap-2 rounded-md px-1 pointer-coarse:py-[8px] lg:hidden" aria-label={t('home')}>
     <Logo />
   </a>
   <button
     type="button"
-    class="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border-strong px-2.5 text-[13px] text-muted hover:border-fg hover:text-fg max-md:w-9 max-md:justify-center max-md:px-0 md:w-80"
+    class="flex h-9 min-w-0 items-center gap-2 rounded-md border border-border-strong px-2.5 text-[13px] text-muted hover:border-fg hover:text-fg pointer-coarse:h-[44px] max-md:w-[40px] max-md:justify-center max-md:border-transparent max-md:px-0 md:w-80"
     aria-keyshortcuts={mac ? 'Meta+K' : 'Control+K'}
     onclick={onsearch}
     onpointerenter={() => void import('./Palette.svelte').catch(() => {})}
@@ -68,7 +68,7 @@
   >
     {#snippet trigger()}<Icon name={THEME_ICONS[theme.choice]} />{/snippet}
   </Menu>
-  <LanguageMenu />
+  <LanguageMenu class="btn btn-ghost btn-icon max-sm:hidden" />
   <Menu
     label={t('account')}
     class="btn btn-ghost btn-icon"

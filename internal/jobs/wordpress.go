@@ -87,7 +87,7 @@ func init() {
 		if _, err := onlineSite(ctx, r, a.SiteID); err != nil {
 			return errors.Join(err, restoreConfig(context.WithoutCancel(ctx), r, a.SiteID, a.Applied, a.Previous))
 		}
-		if err := applyOrRevert(ctx, r, SiteArgs{SiteID: a.SiteID, Previous: a.Previous}); err != nil {
+		if err := applyOrRevert(ctx, r, SiteArgs{SiteID: a.SiteID, Previous: a.Previous, Applied: a.Applied}); err != nil {
 			return err
 		}
 		undo := func(ctx context.Context) error { return restoreConfig(ctx, r, a.SiteID, a.Applied, a.Previous) }

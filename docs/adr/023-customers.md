@@ -17,7 +17,7 @@ for which an administrator chose something else.
 **Storage** counts files, databases and backups. Backups count with the space they really take: the repository stores equal data of several
 snapshots once. It is measured after each backup, sites daily and after large changes. A customer over the limit can delete and edit, but not
 upload, deploy, import, back up by hand or create anything. Planned backups go on, because a customer without backups is the worse outcome; the plan, which
-only an administrator sets, limits their number. It is no quota of the file system: SFTP and the site itself can write past it. So sites
+only an administrator sets, limits their number. By itself it is no quota of the file system: SFTP and the site can write past it, unless the feature `quota` is on (ADR 033). So sites
 of customers with a limit are measured every hour, and an owner gets an alert when one is over.
 
 **What a site of a customer can be.** A PHP or static website. Nginx snippets, proxies, programs of their own, FrankenPHP, Redis, wildcard domains and limits

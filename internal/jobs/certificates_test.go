@@ -46,7 +46,14 @@ func (f *fakeCA) Obtain(_ context.Context, account acme.Account, o acme.Order) (
 		return "", "", f.fail
 	}
 	key, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	c := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: "Fake CA"}, DNSNames: o.Domains, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Duration(90*24+len(f.orders)) * time.Hour)}
+	c := &x509.Certificate{SerialNumber: big.NewInt(time.Now().UnixNano()), Subject: pkix.Name{CommonName: "Fake CA"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Duration(90*24+len(f.orders)) * time.Hour)}
+	for _, name := range o.Domains {
+		if ip := net.ParseIP(name); ip != nil {
+			c.IPAddresses, c.NotAfter = append(c.IPAddresses, ip), time.Now().Add(time.Duration(159+len(f.orders))*time.Hour)
+		} else {
+			c.DNSNames = append(c.DNSNames, name)
+		}
+	}
 	der, err := x509.CreateCertificate(rand.Reader, c, c, &key.PublicKey, key)
 	raw, _ := x509.MarshalPKCS8PrivateKey(key)
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: raw})), err
@@ -275,11 +282,39 @@ func TestPanelHostname(t *testing.T) {
 	setting(SettingHostname, "old.test")
 	setting(SettingHostnameWanted, "new.test")
 	setting(SettingPanelIPs, `["203.0.113.0/24"]`)
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := r.Store.DB.ExecContext(t.Context(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO users (id, email, name, role, password_hash, created_at) VALUES (1, 'a@example.com', 'a', 'owner', '', 1)")
+	signIn := func() {
+		exec("INSERT OR REPLACE INTO sessions (id, token_hash, user_id, state, csrf, created_at, seen_at, reauth_at, ip, user_agent) VALUES (1, x'01', 1, 'full', '', ?1, ?1, 0, '', '')", time.Now().Unix())
+	}
+	signedIn := func() (n int) {
+		if err := r.Store.DB.QueryRowContext(t.Context(), "SELECT count(*) FROM sessions").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	former := func(domain string) string {
+		t.Helper()
+		name, err := FormerPanelName(t.Context(), r.Store.Queries, domain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	signIn()
 	if err := applyPanel(t.Context(), r, struct{}{}); err == nil {
 		t.Fatal("no DNS record, but no error")
 	}
 	if name, _ := r.Store.Setting(t.Context(), SettingHostname); name != "old.test" || len(ca.orders) != 0 {
 		t.Fatalf("the old name is gone: %q", name)
+	}
+	if signedIn() != 1 || former("old.test") != "" {
+		t.Fatal("a move that failed ended sessions, or gave the name up")
 	}
 	newCA(t, ownAddress)
 	if err := applyPanel(t.Context(), r, struct{}{}); err != nil {
@@ -288,6 +323,142 @@ func TestPanelHostname(t *testing.T) {
 	name, _ := r.Store.Setting(t.Context(), SettingHostname)
 	if name != "new.test" || !slices.Equal(agent.inputs("panel.expose", "certificate"), []any{"new.test"}) {
 		t.Fatalf("%q %v", name, agent.inputs("panel.expose", "certificate"))
+	}
+	if signedIn() != 0 || former("old.test") != "old.test" {
+		t.Fatal("sessions outlive the move, or the former name is free")
+	}
+	signIn()
+	if err := applyPanel(t.Context(), r, struct{}{}); err != nil || signedIn() != 1 {
+		t.Fatalf("the same name again ended the sessions: %v", err)
+	}
+	move := func(name string) {
+		t.Helper()
+		if err := panelApplied(t.Context(), r, PanelTarget{Hostname: name}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range maxFormerNames {
+		move(fmt.Sprintf("n%d.test", i))
+	}
+	move("")
+	move("n3.test")
+	if former("old.test") != "" || former("n9.test") == "" || former("n3.test") != "" || signedIn() != 0 {
+		t.Error("the list keeps the wrong names")
+	}
+}
+
+func TestUploadsInFrontOfThePanel(t *testing.T) {
+	r, _ := newRun(t)
+	ca := newCA(t, ownAddress)
+	add := func(name string) db.Certificate {
+		t.Helper()
+		chain, _, err := (&fakeCA{t: t}).Obtain(t.Context(), acme.Account{Key: "account-key"}, acme.Order{Domains: []string{"panel.test"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert, err := r.Store.CreateCertificate(t.Context(), db.CreateCertificateParams{Name: name, Domains: `["panel.test"]`, Kind: "custom", Challenge: acme.HTTP01, ChainPem: chain})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Store.DB.ExecContext(t.Context(), "UPDATE certificates SET not_after = ?, state = 'valid' WHERE id = ?", time.Now().AddDate(9, 0, 0).Unix(), cert.ID); err != nil {
+			t.Fatal(err)
+		}
+		return cert
+	}
+	used := func() string {
+		t.Helper()
+		cert, err := panelCertificate(t.Context(), r, "panel.test")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cert.Name
+	}
+	add("planted")
+	if got := used(); got != "panel.test" || len(ca.orders) != 1 {
+		t.Fatalf("an unknown upload serves the panel: %s", got)
+	}
+	if err := MarkUpload(t.Context(), r.Store.Queries, "planted", true); err != nil || used() != "planted" {
+		t.Fatalf("the upload of an owner isn't used: %v", err)
+	}
+	if err := MarkUpload(t.Context(), r.Store.Queries, "planted", false); err != nil || used() != "panel.test" {
+		t.Fatalf("somebody else has replaced it: %v", err)
+	}
+	if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: "panel_applied", Value: `{"hostname":"panel.test","certificate":"planted"}`}); err != nil || used() != "planted" {
+		t.Fatalf("the one in use since an earlier version is dropped: %v", err)
+	}
+}
+
+func TestPanelAtAddress(t *testing.T) {
+	r, agent := newRun(t)
+	ca := newCA(t, ownAddress)
+	want := func(hostname string) error {
+		t.Helper()
+		if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: SettingHostnameWanted, Value: hostname}); err != nil {
+			t.Fatal(err)
+		}
+		return applyPanel(t.Context(), r, struct{}{})
+	}
+	if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: SettingPanelIPs, Value: `["0.0.0.0/0"]`}); err != nil {
+		t.Fatal(err)
+	}
+	if err := want("198.51.100.9"); err == nil || len(ca.orders) != 0 {
+		t.Fatalf("the CA was asked for a foreign address: %v", err)
+	}
+	if err := want(ownAddress); err != nil {
+		t.Fatal(err)
+	}
+	if len(ca.orders) != 1 || ca.orders[0].Profile != acme.ShortLived || ca.orders[0].Challenge != acme.HTTP01 {
+		t.Fatalf("%+v", ca.orders)
+	}
+	if got := agent.inputs("panel.expose", "hostname"); !slices.Equal(got, []any{ownAddress}) || r.Result != "https://"+ownAddress {
+		t.Fatalf("%v %q", got, r.Result)
+	}
+	cert, err := r.Store.GetCertificateByName(t.Context(), ownAddress)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := time.Until(time.Unix(cert.RenewAt, 0)); left < 70*time.Hour || left > 85*time.Hour {
+		t.Errorf("renewed in %s", left)
+	}
+	ca.fail = errors.New("refused")
+	for range 3 {
+		if err := certificateFailed(t.Context(), r, reload(t, r, cert), ca.fail); err == nil {
+			t.Fatal("no error")
+		}
+	}
+	if again := time.Until(time.Unix(reload(t, r, cert).RenewAt, 0)); again > 4*time.Hour {
+		t.Errorf("the next attempt is in %s", again)
+	}
+
+	// The certificate of the address, and the one that was only tried, go with it.
+	deletes := func() (n int) {
+		for _, kind := range jobKinds(t, r) {
+			if kind == "certificate.delete" {
+				n++
+			}
+		}
+		return n
+	}
+	if n := deletes(); n != 1 {
+		t.Fatalf("%d certificates deleted at the address", n)
+	}
+	ca.fail = nil
+	if err := want("panel.test"); err != nil {
+		t.Fatal(err)
+	}
+	if n := deletes(); n < 2 {
+		t.Fatalf("%d deleted", n)
+	}
+}
+
+func TestCertificateNameOfAddress(t *testing.T) {
+	r, _ := newRun(t)
+	name, err := CertificateName(t.Context(), r.Store.Queries, "2001:db8::5")
+	if err != nil || name != "2001-db8--5" {
+		t.Fatal(name, err)
+	}
+	if got := PanelURL("2001:db8::5"); got != "https://[2001:db8::5]" {
+		t.Error(got)
 	}
 }
 
@@ -303,8 +474,7 @@ func TestStackRulesLeaveOtherChangesAlone(t *testing.T) {
 	if err := syncStackRules(t.Context(), r); err != nil || len(agent.inputs("firewall.apply", "rules")) != 0 {
 		t.Fatalf("a firewall that is off was switched on: %v", err)
 	}
-	rows, _ := r.Store.ListFirewallRules(t.Context())
-	token, err := LoadFirewall(t.Context(), r.Store, r.Agent, EnabledRules(rows))
+	token, err := LoadFirewall(t.Context(), r.Store, r.Agent, r.Box, WantedRules)
 	if err == nil {
 		err = ConfirmFirewall(t.Context(), r.Store, r.Agent, token)
 	}

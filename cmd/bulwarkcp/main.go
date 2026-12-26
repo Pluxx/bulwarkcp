@@ -30,6 +30,7 @@ const usage = `Usage: bulwarkcp <command>
   reset-2fa <email>      remove the second factor and the API tokens of an account; replaces the password if somebody guesses codes behind it
   clear-blocks           let blocked countries and networks in again
   update [--check]       update BulwarkCP, and go back if the new version doesn't work
+  restore-panel          bring the panel back from its backup, also on a new server; --help lists the options
   features               list optional features
   feature <name> on|off  switch an optional feature
   pack list              list the installed packs
@@ -126,8 +127,11 @@ func run(c command, args []string) error {
 	return c.run(ctx, &panel{st, box}, args)
 }
 
+// commandLine is who made a change with this program.
+const commandLine = "command line"
+
 func (p *panel) audit(ctx context.Context, action, target string) error {
-	return p.st.AddAudit(ctx, db.AddAuditParams{At: time.Now().Unix(), ActorType: "system", Actor: "command line", Action: action, Target: target, Detail: "{}", Ok: 1})
+	return p.st.AddAudit(ctx, db.AddAuditParams{At: time.Now().Unix(), ActorType: "system", Actor: commandLine, Action: action, Target: target, Detail: "{}", Ok: 1})
 }
 
 func setupLink(ctx context.Context, p *panel, _ []string) error {
@@ -137,7 +141,7 @@ func setupLink(ctx context.Context, p *panel, _ []string) error {
 	}
 	base := "http://localhost:8443"
 	if name, err := p.st.Setting(ctx, "hostname"); err == nil && name != "" {
-		base = "https://" + name
+		base = jobs.PanelURL(name)
 	}
 	fmt.Printf("%s/setup#%s\n", base, url.QueryEscape(token))
 	fmt.Fprintf(os.Stderr, "Valid until %s, for one use.\n", expires.Format("2006-01-02 15:04"))

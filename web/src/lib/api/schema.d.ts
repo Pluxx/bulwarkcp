@@ -1887,6 +1887,163 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stacks/{id}/backup-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backup schedule of a stack. 404 without one */
+        get: operations["getStackBackupPlan"];
+        /** Set the backup schedule of a stack */
+        put: operations["setStackBackupPlan"];
+        post?: never;
+        /** Remove the backup schedule of a stack. Its snapshots stay at the target */
+        delete: operations["deleteStackBackupPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshots of a stack, newest first */
+        get: operations["listStackBackups"];
+        put?: never;
+        /** Back up a stack now */
+        post: operations["runStackBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/backups/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Replace the data of a stack with a snapshot */
+        post: operations["restoreStackBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/modules/{module}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Page of a module for a stack, or the change that one of its buttons proposes. Changes nothing */
+        post: operations["showStackModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/modules/{module}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Carry out a change that showStackModule returned */
+        post: operations["applyStackModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Scripts that extend the panel */
+        get: operations["listModules"];
+        put?: never;
+        /** Add or update a module. The owner agrees to this file */
+        post: operations["addModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the header of a module without running it */
+        post: operations["checkModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{module}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a module. Stacks keep what it has set */
+        delete: operations["removeModule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules/{module}/back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go back to the script before the last update */
+        post: operations["revertModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/compose/check": {
         parameters: {
             query?: never;
@@ -2486,6 +2643,338 @@ export interface paths {
         get: operations["listProcesses"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel-backup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Backup plan of the panel itself */
+        get: operations["getPanelBackup"];
+        /** Change the backup plan of the panel */
+        put: operations["setPanelBackup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel-backup/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back up the panel now */
+        post: operations["runPanelBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel-backup/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Snapshots of the panel */
+        get: operations["listPanelBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/panel-rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What still has to be set up after the panel came back on another server */
+        get: operations["getPanelRebuild"];
+        put?: never;
+        /** Set up what is waiting or failed */
+        post: operations["startPanelRebuild"];
+        /** Leave the rest as it is */
+        delete: operations["endPanelRebuild"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ssh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How people sign in over SSH */
+        get: operations["getSsh"];
+        /** Change how people sign in over SSH. Goes back by itself without a confirmation */
+        put: operations["changeSsh"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ssh/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep the last change of the SSH sign-in */
+        post: operations["confirmSsh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Time zone and clock */
+        get: operations["getTime"];
+        /** Change the time zone or set the clock over the network */
+        put: operations["setTime"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Swap file */
+        get: operations["getSwap"];
+        /** Create, resize or remove the swap file */
+        put: operations["setSwap"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** System log */
+        get: operations["readSystemLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/processes/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End a process of a site or a stack */
+        post: operations["endProcess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/packages/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Packages that stay at their version */
+        get: operations["listHeldPackages"];
+        /** Keep a package at its version, or let it go on */
+        put: operations["holdPackage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/disk-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the disks report about themselves */
+        get: operations["listDiskHealth"];
+        put?: never;
+        /** Start a short self-test */
+        post: operations["testDisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Limits in the file system */
+        get: operations["getQuota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sending for sites */
+        get: operations["getMail"];
+        /** Change the mail provider */
+        put: operations["setMail"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a test message to yourself */
+        post: operations["testMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Earlier settings */
+        get: operations["listRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/revisions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings before and after a change */
+        get: operations["getRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/revisions/{id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go back to the settings before a change */
+        post: operations["undoRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/files/fetch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load a file from a URL into the site */
+        post: operations["fetchFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3356,6 +3845,14 @@ export interface components {
             worker_script?: string;
             /** @description How many copies of the worker script run, from 1 to max_children */
             workers?: number;
+            /** @description Such as Europe/Berlin. Empty = that of the server */
+            timezone?: string;
+            /** @description Fields a form may have. 0 = the default of PHP, 1000 */
+            max_input_vars?: number;
+            /** @description How long a session without a visit stays. 0 = the default of PHP, 24 minutes */
+            session_minutes?: number;
+            /** @description Keep compiled code in memory; on when missing */
+            opcache?: boolean;
         };
         Limits: {
             /** @description 0 means no limit. A site or stack always has one of at least 64 */
@@ -3400,6 +3897,8 @@ export interface components {
              */
             performance?: "save_memory" | "fast";
             page_cache?: components["schemas"]["PageCache"];
+            /** @description May send through the mail provider of the server, see feature mail */
+            mail?: boolean;
         };
         /** @description nginx keeps pages for visitors who are not signed in. Not for static sites */
         PageCache: {
@@ -3752,6 +4251,13 @@ export interface components {
             command: string[];
             timeout_s: number;
             enabled: boolean;
+            /** @description Make up for a run that was missed while the server was off */
+            catch_up?: boolean;
+            /**
+             * Format: int64
+             * @description Run only then, as a Unix time; schedule is empty
+             */
+            once_at?: number;
             last_run?: string;
             next_run?: string;
             result?: string;
@@ -3769,6 +4275,13 @@ export interface components {
             command: string[];
             timeout_s: number;
             enabled: boolean;
+            /** @description Make up for a run that was missed while the server was off */
+            catch_up?: boolean;
+            /**
+             * Format: int64
+             * @description Run only then, as a Unix time; schedule is empty
+             */
+            once_at?: number;
         };
         Database: {
             /** Format: int64 */
@@ -3912,6 +4425,11 @@ export interface components {
             /** Format: int64 */
             memory?: number;
             console?: boolean;
+            /** @description Modules that have a page for this stack, only in getStack */
+            modules?: {
+                name: string;
+                title: string;
+            }[];
             /** @description Names of the stored variables; values are never returned */
             env?: components["schemas"]["EnvVar"][];
             /** @description Stored answers of the recipe's form, for admins. Secrets carry no value */
@@ -3922,6 +4440,438 @@ export interface components {
             restart_needed?: boolean;
             /** @description Whether the firewall is on. When it is off, every published port is open to everyone. Missing when the agent can't say */
             firewall_active?: boolean;
+        };
+        StackBackupPlan: {
+            /** Format: int64 */
+            target_id: number;
+            hour: number;
+            keep_daily: number;
+            keep_weekly: number;
+            keep_monthly: number;
+            /** @description Stop the containers while their files are read. Without it a database or game world can be damaged in the copy */
+            stop: boolean;
+            enabled: boolean;
+            /** Format: int64 */
+            readonly last_run_at?: number;
+            /** Format: int64 */
+            readonly last_ok_at?: number;
+            /** Format: int64 */
+            readonly stored_bytes?: number;
+        };
+        StackBackup: {
+            id: string;
+            time: string;
+            /**
+             * Format: int64
+             * @description 0 when unknown
+             */
+            size: number;
+            /**
+             * @description planned is also a backup by hand. The others are the safety copy before a restore or a change by a module
+             * @enum {string}
+             */
+            reason: "planned" | "restore" | "module" | "unknown";
+            /** @description Whether the settings of that day can be restored */
+            settings: boolean;
+        };
+        StackRestoreInput: {
+            snapshot: string;
+            /** @description Also the Compose file, variables, limits and ports of that day */
+            settings: boolean;
+        };
+        ModuleScript: {
+            script: string;
+        };
+        ModuleInput: {
+            script: string;
+            /** @description What checkModule returned and the owner agreed to */
+            sha256: string;
+        };
+        ModuleHeader: {
+            name: string;
+            title: string;
+            summary: string;
+            version: string;
+            /** @description As the file says; nobody has checked it */
+            author: string;
+            recipes: string[];
+            hosts: string[];
+            /** @description Wants to be asked once a minute for stacks that need it */
+            background?: boolean;
+            sha256: string;
+        };
+        ModuleCheck: {
+            header: components["schemas"]["ModuleHeader"];
+            /** @description Missing when the module is new */
+            installed_version?: string;
+            /** @description Hosts that the installed version may not reach */
+            new_hosts: string[];
+            new_recipes: string[];
+            /** @description It asks for work every minute, and the installed version does not */
+            new_background?: boolean;
+        };
+        Module: {
+            header: components["schemas"]["ModuleHeader"];
+            /** Format: int64 */
+            added_at: number;
+            /** @description Empty without a way back */
+            previous_version: string;
+            /** @description How many stacks it has set something for */
+            stacks: number;
+        };
+        ModuleCall: {
+            language: string;
+            /** @description Left out for the first page, which a button with the action home also leads to */
+            action?: string;
+            args?: {
+                [key: string]: string;
+            };
+        };
+        ModuleApply: {
+            call: components["schemas"]["ModuleCall"];
+            /** @description The id of the change that was shown */
+            change: string;
+            /** @description Needed when the stack has no backup plan */
+            without_backup: boolean;
+        };
+        /** @description Either blocks or a change */
+        ModuleAnswer: {
+            blocks?: components["schemas"]["ModuleBlock"][];
+            change?: components["schemas"]["ModuleChange"];
+        };
+        ModuleBlock: {
+            /** @enum {string} */
+            kind: "heading" | "text" | "notice" | "table" | "form" | "buttons";
+            /** @description Plain text of a heading */
+            text?: string;
+            /** @enum {string} */
+            tone?: "info" | "warning" | "danger" | "success";
+            /** @description Name of a table */
+            caption?: string;
+            columns?: string[];
+            rows?: components["schemas"]["ModuleRow"][];
+            /** @description Shown instead of a table without rows */
+            empty?: string;
+            fields?: components["schemas"]["ModuleField"][];
+            /** @description A form has exactly one */
+            buttons?: components["schemas"]["ModuleButton"][];
+        };
+        ModuleRow: {
+            cells: components["schemas"]["ModuleCell"][];
+            buttons: components["schemas"]["ModuleButton"][];
+        };
+        ModuleCell: {
+            text: string;
+            /** @description A second */
+            note?: string;
+            /** @description https and a host of the header */
+            url?: string;
+            /** @enum {string} */
+            tone?: "info" | "warning" | "danger" | "success";
+        };
+        ModuleField: {
+            name: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "search" | "select";
+            value: string;
+            options?: components["schemas"]["ModuleOption"][];
+        };
+        ModuleOption: {
+            value: string;
+            label: string;
+        };
+        ModuleButton: {
+            label: string;
+            action: string;
+            args: {
+                [key: string]: string;
+            };
+            primary?: boolean;
+            danger?: boolean;
+        };
+        ModuleChange: {
+            /** @description SHA-256 of everything the change would set */
+            id: string;
+            title: string;
+            lines: string[];
+            warnings: string[];
+            /** @description What the change really sets, by the panel. The title, lines and warnings are the words of the module */
+            sets: components["schemas"]["ModuleSetting"][];
+            /** @description What the panel sends to the console of the app */
+            commands: string[];
+            /** @description Missing unless the change switches the work of every minute on or off */
+            background?: boolean;
+            /** @description Something is set. Then a backup comes first and the stack restarts */
+            restarts: boolean;
+            /** @description Whether the stack has a backup plan whose target takes the backup before the change */
+            has_plan: boolean;
+        };
+        PanelBackupPlan: {
+            /** Format: int64 */
+            target_id: number;
+            hour: number;
+            keep_daily: number;
+            keep_weekly: number;
+            keep_monthly: number;
+            enabled: boolean;
+            /** @description Of the repository that only the panel uses, at least 12 characters. Without it the panel makes one for the first plan and keeps it later */
+            password?: string;
+        };
+        PanelBackup: {
+            plan?: components["schemas"]["PanelBackupPlan"];
+            password_set: boolean;
+            /** @description Only once, in the answer to the plan that the panel made it for */
+            password?: string;
+            /** Format: int64 */
+            last_run_at: number;
+            /** Format: int64 */
+            last_ok_at: number;
+            /** Format: int64 */
+            stored_bytes: number;
+        };
+        RebuildItem: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "component" | "site" | "stack";
+            name: string;
+            /** @enum {string} */
+            state: "waiting" | "running" | "done" | "failed" | "skipped";
+            error: string;
+        };
+        SshSettings: {
+            installed: boolean;
+            port: number;
+            /** @enum {string} */
+            root_login: "no" | "keys" | "yes";
+            password_login: boolean;
+            /** @description Accounts that are root or can become it */
+            admins: {
+                user: string;
+                keys: number;
+            }[];
+            /**
+             * Format: int64
+             * @description A change waits for its confirmation until then; 0 without one
+             */
+            pending_until: number;
+            /** @description A setting outside the panel wins over its own */
+            foreign: boolean;
+        };
+        SshInput: {
+            port: number;
+            /** @enum {string} */
+            root_login: "no" | "keys" | "yes";
+            password_login: boolean;
+        };
+        SshPending: {
+            confirm_token: string;
+            /** Format: int64 */
+            until: number;
+        };
+        SshConfirm: {
+            confirm_token: string;
+        };
+        ServerTime: {
+            zone: string;
+            /** @description What sets the clock; empty without anything */
+            service: string;
+            synced: boolean;
+            /** Format: int64 */
+            now: number;
+        };
+        TimeInput: {
+            /** @description Empty leaves it as it is */
+            zone: string;
+            /** @description Switch on a service that sets the clock. False leaves it as it is */
+            sync: boolean;
+        };
+        Swap: {
+            /**
+             * Format: int64
+             * @description The file of the panel, 0 without one
+             */
+            file_bytes: number;
+            /** @description The server uses the file */
+            active: boolean;
+            /** Format: int64 */
+            other_bytes: number;
+            /** Format: int64 */
+            used_bytes: number;
+            /**
+             * Format: int64
+             * @description Room on the disk
+             */
+            free_bytes: number;
+            /** @description 0 when there is enough */
+            suggested_mb: number;
+            /**
+             * @description Why there can't be a file
+             * @enum {string}
+             */
+            problem: "" | "filesystem" | "container";
+        };
+        SwapInput: {
+            /** @description 0 removes the file */
+            size_mb: number;
+        };
+        SystemLog: {
+            lines: string[];
+            truncated: boolean;
+        };
+        ProcessEnd: {
+            pid: number;
+            /** Format: int64 */
+            started: number;
+            /** @description At once instead of asking it to end */
+            force: boolean;
+        };
+        HeldPackages: {
+            names: string[];
+        };
+        PackageHold: {
+            name: string;
+            held: boolean;
+        };
+        DiskHealth: {
+            name: string;
+            model: string;
+            /** @enum {string} */
+            state: "ok" | "warning" | "failing" | "unknown";
+            reasons: ("failed" | "reallocated" | "pending" | "wear" | "spare" | "media_errors" | "temperature" | "test_failed" | "unsupported" | "no_answer" | "gone")[];
+            /** Format: int64 */
+            hours?: number;
+            temperature?: number;
+            wear_percent?: number;
+            /** Format: int64 */
+            bad_sectors?: number;
+            /** @enum {string} */
+            test?: "running" | "passed" | "failed";
+            /** Format: int64 */
+            checked_at: number;
+        };
+        DiskTest: {
+            name: string;
+        };
+        Quota: {
+            active: boolean;
+            /** @enum {string} */
+            problem: "" | "filesystem" | "kernel" | "package" | "restart";
+            sites: {
+                site: string;
+                /** Format: int64 */
+                used: number;
+                /**
+                 * Format: int64
+                 * @description 0 without one
+                 */
+                limit: number;
+            }[];
+        };
+        MailInput: {
+            host: string;
+            port: number;
+            /** @enum {string} */
+            security: "starttls" | "tls";
+            username: string;
+            /** @description Left out = keep */
+            password?: string;
+            /** @description Address that messages come from when a site names none, or one the provider does not allow */
+            sender: string;
+            /** @description Messages of each site, counted once for each recipient */
+            hourly_limit: number;
+        };
+        Mail: {
+            host: string;
+            port: number;
+            /** @enum {string} */
+            security: "starttls" | "tls";
+            username: string;
+            password_set: boolean;
+            sender: string;
+            hourly_limit: number;
+            /** @description Sites that may send, with their numbers of the last 24 hours */
+            sites: {
+                /** Format: int64 */
+                site_id: number;
+                site: string;
+                /** Format: int64 */
+                sent: number;
+                /** Format: int64 */
+                failed: number;
+                /**
+                 * Format: int64
+                 * @description Over the limit
+                 */
+                refused: number;
+                last_error: string;
+            }[];
+        };
+        Revision: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            at: number;
+            actor: string;
+            /** @enum {string} */
+            kind: "site" | "cron" | "firewall" | "stack" | "settings";
+            /** Format: int64 */
+            object_id: number;
+            name: string;
+            /** Format: int64 */
+            site_id?: number;
+            /** @description Names of the settings that changed; empty for something new or deleted */
+            fields: string[];
+            created?: boolean;
+            deleted?: boolean;
+            /** @description The person may go back to the settings before */
+            undoable: boolean;
+            undone: boolean;
+        };
+        RevisionDetail: {
+            revision: components["schemas"]["Revision"];
+            changes: {
+                /** @description Path of the setting, such as php.memory_mb */
+                field: string;
+                before: string;
+                after: string;
+                /** @description What it is now */
+                later?: string;
+            }[];
+        };
+        UndoResult: {
+            /** Format: int64 */
+            job_id?: number;
+        };
+        FetchInput: {
+            url: string;
+            folder: string;
+            /** @description Empty = the name in the address */
+            name: string;
+            overwrite: boolean;
+        };
+        UptimeOptions: {
+            /** @description certificate: alert when it ends sooner, 14 when missing */
+            warn_days?: number;
+            /** @description file: alert when it is older */
+            max_age_minutes?: number;
+            /**
+             * Format: int64
+             * @description file: alert when it is larger
+             */
+            max_bytes?: number;
+            /**
+             * Format: int64
+             * @description file: alert when it is smaller
+             */
+            min_bytes?: number;
+        };
+        ModuleSetting: {
+            /** @description Label of a field or name of a variable */
+            name: string;
+            old: string;
+            new: string;
         };
         StackField: {
             name: string;
@@ -4519,6 +5469,7 @@ export interface components {
             current: string;
             candidate: string;
             security: boolean;
+            held?: boolean;
         };
         BenchmarkInput: {
             disk: boolean;
@@ -4594,6 +5545,13 @@ export interface components {
             cpu: number;
             /** Format: int64 */
             memory: number;
+            /**
+             * Format: int64
+             * @description Needed to end it
+             */
+            started?: number;
+            /** @description It belongs to a site or a stack */
+            endable?: boolean;
         };
         Listener: {
             port: number;
@@ -4669,6 +5627,14 @@ export interface components {
             id: number;
             url: string;
             keyword: string;
+            /**
+             * @description http when missing
+             * @enum {string}
+             */
+            kind?: "http" | "tcp" | "certificate" | "file";
+            /** @description Failures in a row before the alert, 3 when missing */
+            alert_after?: number;
+            options?: components["schemas"]["UptimeOptions"];
             interval_s: number;
             enabled: boolean;
             /** @enum {string} */
@@ -4681,8 +5647,17 @@ export interface components {
             site_id?: number;
         };
         UptimeInput: {
+            /** @description http: a web address. tcp: host:port. certificate: host or host:port. file: a path in the site */
             url: string;
             keyword: string;
+            /**
+             * @description http when missing
+             * @enum {string}
+             */
+            kind?: "http" | "tcp" | "certificate" | "file";
+            /** @description Failures in a row before the alert, 3 when missing */
+            alert_after?: number;
+            options?: components["schemas"]["UptimeOptions"];
             interval_s: number;
             enabled: boolean;
             /** Format: int64 */
@@ -4755,9 +5730,12 @@ export interface components {
             require_2fa: boolean;
             acme_email: string;
             acme_staging: boolean;
+            /** @description A name, or the public IP address of this server */
             hostname: string;
             panel_ips: string[];
             auto_security_updates: boolean;
+            /** @description Alert when somebody signs in with a browser that the panel does not know; on when missing. Left out in a change = keep */
+            sign_in_alerts?: boolean;
             /** @description Set PHP back when its sites have new errors after an update; on when missing */
             php_way_back?: boolean;
             /** @description Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep */
@@ -5130,7 +6108,7 @@ export interface components {
             at: number;
         };
         /** @enum {string} */
-        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck";
+        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "diskhealth" | "mail" | "quota";
         Feature: {
             name: components["schemas"]["FeatureName"];
             title: string;
@@ -5191,6 +6169,7 @@ export interface components {
     };
     parameters: {
         AiProviderID: string;
+        ModuleName: string;
         PackName: "llm";
     };
     requestBodies: never;
@@ -8411,6 +9390,7 @@ export interface operations {
         parameters: {
             query?: {
                 lines?: number;
+                q?: string;
             };
             header?: never;
             path: {
@@ -8454,6 +9434,323 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogLines"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getStackBackupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackBackupPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setStackBackupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackBackupPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackBackupPlan"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteStackBackupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listStackBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackBackup"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runStackBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreStackBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackRestoreInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    showStackModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                module: components["parameters"]["ModuleName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleCall"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleAnswer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyStackModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                module: components["parameters"]["ModuleName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleApply"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Module"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModuleScript"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleCheck"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module: components["parameters"]["ModuleName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revertModule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                module: components["parameters"]["ModuleName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             default: components["responses"]["Error"];
@@ -9522,6 +10819,639 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Process"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPanelBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelBackup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setPanelBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelBackupPlan"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelBackup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runPanelBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPanelBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Snapshot"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPanelRebuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RebuildItem"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startPanelRebuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endPanelRebuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSsh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeSsh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshPending"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    confirmSsh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshConfirm"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerTime"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimeInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerTime"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Swap"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readSystemLog: {
+        parameters: {
+            query?: {
+                source?: string;
+                lines?: number;
+                priority?: "err" | "warning";
+                since?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemLog"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    endProcess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessEnd"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listHeldPackages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldPackages"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    holdPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageHold"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDiskHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskHealth"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testDisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiskTest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quota"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mail"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    testMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRevisions: {
+        parameters: {
+            query?: {
+                kind?: "site" | "cron" | "firewall" | "stack" | "settings";
+                site_id?: number;
+                object_id?: number;
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revision"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionDetail"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    undoRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FetchInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             default: components["responses"]["Error"];

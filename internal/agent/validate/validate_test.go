@@ -48,7 +48,12 @@ func TestRules(t *testing.T) {
 		{"WordPressUser", WordPressUser, []string{"dana", "dana@example.com"}, []string{"", "a b", "a\n", "a'b", "ä", "<b>", strings.Repeat("a", 61)}},
 		{"WordPressPassword", WordPressPassword, []string{"correct horse", `$x 'y' "z" \\ %n;`, strings.Repeat("ä", 12)}, []string{"", "elevenchars", " correct horse", "correct horse ", "correct\nhorse", "correct horse\x00", strings.Repeat("a", 513)}},
 		{"Email", Email, []string{"dana@example.com", "o'neil+wp@Example.co.uk"}, []string{"", "dana", "@example.com", "dana@", "dana@localhost", "a@b@example.com", "Dana <dana@example.com>", "dana@example.com\n", "dana@*.example.com", "dana@1.2.3.4", "dänä@example.com", strings.Repeat("a", 90) + "@example.com"}},
-		{"Component", Component, []string{"mariadb", "node24", "frankenphp8.5", "rclone"}, []string{"", "nodex", "mariadb2", "xmariadb", "frankenphp", "frankenphp8.6"}},
+		{"TimeZone", TimeZone, []string{"Europe/Berlin", "Etc/UTC", "UTC", "America/Argentina/Buenos_Aires", "Etc/GMT+5"}, []string{
+			"", "Local", "localtime", "posixrules", "right/UTC", "posix/Europe/Berlin", "Europe/Atlantis", "../etc/shadow", "Europe/../Etc/UTC", "/etc/localtime", "-h", "Europe/Berlin\n", "UTC\x00", "UTC;id", "$TZ", "%n", "Europe/Bérlin",
+		}},
+		{"PackageName", PackageName, []string{"nginx", "libstdc++6", "libc6:i386", "php8.4-cli"}, []string{"", "a", "-y", "nginx=1.0", "nginx/noble", "nginx*", "NGINX", "nginx curl", "nginx\n", "nginx\x00", "a%n", "$a", "a;b", "ngınx", "nginx:"}},
+		{"DiskName", DiskName, []string{"sda", "sdab", "nvme0n1"}, []string{"", "sda1", "nvme0", "nvme0n1p1", "../sda", "/dev/sda", "sda\n", "sda\x00", "-a", "sd$", "dm-0", "ｓda"}},
+		{"Component", Component, []string{"mariadb", "node24", "frankenphp8.5", "rclone", "smartmontools"}, []string{"", "nodex", "mariadb2", "xmariadb", "frankenphp", "frankenphp8.6"}},
 		{"WorkerScript", WorkerScript, []string{"index.php", "api/my worker.php", "wörker.php"}, []string{
 			"", ".", "index", "index.PHP", "/index.php", "../index.php", "a/../index.php", "index.php\n", "index.php\x00", "-x.php/../a.php", "a.php/b.php", ".hidden.php", "a/.b/c.php",
 			"{env.SECRET}.php", "a$b.php", "a%2e.php", "a;b.php", "a\"b.php", "a'b.php", "a`b.php", "a?b.php", "a#b.php", "a\\b.php", "a\xff.php",

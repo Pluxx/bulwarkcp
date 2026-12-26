@@ -27,6 +27,16 @@ type dockerAgent struct {
 	// fail says for which requests the operation fails.
 	fail func(proto.Request) bool
 	out  []string
+	more map[string]any // answers to other operations
+}
+
+func (d *dockerAgent) answer(op string, out any) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.more == nil {
+		d.more = map[string]any{}
+	}
+	d.more[op] = out
 }
 
 func (d *dockerAgent) serve(conn net.Conn) {
@@ -43,6 +53,9 @@ func (d *dockerAgent) serve(conn net.Conn) {
 		return
 	}
 	var out any = struct{}{}
+	if given := d.more[req.Op]; given != nil {
+		out = given
+	}
 	switch req.Op {
 	case "stack.logs", "stack.exec":
 		out = map[string]any{"lines": d.out}
@@ -99,7 +112,7 @@ func (a *testAPI) work() {
 	a.t.Helper()
 	ctx, stop := context.WithCancel(a.t.Context())
 	done := make(chan error, 1)
-	worker := &jobs.Worker{Deps: &jobs.Deps{Store: a.Store, Box: a.Box, Agent: a.Agent, Log: a.Log}}
+	worker := &jobs.Worker{Deps: &jobs.Deps{Store: a.Store, Box: a.Box, Agent: a.Agent, Log: a.Log, Scripts: a.Scripts}}
 	go func() { done <- worker.Run(ctx, make(chan struct{})) }()
 	for range 500 {
 		var n int

@@ -95,7 +95,8 @@ func (s *Server) diagnoseRecords(ctx context.Context, site db.Site, out *apigen.
 		}
 		out.Uptime = append(out.Uptime, uptimeOut(c))
 		if c.State == "down" {
-			hint("The uptime check of %s fails: %s", c.Url, c.LastError)
+			what := map[string]string{jobs.UptimeTCP: "port ", jobs.UptimeCertificate: "the certificate of ", jobs.UptimeFile: "the file "}[c.Kind]
+			hint("The uptime check of %s%s fails: %s", what, c.Url, c.LastError)
 		}
 	}
 	if site.CertificateID != nil {
@@ -128,6 +129,7 @@ func orNone(s string) string {
 func uptimeOut(c db.UptimeCheck) apigen.UptimeCheck {
 	return apigen.UptimeCheck{
 		ID: c.ID, SiteID: c.SiteID, URL: c.Url, Keyword: c.Keyword, IntervalS: int(c.IntervalS), Enabled: c.Enabled != 0,
+		Kind: ptr(apigen.UptimeCheckKind(c.Kind)), AlertAfter: ptr(int(c.AlertAfter)), Options: uptimeOptionsOut(c),
 		State: apigen.UptimeCheckState(c.State), LastMs: int(c.LastMs), LastError: c.LastError, CheckedAt: c.CheckedAt,
 	}
 }

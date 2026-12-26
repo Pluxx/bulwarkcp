@@ -111,6 +111,17 @@ func CloudUnused(ctx context.Context, q *db.Queries) error {
 	if slices.ContainsFunc(rows, func(t db.ListActivePlanTargetsRow) bool { return NeedsCloud(t.Repository, t.Format) }) {
 		return ErrCloudInUse
 	}
+	stacks, err := q.ListActiveStackPlanTargets(ctx)
+	if err != nil {
+		return err
+	}
+	panel, err := q.ActivePanelPlanTarget(ctx)
+	if err != nil {
+		return err
+	}
+	if slices.ContainsFunc(append(stacks, panel...), func(repository string) bool { return NeedsCloud(repository, FormatSnapshots) }) {
+		return ErrCloudInUse
+	}
 	return nil
 }
 
@@ -163,6 +174,7 @@ func (p *BackupPlace) reload(ctx context.Context, d *Deps) error {
 	}
 	fresh, err := OpenTarget(d.Box, target)
 	if err == nil {
+		fresh.Password = p.Password // the panel's own backup has another one than the target
 		*p = *fresh
 	}
 	return err
@@ -189,6 +201,7 @@ type SavedBackup struct {
 	ID   string
 	Time string
 	Size int64
+	Host string         // see settingBackupHost, empty for a file
 	Zip  *db.BackupFile // nil for a snapshot
 }
 
@@ -211,7 +224,7 @@ func (p *BackupPlace) List(ctx context.Context, d *Deps, site db.Site, format st
 		return nil, err
 	}
 	for _, s := range list {
-		found = append(found, SavedBackup{ID: s.ID, Time: s.Time, Size: s.Size})
+		found = append(found, SavedBackup{ID: s.ID, Time: s.Time, Size: s.Size, Host: s.Host})
 	}
 	slices.SortStableFunc(found, func(a, b SavedBackup) int { return b.at().Compare(a.at()) })
 	return found, nil

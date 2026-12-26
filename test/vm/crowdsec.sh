@@ -11,6 +11,8 @@ shut() { ! reach "$1"; }
 pss() { awk '/^Pss:/ {print int($2 / 1024) " MB"}' "/proc/$(systemctl show -P MainPID "$1")/smaps_rollup"; }
 
 command -v jq >/dev/null || apt-get install -y -q jq >/dev/null
+# "journalctl --follow" misses the first lines when the journal has none of sshd yet. A server that people sign in to always has some.
+systemctl start ssh.service
 port=17422
 ports() { ss -Hltnp | grep -E '"crowdsec"' | awk '{print $4}' | sort | xargs; }
 # A site that answers every request on a port as CrowdSec's API would, and notes what it is sent.
@@ -124,7 +126,7 @@ for i in 11 12 13 14 15; do if banned 203.0.113.$i; then fail "203.0.113.$i was 
 
 echo '== real failures at SSH still lead to a ban'
 systemctl start ssh.service
-for _ in $(seq 12); do ip netns exec crowd timeout 2 bash -c 'exec 3<>/dev/tcp/198.18.0.1/22; echo nonsense >&3; cat <&3' >/dev/null 2>&1 || true; done
+for _ in $(seq 20); do ip netns exec crowd timeout 2 bash -c 'exec 3<>/dev/tcp/198.18.0.1/22; echo nonsense >&3; cat <&3' >/dev/null 2>&1 || true; done
 until_ banned 198.18.0.2 || fail 'SSH is not watched any more'
 list=$(agent ban.list '{"since":0}' | tail -n 1)
 grep -q '"address":"198.18.0.2","tool":"crowdsec"' <<<"$list" || fail "the panel does not list the ban: $list"
@@ -134,8 +136,21 @@ if banned 198.18.0.2; then fail 'the panel cannot lift the ban'; fi
 agent ban.list '{"since":0}' | tail -n 1 | grep -q '"recent":[1-9]' || fail 'the count of bans is wrong'
 cscli decisions delete --all >/dev/null 2>&1
 
-echo '== but not of the server itself, when a site signs in to its public address'
-fails_from() { for _ in $(seq 12); do as_site timeout 2 bash -c 'exec 3<>/dev/tcp/11.22.33.45/22; echo nonsense >&3; cat <&3' >/dev/null 2>&1 || true; done; }
+echo '== a user name that looks like the rest of the line bans nobody else'
+forged() { ip netns exec crowd timeout 5 ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -l "$1" 198.18.0.1 true 2>/dev/null || true; }
+for _ in $(seq 6); do
+    forged 'x from 203.0.113.16 port 22'
+    forged 'root from 203.0.113.16 port 22 ssh2'
+    forged 'x 203.0.113.16 port 22 [preauth]'
+done
+grep -q 'Invalid user x from 203.0.113.16' /var/log/auth.log || fail 'the names did not reach the log, so this proves nothing'
+sleep 12
+if banned 203.0.113.16; then fail 'a user name got somebody else banned'; fi
+cscli decisions delete --all >/dev/null 2>&1
+
+echo '== but not of the server itself, when somebody on it signs in to its public address'
+if as_site timeout 2 bash -c 'exec 3<>/dev/tcp/198.18.0.1/22' 2>/dev/null; then fail 'a site reaches SSH on its own server'; fi
+fails_from() { for _ in $(seq 20); do timeout 2 bash -c 'exec 3<>/dev/tcp/11.22.33.45/22; echo nonsense >&3; cat <&3' >/dev/null 2>&1 || true; done; }
 ip addr add 11.22.33.45/32 dev lo
 fails_from # not known yet, so this has to lead to a ban, or the test proves nothing
 until_ banned 11.22.33.45 || fail 'the test does not lead to a ban'

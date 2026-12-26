@@ -45,8 +45,7 @@ server {
     server_name _;
     include /etc/bulwarkcp/nginx/server.conf;
     include /etc/bulwarkcp/nginx/tls.conf;
-    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
-    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    include /etc/bulwarkcp/nginx/default-tls.conf;
     access_log off;
     return 444;
 }
@@ -144,7 +143,11 @@ h1 { font-size: 1.75rem; line-height: 1.2 }
 # Reload instead of USR1: nginx's workers cannot open files in a site's log folder, only its master can.
 /srv/sites/*/logs/*.log {
     daily
-    rotate 14
+    # A flood of requests must not fill the disk: bulwarkcp-idle.timer starts logrotate when a log is that large.
+    # The number leaves room for that: the age is what limits an ordinary day.
+    maxsize 100M
+    maxage 14
+    rotate 100
     missingok
     notifempty
     compress
@@ -165,14 +168,14 @@ Type=oneshot
 ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent idle
 NoNewPrivileges=yes
 ProtectSystem=strict
-# It also tidies the page caches.
+# It also tidies the page caches and has large logs rotated.
 ReadWritePaths=/var/cache
 ProtectHome=yes
 PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX
 ===== /etc/systemd/system/bulwarkcp-idle.timer -rw-r--r--
 # Managed by BulwarkCP; changes are overwritten.
-# Enabled with the first PHP site.
+# Enabled with the first site.
 [Unit]
 Description=Stop the PHP of sites nobody visits
 
@@ -197,6 +200,7 @@ Conflicts=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecStartPost=-/usr/lib/bulwarkcp/bulwarkcp-agent ssh-guard
 
 [Install]
 WantedBy=multi-user.target
@@ -468,6 +472,7 @@ server {
     include /etc/bulwarkcp/nginx/server.conf;
     allow 10.8.0.0/24;
     deny all;
+    add_header Strict-Transport-Security "max-age=31536000" always;
     client_max_body_size 16m;
     proxy_http_version 1.1;
     proxy_set_header Connection "";
@@ -492,8 +497,7 @@ server {
     listen [::]:844 ssl default_server;
     server_name _;
     include /etc/bulwarkcp/nginx/tls.conf;
-    ssl_certificate /etc/bulwarkcp/nginx/placeholder/fullchain.pem;
-    ssl_certificate_key /etc/bulwarkcp/nginx/placeholder/key.pem;
+    include /etc/bulwarkcp/nginx/default-tls.conf;
     access_log off;
     return 444;
 }

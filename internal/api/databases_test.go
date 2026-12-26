@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -12,6 +13,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
@@ -137,6 +139,14 @@ func TestDatabaseSecrets(t *testing.T) {
 	login := p.want(200, "", "POST", path+"/ldb", nil)
 	if login["url"] != "http://localhost:8444/sso.php" || login["token"] == "" {
 		t.Fatalf("login: %v", login)
+	}
+	owner, err := a.Auth.PrincipalFor(t.Context(), a.user(auth.RoleOwner).ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := &request{https: true, host: "2001:db8::5", who: owner, detail: map[string]any{}}
+	if _, err := a.OpenLdb(context.WithValue(t.Context(), ctxKey{}, at), apigen.OpenLdbRequestObject{ID: d.ID}); err == nil || !strings.Contains(err.Error(), "IPv6") {
+		t.Errorf("at an IPv6 address: %v", err)
 	}
 	a.exec("UPDATE sessions SET reauth_at = 1")
 	p.want(403, "reauth_required", "POST", path+"/ldb", nil) // as good as the password

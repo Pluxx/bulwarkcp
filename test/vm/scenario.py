@@ -1,6 +1,8 @@
 """Walks through the panel's API like a browser, inside the test VM. Standard library only."""
 
 import base64
+import contextlib
+import ctypes
 import fcntl
 import hashlib
 import hmac
@@ -12,10 +14,12 @@ import json
 import os
 import pathlib
 import pty
+import pwd
 import re
 import shutil
 import signal
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -29,6 +33,8 @@ import urllib.request
 import zipfile
 
 import fake_cloud
+import fake_mail
+import minecraft_player
 
 BASE = "http://localhost:8443"
 PASSWORD = "Correct-horse-battery-staple-1"
@@ -54,9 +60,9 @@ class Browser:
         except urllib.error.HTTPError as error:
             code, raw = error.code, error.read()
         data = json.loads(raw) if raw[:1] in (b"{", b"[") else raw.decode(errors="replace")
-        if self.secret and not want and code == 403 and data.get("code") == "reauth_required":  # it lasts for 10 minutes
+        if self.secret and want != 403 and code == 403 and data.get("code") == "reauth_required":  # it lasts for 10 minutes
             self.call("POST", "/reauth", {"password": PASSWORD, "code": totp(self.secret)}, want=200)
-            return self.call(method, path, body)
+            return self.call(method, path, body, want)
         if (want and code != want) or (not want and code >= 300):
             raise AssertionError(f"{method} {path}: {code} {data}")
         if isinstance(data, dict) and data.get("csrf"):
@@ -147,6 +153,14 @@ def fail2ban_is_the_default():
 
 
 @step
+def firewall_is_the_default():
+    state = owner.call("GET", "/firewall")
+    assert state["active"] and not state["pending"] and not state["changed"], state
+    assert "policy drop" in sh("nft", "list", "table", "inet", "bulwarkcp") and sh("systemctl", "is-enabled", "bulwarkcp-firewall.service") == "enabled"
+    assert "on already" in sh("bulwarkcp", "setup", "--yes", "--firewall")
+
+
+@step
 def php_site():
     owner.job("POST", "/sites", {"name": "alpha", "certificate": False, "config": config("php", "alpha.test", php_version="8.4")})
     sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
@@ -179,6 +193,19 @@ def bad_config_is_refused():
     named = 'location ~ "^/zz(?<http_authorization>q)?$" { return 204; }'  # would hide the header in the configs of all sites
     assert "names" in owner.call("PUT", site, {"config": config("php", "alpha.test", php_version="8.4", snippet=named)}, want=422)["message"]
     assert visit("alpha.test") == before
+
+
+@step
+def settings_go_back():
+    site = f"/sites/{sites['alpha']}"
+    before = owner.call("GET", site)["config"]
+    owner.job("PUT", site, {"config": before | {"maintenance": True}})
+    assert visit("alpha.test")[1] != "200"
+    change = owner.call("GET", f"/revisions?kind=site&site_id={sites['alpha']}")[0]
+    assert change["fields"] == ["maintenance"] and change["undoable"], change
+    owner.job("POST", f"/revisions/{change['id']}/undo")
+    assert visit("alpha.test")[1] == "200" and owner.call("GET", site)["config"] == before
+    owner.call("POST", f"/revisions/{change['id']}/undo", want=409)
 
 
 @step
@@ -842,6 +869,236 @@ def customers_stay_within_their_limits():
     owner.job("POST", f"/sites/{site['id']}/resume")
 
 
+def mail_status(name):
+    return next(s for s in owner.call("GET", "/mail")["sites"] if s["site"] == name)
+
+
+MAIL = {"host": fake_mail.NAME, "port": fake_mail.PORT, "security": "starttls", "username": fake_mail.USER, "password": fake_mail.SECRET, "sender": "server@panel.test", "hourly_limit": 100}
+SEND = """<?php parse_str($_SERVER['QUERY_STRING'], $q);
+    $ok = mail($q['to'] ?? 'guest@visitor.test', 'Hello', "line one\\n.\\nline three\\n", "From: ".($q['from'] ?? 'info@post.test')."\\r\\nBcc: hidden@visitor.test\\r\\n");
+    echo $ok ? 'sent' : 'refused';"""
+SPY = """<?php $seen = [];
+    foreach (['/etc/bulwarkcp/mail/relay.json', '/etc/bulwarkcp/mail/sites/post.json', '/var/lib/private/bulwarkcp-mail/post/counts.json'] as $f) if (@file_get_contents($f) !== false) $seen[] = $f;
+    foreach (glob('/run/credentials/*') as $f) foreach (glob($f.'/*') as $g) if (@file_get_contents($g) !== false) $seen[] = $g;
+    if (@stream_socket_client('unix:///run/bulwarkcp-site/post/mail.sock')) $seen[] = 'the socket of another site';
+    echo $seen ? implode(' ', $seen) : 'nothing';"""
+
+
+@step
+def sites_send_mail():
+    provider = fake_mail.Provider()
+    owner.call("GET", "/mail", want=403)  # off by default
+    for name in ("post", "quiet"):
+        owner.job("POST", "/sites", {"name": name, "certificate": False, "config": config("php", name + ".test", php_version="8.4", mail=name == "post")})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    for name in ("post", "quiet"):
+        write(name, "public/send.php", SEND)
+        write(name, "public/spy.php", SPY)
+    send = lambda query="", domain="post.test": visit(domain, "/send.php?" + query)[0]
+    socket_file = pathlib.Path("/run/bulwarkcp-site/post/mail.sock")
+    assert send() == "refused" and not socket_file.exists()
+    owner.job("PUT", "/features/mail", {"enabled": True})
+    assert not socket_file.exists()  # nobody has named a provider yet
+    settings = MAIL | {"hourly_limit": 12}  # recipients of six messages: 2, 2, 3, 1, 2, 2
+    sh("runuser", "-u", "s_post", "--", "mkdir", "-p", str(socket_file / "in" / "the way"))  # must not stop the feature
+    owner.job("PUT", "/mail", settings)
+    assert socket_file.is_socket() and not pathlib.Path("/run/bulwarkcp-site/quiet/mail.sock").exists()
+
+    assert send() == "sent", (visit("post.test", "/send.php"), mail_status("post"), provider.clear)
+    mail = provider.mails.pop()
+    assert mail["from"] == "info@post.test" and mail["to"] == ["guest@visitor.test", "hidden@visitor.test"], mail
+    header, body = mail["data"].split("\r\n\r\n", 1)
+    assert "From: <info@post.test>" in header and "Bcc" not in header and "hidden" not in mail["data"] and "s_post" not in header, mail
+    assert body.rstrip() == "line one\r\n.\r\nline three" and "\n" not in mail["data"].replace("\r\n", ""), mail
+    assert send("from=boss@bank.test") == "sent"
+    mail = provider.mails.pop()
+    assert mail["from"] == "server@panel.test" and "From: <server@panel.test>" in mail["data"] and "Reply-To: <boss@bank.test>" in mail["data"], mail
+    assert send("from=" + urllib.parse.quote("info@post.test\r\nBcc: more@visitor.test")) == "sent"
+    assert "more@" not in provider.mails.pop()["data"]
+
+    # A command of the site, whose PHP has other settings than the website.
+    owner.job("POST", f"/sites/{sites['post']}/cron", {"name": "mail", "schedule": "*-*-* 03:00:00", "command": ["php", "-r", "mail('cron@visitor.test', 'x', 'y');"], "timeout_s": 60, "enabled": True})
+    owner.job("POST", f"/sites/{sites['post']}/cron/{owner.call('GET', f'/sites/{sites['post']}/cron')[0]['id']}/run")
+    until(lambda: any("cron@visitor.test" in m["to"] for m in provider.mails), 20)
+
+    assert send(domain="quiet.test") == "refused"  # it is not switched on there
+    for domain in ("post.test", "quiet.test"):
+        assert visit(domain, "/spy.php")[0] == ("nothing" if domain == "quiet.test" else "the socket of another site"), (domain, visit(domain, "/spy.php"))  # the own one
+    assert subprocess.run(["runuser", "-u", "s_quiet", "--", "python3", "-c", "import socket; socket.socket(socket.AF_UNIX).connect('/run/bulwarkcp-site/post/mail.sock')"], capture_output=True).returncode != 0
+
+    assert send() == "sent" and send() == "sent" and send() == "refused"
+    counts = mail_status("post")
+    assert (counts["sent"], counts["refused"], counts["failed"]) == (6, 1, 0), counts
+    owner.job("PUT", "/mail", settings | {"hourly_limit": 100, "password": "wrong"})
+    before = len(provider.mails)
+    assert send() == "refused" and "sign-in" in mail_status("post")["last_error"] and "@" not in mail_status("post")["last_error"], mail_status("post")
+    assert "sign-in" in owner.call("POST", "/mail/test", want=502)["message"]
+    owner.job("PUT", "/mail", settings | {"hourly_limit": 100})
+    assert mail_status("post")["last_error"] == ""
+    owner.call("POST", "/mail/test", want=204)
+    assert provider.mails[-1]["to"] == ["owner@example.com"] and len(provider.mails) == before + 1
+
+    provider.clear.clear()
+    provider.offer_tls = False
+    assert send() == "refused" and "encryption" in mail_status("post")["last_error"]
+    assert not any(line.upper().startswith(("AUTH", "MAIL")) for line in provider.clear), provider.clear
+    provider.offer_tls = True
+    provider.trust(False)
+    assert send() == "refused" and "certificate" in mail_status("post")["last_error"], mail_status("post")
+    provider.trust(True)
+    assert send() == "sent"
+
+    flood = subprocess.Popen(["runuser", "-u", "s_post", "--", "python3", "-c",
+        "import socket, time\nheld = []\nfor _ in range(60):\n s = socket.socket(socket.AF_UNIX); s.connect('/run/bulwarkcp-site/post/mail.sock'); held.append(s)\ntime.sleep(8)"])
+    time.sleep(4)
+    running = sh("systemctl", "list-units", "--no-legend", "--state=active", "bulwarkcp-site-post-mail@*").count("\n") + 1
+    assert running <= 4, running
+    flood.wait()
+    until(lambda: send() == "sent", 30)
+    until(lambda: not sh("systemctl", "list-units", "--no-legend", "--all", "bulwarkcp-site-post-mail@*"), 20)  # nothing stays between messages
+    log = sh("journalctl", "-b", "-o", "cat")
+    assert "visitor.test" not in log and fake_mail.SECRET not in log and "line three" not in log
+
+    # A customer can add any free name, but only sends as one with a public certificate.
+    limits = {"sites": 1, "databases": 1, "disk_mb": 0, "memory_mb": 192, "cpu_percent": 40, "shell": False}
+    customer = sign_up(owner.call("POST", "/users/invite", {"email": "post@example.com", "role": "customer", "customer": limits}), "post@example.com")
+    customer.job("POST", "/sites", {"name": "kpost", "config": config("php", "kpost.test", php_version="8.4"), "certificate": False})
+    theirs = customer.call("GET", "/sites")[0]["id"]
+    customer.call("PUT", f"/sites/{theirs}/files/content", {"path": "public/send.php", "text": SEND})
+    owner.job("PUT", f"/sites/{theirs}", {"config": owner.call("GET", f"/sites/{theirs}")["config"] | {"mail": True}})
+    assert send("from=me@kpost.test", "kpost.test") == "sent"
+    assert provider.mails[-1]["from"] == "server@panel.test" and "Reply-To: <me@kpost.test>" in provider.mails[-1]["data"], provider.mails[-1]
+    sh("systemctl", "restart", "bulwarkcp-worker")  # reads the authorities once
+    chain, key = provider.certificate("kpost.test")
+    owner.job("POST", "/certificates/upload", {"name": "kpost", "certificate_pem": chain, "key_pem": key, "site_id": theirs})
+    # Over HTTPS, to which the site switches now.
+    until(lambda: visit("kpost.test", "/send.php?from=me@kpost.test", "https")[0] == "sent" and provider.mails[-1]["from"] == "me@kpost.test", 30)
+
+    owner.job("PUT", "/features/mail", {"enabled": False})
+    assert not socket_file.exists() and not pathlib.Path("/etc/bulwarkcp/mail/relay.json").exists() and not pathlib.Path("/var/lib/private/bulwarkcp-mail").exists()
+    assert not list(pathlib.Path("/etc/systemd/system").glob("*-mail*")) and send() == "refused"
+    owner.job("PUT", "/features/mail", {"enabled": True})
+    assert send() == "sent"  # the settings were kept
+    owner.job("DELETE", f"/sites/{sites['post']}")
+    assert not socket_file.exists()
+    owner.job("PUT", "/features/mail", {"enabled": False})
+
+
+def fill(site, mb):
+    """Writes as the user of the site, as SFTP or its own code would. Returns what the program said."""
+    file = f"/srv/sites/{site}/app/fill-{mb}"
+    return subprocess.run(["runuser", "-u", f"s_{site}", "--", "dd", "if=/dev/zero", f"of={file}", "bs=1M", f"count={mb}"], capture_output=True, text=True).stderr
+
+
+def quota_module():
+    return any(pathlib.Path("/lib/modules", os.uname().release).rglob("quota_v2.ko*"))
+
+
+@step
+def storage_limits_are_refused_without_the_module():
+    owner.call("GET", "/system/quota", want=403)
+    if quota_module():
+        return limits_hold("voll", "frei")
+    job = owner.call("PUT", "/features/quota", {"enabled": True})["job_id"]
+    until(lambda: owner.call("GET", f"/jobs/{job}")["job"]["state"] == "failed")
+    assert "quota_v2" in owner.call("GET", f"/jobs/{job}")["job"]["error"]
+    assert not any(pathlib.Path(p).exists() for p in ("/aquota.bulwarkcp", "/etc/bulwarkcp/quota.json", "/etc/systemd/system/bulwarkcp-quota.service"))
+    assert "usrjquota" not in open("/proc/mounts").read()
+    owner.call("GET", "/system/quota", want=403)
+
+
+def quota_helper(action, **job):
+    return subprocess.run(["/usr/lib/bulwarkcp/bulwarkcp-agent", "quota", action], input=json.dumps({"limit": 0} | job), capture_output=True, text=True, check=True).stdout
+
+
+def limits_hold(full, free):
+    limits = {"sites": 2, "databases": 1, "disk_mb": 60, "memory_mb": 192, "cpu_percent": 40, "shell": False}
+    customer = sign_up(owner.call("POST", "/users/invite", {"email": full + "@example.com", "role": "customer", "customer": limits}), full + "@example.com")
+    customer.job("POST", "/sites", {"name": full, "config": config("php", full + ".test", php_version="8.4"), "certificate": False, "database": "mariadb"})
+    owner.job("POST", "/sites", {"name": free, "config": config("static", free + ".test"), "certificate": False})
+    site = customer.call("GET", "/sites")[0]["id"]
+    path = f"/sites/{site}/files/content"
+    quota_helper("on", sites=[])  # as if switching on had been interrupted
+    owner.job("PUT", "/features/quota", {"enabled": True})
+    assert json.load(open("/etc/bulwarkcp/quota.json"))["mode"] == "own"
+    state = lambda name: next(s for s in owner.call("GET", "/system/quota")["sites"] if s["site"] == name)
+    assert owner.call("GET", "/system/quota")["active"] and state(free)["limit"] == 0 and 0 < state(full)["limit"] < 62 << 20, owner.call("GET", "/system/quota")
+    before = state(full)["used"]
+    assert "exceeded" not in fill(full, 20) and 19 << 20 < state(full)["used"] - before < 22 << 20
+    assert "exceeded" not in fill(free, 100)
+    assert "exceeded" in fill(full, 70), state(full)
+    answer = customer.call("PUT", path, {"path": "public/big.txt", "text": "x" * 300000}, want=409)
+    assert "storage of this site is full" in answer["message"], answer
+    sh("runuser", "-u", "s_" + full, "--", "rm", f"/srv/sites/{full}/app/fill-70")
+    customer.call("PUT", path, {"path": "public/big.txt", "text": "x" * 300000})
+    person = next(u for u in owner.call("GET", "/users") if u["email"] == full + "@example.com")
+    owner.call("PUT", f"/users/{person['id']}", {"role": "customer", "disabled": False, "site_ids": [site], "customer": limits | {"disk_mb": 500}})
+    until(lambda: state(full)["limit"] > 400 << 20, 20)
+    assert "exceeded" not in fill(full, 70)
+    owner.call("PUT", f"/users/{person['id']}", {"role": "customer", "disabled": False, "site_ids": [site], "customer": limits | {"disk_mb": 10}})
+    until(lambda: state(full)["limit"] < 120 << 20, 20)
+    assert "exceeded" in fill(full, 150)
+    sh("rm", f"/srv/sites/{full}/app/fill-150", f"/srv/sites/{full}/app/fill-70", f"/srv/sites/{full}/app/fill-20")
+
+    # What it has elsewhere counts, and looking again never gives more room.
+    account = lambda mb: owner.call("PUT", f"/users/{person['id']}", {"role": "customer", "disabled": False, "site_ids": [site], "customer": limits | {"disk_mb": mb}})
+    jobs_done = lambda kind: sum(j["kind"] == kind and j["state"] == "done" for j in owner.call("GET", "/jobs"))
+    def look(mb):
+        before = jobs_done("quota.apply")
+        account(mb)
+        until(lambda: jobs_done("quota.apply") > before, 20)
+        return state(full)["limit"]
+    database = next(d for d in owner.call("GET", "/databases") if d["site_id"] == site)
+    measure = lambda: (owner.job("POST", f"/databases/{database['id']}/dump"), time.sleep(3))
+    measure()
+    limit = look(100)
+    assert 80 << 20 < limit <= 100 << 20, limit
+    outside = f"/var/tmp/of-{full}"
+    dd = lambda file, mb: subprocess.run(["runuser", "-u", f"s_{full}", "--", "dd", "if=/dev/zero", f"of={file}", "bs=1M", f"count={mb}"], capture_output=True, text=True).stderr
+    assert "exceeded" not in dd(outside, 40) and "exceeded" in dd(outside + "-more", 90)
+    for _ in range(3):
+        assert look(100) == limit, (limit, state(full))
+    measure()
+    assert customer.call("GET", "/dashboard")["customer"]["disk_bytes"] > 95 << 20, customer.call("GET", "/dashboard")["customer"]
+    assert look(100) <= limit, (limit, state(full))
+    sh("rm", outside, outside + "-more")
+
+    # A restore over the files of a site at its limit comes to its end, and leaves no higher limit.
+    measure()
+    limit = look(100)
+    assert "exceeded" not in fill(full, 30)
+    targets = [t for t in owner.call("GET", "/backup-targets") if t["repository"].startswith("local:")] or [owner.call("POST", "/backup-targets", {"name": "Test", "repository": "local:test"})]
+    owner.call("PUT", f"/sites/{site}/backup-plan", {"target_id": targets[0]["id"], "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "enabled": True})
+    owner.job("POST", f"/sites/{site}/backups")
+    snapshot = owner.call("GET", f"/sites/{site}/backups")[0]["id"]
+    sh("rm", f"/srv/sites/{full}/app/fill-30")
+    assert "exceeded" in fill(full, 110)
+    owner.job("POST", f"/sites/{site}/backups/restore", {"snapshot": snapshot, "in_place": True, "files": True, "databases": True})
+    assert os.path.getsize(f"/srv/sites/{full}/app/fill-30") == 30 << 20
+    until(lambda: state(full)["limit"] <= limit, 20)
+    assert "exceeded" in fill(full, 1), state(full)
+    uid = pwd.getpwnam(f"s_{full}").pw_uid
+    quota_helper("set", sites=[{"uid": uid}], limit=900 << 20)  # as if the agent had been killed during a restore
+    assert state(full)["limit"] == 900 << 20 and look(100) <= limit, state(full)
+    sh("rm", "-f", *(f"/srv/sites/{full}/app/fill-{n}" for n in (1, 30, 110)))
+
+    # Empty files take no storage, but are limited, too.
+    code = "import os\nos.mkdir('/srv/sites/%s/app/many')\nn = 0\ntry:\n while n < 400000:\n  os.close(os.open('/srv/sites/%s/app/many/%%d' %% n, os.O_CREAT)); n += 1\nexcept OSError as e:\n print(n, e.errno)" % (full, full)
+    made = sh("runuser", "-u", f"s_{full}", "--", "python3", "-c", code).split()
+    assert len(made) == 2 and made[1] == "122" and int(made[0]) > 20000, made
+    assert int(made[0]) < max(50000, os.statvfs("/srv/sites").f_files // 10) + 100, made
+    sh("rm", "-r", f"/srv/sites/{full}/app/many")
+    # Its database still gets into the backup, and the limit is the same afterwards.
+    limit = state(full)["limit"]
+    owner.job("POST", f"/databases/{database['id']}/dump")
+    until(lambda: abs(state(full)["limit"] - limit) < 3 << 20, 20)
+    assert "/etc/bulwarkcp" not in open("/etc/fstab").read() and "quota" not in open("/etc/fstab").read()
+    owner.job("PUT", "/features/quota", {"enabled": False})
+    assert not pathlib.Path("/aquota.bulwarkcp").exists() and "aquota" not in open("/proc/mounts").read()
+    assert "exceeded" not in fill(full, 150)
+    sh("rm", f"/srv/sites/{full}/app/fill-150", f"/srv/sites/{free}/app/fill-100")
+
+
 @step
 def requests_are_counted_by_domain():
     owner.job("PUT", "/features/traffic", {"enabled": True})
@@ -850,7 +1107,8 @@ def requests_are_counted_by_domain():
         visit("kunde.test")
     visit("kunde.test", "/missing.png")
     count = lambda: {d["domain"]: d for d in owner.call("GET", f"/sites/{site['id']}/requests?hours=1")["domains"]}.get("kunde.test", {})
-    until(lambda: count().get("requests", 0) >= 6, seconds=130)
+    # After a start of the worker its tasks begin one by one, 5 seconds apart, and this is one of the last.
+    until(lambda: count().get("requests", 0) >= 6, seconds=240)
     began = time.monotonic()
     for _ in range(20):
         owner.call("GET", f"/sites/{site['id']}/files?path=.")
@@ -869,6 +1127,81 @@ def metrics_and_system():
     catalog = owner.call("GET", "/metrics/catalog")
     assert any(m["id"].startswith("cpu") for m in catalog), catalog[:3]
     assert len(owner.call("GET", "/system/ports")) > 2
+
+
+@step
+def clock_and_time_zone():
+    def show(unit):
+        return json.loads(sh("systemctl", "list-timers", "--output=json", unit))[0]["next"] // 1000000
+
+    before = owner.call("GET", "/system/time")
+    if not before["service"]:  # as on a minimal Debian: the panel installs one
+        owner.call("PUT", "/system/time", {"zone": before["zone"], "sync": True})
+        before = owner.call("GET", "/system/time")
+    assert before["service"] and abs(before["now"] - time.time()) < 5, before
+    sh("systemd-run", "--quiet", "--unit=zone-test", "--on-calendar=*-*-* 12:00:00", "/usr/bin/true")
+    try:
+        utc = show("zone-test.timer")
+        assert owner.call("PUT", "/system/time", {"zone": "Asia/Tokyo", "sync": True})["zone"] == "Asia/Tokyo"
+        assert os.readlink("/etc/localtime").endswith("/Asia/Tokyo")
+        until(lambda: (utc - show("zone-test.timer")) % 86400 == 9 * 3600)  # timers follow
+        at = owner.call("POST", "/system/reboot", {"hostname": socket.gethostname(), "hour": 3})["at"]  # and the panel, without a restart
+        owner.call("DELETE", "/system/reboot")
+        assert (at + 9 * 3600) % 86400 // 3600 in (2, 3) and at > time.time(), at
+        for zone in ("localtime", "right/UTC", "Europe/Atlantis", "../../../etc/passwd"):
+            owner.call("PUT", "/system/time", {"zone": zone, "sync": False}, want=422)
+    finally:
+        sh("systemctl", "stop", "zone-test.timer")
+        owner.call("PUT", "/system/time", {"zone": before["zone"], "sync": False})
+    unit = before["service"] + ".service"
+    sh("systemctl", "disable", "--now", unit)
+    # struct timex: the kernel takes hours to say that nothing sets the clock any more, unless the error is 16 s already.
+    timex = ctypes.create_string_buffer(struct.pack("I4xqqqqi", 0x4 | 0x10, 0, 0, 16_000_000, 0, 0x40), 208)
+    assert ctypes.CDLL(None, use_errno=True).adjtimex(timex) >= 0, os.strerror(ctypes.get_errno())
+    until(lambda: next(c for c in owner.call("GET", "/security")["checks"] if c["id"] == "clock").get("fix"), 70)
+    owner.job("POST", "/security/clock/fix")
+    assert sh("systemctl", "is-active", unit) == "active" and sh("systemctl", "is-enabled", unit) == "enabled"
+
+
+@step
+def swap_file():
+    path, unit = pathlib.Path("/bulwarkcp.swap"), "bulwarkcp.swap.swap"
+    areas = lambda: {line.split()[0]: int(line.split()[2]) for line in open("/proc/swaps").readlines()[1:]}
+    before = owner.call("GET", "/system/swap")
+    assert before["problem"] == "" and before["file_bytes"] == 0 and before["free_bytes"] > 0, before
+    foreign = pathlib.Path("/root/foreign.swap")
+    sh("sh", "-c", f"fallocate -l 64M {foreign} && chmod 600 {foreign} && mkswap -q {foreign} && swapon {foreign}")
+    for size in (256, 128, 384):
+        owner.job("PUT", "/system/swap", {"size_mb": size})
+        now = owner.call("GET", "/system/swap")
+        assert now["file_bytes"] == size << 20 and 0 < now["other_bytes"] <= 64 << 20, now
+        assert areas()[str(path)] == size * 1024 - 4 and path.stat().st_mode & 0o777 == 0o600 and path.stat().st_uid == 0, areas()
+    assert sh("systemctl", "is-enabled", unit) == "enabled" and now["active"]
+    sh("systemctl", "stop", "bulwarkcp-agent")  # as if in the middle of a change, with the file half made
+    sh("systemctl", "stop", unit)
+    sh("sh", "-c", f"truncate -s 0 {path} && truncate -s 128M {path}")
+    sh("systemctl", "start", "bulwarkcp-agent")
+    until(lambda: areas().get(str(path)) == 128 * 1024 - 4)
+    until(lambda: owner.call("GET", "/system/swap")["active"])
+    owner.call("PUT", "/system/swap", {"size_mb": 65536}, want=422)
+    owner.job("PUT", "/system/swap", {"size_mb": 0})
+    assert list(areas()) == [str(foreign)] and not path.exists() and not os.path.exists("/etc/systemd/system/" + unit), areas()
+    sh("swapoff", str(foreign))
+    foreign.unlink()
+
+
+@step
+def held_packages():
+    held = lambda: owner.call("GET", "/system/packages/held")["names"]
+    until(lambda: sh("systemctl", "is-active", "apt-daily-upgrade.service", check=False) == "inactive", 600)  # Ubuntu's own updates lock dpkg
+    owner.call("PUT", "/system/packages/held", {"name": "curl", "held": True})
+    assert "curl" in held() and "curl" in sh("apt-mark", "showhold").split(), held()
+    for name, code in {"bulwarkcp": 409, "bulwarkcp:amd64": 409, "nothing-like-this": 422, "--all": 422}.items():
+        owner.call("PUT", "/system/packages/held", {"name": name, "held": True}, want=code)
+    owner.call("PUT", "/system/packages/held", {"name": "cur.", "held": False}, want=204)  # apt takes it for a pattern
+    assert held() == ["curl"], held()
+    owner.call("PUT", "/system/packages/held", {"name": "curl", "held": False})
+    assert not held() and not sh("apt-mark", "showhold"), held()
 
 
 @step
@@ -1126,6 +1459,24 @@ def git_deploy_and_rollback():
     assert owner.call("GET", git)["current"] == older and visit("gitty.test", "/README")[1] == "200"
     owner.call("DELETE", git)
     assert "gitty" not in sh("ls", "/etc/bulwarkcp/ssh/deploy") and visit("gitty.test", "/README")[1] == "200"
+
+
+@extra
+def storage_limits():
+    if not quota_module():
+        sh("apt-get", "install", "-y", "-qq", "-o", "DPkg::Lock::Timeout=300", "linux-modules-extra-" + os.uname().release)
+    limits_hold("voller", "freier")
+
+
+@extra
+def disk_health():
+    owner.call("GET", "/system/disk-health", want=403)
+    owner.job("PUT", "/features/diskhealth", {"enabled": True})
+    until(lambda: any(j["kind"] == "disk.check" and j["state"] == "done" for j in owner.call("GET", "/jobs")))
+    assert owner.call("GET", "/system/disk-health") == []  # only virtual disks here
+    assert sh("systemctl", "is-enabled", "smartmontools", check=False) == "masked" and not sh("pgrep", "-x", "smartd", check=False)
+    owner.job("PUT", "/features/diskhealth", {"enabled": False})
+    owner.call("GET", "/system/disk-health", want=403)
 
 
 @extra
@@ -1485,7 +1836,8 @@ def frankenphp():
         open(f"{public}/{name}", "w").write(f"<?php echo 'ran {name}';")
     open("/srv/sites/frank/app/secret.php", "w").write("<?php echo 'ran secret';")
     sh("chown", "-R", "s_frank:s_frank", "/srv/sites/frank/app")
-    got = lambda path, *more: sh("curl", "-s", "--path-as-is", "--resolve", "frank.test:80:127.0.0.1", *more, "http://frank.test" + path)
+    unanswered = ("/A.php%0a", "/%0aA.php")  # the server hangs up on control characters
+    got = lambda path, *more: sh("curl", "-s", "--path-as-is", "--resolve", "frank.test:80:127.0.0.1", *more, "http://frank.test" + path, check=path not in unanswered)
     assert [got(p) for p in ("/A.php", "/%2541.php", "/a%20b.php")] == ["ran A.php", "ran %41.php", "ran a b.php"]
     for path in ("/q%3Fx.php", "/A.php%0a", "/A.php%00", "/%0aA.php", "/.x.php", "/.hidden/x.php", "/%2ex.php", "/../secret.php", "/%2e%2e/secret.php", "/x.php/../../secret.php", "/index.php/%252e%252e/A.php",
                  "/uploads/evil.php", "/index.php/%252e%252e/uploads/evil.php", "/index.php/..%2fuploads/evil.php", "/%252e%252e/secret.php", "//A.php/../.x.php"):
@@ -1549,6 +1901,32 @@ def frankenphp():
 
 
 @extra
+def mail_from_apps_and_frankenphp():
+    provider = fake_mail.Provider()
+    component("node24")
+    component("frankenphp8.5")
+    owner.job("PUT", "/features/mail", {"enabled": True})
+    owner.job("PUT", "/mail", MAIL)
+    app = """const { spawn } = require('child_process'); require('http').createServer((q, r) => {
+        const p = spawn('sendmail', ['-t', '-i']); p.on('error', e => r.end(String(e))); p.on('close', c => r.end('code ' + c));
+        p.stdin.end('From: me@papp.test\\nTo: app@visitor.test\\n\\nhi\\n'); }).listen(process.env.PORT, '127.0.0.1');"""
+    owner.job("POST", "/sites", {"name": "papp", "certificate": False, "config": config("app", "papp.test", docroot=".", command=["node", "server.js"], port=3111, mail=True)})
+    base = config("php", "pfrank.test", php_version="8.5", mail=True)
+    owner.job("POST", "/sites", {"name": "pfrank", "certificate": False, "config": base | {"php": base["php"] | {"runtime": "frankenphp"}}})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    write("papp", "server.js", app)
+    write("pfrank", "public/send.php", SEND)
+    owner.job("POST", f"/sites/{sites['papp']}/restart")
+    provider.mails.clear()
+    assert visit("papp.test")[0] == "code 0", visit("papp.test")
+    assert provider.mails.pop()["from"] == "me@papp.test"
+    assert visit("pfrank.test", "/send.php?from=me@papp.test")[0] == "sent", mail_status("pfrank")
+    assert provider.mails.pop()["from"] == "server@panel.test"  # a domain of another site counts as foreign
+    owner.job("PUT", "/features/mail", {"enabled": False})
+    assert visit("papp.test")[0] == "code 69", visit("papp.test")
+
+
+@extra
 def frankenphp_with_performance():
     cache = {"enabled": True, "seconds": 600, "disk_mb": 20, "exclude": []}
     base = config("php", "swift.test", php_version="8.5", front_controller=True, performance="fast", page_cache=cache)
@@ -1596,6 +1974,274 @@ def docker_app():
     assert not sh("getent", "passwd", "c_kuma", check=False)
 
 
+def stack_data(name, volume):
+    """The folder of a volume, seen by root."""
+    return sh("find", f"/srv/stacks/{name}", "-type", "d", "-path", f"*/volumes/*{volume}/_data", "-prune")
+
+
+def new_stack(name, recipe, fields, limits=None):
+    recipe = next(r for r in owner.call("GET", "/recipes") if r["id"] == recipe)
+    ports = [p | {"port": p["port"] + 100} for p in recipe["ports"]]  # not those of other scenarios
+    owner.job("POST", "/stacks", {"name": name, "recipe": recipe["id"], "fields": fields, "limits": limits or recipe["limits"], "ports": ports}, timeout=900)
+    stack = next(s["id"] for s in owner.call("GET", "/stacks") if s["name"] == name)
+    end = time.time() + 600
+    while True:
+        containers = owner.call("GET", f"/stacks/{stack}").get("containers")  # missing while Docker is too busy to answer
+        if containers and all("(healthy)" in c["status"] for c in containers):
+            return stack
+        assert time.time() < end, containers
+        time.sleep(3)
+
+
+def plan_backups(stack):
+    target = owner.call("POST", "/backup-targets", {"name": f"Stack {time.time_ns()}", "repository": f"local:stack{time.time_ns()}"})
+    owner.call("PUT", f"/stacks/{stack}/backup-plan", {"target_id": target["id"], "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "stop": True, "enabled": True})
+
+
+def listing(folder):
+    """Every file with owner, mode and content, to compare a restore with."""
+    return sh("bash", "-c", 'cd "$1" && find . -printf "%p %U:%G %m %y %l\\n" | sort && find . -type f -print0 | sort -z | xargs -0r sha256sum', "-", folder)
+
+
+@extra
+def stack_backup_and_restore():
+    owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
+    stack = new_stack("saved", "uptime-kuma", {})
+    path = f"/stacks/{stack}"
+    port = owner.call("GET", path)["ports"][0]["port"]
+    assert owner.call("POST", path + "/backups", want=409)["code"] == "no_backup_plan"
+    plan_backups(stack)
+
+    data = stack_data("saved", "")
+    assert data and "\n" not in data, data
+    owner.job("POST", path + "/action", {"action": "stop"})
+    uid = os.stat(data).st_uid
+    pathlib.Path(data, "kept.txt").write_text("before")
+    os.chown(f"{data}/kept.txt", uid + 7, uid + 9)
+    os.chmod(f"{data}/kept.txt", 0o640)
+    os.symlink("/etc/shadow", f"{data}/link")
+    os.lchown(f"{data}/link", uid, uid)  # the real root owns nothing in a stack
+    before = listing(data)
+    owner.job("POST", path + "/backups")
+    snapshot = owner.call("GET", path + "/backups")[0]
+    assert snapshot["reason"] == "planned" and snapshot["settings"], snapshot
+    assert owner.call("GET", path)["state"] == "stopped", "the backup started a stopped stack"
+
+    pathlib.Path(data, "kept.txt").write_text("after")
+    pathlib.Path(data, "extra.txt").write_text("must go")
+    os.unlink(f"{data}/link")
+    owner.job("POST", path + "/backups/restore", {"snapshot": snapshot["id"], "settings": True})
+    assert listing(data) == before, (before, listing(data))
+    assert sh("stat", "-c", "%a %U", "/etc/shadow") == "640 root"
+    reasons = [b["reason"] for b in owner.call("GET", path + "/backups")]
+    assert sorted(reasons) == ["planned", "restore"], reasons
+
+    owner.job("POST", path + "/action", {"action": "start"})
+    owner.job("POST", path + "/backups")  # stops the containers and starts them again
+    assert owner.call("GET", path)["state"] == "active" and answers(port)
+    assert not os.path.isdir("/var/lib/bulwarkcp-paused") or not os.listdir("/var/lib/bulwarkcp-paused")
+    owner.job("DELETE", path)
+
+
+BROKEN_MODULE = """# bulwarkcp-module: 1
+# name: broken
+# title: Broken
+# summary: Sets a version that does not exist.
+# version: 1.0.0
+# author: Test
+# recipes: minecraft-java
+# hosts:
+
+def page(ctx):
+    return [text("hello")]
+
+def action(ctx, name, args):
+    return change("Break it", lines = ["Minecraft: 9.9.9"], fields = {"version": "9.9.9"})
+"""
+
+
+def add_module(script):
+    header = owner.call("POST", "/modules/check", {"script": script})["header"]
+    owner.job("POST", "/modules", {"script": script, "sha256": header["sha256"]})
+    owner.call("POST", "/modules", {"script": script + "\n", "sha256": header["sha256"]}, want=409)  # not what the owner agreed to
+
+
+def change_with(path, action, args=None, **more):
+    """Asks a module for a change and agrees to exactly that one."""
+    call = {"language": "en", "action": action, "args": args or {}}
+    change = owner.call("POST", path, call)["change"]
+    owner.job("POST", path + "/apply", {"call": call, "change": change["id"], "without_backup": False, **more}, timeout=1500)
+    return change
+
+
+@extra
+def minecraft_mods():
+    owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
+    stack = new_stack("blocks", "minecraft-java", {"eula": "true", "type": "PAPER", "version": "1.21.4"}, {"memory_mb": 1536, "cpu_percent": 200, "tasks": 512})
+    plan_backups(stack)
+    path = f"/stacks/{stack}"
+    module = path + "/modules/minecraft-mods"
+    owner.call("POST", module, {"language": "en"}, want=404)
+    add_module(open("/root/minecraft-mods.star").read())
+    assert not sh("systemctl", "list-units", "--no-legend", "--state=active", "bulwarkcp-pack-script@*"), "the runner keeps running"
+
+    blocks = owner.call("POST", module, {"language": "en"})["blocks"]
+    assert any(b["kind"] == "form" for b in blocks), blocks
+    found = owner.call("POST", module, {"language": "en", "action": "search", "args": {"q": "Chunky", "kind": "mod"}})["blocks"]
+    row = next(r for b in found if b["kind"] == "table" for r in b["rows"] if r["cells"][0]["text"] == "Chunky")
+    data = stack_data("blocks", "data")
+    jars = lambda: [f for f in os.listdir(f"{data}/plugins") if f.lower().startswith("chunky") and f.endswith(".jar")]
+    assert not jars()
+    pathlib.Path(data, "world/marker").write_text("my world")
+
+    change = change_with(module, "add", row["buttons"][0]["args"])
+    assert change["has_plan"] and [s["name"] for s in change["sets"]][0] == "MODRINTH_DOWNLOAD_DEPENDENCIES", change
+    assert len(jars()) == 1 and "module" in [b["reason"] for b in owner.call("GET", path + "/backups")], os.listdir(f"{data}/plugins")
+    installed = owner.call("POST", module, {"language": "en"})["blocks"]
+    assert any(r["cells"][0]["text"] == "Chunky" for b in installed if b["kind"] == "table" for r in b["rows"])
+
+    add_module(BROKEN_MODULE)
+    try:
+        change_with(path + "/modules/broken", "go")
+        raise RuntimeError("a version that doesn't exist was accepted")
+    except AssertionError as error:
+        assert "previous version again" in str(error), error
+        print("    going back:", str(error).splitlines()[0][:300])
+    now = owner.call("GET", path)
+    assert now["state"] == "active" and len(jars()) == 1 and pathlib.Path(data, "world/marker").read_text() == "my world", now
+    assert "9.9.9" not in json.dumps(now)
+
+    change_with(module, "remove", {"project": row["buttons"][0]["args"]["project"]})
+    assert not jars() and pathlib.Path(data, "world/marker").read_text() == "my world", os.listdir(f"{data}/plugins")
+    owner.job("DELETE", "/modules/broken")
+    assert [m["header"]["name"] for m in owner.call("GET", "/modules")] == ["minecraft-mods"]
+    owner.job("DELETE", path)
+
+
+def script_runs():
+    """How often the runner of modules was started."""
+    return sh("journalctl", "-o", "cat", "-u", "bulwarkcp-pack-script@*", check=False).count("Started ")
+
+
+def panel_rows(query, *values):
+    with contextlib.closing(sqlite3.connect("file:/var/lib/bulwarkcp/panel.db?mode=ro", uri=True, timeout=10)) as base:
+        return base.execute(query, values).fetchall()
+
+
+@extra
+def minecraft_players():
+    owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
+    settings = {"eula": "true", "type": "PAPER", "version": "1.21.4", "whitelist": "Notch"}
+    stack = new_stack("players", "minecraft-java", settings, {"memory_mb": 1536, "cpu_percent": 200, "tasks": 512})
+    plan_backups(stack)
+    with contextlib.closing(sqlite3.connect("/var/lib/bulwarkcp/panel.db", timeout=10)) as base, base:  # a new plan runs within minutes, which would throw the players out
+        base.execute("UPDATE stack_backup_plans SET last_run_at = ? WHERE stack_id = ?", (int(time.time()), stack))
+    path = f"/stacks/{stack}"
+    module = path + "/modules/minecraft-players"
+    script = open("/root/minecraft-players.star").read()
+    assert owner.call("POST", "/modules/check", {"script": script})["new_background"]
+    add_module(script)
+    data = stack_data("players", "data")
+    port = next(p["port"] for p in owner.call("GET", path)["ports"])
+    page = lambda action=None: json.dumps(owner.call("POST", module, {"language": "en"} | ({"action": action, "args": {}} if action else {})), ensure_ascii=False)
+    console = lambda command: " ".join(owner.call("POST", path + "/console", {"command": command})["lines"])
+    docker = lambda *args: sh("docker", "-H", f"unix:///run/user/{os.stat('/srv/stacks/players').st_uid}/docker.sock", *args)  # each stack has its own
+    started = lambda: docker("inspect", "-f", "{{.State.StartedAt}}", *docker("ps", "-q").split())
+    whitelist = lambda: sorted(p["name"] for p in json.loads(pathlib.Path(data, "whitelist.json").read_text()))
+
+    # Names change while the server runs, and only one from the form needs a restart.
+    before = started()
+    assert "Whitelist: on" in page() and "Also in the form" in page(), page()
+    assert not change_with(module, "whitelist_add", {"player": "jeb_"})["restarts"]
+    assert whitelist() == ["Notch", "jeb_"] and started() == before
+    change = change_with(module, "whitelist_remove", {"player": "Notch"})
+    assert change["restarts"] and change["commands"] == ["minecraft:whitelist remove Notch"], change
+    assert started() != before and whitelist() == ["jeb_"] and "already turned on" in console("whitelist on"), whitelist()
+    owner.job("POST", path + "/action", {"action": "restart"})
+    assert until_healthy(path) and whitelist() == ["jeb_"] and "Whitelist: on" in page(), "the image brought a name back"
+    change_with(module, "whitelist_switch", {"on": "no"})
+    assert "already turned off" in console("whitelist off")
+    change_with(module, "op_add", {"player": "Notch"})
+    assert "Notch" in pathlib.Path(data, "ops.json").read_text()
+    change_with(module, "op_remove", {"player": "Notch"})
+    assert "Notch" not in pathlib.Path(data, "ops.json").read_text()
+
+    # A new world, and back. The seed of the first one must not come along.
+    pathlib.Path(data, "world/marker").write_text("my world")
+    change = change_with(module, "new_world", {"name": "Sky Block", "seed": ""})
+    assert change["restarts"] and os.path.exists(f"{data}/world-sky-block/uid.dat"), os.listdir(data)  # level.dat comes when it is first saved
+    properties = pathlib.Path(data, "server.properties")
+    assert "level-seed=sky-block" in properties.read_text() and "level-name=world-sky-block" in properties.read_text()
+    change_with(module, "world", {"world": "world"})
+    assert "level-name=world\n" in properties.read_text() and pathlib.Path(data, "world/marker").read_text() == "my world"
+    assert os.path.exists(f"{data}/world-sky-block/level.dat")
+
+    # Players. They have no accounts, so the server must not ask for them.
+    properties.write_text(properties.read_text().replace("online-mode=true", "online-mode=false"))
+    owner.job("POST", path + "/action", {"action": "restart"})
+    until_healthy(path)
+    steve = minecraft_player.Player("127.0.0.1", port, "Steve")
+    assert "Playing now: 1" in page() and '"player": "Steve"' in page(), page()
+    change_with(module, "kick", {"player": "Steve", "reason": "Bis später"})
+    assert "Bis später." in steve.stay(20).decode(errors="replace")
+    change_with(module, "ban", {"player": "Steve", "reason": "Cheating"})
+    assert '"action": "unban", "args": {"player": "Steve"}' in page(), page()
+    time.sleep(5)  # the server refuses quick attempts from one address
+    try:
+        minecraft_player.Player("127.0.0.1", port, "Steve")
+        raise RuntimeError("a banned player got in")
+    except (AssertionError, EOFError):
+        pass
+    change_with(module, "unban", {"player": "Steve"})
+    assert "Nobody is banned" in page()
+
+    runs = script_runs()
+    time.sleep(65)
+    assert runs > 0 and script_runs() == runs, "the panel asks a module although nothing was switched on"
+    change = change_with(module, "limit", {"player": "steve", "minutes": "1", "ops": "free"})
+    assert change["background"] and not change["restarts"] and not change["commands"], change
+    steve = minecraft_player.Player("127.0.0.1", port, "Steve")
+    kicked = steve.stay(200)
+    assert kicked and b"playing time for today is over" in kicked and any(b"ends in 1 min" in m for m in steve.seen), (kicked, steve.seen)
+    memo = lambda: panel_rows("SELECT value FROM settings WHERE key = ?", f"module.memo:{stack}:minecraft-players")
+    until(lambda: '"steve":[60' in json.loads(memo()[0][0])["text"])  # stored right after the command was sent
+    assert "1 of 1 min" in page("times"), page("times")
+    time.sleep(5)
+    assert minecraft_player.Player("127.0.0.1", port, "Steve").stay(90), "back on the same day"
+    time.sleep(65)  # a look with nobody there is no failure either
+    assert "work of a module" not in sh("journalctl", "-o", "cat", "-u", "bulwarkcp-worker"), "a tick failed"
+
+    log = owner.call("GET", path + "/logs?q=STEVE%20joined&lines=50")["lines"]
+    assert len(log) >= 3 and all("steve joined" in line.lower() for line in log), log
+    assert owner.call("GET", path + "/logs?q=no-such-text")["lines"] == []
+
+    change_with(module, "unlimit", {"player": "steve"})
+    assert not panel_rows("SELECT key FROM settings WHERE key LIKE 'module.memo:%'") and not panel_rows("SELECT id FROM stacks WHERE background = 1")
+    runs = script_runs()
+    time.sleep(65)
+    assert script_runs() == runs, "goes on without a limit"
+
+    change_with(module, "limit", {"player": "", "minutes": "60", "ops": "free"})
+    server = [line.split()[0] for line in sh("ps", "-eo", "pid,args").splitlines() if "java " in line and "paper-1.21.4" in line]
+    assert server
+    sh("kill", "-STOP", *server)
+    try:
+        time.sleep(200)
+        left = [line for line in sh("ps", "-eo", "comm").split() if line == "rcon-cli"]
+        assert len(left) <= 1, f"a server that hangs collects processes: {left}"
+        assert "does not answer" in sh("journalctl", "-o", "cat", "-u", "bulwarkcp-worker")
+    finally:
+        sh("kill", "-CONT", *server)
+    owner.job("DELETE", "/modules/minecraft-players")
+    assert not panel_rows("SELECT id FROM stacks WHERE background = 1"), "work for a module that is gone"
+    owner.job("DELETE", path)
+
+
+def until_healthy(path):
+    until(lambda: all("(healthy)" in c["status"] for c in owner.call("GET", path).get("containers") or [{"status": ""}]), seconds=600)
+    return True
+
+
 class Login:
     """ssh in a terminal of its own, as a person has it."""
 
@@ -1637,6 +2283,180 @@ class Login:
     def refused(self, reason):
         self.until(lambda: self.code is not None, "refusal")
         assert self.code != 0 and reason in self.text, (self.code, self.text)
+
+
+def php_site_of_its_own(name, version="8.4", runtime="fpm"):
+    base = config("php", f"{name}.test", php_version=version)
+    owner.job("POST", "/sites", {"name": name, "certificate": False, "config": base | {"php": base["php"] | {"runtime": runtime}}})
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    return f"/sites/{sites[name]}"
+
+
+def php_settings_take_effect(name, files, **site):
+    path = php_site_of_its_own(name, **site)
+    write(name, "public/index.php", "<?php echo json_encode([date_default_timezone_get(), ini_get('max_input_vars'), ini_get('session.gc_maxlifetime'), "
+          "ini_get('session.cookie_lifetime'), (bool) (opcache_get_status(false)['opcache_enabled'] ?? false)]);")
+    rendered = lambda: [pathlib.Path(file).read_text() for file in files]
+    shown = lambda: json.loads(visit(f"{name}.test")[0])
+    before, plain = rendered(), shown()
+    assert plain[1:] == ["1000", "1440", "0", True], plain
+    change = lambda **php: owner.job("PUT", path, {"config": (c := owner.call("GET", path)["config"]) | {"php": c["php"] | php}})
+    change(timezone="Asia/Kathmandu", max_input_vars=5000, session_minutes=90, opcache=False)
+    assert shown() == ["Asia/Kathmandu", "5000", "5400", "0", False], shown()
+    owner.call("PUT", path, {"config": (c := owner.call("GET", path)["config"]) | {"php": c["php"] | {"timezone": "Mars/Base"}}}, want=422)
+    change(timezone="", max_input_vars=0, session_minutes=0, opcache=True)
+    assert shown() == plain and rendered() == before, "going back leaves something behind"
+
+
+@step
+def php_settings():
+    php_settings_take_effect("dials", ["/etc/bulwarkcp/php/dials.conf", "/etc/systemd/system/bulwarkcp-site-dials.service"])
+
+
+@extra
+def php_settings_frankenphp():
+    component("frankenphp8.5")
+    php_settings_take_effect("knobs", ["/etc/bulwarkcp/frankenphp/knobs.Caddyfile"], version="8.5", runtime="frankenphp")
+
+
+@extra
+def commands_that_run_once_or_catch_up():
+    path = php_site_of_its_own("clockwork")
+    app = pathlib.Path("/srv/sites/clockwork/app")
+    runs = lambda name: len((app / name).read_text().splitlines()) if (app / name).exists() else 0
+    body = lambda name, **more: {"name": name, "schedule": "", "command": ["sh", "-c", f"date >> {name}"], "timeout_s": 30, "enabled": True, "catch_up": True} | more
+    timer = lambda name: f"bulwarkcp-cron-clockwork-{cron_of('clockwork')[name]['id']}.timer"
+    add = lambda name, **more: owner.job("POST", path + "/cron", body(name, **more))
+    owner.call("POST", path + "/cron", body("late", once_at=int(time.time()) + 20), want=422)
+
+    # New or edited, a command waits for its next time, whatever the new schedule says was missed.
+    add("minutely", schedule="*:*:00")
+    until(lambda: runs("minutely") == 1, 70)
+    time.sleep(12)
+    owner.job("PUT", f"{path}/cron/{cron_of('clockwork')['minutely']['id']}", body("minutely", schedule="*:*:08"))
+    add("plain", schedule="*:*:00", catch_up=False)
+    time.sleep(2)
+    assert runs("minutely") == 1 and runs("plain") == 0, "it ran because it was edited"
+
+    at = int(time.time()) + 100
+    for name, more in {"once": {}, "missed": {}, "lost": {"catch_up": False}, "asleep": {}}.items():
+        add(name, once_at=at, **more)
+    assert cron_of("clockwork")["once"].get("next_run"), cron_of("clockwork")
+    # As if the server was off at that time. Like then, systemd forgets a timer that is disabled, but not one that is only stopped.
+    for name in ("missed", "lost", "minutely"):
+        sh("systemctl", "disable", "--now", timer(name))
+    owner.job("PUT", f"{path}/cron/{cron_of('clockwork')['asleep']['id']}", body("asleep", once_at=at, enabled=False))
+    until(lambda: runs("once") == 1, 120)
+    assert runs("missed") == runs("lost") == 0
+    count = runs("minutely")
+    time.sleep(62)
+    for name in ("missed", "lost", "minutely"):
+        sh("systemctl", "enable", "--now", timer(name))
+    until(lambda: runs("missed") == 1 and runs("minutely") == count + 1, 10)
+    done = cron_of("clockwork")
+    assert "next_run" not in done["once"] and done["once"]["result"] == "success" and done["once"]["last_run"], done
+    assert "next_run" not in done["lost"] and "last_run" not in done["lost"] and runs("lost") == 0, done
+
+    # Whatever happens to the site, what ran once doesn't run again, and it doesn't stand in the way.
+    owner.job("POST", path + "/suspend")
+    count = runs("minutely")
+    time.sleep(62)
+    assert runs("minutely") == count, "a suspended site runs commands"
+    owner.job("POST", path + "/resume")
+    owner.job("DELETE", path)
+    stamps = lambda: [p.name for p in pathlib.Path("/var/lib/systemd/timers").glob("*clockwork*")]
+    assert not stamps(), stamps()
+    owner.job("POST", path + "/restore")
+    owner.job("PUT", path, {"config": owner.call("GET", path)["config"] | {"rate_limit_rps": 500}})
+    time.sleep(3)
+    assert (runs("once"), runs("missed"), runs("lost"), runs("asleep")) == (1, 1, 0, 0), "a one-time command ran again"
+    assert until(lambda: runs("minutely") > count, 70) is None
+    for command in cron_of("clockwork").values():
+        owner.job("DELETE", f"{path}/cron/{command['id']}")
+    assert not stamps() and not sh("sh", "-c", "ls /etc/systemd/system | grep cron-clockwork || true"), stamps()
+
+
+@extra
+def files_from_a_url():
+    path, source = php_site_of_its_own("cargo"), "https://proof.ovh.net/files/"
+    app = pathlib.Path("/srv/sites/cargo/app")
+    fetch = lambda url, name="", overwrite=False: owner.job("POST", path + "/files/fetch", {"url": url, "folder": "public", "name": name, "overwrite": overwrite})
+    leftovers = lambda: [p.name for p in app.rglob(".bcp-*")]
+    job = fetch(source + "10Mb.dat?token=s3cret")
+    file = app / "public/10Mb.dat"
+    assert file.stat().st_size == 10 << 20 and file.owner() == "s_cargo", (job, file.stat())
+    assert "s3cret" not in json.dumps(owner.call("GET", f"/jobs/{job['id']}")) + json.dumps(owner.call("GET", "/audit")), "the token is shown"
+    assert not sh("grep", "-c", "s3cret", "/var/log/bulwarkcp/audit.log", check=False).strip("0")
+    assert "exists already" in refused(fetch, source + "10Mb.dat")
+    owner.call("POST", path + "/files/fetch", {"url": source + "1Mb.dat", "folder": "public", "name": "10Mb.dat", "overwrite": False}, want=409)
+    fetch(source + "1Mb.dat", "10Mb.dat", True)
+    assert file.stat().st_size == 1 << 20
+
+    hosts = pathlib.Path("/etc/hosts")
+    known = hosts.read_text()
+    hosts.write_text(known + "127.0.0.1 inside.example\n169.254.169.254 cloud.example\n")
+    time.sleep(6)  # Go remembers the file for 5 seconds
+    try:
+        for url in ("http://inside.example:8443/api/session", "http://cloud.example/latest/meta-data", "http://alpha.test@inside.example/"):
+            answer = refused(fetch, url)
+            assert "private network" in answer or "user name" in answer, (url, answer)
+    finally:
+        hosts.write_text(known)
+    assert "larger than" in refused(fetch, source + "10Gb.dat")
+    assert "404" in refused(fetch, source + "nothing-here.zip")
+    assert "could run" in refused(fetch, "https://www.php.net/manual/en/index.php")
+
+    slow = owner.call("POST", path + "/files/fetch", {"url": source + "1Gb.dat", "folder": "public", "name": "", "overwrite": False})["job_id"]
+    until(lambda: leftovers(), 30)
+    owner.call("POST", f"/jobs/{slow}/cancel")
+    until(lambda: owner.call("GET", f"/jobs/{slow}")["job"]["state"] == "canceled", 30)
+    assert not leftovers() and not (app / "public/1Gb.dat").exists(), leftovers()
+    # A worker that is killed can't clean up; the next one does.
+    slow = owner.call("POST", path + "/files/fetch", {"url": source + "1Gb.dat", "folder": "public", "name": "", "overwrite": False})["job_id"]
+    until(lambda: leftovers(), 30)
+    sh("systemctl", "kill", "--kill-whom=main", "--signal=KILL", "bulwarkcp-worker")
+    until(lambda: owner.call("GET", f"/jobs/{slow}")["job"]["state"] == "failed", 60)
+    until(lambda: not leftovers(), 30)
+
+
+@extra
+def uptime_kinds():
+    owner.job("PUT", "/features/uptime", {"enabled": True})
+    path = php_site_of_its_own("watched")
+    write("watched", "public/dump.sql", "x" * 100)
+    checks = {
+        "file": ("public/dump.sql", {"max_age_minutes": 60, "min_bytes": 100}), "small": ("public/dump.sql", {"min_bytes": 101}), "none": ("public/none.sql", {}),
+        "port": ("one.one.one.one:853", None), "inside": ("watched.test:3306", None), "certificate": ("one.one.one.one", {"warn_days": 1}),
+        "ended": ("expired.badssl.com", None), "name": ("wrong.host.badssl.com", None), "untrusted": ("self-signed.badssl.com", None),
+    }
+    kinds = {"file": "file", "small": "file", "none": "file", "port": "tcp", "inside": "tcp"}
+    hosts = pathlib.Path("/etc/hosts")
+    known = hosts.read_text()
+    hosts.write_text(known + "127.0.0.1 watched.test\n")
+    time.sleep(6)  # Go remembers the file for 5 seconds
+    ids = {}
+    try:
+        for name, (url, options) in checks.items():
+            body = {"kind": kinds.get(name, "certificate"), "url": url, "keyword": "", "interval_s": 60, "enabled": True, "alert_after": 1, "site_id": sites["watched"]}
+            ids[owner.call("POST", "/uptime", body | ({"options": options} if options else {}))["id"]] = name
+        state = lambda: {ids[c["id"]]: (c["state"], c["last_error"]) for c in owner.call("GET", "/uptime") if c["id"] in ids}
+        until(lambda: all(s != "unknown" for s, _ in state().values()), 360)  # a new worker starts its regular work bit by bit
+        want = {"file": "", "small": "only 100 bytes", "none": "missing", "port": "", "inside": "private", "certificate": "", "ended": "ended on 20", "name": "another name", "untrusted": "isn't trusted"}
+        wrong = lambda: {n: got for n, got in state().items() if (got[0] == "up") != (want[n] == "") or want[n] not in got[1]}
+        assert not set(wrong()) - {"ended", "name", "untrusted"}, wrong()
+        late = {"ended", "name", "untrusted"}
+        def all_seen():  # badssl.com cuts many connections, so each has to be right only once
+            late.intersection_update(wrong())
+            return not late
+        until(all_seen, 600)
+        assert len([a for a in owner.call("GET", "/alerts?open=true") if a.get("site_id") == sites["watched"]]) == 6, owner.call("GET", "/alerts?open=true")
+        sh("touch", "-d", "2 hours ago", "/srv/sites/watched/app/public/dump.sql")
+        until(lambda: "last changed" in state()["file"][1], 120)
+    finally:
+        hosts.write_text(known)
+        for check in ids:
+            owner.call("DELETE", f"/uptime/{check}")
+        owner.job("PUT", "/features/uptime", {"enabled": False})
 
 
 @step
@@ -1738,6 +2558,521 @@ def ssh_opens_only_the_own_site():
     assert "s_alpha" not in json.dumps(opened)
 
 
+PEBBLE = {  # Let's Encrypt's test server
+    "x86_64": ("amd64", "7e33cf3e426b67e9e647c44e8cc91683caa8ab331f7a99e5e27fcee291c4c7e2"),
+    "aarch64": ("arm64", "1dc8fa9b1dd68529eb62fe685d3a40d5929cea8a17fefbff0940aed0901a1a47"),
+}
+
+
+def start_pebble(folder):
+    """Starts a certificate authority of our own and makes the worker use it. Returns the file with its root certificate."""
+    folder.mkdir(mode=0o755, exist_ok=True)
+    machine, checksum = PEBBLE[os.uname().machine]
+    archive = folder / "pebble.tar.gz"
+    sh("curl", "-fsSL", "-o", str(archive), f"https://github.com/letsencrypt/pebble/releases/download/v2.10.3/pebble-linux-{machine}.tar.gz")
+    assert hashlib.sha256(archive.read_bytes()).hexdigest() == checksum
+    sh("tar", "-xzf", str(archive), "-C", str(folder))
+    program = next(p for p in folder.rglob("pebble") if p.is_file())
+    program.chmod(0o755)
+    sh("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2", "-subj", "/CN=pebble", "-addext", "subjectAltName=IP:127.0.0.1",
+       "-keyout", str(folder / "key.pem"), "-out", str(folder / "ca.pem"))
+    (folder / "pebble.json").write_text(json.dumps({"pebble": {
+        "listenAddress": "127.0.0.1:14000", "managementListenAddress": "127.0.0.1:15000", "certificate": str(folder / "ca.pem"), "privateKey": str(folder / "key.pem"),
+        "httpPort": 80, "tlsPort": 443, "ocspResponderURL": "", "externalAccountBindingRequired": False,
+        "profiles": {"default": {"description": "90 days", "validityPeriod": 7776000}, "shortlived": {"description": "6 days", "validityPeriod": 576000}},
+    }}))
+    sh("systemd-run", "--unit=test-pebble", "--collect", "-E", "PEBBLE_VA_NOSLEEP=1", str(program), "-config", str(folder / "pebble.json"))
+    drop_in = pathlib.Path("/run/systemd/system/bulwarkcp-worker.service.d/pebble.conf")
+    drop_in.parent.mkdir(parents=True, exist_ok=True)
+    drop_in.write_text(f"[Service]\nEnvironment=BULWARKCP_ACME_DIRECTORY=https://127.0.0.1:14000/dir LEGO_CA_CERTIFICATES={folder}/ca.pem\n")
+    sh("systemctl", "daemon-reload")
+    sh("systemctl", "restart", "bulwarkcp-worker")
+    root = folder / "root.pem"
+    sh("curl", "-fsS", "--retry", "20", "--retry-delay", "1", "--retry-all-errors", "--cacert", str(folder / "ca.pem"), "-o", str(root), "https://127.0.0.1:15000/roots/0")
+    return str(root)
+
+
+@extra
+def panel_at_an_address():
+    four, six, folder = "203.0.113.5", "2001:db8::5", pathlib.Path("/var/lib/test-pebble")
+    before = owner.call("GET", "/settings")
+    default = pathlib.Path("/etc/bulwarkcp/nginx/default-tls.conf")
+    certificates = lambda: {c["name"]: c for c in owner.call("GET", "/certificates")}
+    for address in (four + "/32", six + "/128"):
+        sh("ip", "address", "replace", address, "dev", "lo")
+    try:
+        root = start_pebble(folder)
+        # Without -k: the certificate has to fit the address. curl names no host for an address, as browsers do.
+        fetch = lambda url, *more: sh("curl", "-sg", "-m", "10", "--cacert", root, "-w", "\n%{http_code}", *more, url, check=False, strip=False).rsplit("\n", 1)
+
+        def move(address, networks):  # ends all sessions
+            job = owner.call("PUT", "/settings", before | {"hostname": address, "panel_ips": networks})["job_id"]
+            until(lambda: owner.call("GET", "/session")["state"] != "full" or owner.call("GET", f"/jobs/{job}")["job"]["state"] == "failed")
+            if owner.call("GET", "/session")["state"] != "full":
+                owner.call("POST", "/login", {"email": "owner@example.com", "password": PASSWORD})
+                time.sleep(31 - time.time() % 30)  # a code works once
+                owner.call("POST", "/login/totp", {"code": totp(owner.secret)})
+            until(lambda: owner.call("GET", f"/jobs/{job}")["job"]["state"] in ("done", "failed"))
+            state = owner.call("GET", f"/jobs/{job}")
+            assert state["job"]["state"] == "done", state
+
+        assert fetch(f"https://{four}/")[1] == "000"
+        assert owner.call("PUT", "/settings", before | {"hostname": "203.0.113.77", "panel_ips": ["0.0.0.0/0"]}, want=422)["field"] == "hostname"
+
+        move(four, ["0.0.0.0/0"])
+        body, code = fetch(f"https://{four}/api/session")
+        assert code == "200" and json.loads(body)["passkey_supported"] is False, (code, body)
+        assert fetch(f"https://{four}/")[1] == "200"
+        mine = certificates()[four]
+        assert mine["domains"] == [four] and time.time() + 60 * 3600 < mine["renew_at"] < time.time() + 100 * 3600, mine  # a random time in a window
+        assert fetch(f"https://{four}/api/login/passkey/begin", "-X", "POST")[1] == "409"
+
+        # Other hosts still get nothing from the default server, and sites get their own certificate.
+        assert fetch(f"https://{four}/", "-H", "Host: other.test")[1] == "000" and fetch(f"https://{six}/".replace(six, f"[{six}]"), "-k")[1] == "000"
+        assert fetch(f"http://{four}/")[1] == "000"
+        shown = lambda *args: sh("sh", "-c", 'openssl s_client "$@" </dev/null 2>/dev/null | openssl x509 -noout -serial -ext subjectAltName', "sh", "-connect", f"{four}:443", *args)
+        assert four in shown("-noservername"), shown("-noservername")
+        if "alpha" in sites:
+            assert visit("alpha.test", scheme="https")[1] == "200" and four not in shown("-servername", "alpha.test")
+
+        # Somebody signs in there with a browser of their own, and hears of it.
+        jar = str(folder / "cookies")
+        post = lambda path, data, *more: fetch(f"https://{four}/api{path}", "-b", jar, "-c", jar, "-A", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", "-H", "Content-Type: application/json",
+                                               "-H", f"Origin: https://{four}", "--data-raw", json.dumps(data), *more)
+        body, code = post("/login", {"email": "owner@example.com", "password": PASSWORD})
+        assert code == "200" and json.loads(body)["state"] == "second_factor", body
+        new = lambda: [a for a in owner.call("GET", "/alerts?open=true") if "signed in with a new browser" in a["title"]]
+        told = [a["detail"] for a in new()]
+        time.sleep(31 - time.time() % 30)  # a code works once
+        body, code = post("/login/totp", {"code": totp(owner.secret)}, "-H", f"X-CSRF-Token: {json.loads(body)['csrf']}")
+        assert code == "200" and json.loads(body)["state"] == "full", body
+        assert len(new()) == 1 and "Firefox on Linux from " in new()[0]["detail"] and new()[0]["detail"] not in told, new()
+
+        # LDB on its own port.
+        assert fetch(f"https://{four}:844/")[1] == "200" and fetch(f"https://{four}:844/", "-H", "Host: other.test")[1] == "000"
+        ldb = lambda name, origin: fetch(f"https://{name}:844/sso.php", "-H", f"Origin: {origin}", "--data-raw", "token=x")[1]
+        assert ldb(four, f"https://{four}") not in ("403", "000") and ldb(four, "https://evil.test") == "403"
+
+        # A renewal reaches the default server, too.
+        serial = shown("-noservername")
+        with contextlib.closing(sqlite3.connect("/var/lib/bulwarkcp/panel.db", timeout=10)) as base, base:
+            base.execute("UPDATE certificates SET renew_at = 1 WHERE name = ?", (four,))
+        owner.job("POST", f"/certificates/{mine['id']}/renew")
+        assert four in shown("-noservername") and shown("-noservername") != serial
+
+        assert json.loads(fetch(f"https://{four}/api/session", "-b", jar)[0])["state"] == "full"
+        move(six, ["::/0"])
+        token = re.search(r"__Host-bcp\S*session\S*\s+(\S+)", pathlib.Path(jar).read_text())
+        assert token and json.loads(fetch(f"https://[{six}]/api/session", "-H", "Cookie: " + "=".join(token.group(0).split()))[0])["state"] == "anonymous"
+        until(lambda: four not in certificates())
+        assert fetch(f"https://[{six}]/api/session")[1] == "200" and fetch(f"https://{four}/", "-k")[1] == "000"
+        assert fetch(f"https://[{six}]:844/")[1] == "200"
+        assert sh("bulwarkcp", "setup-link").startswith(f"https://[{six}]/setup#")
+
+        # An update of the panel sets everything up again.
+        sh("/usr/lib/bulwarkcp/bulwarkcp-agent", "setup", "--ldb")
+        assert fetch(f"https://[{six}]/api/session")[1] == "200"
+
+        move("", [])
+        until(lambda: not [name for name in certificates() if name in (four, "2001-db8--5")])
+        assert "nginx/placeholder" in default.read_text() and fetch(f"https://[{six}]/", "-k")[1] == "000"
+        assert not pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").exists() and not list(pathlib.Path("/etc/bulwarkcp/certs").glob("20*"))
+    finally:
+        if owner.call("GET", "/settings")["hostname"] != before["hostname"]:
+            move(before["hostname"], before["panel_ips"])
+        until(lambda: not [job for job in owner.call("GET", "/jobs") if job["state"] in ("queued", "running")], 300)  # also a search for updates
+        sh("systemctl", "stop", "test-pebble", check=False)
+        shutil.rmtree("/run/systemd/system/bulwarkcp-worker.service.d", ignore_errors=True)
+        sh("systemctl", "daemon-reload")
+        sh("systemctl", "restart", "bulwarkcp-worker")
+        shutil.rmtree(folder, ignore_errors=True)
+        for address in (four + "/32", six + "/128"):
+            sh("ip", "address", "del", address, "dev", "lo", check=False)
+
+
+def ssh_client(user, *command, port=22, key=None, password=None):
+    """Signs in with a key or with a password, never with both. Returns what the command printed, or None when it was refused."""
+    options = ["-p", str(port), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=5", "-o", "NumberOfPasswordPrompts=1"]
+    env = dict(os.environ)
+    if key:
+        options += ["-i", key, "-o", "IdentitiesOnly=yes", "-o", "PreferredAuthentications=publickey"]
+    else:
+        pathlib.Path("/root/askpass").write_text(f"#!/bin/sh\necho '{password}'\n")
+        os.chmod("/root/askpass", 0o700)
+        options += ["-o", "PubkeyAuthentication=no", "-o", "PreferredAuthentications=password,keyboard-interactive"]
+        env |= {"SSH_ASKPASS": "/root/askpass", "SSH_ASKPASS_REQUIRE": "force"}
+    done = subprocess.run(["ssh", *options, f"{user}@127.0.0.1", *command], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL, timeout=30)
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def ssh_change(port=22, root="keys", password=True, want=None):
+    return owner.call("PUT", "/system/ssh", {"port": port, "root_login": root, "password_login": password}, want=want)
+
+
+def ssh_keep(**change):
+    owner.call("POST", "/system/ssh/confirm", {"confirm_token": ssh_change(**change)["confirm_token"]})
+
+
+def ssh_open_ports():
+    ports = lambda text: re.search(r"elements = \{([^}]*)\}", text).group(1).replace(" ", "").split(",")
+    stored = pathlib.Path("/etc/bulwarkcp/firewall/rules.nft").read_text()
+    return ports(sh("nft", "list", "set", "inet", "bulwarkcp", "ssh_ports")), ports(stored[stored.index("set ssh_ports"):])
+
+
+def ssh_site():
+    if "door" not in sites:
+        owner.job("POST", "/sites", {"name": "door", "certificate": False, "config": config("php", "door.test", php_version="8.4")})
+        sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+        sh("sh", "-c", "rm -f /root/door /root/door.pub; ssh-keygen -q -t ed25519 -N '' -f /root/door")
+        owner.job("POST", f"/sites/{sites['door']}/ssh-keys", {"name": "Laptop", "public_key": open("/root/door.pub").read().strip()})
+
+
+def ssh_sftp(port):
+    options = ["-P", str(port), "-i", "/root/door", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "BatchMode=yes"]
+    return subprocess.run(["sftp", *options, "-b", "-", "s_door@127.0.0.1"], input="ls /\n", capture_output=True, text=True, timeout=30).returncode == 0
+
+
+ROOT_PASSWORD, BOSS_PASSWORD = "Root-horse-battery-1", "Boss-horse-battery-1"
+
+
+def ssh_people():
+    """root and an admin called boss, both with a password. Only the key of root is there yet."""
+    ssh_site()
+    sh("sh", "-c", "id boss >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --groups sudo boss")
+    subprocess.run(["chpasswd"], input=f"root:{ROOT_PASSWORD}\nboss:{BOSS_PASSWORD}\n", text=True, check=True)
+    sh("sh", "-c", "rm -rf /home/boss/.ssh; [ -e /root/me ] || ssh-keygen -q -t ed25519 -N '' -f /root/me; mkdir -p -m 700 /root/.ssh; cp /root/me.pub /root/.ssh/authorized_keys")
+    sh("sh", "-c", "for cloud in ubuntu debian; do usermod --shell /usr/sbin/nologin $cloud 2>/dev/null; done; true")  # an admin of the image
+    pending = owner.call("POST", "/firewall/apply")
+    owner.call("POST", "/firewall/confirm", {"token": pending["confirm_token"]})
+    ssh_keep()
+
+
+def ssh_boss_key(there=True):
+    sh("sh", "-c", "rm -rf /home/boss/.ssh" if not there else "install -d -m 700 -o boss -g boss /home/boss/.ssh; install -m 600 -o boss -g boss /root/me.pub /home/boss/.ssh/authorized_keys")
+
+
+def ssh_ways(port=22):
+    """Who gets in: root by key and by password, boss by key and by password."""
+    return "".join(letter if way else "-" for letter, way in zip("rRbB", (
+        ssh_client("root", "id", port=port, key="/root/me"), ssh_client("root", "id", port=port, password=ROOT_PASSWORD),
+        ssh_client("boss", "id", port=port, key="/root/me"), ssh_client("boss", "id", port=port, password=BOSS_PASSWORD))))
+
+
+@step
+def ssh_sign_in():
+    ssh_people()
+    now = owner.call("GET", "/system/ssh")
+    assert now["installed"] and now["port"] == 22 and now["pending_until"] == 0 and not now["foreign"], now
+    assert {"user": "root", "keys": 1} in now["admins"] and {"user": "boss", "keys": 0} in now["admins"], now
+    assert ssh_ways() == "r--B", ssh_ways()
+    ssh_keep(root="yes")
+    assert ssh_ways() == "rR-B", ssh_ways()
+    check = lambda: next(c for c in owner.call("GET", "/security")["checks"] if c["id"] == "ssh")
+    assert check()["state"] == "critical" and not check().get("fix"), check()
+
+    # Nobody may lock everybody out.
+    sh("mv", "/root/.ssh/authorized_keys", "/root/.ssh/away")
+    assert ssh_change(password=False, want=409)["code"] == "no_admin_key"
+    ssh_boss_key()
+    ssh_keep(root="no", password=False)  # boss is enough
+    assert ssh_ways() == "--b-", ssh_ways()
+    assert owner.call("GET", "/system/ssh")["admins"] == [{"user": "root", "keys": 0}, {"user": "boss", "keys": 1}] and check()["state"] == "ok"
+    ssh_keep()
+    sh("mv", "/root/.ssh/away", "/root/.ssh/authorized_keys")
+    sh("gpasswd", "-d", "boss", "sudo")
+    assert ssh_change(root="no", want=409)["code"] == "no_other_admin"
+    sh("gpasswd", "-a", "boss", "sudo")
+    assert ssh_ways() == "r-bB", ssh_ways()
+
+    # Files of others that win are told, not fought.
+    match = pathlib.Path("/etc/ssh/sshd_config.d/10-cloud.conf")
+    match.write_text("Match User root\n  PermitRootLogin yes\nMatch all\n")
+    sh("systemctl", "reload", "ssh")
+    assert owner.call("GET", "/system/ssh")["foreign"] and ssh_change(root="no", want=409)["code"] == "foreign_setting"
+    match.unlink()
+    sh("systemctl", "reload", "ssh")
+
+    # PAM can ask for the password as well.
+    match.write_text("KbdInteractiveAuthentication yes\n")
+    ssh_keep(password=False)
+    assert ssh_ways() == "r-b-", ssh_ways()
+    match.unlink()
+    ssh_keep()
+
+
+@step
+def ssh_moves_to_another_port():
+    ssh_people()
+    ssh_boss_key()
+    assert ssh_sftp(22) and ssh_open_ports() == (["22"], ["22"])
+    for taken in (80, 443, 844):
+        assert ssh_change(port=taken, want=409)["code"] == "port_taken", taken
+    for high in (1024, 2300, 8443):
+        assert ssh_change(port=high, want=409)["code"] == "port_high", high
+    rule = {"port": 22, "port_end": 0, "protocol": "tcp", "sources": ["127.0.0.0/8", "198.51.100.0/24"], "rate_per_minute": 0, "comment": "", "enabled": True}
+    rule_id = owner.call("POST", "/firewall/rules", rule)["id"]
+    owner.call("POST", "/firewall/confirm", {"token": owner.call("POST", "/firewall/apply")["confirm_token"]})
+
+    stays = subprocess.Popen(["ssh", "-i", "/root/me", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "root@127.0.0.1", "read x; echo still $x"],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    time.sleep(1)
+    token = ssh_change(port=222)["confirm_token"]
+    assert ssh_ways(222) == "r-bB" and ssh_ways(22) == "----" and ssh_sftp(222), (ssh_ways(222), ssh_ways(22))
+    assert sorted(ssh_open_ports()[0]) == ["22", "222"], "the old port must stay open until somebody confirms"
+    assert ssh_change(port=223, want=None) and ssh_ways(223) == "r-bB"  # another change instead
+    owner.call("POST", "/system/ssh/confirm", {"confirm_token": token}, want=409)
+    ssh_keep(port=222)
+    assert ssh_open_ports() == (["222"], ["222"]), ssh_open_ports()
+    assert stays.communicate("here\n", timeout=10)[0].strip() == "still here", "the change ended a connection"
+    moved = next(r for r in owner.call("GET", "/firewall")["rules"] if r["id"] == rule_id)
+    assert moved["port"] == 222 and not owner.call("GET", "/firewall")["changed"], moved
+
+    # The limit moves along, and nothing keeps the old port open. The answer to a confirmation may get lost.
+    chain = lambda: sh("nft", "list", "chain", "inet", "bulwarkcp", "input")
+    stored = lambda: pathlib.Path("/etc/bulwarkcp/firewall/rules.nft").read_text()
+    assert "SSH from elsewhere" in chain() and "dport 22 " not in chain() + stored(), chain()
+    waiting = ssh_change(port=223)["confirm_token"]
+    owner.call("POST", "/firewall/apply", want=409)
+    for _ in range(2):
+        owner.call("POST", "/system/ssh/confirm", {"confirm_token": waiting})
+    assert "SSH from elsewhere" in chain() and "dport 223 " in chain() and "dport 222 " not in chain() + stored(), chain()
+    assert ssh_open_ports() == (["223"], ["223"]) and not owner.call("GET", "/firewall")["changed"], ssh_open_ports()
+    ssh_keep(port=222)
+
+    # Whoever guesses passwords is blocked on the new port, too. fail2ban trusts the loopback addresses, so they don't count here.
+    sh("ip", "address", "add", "198.51.100.77/32", "dev", "lo")
+    sh("fail2ban-client", "set", "sshd", "unbanip", "198.51.100.77")
+    guess = ["ssh", "-p", "222", "-b", "198.51.100.77", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "PreferredAuthentications=password", "-o", "NumberOfPasswordPrompts=3", "root@127.0.0.1"]
+    pathlib.Path("/root/askpass").write_text("#!/bin/sh\necho wrong\n")
+    for _ in range(3):
+        try:
+            subprocess.run(guess, env=os.environ | {"SSH_ASKPASS": "/root/askpass", "SSH_ASKPASS_REQUIRE": "force"}, stdin=subprocess.DEVNULL, capture_output=True, timeout=20)
+        except subprocess.TimeoutExpired:
+            break  # a block in the middle of a connection leaves the client waiting; whether it is one is checked below
+    for _ in range(50):
+        if banned := "198.51.100.77" in sh("fail2ban-client", "status", "sshd"):
+            break
+        time.sleep(0.2)
+    sh("fail2ban-client", "set", "sshd", "unbanip", "198.51.100.77")
+    sh("ip", "address", "del", "198.51.100.77/32", "dev", "lo")
+    assert banned, "fail2ban doesn't watch the new port"
+
+    # A range can't move, so whoever gets in only by it would stay outside.
+    ssh_keep()
+    range_id = owner.call("POST", "/firewall/rules", rule | {"port": 20, "port_end": 30, "sources": ["203.0.113.0/24"]})["id"]
+    assert ssh_change(port=222, want=409)["code"] == "firewall_rule"
+    owner.call("DELETE", f"/firewall/rules/{range_id}")
+    owner.call("DELETE", f"/firewall/rules/{rule_id}")
+    # SSH is open to all, but an old rule limits the new port. Once it is gone from the rules in force as well, SSH can move.
+    old_id = owner.call("POST", "/firewall/rules", rule | {"port": 222, "sources": ["203.0.113.0/24"]})["id"]
+    apply = lambda: owner.call("POST", "/firewall/confirm", {"token": owner.call("POST", "/firewall/apply")["confirm_token"]})
+    apply()
+    assert ssh_change(port=222, want=409)["code"] == "firewall_rule"
+    owner.call("DELETE", f"/firewall/rules/{old_id}")
+    assert ssh_change(port=222, want=409)["code"] == "firewall_rule"
+    apply()
+    assert ssh_ways() == "r-bB" and ssh_sftp(22) and ssh_open_ports() == (["22"], ["22"])
+
+
+def ssh_unit():
+    return "ssh.socket" if sh("systemctl", "is-active", "ssh.socket", check=False) == "active" else "ssh.service"
+
+
+def ssh_holder(port):
+    """Takes a port as soon as it is free, as a user who isn't root. IPv4 and IPv6: with one of them, sshd would go on."""
+    code = f"""import socket, time
+while True:
+    try: s = socket.create_server(('', {port}), family=socket.AF_INET6, dualstack_ipv6=True); break
+    except OSError: time.sleep(0.0005)
+time.sleep(9999)"""
+    sh("systemd-run", "--quiet", "--collect", "--unit=test-holder", "--property=User=nobody", "--property=AmbientCapabilities=CAP_NET_BIND_SERVICE", "python3", "-c", code)
+    time.sleep(1)
+
+
+def ssh_time_is_over():
+    file = pathlib.Path("/etc/bulwarkcp/ssh/login-pending.json")
+    file.write_text(json.dumps(json.loads(file.read_text()) | {"until": 1}))
+
+
+@step
+def ssh_way_back_is_tried_again():
+    """Another program takes the old port, so sshd can't go back at first, and gives up."""
+    ssh_people()
+    ssh_boss_key()
+    # The running server listens elsewhere than its files say: somebody took a file away. It counts as running all the same.
+    other = pathlib.Path("/etc/ssh/sshd_config.d/10-other.conf")
+    other.write_text("Port 223\n")
+    sh("systemctl", "daemon-reload")
+    sh("systemctl", "restart", ssh_unit())
+    other.unlink()
+    sh("systemctl", "daemon-reload")
+    ssh_change(port=222)
+    ssh_holder(22)
+    unit = ssh_unit()
+    ssh_time_is_over()
+    try:
+        assert owner.call("GET", "/system/ssh")["pending_until"] == 1, "nobody is told that the way back failed"
+        assert sh("systemctl", "is-active", unit, check=False) == "failed", "the server was meant to end"
+        assert ssh_change(root="yes", want=409)["code"] == "not_restored"
+        busy = subprocess.Popen(["flock", "/etc/bulwarkcp/ssh/login.lock", "sleep", "8"])
+        time.sleep(0.5)
+        started = time.time()
+        assert owner.call("GET", "/system/ssh")["pending_until"] == 1 and time.time() - started < 5, "the page waits for the way back"
+        busy.wait()
+        assert next(c for c in owner.call("GET", "/security")["checks"] if c["id"] == "ssh")["state"] == "critical"
+    finally:
+        sh("systemctl", "stop", "test-holder")
+    assert owner.call("GET", "/system/ssh")["pending_until"] == 0
+    assert ssh_ways() == "r-bB" and ssh_ways(222) == "----" and ssh_open_ports() == (["22"], ["22"]), ssh_ways()
+
+    # A refused change is only over when the server has its settings back.
+    other.write_text("Match User root\n  PermitRootLogin yes\nMatch all\n")
+    broken = pathlib.Path("/etc/systemd/system/ssh.service.d/90-test.conf")
+    broken.parent.mkdir(exist_ok=True)
+    broken.write_text("[Service]\nExecReload=\nExecReload=/bin/false\n")
+    sh("systemctl", "daemon-reload")
+    try:
+        assert ssh_change(root="no", want=409)["code"] == "not_restored"
+        assert 0 < owner.call("GET", "/system/ssh")["pending_until"] < time.time()
+    finally:
+        broken.unlink()
+        other.unlink()
+        sh("systemctl", "daemon-reload")
+    for _ in range(50):  # the panel may be trying at this moment, and nobody waits for that
+        if back := owner.call("GET", "/system/ssh")["pending_until"] == 0:
+            break
+        time.sleep(0.2)
+    assert back and ssh_ways() == "r-bB", ssh_ways()
+
+
+@step
+def ssh_keeps_a_high_port():
+    """A server on 2222 may stay there. No site may take the port, not even in the moment when sshd lets it go."""
+    ssh_people()
+    ssh_boss_key()
+    file = pathlib.Path("/etc/ssh/sshd_config.d/00-bulwarkcp.conf")
+    bind = lambda port, *before: subprocess.run([*before, "setpriv", "--reuid=s_door", "--clear-groups", "python3", "-c", f"import socket; socket.create_server(('', {port})); socket.create_server(('::1', {port}), family=socket.AF_INET6)"], capture_output=True, text=True)
+    file.write_text("Port 2222\nPermitRootLogin prohibit-password\nPasswordAuthentication yes\n")
+    sh("systemctl", "daemon-reload")
+    sh("systemctl", "restart", ssh_unit())
+    ssh_keep(port=2222)
+    assert ssh_ways(2222) == "r-bB" and ssh_sftp(2222), ssh_ways(2222)
+    assert "Operation not permitted" in (refused := bind(2222)).stderr, refused
+    only6 = "import socket; socket.create_server(('::1', 2222), family=socket.AF_INET6)"
+    assert "Operation not permitted" in sh("sh", "-c", f'setpriv --reuid=s_door --clear-groups python3 -c "{only6}" 2>&1', check=False)
+    assert bind(2224).returncode == 0 and bind(2222, "unshare", "--net", "sh", "-c", 'ip link set lo up; exec "$@"', "-").returncode == 0, "too much is closed"
+    reserved = pathlib.Path("/proc/sys/net/ipv4/ip_local_reserved_ports")
+    assert "2222" in reserved.read_text()
+    sh("setpriv", "--reuid=s_door", "--clear-groups", "python3", "-c", "import socket; socket.socket(type=socket.SOCK_DGRAM).bind(('', 2222))")
+    rule = {"port": 2222, "port_end": 0, "protocol": "tcp", "sources": ["127.0.0.0/8"], "rate_per_minute": 0, "comment": "", "enabled": True}
+    rule_id = owner.call("POST", "/firewall/rules", rule)["id"]
+    apply = lambda: owner.call("POST", "/firewall/confirm", {"token": owner.call("POST", "/firewall/apply")["confirm_token"]})
+    apply()
+    app = lambda name, port: {"name": name, "certificate": False, "config": config("app", f"{name}.test", port=port, command=["node", "x.js"])}
+    assert "SSH" in json.dumps(owner.call("POST", "/sites", app("thief", 2222), want=422))
+    ssh_change(port=222)
+    thief = subprocess.Popen(["setpriv", "--reuid=s_door", "--clear-groups", "python3", "-c", """import socket
+while True:
+    try: s = socket.create_server(('', 2222), family=socket.AF_INET6, dualstack_ipv6=True); break
+    except OSError: pass
+import time; time.sleep(999)"""])
+    ssh_time_is_over()
+    try:
+        assert owner.call("GET", "/system/ssh")["pending_until"] == 0 and thief.poll() is None
+        assert ssh_ways(2222) == "r-bB", "a site has taken the port of SSH"
+    finally:
+        thief.kill()
+    ssh_keep(port=22)
+    assert bind(2222).returncode == 0 and not list(pathlib.Path("/sys/fs/bpf").glob("bulwarkcp*")), "the guard stays without need"
+    assert "2222" not in reserved.read_text() and "dport 2222 " not in sh("nft", "list", "table", "inet", "bulwarkcp"), "the old port stays open"
+    owner.call("DELETE", f"/firewall/rules/{rule_id}")
+    apply()
+    assert ssh_ways() == "r-bB", ssh_ways()
+
+
+@extra
+def ssh_goes_back_by_itself():
+    ssh_people()
+    ssh_boss_key()
+    ssh_keep()
+    before = sh("sshd", "-T")
+    until = ssh_change(port=222, root="no", password=False)["until"]
+    assert ssh_ways(222) == "--b-" and owner.call("GET", "/system/ssh")["pending_until"] == until
+    ssh_holder(22)
+    sh("systemctl", "stop", "bulwarkcp-api", "bulwarkcp-worker")  # they would log that the agent is missing
+    sh("systemctl", "kill", "--kill-whom=main", "--signal=KILL", "bulwarkcp-agent")
+    sh("systemctl", "stop", "bulwarkcp-agent")
+    time.sleep(max(0, until - time.time()) + 20)
+    failed = sh("systemctl", "list-units", "--all", "--plain", "--no-legend", "bulwarkcp-ssh-revert-*.service")
+    sh("systemctl", "stop", "test-holder")
+    time.sleep(40)
+    try:
+        assert "activating" in failed, f"the way back isn't tried again: {failed}"
+        assert sh("sshd", "-T") == before and ssh_ways() == "r-bB" and ssh_open_ports() == (["22"], ["22"]), (ssh_ways(), ssh_open_ports())
+    finally:
+        sh("systemctl", "start", "bulwarkcp-agent", "bulwarkcp-api", "bulwarkcp-worker")
+        for _ in range(50):
+            try:
+                owner.call("GET", "/session")
+                break
+            except (OSError, urllib.error.URLError):
+                time.sleep(0.2)
+    assert owner.call("GET", "/system/ssh")["pending_until"] == 0
+    owner.call("POST", "/system/ssh/confirm", {"confirm_token": "x" * 32}, want=409)
+
+
+@step
+def system_log():
+    read = lambda query: owner.call("GET", "/system/logs?" + query)["lines"]
+    sh("logger", "-t", "probe", "the password=Hidden-horse-1 of .* tran")
+    sh("logger", "-t", "sshd", "-p", "auth.err", "forged by root")
+    sh("setpriv", "--reuid=nobody", "--clear-groups", "logger", "-t", "sshd", "-p", "auth.err", "forged by nobody")
+    time.sleep(0.5)
+    found = read("q=" + urllib.parse.quote("OF .* TRAN"))
+    assert found and "Hidden-horse" not in json.dumps(found) and "[secret]" in found[-1], found
+    assert not read("q=Hidden-horse") and not read("q=" + urllib.parse.quote("of .+ tran"))
+    assert read("source=kernel&lines=5") and len(read("lines=7")) == 7 and read("source=panel&q=bulwarkcp") and read("source=nginx")
+    signin = json.dumps(read("source=signin&lines=1000"))
+    assert "forged by nobody" not in signin, signin
+    assert "(nobody) sshd" in json.dumps([line for line in read("priority=err&lines=1000") if "forged by nobody" in line])
+    assert "(" not in next(line for line in read("priority=err&lines=1000") if "forged by root" in line)
+    owner.call("GET", "/system/logs?source=bulwarkcp-site-door", want=422)
+
+
+@step
+def processes_end():
+    ssh_site()
+    end = lambda pid, force=False, want=None, started=None: owner.call("POST", "/system/processes/end", {"pid": pid, "force": force, "started": started or ticks(pid)}, want=want)
+    ticks = lambda pid: int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[19])
+    gone = lambda p: p.wait(timeout=5) is not None
+    as_site = ["setpriv", "--reuid=s_door", "--clear-groups"]
+    busy = subprocess.Popen([*as_site, "sh", "-c", "while :; do :; done"])
+    time.sleep(1)
+    listed = next(p for p in owner.call("GET", "/system/processes") if p["pid"] == busy.pid)
+    assert listed["endable"] and listed["started"] == ticks(busy.pid) and listed["user"] == "s_door", listed
+    assert end(busy.pid, started=listed["started"] + 1, want=404)["code"] == "ended" and busy.poll() is None
+    end(busy.pid)
+    assert gone(busy)
+    stubborn = subprocess.Popen([*as_site, "python3", "-c", "import signal, time; signal.signal(15, signal.SIG_IGN); print(flush=True); time.sleep(999)"], stdout=subprocess.PIPE)
+    stubborn.stdout.readline()
+    end(stubborn.pid)
+    time.sleep(0.5)
+    assert stubborn.poll() is None
+    end(stubborn.pid, force=True)
+    assert gone(stubborn)
+    ours = subprocess.Popen(["sleep", "99"])
+    for pid in (ours.pid, int(sh("systemctl", "show", "-P", "MainPID", "bulwarkcp-api"))):
+        assert end(pid, force=True, want=409)["code"] == "not_endable"
+    assert ours.poll() is None
+    ours.kill()
+    write("door", "public/index.php", "<?php echo 1;")
+    assert visit("door.test")[0] == "1"  # PHP starts with the first request
+    main = int(sh("systemctl", "show", "-P", "MainPID", "bulwarkcp-site-door"))
+    assert main and "Restart the site" in end(main, want=409)["message"]
+    noted = next(e for e in owner.call("GET", "/audit") if e["action"] == "EndProcess" and e["ok"])
+    assert noted["detail"]["user"] == "s_door" and noted["detail"]["command"], noted
+
+
 @step
 def restart_keeps_everything():
     sh("systemctl", "restart", "bulwarkcp-agent", "bulwarkcp-api", "bulwarkcp-worker")
@@ -1766,8 +3101,11 @@ def no_errors_in_the_journal():
     assert PASSWORD not in sh("journalctl", "-b", "-o", "cat")
 
 
+only = next((a.removeprefix("--only=").split(",") for a in sys.argv if a.startswith("--only=")), None)
 failed = 0
 for fn in steps:
+    if only and fn.__name__ not in ("first_sign_in", *only):
+        continue
     begin = time.time()
     try:
         fn()

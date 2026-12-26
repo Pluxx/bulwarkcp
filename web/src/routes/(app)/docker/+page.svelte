@@ -20,7 +20,7 @@
   <Load {query}>
     {#snippet children(stacks)}
       <StackTable {stacks}>
-        {#snippet empty()}<EmptyState icon="container" title={t('none')} text={t('noneText')}><a class="btn" href="/docker/new">{t('choose')}</a></EmptyState>{/snippet}
+        {#snippet empty()}<EmptyState icon="docker" title={t('none')} text={t('noneText')}><a class="btn" href="/docker/new">{t('choose')}</a></EmptyState>{/snippet}
       </StackTable>
     {/snippet}
   </Load>

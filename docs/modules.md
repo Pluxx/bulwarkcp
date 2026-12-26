@@ -17,6 +17,7 @@ Good to read first: `internal/api/server.go`, `internal/api/sites.go` (reference
   the one endpoint made for showing them.
 - **Site creation and deletion:** append to `afterCreate` / `duringPurge` in `internal/jobs/sites_after.go` from your own file's `init`.
 - **Background work:** `jobs.Every(...)`, returning at once when the feature is off (`features.Enabled`). No goroutines of your own.
+- **Hours and days that people chose:** `clock.Now()` instead of `time.Now()`. Go reads the time zone only when a program starts.
 - **Live updates:** `events.Publish`; admin-only data gets `AdminOnly: true`, site data gets `SiteID`.
 - **SQL** only in `spec/db/queries/<module>.sql`, then `bin/dev sqlc generate -f spec/db/sqlc.yaml`.
 - **Memory:** stream files and logs, `LIMIT` every query that can grow, no caches without a bound.

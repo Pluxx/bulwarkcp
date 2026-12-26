@@ -46,6 +46,8 @@ type Dialer struct {
 	Timeout time.Duration
 	// OwnHost reports names of sites on this server. For these, ports 80 and 443 are reachable at local addresses, too.
 	OwnHost func(host string) bool
+	// OwnPorts opens every port at this server's own public address. Others could use it to find out what the firewall keeps closed.
+	OwnPorts bool
 	// Ports limits where connections go, redirects included. Empty allows all.
 	Ports []uint16
 }
@@ -61,7 +63,7 @@ func (d Dialer) DialContext(ctx context.Context, network, address string) (net.C
 		if err != nil {
 			return err
 		}
-		if err := check(target, ownHost, isLocal); err != nil {
+		if err := check(target, ownHost, d.OwnPorts, isLocal, isSurelyLocal); err != nil {
 			return err
 		}
 		if len(d.Ports) > 0 && !slices.Contains(d.Ports, target.Port()) {
@@ -72,24 +74,44 @@ func (d Dialer) DialContext(ctx context.Context, network, address string) (net.C
 	return dialer.DialContext(ctx, network, address)
 }
 
-func check(target netip.AddrPort, ownHost bool, local func(netip.Addr) bool) error {
+func check(target netip.AddrPort, ownHost, anyOwnPort bool, local, surelyLocal func(netip.Addr) bool) error {
 	ip := target.Addr().Unmap()
 	web := target.Port() == 80 || target.Port() == 443
 	switch {
-	case ownHost && web && local(ip):
+	case ownHost && web && surelyLocal(ip):
 		return nil
 	case !Public(ip):
 		return ErrBlocked
-	case local(ip) && !slices.Contains(ownPorts, target.Port()):
+	case !anyOwnPort && !slices.Contains(ownPorts, target.Port()) && local(ip):
 		return ErrBlocked
 	}
 	return nil
 }
 
-// isLocal reports whether an address is one of this server: the kernel then uses it as the sender as well.
-// Connecting a UDP socket sends nothing. Listing the interfaces would need netlink, which the services may not use.
+// isLocal reports whether an address is one of this server: only those can be bound. In doubt it is.
+// Listing the interfaces would need netlink, which the services may not use.
 func isLocal(ip netip.Addr) bool {
 	if ip.IsLoopback() {
+		return true
+	}
+	c, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip, 0)))
+	if err != nil {
+		return !errors.Is(err, syscall.EADDRNOTAVAIL)
+	}
+	c.Close()
+	return true
+}
+
+// isSurelyLocal is for the rule that allows. A server may be set to bind any address, which a documentation address (RFC 5737) shows;
+// then only what connects from itself counts.
+func isSurelyLocal(ip netip.Addr) bool {
+	if ip.IsLoopback() {
+		return true
+	}
+	if !binds(ip) {
+		return false
+	}
+	if foreign := netip.MustParseAddr(map[bool]string{true: "192.0.2.1", false: "2001:db8::1"}[ip.Is4()]); !binds(foreign) {
 		return true
 	}
 	c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip, 9)))
@@ -97,8 +119,17 @@ func isLocal(ip netip.Addr) bool {
 		return false
 	}
 	defer c.Close()
-	from, err := netip.ParseAddrPort(c.LocalAddr().String())
-	return err == nil && from.Addr().Unmap().WithZone("") == ip.WithZone("")
+	from, ok := c.LocalAddr().(*net.UDPAddr)
+	return ok && from.AddrPort().Addr().Unmap() == ip
+}
+
+func binds(ip netip.Addr) bool {
+	c, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.AddrPortFrom(ip, 0)))
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
 }
 
 // Client returns an HTTP client for one-off requests. It follows at most redirects redirects, each checked again.

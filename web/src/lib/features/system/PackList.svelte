@@ -33,16 +33,16 @@
   let removing = $state.raw<Pack>();
   const working = new SvelteSet<string>();
 
-  async function run(name: string, call: () => Promise<Schemas['JobRef']>) {
+  async function run(name: string, call: () => Promise<Schemas['JobRef']>, log: true | 'window' = true) {
     if (working.has(name)) return;
     working.add(name);
     await attempt(async () => {
-      await jobOver(await startJob(call(), { log: true }));
+      await jobOver(await startJob(call(), { log }));
       await Promise.all([packsOptions().queryKey, aiSettingsOptions().queryKey].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     });
     working.delete(name);
   }
-  const install = ({ name }: Pack) => run(name, () => ok(api.PUT('/packs/{name}', { params: { path: { name: name as 'llm' } } })));
+  const install = ({ name }: Pack) => run(name, () => ok(api.PUT('/packs/{name}', { params: { path: { name: name as 'llm' } } })), 'window');
   function confirmed(conversations: boolean) {
     const pack = removing!;
     removing = undefined;

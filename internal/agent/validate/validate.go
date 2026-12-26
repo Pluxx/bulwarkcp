@@ -66,7 +66,7 @@ var (
 	GitRef            = pattern(`[A-Za-z0-9][A-Za-z0-9._/-]{0,199}`, "not a branch, tag or commit")
 	URLPath           = pattern(`/[A-Za-z0-9._~/%+@-]{0,500}`, "use a path such as /old-page")
 	ManagedService    = pattern(`nginx|mariadb|postgresql|docker|crowdsec|fail2ban|ssh|php[78]\.[0-9]{1,2}-fpm`, "not a managed service")
-	Component         = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
+	Component         = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|smartmontools|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
 	PanelVersion      = pattern(`[0-9][0-9A-Za-z.+~]{0,63}`, "not a version of BulwarkCP")
 	WordPressUser     = pattern(`[A-Za-z0-9._@-]{1,60}`, "use 1 to 60 letters, digits and . _ @ -")
 	mailbox           = pattern(`[A-Za-z0-9._%+'-]{1,64}`, "not an email address")
@@ -245,6 +245,18 @@ var embeddingNetworks = []netip.Prefix{
 var metadataAddresses = []netip.Addr{
 	netip.MustParseAddr("100.100.100.200"), netip.MustParseAddr("168.63.129.16"), netip.MustParseAddr("fd00:ec2::254"), netip.MustParseAddr("fd20:ce::254"),
 	netip.MustParseAddr("fd00:42::42"), netip.MustParseAddr("fd00:a9fe:a9fe::1"),
+}
+
+// ClosedNetworks are closed to every program that may use only the internet: this server, its network, the
+// metadata of cloud servers and every way to write such an address in IPv6.
+var ClosedNetworks = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("168.63.129.16/32"), netip.MustParsePrefix("169.254.0.0/16"),
+	netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.0.0.0/24"), netip.MustParsePrefix("192.168.0.0/16"),
+	netip.MustParsePrefix("198.18.0.0/15"), netip.MustParsePrefix("224.0.0.0/4"), netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("::/96"), netip.MustParsePrefix("::ffff:0:0/96"), netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"), netip.MustParsePrefix("2002::/16"), netip.MustParsePrefix("fc00::/7"),
+	netip.MustParsePrefix("fe80::/10"), netip.MustParsePrefix("fec0::/10"), netip.MustParsePrefix("ff00::/8"),
 }
 
 // ClosedToStorage are the addresses that no backup may go to: the server itself, link-local ones and the metadata of clouds. The LAN

@@ -53,9 +53,14 @@ func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32
 	if err := os.RemoveAll(zipOutbox); err != nil { // of work that ended with the previous process
 		audit.Error("delete unfinished ZIP files", "error", err.Error())
 	}
+	if err := removePanelCopy(); err != nil {
+		audit.Error("delete an unfinished backup of the panel", "error", err.Error())
+	}
 	table := ops.Table(a)
 	slots := make(chan struct{}, maxConns)
 	var running sync.WaitGroup
+	running.Go(func() { a.resumePausedStacks(ctx, audit) })
+	running.Go(func() { a.restoreSwap(ctx, audit) })
 	defer later.flush()
 	defer running.Wait()
 	defer context.AfterFunc(ctx, func() { l.Close() })()
@@ -203,6 +208,9 @@ func reply(conn net.Conn, out any, err error) {
 	}
 	if err != nil {
 		r.Output = nil
+		if overQuota(err) {
+			err = proto.Errorf("conflict", siteFull)
+		}
 		if !errors.As(err, &r.Error) {
 			r.Error = proto.Errorf(code(err), "%s", clip(err.Error()))
 		}

@@ -51,6 +51,21 @@ test('the jobs beside a page add no scrollbar', async ({ page, start }) => {
   expect(scrolling).toEqual(['main']);
 });
 
+test('the box at the top is short and leads to the whole alert', async ({ page, start }) => {
+  await start();
+  await page.goto('/');
+  await page.getByRole('button', { name: '3 open alerts' }).click();
+  const row = page.getByRole('dialog').getByRole('listitem').last();
+  const title = await row.getByRole('link').innerText();
+  await expect(row.getByRole('paragraph')).toHaveCount(2); // title and time
+  await row.getByRole('link').click();
+  await expect(page).toHaveURL(/\/monitoring\/alerts#alert-\d+$/);
+  const chosen = page.locator(new URL(page.url()).hash);
+  await expect(chosen).toContainText(title);
+  await expect(chosen).toBeInViewport();
+  await expect(chosen.getByRole('paragraph')).toHaveCount(2); // detail and time; the title is a heading
+});
+
 test('an alert leads to where it is solved', async ({ page, start }) => {
   await start();
   await page.goto('/');

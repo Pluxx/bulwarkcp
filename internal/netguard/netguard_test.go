@@ -36,8 +36,18 @@ func TestCheck(t *testing.T) {
 		{"127.0.0.1:443", false, false}, {"127.0.0.1:443", true, true}, {"127.0.0.1:8443", true, false}, {"10.0.0.2:80", true, true}, {"10.0.0.3:80", true, false},
 		{"[::ffff:127.0.0.1]:80", false, false},
 	} {
-		if err := check(netip.MustParseAddrPort(c.target), c.ownHost, local); (err == nil) != c.want {
+		if err := check(netip.MustParseAddrPort(c.target), c.ownHost, false, local, local); (err == nil) != c.want {
 			t.Errorf("%s own=%v: %v", c.target, c.ownHost, err)
+		}
+	}
+}
+
+func TestCheckOwnPorts(t *testing.T) {
+	const own = "9.9.9.9"
+	local := func(ip netip.Addr) bool { return ip.IsLoopback() || ip.String() == own || ip.String() == "10.0.0.2" }
+	for target, want := range map[string]bool{own + ":25565": true, "127.0.0.1:3306": false, "10.0.0.2:25565": false, "10.0.0.3:22": false} {
+		if err := check(netip.MustParseAddrPort(target), false, true, local, local); (err == nil) != want {
+			t.Errorf("%s: %v", target, err)
 		}
 	}
 }
@@ -100,5 +110,22 @@ func TestCheckURL(t *testing.T) {
 		if err := CheckURL(u); (err == nil) != want {
 			t.Errorf("%s: %v", in, err)
 		}
+	}
+}
+
+// The rule that lets a site's own domain through needs a sure answer, the refusing one doesn't.
+func TestCheckAsksForASureAnswer(t *testing.T) {
+	inDoubt, sure := func(netip.Addr) bool { return true }, func(netip.Addr) bool { return false }
+	if check(netip.MustParseAddrPort("169.254.169.254:80"), true, false, inDoubt, sure) == nil {
+		t.Error("an address that is local only in doubt")
+	}
+	addresses, _ := net.InterfaceAddrs()
+	for _, a := range addresses {
+		if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr().Is4() && !isSurelyLocal(p.Addr()) {
+			t.Errorf("%s is ours", p.Addr())
+		}
+	}
+	if isSurelyLocal(netip.MustParseAddr("169.254.169.254")) || isSurelyLocal(netip.MustParseAddr("8.8.8.8")) {
+		t.Error("foreign addresses")
 	}
 }

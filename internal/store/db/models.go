@@ -209,6 +209,8 @@ type CronJob struct {
 	TimeoutS  int64
 	Enabled   int64
 	CreatedAt int64
+	CatchUp   int64
+	OnceAt    int64
 }
 
 type Customer struct {
@@ -237,6 +239,12 @@ type Database struct {
 	Size        int64
 	State       string
 	CreatedAt   int64
+}
+
+type DiskHealth struct {
+	Name      string
+	Report    string
+	CheckedAt int64
 }
 
 type DnsAccount struct {
@@ -345,9 +353,42 @@ type LoginAttempt struct {
 	At          int64
 }
 
+type MailRelay struct {
+	ID          int64
+	Host        string
+	Port        int64
+	Security    string
+	Username    string
+	PasswordEnc []byte
+	Sender      string
+	HourlyLimit int64
+}
+
 type Metric struct {
 	At     int64
 	Sample string
+}
+
+type Module struct {
+	Name     string
+	Script   string
+	Sha256   string
+	Previous string
+	AddedAt  int64
+}
+
+type PanelBackupPlan struct {
+	ID          int64
+	TargetID    int64
+	PasswordEnc []byte
+	Hour        int64
+	KeepDaily   int64
+	KeepWeekly  int64
+	KeepMonthly int64
+	Enabled     int64
+	LastRunAt   int64
+	LastOkAt    int64
+	StoredBytes int64
 }
 
 type Passkey struct {
@@ -360,6 +401,14 @@ type Passkey struct {
 	LastUsedAt   int64
 }
 
+type RebuildItem struct {
+	ID    int64
+	Kind  string
+	Name  string
+	State string
+	Error string
+}
+
 type RecoveryCode struct {
 	ID     int64
 	UserID int64
@@ -368,6 +417,19 @@ type RecoveryCode struct {
 
 type RetiredName struct {
 	Name string
+}
+
+type Revision struct {
+	ID       int64
+	At       int64
+	Actor    string
+	Kind     string
+	ObjectID int64
+	Name     string
+	SiteID   *int64
+	Before   string
+	After    string
+	UndoneBy int64
 }
 
 type Session struct {
@@ -472,17 +534,49 @@ type SshKey struct {
 }
 
 type Stack struct {
-	ID        int64
-	Name      string
+	ID         int64
+	Name       string
+	Recipe     string
+	Compose    string
+	FieldsEnc  []byte
+	EnvEnc     []byte
+	Limits     string
+	Ports      string
+	State      string
+	LastError  string
+	CreatedAt  int64
+	Modules    string
+	Background int64
+}
+
+type StackBackup struct {
+	Snapshot  string
+	TargetID  int64
+	StackID   int64
+	Reason    string
 	Recipe    string
 	Compose   string
 	FieldsEnc []byte
 	EnvEnc    []byte
 	Limits    string
 	Ports     string
-	State     string
-	LastError string
+	Modules   string
 	CreatedAt int64
+}
+
+type StackBackupPlan struct {
+	StackID     int64
+	TargetID    int64
+	Hour        int64
+	KeepDaily   int64
+	KeepWeekly  int64
+	KeepMonthly int64
+	Stop        int64
+	Enabled     int64
+	ChangedAt   int64
+	LastRunAt   int64
+	LastOkAt    int64
+	StoredBytes int64
 }
 
 type ToolCall struct {
@@ -497,17 +591,25 @@ type ToolCall struct {
 }
 
 type UptimeCheck struct {
-	ID        int64
-	SiteID    *int64
-	Url       string
-	Keyword   string
-	IntervalS int64
-	Enabled   int64
-	State     string
-	Failures  int64
-	LastMs    int64
-	LastError string
-	CheckedAt int64
+	ID         int64
+	SiteID     *int64
+	Url        string
+	Keyword    string
+	IntervalS  int64
+	Enabled    int64
+	State      string
+	Failures   int64
+	LastMs     int64
+	LastError  string
+	CheckedAt  int64
+	Kind       string
+	AlertAfter int64
+	Options    string
+}
+
+type UsedID struct {
+	Name string
+	ID   int64
 }
 
 type User struct {

@@ -17,7 +17,7 @@
   import RuleDialog from './RuleDialog.svelte';
   import RuleTable from './RuleTable.svelte';
   import type { Rule } from './rules.ts';
-  import { trial } from './trial.svelte.ts';
+  import { applyRules, resumeTrial, trial } from './trial.svelte.ts';
   import TrialCountdown from './TrialCountdown.svelte';
 
   const t = messages('firewall.page', {
@@ -29,9 +29,9 @@
   let editing = $state.raw<{ rule?: Rule }>();
   $effect(() => {
     const firewall = query.data;
-    if (firewall) untrack(() => trial.resume(firewall));
+    if (firewall) untrack(() => resumeTrial(firewall));
   });
-  const form = new Form(() => trial.apply());
+  const form = new Form(() => applyRules());
 </script>
 
 <Load {query} rows={6}>

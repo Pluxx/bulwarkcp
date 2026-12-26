@@ -131,7 +131,7 @@
 {/if}
 
 {#if phase === 'ready'}
-  <CodeEditor label={t('label', { name })} bind:value={text} language={languageOf(path)} class="h-[65dvh] min-h-64" onsave={save} />
+  <CodeEditor label={t('label', { name })} bind:value={text} language={languageOf(path)} class="h-[calc((100dvh-var(--keyboard))*.65)] min-h-64" onsave={save} />
   <p class="text-xs text-subtle max-md:hidden">{t('keys')}</p>
 {:else if phase === 'loading'}
   <Skeleton class="h-96" />

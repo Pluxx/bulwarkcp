@@ -5,6 +5,7 @@
   import { page } from '$app/state';
   import { confirm } from '#lib/confirm.svelte.ts';
   import { redirectFor } from '#lib/guard.ts';
+  import { watchKeyboard } from '#lib/keyboard.ts';
   import { queryClient } from '#lib/query.ts';
   import { reauth } from '#lib/reauth.svelte.ts';
   import { session as current, sessionOptions } from '#lib/session.svelte.ts';
@@ -18,6 +19,7 @@
   const session = createQuery(() => sessionOptions, () => queryClient);
   const target = $derived(session.data && !current.staying && !current.leaving ? redirectFor(session.data.state, page.url.pathname, page.url.search, page.url.searchParams.get('next')) : undefined);
 
+  $effect(watchKeyboard);
   $effect(() => {
     if (target) void goto(target, { replace: true });
   });

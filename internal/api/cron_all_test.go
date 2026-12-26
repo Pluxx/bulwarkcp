@@ -25,5 +25,12 @@ func TestListAllCron(t *testing.T) {
 	}
 	if own := a.as(auth.RoleViewer, two.ID).list("/cron"); len(own) != 1 || own[0]["site"] != "two" {
 		t.Errorf("a viewer of one site sees %v", own)
+	} else if command := own[0]["job"].(map[string]any)["command"].([]any); command[0] != "php" || command[1] != "…" {
+		t.Errorf("a viewer reads the arguments: %v", command)
+	}
+	for _, role := range []auth.Role{auth.RoleDeveloper, auth.RoleCustomer} { // they save what they were shown
+		if own := a.as(role, two.ID).list(sitePathOf(two, "/cron")); own[0]["command"].([]any)[1] != "mail.php" {
+			t.Errorf("%s sees %v", role, own)
+		}
 	}
 }

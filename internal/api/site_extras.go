@@ -308,7 +308,7 @@ func (s *Server) AddSSHKey(ctx context.Context, in apigen.AddSSHKeyRequestObject
 			return nil, err
 		}
 	}
-	if err := s.recentlyConfirmed(ctx, who(ctx)); err != nil { // the key goes on working after the session has ended
+	if err := s.surelyConfirmed(who(ctx)); err != nil { // the key goes on working after the session has ended
 		return nil, err
 	}
 	ref, err := s.syncKeys(ctx, in.SiteID, func(q *db.Queries) error {
@@ -483,7 +483,7 @@ func (s *Server) CloneSite(ctx context.Context, in apigen.CloneSiteRequestObject
 		} else if !strings.Contains(c.Snippet, "X-Robots-Tag") {
 			c.Snippet = noIndex + c.Snippet
 		}
-		site, err := q.CreateSite(ctx, db.CreateSiteParams{Name: body.Name, Config: toJSON(c), ParentID: parent, CreatedAt: time.Now().Unix()})
+		site, err := jobs.AddSite(ctx, q, s.Box, db.CreateSiteParams{Name: body.Name, Config: toJSON(c), ParentID: parent, CreatedAt: time.Now().Unix()})
 		if store.IsUnique(err) {
 			return badInput("name", "A site with this name exists already.")
 		}

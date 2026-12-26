@@ -1,0 +1,5 @@
+# Managed by BulwarkCP; changes are overwritten.
+# What visitors get who name no host during the handshake. That is always so for an IP address, so the panel's certificate has to be here
+# then. The answer still depends on the host they ask for.
+ssl_certificate {{nginx (print .CertDir "/fullchain.pem")}};
+ssl_certificate_key {{nginx (print .CertDir "/key.pem")}};

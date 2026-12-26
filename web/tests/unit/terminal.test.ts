@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IBuffer } from '@xterm/xterm';
-import { stepsTo } from '../../src/lib/features/sites/terminal/cursor.ts';
+import { stepsTo, withCtrl } from '../../src/lib/features/sites/terminal/cursor.ts';
 import { nextPiece } from '../../src/lib/features/sites/terminal/connection.ts';
 
 describe('terminal input', () => {
@@ -8,6 +8,10 @@ describe('terminal input', () => {
     expect(nextPiece('abc', 5)).toBe('abc');
     expect(nextPiece('abcdef', 4)).toBe('abcd');
     expect(nextPiece('abc😀d', 4)).toBe('abc');
+  });
+  it('makes a control character of one letter only', () => {
+    expect([withCtrl('c'), withCtrl('R'), withCtrl('['), withCtrl('\\')]).toEqual(['\u0003', '\u0012', '\u001b', '\u001c']);
+    expect([withCtrl('ls'), withCtrl('1'), withCtrl('ä'), withCtrl('\r')]).toEqual(['ls', '1', 'ä', '\r']);
   });
 });
 

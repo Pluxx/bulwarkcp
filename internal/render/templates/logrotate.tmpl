@@ -15,7 +15,11 @@
 # Reload instead of USR1: nginx's workers cannot open files in a site's log folder, only its master can.
 /srv/sites/*/logs/*.log {
     daily
-    rotate 14
+    # A flood of requests must not fill the disk: bulwarkcp-idle.timer starts logrotate when a log is that large.
+    # The number leaves room for that: the age is what limits an ordinary day.
+    maxsize 100M
+    maxage 14
+    rotate 100
     missingok
     notifempty
     compress

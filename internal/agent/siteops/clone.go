@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 )
@@ -122,6 +124,10 @@ func receive(ctx context.Context, root *os.Root, dir string, mode fs.FileMode, r
 		return err
 	}
 	defer into.Close()
+	room, err := freeSpace(into)
+	if err != nil {
+		return err
+	}
 	type folder struct {
 		name string
 		mode fs.FileMode
@@ -149,6 +155,9 @@ func receive(ctx context.Context, root *os.Root, dir string, mode fs.FileMode, r
 		case tar.TypeSymlink:
 			err = into.Symlink(h.Linkname, name)
 		case tar.TypeReg:
+			if room -= h.Size; room < copyReserve { // a file with holes is small only where it comes from
+				return proto.Errorf("conflict", "there is not enough free disk space for the copy")
+			}
 			err = receiveFile(into, name, mode, h.ModTime, t)
 		default:
 			err = proto.Errorf("invalid", "refused entry in the copy: %q", h.Name)
@@ -163,6 +172,22 @@ func receive(ctx context.Context, root *os.Root, dir string, mode fs.FileMode, r
 		}
 	}
 	return nil
+}
+
+// copyReserve stays free for the rest of the server.
+const copyReserve = 1 << 30
+
+func freeSpace(root *os.Root) (int64, error) {
+	dir, err := root.Open(".")
+	if err != nil {
+		return 0, err
+	}
+	defer dir.Close()
+	var st unix.Statfs_t
+	if err := unix.Fstatfs(int(dir.Fd()), &st); err != nil { //nolint:gosec // a descriptor fits
+		return 0, fmt.Errorf("measure the free space: %w", err)
+	}
+	return int64(st.Bavail) * st.Bsize, nil //nolint:gosec // no disk is that large
 }
 
 func receiveFile(into *os.Root, name string, mode fs.FileMode, modified time.Time, r io.Reader) error {

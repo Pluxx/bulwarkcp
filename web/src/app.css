@@ -28,6 +28,7 @@
 :root:lang(ko) { --o-font-east: "Noto Sans ko", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR"; }
 :root:lang(zh) { --o-font-east: "Noto Sans zh", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"; }
 :root {
+  --keyboard: 0px; /* height of the keyboard on the screen, see keyboard.ts */
   --o-nav-mark: var(--o-brand);
   --o-info-soft: #e7f0fb;
   --o-warning-soft: #fdf0d9;
@@ -93,7 +94,7 @@
   --o-row-h: 40px;
   color-scheme: light;
 }
-@media (pointer: coarse) { :root { --o-row-h: 44px; } }
+@media (pointer: coarse) { :root { --o-row-h: 48px; } }
 
 [data-theme="dark"] {
   /* Repeated, because the sidebar is dark inside a light page and variables that use others are resolved where they are set. */
@@ -219,7 +220,7 @@
   @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: var(--o-border-strong) transparent; } }
   ::-webkit-scrollbar { width: 12px; height: 12px; }
   ::-webkit-scrollbar-thumb { background: var(--o-border-strong); border: 3px solid transparent; border-radius: 6px; background-clip: content-box; }
-  ::-webkit-scrollbar-thumb:hover { background-color: var(--o-fg); }
+  @media (hover: hover) { ::-webkit-scrollbar-thumb:hover { background-color: var(--o-fg); } }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
   ::-webkit-scrollbar-button { display: none; }
   /* Always there, so pages don't jump sideways when their length changes. */
@@ -255,7 +256,7 @@
     background: var(--o-surface); color: var(--o-fg); border: 1px solid color-mix(in oklab, var(--o-border-strong) 55%, var(--o-border));
     transition: background-color var(--o-fade), border-color var(--o-fade), color var(--o-fade), scale var(--o-move) var(--o-spring);
   }
-  .btn:hover:not(:disabled) { background: var(--o-surface-3); border-color: var(--o-border-strong); }
+  @media (hover: hover) { .btn:hover:not(:disabled) { background: var(--o-surface-3); border-color: var(--o-border-strong); } }
   .btn:active:not(:disabled) { background: var(--o-border); scale: .97; }
   .btn-icon:active:not(:disabled) { scale: .92; }
   .btn:disabled { color: var(--o-subtle); background: var(--o-surface-2); border-color: var(--o-border); }
@@ -267,14 +268,18 @@
   .btn-danger:hover:not(:disabled), .btn-danger:active:not(:disabled) { background: var(--o-danger); border-color: var(--o-danger); color: var(--o-danger-fg); }
   .btn-ghost { background: transparent; border-color: transparent; color: var(--o-muted); }
   .btn-ghost:disabled { background: transparent; border-color: transparent; }
-  .btn-ghost:hover:not(:disabled) { background: var(--o-surface-3); border-color: transparent; color: var(--o-fg); }
+  @media (hover: hover) { .btn-ghost:hover:not(:disabled) { background: var(--o-surface-3); border-color: transparent; color: var(--o-fg); } }
   .btn-ghost[aria-pressed="true"], .btn-ghost[aria-expanded="true"] { background: var(--o-surface-3); color: var(--o-fg); }
   .btn-sm { height: 1.875rem; padding-inline: 0.6rem; font-size: 12.5px; }
   .btn-icon { width: 2.25rem; padding-inline: 0; }
+  .btn[aria-pressed="true"]:not(.btn-ghost) { background: var(--o-accent-fill); color: var(--o-accent-fg); }
   .btn-sm.btn-icon { width: 1.875rem; }
+  /* For fingers. In px, because 1rem is only 14px here. */
   @media (pointer: coarse) {
-    .btn { min-height: 2.5rem; }
-    .btn-icon { min-width: 2.5rem; }
+    .btn { min-height: 44px; }
+    .btn-icon { min-width: 44px; }
+    .btn-sm { min-height: 40px; }
+    .btn-sm.btn-icon { min-width: 40px; }
   }
 
   /* Form controls */
@@ -287,7 +292,7 @@
     transition: border-color var(--o-fade), background-color var(--o-fade);
   }
   .textarea { height: auto; min-height: 5rem; padding-block: 0.5rem; line-height: 1.5; resize: vertical; }
-  .input:hover, .select:hover, .textarea:hover { border-color: var(--o-fg); }
+  @media (hover: hover) { .input:hover, .select:hover, .textarea:hover { border-color: var(--o-fg); } }
   .input:focus, .select:focus, .textarea:focus { outline: 2px solid var(--o-focus); outline-offset: -1px; border-color: var(--o-focus); }
   .input[readonly] { background: var(--o-surface-2); }
   .input:disabled, .select:disabled, .textarea:disabled { color: var(--o-subtle); background: var(--o-surface-2); border-style: dashed; }
@@ -299,7 +304,8 @@
     background-size: 16px; background-repeat: no-repeat; background-position: right 0.55rem center;
   }
   @media (pointer: coarse) {
-    .input, .select { min-height: 2.5rem; font-size: 16px; } /* 16px stops iOS zoom */
+    .input, .select { min-height: 44px; }
+    .input-sm { min-height: 40px; }
   }
   .label { display: block; font-size: 12.5px; font-weight: 500; color: var(--o-fg); margin-block-end: 0.3rem; }
   .help { font-size: 12.5px; color: var(--o-muted); margin-block-start: 0.25rem; }
@@ -308,7 +314,7 @@
     appearance: none; display: inline-grid; place-content: center; width: 1rem; height: 1rem; flex: none; cursor: pointer; border-radius: 4px;
     background: var(--o-surface); border: 1px solid var(--o-border-strong); transition: background-color var(--o-fade), border-color var(--o-fade);
   }
-  .checkbox:hover { border-color: var(--o-fg); }
+  @media (hover: hover) { .checkbox:hover { border-color: var(--o-fg); } }
   .checkbox::before { content: ""; width: 10px; height: 10px; background: transparent; clip-path: polygon(12% 48%, 0 62%, 38% 98%, 100% 20%, 86% 8%, 37% 69%); scale: .3; transition: scale var(--o-move) var(--o-spring), background-color var(--o-fade); }
   .checkbox:is(:checked, :indeterminate) { background: var(--o-accent-fill); border-color: var(--o-accent); }
   .checkbox:is(:checked, :indeterminate)::before { background: var(--o-accent-fg); scale: 1; }
@@ -320,6 +326,10 @@
   .checkbox[type="radio"]:checked::before { background: var(--o-accent); }
   .checkbox[type="radio"]:indeterminate { border-color: var(--o-border-strong); }
   .checkbox[type="radio"]:indeterminate::before { background: transparent; }
+  @media (pointer: coarse) {
+    .checkbox { position: relative; width: 20px; height: 20px; }
+    .checkbox::after { content: ""; position: absolute; inset: -12px; } /* a finger needs more room than the box */
+  }
   .checkbox:disabled { cursor: not-allowed; border-style: dashed; background: var(--o-surface-2); }
   .checkbox:disabled:is(:checked, :indeterminate)::before { background: var(--o-subtle); }
 
@@ -329,19 +339,28 @@
     background: var(--o-surface); border: 1px solid var(--o-border-strong); transition: background-color var(--o-fade), border-color var(--o-fade);
   }
   .switch::before { content: ""; position: absolute; inset-block: 2px; inset-inline-start: 2px; width: 14px; border-radius: 50%; background: var(--o-border-strong); transition: translate var(--o-move) var(--o-spring), background-color var(--o-fade); }
-  .switch:hover { border-color: var(--o-fg); }
+  @media (hover: hover) { .switch:hover { border-color: var(--o-fg); } }
   .switch:checked { background: var(--o-accent-fill); border-color: var(--o-accent); }
   .switch:checked::before { translate: calc(2.25rem - 20px) 0; background: var(--o-accent-fg); }
+  @media (pointer: coarse) {
+    .switch { width: 46px; height: 26px; }
+    .switch::before { width: 20px; }
+    .switch:checked::before { translate: 20px 0; }
+    .switch::after { content: ""; position: absolute; inset: -9px -4px; }
+  }
   .switch:disabled { cursor: not-allowed; border-style: dashed; }
 
   /* A choice drawn as a card: the radio inside carries the state. */
   .choice { display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.7rem 0.75rem; border-radius: 8px; border: 1px solid var(--o-border-strong); background: var(--o-surface); cursor: pointer; transition: background-color var(--o-fade), border-color var(--o-fade), box-shadow var(--o-fade); }
-  .choice:hover { border-color: var(--o-fg); }
+  @media (hover: hover) { .choice:hover { border-color: var(--o-fg); } }
   .choice:has(:checked) { border-color: var(--o-accent); box-shadow: 0 0 0 1px var(--o-accent); background: var(--o-surface-2); }
   .choice:has(:disabled) { cursor: not-allowed; border-style: dashed; color: var(--o-subtle); }
 
   .link { color: var(--o-fg); font-weight: 500; text-decoration: underline; text-decoration-color: var(--o-border-strong); text-decoration-thickness: 1px; text-underline-offset: 3px; transition: text-decoration-color var(--o-fade); }
-  .link:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; }
+  @media (hover: hover) { .link:hover { text-decoration-color: currentColor; text-decoration-thickness: 2px; } }
+
+  /* Padding of a text link makes it easier to hit and moves nothing. */
+  @media (pointer: coarse) { .link { padding-block: 8px; } }
 
   /* What is fine stays quiet: only a sign and a word. What needs attention gets a tinted surface. */
   .meter { appearance: none; display: block; width: 100%; height: 6px; margin-top: 4px; border: 1px solid var(--o-border-strong); border-radius: 3px; overflow: hidden; background: var(--o-surface); }
@@ -372,6 +391,8 @@
     color: var(--o-muted); background: var(--o-surface-2); border: 1px solid var(--o-border);
   }
 
+  @media (hover: none) { .kbd { display: none; } } /* no keyboard, no shortcut */
+
   .table-grid { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
   .table-grid th {
     position: sticky; top: 0; z-index: 1; background: var(--o-surface-2);
@@ -379,15 +400,26 @@
     padding: 0.55rem 1rem; border-block-end: 1px solid var(--o-border); white-space: nowrap;
   }
   .table-grid td { padding: 0.6rem 1rem; border-block-end: 1px solid var(--o-border); vertical-align: middle; transition: background-color var(--o-fade); }
-  .table-grid tbody tr:hover:not(.plain) td { background: var(--o-row-hover); }
+  @media (hover: hover) { .table-grid tbody tr:hover:not(.plain) td { background: var(--o-row-hover); } }
   .table-grid tbody tr[aria-selected="true"] td { background: var(--o-row-selected); }
   .table-grid tbody tr:last-child td { border-block-end: 0; }
   @media (width >= 64rem) { .table-grid td > .link { white-space: nowrap; } }
   @media (width < 90rem) { .table-grid :is(th, td) { padding-inline: 0.75rem; } }
+  @media (width < 40rem) { .table-grid :is(th, td) { padding-inline: 0.6rem; } }
   .table-grid .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .table-grid .more { width: 1%; padding: 0; }
+  @media (width < 40rem) { .table-grid .tools { width: 1%; padding-inline: 0; } .table-grid :is(.tools, .more) .btn-icon { min-width: 40px; width: 40px; } }
+  .table-grid .more .btn { border-radius: 0; }
+  .table-grid tr:has(+ .details) td { border-block-end-color: transparent; }
+  .table-grid .details > td { padding-block: 0 0.7rem; }
+  .details dl > div { display: grid; grid-template-columns: minmax(6rem, 30%) minmax(0, 1fr); gap: 0.75rem; padding-block: 0.35rem; }
+  .details dt { color: var(--o-subtle); }
+  .details dd { overflow-wrap: anywhere; }
   .table-grid.fixed-rows td { height: var(--o-row-h); padding-block: 0; white-space: nowrap; }
+  .table-grid.fixed-rows .details > td { height: auto; padding-block: 0 0.7rem; white-space: normal; }
   .table-grid.fixed-rows tr.spacer td { padding: 0; border: 0; background: none; }
   .th-sort { display: inline-flex; vertical-align: middle; align-items: center; gap: 0.25rem; min-height: 1.5rem; margin-block: -0.2rem; font: inherit; }
+  @media (pointer: coarse) { .th-sort { min-height: 40px; margin-block: -8px; } }
   .num .th-sort { flex-direction: row-reverse; }
   .th-sort svg { width: 0.8rem; height: 0.8rem; color: var(--o-subtle); }
   [aria-sort="ascending"] .th-sort svg, [aria-sort="descending"] .th-sort svg { color: var(--o-accent); }
@@ -410,7 +442,7 @@
   [role="option"][aria-selected="true"] { outline: 2px solid var(--o-focus); outline-offset: -2px; }
   .menu-item[aria-disabled="true"], .menu-item[aria-disabled="true"] svg { color: var(--o-subtle); cursor: not-allowed; }
   .menu-item.is-danger, .menu-item.is-danger svg { color: var(--o-danger); }
-  @media (pointer: coarse) { .menu-item { min-height: 2.5rem; } }
+  @media (pointer: coarse) { .menu-item { min-height: 44px; } }
 
   dialog.modal {
     padding: 0; border: 1px solid var(--o-border); border-radius: 12px; background: var(--o-surface);
@@ -426,12 +458,26 @@
     dialog.modal[open]::backdrop { opacity: 0; }
   }
 
+  /* On phones a dialog is a sheet at the bottom, near the thumb and as wide as the screen. */
+  @media (width < 40rem) {
+    dialog.modal {
+      width: 100%; max-width: 100% !important; /* over the class of its size */ max-height: calc(100dvh - 2rem - var(--keyboard)); margin: auto 0 var(--keyboard);
+      border-width: 1px 0 0; border-radius: 14px 14px 0 0;
+    }
+    dialog.modal [data-footer], dialog.modal:not(:has([data-footer])) > :last-child { padding-block-end: max(0.75rem, env(safe-area-inset-bottom)); }
+    dialog.modal [data-footer] > .btn { flex: 1 1 auto; }
+    dialog.modal.is-search { margin: 0 0 auto; border-width: 0 0 1px; border-radius: 0 0 14px 14px; } /* its keyboard is always open */
+    dialog.modal[open] { transition: opacity var(--o-fade), translate var(--o-move) var(--o-ease); }
+    @starting-style { dialog.modal[open] { opacity: 0; scale: 1; translate: 0 3rem; } dialog.modal.is-search[open] { translate: 0 -3rem; } }
+  }
+
   /* Side panel (jobs, assistant): beside the page on wide screens, over it on narrow ones. */
   .side-panel {
     position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 40; display: flex; flex-direction: column;
     width: min(100%, 26rem); background: var(--o-surface); border-inline-start: 1px solid var(--o-border); box-shadow: var(--o-shadow);
     animation: o-side var(--o-move) var(--o-ease);
   }
+  @media (width < 40rem) { .side-panel { width: 100%; border: 0; padding-block-end: env(safe-area-inset-bottom); } }
   @media (width >= 80rem) { .side-panel { position: relative; z-index: auto; box-shadow: none; } }
 
   .skeleton {
@@ -444,10 +490,11 @@
 
   .segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--o-surface-3); }
   .segmented > button { height: 1.75rem; padding-inline: 0.7rem; border: 1px solid transparent; border-radius: 6px; font-size: 12.5px; color: var(--o-muted); display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; transition: color var(--o-fade); }
-  .segmented > button:hover { color: var(--o-fg); }
+  @media (hover: hover) { .segmented > button:hover { color: var(--o-fg); } }
   .segmented > button:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--o-surface); color: var(--o-fg); font-weight: 600; border-color: var(--o-border-strong); }
   .segmented > button:focus-visible { z-index: 1; }
   .segmented svg { width: .95rem; height: .95rem; }
+  @media (pointer: coarse) { .segmented > button { height: 40px; } }
 
   /* One marker that glides to the chosen tab, range or page. Browsers without anchors mark each one by itself. */
   @supports (anchor-scope: --chosen) {
@@ -473,12 +520,12 @@
     padding-inline: 0.65rem; font-size: 13.5px; color: var(--o-muted); text-align: start; white-space: nowrap; transition: background-color var(--o-fade), color var(--o-fade);
   }
   .nav-row:focus-visible { outline-offset: -2px; }
-  .nav-row:hover { background: var(--o-surface-2); color: var(--o-fg); }
+  @media (hover: hover) { .nav-row:hover { background: var(--o-surface-2); color: var(--o-fg); } }
   .nav-row[aria-current] { position: relative; background: var(--o-surface-3); color: var(--o-fg); font-weight: 600; }
   .nav-row[aria-current]::before { content: ""; position: absolute; inset-block: 0.5rem; inset-inline-start: 0; width: 3px; border-radius: 2px; background: var(--o-nav-mark); }
   .nav-row[aria-current] > svg { color: var(--o-fg); }
   .nav-row svg { width: 1rem; height: 1rem; color: var(--o-muted); flex: none; }
-  @media (pointer: coarse) { .nav-row { min-height: 2.5rem; } }
+  @media (pointer: coarse) { .nav-row { min-height: 44px; } }
   /* Narrow: the words fade and are cut off, and every icon keeps its place. They stay readable for screen readers. */
   @media (width >= 64rem) {
     .nav-row span, .nav-group > span { transition: opacity var(--o-fade); }
@@ -503,8 +550,9 @@
     position: relative; display: inline-flex; align-items: center; gap: 0.4rem; height: 2.5rem; padding-inline: 0.7rem;
     font-size: 13.5px; white-space: nowrap; color: var(--o-muted); border-radius: 7px; transition: color var(--o-fade);
   }
+  @media (pointer: coarse) { .tab { height: 44px; } }
   .tab svg { width: 0.95rem; height: 0.95rem; }
-  .tab:hover { color: var(--o-fg); }
+  @media (hover: hover) { .tab:hover { color: var(--o-fg); } }
   .tab:is([aria-selected="true"], [aria-current="page"]) { color: var(--o-fg); font-weight: 600; }
   .tab:is([aria-selected="true"], [aria-current="page"])::after { content: ""; position: absolute; inset-inline: 0.7rem; inset-block-end: 0; height: 2px; background: var(--o-fg); }
   .tab:focus-visible { outline-offset: -3px; }
@@ -514,6 +562,7 @@
   /* Log lines all have this height, so long logs can be virtualized. */
   .log { font-family: var(--o-font-mono); font-size: 12px; line-height: 20px; }
   .log-line { height: 20px; white-space: pre; padding-inline: 0.75rem; }
+  .log-line.is-wrapped { height: auto; min-height: 20px; padding-block: 3px; white-space: pre-wrap; overflow-wrap: anywhere; content-visibility: auto; contain-intrinsic-height: auto 60px; border-block-end: 1px solid var(--o-border); }
   .log-line.is-error { box-shadow: inset 3px 0 0 var(--o-danger); }
   .log-line.is-warning { box-shadow: inset 3px 0 0 var(--o-warning); }
 
@@ -547,6 +596,10 @@
   }
 }
 
+/* iOS zooms into every field with smaller text and stays there. Outside the layers, so that no utility undoes it. */
+@media (pointer: coarse) { input, select, textarea:not(.xterm-helper-textarea), .cm-editor { font-size: 16px !important; } }
+
 /* The terminal of a site; xterm.js measures the space inside. */
-.terminal-host { position: relative; height: 65dvh; min-height: 16rem; padding: 0.5rem 0 0.5rem 0.75rem; background: var(--o-surface); }
+.terminal-host { position: relative; height: calc((100dvh - var(--keyboard)) * 0.65); min-height: 16rem; padding: 0.5rem 0 0.5rem 0.75rem; background: var(--o-surface); }
+@media (pointer: coarse) { .terminal-host { height: calc((100dvh - var(--keyboard)) * 0.55); min-height: 11rem; } } /* room for the keys below */
 .terminal-host:focus-within::after { content: ""; position: absolute; inset: 0; z-index: 20; border: 2px solid var(--o-focus); border-radius: 0 0 var(--radius-lg) var(--radius-lg); pointer-events: none; }

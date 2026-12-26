@@ -6,8 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"time"
 
+	"bulwarkcp/internal/acme"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
@@ -70,6 +73,14 @@ func setPerformance(s *ops.Site, c apigen.SiteConfig) {
 	}
 }
 
+// value is what an optional setting holds, or its zero value.
+func value[T any](p *T) (v T) {
+	if p != nil {
+		v = *p
+	}
+	return v
+}
+
 // BuildWith uses c in place of the stored config, for previews.
 func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Site, c apigen.SiteConfig) (ops.Site, error) {
 	if c.PageCache != nil && c.PageCache.Enabled && c.PageCache.Seconds < 1 {
@@ -85,6 +96,10 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 	if c.Php.Workers != nil {
 		php.Workers = *c.Php.Workers
 	}
+	php.Timezone, php.MaxInputVars, php.SessionMinutes = value(c.Php.Timezone), value(c.Php.MaxInputVars), value(c.Php.SessionMinutes)
+	if c.Php.Opcache != nil && !*c.Php.Opcache {
+		php.Opcache = "off"
+	}
 	s := ops.Site{
 		Name: site.Name, Kind: string(c.Kind), Domains: c.Domains, RedirectDomains: c.RedirectDomains, Docroot: c.Docroot, PHPVersion: c.PhpVersion,
 		PHP:             php,
@@ -92,7 +107,11 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 		Limits:        ops.Limits{MemoryMB: c.Limits.MemoryMb, CPUPercent: c.Limits.CPUPercent, Tasks: c.Limits.Tasks},
 		HTTPSRedirect: c.HTTPSRedirect, HSTS: c.Hsts, Maintenance: c.Maintenance, Suspended: site.State == "suspended", LockCode: c.LockCode, WritablePaths: c.WritablePaths,
 		AllowIPs: c.AllowIps, DenyIPs: c.DenyIps, RateLimitRPS: c.RateLimitRps, HotlinkProtection: c.HotlinkProtection, Snippet: c.Snippet,
-		MemcachedMB: c.MemcachedMb, RedisMB: c.RedisMb,
+		MemcachedMB: c.MemcachedMb, RedisMB: c.RedisMb, Mail: value(c.Mail),
+	}
+	var err error
+	if s.MailDomains, err = MailDomains(ctx, q, site, c, time.Now()); err != nil {
+		return s, err
 	}
 	setPerformance(&s, c)
 	if site.ParentID != nil { // a staging copy is never indexed, whatever its snippet says
@@ -132,6 +151,30 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 		s.HTTPSRedirect, s.HSTS = false, false
 	}
 	return s, check(s)
+}
+
+// trusted is a variable for the tests, which have no certificate of a public authority.
+var trusted = acme.Trusted
+
+// MailDomains lists the names that a site may send as. Whoever is restricted to sites can add any name to them that nobody else has, so
+// there they only count with a certificate of a public authority, which has checked that they lead here.
+func MailDomains(ctx context.Context, q *db.Queries, site db.Site, c apigen.SiteConfig, now time.Time) ([]string, error) {
+	if !value(c.Mail) {
+		return nil, nil
+	}
+	names := slices.Concat(c.Domains, c.RedirectDomains)
+	editors, err := q.CountRestrictedEditors(ctx, site.ID)
+	if err != nil || editors == 0 {
+		return names, err
+	}
+	if site.CertificateID == nil {
+		return nil, nil
+	}
+	cert, err := q.GetCertificate(ctx, *site.CertificateID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(names, func(name string) bool { return !trusted(cert.ChainPem, name, now) }), nil
 }
 
 // FieldError is a config the server would refuse. Field names the input as the API's schema does, such as "limits.memory_mb".

@@ -44,6 +44,14 @@ func (a *Agent) DBList(ctx context.Context, in ops.DBListIn) (out ops.DBListOut,
 	return out, installed(in.Engine, err)
 }
 
+func databaseBytes(ctx context.Context, e dbEngine, name string) (int64, error) {
+	all, err := e.list(ctx)
+	if i := slices.IndexFunc(all, func(d ops.DBInfo) bool { return d.Name == name }); i >= 0 {
+		return all[i].Size, err
+	}
+	return 0, err
+}
+
 // installed turns "no such program" into a clear message.
 func installed(engine string, err error) error {
 	if errors.Is(err, fs.ErrNotExist) {
@@ -149,6 +157,12 @@ func (a *Agent) DBDump(ctx context.Context, in ops.DBDumpIn) (out ops.DBDumpOut,
 		return out, proto.Errorf("not_found", "there is no database named %s", in.Name)
 	}
 	out.File = fmt.Sprintf("backups/%s-%s.sql.gz", in.Name, time.Now().UTC().Format("20060102T150405Z"))
+	// The dump belongs to the site until it is in the backup, and is smaller than the database.
+	done, err := giveRoom(ctx, in.Site, func(int64) (int64, error) { return databaseBytes(ctx, e, in.Name) })
+	if err != nil {
+		return out, err
+	}
+	defer done()
 	return out, writeDump(ctx, in.Site, sitePath(in.Site)+"/"+out.File, e.dump(in.Name))
 }
 

@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,8 +23,11 @@ import (
 
 func init() { Helpers["restic"] = resticHelper }
 
-// resticHost replaces the server's name, so snapshots still match after a move to another server.
+// resticHost replaces the server's name. A panel that came back from a backup has its own instead: the one it comes from may still run,
+// and none must delete the backups of the other.
 const resticHost = "bulwarkcp"
+
+func (j resticJob) host() string { return cmp.Or(j.Host, resticHost) }
 
 // cacheFolders can be rebuilt by the applications and would only grow the backup.
 var cacheFolders = []string{
@@ -37,7 +41,8 @@ func resticHelper([]string) error {
 		return err
 	}
 	var j resticJob
-	if err := json.NewDecoder(os.Stdin).Decode(&j); err != nil {
+	input := json.NewDecoder(os.Stdin)
+	if err := input.Decode(&j); err != nil {
 		return err
 	}
 	ctx, stop := helperContext()
@@ -58,6 +63,13 @@ func resticHelper([]string) error {
 		return json.NewEncoder(os.Stdout).Encode(ops.BackupRunOut{Token: changedToken(j.Cloud)})
 	case "backup":
 		return j.backup(ctx)
+	case "panel":
+		return j.panel(ctx)
+	case "password":
+		if err := j.changePassword(ctx); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(ops.PanelBackupPasswordOut{Token: changedToken(j.Cloud)})
 	case "list":
 		list, err := j.snapshots(ctx)
 		if err != nil {
@@ -66,6 +78,10 @@ func resticHelper([]string) error {
 		return json.NewEncoder(os.Stdout).Encode(ops.BackupListOut{Snapshots: list, Token: changedToken(j.Cloud)})
 	case "dump":
 		return j.dump(ctx)
+	case "save":
+		return j.save(ctx, io.MultiReader(input.Buffered(), os.Stdin))
+	case "load":
+		return j.load(ctx)
 	}
 	return errors.New("unknown action")
 }
@@ -92,8 +108,8 @@ func (j resticJob) restic(ctx context.Context, stdout io.Writer, log func(string
 	}
 	return exec.Run(ctx, exec.Cmd{
 		Bin: exec.Restic, Args: args,
-		Env: env, Stdout: stdout, Log: log,
-		OKExit: map[int]bool{3: slices.Contains(args, "backup")}, // some files vanished or could not be read
+		Env: env, Stdin: j.stdin, Stdout: stdout, Log: log,
+		OKExit: map[int]bool{3: slices.Contains(args, "backup") && j.stdin == nil && !j.Panel}, // some files vanished or could not be read
 	})
 }
 
@@ -112,7 +128,7 @@ func note(format string, args ...any) { fmt.Fprintf(os.Stderr, format+"\n", args
 
 func (j resticJob) backup(ctx context.Context) error {
 	site := sitePath(j.Site)
-	args := []string{"backup", "--json", "--one-file-system", "--exclude-caches", "--host", resticHost, "--tag", j.tag()}
+	args := []string{"backup", "--json", "--one-file-system", "--exclude-caches", "--host", j.host(), "--tag", j.tag()}
 	for _, folder := range cacheFolders {
 		args = append(args, "--exclude", filepath.Join(site, folder))
 	}
@@ -124,24 +140,33 @@ func (j resticJob) backup(ctx context.Context) error {
 	if _, err := j.restic(ctx, nil, result.line, args...); err != nil {
 		return err
 	}
+	if err := j.saved(ctx, result); err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(ops.BackupRunOut{Snapshot: result.Snapshot, Stored: j.stored(ctx)})
+}
+
+// saved does what follows a new snapshot.
+func (j resticJob) saved(ctx context.Context, result backupLog) error {
 	if result.Snapshot == "" {
 		return errors.New("restic reported no snapshot")
 	}
 	j.rememberSize(result)
 	note("Snapshot %.8s saved, %d MB in %d files", result.Snapshot, result.Bytes>>20, result.Files)
-	if !j.KeepAll { // the safety snapshot before a restore must not push out the one to restore
-		if err := j.forget(ctx); err != nil {
-			return fmt.Errorf("snapshot %.8s is saved, but removing old ones failed: %w", result.Snapshot, err)
-		}
+	if j.KeepAll { // the safety snapshot before a restore must not push out the one to restore
+		return nil
 	}
-	return json.NewEncoder(os.Stdout).Encode(ops.BackupRunOut{Snapshot: result.Snapshot, Stored: j.stored(ctx)})
+	if err := j.forget(ctx); err != nil {
+		return fmt.Errorf("snapshot %.8s is saved, but removing old ones failed: %w", result.Snapshot, err)
+	}
+	return nil
 }
 
-// stored is what the site takes in the repository, where equal data of its snapshots counts once. It only informs, so
+// stored is what the site or stack takes in the repository, where equal data of its snapshots counts once. It only informs, so
 // a failure doesn't spoil the backup.
 func (j resticJob) stored(ctx context.Context) int64 {
 	var stdout bytes.Buffer
-	if _, err := j.restic(ctx, &stdout, nil, "stats", "--json", "--no-lock", "--mode", "raw-data", "--tag", j.tag(), "--host", resticHost); err != nil {
+	if _, err := j.restic(ctx, &stdout, nil, "stats", "--json", "--no-lock", "--mode", "raw-data", "--tag", j.tag()); err != nil {
 		note("The size of the backups could not be measured: %v", err)
 		return -1
 	}
@@ -158,9 +183,17 @@ func storedSize(answer []byte) int64 {
 	return *stats.Size
 }
 
-func (j resticJob) tag() string { return "site:" + j.Site }
+func (j resticJob) tag() string {
+	if j.Panel {
+		return panelTag
+	}
+	if j.Stack != "" {
+		return "stack:" + j.Stack
+	}
+	return "site:" + j.Site
+}
 
-// prepare creates a missing repository and removes locks of processes that no longer run.
+// prepare creates a missing repository and removes locks that a crash left.
 func (j resticJob) prepare(ctx context.Context) error {
 	_, err := j.restic(ctx, nil, nil, "cat", "config")
 	if missingRepository(err) {
@@ -171,8 +204,108 @@ func (j resticJob) prepare(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	return j.unlock(ctx)
+}
+
+// freshLock is how long restic itself trusts a lock without a sign of life.
+const freshLock = 30 * time.Minute
+
+type resticLock struct {
+	Time time.Time `json:"time"`
+	Host string    `json:"hostname"`
+}
+
+func (l resticLock) held(name string, now time.Time) bool {
+	return l.Host == name && now.Sub(l.Time) < freshLock
+}
+
+// unlock: "restic unlock" takes a lock of this server's name for a dead one if no process has its number here. Another server of the
+// same name may hold it, and without it one of the two deletes what the other is just writing.
+func (j resticJob) unlock(ctx context.Context) error {
+	var list helperAnswer
+	if _, err := j.restic(ctx, &list, nil, "list", "locks", "--no-lock"); err != nil {
+		return err
+	}
+	ids := strings.Fields(string(list.Bytes()))
+	if len(ids) == 0 {
+		return nil
+	}
+	name, err := os.Hostname()
+	if err != nil {
+		return err
+	}
+	if !j.CutOff && slices.ContainsFunc(ids, func(id string) bool { return j.lock(ctx, id).held(name, time.Now()) }) {
+		note("Another process uses the repository")
+		return nil // the next step waits for it
+	}
 	_, err = j.restic(ctx, nil, nil, "unlock")
 	return err
+}
+
+// lock returns an empty one if it was released meanwhile.
+func (j resticJob) lock(ctx context.Context, id string) (lock resticLock) {
+	var out helperAnswer
+	if _, err := j.restic(ctx, &out, nil, "cat", "lock", id, "--no-lock"); err == nil {
+		_ = json.Unmarshal(out.Bytes(), &lock)
+	}
+	return lock
+}
+
+// changePassword can run again: after an interruption the repository may have the new one already.
+func (j resticJob) changePassword(ctx context.Context) error {
+	next := j
+	next.Password = j.NewPassword
+	_, err := next.restic(ctx, nil, nil, "cat", "config")
+	switch {
+	case err == nil:
+		return j.dropOldKey(ctx, next)
+	case neverUsed(err):
+		return nil
+	case !wrongPassword(err):
+		return err
+	}
+	if err := j.unlock(ctx); err != nil {
+		return err
+	}
+	j.stdin = strings.NewReader(j.NewPassword + "\n")
+	_, err = j.restic(ctx, nil, nil, "key", "passwd")
+	return err
+}
+
+// dropOldKey ends a change that was interrupted: restic adds the new key before it removes the old one.
+func (j resticJob) dropOldKey(ctx context.Context, next resticJob) error {
+	if j.Password == next.Password {
+		return nil
+	}
+	var list helperAnswer
+	if _, err := j.restic(ctx, &list, nil, "key", "list", "--json", "--no-lock"); err != nil {
+		if wrongPassword(err) {
+			return nil
+		}
+		return err
+	}
+	id, err := currentKey(list.Bytes())
+	if err != nil {
+		return err
+	}
+	_, err = next.restic(ctx, nil, nil, "key", "remove", id)
+	return err
+}
+
+func currentKey(list []byte) (string, error) {
+	var keys []struct {
+		ID      string `json:"id"`
+		Current bool   `json:"current"`
+	}
+	if err := json.Unmarshal(list, &keys); err != nil {
+		return "", fmt.Errorf("list the keys of the repository: %w", err)
+	}
+	for _, k := range keys {
+		if k.Current && k.ID != "" {
+			return k.ID, nil
+		}
+	}
+	return "", errors.New("restic doesn't say which key the old password opens")
 }
 
 // missingRepository reads the message, because restic has no exit code for this before 0.17. A wrong guess is harmless:
@@ -193,7 +326,7 @@ func neverUsed(err error) bool {
 }
 
 func (j resticJob) forget(ctx context.Context) error {
-	args := []string{"forget", "--prune", "--tag", j.tag(), "--host", resticHost, "--group-by", "host",
+	args := []string{"forget", "--prune", "--tag", j.tag(), "--host", j.host(), "--group-by", "host",
 		// Of each day only the last snapshot counts as the daily one. The one from this morning and the safety copy before a restore
 		// have to survive the next backup, too.
 		"--keep-within", "2d", "--keep-daily", strconv.Itoa(j.KeepDaily)}
@@ -244,16 +377,17 @@ func (b *backupLog) line(text string) {
 type resticSnapshot struct {
 	ID      string    `json:"id"`
 	Time    time.Time `json:"time"`
+	Host    string    `json:"hostname"`
 	Summary struct {
 		Bytes int64 `json:"total_bytes_processed"`
 	} `json:"summary"`
 }
 
-// snapshots lists only this site's: several sites can share a repository.
+// snapshots lists only those of this site or stack: several can share a repository. Those of a panel that this one comes from count, too.
 func (j resticJob) snapshots(ctx context.Context) ([]ops.Snapshot, error) {
 	list := []ops.Snapshot{}
 	var stdout helperAnswer
-	_, err := j.restic(ctx, &stdout, nil, "snapshots", "--json", "--no-lock", "--tag", j.tag(), "--host", resticHost)
+	_, err := j.restic(ctx, &stdout, nil, "snapshots", "--json", "--no-lock", "--tag", j.tag())
 	if neverUsed(err) {
 		return list, nil
 	}
@@ -269,7 +403,7 @@ func (j resticJob) snapshots(ctx context.Context) ([]ops.Snapshot, error) {
 		if size == 0 {
 			size = knownSize(s.ID)
 		}
-		list = append(list, ops.Snapshot{ID: s.ID, Time: s.Time.UTC().Format(time.RFC3339), Size: size})
+		list = append(list, ops.Snapshot{ID: s.ID, Time: s.Time.UTC().Format(time.RFC3339), Size: size, Host: s.Host})
 	}
 	return list, nil
 }
@@ -328,7 +462,7 @@ func matchSnapshot(list []ops.Snapshot, prefix string) (string, error) {
 		id = s.ID
 	}
 	if id == "" {
-		return "", fmt.Errorf("this site has no snapshot %s", prefix)
+		return "", fmt.Errorf("there is no snapshot %s here", prefix)
 	}
 	return id, nil
 }

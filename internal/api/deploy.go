@@ -238,7 +238,7 @@ func (s *Server) gitOut(ctx context.Context, site db.Site) (apigen.GitDeploy, er
 func (s *Server) hookURL(ctx context.Context, siteID int64) string {
 	base := from(ctx).origin
 	if name, err := s.Store.Setting(ctx, "hostname"); err == nil && name != "" {
-		base = "https://" + name
+		base = jobs.PanelURL(name)
 	}
 	return fmt.Sprintf("%s/api/hooks/%d", base, siteID)
 }

@@ -12,6 +12,7 @@ import (
 
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/notify"
+	"bulwarkcp/internal/redact"
 	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
@@ -34,9 +35,21 @@ func SeverityReaches(severity, minimum string) bool {
 	return severityRank[severity] >= severityRank[minimum]
 }
 
+const (
+	maxAlertTitle  = 300
+	maxAlertDetail = 2000
+)
+
+// outsideReason is for an error that can repeat words of a site or another server. An alert is mailed in the name of the panel, and mail
+// and chat programs turn addresses into links.
+func outsideReason(err error) string {
+	return clip(strings.Join(strings.Fields(plainAnswer(redact.Clean(err.Error()), "")), " "), 300)
+}
+
 // RaiseAlert opens an alert and sends it to the channels. Calling it again does nothing until ClearAlert, except that
 // a higher severity or another cause is sent, too.
 func RaiseAlert(ctx context.Context, d *Deps, a Alert) error {
+	a.Title, a.Detail = clip(redact.Clean(a.Title), maxAlertTitle), clip(redact.Clean(a.Detail), maxAlertDetail)
 	var id int64
 	// In one step with its message: an open alert without one would keep every later message away.
 	err := d.Store.Tx(ctx, func(q *db.Queries) (err error) {

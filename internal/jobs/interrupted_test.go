@@ -59,6 +59,9 @@ func TestStartAfterAKill(t *testing.T) {
 	for kind, site := range map[string]db.Site{"site.push": pushed, "site.create": half, "site.scan": fine} {
 		enqueued(t, r, Spec{Kind: kind, SiteID: &site.ID, Args: struct{}{}})
 	}
+	restored, copied := newSite(t, r, "restored"), newSite(t, r, "copied")
+	enqueued(t, r, Spec{Kind: "backup.restore", SiteID: &restored.ID, Args: RestoreArgs{InPlace: true, Files: true}})
+	enqueued(t, r, Spec{Kind: "backup.restore", SiteID: &copied.ID, Args: RestoreArgs{Files: true}})
 	execSQL(t, r.Deps, "UPDATE jobs SET state = 'running'")
 
 	if err := pickUpInterrupted(t.Context(), r.Deps); err != nil {
@@ -80,7 +83,7 @@ func TestStartAfterAKill(t *testing.T) {
 	for _, c := range []struct {
 		site  db.Site
 		state string
-	}{{pushed, "failed"}, {half, "failed"}, {fine, "active"}} {
+	}{{pushed, "failed"}, {half, "failed"}, {fine, "active"}, {restored, "failed"}, {copied, "active"}} {
 		if got := stateOf(t, r, c.site); got.State != c.state || (got.LastError != "") != (c.state == "failed") {
 			t.Errorf("%s: %s %q", got.Name, got.State, got.LastError)
 		}
@@ -88,7 +91,7 @@ func TestStartAfterAKill(t *testing.T) {
 	if d, err := r.Store.GetDatabase(t.Context(), database.ID); err != nil || d.State != DatabaseFailed {
 		t.Errorf("%v %s", err, d.State)
 	}
-	if n, err := r.Store.FailInterruptedJobs(t.Context(), db.FailInterruptedJobsParams{Error: interruptedText, FinishedAt: 1}); err != nil || n != 6 {
+	if n, err := r.Store.FailInterruptedJobs(t.Context(), db.FailInterruptedJobsParams{Error: interruptedText, FinishedAt: 1}); err != nil || n != 8 {
 		t.Fatal(n, err)
 	}
 	for _, j := range jobsIn(t, r.Deps, "failed") {

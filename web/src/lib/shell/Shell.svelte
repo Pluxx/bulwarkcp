@@ -4,7 +4,7 @@
   import { assistantPanel } from '#lib/assistant.svelte.ts';
   import { startEvents } from '#lib/events/index.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
-  import { announceJobs, jobsPanel } from '#lib/jobs.svelte.ts';
+  import { announceJobs, jobsPanel, jobWindow } from '#lib/jobs.svelte.ts';
   import { allowed } from '#lib/session.svelte.ts';
   import Sidebar from './Sidebar.svelte';
   import TopBar from './TopBar.svelte';
@@ -40,7 +40,7 @@
 
 <svelte:window onkeydown={shortcut} />
 
-<div class="flex h-dvh overflow-x-clip bg-bg">
+<div class="flex h-[calc(100dvh-var(--keyboard))] overflow-x-clip bg-bg">
   <a
     href="#main"
     class="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[200] focus:bg-accent-fill focus:px-3 focus:py-2 focus:text-accent-fg"
@@ -60,4 +60,5 @@
     </div>
   </div>
 </div>
+{#if jobWindow.id !== undefined}{#await import('#lib/features/jobs/JobWindow.svelte') then { default: JobWindow }}<JobWindow id={jobWindow.id} />{/await}{/if}
 {#if searching}{#await import('./Palette.svelte') then { default: Palette }}<Palette onclose={() => (searching = false)} />{/await}{/if}

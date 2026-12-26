@@ -53,6 +53,9 @@ export type Screen = {
   /** Asks first when the program would run the lines at once. */
   paste: (text: string) => Promise<void>;
   selection: () => string;
+  /** As if typed: for keys that the keyboard of a phone doesn't have. */
+  press: (data: string) => void;
+  arrow: (to: 'A' | 'B' | 'C' | 'D') => void;
   focus: () => void;
   colours: () => void;
   reader: (on: boolean) => void;
@@ -172,6 +175,8 @@ function createScreen(host: HTMLElement, options: Options, stylesDone: () => voi
     write: (data) => new Promise((resolve) => term.write(data, resolve)),
     paste,
     selection: () => term.getSelection(),
+    press: (data) => term.input(data),
+    arrow: (to) => term.input(`\u001b${term.modes.applicationCursorKeysMode ? 'O' : '['}${to}`),
     focus: () => term.focus(),
     colours: () => (term.options.theme = palette()),
     reader: (on) => (term.options.screenReaderMode = on),

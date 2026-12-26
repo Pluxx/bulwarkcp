@@ -1,6 +1,6 @@
 # Managed by BulwarkCP; changes are overwritten. Reasons: ADR 029.
 [Unit]
-Description=BulwarkCP pack {{.Name}}: one request
+Description=BulwarkCP {{.Title}}: one request
 CollectMode=inactive-or-failed
 
 [Service]
@@ -22,7 +22,7 @@ AmbientCapabilities=
 # Nothing of this server but the program, certificates and what finds names. TemporaryFileSystem=/ would do nothing beside
 # ProtectSystem=strict. The panel's data and the sites are named once more in case this ever fails.
 TemporaryFileSystem=/boot:ro /etc:ro /media:ro /mnt:ro /opt:ro /run:ro /srv:ro /usr:ro /var:ro
-BindReadOnlyPaths={{.Folder}} -/etc/ssl/certs -/usr/share/ca-certificates -/usr/local/share/ca-certificates -/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf
+BindReadOnlyPaths={{.Files}} -/etc/ssl/certs -/usr/share/ca-certificates -/usr/local/share/ca-certificates -/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf
 InaccessiblePaths=/sys -/etc/bulwarkcp -/var/lib/bulwarkcp -/var/lib/bulwarkcp-update -/var/lib/bulwarkcp-packs -/var/log -/srv -/run/bulwarkcp -/run/bulwarkcp-api -/run/dbus
 ProtectSystem=strict
 ProtectHome=yes

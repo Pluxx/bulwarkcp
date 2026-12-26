@@ -206,10 +206,15 @@ func TestSSHKeyDecidesTheSite(t *testing.T) {
 	}
 	eventually(t, func() bool { return s.ended.Load() == 1 })
 
-	entries, err := s.Store.ListAudit(t.Context(), db.ListAuditParams{})
-	if err != nil {
-		t.Fatal(err)
-	}
+	// The entry of a session follows its first output, so the last one can still be on its way.
+	var entries []db.Audit
+	eventually(t, func() bool {
+		var err error
+		if entries, err = s.Store.ListAudit(t.Context(), db.ListAuditParams{}); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Count(fmt.Sprint(entries), "OpenSSHShell") >= 2
+	})
 	opened := 0
 	for _, e := range entries {
 		if strings.Contains(fmt.Sprint(e), "typed") {

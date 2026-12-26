@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +26,8 @@ const FirewallRevert = time.Minute
 type LoadedRules struct {
 	Rules    []db.FirewallRule `json:"rules"`
 	RevertAt int64             `json:"revert_at,omitempty"`
+	// Outdated: the agent still has the version before SSH moved to another port.
+	Outdated bool `json:"outdated,omitempty"`
 }
 
 const (
@@ -99,8 +102,17 @@ func SSHSources(rules []db.FirewallRule, ports []int) []string {
 	return slices.Compact(out)
 }
 
-func loadedRules(ctx context.Context, s *store.Store, key string) (*LoadedRules, error) {
-	v, err := s.Setting(ctx, key)
+// readSetting returns "" for a missing key, also within a transaction.
+func readSetting(ctx context.Context, q *db.Queries, key string) (string, error) {
+	v, err := q.GetSetting(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return v, err
+}
+
+func loadedRules(ctx context.Context, q *db.Queries, key string) (*LoadedRules, error) {
+	v, err := readSetting(ctx, q, key)
 	if err != nil || v == "" {
 		return nil, err
 	}
@@ -122,48 +134,84 @@ func setLoadedRules(ctx context.Context, q *db.Queries, key string, l *LoadedRul
 
 // KeptRules returns the confirmed rules, or nil while the firewall was never switched on.
 func KeptRules(ctx context.Context, s *store.Store) (*LoadedRules, error) {
-	return loadedRules(ctx, s, settingFirewallKept)
+	return loadedRules(ctx, s.Queries, settingFirewallKept)
 }
 
 // PendingRules returns the rules that wait for a confirmation, or nil.
 func PendingRules(ctx context.Context, s *store.Store) (*LoadedRules, error) {
-	l, err := loadedRules(ctx, s, settingFirewallPending)
+	l, err := loadedRules(ctx, s.Queries, settingFirewallPending)
 	if err != nil || l == nil || l.RevertAt <= time.Now().Unix() {
 		return nil, err
 	}
 	return l, nil
 }
 
+// RuleSource reads the rules to load within a transaction.
+type RuleSource func(ctx context.Context, q *db.Queries) ([]db.FirewallRule, error)
+
+// WantedRules are those that people see.
+func WantedRules(ctx context.Context, q *db.Queries) ([]db.FirewallRule, error) {
+	rows, err := q.ListFirewallRules(ctx)
+	return EnabledRules(rows), err
+}
+
 // LoadFirewall loads rules that revert unless ConfirmFirewall follows with the returned token.
-func LoadFirewall(ctx context.Context, s *store.Store, agent *ops.Client, rules []db.FirewallRule) (string, error) {
-	before, err := agent.FirewallShow(ctx, ops.FirewallShowIn{})
+func LoadFirewall(ctx context.Context, s *store.Store, agent *ops.Client, box *secrets.Box, read RuleSource) (string, error) {
+	ports, err := sshPortsNow(ctx, s, agent, box)
 	if err != nil {
 		return "", err
 	}
-	sources := SSHSources(rules, SSHPorts(before.Ruleset))
-	token, err := applyRules(ctx, s, agent, rules, sources)
+	token, sources, err := applyRules(ctx, s, agent, ports, read)
 	if err != nil {
 		return "", err
 	}
 	// Only the loaded rules name the real SSH ports: there may have been none before, or the server has moved to another port.
-	after, err := agent.FirewallShow(ctx, ops.FirewallShowIn{})
+	if ports, err = sshPortsNow(ctx, s, agent, box); err != nil {
+		return "", err
+	}
+	rules, err := read(ctx, s.Queries)
 	if err != nil {
 		return "", err
 	}
-	if now := SSHSources(rules, SSHPorts(after.Ruleset)); !slices.Equal(now, sources) {
-		return applyRules(ctx, s, agent, rules, now)
+	if !slices.Equal(SSHSources(rules, ports), sources) {
+		token, _, err = applyRules(ctx, s, agent, ports, read)
 	}
-	return token, nil
+	return token, err
 }
 
-func applyRules(ctx context.Context, s *store.Store, agent *ops.Client, rules []db.FirewallRule, sshSources []string) (string, error) {
-	token := secrets.Token()
-	l := &LoadedRules{Rules: rules, RevertAt: time.Now().Add(FirewallRevert).Unix()}
-	in := ops.FirewallApplyIn{Rules: AgentRules(rules), SSHSources: sshSources, ConfirmToken: token}
-	if _, err := agent.FirewallApply(ctx, in); err != nil {
-		return "", err
+// sshPortsNow asks for the ports first and settles the rules then: a move that is confirmed in between leaves the old port in the list,
+// so a rule that limits it goes on to limit SSH.
+func sshPortsNow(ctx context.Context, s *store.Store, agent *ops.Client, box *secrets.Box) ([]int, error) {
+	shown, err := agent.FirewallShow(ctx, ops.FirewallShowIn{})
+	if err != nil {
+		return nil, err
 	}
-	return token, setLoadedRules(context.WithoutCancel(ctx), s.Queries, settingFirewallPending, l)
+	return SSHPorts(shown.Ruleset), SettleSSHMove(ctx, s, agent, box)
+}
+
+// applyRules stores what waits for a confirmation in the transaction that reads it, so that moveSSHRules finds it in every case.
+func applyRules(ctx context.Context, s *store.Store, agent *ops.Client, ports []int, read RuleSource) (token string, sources []string, err error) {
+	var before, next *LoadedRules
+	err = s.Tx(ctx, func(q *db.Queries) error {
+		if before, err = loadedRules(ctx, q, settingFirewallPending); err != nil {
+			return err
+		}
+		rules, err := read(ctx, q)
+		if err != nil {
+			return err
+		}
+		next = &LoadedRules{Rules: rules, RevertAt: time.Now().Add(FirewallRevert).Unix()}
+		return setLoadedRules(ctx, q, settingFirewallPending, next)
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	token, sources = secrets.Token(), SSHSources(next.Rules, ports)
+	in := ops.FirewallApplyIn{Rules: AgentRules(next.Rules), SSHSources: sources, ConfirmToken: token}
+	if _, err := agent.FirewallApply(ctx, in); err != nil {
+		return "", nil, errors.Join(err, setLoadedRules(context.WithoutCancel(ctx), s.Queries, settingFirewallPending, before))
+	}
+	return token, sources, nil
 }
 
 func ConfirmFirewall(ctx context.Context, s *store.Store, agent *ops.Client, token string) error {
@@ -171,15 +219,15 @@ func ConfirmFirewall(ctx context.Context, s *store.Store, agent *ops.Client, tok
 		return err
 	}
 	ctx = context.WithoutCancel(ctx)
-	pending, err := loadedRules(ctx, s, settingFirewallPending)
-	if err != nil {
-		return err
-	}
-	if pending == nil {
-		return errors.New("the firewall rules were kept, but the panel lost track of them; apply them once more")
-	}
-	pending.RevertAt = 0
-	err = s.Tx(ctx, func(q *db.Queries) error {
+	err := s.Tx(ctx, func(q *db.Queries) error {
+		pending, err := loadedRules(ctx, q, settingFirewallPending)
+		if err != nil {
+			return err
+		}
+		if pending == nil {
+			return errors.New("the firewall rules were kept, but the panel lost track of them; apply them once more")
+		}
+		pending.RevertAt = 0
 		return errors.Join(setLoadedRules(ctx, q, settingFirewallKept, pending), setLoadedRules(ctx, q, settingFirewallPending, nil))
 	})
 	if err != nil {
@@ -198,9 +246,30 @@ func syncStackRules(ctx context.Context, r *Run) error {
 	if err != nil || kept == nil {
 		return err
 	}
-	rows, err := r.Store.ListFirewallRules(ctx)
+	return loadKeptRules(ctx, r.Store, r.Agent, r.Box)
+}
+
+// loadKeptRules needs nobody to confirm: who can reach SSH stays the same.
+func loadKeptRules(ctx context.Context, s *store.Store, agent *ops.Client, box *secrets.Box) error {
+	token, err := LoadFirewall(ctx, s, agent, box, keptWithStacks)
 	if err != nil {
 		return err
+	}
+	return ConfirmFirewall(ctx, s, agent, token)
+}
+
+// keptWithStacks are the confirmed rules with the stacks' ports of today.
+func keptWithStacks(ctx context.Context, q *db.Queries) ([]db.FirewallRule, error) {
+	kept, err := loadedRules(ctx, q, settingFirewallKept)
+	if err != nil {
+		return nil, err
+	}
+	if kept == nil {
+		return nil, errors.New("there are no confirmed firewall rules")
+	}
+	wanted, err := WantedRules(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 	rules := []db.FirewallRule{}
 	for _, rule := range kept.Rules {
@@ -208,16 +277,12 @@ func syncStackRules(ctx context.Context, r *Run) error {
 			rules = append(rules, rule)
 		}
 	}
-	for _, rule := range EnabledRules(rows) {
+	for _, rule := range wanted {
 		if rule.StackID != nil {
 			rules = append(rules, rule)
 		}
 	}
-	token, err := LoadFirewall(ctx, r.Store, r.Agent, rules)
-	if err != nil {
-		return err
-	}
-	return ConfirmFirewall(ctx, r.Store, r.Agent, token)
+	return rules, nil
 }
 
 // waitForPending lets a person decide about their rules first.

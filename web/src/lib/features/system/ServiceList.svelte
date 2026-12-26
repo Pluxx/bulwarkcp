@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { goto } from '$app/navigation';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { attempt } from '#lib/attempt.ts';
@@ -13,12 +14,13 @@
   import Notice from '#lib/ui/Notice.svelte';
   import State from '#lib/ui/State.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
+  import { hasJournal } from './journal.ts';
   import { systemOptions, viaTunnel } from './queries.ts';
 
   type Unit = Schemas['Unit'];
   const t = messages('system.services', {
     label: 'Services', service: 'Service', state: 'State', memory: 'Memory', actions: 'Actions', more: 'Actions for {name}', phpNote: 'PHP, Redis and Memcached run separately for every site; you find them on the page of the site.',
-    start: 'Start', restart: 'Restart', reload: 'Reload settings', stop: 'Stop', stopTitle: 'Stop {name}?', stopBody: 'Everything that needs it stops working until it is started again.', stopAction: 'Stop {name}',
+    start: 'Start', restart: 'Restart', reload: 'Reload settings', stop: 'Stop', log: 'Show log', stopTitle: 'Stop {name}?', stopBody: 'Everything that needs it stops working until it is started again.', stopAction: 'Stop {name}',
     stacks: 'An update replaced a version that these stacks still run: {names}. Restart them when it suits you.', docker: 'Open Docker',
     sites: 'These sites still run a version of PHP or of a library that an update replaced: {names}. Restart them on their pages, or install the waiting updates, which does it, too.',
     os: 'Operating system', kernel: 'Kernel', panel: 'Panel', nginx: 'nginx', http3: 'with HTTP/3',
@@ -33,12 +35,14 @@
     await attempt(() => startJob(ok(api.POST('/system/service', { body: { service, action } }))));
   }
   function actionsOf({ name, active }: Unit): MenuItem[] {
-    if (active !== 'active') return [{ label: t('start'), icon: 'play', run: () => void control(name, 'start') }];
+    const log: MenuItem[] = hasJournal(name) && allowed('readSystemLog') ? [{ label: t('log'), icon: 'logs', run: () => void goto(`/system/log?source=${name}`) }] : [];
+    if (active !== 'active') return [{ label: t('start'), icon: 'play', run: () => void control(name, 'start') }, ...log];
     // Without SSH, or without nginx when it serves this page, nobody gets back in.
     const lifeline = name === 'ssh' || (name === 'nginx' && !viaTunnel());
     return [
       { label: t('reload'), icon: 'refresh', run: () => void control(name, 'reload') },
       { label: t('restart'), icon: 'rotate-ccw', run: () => void control(name, 'restart') },
+      ...log,
       ...(lifeline ? [] : [{ label: t('stop'), icon: 'square' as const, danger: true, separated: true, run: () => void control(name, 'stop') }]),
     ];
   }

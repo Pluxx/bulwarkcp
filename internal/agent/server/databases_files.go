@@ -170,6 +170,9 @@ func importSandbox(site, engine string) []string {
 const importedSuffix = " % imported"
 
 func importHelper([]string) error {
+	if err := protectHelper(); err != nil { // it gets the password
+		return err
+	}
 	var in ops.DBImportIn
 	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
 		return err
@@ -200,9 +203,10 @@ func importHelper([]string) error {
 			return stripDefiners(w, source)
 		}
 		key := ""
-		if psqlRestricts(ctx) {
-			key = rand.Text()
+		if !psqlRestricts(ctx) { // a dump of the site could otherwise run commands
+			return proto.Errorf("conflict", "the installed psql is too old to load dumps safely. Install the updates of the server first")
 		}
+		key = rand.Text()
 		return restrictDump(w, source, key)
 	}, func(r io.Reader) error {
 		client := importClient(in)

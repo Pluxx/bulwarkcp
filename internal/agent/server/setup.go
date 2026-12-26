@@ -83,6 +83,7 @@ func setup(ctx context.Context, args []string) error {
 		{"fail2ban", func() error { return setupFail2ban(ctx) }},
 		{"packs", func() error { setupPacks(ctx); return nil }},
 		{"SFTP", func() error { return setupSSH(ctx) }},
+		{"way back for SSH", func() error { return setupSSHRevert(ctx) }},
 		{"kernel defaults", setupKernelDefaults},
 		{"kernel modules", func() error { return setupKernelModules(ctx) }},
 		{"huge memory pages", func() error { return setupHugePages(ctx) }},
@@ -234,6 +235,11 @@ func setupNginx(ctx context.Context, server render.Server, ldb, openLDB bool) (e
 	if err != nil {
 		return err
 	}
+	unnamed, err := render.DefaultTLS(panel)
+	if err != nil {
+		return err
+	}
+	files = append(files, unnamed)
 	if panel.Hostname != "" {
 		file, err := render.Panel(ops.PanelExposeIn{Hostname: panel.Hostname, Certificate: panel.Certificate, AllowIPs: panel.AllowIPs}, server, ldb)
 		if err != nil {

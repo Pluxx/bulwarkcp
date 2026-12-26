@@ -39,6 +39,7 @@ table inet bulwarkcp_local {
 	chain output {
 		type filter hook output priority filter; policy accept;
 		meta skuid @tenants goto tenant
+		meta skuid 61184-65519 meta skgid 65534 goto fetch comment "Git and benchmarks: strangers choose the address"
 		meta skuid 61184-65519 goto metadata comment "Users that systemd makes for one service, such as packs"
 {{- if .StorageGID}}
 		meta skuid 0 meta skgid {{.StorageGID}} goto storage comment "Backups"
@@ -51,7 +52,7 @@ table inet bulwarkcp_local {
 		ip6 daddr { fd00:ec2::254, fd20:ce::254, fd00:42::42, fd00:a9fe:a9fe::1, fe80::/10 } reject
 		fib daddr type unicast accept
 		fib daddr type != local reject comment "Broadcast, multicast and anycast also reach programs of this server"
-		meta l4proto { tcp, udp } th dport { {{template "ports" .ClosedPorts}} } reject comment "Panel and CrowdSec"
+		meta l4proto { tcp, udp } th dport { {{template "ports" .ClosedPorts}} } reject comment "Panel, CrowdSec and SSH"
 		meta skuid . meta l4proto . th dport @own accept
 		meta l4proto . th dport @taken reject
 		meta skuid @stacks reject comment "A stack gets nothing else of this server"
@@ -61,6 +62,14 @@ table inet bulwarkcp_local {
 		meta l4proto { tcp, udp } th sport @services drop
 		meta skuid . meta l4proto . th sport @own accept
 		meta l4proto . th sport @taken drop
+	}
+	# systemd closes private networks, but not the public address of this server nor the other ports of a DNS server.
+	chain fetch {
+		meta l4proto { tcp, udp } th dport 53 accept
+		ip daddr { {{.ClosedToFetch4}} } reject
+		ip6 daddr { {{.ClosedToFetch6}} } reject
+		fib daddr type local tcp dport { 22, 80, 443 } accept
+		fib daddr type local reject
 	}
 	# In some clouds the DNS server has the same address, and systemd can't filter ports (ADR 029).
 	chain metadata {

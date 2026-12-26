@@ -48,7 +48,7 @@
   <Load query={all}>
     {#snippet children(changes)}
       {const decided = $derived(changes.filter((c) => c.state !== 'pending'))}
-      <Table label={t('past')} rows={decided} {columns} key={(c) => c.id} filter={decided.length > 5 ? t('filter') : undefined} sort={{ key: 'when', down: true }}>
+      <Table folds={false} label={t('past')} rows={decided} {columns} key={(c) => c.id} filter={decided.length > 5 ? t('filter') : undefined} sort={{ key: 'when', down: true }}>
         {#snippet empty()}<EmptyState icon="history" heading="h3" title={t('noPast')} />{/snippet}
       </Table>
     {/snippet}

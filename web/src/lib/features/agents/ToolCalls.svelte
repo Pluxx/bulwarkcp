@@ -56,7 +56,7 @@
   {#each agents.data ?? [] as { id, name } (id)}<option value={id}>{name}</option>{/each}
 </select>
 {#if calls}
-  <Table label={t('label')} rows={calls} {columns} key={(c) => c.id}>
+  <Table folds={false} label={t('label')} rows={calls} {columns} key={(c) => c.id}>
     {#snippet empty()}<EmptyState icon="list-checks" title={t('none')} text={t('noneText')} />{/snippet}
   </Table>
   {#if query.hasNextPage}<div><button type="button" class="btn" disabled={query.isFetchingNextPage} onclick={() => query.fetchNextPage()}>{t('more')}</button></div>{/if}

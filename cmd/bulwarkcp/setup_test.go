@@ -3,12 +3,17 @@ package main
 import (
 	"bufio"
 	"io"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/metrics"
+	"bulwarkcp/internal/store/db"
 )
 
 func TestWizard(t *testing.T) {
@@ -139,10 +144,91 @@ func TestFail2banOnNewServers(t *testing.T) {
 		}
 	}
 	for answer, want := range map[string]string{"": "fail2ban", "none": "", "crowdsec": "crowdsec"} {
-		input := "\nnone\n\n\n\n" + answer + "\n\n\n"
+		input := "\nnone\n\n\n\n" + answer + "\n\n\n\n"
 		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard, fresh: true}.run(false, false, false)
 		if s := strings.Join(got.withDefaults(true).components(), " "); err != nil || s != want {
 			t.Errorf("answer %q: %q, %v", answer, s, err)
+		}
+	}
+}
+
+func TestFirewallOnNewServers(t *testing.T) {
+	for args, want := range map[string]struct{ fresh, later bool }{
+		"--yes":                  {true, false},
+		"--yes --firewall":       {true, true},
+		"--yes --firewall=false": {false, false},
+	} {
+		c, _, err := parseSetup(strings.Fields(args))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if *c.withDefaults(true).Firewall != want.fresh || *c.withDefaults(false).Firewall != want.later {
+			t.Errorf("%q: %+v", args, c)
+		}
+	}
+	for answer, want := range map[string]bool{"": true, "n": false} {
+		input := "\nnone\n\n\n\n\n" + answer + "\n\n\n"
+		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard, fresh: true}.run(false, false, false)
+		if err != nil || *got.withDefaults(true).Firewall != want {
+			t.Errorf("answer %q: %+v, %v", answer, got, err)
+		}
+	}
+	got, err := wizard{in: bufio.NewScanner(strings.NewReader(strings.Repeat("\n", 8))), out: io.Discard}.run(false, false, false)
+	if err != nil || *got.withDefaults(false).Firewall {
+		t.Errorf("a later setup: %+v, %v", got, err)
+	}
+}
+
+func TestFirewallLocksNobodyOut(t *testing.T) {
+	ssh := ops.SSHShowOut{Installed: true, Port: 22}
+	listeners := []metrics.Listener{
+		{Protocol: "tcp", Address: "0.0.0.0", Port: 22}, {Protocol: "tcp", Address: "::", Port: 443}, {Protocol: "udp", Address: "192.0.2.1", Port: 68},
+		{Protocol: "tcp", Address: "0.0.0.0", Port: 2222}, {Protocol: "tcp", Address: "::", Port: 2222},
+		{Protocol: "tcp", Address: "127.0.0.1", Port: 3306}, {Protocol: "udp", Address: "0.0.0.0", Port: 51820},
+	}
+	if got := closedPorts(listeners, []int{22}, nil); !slices.Equal(got, []string{"2222/tcp", "51820/udp"}) {
+		t.Errorf("closed: %v", got)
+	}
+	game := db.FirewallRule{Protocol: "udp", Port: 51000, PortEnd: 52000, Sources: "[]"}
+	if got := closedPorts(listeners, []int{22}, []db.FirewallRule{game}); !slices.Equal(got, []string{"2222/tcp"}) {
+		t.Errorf("closed with a rule: %v", got)
+	}
+	for name, c := range map[string]struct {
+		rules     []db.FirewallRule
+		connected int
+		vpn       bool
+		doubt     bool
+	}{
+		"through a VPN":         {connected: 22, vpn: true, doubt: true},
+		"a VPN with a rule":     {rules: []db.FirewallRule{game}, connected: 22, vpn: true},
+		"over SSH":              {connected: 22},
+		"over the UDP number":   {connected: 51820},
+		"over another server":   {connected: 2222, doubt: true},
+		"a rule limits SSH":     {rules: []db.FirewallRule{{Protocol: "tcp", Port: 22, Sources: `["192.0.2.0/24"]`}}, connected: 22, doubt: true},
+		"a rule for a web port": {rules: []db.FirewallRule{{Protocol: "tcp", Port: 8080, Sources: `["192.0.2.0/24"]`}}, connected: 22},
+	} {
+		if got := lockOut(ssh, c.rules, listeners, map[int]bool{c.connected: true}, c.vpn); (got != "") != c.doubt {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+func TestFindsVPNs(t *testing.T) {
+	for file, want := range map[string]bool{"eth0/uevent": false, "wg0/uevent": true, "tun0/tun_flags": true} {
+		root := t.TempDir()
+		path := filepath.Join(root, "sys/class/net", file)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		content := "INTERFACE=eth0\n"
+		if want {
+			content = "DEVTYPE=wireguard\nINTERFACE=wg0\n"
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if hasVPN(root) != want {
+			t.Errorf("%s: %v", file, !want)
 		}
 	}
 }

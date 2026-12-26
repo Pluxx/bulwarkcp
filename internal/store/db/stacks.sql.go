@@ -9,8 +9,46 @@ import (
 	"context"
 )
 
+const addStackBackup = `-- name: AddStackBackup :exec
+INSERT INTO stack_backups (snapshot, target_id, stack_id, reason, recipe, compose, fields_enc, env_enc, limits, ports, modules, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type AddStackBackupParams struct {
+	Snapshot  string
+	TargetID  int64
+	StackID   int64
+	Reason    string
+	Recipe    string
+	Compose   string
+	FieldsEnc []byte
+	EnvEnc    []byte
+	Limits    string
+	Ports     string
+	Modules   string
+	CreatedAt int64
+}
+
+func (q *Queries) AddStackBackup(ctx context.Context, arg AddStackBackupParams) error {
+	_, err := q.db.ExecContext(ctx, addStackBackup,
+		arg.Snapshot,
+		arg.TargetID,
+		arg.StackID,
+		arg.Reason,
+		arg.Recipe,
+		arg.Compose,
+		arg.FieldsEnc,
+		arg.EnvEnc,
+		arg.Limits,
+		arg.Ports,
+		arg.Modules,
+		arg.CreatedAt,
+	)
+	return err
+}
+
 const addStackRule = `-- name: AddStackRule :exec
-INSERT INTO firewall_rules (stack_id, port, protocol, sources, comment, enabled) VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO firewall_rules (id, stack_id, port, protocol, sources, comment, enabled) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'firewall_rules'), ?, ?, ?, ?, ?, ?)
 `
 
 type AddStackRuleParams struct {
@@ -34,6 +72,17 @@ func (q *Queries) AddStackRule(ctx context.Context, arg AddStackRuleParams) erro
 	return err
 }
 
+const countActiveStackPlansOfTarget = `-- name: CountActiveStackPlansOfTarget :one
+SELECT count(*) FROM stack_backup_plans WHERE target_id = ? AND enabled = 1
+`
+
+func (q *Queries) CountActiveStackPlansOfTarget(ctx context.Context, targetID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countActiveStackPlansOfTarget, targetID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countStackJobs = `-- name: CountStackJobs :one
 SELECT count(*) FROM jobs WHERE stack_id = ? AND state IN ('queued', 'running')
 `
@@ -46,7 +95,7 @@ func (q *Queries) CountStackJobs(ctx context.Context, stackID *int64) (int64, er
 }
 
 const createStack = `-- name: CreateStack :one
-INSERT INTO stacks (name, recipe, compose, fields_enc, env_enc, limits, ports, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at
+INSERT INTO stacks (id, name, recipe, compose, fields_enc, env_enc, limits, ports, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'stacks'), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background
 `
 
 type CreateStackParams struct {
@@ -85,6 +134,8 @@ func (q *Queries) CreateStack(ctx context.Context, arg CreateStackParams) (Stack
 		&i.State,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.Modules,
+		&i.Background,
 	)
 	return i, err
 }
@@ -96,6 +147,32 @@ DELETE FROM stacks WHERE id = ?
 func (q *Queries) DeleteStack(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteStack, id)
 	return err
+}
+
+const deleteStackBackup = `-- name: DeleteStackBackup :exec
+DELETE FROM stack_backups WHERE target_id = ? AND snapshot = ?
+`
+
+type DeleteStackBackupParams struct {
+	TargetID int64
+	Snapshot string
+}
+
+func (q *Queries) DeleteStackBackup(ctx context.Context, arg DeleteStackBackupParams) error {
+	_, err := q.db.ExecContext(ctx, deleteStackBackup, arg.TargetID, arg.Snapshot)
+	return err
+}
+
+const deleteStackBackupPlan = `-- name: DeleteStackBackupPlan :execrows
+DELETE FROM stack_backup_plans WHERE stack_id = ?
+`
+
+func (q *Queries) DeleteStackBackupPlan(ctx context.Context, stackID int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteStackBackupPlan, stackID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteStackRules = `-- name: DeleteStackRules :exec
@@ -122,7 +199,7 @@ func (q *Queries) EnableStackRules(ctx context.Context, arg EnableStackRulesPara
 }
 
 const getStack = `-- name: GetStack :one
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at FROM stacks WHERE id = ?
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background FROM stacks WHERE id = ?
 `
 
 func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
@@ -140,12 +217,225 @@ func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
 		&i.State,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.Modules,
+		&i.Background,
 	)
 	return i, err
 }
 
+const getStackBackupPlan = `-- name: GetStackBackupPlan :one
+SELECT stack_id, target_id, hour, keep_daily, keep_weekly, keep_monthly, stop, enabled, changed_at, last_run_at, last_ok_at, stored_bytes FROM stack_backup_plans WHERE stack_id = ?
+`
+
+func (q *Queries) GetStackBackupPlan(ctx context.Context, stackID int64) (StackBackupPlan, error) {
+	row := q.db.QueryRowContext(ctx, getStackBackupPlan, stackID)
+	var i StackBackupPlan
+	err := row.Scan(
+		&i.StackID,
+		&i.TargetID,
+		&i.Hour,
+		&i.KeepDaily,
+		&i.KeepWeekly,
+		&i.KeepMonthly,
+		&i.Stop,
+		&i.Enabled,
+		&i.ChangedAt,
+		&i.LastRunAt,
+		&i.LastOkAt,
+		&i.StoredBytes,
+	)
+	return i, err
+}
+
+const lastSafetyBackup = `-- name: LastSafetyBackup :one
+SELECT snapshot, target_id, stack_id, reason, recipe, compose, fields_enc, env_enc, limits, ports, modules, created_at FROM stack_backups WHERE stack_id = ? AND reason <> '' ORDER BY created_at DESC, rowid DESC LIMIT 1
+`
+
+func (q *Queries) LastSafetyBackup(ctx context.Context, stackID int64) (StackBackup, error) {
+	row := q.db.QueryRowContext(ctx, lastSafetyBackup, stackID)
+	var i StackBackup
+	err := row.Scan(
+		&i.Snapshot,
+		&i.TargetID,
+		&i.StackID,
+		&i.Reason,
+		&i.Recipe,
+		&i.Compose,
+		&i.FieldsEnc,
+		&i.EnvEnc,
+		&i.Limits,
+		&i.Ports,
+		&i.Modules,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listActiveStackBackupPlans = `-- name: ListActiveStackBackupPlans :many
+SELECT stack_backup_plans.stack_id, stack_backup_plans.target_id, stack_backup_plans.hour, stack_backup_plans.keep_daily, stack_backup_plans.keep_weekly, stack_backup_plans.keep_monthly, stack_backup_plans.stop, stack_backup_plans.enabled, stack_backup_plans.changed_at, stack_backup_plans.last_run_at, stack_backup_plans.last_ok_at, stack_backup_plans.stored_bytes, stacks.name FROM stack_backup_plans JOIN stacks ON stacks.id = stack_backup_plans.stack_id
+WHERE stack_backup_plans.enabled = 1 AND stacks.state IN ('active', 'stopped', 'failed')
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'stack' AND i.name = stacks.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY stack_backup_plans.stack_id
+`
+
+type ListActiveStackBackupPlansRow struct {
+	StackBackupPlan StackBackupPlan
+	Name            string
+}
+
+func (q *Queries) ListActiveStackBackupPlans(ctx context.Context) ([]ListActiveStackBackupPlansRow, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveStackBackupPlans)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveStackBackupPlansRow{}
+	for rows.Next() {
+		var i ListActiveStackBackupPlansRow
+		if err := rows.Scan(
+			&i.StackBackupPlan.StackID,
+			&i.StackBackupPlan.TargetID,
+			&i.StackBackupPlan.Hour,
+			&i.StackBackupPlan.KeepDaily,
+			&i.StackBackupPlan.KeepWeekly,
+			&i.StackBackupPlan.KeepMonthly,
+			&i.StackBackupPlan.Stop,
+			&i.StackBackupPlan.Enabled,
+			&i.StackBackupPlan.ChangedAt,
+			&i.StackBackupPlan.LastRunAt,
+			&i.StackBackupPlan.LastOkAt,
+			&i.StackBackupPlan.StoredBytes,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveStackPlanTargets = `-- name: ListActiveStackPlanTargets :many
+SELECT backup_targets.repository FROM stack_backup_plans JOIN backup_targets ON backup_targets.id = stack_backup_plans.target_id WHERE stack_backup_plans.enabled = 1
+`
+
+func (q *Queries) ListActiveStackPlanTargets(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveStackPlanTargets)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var repository string
+		if err := rows.Scan(&repository); err != nil {
+			return nil, err
+		}
+		items = append(items, repository)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBackgroundStacks = `-- name: ListBackgroundStacks :many
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background FROM stacks WHERE background = 1 ORDER BY id
+`
+
+// Stacks that a module looks after, whatever their state.
+func (q *Queries) ListBackgroundStacks(ctx context.Context) ([]Stack, error) {
+	rows, err := q.db.QueryContext(ctx, listBackgroundStacks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Stack{}
+	for rows.Next() {
+		var i Stack
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Recipe,
+			&i.Compose,
+			&i.FieldsEnc,
+			&i.EnvEnc,
+			&i.Limits,
+			&i.Ports,
+			&i.State,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.Modules,
+			&i.Background,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStackBackups = `-- name: ListStackBackups :many
+SELECT snapshot, target_id, stack_id, reason, recipe, compose, fields_enc, env_enc, limits, ports, modules, created_at FROM stack_backups WHERE stack_id = ? AND target_id = ? ORDER BY created_at DESC
+`
+
+type ListStackBackupsParams struct {
+	StackID  int64
+	TargetID int64
+}
+
+func (q *Queries) ListStackBackups(ctx context.Context, arg ListStackBackupsParams) ([]StackBackup, error) {
+	rows, err := q.db.QueryContext(ctx, listStackBackups, arg.StackID, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StackBackup{}
+	for rows.Next() {
+		var i StackBackup
+		if err := rows.Scan(
+			&i.Snapshot,
+			&i.TargetID,
+			&i.StackID,
+			&i.Reason,
+			&i.Recipe,
+			&i.Compose,
+			&i.FieldsEnc,
+			&i.EnvEnc,
+			&i.Limits,
+			&i.Ports,
+			&i.Modules,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStacks = `-- name: ListStacks :many
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at FROM stacks ORDER BY name
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background FROM stacks ORDER BY name
 `
 
 func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
@@ -169,6 +459,8 @@ func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
 			&i.State,
 			&i.LastError,
 			&i.CreatedAt,
+			&i.Modules,
+			&i.Background,
 		); err != nil {
 			return nil, err
 		}
@@ -183,22 +475,114 @@ func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
 	return items, nil
 }
 
+const openStackBackupJobs = `-- name: OpenStackBackupJobs :one
+SELECT count(*) FROM jobs WHERE kind = 'stack.backup' AND state IN ('queued', 'running')
+`
+
+func (q *Queries) OpenStackBackupJobs(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, openStackBackupJobs)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const setStackBackupOk = `-- name: SetStackBackupOk :exec
+UPDATE stack_backup_plans SET last_ok_at = ?, stored_bytes = ? WHERE stack_id = ?
+`
+
+type SetStackBackupOkParams struct {
+	LastOkAt    int64
+	StoredBytes int64
+	StackID     int64
+}
+
+func (q *Queries) SetStackBackupOk(ctx context.Context, arg SetStackBackupOkParams) error {
+	_, err := q.db.ExecContext(ctx, setStackBackupOk, arg.LastOkAt, arg.StoredBytes, arg.StackID)
+	return err
+}
+
+const setStackBackupPlan = `-- name: SetStackBackupPlan :exec
+INSERT INTO stack_backup_plans (stack_id, target_id, hour, keep_daily, keep_weekly, keep_monthly, stop, enabled, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (stack_id) DO UPDATE SET target_id = excluded.target_id, hour = excluded.hour, keep_daily = excluded.keep_daily,
+    keep_weekly = excluded.keep_weekly, keep_monthly = excluded.keep_monthly, stop = excluded.stop, enabled = excluded.enabled, changed_at = excluded.changed_at,
+    stored_bytes = CASE WHEN target_id = excluded.target_id THEN stored_bytes ELSE 0 END
+`
+
+type SetStackBackupPlanParams struct {
+	StackID     int64
+	TargetID    int64
+	Hour        int64
+	KeepDaily   int64
+	KeepWeekly  int64
+	KeepMonthly int64
+	Stop        int64
+	Enabled     int64
+	ChangedAt   int64
+}
+
+func (q *Queries) SetStackBackupPlan(ctx context.Context, arg SetStackBackupPlanParams) error {
+	_, err := q.db.ExecContext(ctx, setStackBackupPlan,
+		arg.StackID,
+		arg.TargetID,
+		arg.Hour,
+		arg.KeepDaily,
+		arg.KeepWeekly,
+		arg.KeepMonthly,
+		arg.Stop,
+		arg.Enabled,
+		arg.ChangedAt,
+	)
+	return err
+}
+
+const setStackBackupStarted = `-- name: SetStackBackupStarted :exec
+UPDATE stack_backup_plans SET last_run_at = ? WHERE stack_id = ?
+`
+
+type SetStackBackupStartedParams struct {
+	LastRunAt int64
+	StackID   int64
+}
+
+func (q *Queries) SetStackBackupStarted(ctx context.Context, arg SetStackBackupStartedParams) error {
+	_, err := q.db.ExecContext(ctx, setStackBackupStarted, arg.LastRunAt, arg.StackID)
+	return err
+}
+
+const setStackModules = `-- name: SetStackModules :exec
+UPDATE stacks SET modules = ?, background = ? WHERE id = ?
+`
+
+type SetStackModulesParams struct {
+	Modules    string
+	Background int64
+	ID         int64
+}
+
+func (q *Queries) SetStackModules(ctx context.Context, arg SetStackModulesParams) error {
+	_, err := q.db.ExecContext(ctx, setStackModules, arg.Modules, arg.Background, arg.ID)
+	return err
+}
+
 const setStackSpec = `-- name: SetStackSpec :exec
-UPDATE stacks SET recipe = ?, compose = ?, fields_enc = ?, env_enc = ?, limits = ?, ports = ?, state = ?, last_error = ? WHERE id = ?
+UPDATE stacks SET recipe = ?, compose = ?, fields_enc = ?, env_enc = ?, limits = ?, ports = ?, modules = ?, background = ?, state = ?, last_error = ? WHERE id = ?
 `
 
 type SetStackSpecParams struct {
-	Recipe    string
-	Compose   string
-	FieldsEnc []byte
-	EnvEnc    []byte
-	Limits    string
-	Ports     string
-	State     string
-	LastError string
-	ID        int64
+	Recipe     string
+	Compose    string
+	FieldsEnc  []byte
+	EnvEnc     []byte
+	Limits     string
+	Ports      string
+	Modules    string
+	Background int64
+	State      string
+	LastError  string
+	ID         int64
 }
 
+// Only jobs.StoreStack uses it, which takes the whole stack, so that no part of it can be forgotten.
 func (q *Queries) SetStackSpec(ctx context.Context, arg SetStackSpecParams) error {
 	_, err := q.db.ExecContext(ctx, setStackSpec,
 		arg.Recipe,
@@ -207,6 +591,8 @@ func (q *Queries) SetStackSpec(ctx context.Context, arg SetStackSpecParams) erro
 		arg.EnvEnc,
 		arg.Limits,
 		arg.Ports,
+		arg.Modules,
+		arg.Background,
 		arg.State,
 		arg.LastError,
 		arg.ID,
@@ -227,4 +613,31 @@ type SetStackStateParams struct {
 func (q *Queries) SetStackState(ctx context.Context, arg SetStackStateParams) error {
 	_, err := q.db.ExecContext(ctx, setStackState, arg.State, arg.LastError, arg.ID)
 	return err
+}
+
+const stacksWithoutBackup = `-- name: StacksWithoutBackup :many
+SELECT name FROM stacks s WHERE NOT EXISTS (SELECT 1 FROM stack_backup_plans p WHERE p.stack_id = s.id AND p.enabled = 1) ORDER BY name
+`
+
+func (q *Queries) StacksWithoutBackup(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, stacksWithoutBackup)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

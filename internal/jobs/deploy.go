@@ -47,7 +47,7 @@ func recordDeploy(ctx context.Context, r *Run, siteID int64, commit string) (pre
 		if err != nil {
 			return err
 		}
-		return q.SetSiteConfig(ctx, db.SetSiteConfigParams{Config: string(raw), ID: siteID})
+		return StoreSiteConfig(ctx, q, r.Box, siteID, string(raw))
 	})
 	return previous, err
 }

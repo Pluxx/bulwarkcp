@@ -192,8 +192,13 @@ func TestCronUnit(t *testing.T) {
 			t.Errorf("missing %s in\n%s", line, service)
 		}
 	}
-	if !strings.Contains(string(timer), "\nOnCalendar=*:0/5\n") {
-		t.Errorf("timer:\n%s", timer)
+	if !strings.Contains(string(timer), "\nOnCalendar=*:0/5\nAccuracySec=1s\n\n") || !strings.Contains(string(service), "\nAfter=network.target\n\n") {
+		t.Errorf("%s%s", service, timer)
+	}
+	unit.Schedule, unit.OnceAt, unit.CatchUp = "", 1798248143, true
+	service, timer, err = unit.Render()
+	if err != nil || !strings.Contains(string(timer), "\nOnCalendar=2026-12-26 01:22:23 UTC\nAccuracySec=1s\nPersistent=yes\n\n") || !strings.Contains(string(service), " mariadb.service ") {
+		t.Errorf("once: %v\n%s%s", err, service, timer)
 	}
 }
 

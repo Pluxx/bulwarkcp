@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
@@ -172,8 +173,12 @@ func (s *backupSource) noteDumps(ctx context.Context, id string, target int64) e
 
 func (s *backupSource) takeSnapshot(ctx context.Context, p *BackupPlace, second, keepAll bool) (string, error) {
 	r := s.run
+	host, err := r.Store.Setting(ctx, settingBackupHost)
+	if err != nil {
+		return "", err
+	}
 	out, err := r.Agent.BackupRun(ctx, ops.BackupRunIn{
-		Site: s.site.Name, Repository: p.Target.Repository, Password: p.Password, Env: p.Env, Cloud: p.Cloud, KeepAll: keepAll,
+		Site: s.site.Name, Repository: p.Target.Repository, Password: p.Password, Env: p.Env, Cloud: p.Cloud, KeepAll: keepAll, Host: host,
 		KeepDaily: int(s.plan.KeepDaily), KeepWeekly: int(s.plan.KeepWeekly), KeepMonthly: int(s.plan.KeepMonthly),
 	})
 	if err = p.settle(ctx, r.Deps, out.Token, err); err != nil || out.Stored < 0 {
@@ -508,8 +513,13 @@ func restoreFiles(ctx context.Context, r *Run, site db.Site, p *BackupPlace, b S
 	if err != nil {
 		return err
 	}
-	if most > 0 && passing {
-		most += site.DiskBytes
+	if most > 0 {
+		if site, most, err = roomMeasured(ctx, r, site); err != nil {
+			return err
+		}
+		if passing {
+			most += site.DiskBytes
+		}
 	}
 	if b.Zip != nil {
 		return p.restoreZip(ctx, r.Deps, site, *b.Zip, inPlace, most)
@@ -518,6 +528,22 @@ func restoreFiles(ctx context.Context, r *Run, site db.Site, p *BackupPlace, b S
 		Site: site.Name, Repository: p.Target.Repository, Password: p.Password, Env: p.Env, Cloud: p.Cloud, Snapshot: b.ID, InPlace: inPlace, MaxBytes: most,
 	})
 	return p.settle(ctx, r.Deps, "", err)
+}
+
+// roomMeasured counts the site first: the stored size can be a day old, and after a move to this server it is that of the full site.
+func roomMeasured(ctx context.Context, r *Run, site db.Site) (db.Site, int64, error) {
+	if err := measureSites(ctx, r.Deps, site); err != nil {
+		if ctx.Err() != nil {
+			return site, 0, err
+		}
+		r.Log.Warn("measure site before its restore", "site", site.ID, "error", err)
+	}
+	site, err := r.Store.GetSite(ctx, site.ID)
+	if err != nil {
+		return site, 0, err
+	}
+	most, err := roomOfCustomer(ctx, r.Store.Queries, site.ID)
+	return site, most, err
 }
 
 // copyFolder is where the agent unpacks a snapshot, below the site's files.
@@ -667,11 +693,8 @@ func overwrite(ctx context.Context, r *Run, site db.Site, place *BackupPlace, ba
 	}
 	var applied error
 	if files {
-		r.Printf("Restoring the files")
-		err := restoreFiles(ctx, r, site, place, backup, true, false)
-		// The restored files replace the access rules that let nginx read them, also when only some were written.
-		applied = ApplySite(context.WithoutCancel(ctx), r, site.ID)
-		if err != nil {
+		var err error
+		if applied, err = replaceFiles(ctx, r, site, place, backup); err != nil {
 			return errors.Join(fmt.Errorf("the files may be restored only in part: %w", err), applied)
 		}
 	}
@@ -691,13 +714,44 @@ func overwrite(ctx context.Context, r *Run, site db.Site, place *BackupPlace, ba
 	return nil
 }
 
+// replaceFiles keeps the site offline meanwhile. Its code could otherwise put links in the way of the files, which would then land in
+// folders that the site itself may not write to.
+func replaceFiles(ctx context.Context, r *Run, site db.Site, place *BackupPlace, backup SavedBackup) (applied, err error) {
+	runs := !isOffline(site)
+	if runs {
+		r.Printf("Taking the site offline")
+		if err = applyOffline(ctx, r, site); err == nil {
+			err = setCron(ctx, r, site, false)
+		}
+	}
+	if err == nil {
+		r.Printf("Restoring the files")
+		err = restoreFiles(ctx, r, site, place, backup, true, false)
+	}
+	// The restored files replace the access rules that let nginx read them, also when only some were written.
+	clean := context.WithoutCancel(ctx)
+	if applied = ApplySite(clean, r, site.ID); applied == nil && runs {
+		applied = setCron(clean, r, site, true)
+	}
+	if applied != nil {
+		failSite(clean, r.Deps, site.ID, applied)
+	}
+	return applied, err
+}
+
+func isOffline(site db.Site) bool { return site.State == "suspended" || site.Suspended != 0 }
+
 // backupDue is true once per day from the chosen hour on, in the server's time zone. A missed run is made up for.
 func backupDue(p db.BackupPlan, now time.Time) bool {
-	window := time.Date(now.Year(), now.Month(), now.Day(), int(p.Hour), 0, 0, 0, now.Location())
+	return p.Enabled != 0 && dueSince(p.Hour, p.LastRunAt, now)
+}
+
+func dueSince(hour, lastRun int64, now time.Time) bool {
+	window := time.Date(now.Year(), now.Month(), now.Day(), int(hour), 0, 0, 0, now.Location())
 	if window.After(now) {
 		window = window.AddDate(0, 0, -1)
 	}
-	return p.Enabled != 0 && p.LastRunAt < window.Unix()
+	return lastRun < window.Unix()
 }
 
 func enqueueDueBackups(ctx context.Context, d *Deps, now time.Time) error {
@@ -754,5 +808,5 @@ func init() {
 	duringPurge = append(duringPurge, func(ctx context.Context, r *Run, site db.Site) error {
 		return r.Store.DeleteBackupNotes(ctx, notesKey(site.ID))
 	})
-	Every("backups", 10*time.Minute, func(ctx context.Context, d *Deps) error { return enqueueDueBackups(ctx, d, time.Now()) })
+	Every("backups", 10*time.Minute, func(ctx context.Context, d *Deps) error { return enqueueDueBackups(ctx, d, clock.Now()) })
 }

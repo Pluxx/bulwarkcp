@@ -151,3 +151,5 @@ DELETE FROM ai_consents WHERE provider = ? AND purpose = ?;
 DELETE FROM ai_consents WHERE sqlc.narg(provider) IS NULL OR provider = sqlc.narg(provider);
 -- name: DeleteAiSettings :exec
 DELETE FROM settings WHERE key LIKE 'ai.%' OR key LIKE 'logcheck.ai%';
+-- name: RejectOpenChangeSets :exec
+UPDATE change_sets SET state = 'rejected', comment = 'The panel was restored from a backup.' WHERE state IN ('pending', 'approved');

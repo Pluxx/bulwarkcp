@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,6 +35,23 @@ func checkName(name string) error {
 	}
 	if redact.Clean(name) != name || strings.ContainsAny(name, "\n\t") {
 		return badInput("name", "The name contains characters that can't be shown.")
+	}
+	return nil
+}
+
+// linkMarks: mail programs and chats turn such text into links.
+var linkMarks = regexp.MustCompile(`(?i)://|www\.|\.[a-z]{2,}/`)
+
+// checkAccount refuses a name or address that could forge text where others read it. People choose their own.
+func checkAccount(name, email string) error {
+	if err := checkName(name); err != nil {
+		return err
+	}
+	if linkMarks.MatchString(name) {
+		return badInput("name", "The name can't contain a link.")
+	}
+	if redact.Clean(email) != email {
+		return badInput("email", "The address contains characters that can't be shown.")
 	}
 	return nil
 }

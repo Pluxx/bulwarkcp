@@ -14,6 +14,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/store"
@@ -169,6 +170,9 @@ func claimDomains(ctx context.Context, q *db.Queries, siteID int64, c apigen.Sit
 		if panel != "" && validate.DomainsOverlap(name, panel) {
 			return badInput("domains", "%s is the address of the panel.", name)
 		}
+		if err := checkFormerPanel(ctx, q, name); err != nil {
+			return err
+		}
 		if err := q.AddSiteDomain(ctx, db.AddSiteDomainParams{Domain: name, SiteID: siteID}); store.IsUnique(err) {
 			return badInput("domains", "%s is already used by a site.", name)
 		} else if err != nil {
@@ -176,6 +180,24 @@ func claimDomains(ctx context.Context, q *db.Queries, siteID int64, c apigen.Sit
 		}
 	}
 	return nil
+}
+
+// isOwner is false for agents and restricted access, also of an owner.
+func isOwner(ctx context.Context) bool {
+	p := who(ctx)
+	return p != nil && p.Role() == auth.RoleOwner && !p.Restricted()
+}
+
+// checkFormerPanel keeps former names of the panel from sites until an owner gives them away.
+func checkFormerPanel(ctx context.Context, q *db.Queries, name string) error {
+	former, err := jobs.FormerPanelName(ctx, q, name)
+	if err != nil || former == "" {
+		return err
+	}
+	if isOwner(ctx) {
+		return jobs.ReleasePanelNames(ctx, q, name)
+	}
+	return badInput("domains", "%s was the address of the panel before, and browsers may still send sign-ins there. Only an owner can give it to a site.", name)
 }
 
 // checkWildcards finds what the unique names of the database can't: "*.example.com" takes visitors from every site below.
@@ -266,6 +288,8 @@ func (s *Server) CreateSite(ctx context.Context, in apigen.CreateSiteRequestObje
 		if err := newCustomerConfig(ctx, *customer, &c); err != nil {
 			return nil, err
 		}
+	} else if err := checkLimits(ctx, db.Site{Config: "{}"}, c); err != nil { // a new site starts with the usual limits
+		return nil, err
 	}
 	if in.Body.Certificate {
 		names := slices.Concat(c.Domains, c.RedirectDomains)
@@ -289,7 +313,7 @@ func (s *Server) CreateSite(ctx context.Context, in apigen.CreateSiteRequestObje
 		if err := roomForPageCache(ctx, q, siteconf.Default(), c); err != nil {
 			return err
 		}
-		site, err := q.CreateSite(ctx, db.CreateSiteParams{Name: in.Body.Name, Config: toJSON(c), CreatedAt: time.Now().Unix()})
+		site, err := jobs.AddSite(ctx, q, s.Box, db.CreateSiteParams{Name: in.Body.Name, Config: toJSON(c), CreatedAt: time.Now().Unix()})
 		if store.IsUnique(err) {
 			return badInput("name", "A site with this name exists already.")
 		}
@@ -353,6 +377,9 @@ func checkLimits(ctx context.Context, site db.Site, next apigen.SiteConfig) erro
 	if old.Limits != next.Limits || old.RedisMb != next.RedisMb || old.MemcachedMb != next.MemcachedMb {
 		return problem(http.StatusForbidden, "forbidden", "Only an administrator can change the limits and caches of a site.")
 	}
+	if deref(old.Mail) != deref(next.Mail) {
+		return problem(http.StatusForbidden, "forbidden", "Only an administrator can decide whether a site sends mail.")
+	}
 	return nil
 }
 
@@ -413,11 +440,11 @@ func (s *Server) changeConfig(ctx context.Context, siteID int64, next func(db.Si
 		}
 		// The job stores the previous config back when the server refuses the new one.
 		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "site.apply", Title: "Change " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
-			Args: jobs.SiteArgs{SiteID: site.ID, Previous: site.Config}})
+			Args: jobs.SiteArgs{SiteID: site.ID, Previous: site.Config, Applied: toJSON(c)}})
 		if err != nil {
 			return err
 		}
-		return q.SetSiteConfig(ctx, db.SetSiteConfigParams{Config: toJSON(c), ID: site.ID})
+		return jobs.StoreSiteConfig(ctx, q, s.Box, site.ID, toJSON(c))
 	})
 	return jobID, err
 }

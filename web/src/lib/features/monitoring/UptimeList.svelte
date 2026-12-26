@@ -22,13 +22,13 @@
   import Time from '#lib/ui/Time.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import { skippedText } from '#lib/features/sites/skipped.ts';
-  import { unwatched, uptimeOptions } from './uptime.ts';
+  import { describeCheck, kindOf, KINDS, unwatched, uptimeOptions } from './uptime.ts';
   import UptimeForm from './UptimeForm.svelte';
 
   type Check = Schemas['UptimeCheck'];
   const t = messages('uptime', {
-    label: 'Uptime checks', filter: 'Filter checks', url: 'Address', state: 'State', site: 'Site', answer: 'Answer time', every: 'Every', checked: 'Checked', actions: 'Actions', more: 'Actions for {url}',
-    waiting: 'Not checked yet', off: 'Off', ms: '{ms} ms', looks: 'Looks for “{keyword}”', add: 'Add check', none: 'No uptime checks', noneText: 'The server calls an address regularly and alerts you when it doesn’t answer.',
+    label: 'Uptime checks', filter: 'Filter checks', target: 'What', state: 'State', site: 'Site', answer: 'Answer time', every: 'Every', checked: 'Checked', actions: 'Actions', more: 'Actions for {url}',
+    waiting: 'Not checked yet', off: 'Off', ms: '{ms} ms', add: 'Add check', none: 'No uptime checks', noneAll: 'The server looks regularly at web pages, ports, certificates or files, and alerts you when something is wrong.',
     edit: 'Change', remove: 'Delete', removeTitle: 'Delete the check of {url}?', removeBody: 'It is no longer watched, and an open alert about it closes. The site itself isn’t touched.', removeAction: 'Delete check', removed: 'Uptime check deleted',
     missing: 'One site has no check.|{count} sites have no check.', addAll: 'Add the missing checks', added: 'Check added for one site|Check added for {count} sites', skipped: 'These sites got no check:',
   });
@@ -66,7 +66,7 @@
     });
   }
   const columns = $derived<Column<Check>[]>([
-    { key: 'url', label: t('url'), value: (c) => `${c.url} ${c.keyword} ${c.last_error}`, cell: address },
+    { key: 'url', label: t('target'), value: (c) => `${c.url} ${describeCheck(c)} ${c.last_error}`, cell: address },
     { key: 'state', label: t('state'), value: (c) => (c.enabled ? ['down', 'unknown', 'up'].indexOf(c.state) : 3), cell: status },
     { key: 'site', label: t('site'), value: nameOf, from: 'md' },
     { key: 'answer', label: t('answer'), value: (c) => c.last_ms || null, cell: answer, num: true, from: 'sm' },
@@ -78,7 +78,8 @@
 
 {#snippet address(check: Check)}
   <p class="font-medium break-all">{check.url}</p>
-  {#if check.enabled && check.state === 'down' && check.last_error}<p class="text-xs text-danger">{check.last_error}</p>{:else if check.keyword}<p class="text-xs text-muted">{t('looks', { keyword: check.keyword })}</p>{/if}
+  <p class="flex items-start gap-1 text-xs text-muted"><Icon name={KINDS[kindOf(check)].icon} class="mt-0.5 size-3.5" />{describeCheck(check)}</p>
+  {#if check.enabled && check.state === 'down' && check.last_error}<p class="text-xs text-danger">{check.last_error}</p>{/if}
 {/snippet}
 {#snippet status(check: Check)}{#if !check.enabled}<State state="disabled" label={t('off')} />{:else}<State state={check.state} label={check.state === 'unknown' ? t('waiting') : undefined} />{/if}{/snippet}
 {#snippet answer(check: Check)}{check.last_ms ? t('ms', { ms: number(check.last_ms) }) : '–'}{/snippet}
@@ -96,7 +97,7 @@
 <Load {query}>
   {#snippet children(rows)}
     <Table label={t('label')} {rows} {columns} key={(c) => c.id} filter={rows.length ? t('filter') : undefined} sort={{ key: 'state', down: false }} toolbar={rows.length ? add : undefined}>
-      {#snippet empty()}<EmptyState icon="timer" title={t('none')} text={t('noneText')}>{@render add()}</EmptyState>{/snippet}
+      {#snippet empty()}<EmptyState icon="timer" title={t('none')} text={t('noneAll')}>{@render add()}</EmptyState>{/snippet}
     </Table>
   {/snippet}
 </Load>

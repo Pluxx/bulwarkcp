@@ -66,12 +66,13 @@ func TestLocalPorts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	claims := portClaims{"s_shop": {{Protocol: "tcp", Port: 8080}, {Protocol: "tcp", Port: 3306}, {Protocol: "tcp", Port: 17422}}, "s_gone": {{Protocol: "tcp", Port: 3000}}}
-	got := localPorts(claims, all)
+	claims := portClaims{"s_shop": {{Protocol: "tcp", Port: 8080}, {Protocol: "tcp", Port: 3306}, {Protocol: "tcp", Port: 17422}, {Protocol: "tcp", Port: 2222}}, "s_gone": {{Protocol: "tcp", Port: 3000}}}
+	got := localPorts(claims, all, []int{2222})
 	want := render.LocalPorts{
 		Sites:  []render.UIDRange{{First: 1001, Last: 1001}},
 		Stacks: []render.UIDRange{{First: 70000, Last: 70000}, {First: 100000000, Last: 100065535}},
 		Ports:  []render.OwnedPort{{UID: 1001, Protocol: "tcp", Port: 8080}},
+		SSH:    []int{2222},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)

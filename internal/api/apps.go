@@ -155,7 +155,7 @@ func (s *Server) InstallApp(ctx context.Context, in apigen.InstallAppRequestObje
 		if _, err := siteconf.BuildWith(ctx, q, s.Box, site, c); err != nil {
 			return 0, configError(err)
 		}
-		if err := q.SetSiteConfig(ctx, db.SetSiteConfigParams{Config: toJSON(c), ID: site.ID}); err != nil {
+		if err := jobs.StoreSiteConfig(ctx, q, s.Box, site.ID, toJSON(c)); err != nil {
 			return 0, err
 		}
 		return s.enqueueIn(ctx, q, jobs.Spec{

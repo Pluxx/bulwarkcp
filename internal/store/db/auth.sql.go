@@ -412,6 +412,24 @@ func (q *Queries) CustomersOfSite(ctx context.Context, siteID int64) ([]Customer
 	return items, nil
 }
 
+const deleteAllConnections = `-- name: DeleteAllConnections :exec
+DELETE FROM agent_connections
+`
+
+func (q *Queries) DeleteAllConnections(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllConnections)
+	return err
+}
+
+const deleteAllTokens = `-- name: DeleteAllTokens :exec
+DELETE FROM api_tokens
+`
+
+func (q *Queries) DeleteAllTokens(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllTokens)
+	return err
+}
+
 const deleteCustomer = `-- name: DeleteCustomer :exec
 DELETE FROM customers WHERE user_id = ?
 `
@@ -1412,4 +1430,31 @@ func (q *Queries) UseTotpStep(ctx context.Context, arg UseTotpStepParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const usersWithPasskeysOnly = `-- name: UsersWithPasskeysOnly :many
+SELECT name FROM users WHERE totp_enabled = 0 AND EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id) ORDER BY name
+`
+
+func (q *Queries) UsersWithPasskeysOnly(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, usersWithPasskeysOnly)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

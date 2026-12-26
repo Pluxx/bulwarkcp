@@ -33,7 +33,7 @@ ExecStart={{if .Guarded}}:{{end}}{{template "guard" .}}/usr/bin/frankenphp run -
 {{- else}}
 Environment=FPM_SOCKETS={{.Socket}}=3
 ExecStart={{if .Guarded}}:{{end}}{{template "guard" .}}/usr/sbin/php-fpm{{.PHPVersion}} --nodaemonize --fpm-config /etc/bulwarkcp/php/{{.Name}}.conf \
-    -d opcache.memory_consumption={{.Opcache}} -d opcache.interned_strings_buffer={{.Interned}}
+    -d opcache.memory_consumption={{.Opcache}} -d opcache.interned_strings_buffer={{.Interned}}{{if .OpcacheOff}} -d opcache.enable=0{{end}}
 ExecReload=/bin/kill -USR2 $MAINPID
 KillSignal=SIGQUIT
 {{- end}}

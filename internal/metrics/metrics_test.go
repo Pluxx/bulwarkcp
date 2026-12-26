@@ -270,6 +270,16 @@ func TestListeners(t *testing.T) {
 	}
 }
 
+func TestConnectedPorts(t *testing.T) {
+	s := newServer(t)
+	s.write("/proc/net/tcp", "  sl  local\n   0: 0100007F:20FB 0100007F:1000 01 00000000:00000000 00:00000000 00000000     0        0 1\n"+
+		"   1: 050200C0:08AE 076433C6:C350 01 00000000:00000000 00:00000000 00000000     0        0 1\n"+
+		"   2: 00000000:0016 00000000:0000 0A 00000000:00000000 00:00000000 00000000     0        0 1")
+	if got := ConnectedPorts(s.root); len(got) != 1 || !got[2222] {
+		t.Fatalf("%v", got)
+	}
+}
+
 func TestLineBreakInAProcessName(t *testing.T) {
 	s := newServer(t)
 	s.write("/proc/4242/stat", "4242 (a) \n(b\x1b) S 1 1 1 0 -1 0 0 0 0 0 7 5 0 0 20 0 1 0 1 1000 3")

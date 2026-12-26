@@ -1,11 +1,16 @@
 package api
 
 import (
+	"cmp"
 	"context"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/jobs"
@@ -18,6 +23,9 @@ const (
 	maxUptimePerSite = 10 // else one site could use up the checks of all
 
 	defaultUptimeInterval = 300 // seconds
+	defaultWarnDays       = 14
+	maxWarnDays           = 90
+	maxFileAge            = 10 * 365 * 24 * 60 // minutes
 )
 
 func maySeeUptime(p *auth.Principal, c db.UptimeCheck) bool {
@@ -36,21 +44,77 @@ func (s *Server) ListUptime(ctx context.Context, in apigen.ListUptimeRequestObje
 	return out, err
 }
 
-// checkUptimeInput returns the cleaned address. The worker checks again where it really leads.
-func (s *Server) checkUptimeInput(ctx context.Context, in *apigen.UptimeInput) (string, error) {
-	p := who(ctx)
-	switch {
-	case in.SiteID == nil && !p.AllSites():
-		return "", badInput("site_id", "Choose the site this check belongs to.")
-	case in.SiteID != nil:
-		if !p.CanSite(*in.SiteID) {
-			return "", badInput("site_id", "Choose one of your sites.")
-		}
-		if _, err := s.site(ctx, *in.SiteID, false); err != nil {
-			return "", badInput("site_id", "Choose one of your sites.")
-		}
+// uptimeInput returns what is stored. The worker checks again where an address really leads.
+func (s *Server) uptimeInput(ctx context.Context, in *apigen.UptimeInput) (c db.CreateUptimeCheckParams, err error) {
+	if err := s.checkUptimeSite(ctx, in.SiteID); err != nil {
+		return c, err
 	}
-	u, err := url.Parse(strings.TrimSpace(in.URL))
+	if len(in.URL) > 1000 || len(in.Keyword) > 200 {
+		return c, badInput("url", "The address or the text to look for is too long.")
+	}
+	if in.IntervalS < 60 || in.IntervalS > 86400 {
+		return c, badInput("interval_s", "Choose an interval between one minute and one day.")
+	}
+	c = db.CreateUptimeCheckParams{SiteID: in.SiteID, Kind: jobs.UptimeHTTP, AlertAfter: jobs.DefaultAlertAfter, IntervalS: int64(in.IntervalS), Enabled: flag(in.Enabled)}
+	if in.Kind != nil {
+		c.Kind = string(*in.Kind)
+	}
+	if in.AlertAfter != nil {
+		c.AlertAfter = int64(*in.AlertAfter)
+	}
+	if c.AlertAfter < 1 || c.AlertAfter > 10 {
+		return c, badInput("alert_after", "Choose between 1 and 10 failures.")
+	}
+	target := strings.TrimSpace(in.URL)
+	options := jobs.UptimeOptions{}
+	switch c.Kind {
+	case jobs.UptimeHTTP:
+		c.Keyword = in.Keyword
+		c.Url, err = uptimeAddress(target)
+	case jobs.UptimeTCP:
+		options.OwnPorts = who(ctx).AllSites()
+		c.Url, err = uptimePort(target, "")
+	case jobs.UptimeCertificate:
+		options.OwnPorts, options.WarnDays = who(ctx).AllSites(), defaultWarnDays
+		if in.Options != nil && in.Options.WarnDays != nil {
+			options.WarnDays = *in.Options.WarnDays
+		}
+		if options.WarnDays < 1 || options.WarnDays > maxWarnDays {
+			return c, badInput("options", "Choose between 1 and %d days before the end.", maxWarnDays)
+		}
+		c.Url, err = uptimePort(target, "443")
+	case jobs.UptimeFile:
+		c.Url = target
+		options, err = uptimeFile(in, target)
+	default:
+		err = badInput("kind", "Choose what to check: http, tcp, certificate or file.")
+	}
+	c.Options = toJSON(options)
+	if note(ctx, "kind", c.Kind); c.Kind != jobs.UptimeHTTP { // the address of a page may hold a token
+		note(ctx, "target", c.Url)
+	}
+	return c, err
+}
+
+func (s *Server) checkUptimeSite(ctx context.Context, siteID *int64) error {
+	p := who(ctx)
+	if siteID == nil {
+		if !p.AllSites() {
+			return badInput("site_id", "Choose the site this check belongs to.")
+		}
+		return nil
+	}
+	if !p.CanSite(*siteID) {
+		return badInput("site_id", "Choose one of your sites.")
+	}
+	if _, err := s.site(ctx, *siteID, false); err != nil {
+		return badInput("site_id", "Choose one of your sites.")
+	}
+	return nil
+}
+
+func uptimeAddress(target string) (string, error) {
+	u, err := url.Parse(target)
 	if err != nil {
 		return "", badInput("url", "Enter a full address that starts with https:// or http://.")
 	}
@@ -58,16 +122,76 @@ func (s *Server) checkUptimeInput(ctx context.Context, in *apigen.UptimeInput) (
 		return "", badInput("url", "%s", sentence(err))
 	}
 	if port := u.Port(); port != "" && port != "80" && port != "443" {
-		return "", badInput("url", "Uptime checks work on ports 80 and 443 only.")
+		return "", badInput("url", "Uptime checks of a page work on ports 80 and 443 only. Check another port as tcp.")
 	}
-	if len(in.URL) > 1000 || len(in.Keyword) > 200 {
-		return "", badInput("url", "The address or the text to look for is too long.")
+	host := strings.ToLower(u.Hostname()) // it is the subject of the alert
+	if _, err := netip.ParseAddr(host); err != nil && validate.Domain(host) != nil || strings.HasPrefix(host, "*") {
+		return "", badInput("url", "Enter a full address that starts with https:// or http://.")
 	}
-	if in.IntervalS < 60 || in.IntervalS > 86400 {
-		return "", badInput("interval_s", "Choose an interval between one minute and one day.")
-	}
-	u.Fragment = ""
+	u.Host, u.Fragment = strings.ToLower(u.Host), ""
 	return u.String(), nil
+}
+
+// uptimePort returns host:port. Without fallback, the port has to be given.
+func uptimePort(target, fallback string) (string, error) {
+	host, port, err := net.SplitHostPort(target)
+	if err != nil && fallback != "" { // no port
+		host, port = strings.TrimSuffix(strings.TrimPrefix(target, "["), "]"), fallback
+	}
+	number, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || number == 0 {
+		return "", badInput("url", "Enter a name and a port, such as example.com:%s.", cmp.Or(fallback, "25565"))
+	}
+	host = strings.ToLower(host)
+	ip, err := netip.ParseAddr(host)
+	switch {
+	case err == nil && !netguard.Public(ip):
+		return "", badInput("url", "%s", sentence(netguard.ErrBlocked))
+	case err == nil:
+		host = ip.Unmap().WithZone("").String()
+	case validate.Domain(host) != nil || strings.HasPrefix(host, "*"):
+		return "", badInput("url", "Enter a name such as example.com, without https:// and without a path.")
+	}
+	return net.JoinHostPort(host, strconv.FormatUint(number, 10)), nil
+}
+
+func uptimeFile(in *apigen.UptimeInput, target string) (jobs.UptimeOptions, error) {
+	if in.SiteID == nil {
+		return jobs.UptimeOptions{}, badInput("site_id", "Choose the site this file belongs to.")
+	}
+	if err := entryPath("url", target); err != nil {
+		return jobs.UptimeOptions{}, err
+	}
+	o := deref(in.Options)
+	out := jobs.UptimeOptions{MaxAgeMinutes: deref(o.MaxAgeMinutes), MaxBytes: deref(o.MaxBytes), MinBytes: deref(o.MinBytes)}
+	switch {
+	case out.MaxAgeMinutes < 0 || out.MaxAgeMinutes > maxFileAge:
+		return out, badInput("options", "Choose an age between one minute and ten years.")
+	case out.MinBytes < 0 || out.MaxBytes < 0:
+		return out, badInput("options", "A size can't be negative.")
+	case out.MaxBytes > 0 && out.MinBytes > out.MaxBytes:
+		return out, badInput("options", "The smallest size is larger than the largest one.")
+	}
+	return out, nil
+}
+
+func uptimeOptionsOut(c db.UptimeCheck) *apigen.UptimeOptions {
+	o := fromJSON[jobs.UptimeOptions](c.Options)
+	switch c.Kind {
+	case jobs.UptimeCertificate:
+		return &apigen.UptimeOptions{WarnDays: &o.WarnDays}
+	case jobs.UptimeFile:
+		return &apigen.UptimeOptions{MaxAgeMinutes: some(o.MaxAgeMinutes), MaxBytes: some(o.MaxBytes), MinBytes: some(o.MinBytes)}
+	}
+	return nil
+}
+
+// some leaves out what isn't set.
+func some[T int | int64](n T) *T {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 // uptimeRoom refuses one check too many. except is the check that is being changed, or 0.
@@ -96,7 +220,7 @@ func uptimeRoom(ctx context.Context, q *db.Queries, except int64, siteID *int64)
 }
 
 func (s *Server) CreateUptime(ctx context.Context, in apigen.CreateUptimeRequestObject) (apigen.CreateUptimeResponseObject, error) {
-	address, err := s.checkUptimeInput(ctx, in.Body)
+	row, err := s.uptimeInput(ctx, in.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +230,7 @@ func (s *Server) CreateUptime(ctx context.Context, in apigen.CreateUptimeRequest
 		if err := uptimeRoom(ctx, q, 0, in.Body.SiteID); err != nil {
 			return err
 		}
-		id, err = q.CreateUptimeCheck(ctx, db.CreateUptimeCheckParams{SiteID: in.Body.SiteID, Url: address, Keyword: in.Body.Keyword, IntervalS: int64(in.Body.IntervalS), Enabled: flag(in.Body.Enabled)})
+		id, err = q.CreateUptimeCheck(ctx, row)
 		return err
 	})
 	return apigen.CreateUptime200JSONResponse{ID: id}, err
@@ -129,7 +253,7 @@ func (s *Server) UpdateUptime(ctx context.Context, in apigen.UpdateUptimeRequest
 	if err != nil {
 		return nil, err
 	}
-	address, err := s.checkUptimeInput(ctx, in.Body)
+	row, err := s.uptimeInput(ctx, in.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +263,8 @@ func (s *Server) UpdateUptime(ctx context.Context, in apigen.UpdateUptimeRequest
 				return err
 			}
 		}
-		return q.UpdateUptimeCheck(ctx, db.UpdateUptimeCheckParams{SiteID: in.Body.SiteID, Url: address, Keyword: in.Body.Keyword, IntervalS: int64(in.Body.IntervalS), Enabled: flag(in.Body.Enabled), ID: c.ID})
+		return q.UpdateUptimeCheck(ctx, db.UpdateUptimeCheckParams{SiteID: row.SiteID, Kind: row.Kind, Url: row.Url, Keyword: row.Keyword, Options: row.Options, AlertAfter: row.AlertAfter,
+			IntervalS: row.IntervalS, Enabled: row.Enabled, ID: c.ID})
 	})
 	if err != nil {
 		return nil, err

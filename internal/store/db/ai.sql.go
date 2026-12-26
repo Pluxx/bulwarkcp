@@ -1128,6 +1128,15 @@ func (q *Queries) RejectChangeSet(ctx context.Context, arg RejectChangeSetParams
 	return result.RowsAffected()
 }
 
+const rejectOpenChangeSets = `-- name: RejectOpenChangeSets :exec
+UPDATE change_sets SET state = 'rejected', comment = 'The panel was restored from a backup.' WHERE state IN ('pending', 'approved')
+`
+
+func (q *Queries) RejectOpenChangeSets(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, rejectOpenChangeSets)
+	return err
+}
+
 const saveAiProvider = `-- name: SaveAiProvider :exec
 INSERT INTO ai_providers (id, name, key_enc, region) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET name = excluded.name, key_enc = excluded.key_enc, region = excluded.region
 `

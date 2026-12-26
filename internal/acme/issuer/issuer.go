@@ -108,7 +108,7 @@ func (i Issuer) Obtain(ctx context.Context, account acme.Account, order acme.Ord
 	} else if err := c.Challenge.SetHTTP01Provider(webroot(i.ChallengeDir)); err != nil {
 		return "", "", err
 	}
-	request := certificate.ObtainRequest{Domains: order.Domains, Bundle: true}
+	request := certificate.ObtainRequest{Domains: order.Domains, Bundle: true, Profile: order.Profile}
 	if order.Replaces != "" {
 		if leaf, err := acme.ParseChain(order.Replaces); err == nil {
 			request.ReplacesCertID, _ = certificate.MakeARICertID(leaf)

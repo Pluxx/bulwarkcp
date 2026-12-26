@@ -6,7 +6,8 @@
     label: string;
     /** For sorting and filtering, and the text of the cell when there is no `cell`. Leave out for buttons. */
     value?: (row: T) => string | number | boolean | null | undefined;
-    cell?: Snippet<[T]>;
+    /** Also gets the key of its column, for tables whose columns are known only at run time. */
+    cell?: Snippet<[T, string]>;
     /** Right-aligned digits. */
     num?: boolean;
     sortable?: boolean;
@@ -19,12 +20,13 @@
 
 <script lang="ts" generics="T">
   import { tick } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { messages } from '#lib/i18n/index.ts';
   import EmptyState from './EmptyState.svelte';
   import Icon from './Icon.svelte';
   import { filterRows, sortRows, visibleRange, type SortOrder } from './rows.ts';
 
-  const t = messages('ui.table', { noMatch: 'Nothing matches the filter', shown: '{shown} of {total}', choose: 'Choose', all: 'Choose all shown', one: 'Choose {name}' });
+  const t = messages('ui.table', { noMatch: 'Nothing matches the filter', shown: '{shown} of {total}', choose: 'Choose', all: 'Choose all shown', one: 'Choose {name}', details: 'Details', detailsOf: 'Details of {name}', more: 'Show one more|Show {count} more' });
   type Props = {
     /** Name of the table for screen readers. */
     label: string;
@@ -38,13 +40,24 @@
     /** Rows can be chosen: their keys, and the name of a row for its check box. */
     chosen?: (string | number)[];
     nameOf?: (row: T) => string;
+    /** False where a row already leads to all its data: then it needs no details for the columns that a small screen hides. */
+    folds?: boolean;
+    /** Draws this many rows at first and more on request, for rows of different heights. */
+    step?: number;
     empty?: Snippet;
   };
-  let { label, rows, columns, key, sort = $bindable(), filter, toolbar, chosen = $bindable(), nameOf, empty }: Props = $props();
+  let { label, rows, columns, key, sort = $bindable(), filter, toolbar, chosen = $bindable(), nameOf, folds = true, step, empty }: Props = $props();
 
   /** Above this many rows only the visible ones are drawn. */
   const VIRTUAL_FROM = 200;
   const HIDE = { sm: 'max-sm:hidden', md: 'max-md:hidden', lg: 'max-lg:hidden', xl: 'max-xl:hidden' };
+
+  const BELOW = { sm: new MediaQuery('width < 40rem'), md: new MediaQuery('width < 48rem'), lg: new MediaQuery('width < 64rem'), xl: new MediaQuery('width < 80rem') };
+  /** What this screen has no column for; a row shows it when opened. */
+  const folded = $derived(folds ? columns.filter(({ from }) => from && BELOW[from].current) : []);
+  let opened = $state<string | number>();
+  let extra = $state(0); // height of the open details, for a list of which only a part is drawn
+  const uid = $props.id();
 
   let query = $state('');
   let scrollTop = $state(0);
@@ -55,11 +68,15 @@
     const by = columns.find((column) => column.key === sort?.key)?.value;
     return by ? sortRows(found, by, sort!.down) : found;
   });
-  const virtual = $derived(shown.length > VIRTUAL_FROM);
-  const range = $derived(virtual ? visibleRange(scrollTop, viewport, rowHeight, shown.length) : { from: 0, to: shown.length });
+  let steps = $state(1);
+  const drawn = $derived(step ? Math.min(shown.length, step * steps) : shown.length);
+  const virtual = $derived(!step && shown.length > VIRTUAL_FROM);
+  const range = $derived(virtual ? visibleRange(scrollTop, viewport, rowHeight, shown.length) : { from: 0, to: drawn });
+
+  const foldedAbove = $derived(virtual && folded.length && opened !== undefined && shown.findIndex((row) => key(row) === opened) < range.from ? extra : 0);
 
   const choosing = $derived(chosen !== undefined && nameOf !== undefined);
-  const width = $derived(columns.length + Number(choosing));
+  const width = $derived(columns.length + Number(choosing) + Number(folded.length > 0));
   const picked = $derived(new Set(chosen));
   const pickedHere = $derived(shown.reduce((sum, row) => sum + Number(picked.has(key(row))), 0));
   const pick = (row: T, on: boolean) => (chosen = on ? [...chosen!, key(row)] : chosen!.filter((one) => one !== key(row)));
@@ -77,27 +94,37 @@
     const at = [...row.parentElement!.children].indexOf(row);
     void tick().then(() => {
       if (row.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
-      const left = card.querySelectorAll('tbody tr:not(.spacer)');
-      const next = left[Math.min(at, left.length - 1)]?.querySelectorAll<HTMLElement>('td a, td button');
+      const left = card.querySelectorAll('tbody tr:not(.spacer, .details)');
+      const next = left[Math.min(at, left.length - 1)]?.querySelectorAll<HTMLElement>('td a, td button:not([data-details])');
       (next?.length ? next[next.length - 1] : (card.querySelector<HTMLElement>('.btn-primary') ?? card.querySelector<HTMLElement>('button')))?.focus();
     });
   });
+
+  /** The button may be gone afterwards, so the focus goes to the first new row. */
+  async function showMore() {
+    const from = drawn;
+    steps++;
+    await tick();
+    const row = card.querySelectorAll('tbody tr:not(.spacer, .details)')[from];
+    (row?.querySelector<HTMLElement>('td a, td button') ?? card.querySelector<HTMLElement>('[role="region"]'))?.focus();
+  }
 
   function toggle(column: Column<T>) {
     sort = { key: column.key, down: sort?.key === column.key ? !sort.down : false };
   }
   const direction = (column: Column<T>) => (sort?.key !== column.key ? undefined : sort.down ? 'descending' : 'ascending');
-  const classOf = (column: Column<T>) => `${column.num ? 'num' : ''} ${column.from ? HIDE[column.from] : ''}`;
+  const classOf = (column: Column<T>) => `${column.num ? 'num' : ''} ${column.quiet && !column.from ? 'tools' : ''} ${column.from ? HIDE[column.from] : ''}`;
   const measure = (table: HTMLElement) => {
     rowHeight = parseFloat(getComputedStyle(table).getPropertyValue('--o-row-h')) || 36;
   };
 </script>
 
 <div class="card" bind:this={card}>
+  {#snippet content(column: Column<T>, row: T)}{#if column.cell}{@render column.cell(row, column.key)}{:else}{column.value?.(row) ?? ''}{/if}{/snippet}
   {#if filter || toolbar}
     <div class="flex flex-wrap items-center gap-2 border-b border-border p-2">
       {#if filter}
-        <div class="relative w-full max-w-64 min-w-0">
+        <div class="relative w-full min-w-0 sm:max-w-64">
           <Icon name="search" class="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
           <input type="search" class="input input-sm ps-8" placeholder={filter} aria-label={filter} bind:value={query} />
         </div>
@@ -121,7 +148,7 @@
       bind:clientHeight={viewport}
       onscroll={(event) => (scrollTop = event.currentTarget.scrollTop)}
     >
-      <table class="table-grid {virtual ? 'fixed-rows' : ''}" aria-label={label} aria-rowcount={virtual ? shown.length + 1 : undefined} {@attach measure}>
+      <table class="table-grid {virtual ? 'fixed-rows' : ''}" aria-label={label} aria-rowcount={virtual || drawn < shown.length ? shown.length + 1 : undefined} {@attach measure}>
         <thead>
           <tr>
             {#if choosing}<th scope="col" class="w-8"><span class="sr-only">{t('choose')}</span><input type="checkbox" class="checkbox align-middle" aria-label={t('all')} checked={pickedHere === shown.length} indeterminate={pickedHere > 0 && pickedHere < shown.length} onchange={(event) => pickAll(event.currentTarget.checked)} /></th>{/if}
@@ -134,21 +161,38 @@
                 {:else}<span class={column.quiet ? 'sr-only' : ''}>{column.label}</span>{/if}
               </th>
             {/each}
+            {#if folded.length}<th scope="col" class="more"><span class="sr-only">{t('details')}</span></th>{/if}
           </tr>
         </thead>
         <tbody>
-          {#if range.from > 0}<tr class="spacer plain" aria-hidden="true"><td colspan={width} style:height="{range.from * rowHeight}px"></td></tr>{/if}
+          {#if range.from > 0}<tr class="spacer plain" aria-hidden="true"><td colspan={width} style:height="{range.from * rowHeight + foldedAbove}px"></td></tr>{/if}
           {#each shown.slice(range.from, range.to) as row, i (key(row))}
+            {const open = $derived(opened === key(row))}
             <tr class={virtual ? ((range.from + i) % 2 ? 'band' : 'plain') : ''} aria-rowindex={virtual ? range.from + i + 2 : undefined}>
               {#if choosing}<td class="w-8"><input type="checkbox" class="checkbox align-middle" aria-label={t('one', { name: nameOf!(row) })} checked={picked.has(key(row))} onchange={(event) => pick(row, event.currentTarget.checked)} /></td>{/if}
               {#each columns as column (column.key)}
-                <td class={classOf(column)}>{#if column.cell}{@render column.cell(row)}{:else}{column.value?.(row) ?? ''}{/if}</td>
+                <td class={classOf(column)}>{@render content(column, row)}</td>
               {/each}
+              {#if folded.length}
+                <td class="more">
+                  <button type="button" data-details class="btn btn-ghost btn-icon" aria-expanded={open} aria-controls={open ? `${uid}-details` : undefined} aria-label={t('detailsOf', { name: nameOf?.(row) ?? String(columns[0]!.value?.(row) ?? '') })} onclick={() => (opened = open ? undefined : key(row))}>
+                    <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+                  </button>
+                </td>
+              {/if}
             </tr>
+            {#if open && folded.length}
+              <tr class="details plain" id="{uid}-details" bind:clientHeight={extra}>
+                <td colspan={width}>
+                  <dl>{#each folded as column (column.key)}<div><dt>{column.label}</dt><dd>{@render content(column, row)}</dd></div>{/each}</dl>
+                </td>
+              </tr>
+            {/if}
           {/each}
-          {#if range.to < shown.length}<tr class="spacer plain" aria-hidden="true"><td colspan={width} style:height="{(shown.length - range.to) * rowHeight}px"></td></tr>{/if}
+          {#if virtual && range.to < shown.length}<tr class="spacer plain" aria-hidden="true"><td colspan={width} style:height="{(shown.length - range.to) * rowHeight}px"></td></tr>{/if}
         </tbody>
       </table>
     </div>
+    {#if drawn < shown.length}<div class="border-t border-border p-2"><button type="button" class="btn btn-sm" onclick={showMore}><Icon name="chevron-down" />{t('more', { count: Math.min(step!, shown.length - drawn) })}</button></div>{/if}
   {/if}
 </div>

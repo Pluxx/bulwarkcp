@@ -49,6 +49,26 @@ func TestWildcardsBelongToOneSite(t *testing.T) {
 	}
 }
 
+func TestFormerNamesOfThePanel(t *testing.T) {
+	a, _ := newSystemAPI(t)
+	if err := a.Store.SetSetting(t.Context(), db.SetSettingParams{Key: "panel_former_names", Value: `["panel.test","cp.other.test"]`}); err != nil {
+		t.Fatal(err)
+	}
+	site := func(name, domain string) map[string]any {
+		return map[string]any{"name": name, "certificate": false, "config": map[string]any{"kind": "static", "domains": []string{domain}, "docroot": "public"}}
+	}
+	admin, owner := a.as(auth.RoleAdmin), a.as(auth.RoleOwner)
+	for _, domain := range []string{"panel.test", "*.other.test"} {
+		if got := admin.want(422, "invalid", "POST", "/sites", site("one", domain)); got["field"] != "domains" {
+			t.Errorf("%s: %v", domain, got)
+		}
+	}
+	owner.want(202, "", "POST", "/sites", site("one", "panel.test"))
+	if left, _ := a.Store.Setting(t.Context(), "panel_former_names"); left != `["cp.other.test"]` {
+		t.Errorf("an admin couldn't save this site any more: %s", left)
+	}
+}
+
 func TestNamesBelowForeignDomains(t *testing.T) {
 	a, _ := newSystemAPI(t)
 	add := func(name, domain string) int64 {

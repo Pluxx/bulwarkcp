@@ -81,6 +81,20 @@ func ParseUpload(certificates, key string, now time.Time) (KeyPair, error) {
 	return pair, nil
 }
 
+// Trusted reports whether browsers accept a stored chain for this name. The certificates of this system stand for those of browsers.
+func Trusted(chainPEM, name string, now time.Time) bool {
+	certs, err := parseCertificates([]byte(chainPEM))
+	if err != nil || len(certs) == 0 {
+		return false
+	}
+	pool := x509.NewCertPool()
+	for _, c := range certs[1:] {
+		pool.AddCert(c)
+	}
+	_, err = certs[0].Verify(x509.VerifyOptions{DNSName: name, Intermediates: pool, CurrentTime: now})
+	return err == nil
+}
+
 // ParseChain returns the first certificate of a stored chain.
 func ParseChain(chainPEM string) (*x509.Certificate, error) {
 	block, _ := pem.Decode([]byte(chainPEM))

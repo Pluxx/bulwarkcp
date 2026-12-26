@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+
+	"bulwarkcp/internal/kernel"
 )
 
 // Hardware is what the server is made of, as far as it can be read without rights. Unknown values stay empty or 0.
@@ -112,14 +114,8 @@ func (r *reader) machine() (name string, virtual bool) {
 		}
 	}
 	name = strings.Join(parts, " ")
-	virtual = virtual || madeByHypervisor(name)
+	virtual = virtual || kernel.MadeByHypervisor(name)
 	return name, virtual
-}
-
-func madeByHypervisor(name string) bool {
-	return slices.ContainsFunc([]string{"QEMU", "KVM", "VMware", "Virtual", "Xen", "Amazon Elastic Block", "Msft", "PersistentDisk", "BHYVE"}, func(maker string) bool {
-		return strings.Contains(name, maker)
-	})
 }
 
 func (r *reader) cpu() (c CPU) {
@@ -170,7 +166,7 @@ func (r *reader) disks() []Disk {
 		switch {
 		case raid:
 			d.Type, d.Model = "raid", strings.ToUpper(r.text(dir+"/md/level"))
-		case strings.HasPrefix(d.Name, "vd"), strings.HasPrefix(d.Name, "xvd"), madeByHypervisor(vendor + " " + d.Model):
+		case strings.HasPrefix(d.Name, "vd"), strings.HasPrefix(d.Name, "xvd"), kernel.MadeByHypervisor(vendor + " " + d.Model):
 			d.Type = "virtual"
 		case strings.HasPrefix(d.Name, "nvme"):
 			d.Type = "nvme"

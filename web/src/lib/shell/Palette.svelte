@@ -17,7 +17,7 @@
   import { navigation } from './nav.ts';
   import { places, siteParts, wordsOf } from './places.ts';
 
-  const t = messages('palette', {
+  const t = messages('palette', { close: 'Close search',
     label: 'Search and commands', placeholder: 'Search, or type “logs” or “restart”…', results: 'Results', none: 'Nothing found for “{query}”',
     create: 'Create site', jobs: 'Show jobs', account: 'Account and security', light: 'Use the light theme', dark: 'Use the dark theme', logout: 'Sign out', goTo: 'Go to', action: 'Action', site: 'Site',
     accountWords: 'password 2fa two factor passkey sessions', logoutWords: 'log out logout',
@@ -26,7 +26,7 @@
   let { onclose }: { onclose: () => void } = $props();
   const uid = $props.id();
 
-  const HIT_ICONS: Record<string, IconName> = { site: 'globe', stack: 'container', database: 'database', certificate: 'certificate', user: 'user', setting: 'settings', backup: 'archive' };
+  const HIT_ICONS: Record<string, IconName> = { site: 'globe', stack: 'docker', database: 'database', certificate: 'certificate', user: 'user', setting: 'settings', backup: 'archive' };
   let query = $state('');
   let settled = $state('');
   let selected = $state(0);
@@ -97,7 +97,7 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<dialog class="modal mt-[10dvh] max-w-xl" aria-label={t('label')} {@attach show} oncancel={(event) => { event.preventDefault(); onclose(); }} onclick={(event) => event.target === event.currentTarget && onclose()}>
+<dialog class="modal is-search max-w-xl sm:mt-[10dvh]" aria-label={t('label')} {@attach show} oncancel={(event) => { event.preventDefault(); onclose(); }} onclick={(event) => event.target === event.currentTarget && onclose()}>
   <div class="flex items-center gap-2 border-b border-border px-3">
     <Icon name="search" class="text-muted" />
     <input
@@ -106,8 +106,9 @@
       placeholder={t('placeholder')} autocomplete="off" spellcheck="false" maxlength="100" bind:value={query} {onkeydown}
     />
     <kbd class="kbd" aria-hidden="true">Esc</kbd>
+    <button type="button" class="btn btn-ghost btn-sm btn-icon -me-2 pointer-fine:hidden" aria-label={t('close')} onclick={onclose}><Icon name="x" /></button>
   </div>
-  <ul id="{uid}-list" role="listbox" aria-label={t('results')} class="max-h-[60dvh] min-h-0 overflow-y-auto p-1">
+  <ul id="{uid}-list" role="listbox" aria-label={t('results')} class="max-h-[min(60dvh,calc(100dvh-var(--keyboard)-4rem))] min-h-0 overflow-y-auto p-1">
     {#each entries as entry, i (entry.id)}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <li id="{uid}-{i}" role="option" aria-selected={i === selected} class="menu-item cursor-pointer" onclick={() => choose(entry)} onpointermove={() => (selected = i)}>

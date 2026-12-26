@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Move the panel to a new server: back it up in a VM, throw the VM away, bring everything back in a fresh one. Takes about 7 minutes.
+#   test/vm/move [vm] [package.deb]     default: t1, newest package in dist/
+#   STACK=1 test/vm/move                also a Docker stack (another 10 minutes)
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+name=${1:-t1}
+package=${2:-$(find "$root/dist" -name 'bulwarkcp_*.deb' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)}
+[[ -f $package ]] || { echo "no package; run: bin/dev task deb" >&2; exit 1; }
+vm=bcp-$name
+luggage=$(mktemp -d)
+trap 'rm -rf "$luggage"' EXIT
+
+fresh() {
+    "$root/bin/vm" reset "$name" >/dev/null
+    incus file push --quiet "$package" "$vm/root/bulwarkcp.deb"
+    for file in "$root"/packaging/install.sh "$root"/test/vm/*.py; do
+        incus file push --quiet "$file" "$vm/root/${file##*/}"
+    done
+    incus exec "$vm" -- sh /root/install.sh /root/bulwarkcp.deb --yes --auto-updates=false "$@" </dev/null
+}
+
+fresh --php=8.4 --database=mariadb
+incus exec "$vm" --env STACK="${STACK:-}" -- python3 -u /root/move.py leave </dev/null
+incus file pull --quiet "$vm/root/luggage.tar" "$luggage/"
+fresh
+incus file push --quiet "$luggage/luggage.tar" "$vm/root/luggage.tar"
+# The server restarts in the middle of the exchange.
+timeout 120 incus exec "$vm" -- python3 -u /root/move.py crash </dev/null || true
+tries=0
+until timeout 5 incus exec "$vm" -- systemctl is-system-running 2>/dev/null </dev/null | grep -qE 'running|degraded'; do
+    ((++tries < 90)) || { echo "the server didn't come back" >&2; exit 1; }
+    sleep 2
+done
+incus exec "$vm" -- python3 -u /root/move.py arrive </dev/null

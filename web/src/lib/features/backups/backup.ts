@@ -15,9 +15,9 @@ export const planOptions = (siteId: number) => ({ queryKey: keys.sites.sub(siteI
 /** Every site with a schedule, in one request. */
 export const plansOptions = () => ({ queryKey: keys.backupPlans, queryFn: () => ok(api.GET('/backup-plans')) });
 /** The panel sets last_run_at when a run starts, so a run may simply still be going for a while. */
-export const lastFailed = ({ last_run_at: run = 0, last_ok_at: good = 0 }: Plan, now = Date.now() / 1000) => run > good && now - run > 6 * 3600;
+export const lastFailed = ({ last_run_at: run = 0, last_ok_at: good = 0 }: Pick<Plan, 'last_run_at' | 'last_ok_at'>, now = Date.now() / 1000) => run > good && now - run > 6 * 3600;
 /** Only once it has worked: the time of the last run also counts runs from before there was a second target. */
-export const secondFailed = ({ second_target_id: second, second_last_ok_at: good, last_run_at }: Plan, now?: number) => Boolean(second && good) && lastFailed({ last_run_at, last_ok_at: good } as Plan, now);
+export const secondFailed = ({ second_target_id: second, second_last_ok_at: good, last_run_at }: Plan, now?: number) => Boolean(second && good) && lastFailed({ last_run_at, last_ok_at: good }, now);
 /** What needs attention first. */
 export const PLAN_STATES = ['failed', 'second', 'none', 'off', 'never', 'good'] as const;
 export type PlanState = (typeof PLAN_STATES)[number];
@@ -29,6 +29,8 @@ export function planState(plans: readonly SitePlan[], siteId: number): PlanState
   if (secondFailed(plan)) return 'second';
   return plan.last_ok_at ? 'good' : 'never';
 }
+/** Choices for the time of a schedule. */
+export const HOURS = Array.from({ length: 24 }, (_, value) => ({ value, label: `${String(value).padStart(2, '0')}:00` }));
 /** Reads the target, which can take a while. */
 export const snapshotsOptions = (siteId: number, place: Place) => ({ queryKey: keys.sites.sub(siteId, 'backups', place), queryFn: () => ok(api.GET('/sites/{site_id}/backups', { params: { path: { site_id: siteId }, query: { place } } })) });
 export const zipUrl = (siteId: number, { id }: Snapshot, place: Place) => `/api/sites/${siteId}/backups/raw?${new URLSearchParams({ id, place })}`;
@@ -66,7 +68,7 @@ export function zipPasswordOf(mode: ZipMode, password: string): Pick<Plan, 'zip_
 }
 
 /** Unix seconds of a snapshot. */
-export const takenAt = ({ time }: Snapshot) => Math.floor(Date.parse(time) / 1000);
+export const takenAt = ({ time }: Pick<Snapshot, 'time'>) => Math.floor(Date.parse(time) / 1000);
 /** In the site's files; the finished job names it too. */
 export const copyFolder = (snapshot: Snapshot) => `.restore-${snapshot.id.slice(0, 8)}`;
 

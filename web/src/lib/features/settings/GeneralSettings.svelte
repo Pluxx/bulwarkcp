@@ -24,6 +24,7 @@
     protocols: 'Protocols of the web server', protocolsHelp: 'Switch one off only while it has a security hole without an update, or for a test. Browsers then use the next older one: sites keep working, but load a little slower. Saving restarts the web server.', http2: 'HTTP/2', http3: 'HTTP/3', http3Help: 'The web server of Debian 13 has it, that of Ubuntu 24.04 doesn’t.',
     memory: 'Memory', saveMemory: 'Save memory', saveMemoryHelp: 'Programs get memory in large blocks only when they ask for it. This saves about 40 MB, mostly in MariaDB. Large, busy databases can be slightly faster without it. Running programs follow after their next restart.',
     factor: 'Require a second factor', factorHelp: 'Everyone signs in with a passkey or an authenticator app in addition to the password.',
+    signIn: 'Alert about sign-ins with a new browser', signInHelp: 'You get an alert when somebody signs in with a browser that the panel does not know yet.',
     offTitle: 'Stop requiring a second factor?', offBody: 'A stolen password alone then opens this panel, and with it the whole server.', offAction: 'Stop requiring it',
     certificates: 'Certificates', email: 'Contact for certificates', emailHelp: 'Optional. The certificate authority writes here about problems with your certificates.', badEmail: 'Enter a plain email address, or nothing.',
     staging: 'Use the test environment', stagingHelp: 'For trying things out only: browsers don’t trust these certificates.',
@@ -32,7 +33,7 @@
     save: 'Save settings', saved: 'Settings saved', tabs: 'Parts of the settings', onlyOwner: 'Only an owner can change the settings.',
   });
   let { settings }: { settings: Settings } = $props();
-  const inputOf = (settings: Settings) => ({ require_2fa: settings.require_2fa, auto_security_updates: settings.auto_security_updates, php_way_back: settings.php_way_back ?? true, auto_restart_hour: settings.auto_restart_hour ?? -1, http2: settings.http2 ?? true, http3: settings.http3 ?? true, save_memory: settings.save_memory, languages: [...(settings.languages ?? [])], acme_email: settings.acme_email, acme_staging: settings.acme_staging, report: settings.report, addresses: (settings.server_ips ?? []).join('\n') });
+  const inputOf = (settings: Settings) => ({ require_2fa: settings.require_2fa, auto_security_updates: settings.auto_security_updates, php_way_back: settings.php_way_back ?? true, auto_restart_hour: settings.auto_restart_hour ?? -1, http2: settings.http2 ?? true, http3: settings.http3 ?? true, save_memory: settings.save_memory, languages: [...(settings.languages ?? [])], sign_in_alerts: settings.sign_in_alerts ?? true, acme_email: settings.acme_email, acme_staging: settings.acme_staging, report: settings.report, addresses: (settings.server_ips ?? []).join('\n') });
   // svelte-ignore state_referenced_locally
   const draft = new Draft(inputOf(settings));
   const input = $derived(draft.value);
@@ -71,6 +72,7 @@
             <Checkbox label={t('wayBack')} help={t('wayBackHelp')} bind:checked={input.php_way_back} {disabled} />
             <Select label={t('restart')} bind:value={input.auto_restart_hour} help={t('restartHelp')} class="[&>select]:max-w-sm" {disabled} options={hours} />
             <Checkbox label={t('factor')} help={t('factorHelp')} bind:checked={input.require_2fa} {disabled} />
+            <Checkbox label={t('signIn')} help={t('signInHelp')} bind:checked={input.sign_in_alerts} {disabled} />
           </div>
         </Section>
         <Section title={t('protocols')} text={t('protocolsHelp')}>

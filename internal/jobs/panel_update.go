@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/panelupdate"
 	"bulwarkcp/internal/store"
@@ -43,6 +44,7 @@ const (
 // site.deploy, aren't here: they would keep updates away.
 var worthWaiting = []string{
 	"backup.run", "backup.restore", "database.import", "feature.set", "component.install", "system.upgrade", "php.rollback", "php.extension", "stack.apply", "stack.delete",
+	stackBackup, stackRestore, stackModule, panelBackup, panelRebuild,
 	"site.create", "site.clone", "site.push", "site.restore", "site.purge", "site.wordpress", wordPressUpdates, "nginx.protocols", "site.app", benchmarkKind,
 	packInstall, packRemove,
 }
@@ -332,6 +334,6 @@ func init() {
 	Handle("panel.update", startPanelUpdate)
 	Handle(PingKind, func(context.Context, *Run, struct{}) error { return nil })
 	Every("panel update", 30*time.Minute, func(ctx context.Context, d *Deps) error {
-		return errors.Join(warnOfWaitingRelease(ctx, d, time.Now()), autoPanelUpdate(ctx, d, time.Now()))
+		return errors.Join(warnOfWaitingRelease(ctx, d, time.Now()), autoPanelUpdate(ctx, d, clock.Now()))
 	})
 }

@@ -9,6 +9,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
 )
@@ -26,7 +27,9 @@ func checkCron(in apigen.CronInput) error {
 	switch {
 	case strings.TrimSpace(in.Name) == "":
 		return badInput("name", "Give the command a name.")
-	case validate.CalendarSpec(in.Schedule) != nil:
+	case deref(in.OnceAt) != 0 && in.Schedule != "":
+		return badInput("schedule", "A command runs either by a schedule or once. Leave the schedule empty, or set once_at to 0.")
+	case deref(in.OnceAt) == 0 && validate.CalendarSpec(in.Schedule) != nil:
 		return badInput("schedule", "Use a systemd calendar expression, such as daily or *:0/15.")
 	case in.TimeoutS < 1 || in.TimeoutS > 86400:
 		return badInput("timeout_s", "The time limit is 1 to 86400 seconds.")
@@ -40,6 +43,20 @@ func checkCron(in apigen.CronInput) error {
 		if validate.CommandArg(arg) != nil {
 			return badInput("command", "Arguments must not be empty or contain line breaks.")
 		}
+	}
+	return nil
+}
+
+const latestOnce = 365 * 24 * time.Hour
+
+// checkOnce lets a command that has run keep its time, as long as nobody expects it to run again. previous is nil for a new one.
+func checkOnce(in apigen.CronInput, previous *db.CronJob, now time.Time) error {
+	at := deref(in.OnceAt)
+	if at == 0 || previous != nil && previous.OnceAt == at && (previous.Enabled != 0 || !in.Enabled) {
+		return nil
+	}
+	if at < now.Add(time.Minute).Unix() || at > now.Add(latestOnce).Unix() {
+		return badInput("once_at", "Choose a time that is at least a minute and at most a year from now.")
 	}
 	return nil
 }
@@ -63,6 +80,15 @@ func (s *Server) ListCron(ctx context.Context, in apigen.ListCronRequestObject) 
 func (s *Server) cronWithStatus(ctx context.Context, site string, row db.CronJob) apigen.CronJob {
 	job := apigen.CronJob{
 		ID: row.ID, Name: row.Name, Schedule: row.Schedule, Command: fromJSON[[]string](row.Command), TimeoutS: int(row.TimeoutS), Enabled: row.Enabled != 0,
+	}
+	if p := who(ctx); len(job.Command) > 1 && p.Customer == nil && !p.Role().Has(auth.RoleDeveloper) { // an argument may be a password
+		job.Command = append(job.Command[:1], "…")
+	}
+	if row.OnceAt > 0 {
+		job.OnceAt = &row.OnceAt
+	}
+	if row.CatchUp != 0 {
+		job.CatchUp = ptr(true)
 	}
 	// Run times are extra: a command that is not installed yet is still listed.
 	if st, err := s.Agent.CronStatus(agentCtx(ctx), ops.CronStatusIn{Site: site, ID: row.ID}); err == nil {
@@ -136,6 +162,9 @@ func (s *Server) CreateCron(ctx context.Context, in apigen.CreateCronRequestObje
 	if err := checkCron(c); err != nil {
 		return nil, err
 	}
+	if err := checkOnce(c, nil, time.Now()); err != nil {
+		return nil, err
+	}
 	ref, err := s.withSite(ctx, in.SiteID, func(q *db.Queries, site db.Site) (int64, error) {
 		rows, err := q.ListCronJobs(ctx, site.ID)
 		if err != nil {
@@ -144,12 +173,12 @@ func (s *Server) CreateCron(ctx context.Context, in apigen.CreateCronRequestObje
 		if len(rows) >= maxCronJobs {
 			return 0, badInput("name", "A site can have at most %d scheduled commands.", maxCronJobs)
 		}
-		id, err := q.CreateCronJob(ctx, db.CreateCronJobParams{SiteID: site.ID, Name: c.Name, Schedule: c.Schedule, Command: toJSON(c.Command),
+		row, err := jobs.AddCron(ctx, q, s.Box, db.CreateCronJobParams{SiteID: site.ID, Name: c.Name, Schedule: c.Schedule, OnceAt: deref(c.OnceAt), CatchUp: flag(deref(c.CatchUp)), Command: toJSON(c.Command),
 			TimeoutS: int64(c.TimeoutS), Enabled: flag(c.Enabled), CreatedAt: time.Now().Unix()})
 		if err != nil {
 			return 0, err
 		}
-		return s.cronJob(ctx, q, site, "cron.apply", "Add a scheduled command of", jobs.CronArgs{ID: id, New: true})
+		return s.cronJob(ctx, q, site, "cron.apply", "Add a scheduled command of", jobs.CronArgs{ID: row.ID, New: true})
 	})
 	if err != nil {
 		return nil, err
@@ -170,7 +199,10 @@ func (s *Server) UpdateCron(ctx context.Context, in apigen.UpdateCronRequestObje
 		if err := stillBase(ctx, previous); err != nil {
 			return 0, err
 		}
-		_, err = q.UpdateCronJob(ctx, db.UpdateCronJobParams{Name: c.Name, Schedule: c.Schedule, Command: toJSON(c.Command),
+		if err := checkOnce(c, &previous, time.Now()); err != nil {
+			return 0, err
+		}
+		err = jobs.ChangeCron(ctx, q, s.Box, db.UpdateCronJobParams{Name: c.Name, Schedule: c.Schedule, OnceAt: deref(c.OnceAt), CatchUp: flag(deref(c.CatchUp)), Command: toJSON(c.Command),
 			TimeoutS: int64(c.TimeoutS), Enabled: flag(c.Enabled), ID: in.ID, SiteID: site.ID})
 		if err != nil {
 			return 0, err

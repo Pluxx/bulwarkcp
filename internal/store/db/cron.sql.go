@@ -10,13 +10,15 @@ import (
 )
 
 const createCronJob = `-- name: CreateCronJob :one
-INSERT INTO cron_jobs (site_id, name, schedule, command, timeout_s, enabled, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO cron_jobs (id, site_id, name, schedule, once_at, catch_up, command, timeout_s, enabled, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'cron_jobs'), ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateCronJobParams struct {
 	SiteID    int64
 	Name      string
 	Schedule  string
+	OnceAt    int64
+	CatchUp   int64
 	Command   string
 	TimeoutS  int64
 	Enabled   int64
@@ -28,6 +30,8 @@ func (q *Queries) CreateCronJob(ctx context.Context, arg CreateCronJobParams) (i
 		arg.SiteID,
 		arg.Name,
 		arg.Schedule,
+		arg.OnceAt,
+		arg.CatchUp,
 		arg.Command,
 		arg.TimeoutS,
 		arg.Enabled,
@@ -53,7 +57,7 @@ func (q *Queries) DeleteCronJob(ctx context.Context, arg DeleteCronJobParams) er
 }
 
 const getCronJob = `-- name: GetCronJob :one
-SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at FROM cron_jobs WHERE id = ? AND site_id = ?
+SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at, catch_up, once_at FROM cron_jobs WHERE id = ? AND site_id = ?
 `
 
 type GetCronJobParams struct {
@@ -73,12 +77,14 @@ func (q *Queries) GetCronJob(ctx context.Context, arg GetCronJobParams) (CronJob
 		&i.TimeoutS,
 		&i.Enabled,
 		&i.CreatedAt,
+		&i.CatchUp,
+		&i.OnceAt,
 	)
 	return i, err
 }
 
 const listCronJobs = `-- name: ListCronJobs :many
-SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at FROM cron_jobs WHERE site_id = ? ORDER BY id LIMIT 100
+SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at, catch_up, once_at FROM cron_jobs WHERE site_id = ? ORDER BY id LIMIT 100
 `
 
 // Queries of the cron area.
@@ -100,6 +106,8 @@ func (q *Queries) ListCronJobs(ctx context.Context, siteID int64) ([]CronJob, er
 			&i.TimeoutS,
 			&i.Enabled,
 			&i.CreatedAt,
+			&i.CatchUp,
+			&i.OnceAt,
 		); err != nil {
 			return nil, err
 		}
@@ -114,13 +122,49 @@ func (q *Queries) ListCronJobs(ctx context.Context, siteID int64) ([]CronJob, er
 	return items, nil
 }
 
+const oldOnceCron = `-- name: OldOnceCron :many
+SELECT c.id, c.site_id, s.name AS site FROM cron_jobs c JOIN sites s ON s.id = c.site_id
+WHERE c.once_at > 0 AND c.once_at < ?1 AND s.state <> 'trashed' ORDER BY c.id LIMIT 50
+`
+
+type OldOnceCronRow struct {
+	ID     int64
+	SiteID int64
+	Site   string
+}
+
+func (q *Queries) OldOnceCron(ctx context.Context, before int64) ([]OldOnceCronRow, error) {
+	rows, err := q.db.QueryContext(ctx, oldOnceCron, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OldOnceCronRow{}
+	for rows.Next() {
+		var i OldOnceCronRow
+		if err := rows.Scan(&i.ID, &i.SiteID, &i.Site); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateCronJob = `-- name: UpdateCronJob :execrows
-UPDATE cron_jobs SET name = ?, schedule = ?, command = ?, timeout_s = ?, enabled = ? WHERE id = ? AND site_id = ?
+UPDATE cron_jobs SET name = ?, schedule = ?, once_at = ?, catch_up = ?, command = ?, timeout_s = ?, enabled = ? WHERE id = ? AND site_id = ?
 `
 
 type UpdateCronJobParams struct {
 	Name     string
 	Schedule string
+	OnceAt   int64
+	CatchUp  int64
 	Command  string
 	TimeoutS int64
 	Enabled  int64
@@ -132,6 +176,8 @@ func (q *Queries) UpdateCronJob(ctx context.Context, arg UpdateCronJobParams) (i
 	result, err := q.db.ExecContext(ctx, updateCronJob,
 		arg.Name,
 		arg.Schedule,
+		arg.OnceAt,
+		arg.CatchUp,
 		arg.Command,
 		arg.TimeoutS,
 		arg.Enabled,

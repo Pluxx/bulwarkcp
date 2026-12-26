@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/notify"
 	"bulwarkcp/internal/store/db"
 )
@@ -122,8 +124,8 @@ func reportCertificates(ctx context.Context, d *Deps, now time.Time) ([]string, 
 	rows, err := d.Store.ListCertificates(ctx)
 	var lines []string
 	for _, c := range rows {
-		if c.NotAfter > 0 && time.Unix(c.NotAfter, 0).Sub(now) < renewalAlertBefore {
-			lines = append(lines, certificateTitle(c)+", valid until "+time.Unix(c.NotAfter, 0).Format(time.DateOnly))
+		if RunsOutSoon(c, now, renewalAlertBefore) {
+			lines = append(lines, certificateTitle(c)+", valid until "+clock.At(c.NotAfter).Format(time.DateOnly))
 		}
 	}
 	return lines, err
@@ -159,11 +161,23 @@ func listLastBackups(ctx context.Context, d *Deps) ([]string, error) {
 	return lines, nil
 }
 
+func listLastStackBackups(ctx context.Context, d *Deps) ([]string, error) {
+	plans, err := d.Store.ListActiveStackBackupPlans(ctx)
+	slices.SortStableFunc(plans, func(a, b db.ListActiveStackBackupPlansRow) int {
+		return cmp.Compare(a.StackBackupPlan.LastOkAt, b.StackBackupPlan.LastOkAt)
+	})
+	var lines []string
+	for _, p := range plans {
+		lines = append(lines, p.Name+": "+day(p.StackBackupPlan.LastOkAt))
+	}
+	return lines, err
+}
+
 func day(at int64) string {
 	if at == 0 {
 		return "never"
 	}
-	return time.Unix(at, 0).Format(time.DateOnly)
+	return clock.At(at).Format(time.DateOnly)
 }
 
 // diskSpace names the system disk, and the one of the sites when it is another.
@@ -200,14 +214,18 @@ func reportText(ctx context.Context, d *Deps, since int64, now time.Time) (strin
 	failed, errJobs := reportFailedJobs(ctx, d, since)
 	certificates, errCertificates := reportCertificates(ctx, d, now)
 	backups, errBackups := listLastBackups(ctx, d)
+	stacks, errStacks := listLastStackBackups(ctx, d)
 	updates, errUpdates := PendingUpdates(ctx, d.Store)
 	logs, errLogs := reportLogCheck(ctx, d, since)
-	if err := errors.Join(errAlerts, errJobs, errCertificates, errBackups, errUpdates, errLogs); err != nil {
+	if err := errors.Join(errAlerts, errJobs, errCertificates, errBackups, errStacks, errUpdates, errLogs); err != nil {
 		return "", err
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "Since %s\n", time.Unix(since, 0).Format("2006-01-02 15:04"))
+	fmt.Fprintf(&b, "Since %s\n", clock.At(since).Format("2006-01-02 15:04"))
 	fmt.Fprintf(&b, "Pending updates: %d, for security: %d\n", updates.All, updates.Security)
+	if len(updates.Held) > 0 {
+		fmt.Fprintf(&b, "Security updates held back, because you keep packages at their version: %s\n", strings.Join(updates.Held, ", "))
+	}
 	b.WriteString(reportBans(ctx, d, since))
 	b.WriteString(logs)
 	b.WriteString("Disk space: " + strings.Join(diskSpace(), "; ") + "\n")
@@ -215,6 +233,9 @@ func reportText(ctx context.Context, d *Deps, since int64, now time.Time) (strin
 	section(&b, "Kinds of jobs that failed", failed)
 	section(&b, "Certificates that expire soon", certificates)
 	section(&b, "Last backup of each site", backups)
+	if len(stacks) > 0 {
+		section(&b, "Last backup of each Docker stack", stacks)
+	}
 	text := []rune(strings.TrimSpace(b.String()))
 	if len(text) > reportLength {
 		text = append(text[:reportLength], '…')
@@ -264,5 +285,5 @@ func sendReport(ctx context.Context, r *Run, a reportArgs) error {
 
 func init() {
 	Handle("report.send", sendReport)
-	Every("report", time.Hour, func(ctx context.Context, d *Deps) error { return enqueueDueReport(ctx, d, time.Now()) })
+	Every("report", time.Hour, func(ctx context.Context, d *Deps) error { return enqueueDueReport(ctx, d, clock.Now()) })
 }

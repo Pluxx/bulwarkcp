@@ -7,8 +7,9 @@ import "strings"
 func BenchmarkSandbox(resolvers []string) []string {
 	return append([]string{
 		"DynamicUser=yes",
+		"Group=" + FetchGroup,
 		"TemporaryFileSystem=/srv:ro",
-		"IPAddressDeny=" + strings.Join(privateRanges, " "),
+		"IPAddressDeny=" + closedNetworks(),
 		"IPAddressAllow=" + strings.Join(resolvers, " "),
 		"RuntimeMaxSec=3500",
 		"MemoryMax=75%",

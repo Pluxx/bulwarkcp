@@ -21,6 +21,7 @@ import (
 type opsAgent struct {
 	mu    sync.Mutex
 	reply map[string]func(in map[string]any) (any, error)
+	line  map[string]string // of progress, before the reply
 	calls []proto.Request
 }
 
@@ -62,8 +63,11 @@ func (a *opsAgent) serve(conn net.Conn) {
 	}
 	a.mu.Lock()
 	a.calls = append(a.calls, req)
-	fn := a.reply[req.Op]
+	fn, line := a.reply[req.Op], a.line[req.Op]
 	a.mu.Unlock()
+	if line != "" {
+		_ = proto.Write(conn, proto.Response{Log: line})
+	}
 	res := proto.Response{Done: true, Output: json.RawMessage("{}")}
 	if fn != nil {
 		in := map[string]any{}

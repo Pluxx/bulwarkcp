@@ -20,28 +20,35 @@ func (s *Server) GetBlocks(ctx context.Context, _ apigen.GetBlocksRequestObject)
 }
 
 func (s *Server) SetBlocks(ctx context.Context, in apigen.SetBlocksRequestObject) (apigen.SetBlocksResponseObject, error) {
-	b := jobs.Blocks{Web: in.Body.Web}
-	for _, c := range in.Body.Countries {
-		c = strings.ToUpper(strings.TrimSpace(c))
-		if validate.Country(c) != nil {
-			return nil, badInput("countries", "%q isn't a country code.", c)
-		}
-		b.Countries = append(b.Countries, c)
-	}
-	var err error
-	if b.Networks, err = blockedNetworks("networks", in.Body.Networks); err != nil {
+	b, err := cleanBlocks(*in.Body)
+	if err != nil {
 		return nil, err
 	}
-	if b.Allow, err = blockedNetworks("allow", in.Body.Allow); err != nil {
-		return nil, err
-	}
-	slices.Sort(b.Countries)
-	b.Countries = slices.Compact(b.Countries)
 	note(ctx, "countries", strings.Join(b.Countries, " "))
 	note(ctx, "networks", len(b.Networks))
 	note(ctx, "web", b.Web)
 	ref, err := s.enqueue(ctx, jobs.BlocksSpec(b, callerAddress(from(ctx).client.IP)))
 	return apigen.SetBlocks202JSONResponse(ref), err
+}
+
+func cleanBlocks(in apigen.BlocksInput) (b jobs.Blocks, err error) {
+	b.Web = in.Web
+	for _, c := range in.Countries {
+		c = strings.ToUpper(strings.TrimSpace(c))
+		if validate.Country(c) != nil {
+			return b, badInput("countries", "%q isn't a country code.", c)
+		}
+		b.Countries = append(b.Countries, c)
+	}
+	if b.Networks, err = blockedNetworks("networks", in.Networks); err != nil {
+		return b, err
+	}
+	if b.Allow, err = blockedNetworks("allow", in.Allow); err != nil {
+		return b, err
+	}
+	slices.Sort(b.Countries)
+	b.Countries = slices.Compact(b.Countries)
+	return b, nil
 }
 
 // callerAddress is empty for somebody who comes through an SSH tunnel: their real address is unknown here.

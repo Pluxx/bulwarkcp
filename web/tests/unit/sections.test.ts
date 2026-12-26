@@ -4,7 +4,8 @@ import { fieldProblem, isStackName, movePort, otherNotes, serviceNames, setupPor
 import { expiryOf, parseDomains } from '../../src/lib/features/certificates/certificate.ts';
 import { unwatched } from '../../src/lib/features/monitoring/uptime.ts';
 import { skippedText } from '../../src/lib/features/sites/skipped.ts';
-import { lastMark, looksLikeNetwork, parseSources, portsText } from '../../src/lib/features/firewall/rules.ts';
+import { looksLikeNetwork, parseSources, portsText } from '../../src/lib/features/firewall/rules.ts';
+import { lastMark } from '../../src/lib/trial.svelte.ts';
 
 const port = (port: number, protocol: 'tcp' | 'udp' = 'udp'): Port => ({ port, container_port: port, protocol, open: true, http: false });
 
@@ -40,6 +41,7 @@ describe('backups', () => {
 describe('many sites at once', () => {
   const site = (id: number, state = 'active') => ({ id, state, domain: `s${id}.example.com` }) as never;
   test('suspended sites need no uptime check', () => {
+    expect(unwatched([site(1)], [{ site_id: 1, kind: 'file' } as never])).toHaveLength(1);
     expect(unwatched([site(1), site(2), site(3, 'suspended')], [{ site_id: 1 } as never]).map(({ id }) => id)).toEqual([2]);
   });
   test('reasons name the site', () => {

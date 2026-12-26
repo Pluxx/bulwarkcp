@@ -21,6 +21,7 @@ import (
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
+	"bulwarkcp/internal/history"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/store"
@@ -56,6 +57,8 @@ type Server struct {
 	Hub       *events.Hub
 	Log       *slog.Logger
 	Version   string
+	Scripts   jobs.ScriptRunner // nil outside of tests
+	scripts   scriptCalls
 	sources   limiter // sign-ins by where they come from; strangers can fill it
 	logins    limiter // sign-ins by account and listener; strangers can't make up a key
 	devices   limiter // sign-ins by known browser
@@ -65,6 +68,7 @@ type Server struct {
 	dropped   droppedAudits
 	customers limiter // requests of each
 	logChecks limiter
+	mailTests limiter
 	streams   streamCount
 	shells    terminals
 	ssh       sshShells
@@ -132,6 +136,17 @@ type request struct {
 func from(ctx context.Context) *request { return ctx.Value(ctxKey{}).(*request) }
 
 func who(ctx context.Context) *auth.Principal { return from(ctx).who }
+
+// actor names who is behind a request, also when the assistant of the panel asks for them.
+func (r *request) actor() string {
+	switch {
+	case r.who == nil:
+		return ""
+	case r.detail["via"] == "assistant":
+		return r.who.Name() + " (AI assistant)"
+	}
+	return r.who.Name()
+}
 
 // note adds a detail to the audit entry of this request.
 func note(ctx context.Context, key string, value any) { from(ctx).detail[key] = value }
@@ -338,8 +353,8 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request, operation string)
 	return release, nil
 }
 
-// unrecorded operations write, but only keep something going or happen with every key. Opening a terminal is recorded.
-var unrecorded = map[string]bool{"WatchMetrics": true, "WriteTerminal": true}
+// unrecorded operations write, but only keep something going, happen with every key or change nothing. Opening a terminal is recorded.
+var unrecorded = map[string]bool{"WatchMetrics": true, "WriteTerminal": true, "ShowStackModule": true}
 
 // record writes the audit entry after a handler ran.
 func (s *Server) record(next apigen.StrictHandlerFunc, operation string) apigen.StrictHandlerFunc {
@@ -348,7 +363,7 @@ func (s *Server) record(next apigen.StrictHandlerFunc, operation string) apigen.
 		if req.allowed != operation {
 			return nil, errDenied
 		}
-		out, err := next(ctx, w, r, in)
+		out, err := next(history.By(ctx, req.actor()), w, r, in)
 		err = hideFromCustomer(ctx, s, err)
 		if permissions[operation].Write && !unrecorded[operation] {
 			s.audit(ctx, req, operation, err)
@@ -406,8 +421,16 @@ var alwaysConfirmed = []string{
 
 // recentlyConfirmed is also for operations that need a confirmation only in some cases.
 func (s *Server) recentlyConfirmed(ctx context.Context, p *auth.Principal) error {
+	if s.mayAct(ctx, p.Session) {
+		return nil
+	}
+	return s.surelyConfirmed(p)
+}
+
+// surelyConfirmed is for what alwaysConfirmed says, within an operation.
+func (s *Server) surelyConfirmed(p *auth.Principal) error {
 	switch {
-	case s.mayAct(ctx, p.Session):
+	case s.Auth.RecentlyConfirmed(p.Session):
 		return nil
 	case p.Token != nil:
 		return problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
@@ -552,7 +575,7 @@ func (s *Server) enqueueIn(ctx context.Context, q *db.Queries, spec jobs.Spec) (
 		}
 	}
 	if p != nil {
-		spec.UserID, spec.Actor = &p.User.ID, p.Name()
+		spec.UserID, spec.Actor = &p.User.ID, from(ctx).actor()
 	} else if spec.Actor == "" {
 		spec.Actor = "system"
 	}

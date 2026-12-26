@@ -41,14 +41,14 @@ var (
 	// Steps of the server that an error names for its log.
 	steps = regexp.MustCompile(`^(read|start|install|stored|job|internal|unknown|pause|cancel|delete|look|plan|bring|dump|no|this function|env|port) .*|^\{0\} has no (field|port) `)
 	// Also what is said to an AI model.
-	notText = regexp.MustCompile(`^(PHP (Fatal|Parse|\(Fatal)|FastCGI sent|Primary script|What became of|You summarize|Two to four|POST|SELECT|INSERT|UPDATE|DELETE|PRAGMA|WITH|Bearer|Content|Mozilla|GET|ReadWritePaths|InaccessiblePaths|BindReadOnlyPaths|TemporaryFileSystem|BulwarkCP site|Signature|Files\.ReadWrite|Created-By|PRIVATE KEY|ENCRYPTED|Next elapse|No such file|Simplified Chinese|Is there a repository|You (are the|explain|turn))\b|https?://\S+$|[;{]$|=\{?\d?\}?$`)
+	notText = regexp.MustCompile(`^(PHP (Fatal|Parse|\(Fatal)|FastCGI sent|Primary script|What became of|You summarize|Two to four|POST|SELECT|INSERT|UPDATE|DELETE|PRAGMA|WITH|Bearer|Content|Mozilla|GET|ReadWritePaths|CapabilityBoundingSet|DeviceAllow|InaccessiblePaths|BindReadOnlyPaths|TemporaryFileSystem|BulwarkCP site|Signature|Files\.ReadWrite|Created-By|PRIVATE KEY|ENCRYPTED|Next elapse|No such file|Simplified Chinese|Is there a repository|You (are the|explain|turn))\b|https?://\S+$|[;{]$|=\{?\d?\}?$`)
 )
 
 func main() {
 	texts := map[string]bool{"{0}: {1}": true, "Load": true, ", between {0} and {1}": true, ", at least {0}": true, ", at most {0}": true} // "MariaDB: memory", "path: not a path inside the site"
 	constants := map[string]string{}
 	var files []*ast.File
-	errorFiles := []*ast.File{}
+	errorFiles, agentFiles := []*ast.File{}, []*ast.File{}
 	for _, folder := range folders {
 		err := filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, ".gen.go") || forModels[filepath.Base(path)] {
@@ -58,6 +58,9 @@ func main() {
 			files = append(files, file)
 			if shownErrors.MatchString(path) {
 				errorFiles = append(errorFiles, file)
+			}
+			if strings.HasPrefix(path, "internal/agent/server/") {
+				agentFiles = append(agentFiles, file)
 			}
 			return err
 		})
@@ -87,6 +90,9 @@ func main() {
 	}
 	for _, file := range errorFiles {
 		collectErrors(file, constants, texts)
+	}
+	for _, file := range agentFiles {
+		collectAgentErrors(file, constants, texts)
 	}
 	if err := addRecipes(texts); err != nil {
 		fail(err)
@@ -246,14 +252,40 @@ func collectErrors(root ast.Node, constants map[string]string, texts map[string]
 		default:
 			return true
 		}
-		text := number(flatten(message, constants))
-		if !strings.Contains(text, " ") || !word.MatchString(strings.ReplaceAll(text, "{0}", "")) || steps.MatchString(text) {
+		addError(message, constants, texts)
+		return true
+	})
+}
+
+func addError(message ast.Expr, constants map[string]string, texts map[string]bool) {
+	text := number(flatten(message, constants))
+	if !strings.Contains(text, " ") || !word.MatchString(strings.ReplaceAll(text, "{0}", "")) || steps.MatchString(text) {
+		return
+	}
+	if !strings.HasSuffix(text, "}") && !strings.HasSuffix(text, ".") {
+		text += "."
+	}
+	texts[strings.ToUpper(text[:1])+text[1:]] = true
+}
+
+// collectAgentErrors takes proto.Errorf(code, text, …), which the API passes on. It answers wrong input and missing things itself,
+// and all other errors of the agent are for its log.
+func collectAgentErrors(root ast.Node, constants map[string]string, texts map[string]bool) {
+	ast.Inspect(root, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok || len(call.Args) < 2 {
 			return true
 		}
-		if !strings.HasSuffix(text, "}") && !strings.HasSuffix(text, ".") {
-			text += "."
+		f, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || f.Sel.Name != "Errorf" {
+			return true
 		}
-		texts[strings.ToUpper(text[:1])+text[1:]] = true
+		if from, ok := f.X.(*ast.Ident); !ok || from.Name != "proto" {
+			return true
+		}
+		if code, _ := literal(call.Args[0]); code != "invalid" && code != "not_found" {
+			addError(call.Args[1], constants, texts)
+		}
 		return true
 	})
 }

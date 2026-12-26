@@ -110,6 +110,9 @@ func call[I input[I], O any](ctx context.Context, c *Client, op string, timeout 
 // FilesReplaced is the code of an error after the new files of a site are in place.
 const FilesReplaced = "files_replaced"
 
+// ResticMissing is the code of an error that only matters if there are backups already.
+const ResticMissing = "restic_missing"
+
 // ErrorCode returns the agent's error code, or "" for other errors.
 func ErrorCode(err error) string {
 	var e *proto.Error

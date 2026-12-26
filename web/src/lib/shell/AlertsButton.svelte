@@ -24,9 +24,9 @@
   {#snippet children(close)}
     <div class="w-88 max-w-[calc(100vw-1rem)]">
       {#if count}
-        <ul class="divide-y divide-border">
+        <ul class="space-y-1.5 p-2">
           {#each alerts.data!.slice(0, 6) as alert (alert.id)}
-            <AlertItem {alert} onopen={close}><AlertAction {alert} /></AlertItem>
+            <AlertItem {alert} brief onopen={close}><AlertAction {alert} /></AlertItem>
           {/each}
         </ul>
       {:else if alerts.isError && !alerts.data}

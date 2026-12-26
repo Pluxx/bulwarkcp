@@ -18,8 +18,10 @@ func TestAlertPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := features.Set(t.Context(), a.Store, "docker", true); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"docker", "mail", "quota"} {
+		if err := features.Set(t.Context(), a.Store, name, true); err != nil {
+			t.Fatal(err)
+		}
 	}
 	cases := map[string]struct {
 		siteID *int64
@@ -45,6 +47,9 @@ func TestAlertPages(t *testing.T) {
 		"metric:service.nginx.oom_kills":  {nil, "/system", ""},
 		fmt.Sprintf("backup:%d", site.ID): {&site.ID, fmt.Sprintf("/backups?site=%d", site.ID), ""}, // viewers have no backups page
 		"changeset:9":                     {nil, "/agents", ""},
+		"mail:signin":                     {nil, "/system/mail", ""},
+		"mail-limit:shop":                 {&site.ID, "/system/mail", ""},
+		"quota:off":                       {nil, "/system/storage-limits", ""},
 		"something:else":                  {nil, "", ""},
 	}
 	for key, c := range cases {

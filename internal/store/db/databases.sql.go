@@ -21,7 +21,7 @@ func (q *Queries) CountDatabasesNamed(ctx context.Context, name string) (int64, 
 }
 
 const createDatabase = `-- name: CreateDatabase :one
-INSERT INTO databases (site_id, engine, name, username, password_enc, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id, site_id, engine, name, username, password_enc, size, state, created_at
+INSERT INTO databases (id, site_id, engine, name, username, password_enc, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'databases'), ?, ?, ?, ?, ?, ?) RETURNING id, site_id, engine, name, username, password_enc, size, state, created_at
 `
 
 type CreateDatabaseParams struct {

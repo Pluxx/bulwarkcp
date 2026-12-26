@@ -61,6 +61,8 @@ INSERT INTO passkeys (user_id, credential_id, credential, name, created_at) VALU
 SELECT * FROM passkeys WHERE user_id = ? ORDER BY id;
 -- name: CountPasskeys :one
 SELECT count(*) FROM passkeys WHERE user_id = ?;
+-- name: UsersWithPasskeysOnly :many
+SELECT name FROM users WHERE totp_enabled = 0 AND EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id) ORDER BY name;
 -- name: UpdatePasskey :exec
 UPDATE passkeys SET credential = ?, last_used_at = ? WHERE credential_id = ?;
 -- name: DeletePasskey :execrows
@@ -174,3 +176,7 @@ SELECT customers.* FROM customers JOIN customer_sites ON customer_sites.user_id 
 INSERT OR IGNORE INTO retired_names (name) VALUES (?);
 -- name: IsRetiredName :one
 SELECT count(*) FROM retired_names WHERE name = ?;
+-- name: DeleteAllTokens :exec
+DELETE FROM api_tokens;
+-- name: DeleteAllConnections :exec
+DELETE FROM agent_connections;

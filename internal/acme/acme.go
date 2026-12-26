@@ -5,6 +5,7 @@ package acme
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -17,7 +18,16 @@ const (
 
 	production = "https://acme-v02.api.letsencrypt.org/directory"
 	staging    = "https://acme-staging-v02.api.letsencrypt.org/directory"
+
+	// ShortLived is the only profile with which Let's Encrypt certifies IP addresses. Such certificates last about 6 days.
+	ShortLived = "shortlived"
 )
+
+// IsAddress reports whether a name of a certificate is an IP address (RFC 8738).
+func IsAddress(name string) bool {
+	_, err := netip.ParseAddr(name)
+	return err == nil
+}
 
 // ChallengeDir is where nginx looks for the answers to HTTP-01.
 const ChallengeDir = "/var/lib/bulwarkcp/acme-challenge"
@@ -46,6 +56,8 @@ type Order struct {
 	Challenge   string
 	Provider    string
 	Credentials map[string]string
+	// Profile is one that the CA offers, or "" for its default.
+	Profile string
 	// Replaces is the chain of the certificate this order renews at the same CA, or "".
 	Replaces string
 }
@@ -93,11 +105,17 @@ const (
 	day = 24 * time.Hour
 	// settle keeps a CA that always answers "renew now" from causing a loop.
 	settle = day
+	// brief is a lifetime with little time for a second attempt. Let's Encrypt draws the line there, too.
+	brief = 10 * day
 )
 
-// RenewAt is two thirds into the lifetime, for a CA without renewal information.
+// RenewAt is two thirds into the lifetime, or half of a brief one, for a CA without renewal information.
 func RenewAt(notBefore, notAfter time.Time) time.Time {
-	return notBefore.Add(notAfter.Sub(notBefore) * 2 / 3)
+	lifetime := notAfter.Sub(notBefore)
+	if lifetime < brief {
+		return notBefore.Add(lifetime / 2)
+	}
+	return notBefore.Add(lifetime * 2 / 3)
 }
 
 // RenewInWindow follows RFC 9773: a random time in the suggested window, kept as long as the window contains it.
@@ -112,11 +130,19 @@ func RenewInWindow(current, start, end, notBefore, notAfter time.Time, random fu
 	if earliest := notBefore.Add(settle); current.Before(earliest) {
 		return earliest
 	}
+	// Let's Encrypt suggests half of a brief lifetime, too. Later would leave too few attempts.
+	if lifetime := notAfter.Sub(notBefore); lifetime < brief && current.After(notBefore.Add(lifetime*6/10)) {
+		return RenewAt(notBefore, notAfter)
+	}
 	return current
 }
 
 // RetryAfter is the pause after a number of failures in a row. Let's Encrypt allows five failed checks per name and hour.
-func RetryAfter(failures int64) time.Duration {
+// A certificate for an address has only three days left when its renewal begins.
+func RetryAfter(failures int64, address bool) time.Duration {
 	steps := []time.Duration{time.Hour, 4 * time.Hour, 12 * time.Hour, day}
+	if address {
+		steps = []time.Duration{time.Hour, 2 * time.Hour, 4 * time.Hour}
+	}
 	return steps[min(max(failures-1, 0), int64(len(steps)-1))]
 }

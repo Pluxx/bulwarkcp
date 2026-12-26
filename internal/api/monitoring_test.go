@@ -60,7 +60,7 @@ func TestMetricsAccess(t *testing.T) {
 func TestLimitedAccountsSeeNoDevices(t *testing.T) {
 	for id, want := range map[string]bool{
 		"disk.read": false, "disk.sda.read": true, "net.in": false, "net.backlog_drops": false, "net.eth0.in": true, "raid.md0.degraded": true,
-		"space.root.used": false, "space.mnt_backup.used": true, "cpu.used": false, "site.disk.memory": false,
+		"space.root.used": false, "space.mnt_backup.used": true, "cpu.used": false, "site.disk.memory": false, "stack.game.memory": true,
 	} {
 		if metrics.OfDevice(id) != want {
 			t.Errorf("%s: %v", id, !want)
@@ -283,5 +283,19 @@ func TestTraffic(t *testing.T) {
 	a.as(auth.RoleCustomer).want(404, "not_found", "GET", byDomain, nil)
 	if hours := viewer.want(200, "", "GET", path, nil)["hours"].([]any); len(hours) != 1 || hours[0].(map[string]any)["avg_ms"] != 25.0 {
 		t.Fatalf("hours: %v", hours)
+	}
+}
+
+func TestUptimeAddressIsAName(t *testing.T) {
+	for target, want := range map[string]string{
+		"https://Example.COM/A?b=1#c":             "https://example.com/A?b=1",
+		"http://9.9.9.9/":                         "http://9.9.9.9/",
+		"https://Security\u00a0notice.evil.test/": "",
+		"https://a%E2%80%AEb.test/":               "",
+		"https://<b>.test/":                       "",
+	} {
+		if got, err := uptimeAddress(target); got != want || (err != nil) != (want == "") {
+			t.Errorf("%q: %q, %v", target, got, err)
+		}
 	}
 }

@@ -57,12 +57,8 @@ func TestTokensEndWithTheCredentials(t *testing.T) {
 }
 
 func TestFewerBackupsNeedConfirmation(t *testing.T) {
-	a := newTestAPI(t)
-	site := a.site("shop")
-	target, err := a.Store.CreateBackupTarget(t.Context(), db.CreateBackupTargetParams{Name: "box", Repository: "local:main", PasswordEnc: []byte("x")})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a, _ := newStackAPI(t) // its agent finds no backups
+	site, target := a.site("shop"), a.target("box", "local:main")
 	dev := a.as(auth.RoleDeveloper, site.ID)
 	path := sitePathOf(site, "/backup-plan")
 	plan := func(daily, weekly, monthly int, on bool) map[string]any {
@@ -94,6 +90,14 @@ func TestNamesAreShownAsTheyAre(t *testing.T) {
 		if err := checkName(name); (err == nil) != ok {
 			t.Errorf("%q: %v", name, err)
 		}
+	}
+	for _, bad := range [][2]string{{"Anna https://evil.test", "a@example.com"}, {"WWW.evil", "a@example.com"}, {"evil.test/x", "a@example.com"}, {"a\u202eb", "a@example.com"}, {"Anna", "a\u202e@example.com"}} {
+		if checkAccount(bad[0], bad[1]) == nil {
+			t.Errorf("an account %q", bad)
+		}
+	}
+	if err := checkAccount("J.Smith (St. Clair)", "a@example.com"); err != nil {
+		t.Error(err)
 	}
 	a := newTestAPI(t)
 	site := a.site("shop")

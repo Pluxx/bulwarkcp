@@ -29,7 +29,7 @@ type unitState struct{ loaded, active, enabled bool }
 func siteUnits(site string) []string {
 	return []string{
 		render.SocketUnit(site), render.MainUnit(site), render.FrankenSocketUnit(site), render.FrankenUnit(site),
-		render.MemcachedUnit(site), render.RedisUnit(site), render.PageCacheSocketUnit(site),
+		render.MemcachedUnit(site), render.RedisUnit(site), render.PageCacheSocketUnit(site), render.MailSocketUnit(site),
 	}
 }
 
@@ -74,6 +74,7 @@ func (c *siteChange) units(ctx context.Context, noCode bool) error {
 		render.MemcachedUnit(name):       online && site.MemcachedMB > 0,
 		render.RedisUnit(name):           online && site.RedisMB > 0,
 		render.PageCacheSocketUnit(name): site.PageCache(),
+		render.MailSocketUnit(name):      site.SendsMail(),
 	}
 	var later []string
 	if other, files := otherPHP(site.Site); online && site.Kind == "php" && c.before[other[0]].active {
@@ -112,6 +113,9 @@ func (c *siteChange) units(ctx context.Context, noCode bool) error {
 	if site.Suspended {
 		return c.suspend(ctx)
 	}
+	if err := systemctl(ctx, "enable", "--now", render.IdleTimer); err != nil {
+		return err
+	}
 	if err := c.allowSFTP(); err != nil {
 		return err
 	}
@@ -125,6 +129,11 @@ func (c *siteChange) units(ctx context.Context, noCode bool) error {
 	}
 	if site.PageCache() {
 		if err := c.startPageCacheSocket(ctx); err != nil {
+			return err
+		}
+	}
+	if site.SendsMail() {
+		if err := c.startMailSocket(ctx); err != nil {
 			return err
 		}
 	}
@@ -177,9 +186,6 @@ func (c *siteChange) startCache(ctx context.Context, unit string) error {
 }
 
 func (c *siteChange) startPageCacheSocket(ctx context.Context) error {
-	if err := systemctl(ctx, "enable", "--now", render.IdleTimer); err != nil { // for tidyPageCaches
-		return err
-	}
 	name, socket := c.site.Name, render.PageCacheSocketUnit(c.site.Name)
 	if c.before[socket].active && c.before[socket].enabled && !c.changed[render.UnitDir+socket] {
 		return nil
@@ -211,9 +217,6 @@ func (c *siteChange) startPHP(ctx context.Context, noCode bool) error {
 		}
 	} else if c.before[main].enabled == c.site.Fast() && !c.changed[render.UnitDir+main] && !c.changed[config] && !c.changed[render.EnvPath(name)] {
 		return nil
-	}
-	if err := systemctl(ctx, "enable", "--now", render.IdleTimer); err != nil {
-		return err
 	}
 	if err := c.startWithServer(ctx, main); err != nil {
 		return err
@@ -340,15 +343,12 @@ func unitError(ctx context.Context, unit, message string) error {
 // listener finds the user whose program accepts connections on a TCP port. The agent's own network namespace is
 // empty, so it asks for the one of process 1.
 func listener(port int) (uid int, found bool) {
-	for _, file := range []string{"/proc/1/net/tcp", "/proc/1/net/tcp6"} {
-		data, _ := os.ReadFile(file)
-		if uid, found = parseListener(string(data), port); found {
-			return uid, true
-		}
-	}
-	return 0, false
+	tcp, _ := os.ReadFile("/proc/1/net/tcp")
+	tcp6, _ := os.ReadFile("/proc/1/net/tcp6")
+	return parseListener(string(tcp)+string(tcp6), port)
 }
 
+// parseListener prefers root, because several programs can share a port on different addresses.
 func parseListener(table string, port int) (uid int, found bool) {
 	const listening = "0A"
 	for line := range strings.Lines(table) {
@@ -360,10 +360,18 @@ func parseListener(table string, port int) (uid int, found bool) {
 		if p, err := strconv.ParseUint(hex, 16, 16); err != nil || int(p) != port {
 			continue
 		}
-		uid, err := strconv.Atoi(f[7])
-		return uid, err == nil
+		holder, err := strconv.Atoi(f[7])
+		if err != nil {
+			continue
+		}
+		if holder == 0 {
+			return 0, true
+		}
+		if !found {
+			uid, found = holder, true
+		}
 	}
-	return 0, false
+	return uid, found
 }
 
 func restartMain(ctx context.Context, site ops.Site) error {

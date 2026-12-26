@@ -27,6 +27,7 @@ import (
 	"bulwarkcp/internal/kernel"
 	"bulwarkcp/internal/languages"
 	"bulwarkcp/internal/phpver"
+	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -51,7 +52,8 @@ func (s *Server) may(ctx context.Context, operation string) bool {
 
 // hearsOf hides features about the whole server from people who only look after sites, whether they are on or off.
 func hearsOf(p *auth.Principal, feature string) bool {
-	return feature != "logcheck" || permissions["GetLogCheck"].openTo(p)
+	operation := map[string]string{"logcheck": "GetLogCheck", "diskhealth": "ListDiskHealth"}[feature]
+	return operation == "" || permissions[operation].openTo(p)
 }
 
 func (s *Server) Search(ctx context.Context, in apigen.SearchRequestObject) (apigen.SearchResponseObject, error) {
@@ -155,6 +157,7 @@ func (s *Server) settings(ctx context.Context) (out apigen.PanelSettings, err er
 		Require2Fa: value(jobs.SettingOptional2FA) != "1", AcmeEmail: value(jobs.SettingACMEEmail), AcmeStaging: value(jobs.SettingACMEStaging) == "1",
 		ConfirmActions:      new(value(jobs.SettingConfirmActions) != "0"),
 		PhpWayBack:          new(value(jobs.SettingPHPWayBack) != "0"),
+		SignInAlerts:        new(value(jobs.SettingSignInAlerts) != "0"),
 		AutoRestartHour:     new(jobs.RestartHour(value(jobs.SettingRestartHour))),
 		Http2:               new(value(jobs.SettingHTTP2Off) != "1"),
 		Http3:               new(value(jobs.SettingHTTP3Off) != "1"),
@@ -221,11 +224,18 @@ func (s *Server) cleanSettings(ctx context.Context, in *apigen.PanelSettings) er
 		in.Hostname = ""
 		return s.keepWayIn(ctx, in)
 	}
-	names, err := cleanDomains([]string{in.Hostname})
-	if err != nil || strings.HasPrefix(names[0], "*.") {
-		return badInput("hostname", "%q is not a valid host name, such as panel.example.com.", in.Hostname)
+	if address, err := netip.ParseAddr(strings.Trim(strings.TrimSpace(in.Hostname), "[]")); err == nil {
+		in.Hostname = address.Unmap().String()
+		if err := s.checkPanelAddress(ctx, in); err != nil {
+			return err
+		}
+	} else {
+		names, err := cleanDomains([]string{in.Hostname})
+		if err != nil || strings.HasPrefix(names[0], "*.") {
+			return badInput("hostname", "%q is not a valid host name, such as panel.example.com, or a public IP address of this server.", in.Hostname)
+		}
+		in.Hostname = names[0]
 	}
-	in.Hostname = names[0]
 	if len(networks) == 0 {
 		return badInput("panel_ips", "Enter at least one address that may open the panel. 0.0.0.0/0 and ::/0 allow everyone, which is not recommended.")
 	}
@@ -235,6 +245,54 @@ func (s *Server) cleanSettings(ctx context.Context, in *apigen.PanelSettings) er
 		return err
 	}
 	return s.keepWayIn(ctx, in)
+}
+
+// checkPanelAddress: the certificate needs an address that leads here, and passkeys don't work with one. An address that is in use
+// already may stay, so that the other settings can still be saved after the server has moved.
+func (s *Server) checkPanelAddress(ctx context.Context, in *apigen.PanelSettings) error {
+	address, err := netip.ParseAddr(in.Hostname)
+	if err != nil || address.Zone() != "" || !acme.Public(address) || validate.DomainOrIP(in.Hostname) != nil {
+		return badInput("hostname", "%s is not a public IP address. Let's Encrypt gives certificates only for those.", in.Hostname)
+	}
+	reachable := func(text string) bool {
+		network, err := netip.ParsePrefix(text)
+		if err != nil {
+			single, err := netip.ParseAddr(text)
+			return err == nil && single.Is4() == address.Is4()
+		}
+		return network.Addr().Is4() == address.Is4()
+	}
+	if len(in.PanelIps) > 0 && !slices.ContainsFunc(in.PanelIps, reachable) {
+		return badInput("panel_ips", "Nobody in this list could open %s: IPv4 and IPv6 addresses don't reach each other.", in.Hostname)
+	}
+	current, err := jobs.WantedPanel(ctx, s.Store)
+	if err != nil || current.Hostname == in.Hostname {
+		return err
+	}
+	dns, err := jobs.ServerDNS(ctx, s.Store)
+	if err != nil {
+		return err
+	}
+	if in.ServerIps != nil {
+		dns.Configured = mapAll(*in.ServerIps, netip.MustParseAddr) // checked by cleanServerIPs
+	}
+	mine, err := dns.Addresses()
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(mine, address) {
+		return badInput("hostname", "%s is not a public address of this server. If the server is behind a router or a cloud network, enter its public address under Addresses of this server first.", in.Hostname)
+	}
+	return s.passkeysNotNeeded(ctx)
+}
+
+// passkeysNotNeeded refuses an IP address for the panel while somebody has nothing but passkeys: browsers use them only with names.
+func (s *Server) passkeysNotNeeded(ctx context.Context) error {
+	names, err := s.Store.UsersWithPasskeysOnly(ctx)
+	if err != nil || len(names) == 0 {
+		return err
+	}
+	return badInput("hostname", "Passkeys don't work at an IP address, and these accounts have no authenticator app yet: %s. Without one they couldn't sign in there.", shortList(names))
 }
 
 func cleanServerIPs(texts []string) ([]string, error) {
@@ -267,6 +325,9 @@ func (s *Server) keepWayIn(ctx context.Context, in *apigen.PanelSettings) error 
 	if err != nil || !slices.ContainsFunc(in.PanelIps, func(n string) bool { return sourceContains(n, address) }) {
 		return badInput("panel_ips", "Your own address %s isn't in this list, so you would lock yourself out. Add it first.", req.client.IP)
 	}
+	if target, err := netip.ParseAddr(in.Hostname); err == nil && target.Is4() != address.Unmap().Is4() {
+		return badInput("hostname", "Your own address is %s, and IPv4 and IPv6 addresses don't reach each other, so you may lock yourself out. Use the other kind of address, or do this through an SSH tunnel at http://localhost:8443.", req.client.IP)
+	}
 	return nil
 }
 
@@ -282,6 +343,9 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 	}
 	old, err := s.settings(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if err := stillBase(ctx, old); err != nil {
 		return nil, err
 	}
 	applied, err := jobs.AppliedPanel(ctx, s.Store)
@@ -300,6 +364,9 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 	if next.PhpWayBack == nil {
 		next.PhpWayBack = old.PhpWayBack
 	}
+	if next.SignInAlerts == nil {
+		next.SignInAlerts = old.SignInAlerts
+	}
 	if next.AutoRestartHour == nil {
 		next.AutoRestartHour = old.AutoRestartHour
 	}
@@ -313,7 +380,8 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 		next.SaveMemory = old.SaveMemory
 	}
 	// Who gets in, and how, is never decided by an open browser alone.
-	opens := next.Hostname != old.Hostname || !slices.Equal(next.PanelIps, old.PanelIps) || (old.Require2Fa && !next.Require2Fa)
+	opens := next.Hostname != old.Hostname || !slices.Equal(next.PanelIps, old.PanelIps) || (old.Require2Fa && !next.Require2Fa) ||
+		(*old.SignInAlerts && !*next.SignInAlerts)
 	if opens && !s.Auth.RecentlyConfirmed(who(ctx).Session) {
 		return nil, errReauth
 	}
@@ -329,10 +397,15 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 		if err := languages.Save(ctx, q, *next.Languages); err != nil {
 			return err
 		}
+		next.Languages = ptr(languages.Enabled(ctx, &store.Store{Queries: q}))
+		if err := jobs.RecordSettings(ctx, q, s.Box, old, next); err != nil {
+			return err
+		}
 		for key, value := range map[string]string{
 			jobs.SettingOptional2FA: itoa(int(flag(!next.Require2Fa))), jobs.SettingACMEEmail: next.AcmeEmail, jobs.SettingACMEStaging: itoa(int(flag(next.AcmeStaging))),
 			jobs.SettingRestartHour: itoa(*next.AutoRestartHour), jobs.SettingHTTP2Off: itoa(int(flag(!*next.Http2))), jobs.SettingHTTP3Off: itoa(int(flag(!*next.Http3))),
 			jobs.SettingPHPWayBack:     itoa(int(flag(*next.PhpWayBack))),
+			jobs.SettingSignInAlerts:   itoa(int(flag(*next.SignInAlerts))),
 			jobs.SettingConfirmActions: itoa(int(flag(*next.ConfirmActions))),
 			jobs.SettingAutoUpdates:    itoa(int(flag(next.AutoSecurityUpdates))), jobs.SettingReport: string(next.Report),
 			jobs.SettingHostnameWanted: next.Hostname, jobs.SettingPanelIPs: toJSON(next.PanelIps), jobs.SettingServerIPs: toJSON(next.ServerIps),
@@ -391,7 +464,8 @@ var components = []component{
 	{"memcached", "Memcached", fromDistribution, "/usr/bin/memcached"}, {"redis", "Redis", fromDistribution, "/usr/bin/redis-server"},
 	// The package of the panel needs these three, so they are always there.
 	{"nginx", "nginx", fromDistribution, ""}, {"ssh", "OpenSSH", fromDistribution, ""}, {"git", "Git", fromDistribution, "/usr/bin/git"},
-	{"restic", "restic", fromDistribution, "/usr/bin/restic"}, {"rclone", "rclone", "rclone.org", "/opt/bulwarkcp/rclone/rclone"}, {"composer", "Composer", "getcomposer.org", "/usr/local/bin/composer"},
+	{"restic", "restic", fromDistribution, "/usr/bin/restic"}, {"rclone", "rclone", "rclone.org", "/opt/bulwarkcp/rclone/rclone"},
+	{"smartmontools", "smartmontools", fromDistribution, "/usr/sbin/smartctl"}, {"composer", "Composer", "getcomposer.org", "/usr/local/bin/composer"},
 	{"wp-cli", "WP-CLI", "wp-cli.org", "/usr/local/bin/wp"},
 	{"node20", "Node.js 20", "nodejs.org", ""}, {"node22", "Node.js 22", "nodejs.org", ""}, {"node24", "Node.js 24", "nodejs.org", ""}, {"node26", "Node.js 26", "nodejs.org", ""},
 }
@@ -449,6 +523,9 @@ func (s *Server) GetSystem(ctx context.Context, _ apigen.GetSystemRequestObject)
 	stale, err := s.ownSites(ctx, info.SitesToRestart)
 	if err != nil {
 		return nil, err
+	}
+	if !who(ctx).AllSites() {
+		info.StacksToRestart = nil
 	}
 	var franken *string
 	if info.Frankenphp != "" {
@@ -517,6 +594,9 @@ func (s *Server) serverFeature(ctx context.Context, name string) error {
 	if name == "rclone" && !features.Enabled(ctx, s.Store, "cloud") {
 		return errCloudOff
 	}
+	if name == "smartmontools" && !features.Enabled(ctx, s.Store, "diskhealth") {
+		return problem(http.StatusConflict, "feature_off", "Disk health is switched off. An owner can switch it on under Settings, Features, which installs this.")
+	}
 	if !slices.Contains([]string{"mariadb", "postgresql", "ldb"}, name) || features.Enabled(ctx, s.Store, "databases") {
 		return nil
 	}
@@ -539,7 +619,7 @@ func (s *Server) InstallComponent(ctx context.Context, in apigen.InstallComponen
 func (s *Server) ListPackages(ctx context.Context, _ apigen.ListPackagesRequestObject) (apigen.ListPackagesResponseObject, error) {
 	res, err := s.Agent.PackageList(ctx, ops.PackageListIn{})
 	return apigen.ListPackages200JSONResponse(mapAll(res.Packages, func(p ops.Package) apigen.Package {
-		return apigen.Package{Name: p.Name, Current: p.Current, Candidate: p.Candidate, Security: p.Security}
+		return apigen.Package{Name: p.Name, Current: p.Current, Candidate: p.Candidate, Security: p.Security, Held: &p.Held}
 	})), err
 }
 

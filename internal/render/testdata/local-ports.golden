@@ -15,7 +15,7 @@ table inet bulwarkcp_local {
 	}
 	set services {
 		type inet_service
-		elements = { 3306, 5432, 8443, 844, 17422 }
+		elements = { 222, 844, 2222, 3306, 5432, 8443, 17422 }
 	}
 	set taken {
 		type inet_proto . inet_service
@@ -30,6 +30,7 @@ table inet bulwarkcp_local {
 	chain output {
 		type filter hook output priority filter; policy accept;
 		meta skuid @tenants goto tenant
+		meta skuid 61184-65519 meta skgid 65534 goto fetch comment "Git and benchmarks: strangers choose the address"
 		meta skuid 61184-65519 goto metadata comment "Users that systemd makes for one service, such as packs"
 		meta skuid 0 meta skgid 997 goto storage comment "Backups"
 	}
@@ -40,7 +41,7 @@ table inet bulwarkcp_local {
 		ip6 daddr { fd00:ec2::254, fd20:ce::254, fd00:42::42, fd00:a9fe:a9fe::1, fe80::/10 } reject
 		fib daddr type unicast accept
 		fib daddr type != local reject comment "Broadcast, multicast and anycast also reach programs of this server"
-		meta l4proto { tcp, udp } th dport { 8443, 844, 17422 } reject comment "Panel and CrowdSec"
+		meta l4proto { tcp, udp } th dport { 222, 844, 2222, 8443, 17422 } reject comment "Panel, CrowdSec and SSH"
 		meta skuid . meta l4proto . th dport @own accept
 		meta l4proto . th dport @taken reject
 		meta skuid @stacks reject comment "A stack gets nothing else of this server"
@@ -50,6 +51,14 @@ table inet bulwarkcp_local {
 		meta l4proto { tcp, udp } th sport @services drop
 		meta skuid . meta l4proto . th sport @own accept
 		meta l4proto . th sport @taken drop
+	}
+	# systemd closes private networks, but not the public address of this server nor the other ports of a DNS server.
+	chain fetch {
+		meta l4proto { tcp, udp } th dport 53 accept
+		ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 168.63.129.16/32, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4 } reject
+		ip6 daddr { ::/96, ::ffff:0.0.0.0/96, 64:ff9b::/96, 64:ff9b:1::/48, 2002::/16, fc00::/7, fe80::/10, fec0::/10, ff00::/8 } reject
+		fib daddr type local tcp dport { 22, 80, 443 } accept
+		fib daddr type local reject
 	}
 	# In some clouds the DNS server has the same address, and systemd can't filter ports (ADR 029).
 	chain metadata {

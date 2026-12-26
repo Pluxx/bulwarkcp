@@ -40,7 +40,7 @@
     <Section title={t('open')}>
       {#snippet actions()}{#if allowed('listChannels')}<a class="link text-[13px]" href="/monitoring/channels">{t('channels')}</a>{/if}{/snippet}
       {#if current.length === 0}<EmptyState icon="circle-check" heading="h3" title={t('calm')} text={t('calmText')} />{/if}
-      <ul class="divide-y divide-border">
+      <ul class="space-y-2 p-2">
         {#each current as alert (alert.id)}
           <AlertItem {alert} heading="h3"><AlertAction {alert} /><AskButton subject={alert.title} question={`${t('ask', { alert: alert.title })}\n${alert.detail}`} /></AlertItem>
         {/each}

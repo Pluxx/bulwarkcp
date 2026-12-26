@@ -37,6 +37,8 @@ func (p *alertPages) of(ctx context.Context, a db.Alert) (string, error) {
 		return p.allowed(ctx, "StartCloudSignIn", "/backups"), nil
 	case "backup", "backup-second":
 		return p.allowed(ctx, "ListBackupTargets", fmt.Sprintf("/backups?site=%d", topic.ID())), nil
+	case "stack-backup":
+		return p.allowed(ctx, "GetStackBackupPlan", fmt.Sprintf("/docker/%d?tab=backups", topic.ID())), nil
 	case "certificate":
 		if a.SiteID == nil {
 			return "/certificates", nil
@@ -53,13 +55,19 @@ func (p *alertPages) of(ctx context.Context, a db.Alert) (string, error) {
 		return p.allowed(ctx, "DeploySite", fmt.Sprintf("/sites/%d/deploy", topic.ID())), nil
 	case "customer-storage":
 		return p.allowed(ctx, "ListUsers", "/users"), nil
-	case "sign-in":
+	case "sign-in", jobs.NewBrowserTopic:
 		if topic.ID() == who(ctx).User.ID {
 			return "/account", nil
 		}
 		return p.allowed(ctx, "ListUsers", "/users"), nil
 	case "pack":
 		return p.allowed(ctx, "ListPacks", "/system/components"), nil
+	case "disk":
+		return p.allowed(ctx, "ListDiskHealth", "/monitoring/disks"), nil
+	case "mail", "mail-limit":
+		return p.allowed(ctx, "GetMail", "/system/mail"), nil
+	case "quota":
+		return p.allowed(ctx, "GetQuota", "/system/storage-limits"), nil
 	case "logcheck":
 		return p.allowed(ctx, "GetLogCheck", "/monitoring/log-check"), nil
 	case "changeset":

@@ -34,6 +34,7 @@ type Response struct {
 }
 
 // Error codes: invalid, not_found, conflict, failed, denied, version, canceled, sign_in (a cloud account has to be connected again).
+// ssh.apply says why it refuses: port_taken, no_admin_key, no_other_admin, foreign_setting.
 type Error struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`

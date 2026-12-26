@@ -129,7 +129,10 @@ UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
     SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= ?1
       AND (j.lock_key = '' OR NOT EXISTS (
         SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= ?1))))
-      AND (j.kind <> 'backup.run' OR NOT EXISTS (SELECT 1 FROM jobs b WHERE b.kind = 'backup.run' AND b.state = 'running'))
+      AND (j.kind NOT IN ('backup.run', 'stack.backup', 'panel.backup') OR NOT EXISTS (
+        SELECT 1 FROM jobs b WHERE b.kind IN ('backup.run', 'stack.backup', 'panel.backup') AND b.state = 'running'))
+      AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.state = 'running' AND (
+        i.kind = 'site' AND i.name = (SELECT name FROM sites WHERE id = j.site_id) OR i.kind = 'stack' AND i.name = (SELECT name FROM stacks WHERE id = j.stack_id)))
       AND (j.kind <> 'feature.set' OR NOT EXISTS (
         SELECT 1 FROM jobs s WHERE s.stack_id IS NOT NULL AND (s.state = 'running' OR (s.state = 'queued' AND s.id < j.id))))
       AND (j.stack_id IS NULL OR NOT EXISTS (
@@ -144,6 +147,7 @@ UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
 
 // Jobs with the same lock run in order. One that waits for its time holds up nobody.
 // One backup at a time: a night full of them must not keep people's jobs waiting.
+// A site or stack that is being rebuilt from its backup is left alone.
 // Switching a feature and work on stacks wait for each other in order, so that no stack starts while Docker is switched off.
 // Of each customer one job runs at a time, and of all together two, so that nobody else has to wait for them.
 func (q *Queries) ClaimJob(ctx context.Context, now int64) (Job, error) {

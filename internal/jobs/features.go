@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/events"
@@ -48,6 +49,9 @@ func SwitchOff(ctx context.Context, s *store.Store, name string) error {
 	if err := features.Set(ctx, s, name, false); err != nil {
 		return err
 	}
+	if name == diskFeature {
+		return forgetDisks(ctx, s)
+	}
 	if name != "agents" {
 		return nil
 	}
@@ -84,6 +88,14 @@ func switchOff(ctx context.Context, r *Run, name string) error {
 		}
 		_, err := r.Agent.SiteShellKeys(ctx, ops.SiteShellKeysIn{Keys: []string{}})
 		return err
+	case mailFeature:
+		if err := switchOffMail(ctx, r); err != nil {
+			return err
+		}
+	case quotaFeature:
+		if err := switchOffQuota(ctx, r); err != nil {
+			return err
+		}
 	}
 	return SwitchOff(context.WithoutCancel(ctx), r.Store, name)
 }
@@ -109,8 +121,21 @@ func switchOn(ctx context.Context, r *Run, name string) error {
 			return err
 		}
 	}
+	if name == mailFeature {
+		if err := switchOnMail(ctx, r); err != nil {
+			return err
+		}
+	}
+	if name == quotaFeature {
+		if err := switchOnQuota(ctx, r); err != nil {
+			return err
+		}
+	}
 	if err := features.Set(ctx, r.Store, name, true); err != nil {
 		return err
+	}
+	if name == diskFeature {
+		return startDiskCheck(ctx, r.Deps, diskCheckArgs{}, time.Time{})
 	}
 	if name == "docker" {
 		return resumeStacks(ctx, r)

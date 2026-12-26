@@ -48,7 +48,7 @@
 {#snippet sources(rule: Rule)}{rule.sources.length ? rule.sources.slice(0, 2).join(', ') : t('everyone')}{#if rule.sources.length > 2}{' '}{t('others', { count: rule.sources.length - 2 })}{/if}{/snippet}
 {#snippet what(rule: Rule)}
   <span class="font-medium break-words">{title(rule)}</span>
-  {#if rule.stack}<span class="flex items-start gap-1 text-xs text-muted"><Icon name="container" class="mt-px size-3.5" /><span>{t('stack', { stack: rule.stack })} {#if rule.stack_id}<a class="link" href="/docker/{rule.stack_id}?tab=settings">{t('change')}</a>{/if}</span></span>{/if}
+  {#if rule.stack}<span class="flex items-start gap-1 text-xs text-muted"><Icon name="docker" class="mt-px size-3.5" /><span>{t('stack', { stack: rule.stack })} {#if rule.stack_id}<a class="link" href="/docker/{rule.stack_id}?tab=settings">{t('change')}</a>{/if}</span></span>{/if}
   <span class="block text-xs text-muted sm:hidden">{@render sources(rule)}{#if !rule.enabled}, {t('off')}{/if}</span>
 {/snippet}
 {#snippet port(rule: Rule)}<span class="font-mono text-xs whitespace-nowrap">{portsText(rule)}</span>{/snippet}

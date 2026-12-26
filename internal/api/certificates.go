@@ -18,6 +18,7 @@ import (
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/siteconf"
+	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -227,6 +228,11 @@ func (s *Server) requestIn(ctx context.Context, q *db.Queries, domains []string,
 	if err != nil {
 		return 0, err
 	}
+	if limited {
+		if certs, err = reusable(ctx, q, certs, domains); err != nil {
+			return 0, err
+		}
+	}
 	var cert db.Certificate
 	method := db.SetCertificateMethodParams{Challenge: string(in.Challenge), DnsAccountID: in.DNSAccountID}
 	sameMethod := func(c db.Certificate) bool {
@@ -273,6 +279,26 @@ func (s *Server) requestIn(ctx context.Context, q *db.Queries, domains []string,
 		}
 	}
 	return s.enqueueIn(ctx, q, jobs.IssueSpec(cert, siteID))
+}
+
+// reusable leaves out certificates that nobody has proved to the site in question: a name whose site is gone can be added by anybody. One
+// that was never issued holds nothing, but its failures count.
+func reusable(ctx context.Context, q *db.Queries, certs []db.Certificate, domains []string) ([]db.Certificate, error) {
+	var out []db.Certificate
+	for _, c := range certs {
+		if !sameNames(certificateDomains(c), domains) {
+			continue
+		}
+		sites, err := q.SitesOfCertificate(ctx, &c.ID)
+		if err != nil {
+			return nil, err
+		}
+		within := func(site db.Site) bool { return site.State != "trashed" && who(ctx).CanSite(site.ID) }
+		if c.NotAfter == 0 || slices.ContainsFunc(sites, within) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 func awaitsCertificate(ctx context.Context, q *db.Queries, site db.Site) (bool, error) {
@@ -366,8 +392,15 @@ func (s *Server) UploadCertificate(ctx context.Context, in apigen.UploadCertific
 	}
 	var jobID int64
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+		owner := isOwner(ctx)
+		if err := checkPanelUpload(ctx, q, name, pair, owner); err != nil {
+			return err
+		}
 		cert, err := s.storeUpload(ctx, q, name, pair)
 		if err != nil {
+			return err
+		}
+		if err := jobs.MarkUpload(ctx, q, name, owner); err != nil {
 			return err
 		}
 		spec := jobs.IssueSpec(cert, nil)
@@ -385,6 +418,21 @@ func (s *Server) UploadCertificate(ctx context.Context, in apigen.UploadCertific
 	}
 	s.announce(ctx, jobID)
 	return apigen.UploadCertificate202JSONResponse{JobID: jobID}, nil
+}
+
+// checkPanelUpload protects the certificate that the panel itself uses: whoever replaces it could read everybody's sign-in.
+func checkPanelUpload(ctx context.Context, q *db.Queries, name string, pair acme.KeyPair, owner bool) error {
+	panel, err := jobs.AppliedPanel(ctx, &store.Store{Queries: q})
+	if err != nil || panel.Certificate != name {
+		return err
+	}
+	if !acme.Covers(pair.Domains, panel.Hostname) {
+		return badInput("certificate_pem", "The panel itself uses this certificate for %s, which the new one doesn't cover.", panel.Hostname)
+	}
+	if !owner && !acme.Trusted(pair.ChainPEM, panel.Hostname, time.Now()) {
+		return badInput("certificate_pem", "The panel itself uses this certificate, so only an owner can replace it with one that browsers don't trust.")
+	}
+	return nil
 }
 
 // storeUpload creates a certificate or replaces the one uploaded before under this name.

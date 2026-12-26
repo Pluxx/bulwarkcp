@@ -60,17 +60,17 @@ DELETE FROM site_top_paths WHERE day < ?;
 -- name: DueUptimeChecks :many
 SELECT c.* FROM uptime_checks c LEFT JOIN sites s ON s.id = c.site_id
 WHERE c.enabled = 1 AND (c.site_id IS NULL OR s.state = 'active')
-  AND c.checked_at + CASE WHEN c.failures IN (1, 2) THEN 30 ELSE c.interval_s END <= CAST(sqlc.arg(now) AS INTEGER) ORDER BY c.checked_at LIMIT 200;
+  AND c.checked_at + CASE WHEN c.failures > 0 AND c.failures < c.alert_after THEN 30 ELSE c.interval_s END <= CAST(sqlc.arg(now) AS INTEGER) ORDER BY c.checked_at LIMIT 200;
 -- name: ListUptimeChecks :many
 SELECT * FROM uptime_checks ORDER BY url, id;
 -- name: GetUptimeCheck :one
 SELECT * FROM uptime_checks WHERE id = ?;
 -- name: CreateUptimeCheck :one
-INSERT INTO uptime_checks (site_id, url, keyword, interval_s, enabled) VALUES (?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO uptime_checks (id, site_id, kind, url, keyword, options, alert_after, interval_s, enabled) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'uptime_checks'), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id;
 -- name: UpdateUptimeCheck :exec
-UPDATE uptime_checks SET site_id = ?, url = ?, keyword = ?, interval_s = ?, enabled = ?, state = 'unknown', failures = 0, last_error = '', checked_at = 0 WHERE id = ?;
+UPDATE uptime_checks SET site_id = ?, kind = ?, url = ?, keyword = ?, options = ?, alert_after = ?, interval_s = ?, enabled = ?, state = 'unknown', failures = 0, last_error = '', checked_at = 0 WHERE id = ?;
 -- name: SetUptimeResult :execrows
-UPDATE uptime_checks SET state = ?, failures = ?, last_ms = ?, last_error = ?, checked_at = ? WHERE id = ? AND url = ?;
+UPDATE uptime_checks SET state = ?, failures = ?, last_ms = ?, last_error = ?, checked_at = ? WHERE id = ? AND kind = ? AND url = ? AND options = ?;
 -- name: DeleteUptimeCheck :exec
 DELETE FROM uptime_checks WHERE id = ?;
 -- name: DomainsOfSite :many
@@ -98,7 +98,7 @@ SELECT * FROM channels ORDER BY name, id;
 -- name: GetChannel :one
 SELECT * FROM channels WHERE id = ?;
 -- name: CreateChannel :one
-INSERT INTO channels (name, kind, config_enc, min_severity, enabled) VALUES (?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO channels (id, name, kind, config_enc, min_severity, enabled) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'channels'), ?, ?, ?, ?, ?) RETURNING id;
 -- name: UpdateChannel :exec
 UPDATE channels SET name = ?, kind = ?, config_enc = ?, min_severity = ?, enabled = ?, last_error = '' WHERE id = ?;
 -- name: SetChannelError :exec

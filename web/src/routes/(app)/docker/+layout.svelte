@@ -15,5 +15,5 @@
   {@render children()}
 {:else}
   <PageHeader title={t('title')} />
-  <Page>{#if can('admin')}<FeatureGate name="docker" icon="container" />{:else}<Forbidden />{/if}</Page>
+  <Page>{#if can('admin')}<FeatureGate name="docker" icon="docker" />{:else}<Forbidden />{/if}</Page>
 {/if}

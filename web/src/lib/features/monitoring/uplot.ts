@@ -38,7 +38,7 @@ export function createChart(host: HTMLElement, { lines, unit, max, warn, height,
   const day = new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short' });
 
   const chart = new uPlot({
-    width: Math.max(host.clientWidth, 120), height, padding: [8, 24, 0, 0], // right: half of the last time
+    width: Math.max(host.clientWidth, 120), height, padding: [8, 28, 0, 0], // right: half of the last time
     legend: { show: false },
     cursor: { sync: { key: sync }, drag: { x: false, y: false }, points: { size: 7, fill: (_, i) => color(i - 1), stroke: () => cssVar('--o-surface') } },
     scales: {
@@ -91,6 +91,14 @@ export function createChart(host: HTMLElement, { lines, unit, max, warn, height,
       }],
     },
   }, undefined, host);
+
+  // A finger drags the crosshair sideways; up and down it still scrolls the page.
+  chart.over.style.touchAction = 'pan-y';
+  chart.over.addEventListener('pointermove', (event) => {
+    if (event.pointerType !== 'touch') return;
+    const { left, top } = chart.over.getBoundingClientRect();
+    chart.setCursor({ left: event.clientX - left, top: event.clientY - top });
+  });
 
   // In the next frame: changing sizes inside the observer makes the browser report a loop.
   let frame = 0;

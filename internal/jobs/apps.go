@@ -90,8 +90,11 @@ func addAppCron(ctx context.Context, r *Run, site db.Site, app apps.App) error {
 	if !app.Cron.OnDemand {
 		c.Enabled = 1
 	}
-	c.ID, err = r.Store.CreateCronJob(ctx, db.CreateCronJobParams{
-		SiteID: c.SiteID, Name: c.Name, Schedule: c.Schedule, Command: c.Command, TimeoutS: c.TimeoutS, Enabled: c.Enabled, CreatedAt: time.Now().Unix(),
+	err = r.Store.Tx(ctx, func(q *db.Queries) error {
+		c, err = AddCron(ctx, q, r.Box, db.CreateCronJobParams{
+			SiteID: c.SiteID, Name: c.Name, Schedule: c.Schedule, Command: c.Command, TimeoutS: c.TimeoutS, Enabled: c.Enabled, CreatedAt: time.Now().Unix(),
+		})
+		return err
 	})
 	if err != nil {
 		return err
@@ -109,7 +112,7 @@ func init() {
 		if _, err := r.Agent.SiteAppInstall(ctx, ops.SiteAppInstallIn{Name: site.Name, App: a.Setup.App, Check: true}); err != nil {
 			return errors.Join(err, restoreConfig(context.WithoutCancel(ctx), r, a.SiteID, a.Applied, a.Previous)) // an earlier job may have applied it
 		}
-		if err := applyOrRevert(ctx, r, SiteArgs{SiteID: a.SiteID, Previous: a.Previous}); err != nil {
+		if err := applyOrRevert(ctx, r, SiteArgs{SiteID: a.SiteID, Previous: a.Previous, Applied: a.Applied}); err != nil {
 			return err
 		}
 		if app, _ := apps.Find(a.Setup.App); app.Admin {
@@ -140,7 +143,7 @@ func revertConfig(ctx context.Context, r *Run, siteID int64, applied, previous s
 			return err
 		}
 		changed = true
-		return q.SetSiteConfig(ctx, db.SetSiteConfigParams{Config: previous, ID: siteID})
+		return StoreSiteConfig(ctx, q, r.Box, siteID, previous)
 	})
 	return changed && err == nil, err
 }

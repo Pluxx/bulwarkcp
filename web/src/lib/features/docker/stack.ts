@@ -1,4 +1,4 @@
-import { api, ok } from '#lib/api/client.ts';
+import { api, ApiError, ok } from '#lib/api/client.ts';
 import type { Schemas } from '#lib/api/types.ts';
 import { keys } from '#lib/keys.ts';
 import type { IconName } from '#lib/ui/icons.ts';
@@ -7,10 +7,22 @@ export type Stack = Schemas['Stack'];
 export type Recipe = Schemas['Recipe'];
 export type Port = Schemas['StackPort'];
 export type Limits = Schemas['Limits'];
+export type StackPlan = Schemas['StackBackupPlan'];
+export type StackBackup = Schemas['StackBackup'];
 export type Finding = Schemas['ComposeFinding'];
 
 export const stacksOptions = () => ({ queryKey: keys.stacks.list, queryFn: () => ok(api.GET('/stacks')) });
 export const stackOptions = (id: number) => ({ queryKey: keys.stacks.one(id), queryFn: () => ok(api.GET('/stacks/{id}', { params: { path: { id } } })) });
+/** null without a schedule. */
+export const stackPlanOptions = (id: number) => ({
+  queryKey: keys.stacks.backupPlan(id),
+  queryFn: () => ok(api.GET('/stacks/{id}/backup-plan', { params: { path: { id } } })).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
+  }),
+});
+/** Reads the target, which can take a while. */
+export const stackBackupsOptions = (id: number) => ({ queryKey: keys.stackBackups(id), queryFn: () => ok(api.GET('/stacks/{id}/backups', { params: { path: { id } } })) });
 export const recipesOptions = () => ({ queryKey: keys.recipes, queryFn: () => ok(api.GET('/recipes')), staleTime: Infinity });
 
 const ICONS: Record<string, IconName> = {

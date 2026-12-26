@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
@@ -188,6 +189,8 @@ type CronUnit struct {
 	Site     string
 	ID       int64
 	Schedule string
+	OnceAt   int64 // in place of Schedule
+	CatchUp  bool
 	Command  []string // resolved
 	Path     string
 	Timeout  int
@@ -198,6 +201,14 @@ type CronUnit struct {
 func (c CronUnit) Name() string { return fmt.Sprintf("bulwarkcp-cron-%s-%d", c.Site, c.ID) }
 func (c CronUnit) App() string  { return AppDir(c.Site) }
 func (c CronUnit) Home() string { return HomeDir(c.Site) }
+
+// Calendar is when the timer runs the command.
+func (c CronUnit) Calendar() string {
+	if c.OnceAt > 0 {
+		return time.Unix(c.OnceAt, 0).UTC().Format("2006-01-02 15:04:05") + " UTC"
+	}
+	return c.Schedule
+}
 
 // Render returns the service and the timer.
 func (c CronUnit) Render() (service, timer []byte, err error) {

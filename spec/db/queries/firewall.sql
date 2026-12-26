@@ -7,7 +7,7 @@ SELECT * FROM firewall_rules WHERE id = ?;
 -- name: CountFirewallRules :one
 SELECT count(*) FROM firewall_rules;
 -- name: CreateFirewallRule :one
-INSERT INTO firewall_rules (port, port_end, protocol, sources, rate_per_minute, comment, enabled) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO firewall_rules (id, port, port_end, protocol, sources, rate_per_minute, comment, enabled) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'firewall_rules'), ?, ?, ?, ?, ?, ?, ?) RETURNING id;
 -- name: UpdateFirewallRule :exec
 UPDATE firewall_rules SET port = ?, port_end = ?, protocol = ?, sources = ?, rate_per_minute = ?, comment = ?, enabled = ? WHERE id = ?;
 -- name: DeleteFirewallRule :exec

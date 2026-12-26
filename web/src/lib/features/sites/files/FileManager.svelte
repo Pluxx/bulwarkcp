@@ -17,8 +17,10 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import Time from '#lib/ui/Time.svelte';
+  import { allowed } from '#lib/session.svelte.ts';
   import { run } from '../actions.ts';
   import EntryDialog from './EntryDialog.svelte';
+  import FetchDialog from './FetchDialog.svelte';
   import FileSearch from './FileSearch.svelte';
   import { folderKey, folderOptions, readAhead, siteId } from './folders.ts';
   import { editable, isZip, join, nameOf, originOf, parentOf, ROOT, trailOf, viewable, type Entry } from './paths.ts';
@@ -27,7 +29,7 @@
   import type { Uploads } from './uploads.svelte.ts';
 
   const t = messages('sites.fileManager', {
-    label: 'Files', path: 'Folder', root: 'Site files', name: 'Name', size: 'Size', modified: 'Changed', access: 'Access', actions: 'Actions', filter: 'Filter this folder', upload: 'Upload', newItem: 'New', folder: 'New folder', file: 'New file', search: 'Find text', more: 'Actions for {name}',
+    label: 'Files', path: 'Folder', root: 'Site files', name: 'Name', size: 'Size', modified: 'Changed', access: 'Access', actions: 'Actions', filter: 'Filter this folder', upload: 'Upload', fromUrl: 'From a URL', newItem: 'New', folder: 'New folder', file: 'New file', search: 'Find text', more: 'Actions for {name}',
     edit: 'Edit', view: 'View', open: 'Open', download: 'Download', rename: 'Rename or move', permissions: 'Change access', zip: 'Pack into a zip', unzip: 'Unpack', remove: 'Delete',
     normal: 'Normal', private: 'Private', readonly: 'Read only', executable: 'Executable', tooOpen: 'Everyone may change it', link: 'Link',
     empty: 'This folder is empty', emptyText: 'Upload files or drop them here.', drop: 'Drop the files to upload them to this folder', truncated: 'This folder has more entries than can be shown. Use “Find text” or SFTP for the rest.',
@@ -55,6 +57,7 @@
   let viewing = $state.raw<{ entry: Entry; path: string }>();
   const view = (entry: Entry) => (viewing = { entry, path: join(folder, entry.name) });
   let searching = $state<string>();
+  let fetching = $state.raw<{ folder: string; taken: string[] }>();
   let dragging = $state(false);
   let picker: HTMLInputElement;
   let list = $state<HTMLElement>();
@@ -235,6 +238,7 @@
   <Menu label={t('newItem')} class="btn btn-sm" items={[{ label: t('folder'), icon: 'folder', run: () => ask('folder') }, { label: t('file'), icon: 'file', run: () => ask('file') }]}>
     {#snippet trigger()}<Icon name="plus" />{t('newItem')}<Icon name="chevron-down" />{/snippet}
   </Menu>
+  {#if allowed('fetchFile')}<button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={() => (fetching = { folder, taken: query.data?.entries.map(({ name }) => name) ?? [] })}><Icon name="link" />{t('fromUrl')}</button>{/if}
   <button type="button" class="btn btn-sm btn-primary" disabled={!query.data || loading} onclick={() => picker.click()}><Icon name="upload" />{t('upload')}</button>
 </div>
 
@@ -284,6 +288,7 @@
     }} />
 {/if}
 {#if viewing}{const { entry, path } = $derived(viewing)}{#await import('./ImageView.svelte') then { default: ImageView }}<ImageView name={entry.name} size={entry.size} src={rawUrl(path)} onclose={() => (viewing = undefined)} />{/await}{/if}
+{#if fetching}{const { folder: at, taken } = $derived(fetching)}<FetchDialog folder={at} {taken} onclose={() => (fetching = undefined)} ondone={() => refresh(at)} />{/if}
 {#if searching !== undefined}<FileSearch folder={searching} {editUrl} onclose={() => (searching = undefined)} />{/if}
 
 <style>

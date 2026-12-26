@@ -255,6 +255,29 @@ func TestNewSitesCountTowardsTheCertificatesOfADay(t *testing.T) {
 	p.want(202, "", "POST", "/sites", site)
 }
 
+// A change of the customer that fails later must not bring the old limits back.
+func TestLoweredLimitsHaveNoWayBack(t *testing.T) {
+	a := newTestAPI(t)
+	site := a.site("shop")
+	owner, p := a.as(auth.RoleOwner), a.as(auth.RoleCustomer, site.ID)
+	a.exec("UPDATE sites SET state = 'active', config = json_set(config, '$.limits', json(?))", toJSON(customerLimits(db.Customer{MemoryMb: 256, CpuPercent: 50})))
+	a.exec("UPDATE customers SET memory_mb = 256, cpu_percent = 50")
+	path := fmt.Sprintf("/users/%d", p.user.ID)
+	owner.want(204, "", "PUT", path, map[string]any{"role": "customer", "disabled": false, "site_ids": []int64{site.ID},
+		"customer": map[string]any{"sites": 2, "databases": 1, "disk_mb": 100, "memory_mb": 128, "cpu_percent": 25, "shell": false}})
+	if n := a.number("SELECT count(*) FROM jobs WHERE kind = 'site.apply'"); n != 1 {
+		t.Fatal("jobs that apply the limits:", n)
+	}
+	var sealed []byte
+	if err := a.Store.DB.QueryRowContext(t.Context(), "SELECT args_enc FROM jobs WHERE kind = 'site.apply'").Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	var args jobs.SiteArgs
+	if err := a.Box.OpenJSON("job", sealed, &args); err != nil || args.Previous != "" {
+		t.Error("it can go back to the old limits:", args, err)
+	}
+}
+
 func TestSitesFollowTheCustomer(t *testing.T) {
 	a := newTestAPI(t)
 	running, stopped := a.site("running"), a.site("stopped")

@@ -53,7 +53,10 @@ func (s *Server) storedBody(ctx context.Context, c toolCaller, t toolSpec, args 
 }
 
 func cronBody(row db.CronJob) map[string]any {
-	return map[string]any{"name": row.Name, "schedule": row.Schedule, "command": fromJSON[[]any](row.Command), "timeout_s": row.TimeoutS, "enabled": row.Enabled != 0}
+	return map[string]any{
+		"name": row.Name, "schedule": row.Schedule, "once_at": row.OnceAt, "catch_up": row.CatchUp != 0,
+		"command": fromJSON[[]any](row.Command), "timeout_s": row.TimeoutS, "enabled": row.Enabled != 0,
+	}
 }
 
 // merge puts one object over another. Lists and plain values are replaced as a whole.

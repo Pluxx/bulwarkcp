@@ -8,6 +8,7 @@ import (
 
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
+	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -105,6 +106,13 @@ func (s *Server) UpdateUser(ctx context.Context, in apigen.UpdateUserRequestObje
 		if started, err = s.saveCustomer(ctx, q, before, limits, in.Body.Disabled); err != nil {
 			return err
 		}
+		id, err := jobs.EnqueueQuotas(ctx, q, func(spec jobs.Spec) (int64, error) { return s.enqueueIn(ctx, q, spec) })
+		if err != nil {
+			return err
+		}
+		if id != 0 {
+			started = append(started, id)
+		}
 		return ownerLeft(ctx, q)
 	})
 	if err == nil {
@@ -139,6 +147,7 @@ func (s *Server) DeleteUser(ctx context.Context, in apigen.DeleteUserRequestObje
 			s.announce(ctx, id)
 		}
 		s.clearGuessing(ctx, in.ID)
+		err = jobs.EndBrowserAlert(ctx, s.alerts(), jobs.NewBrowserKey(in.ID))
 	}
 	return apigen.DeleteUser204Response{}, err
 }

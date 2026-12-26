@@ -29,6 +29,10 @@ contents:
   - { src: dist/bulwarkcp-worker, dst: /usr/lib/bulwarkcp/bulwarkcp-worker, file_info: { mode: 0755 } }
   - { src: dist/bulwarkcp-agent, dst: /usr/lib/bulwarkcp/bulwarkcp-agent, file_info: { mode: 0755 } }
   - { src: dist/bulwarkcp-ssh-login, dst: /usr/lib/bulwarkcp/bulwarkcp-ssh-login, file_info: { mode: 0755 } }
+  - { src: dist/bulwarkcp-script, dst: /usr/lib/bulwarkcp/bulwarkcp-script, file_info: { mode: 0755 } }
+  - { src: dist/bulwarkcp-mail, dst: /usr/lib/bulwarkcp/bulwarkcp-mail, file_info: { mode: 0755 } }
+  - { src: ../bulwarkcp-mail, dst: /usr/lib/bulwarkcp/mail/sendmail, type: symlink }
+  - { src: packaging/mail/sendmail.ini, dst: /usr/lib/bulwarkcp/mail/php/sendmail.ini, file_info: { mode: 0644 } }
   - { src: "packaging/systemd/*.socket", dst: /usr/lib/systemd/system/, file_info: { mode: 0644 } }
   - { src: "packaging/systemd/*.service", dst: /usr/lib/systemd/system/, file_info: { mode: 0644 } }
   # https://github.com/masonr/yet-another-bench-script, unchanged, commit d0f58f674d59

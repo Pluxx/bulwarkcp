@@ -2,7 +2,7 @@
 -- name: BackupTargetNamed :one
 SELECT count(*) FROM backup_targets WHERE name = ?;
 -- name: CreateBackupTarget :one
-INSERT INTO backup_targets (name, repository, password_enc, env_enc, cloud_enc, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO backup_targets (id, name, repository, password_enc, env_enc, cloud_enc, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'backup_targets'), ?, ?, ?, ?, ?, ?) RETURNING id;
 -- name: GetBackupTarget :one
 SELECT * FROM backup_targets WHERE id = ?;
 -- name: ListBackupTargets :many
@@ -36,8 +36,11 @@ ON CONFLICT (site_id) DO UPDATE SET target_id = excluded.target_id, hour = exclu
     second_stored_bytes = CASE WHEN second_target_id IS excluded.second_target_id THEN second_stored_bytes ELSE 0 END,
     second_target_id = excluded.second_target_id;
 -- name: ListActiveBackupPlans :many
+-- Without sites that wait for their data after a move: backups of an empty site would push out the good ones.
 SELECT sqlc.embed(backup_plans), sites.name FROM backup_plans JOIN sites ON sites.id = backup_plans.site_id
-WHERE backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed') ORDER BY backup_plans.site_id;
+WHERE backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed')
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'site' AND i.name = sites.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY backup_plans.site_id;
 -- name: SetBackupStarted :exec
 UPDATE backup_plans SET last_run_at = ? WHERE site_id = ?;
 -- name: RepeatCanceledBackup :exec

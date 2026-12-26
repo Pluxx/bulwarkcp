@@ -655,6 +655,96 @@ func (e DiskType) Valid() bool {
 	}
 }
 
+// Defines values for DiskHealthReasons.
+const (
+	DiskHealthReasonsFailed      DiskHealthReasons = "failed"
+	DiskHealthReasonsGone        DiskHealthReasons = "gone"
+	DiskHealthReasonsMediaErrors DiskHealthReasons = "media_errors"
+	DiskHealthReasonsNoAnswer    DiskHealthReasons = "no_answer"
+	DiskHealthReasonsPending     DiskHealthReasons = "pending"
+	DiskHealthReasonsReallocated DiskHealthReasons = "reallocated"
+	DiskHealthReasonsSpare       DiskHealthReasons = "spare"
+	DiskHealthReasonsTemperature DiskHealthReasons = "temperature"
+	DiskHealthReasonsTestFailed  DiskHealthReasons = "test_failed"
+	DiskHealthReasonsUnsupported DiskHealthReasons = "unsupported"
+	DiskHealthReasonsWear        DiskHealthReasons = "wear"
+)
+
+// Valid indicates whether the value is a known member of the DiskHealthReasons enum.
+func (e DiskHealthReasons) Valid() bool {
+	switch e {
+	case DiskHealthReasonsFailed:
+		return true
+	case DiskHealthReasonsGone:
+		return true
+	case DiskHealthReasonsMediaErrors:
+		return true
+	case DiskHealthReasonsNoAnswer:
+		return true
+	case DiskHealthReasonsPending:
+		return true
+	case DiskHealthReasonsReallocated:
+		return true
+	case DiskHealthReasonsSpare:
+		return true
+	case DiskHealthReasonsTemperature:
+		return true
+	case DiskHealthReasonsTestFailed:
+		return true
+	case DiskHealthReasonsUnsupported:
+		return true
+	case DiskHealthReasonsWear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiskHealthState.
+const (
+	DiskHealthStateFailing DiskHealthState = "failing"
+	DiskHealthStateOk      DiskHealthState = "ok"
+	DiskHealthStateUnknown DiskHealthState = "unknown"
+	DiskHealthStateWarning DiskHealthState = "warning"
+)
+
+// Valid indicates whether the value is a known member of the DiskHealthState enum.
+func (e DiskHealthState) Valid() bool {
+	switch e {
+	case DiskHealthStateFailing:
+		return true
+	case DiskHealthStateOk:
+		return true
+	case DiskHealthStateUnknown:
+		return true
+	case DiskHealthStateWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiskHealthTest.
+const (
+	DiskHealthTestFailed  DiskHealthTest = "failed"
+	DiskHealthTestPassed  DiskHealthTest = "passed"
+	DiskHealthTestRunning DiskHealthTest = "running"
+)
+
+// Valid indicates whether the value is a known member of the DiskHealthTest enum.
+func (e DiskHealthTest) Valid() bool {
+	switch e {
+	case DiskHealthTestFailed:
+		return true
+	case DiskHealthTestPassed:
+		return true
+	case DiskHealthTestRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DNSAccountInputProvider.
 const (
 	Cloudflare   DNSAccountInputProvider = "cloudflare"
@@ -687,16 +777,19 @@ func (e DNSAccountInputProvider) Valid() bool {
 
 // Defines values for FeatureName.
 const (
-	FeatureNameAgents    FeatureName = "agents"
-	FeatureNameAssistant FeatureName = "assistant"
-	FeatureNameCloud     FeatureName = "cloud"
-	FeatureNameDatabases FeatureName = "databases"
-	FeatureNameDocker    FeatureName = "docker"
-	FeatureNameLogcheck  FeatureName = "logcheck"
-	FeatureNameSSH       FeatureName = "ssh"
-	FeatureNameTerminal  FeatureName = "terminal"
-	FeatureNameTraffic   FeatureName = "traffic"
-	FeatureNameUptime    FeatureName = "uptime"
+	FeatureNameAgents     FeatureName = "agents"
+	FeatureNameAssistant  FeatureName = "assistant"
+	FeatureNameCloud      FeatureName = "cloud"
+	FeatureNameDatabases  FeatureName = "databases"
+	FeatureNameDiskhealth FeatureName = "diskhealth"
+	FeatureNameDocker     FeatureName = "docker"
+	FeatureNameLogcheck   FeatureName = "logcheck"
+	FeatureNameMail       FeatureName = "mail"
+	FeatureNameQuota      FeatureName = "quota"
+	FeatureNameSSH        FeatureName = "ssh"
+	FeatureNameTerminal   FeatureName = "terminal"
+	FeatureNameTraffic    FeatureName = "traffic"
+	FeatureNameUptime     FeatureName = "uptime"
 )
 
 // Valid indicates whether the value is a known member of the FeatureName enum.
@@ -710,9 +803,15 @@ func (e FeatureName) Valid() bool {
 		return true
 	case FeatureNameDatabases:
 		return true
+	case FeatureNameDiskhealth:
+		return true
 	case FeatureNameDocker:
 		return true
 	case FeatureNameLogcheck:
+		return true
+	case FeatureNameMail:
+		return true
+	case FeatureNameQuota:
 		return true
 	case FeatureNameSSH:
 		return true
@@ -880,6 +979,42 @@ func (e LogVerdict) Valid() bool {
 	}
 }
 
+// Defines values for MailSecurity.
+const (
+	MailSecurityStarttls MailSecurity = "starttls"
+	MailSecurityTLS      MailSecurity = "tls"
+)
+
+// Valid indicates whether the value is a known member of the MailSecurity enum.
+func (e MailSecurity) Valid() bool {
+	switch e {
+	case MailSecurityStarttls:
+		return true
+	case MailSecurityTLS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MailInputSecurity.
+const (
+	MailInputSecurityStarttls MailInputSecurity = "starttls"
+	MailInputSecurityTLS      MailInputSecurity = "tls"
+)
+
+// Valid indicates whether the value is a known member of the MailInputSecurity enum.
+func (e MailInputSecurity) Valid() bool {
+	switch e {
+	case MailInputSecurityStarttls:
+		return true
+	case MailInputSecurityTLS:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MetricGroup.
 const (
 	MetricGroupCPU         MetricGroup = "cpu"
@@ -988,6 +1123,105 @@ func (e MetricUnit) Valid() bool {
 	}
 }
 
+// Defines values for ModuleBlockKind.
+const (
+	ModuleBlockKindButtons ModuleBlockKind = "buttons"
+	ModuleBlockKindForm    ModuleBlockKind = "form"
+	ModuleBlockKindHeading ModuleBlockKind = "heading"
+	ModuleBlockKindNotice  ModuleBlockKind = "notice"
+	ModuleBlockKindTable   ModuleBlockKind = "table"
+	ModuleBlockKindText    ModuleBlockKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the ModuleBlockKind enum.
+func (e ModuleBlockKind) Valid() bool {
+	switch e {
+	case ModuleBlockKindButtons:
+		return true
+	case ModuleBlockKindForm:
+		return true
+	case ModuleBlockKindHeading:
+		return true
+	case ModuleBlockKindNotice:
+		return true
+	case ModuleBlockKindTable:
+		return true
+	case ModuleBlockKindText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleBlockTone.
+const (
+	ModuleBlockToneDanger  ModuleBlockTone = "danger"
+	ModuleBlockToneInfo    ModuleBlockTone = "info"
+	ModuleBlockToneSuccess ModuleBlockTone = "success"
+	ModuleBlockToneWarning ModuleBlockTone = "warning"
+)
+
+// Valid indicates whether the value is a known member of the ModuleBlockTone enum.
+func (e ModuleBlockTone) Valid() bool {
+	switch e {
+	case ModuleBlockToneDanger:
+		return true
+	case ModuleBlockToneInfo:
+		return true
+	case ModuleBlockToneSuccess:
+		return true
+	case ModuleBlockToneWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleCellTone.
+const (
+	ModuleCellToneDanger  ModuleCellTone = "danger"
+	ModuleCellToneInfo    ModuleCellTone = "info"
+	ModuleCellToneSuccess ModuleCellTone = "success"
+	ModuleCellToneWarning ModuleCellTone = "warning"
+)
+
+// Valid indicates whether the value is a known member of the ModuleCellTone enum.
+func (e ModuleCellTone) Valid() bool {
+	switch e {
+	case ModuleCellToneDanger:
+		return true
+	case ModuleCellToneInfo:
+		return true
+	case ModuleCellToneSuccess:
+		return true
+	case ModuleCellToneWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModuleFieldType.
+const (
+	ModuleFieldTypeSearch ModuleFieldType = "search"
+	ModuleFieldTypeSelect ModuleFieldType = "select"
+	ModuleFieldTypeText   ModuleFieldType = "text"
+)
+
+// Valid indicates whether the value is a known member of the ModuleFieldType enum.
+func (e ModuleFieldType) Valid() bool {
+	switch e {
+	case ModuleFieldTypeSearch:
+		return true
+	case ModuleFieldTypeSelect:
+		return true
+	case ModuleFieldTypeText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OpenInviteRole.
 const (
 	OpenInviteRoleAdmin     OpenInviteRole = "admin"
@@ -1062,25 +1296,25 @@ func (e PanelSettingsReport) Valid() bool {
 
 // Defines values for PanelUpdateStep.
 const (
-	Empty    PanelUpdateStep = ""
-	Install  PanelUpdateStep = "install"
-	Prepare  PanelUpdateStep = "prepare"
-	Report   PanelUpdateStep = "report"
-	Rollback PanelUpdateStep = "rollback"
+	PanelUpdateStepEmpty    PanelUpdateStep = ""
+	PanelUpdateStepInstall  PanelUpdateStep = "install"
+	PanelUpdateStepPrepare  PanelUpdateStep = "prepare"
+	PanelUpdateStepReport   PanelUpdateStep = "report"
+	PanelUpdateStepRollback PanelUpdateStep = "rollback"
 )
 
 // Valid indicates whether the value is a known member of the PanelUpdateStep enum.
 func (e PanelUpdateStep) Valid() bool {
 	switch e {
-	case Empty:
+	case PanelUpdateStepEmpty:
 		return true
-	case Install:
+	case PanelUpdateStepInstall:
 		return true
-	case Prepare:
+	case PanelUpdateStepPrepare:
 		return true
-	case Report:
+	case PanelUpdateStepReport:
 		return true
-	case Rollback:
+	case PanelUpdateStepRollback:
 		return true
 	default:
 		return false
@@ -1123,6 +1357,81 @@ func (e PhpSettingsRuntime) Valid() bool {
 	case Fpm:
 		return true
 	case Frankenphp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuotaProblem.
+const (
+	QuotaProblemEmpty      QuotaProblem = ""
+	QuotaProblemFilesystem QuotaProblem = "filesystem"
+	QuotaProblemKernel     QuotaProblem = "kernel"
+	QuotaProblemPackage    QuotaProblem = "package"
+	QuotaProblemRestart    QuotaProblem = "restart"
+)
+
+// Valid indicates whether the value is a known member of the QuotaProblem enum.
+func (e QuotaProblem) Valid() bool {
+	switch e {
+	case QuotaProblemEmpty:
+		return true
+	case QuotaProblemFilesystem:
+		return true
+	case QuotaProblemKernel:
+		return true
+	case QuotaProblemPackage:
+		return true
+	case QuotaProblemRestart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RebuildItemKind.
+const (
+	RebuildItemKindComponent RebuildItemKind = "component"
+	RebuildItemKindSite      RebuildItemKind = "site"
+	RebuildItemKindStack     RebuildItemKind = "stack"
+)
+
+// Valid indicates whether the value is a known member of the RebuildItemKind enum.
+func (e RebuildItemKind) Valid() bool {
+	switch e {
+	case RebuildItemKindComponent:
+		return true
+	case RebuildItemKindSite:
+		return true
+	case RebuildItemKindStack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RebuildItemState.
+const (
+	RebuildItemStateDone    RebuildItemState = "done"
+	RebuildItemStateFailed  RebuildItemState = "failed"
+	RebuildItemStateRunning RebuildItemState = "running"
+	RebuildItemStateSkipped RebuildItemState = "skipped"
+	RebuildItemStateWaiting RebuildItemState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the RebuildItemState enum.
+func (e RebuildItemState) Valid() bool {
+	switch e {
+	case RebuildItemStateDone:
+		return true
+	case RebuildItemStateFailed:
+		return true
+	case RebuildItemStateRunning:
+		return true
+	case RebuildItemStateSkipped:
+		return true
+	case RebuildItemStateWaiting:
 		return true
 	default:
 		return false
@@ -1210,6 +1519,33 @@ func (e RestoreInputPlace) Valid() bool {
 	case RestoreInputPlaceFirst:
 		return true
 	case RestoreInputPlaceSecond:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RevisionKind.
+const (
+	RevisionKindCron     RevisionKind = "cron"
+	RevisionKindFirewall RevisionKind = "firewall"
+	RevisionKindSettings RevisionKind = "settings"
+	RevisionKindSite     RevisionKind = "site"
+	RevisionKindStack    RevisionKind = "stack"
+)
+
+// Valid indicates whether the value is a known member of the RevisionKind enum.
+func (e RevisionKind) Valid() bool {
+	switch e {
+	case RevisionKindCron:
+		return true
+	case RevisionKindFirewall:
+		return true
+	case RevisionKindSettings:
+		return true
+	case RevisionKindSite:
+		return true
+	case RevisionKindStack:
 		return true
 	default:
 		return false
@@ -1462,6 +1798,48 @@ func (e SiteSummaryTLS) Valid() bool {
 	}
 }
 
+// Defines values for SSHInputRootLogin.
+const (
+	SSHInputRootLoginKeys SSHInputRootLogin = "keys"
+	SSHInputRootLoginNo   SSHInputRootLogin = "no"
+	SSHInputRootLoginYes  SSHInputRootLogin = "yes"
+)
+
+// Valid indicates whether the value is a known member of the SSHInputRootLogin enum.
+func (e SSHInputRootLogin) Valid() bool {
+	switch e {
+	case SSHInputRootLoginKeys:
+		return true
+	case SSHInputRootLoginNo:
+		return true
+	case SSHInputRootLoginYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SSHSettingsRootLogin.
+const (
+	SSHSettingsRootLoginKeys SSHSettingsRootLogin = "keys"
+	SSHSettingsRootLoginNo   SSHSettingsRootLogin = "no"
+	SSHSettingsRootLoginYes  SSHSettingsRootLogin = "yes"
+)
+
+// Valid indicates whether the value is a known member of the SSHSettingsRootLogin enum.
+func (e SSHSettingsRootLogin) Valid() bool {
+	switch e {
+	case SSHSettingsRootLoginKeys:
+		return true
+	case SSHSettingsRootLoginNo:
+		return true
+	case SSHSettingsRootLoginYes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StackActionAction.
 const (
 	StackActionActionRestart StackActionAction = "restart"
@@ -1486,6 +1864,30 @@ func (e StackActionAction) Valid() bool {
 	}
 }
 
+// Defines values for StackBackupReason.
+const (
+	StackBackupReasonModule  StackBackupReason = "module"
+	StackBackupReasonPlanned StackBackupReason = "planned"
+	StackBackupReasonRestore StackBackupReason = "restore"
+	StackBackupReasonUnknown StackBackupReason = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the StackBackupReason enum.
+func (e StackBackupReason) Valid() bool {
+	switch e {
+	case StackBackupReasonModule:
+		return true
+	case StackBackupReasonPlanned:
+		return true
+	case StackBackupReasonRestore:
+		return true
+	case StackBackupReasonUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StackPortProtocol.
 const (
 	StackPortProtocolTCP StackPortProtocol = "tcp"
@@ -1498,6 +1900,27 @@ func (e StackPortProtocol) Valid() bool {
 	case StackPortProtocolTCP:
 		return true
 	case StackPortProtocolUDP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SwapProblem.
+const (
+	SwapProblemContainer  SwapProblem = "container"
+	SwapProblemEmpty      SwapProblem = ""
+	SwapProblemFilesystem SwapProblem = "filesystem"
+)
+
+// Valid indicates whether the value is a known member of the SwapProblem enum.
+func (e SwapProblem) Valid() bool {
+	switch e {
+	case SwapProblemContainer:
+		return true
+	case SwapProblemEmpty:
+		return true
+	case SwapProblemFilesystem:
 		return true
 	default:
 		return false
@@ -1525,6 +1948,30 @@ func (e SystemAddressesSource) Valid() bool {
 	}
 }
 
+// Defines values for UptimeCheckKind.
+const (
+	UptimeCheckKindCertificate UptimeCheckKind = "certificate"
+	UptimeCheckKindFile        UptimeCheckKind = "file"
+	UptimeCheckKindHTTP        UptimeCheckKind = "http"
+	UptimeCheckKindTCP         UptimeCheckKind = "tcp"
+)
+
+// Valid indicates whether the value is a known member of the UptimeCheckKind enum.
+func (e UptimeCheckKind) Valid() bool {
+	switch e {
+	case UptimeCheckKindCertificate:
+		return true
+	case UptimeCheckKindFile:
+		return true
+	case UptimeCheckKindHTTP:
+		return true
+	case UptimeCheckKindTCP:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UptimeCheckState.
 const (
 	UptimeCheckStateDown    UptimeCheckState = "down"
@@ -1540,6 +1987,30 @@ func (e UptimeCheckState) Valid() bool {
 	case UptimeCheckStateUnknown:
 		return true
 	case UptimeCheckStateUp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UptimeInputKind.
+const (
+	UptimeInputKindCertificate UptimeInputKind = "certificate"
+	UptimeInputKindFile        UptimeInputKind = "file"
+	UptimeInputKindHTTP        UptimeInputKind = "http"
+	UptimeInputKindTCP         UptimeInputKind = "tcp"
+)
+
+// Valid indicates whether the value is a known member of the UptimeInputKind enum.
+func (e UptimeInputKind) Valid() bool {
+	switch e {
+	case UptimeInputKindCertificate:
+		return true
+	case UptimeInputKindFile:
+		return true
+	case UptimeInputKindHTTP:
+		return true
+	case UptimeInputKindTCP:
 		return true
 	default:
 		return false
@@ -1729,6 +2200,33 @@ func (e InstallPackParamsName) Valid() bool {
 	}
 }
 
+// Defines values for ListRevisionsParamsKind.
+const (
+	ListRevisionsParamsKindCron     ListRevisionsParamsKind = "cron"
+	ListRevisionsParamsKindFirewall ListRevisionsParamsKind = "firewall"
+	ListRevisionsParamsKindSettings ListRevisionsParamsKind = "settings"
+	ListRevisionsParamsKindSite     ListRevisionsParamsKind = "site"
+	ListRevisionsParamsKindStack    ListRevisionsParamsKind = "stack"
+)
+
+// Valid indicates whether the value is a known member of the ListRevisionsParamsKind enum.
+func (e ListRevisionsParamsKind) Valid() bool {
+	switch e {
+	case ListRevisionsParamsKindCron:
+		return true
+	case ListRevisionsParamsKindFirewall:
+		return true
+	case ListRevisionsParamsKindSettings:
+		return true
+	case ListRevisionsParamsKindSite:
+		return true
+	case ListRevisionsParamsKindStack:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListBackupsParamsPlace.
 const (
 	ListBackupsParamsPlaceFirst  ListBackupsParamsPlace = "first"
@@ -1783,6 +2281,24 @@ func (e GetSiteLogsParamsLog) Valid() bool {
 	case GetSiteLogsParamsLogCron:
 		return true
 	case GetSiteLogsParamsLogError:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReadSystemLogParamsPriority.
+const (
+	ReadSystemLogParamsPriorityErr     ReadSystemLogParamsPriority = "err"
+	ReadSystemLogParamsPriorityWarning ReadSystemLogParamsPriority = "warning"
+)
+
+// Valid indicates whether the value is a known member of the ReadSystemLogParamsPriority enum.
+func (e ReadSystemLogParamsPriority) Valid() bool {
+	switch e {
+	case ReadSystemLogParamsPriorityErr:
+		return true
+	case ReadSystemLogParamsPriorityWarning:
 		return true
 	default:
 		return false
@@ -2569,15 +3085,22 @@ type Container struct {
 
 // CronInput defines model for CronInput.
 type CronInput struct {
-	Command  []string `json:"command"`
-	Enabled  bool     `json:"enabled"`
-	Name     string   `json:"name"`
-	Schedule string   `json:"schedule"`
-	TimeoutS int      `json:"timeout_s"`
+	// CatchUp Make up for a run that was missed while the server was off
+	CatchUp *bool    `json:"catch_up,omitempty"`
+	Command []string `json:"command"`
+	Enabled bool     `json:"enabled"`
+	Name    string   `json:"name"`
+
+	// OnceAt Run only then, as a Unix time; schedule is empty
+	OnceAt   *int64 `json:"once_at,omitempty"`
+	Schedule string `json:"schedule"`
+	TimeoutS int    `json:"timeout_s"`
 }
 
 // CronJob defines model for CronJob.
 type CronJob struct {
+	// CatchUp Make up for a run that was missed while the server was off
+	CatchUp  *bool    `json:"catch_up,omitempty"`
 	Command  []string `json:"command"`
 	Enabled  bool     `json:"enabled"`
 	ExitCode *int     `json:"exit_code,omitempty"`
@@ -2585,9 +3108,12 @@ type CronJob struct {
 	LastRun  *string  `json:"last_run,omitempty"`
 	Name     string   `json:"name"`
 	NextRun  *string  `json:"next_run,omitempty"`
-	Result   *string  `json:"result,omitempty"`
-	Schedule string   `json:"schedule"`
-	TimeoutS int      `json:"timeout_s"`
+
+	// OnceAt Run only then, as a Unix time; schedule is empty
+	OnceAt   *int64  `json:"once_at,omitempty"`
+	Result   *string `json:"result,omitempty"`
+	Schedule string  `json:"schedule"`
+	TimeoutS int     `json:"timeout_s"`
 }
 
 // CustomerAccount defines model for CustomerAccount.
@@ -2751,6 +3277,29 @@ type Disk struct {
 // DiskType defines model for Disk.Type.
 type DiskType string
 
+// DiskHealth defines model for DiskHealth.
+type DiskHealth struct {
+	BadSectors  *int64              `json:"bad_sectors,omitempty"`
+	CheckedAt   int64               `json:"checked_at"`
+	Hours       *int64              `json:"hours,omitempty"`
+	Model       string              `json:"model"`
+	Name        string              `json:"name"`
+	Reasons     []DiskHealthReasons `json:"reasons"`
+	State       DiskHealthState     `json:"state"`
+	Temperature *int                `json:"temperature,omitempty"`
+	Test        *DiskHealthTest     `json:"test,omitempty"`
+	WearPercent *int                `json:"wear_percent,omitempty"`
+}
+
+// DiskHealthReasons defines model for DiskHealth.Reasons.
+type DiskHealthReasons string
+
+// DiskHealthState defines model for DiskHealth.State.
+type DiskHealthState string
+
+// DiskHealthTest defines model for DiskHealth.Test.
+type DiskHealthTest string
+
 // DiskSpace defines model for DiskSpace.
 type DiskSpace struct {
 	// Disk Name of the one disk or RAID it lies on. Empty when there are several or it is unknown
@@ -2759,6 +3308,11 @@ type DiskSpace struct {
 	Path       string `json:"path"`
 	Total      int64  `json:"total"`
 	Used       int64  `json:"used"`
+}
+
+// DiskTest defines model for DiskTest.
+type DiskTest struct {
+	Name string `json:"name"`
 }
 
 // DNSAccount defines model for DnsAccount.
@@ -2862,6 +3416,16 @@ type FeatureInput struct {
 
 // FeatureName defines model for FeatureName.
 type FeatureName string
+
+// FetchInput defines model for FetchInput.
+type FetchInput struct {
+	Folder string `json:"folder"`
+
+	// Name Empty = the name in the address
+	Name      string `json:"name"`
+	Overwrite bool   `json:"overwrite"`
+	URL       string `json:"url"`
+}
 
 // FileContent defines model for FileContent.
 type FileContent struct {
@@ -3009,6 +3573,11 @@ type Hardware struct {
 
 	// Virtual A virtual machine
 	Virtual bool `json:"virtual"`
+}
+
+// HeldPackages defines model for HeldPackages.
+type HeldPackages struct {
+	Names []string `json:"names"`
 }
 
 // ID defines model for Id.
@@ -3233,6 +3802,52 @@ type LoginInput struct {
 	Password string `json:"password"`
 }
 
+// Mail defines model for Mail.
+type Mail struct {
+	Host        string       `json:"host"`
+	HourlyLimit int          `json:"hourly_limit"`
+	PasswordSet bool         `json:"password_set"`
+	Port        int          `json:"port"`
+	Security    MailSecurity `json:"security"`
+	Sender      string       `json:"sender"`
+
+	// Sites Sites that may send, with their numbers of the last 24 hours
+	Sites []struct {
+		Failed    int64  `json:"failed"`
+		LastError string `json:"last_error"`
+
+		// Refused Over the limit
+		Refused int64  `json:"refused"`
+		Sent    int64  `json:"sent"`
+		Site    string `json:"site"`
+		SiteID  int64  `json:"site_id"`
+	} `json:"sites"`
+	Username string `json:"username"`
+}
+
+// MailSecurity defines model for Mail.Security.
+type MailSecurity string
+
+// MailInput defines model for MailInput.
+type MailInput struct {
+	Host string `json:"host"`
+
+	// HourlyLimit Messages of each site, counted once for each recipient
+	HourlyLimit int `json:"hourly_limit"`
+
+	// Password Left out = keep
+	Password *string           `json:"password,omitempty"`
+	Port     int               `json:"port"`
+	Security MailInputSecurity `json:"security"`
+
+	// Sender Address that messages come from when a site names none, or one the provider does not allow
+	Sender   string `json:"sender"`
+	Username string `json:"username"`
+}
+
+// MailInputSecurity defines model for MailInput.Security.
+type MailInputSecurity string
+
 // MemoryModule defines model for MemoryModule.
 type MemoryModule struct {
 	Bytes int64  `json:"bytes"`
@@ -3289,6 +3904,192 @@ type MetricSeries struct {
 	Step   int64                 `json:"step"`
 }
 
+// Module defines model for Module.
+type Module struct {
+	AddedAt int64        `json:"added_at"`
+	Header  ModuleHeader `json:"header"`
+
+	// PreviousVersion Empty without a way back
+	PreviousVersion string `json:"previous_version"`
+
+	// Stacks How many stacks it has set something for
+	Stacks int `json:"stacks"`
+}
+
+// ModuleAnswer Either blocks or a change
+type ModuleAnswer struct {
+	Blocks *[]ModuleBlock `json:"blocks,omitempty"`
+	Change *ModuleChange  `json:"change,omitempty"`
+}
+
+// ModuleApply defines model for ModuleApply.
+type ModuleApply struct {
+	Call ModuleCall `json:"call"`
+
+	// Change The id of the change that was shown
+	Change string `json:"change"`
+
+	// WithoutBackup Needed when the stack has no backup plan
+	WithoutBackup bool `json:"without_backup"`
+}
+
+// ModuleBlock defines model for ModuleBlock.
+type ModuleBlock struct {
+	// Buttons A form has exactly one
+	Buttons *[]ModuleButton `json:"buttons,omitempty"`
+
+	// Caption Name of a table
+	Caption *string   `json:"caption,omitempty"`
+	Columns *[]string `json:"columns,omitempty"`
+
+	// Empty Shown instead of a table without rows
+	Empty  *string         `json:"empty,omitempty"`
+	Fields *[]ModuleField  `json:"fields,omitempty"`
+	Kind   ModuleBlockKind `json:"kind"`
+	Rows   *[]ModuleRow    `json:"rows,omitempty"`
+
+	// Text Plain text of a heading
+	Text *string          `json:"text,omitempty"`
+	Tone *ModuleBlockTone `json:"tone,omitempty"`
+}
+
+// ModuleBlockKind defines model for ModuleBlock.Kind.
+type ModuleBlockKind string
+
+// ModuleBlockTone defines model for ModuleBlock.Tone.
+type ModuleBlockTone string
+
+// ModuleButton defines model for ModuleButton.
+type ModuleButton struct {
+	Action  string            `json:"action"`
+	Args    map[string]string `json:"args"`
+	Danger  *bool             `json:"danger,omitempty"`
+	Label   string            `json:"label"`
+	Primary *bool             `json:"primary,omitempty"`
+}
+
+// ModuleCall defines model for ModuleCall.
+type ModuleCall struct {
+	// Action Left out for the first page, which a button with the action home also leads to
+	Action   *string            `json:"action,omitempty"`
+	Args     *map[string]string `json:"args,omitempty"`
+	Language string             `json:"language"`
+}
+
+// ModuleCell defines model for ModuleCell.
+type ModuleCell struct {
+	// Note A second
+	Note *string         `json:"note,omitempty"`
+	Text string          `json:"text"`
+	Tone *ModuleCellTone `json:"tone,omitempty"`
+
+	// URL https and a host of the header
+	URL *string `json:"url,omitempty"`
+}
+
+// ModuleCellTone defines model for ModuleCell.Tone.
+type ModuleCellTone string
+
+// ModuleChange defines model for ModuleChange.
+type ModuleChange struct {
+	// Background Missing unless the change switches the work of every minute on or off
+	Background *bool `json:"background,omitempty"`
+
+	// Commands What the panel sends to the console of the app
+	Commands []string `json:"commands"`
+
+	// HasPlan Whether the stack has a backup plan whose target takes the backup before the change
+	HasPlan bool `json:"has_plan"`
+
+	// ID SHA-256 of everything the change would set
+	ID    string   `json:"id"`
+	Lines []string `json:"lines"`
+
+	// Restarts Something is set. Then a backup comes first and the stack restarts
+	Restarts bool `json:"restarts"`
+
+	// Sets What the change really sets, by the panel. The title, lines and warnings are the words of the module
+	Sets     []ModuleSetting `json:"sets"`
+	Title    string          `json:"title"`
+	Warnings []string        `json:"warnings"`
+}
+
+// ModuleCheck defines model for ModuleCheck.
+type ModuleCheck struct {
+	Header ModuleHeader `json:"header"`
+
+	// InstalledVersion Missing when the module is new
+	InstalledVersion *string `json:"installed_version,omitempty"`
+
+	// NewBackground It asks for work every minute, and the installed version does not
+	NewBackground *bool `json:"new_background,omitempty"`
+
+	// NewHosts Hosts that the installed version may not reach
+	NewHosts   []string `json:"new_hosts"`
+	NewRecipes []string `json:"new_recipes"`
+}
+
+// ModuleField defines model for ModuleField.
+type ModuleField struct {
+	Label   string          `json:"label"`
+	Name    string          `json:"name"`
+	Options *[]ModuleOption `json:"options,omitempty"`
+	Type    ModuleFieldType `json:"type"`
+	Value   string          `json:"value"`
+}
+
+// ModuleFieldType defines model for ModuleField.Type.
+type ModuleFieldType string
+
+// ModuleHeader defines model for ModuleHeader.
+type ModuleHeader struct {
+	// Author As the file says; nobody has checked it
+	Author string `json:"author"`
+
+	// Background Wants to be asked once a minute for stacks that need it
+	Background *bool    `json:"background,omitempty"`
+	Hosts      []string `json:"hosts"`
+	Name       string   `json:"name"`
+	Recipes    []string `json:"recipes"`
+	Sha256     string   `json:"sha256"`
+	Summary    string   `json:"summary"`
+	Title      string   `json:"title"`
+	Version    string   `json:"version"`
+}
+
+// ModuleInput defines model for ModuleInput.
+type ModuleInput struct {
+	Script string `json:"script"`
+
+	// Sha256 What checkModule returned and the owner agreed to
+	Sha256 string `json:"sha256"`
+}
+
+// ModuleOption defines model for ModuleOption.
+type ModuleOption struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// ModuleRow defines model for ModuleRow.
+type ModuleRow struct {
+	Buttons []ModuleButton `json:"buttons"`
+	Cells   []ModuleCell   `json:"cells"`
+}
+
+// ModuleScript defines model for ModuleScript.
+type ModuleScript struct {
+	Script string `json:"script"`
+}
+
+// ModuleSetting defines model for ModuleSetting.
+type ModuleSetting struct {
+	// Name Label of a field or name of a variable
+	Name string `json:"name"`
+	New  string `json:"new"`
+	Old  string `json:"old"`
+}
+
 // NetworkCard defines model for NetworkCard.
 type NetworkCard struct {
 	Mbps int    `json:"mbps"`
@@ -3337,8 +4138,15 @@ type PackState string
 type Package struct {
 	Candidate string `json:"candidate"`
 	Current   string `json:"current"`
+	Held      *bool  `json:"held,omitempty"`
 	Name      string `json:"name"`
 	Security  bool   `json:"security"`
+}
+
+// PackageHold defines model for PackageHold.
+type PackageHold struct {
+	Held bool   `json:"held"`
+	Name string `json:"name"`
 }
 
 // PageCache nginx keeps pages for visitors who are not signed in. Not for static sites
@@ -3354,6 +4162,31 @@ type PageCache struct {
 	Seconds int `json:"seconds"`
 }
 
+// PanelBackup defines model for PanelBackup.
+type PanelBackup struct {
+	LastOkAt  int64 `json:"last_ok_at"`
+	LastRunAt int64 `json:"last_run_at"`
+
+	// Password Only once, in the answer to the plan that the panel made it for
+	Password    *string          `json:"password,omitempty"`
+	PasswordSet bool             `json:"password_set"`
+	Plan        *PanelBackupPlan `json:"plan,omitempty"`
+	StoredBytes int64            `json:"stored_bytes"`
+}
+
+// PanelBackupPlan defines model for PanelBackupPlan.
+type PanelBackupPlan struct {
+	Enabled     bool `json:"enabled"`
+	Hour        int  `json:"hour"`
+	KeepDaily   int  `json:"keep_daily"`
+	KeepMonthly int  `json:"keep_monthly"`
+	KeepWeekly  int  `json:"keep_weekly"`
+
+	// Password Of the repository that only the panel uses, at least 12 characters. Without it the panel makes one for the first plan and keeps it later
+	Password *string `json:"password,omitempty"`
+	TargetID int64   `json:"target_id"`
+}
+
 // PanelSettings defines model for PanelSettings.
 type PanelSettings struct {
 	AcmeEmail   string `json:"acme_email"`
@@ -3364,8 +4197,10 @@ type PanelSettings struct {
 	AutoSecurityUpdates bool `json:"auto_security_updates"`
 
 	// ConfirmActions Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep
-	ConfirmActions *bool  `json:"confirm_actions,omitempty"`
-	Hostname       string `json:"hostname"`
+	ConfirmActions *bool `json:"confirm_actions,omitempty"`
+
+	// Hostname A name, or the public IP address of this server
+	Hostname string `json:"hostname"`
 
 	// Http2 HTTP/2 for all sites; off only while it has an open security hole. Left out in a change = keep
 	Http2 *bool `json:"http2,omitempty"`
@@ -3387,6 +4222,9 @@ type PanelSettings struct {
 
 	// ServerIps Public addresses of this server when it is behind a router or a cloud network. Empty = use its own. Left out in a change = keep
 	ServerIps *[]string `json:"server_ips,omitempty"`
+
+	// SignInAlerts Alert when somebody signs in with a browser that the panel does not know; on when missing. Left out in a change = keep
+	SignInAlerts *bool `json:"sign_in_alerts,omitempty"`
 }
 
 // PanelSettingsReport defines model for PanelSettings.Report.
@@ -3494,11 +4332,23 @@ type PhpSettings struct {
 	DisplayErrors bool `json:"display_errors"`
 	MaxChildren   int  `json:"max_children"`
 	MaxExecutionS int  `json:"max_execution_s"`
-	MemoryMb      int  `json:"memory_mb"`
+
+	// MaxInputVars Fields a form may have. 0 = the default of PHP, 1000
+	MaxInputVars *int `json:"max_input_vars,omitempty"`
+	MemoryMb     int  `json:"memory_mb"`
+
+	// Opcache Keep compiled code in memory; on when missing
+	Opcache *bool `json:"opcache,omitempty"`
 
 	// Runtime PHP-FPM unless set. FrankenPHP needs its component and the PHP version that comes with it.
-	Runtime  *PhpSettingsRuntime `json:"runtime,omitempty"`
-	UploadMb int                 `json:"upload_mb"`
+	Runtime *PhpSettingsRuntime `json:"runtime,omitempty"`
+
+	// SessionMinutes How long a session without a visit stays. 0 = the default of PHP, 24 minutes
+	SessionMinutes *int `json:"session_minutes,omitempty"`
+
+	// Timezone Such as Europe/Berlin. Empty = that of the server
+	Timezone *string `json:"timezone,omitempty"`
+	UploadMb int     `json:"upload_mb"`
 
 	// WorkerScript Only with FrankenPHP: a script below the public folder that stays loaded, e.g. index.php. Empty starts the app anew for every request.
 	WorkerScript *string `json:"worker_script,omitempty"`
@@ -3526,9 +4376,23 @@ type PhpVersionInput struct {
 type Process struct {
 	Command string  `json:"command"`
 	CPU     float32 `json:"cpu"`
-	Memory  int64   `json:"memory"`
-	Pid     int     `json:"pid"`
-	User    string  `json:"user"`
+
+	// Endable It belongs to a site or a stack
+	Endable *bool `json:"endable,omitempty"`
+	Memory  int64 `json:"memory"`
+	Pid     int   `json:"pid"`
+
+	// Started Needed to end it
+	Started *int64 `json:"started,omitempty"`
+	User    string `json:"user"`
+}
+
+// ProcessEnd defines model for ProcessEnd.
+type ProcessEnd struct {
+	// Force At once instead of asking it to end
+	Force   bool  `json:"force"`
+	Pid     int   `json:"pid"`
+	Started int64 `json:"started"`
 }
 
 // Program defines model for Program.
@@ -3545,6 +4409,21 @@ type Program struct {
 	// Security The newer version is a security update
 	Security bool `json:"security"`
 }
+
+// Quota defines model for Quota.
+type Quota struct {
+	Active  bool         `json:"active"`
+	Problem QuotaProblem `json:"problem"`
+	Sites   []struct {
+		// Limit 0 without one
+		Limit int64  `json:"limit"`
+		Site  string `json:"site"`
+		Used  int64  `json:"used"`
+	} `json:"sites"`
+}
+
+// QuotaProblem defines model for Quota.Problem.
+type QuotaProblem string
 
 // ReauthInput defines model for ReauthInput.
 type ReauthInput struct {
@@ -3571,6 +4450,21 @@ type RebootInput struct {
 	// Minutes From now
 	Minutes *int `json:"minutes,omitempty"`
 }
+
+// RebuildItem defines model for RebuildItem.
+type RebuildItem struct {
+	Error string           `json:"error"`
+	ID    int64            `json:"id"`
+	Kind  RebuildItemKind  `json:"kind"`
+	Name  string           `json:"name"`
+	State RebuildItemState `json:"state"`
+}
+
+// RebuildItemKind defines model for RebuildItem.Kind.
+type RebuildItemKind string
+
+// RebuildItemState defines model for RebuildItem.State.
+type RebuildItemState string
 
 // Recipe defines model for Recipe.
 type Recipe struct {
@@ -3669,6 +4563,44 @@ type RestoreInput struct {
 // RestoreInputPlace The target it is at. Default first
 type RestoreInputPlace string
 
+// Revision defines model for Revision.
+type Revision struct {
+	Actor   string `json:"actor"`
+	At      int64  `json:"at"`
+	Created *bool  `json:"created,omitempty"`
+	Deleted *bool  `json:"deleted,omitempty"`
+
+	// Fields Names of the settings that changed; empty for something new or deleted
+	Fields   []string     `json:"fields"`
+	ID       int64        `json:"id"`
+	Kind     RevisionKind `json:"kind"`
+	Name     string       `json:"name"`
+	ObjectID int64        `json:"object_id"`
+	SiteID   *int64       `json:"site_id,omitempty"`
+
+	// Undoable The person may go back to the settings before
+	Undoable bool `json:"undoable"`
+	Undone   bool `json:"undone"`
+}
+
+// RevisionKind defines model for Revision.Kind.
+type RevisionKind string
+
+// RevisionDetail defines model for RevisionDetail.
+type RevisionDetail struct {
+	Changes []struct {
+		After  string `json:"after"`
+		Before string `json:"before"`
+
+		// Field Path of the setting, such as php.memory_mb
+		Field string `json:"field"`
+
+		// Later What it is now
+		Later *string `json:"later,omitempty"`
+	} `json:"changes"`
+	Revision Revision `json:"revision"`
+}
+
 // SearchHit defines model for SearchHit.
 type SearchHit struct {
 	Detail string `json:"detail"`
@@ -3700,6 +4632,16 @@ type SecurityCheckState string
 type SecurityReport struct {
 	Checks []SecurityCheck `json:"checks"`
 	Score  int             `json:"score"`
+}
+
+// ServerTime defines model for ServerTime.
+type ServerTime struct {
+	Now int64 `json:"now"`
+
+	// Service What sets the clock; empty without anything
+	Service string `json:"service"`
+	Synced  bool   `json:"synced"`
+	Zone    string `json:"zone"`
 }
 
 // ServiceAction defines model for ServiceAction.
@@ -3801,8 +4743,11 @@ type SiteConfig struct {
 	Kind              SiteConfigKind `json:"kind"`
 	Limits            Limits         `json:"limits"`
 	LockCode          bool           `json:"lock_code"`
-	Maintenance       bool           `json:"maintenance"`
-	MemcachedMb       int            `json:"memcached_mb"`
+
+	// Mail May send through the mail provider of the server, see feature mail
+	Mail        *bool `json:"mail,omitempty"`
+	Maintenance bool  `json:"maintenance"`
+	MemcachedMb int   `json:"memcached_mb"`
 
 	// PageCache nginx keeps pages for visitors who are not signed in. Not for static sites
 	PageCache *PageCache `json:"page_cache,omitempty"`
@@ -3944,6 +4889,21 @@ type Software struct {
 	Programs  []Program `json:"programs"`
 }
 
+// SSHConfirm defines model for SshConfirm.
+type SSHConfirm struct {
+	ConfirmToken string `json:"confirm_token"`
+}
+
+// SSHInput defines model for SshInput.
+type SSHInput struct {
+	PasswordLogin bool              `json:"password_login"`
+	Port          int               `json:"port"`
+	RootLogin     SSHInputRootLogin `json:"root_login"`
+}
+
+// SSHInputRootLogin defines model for SSHInput.RootLogin.
+type SSHInputRootLogin string
+
 // SSHKey defines model for SshKey.
 type SSHKey struct {
 	CreatedAt   int64  `json:"created_at"`
@@ -3964,6 +4924,34 @@ type SSHKeyInput struct {
 	Shell *bool `json:"shell,omitempty"`
 }
 
+// SSHPending defines model for SshPending.
+type SSHPending struct {
+	ConfirmToken string `json:"confirm_token"`
+	Until        int64  `json:"until"`
+}
+
+// SSHSettings defines model for SshSettings.
+type SSHSettings struct {
+	// Admins Accounts that are root or can become it
+	Admins []struct {
+		Keys int    `json:"keys"`
+		User string `json:"user"`
+	} `json:"admins"`
+
+	// Foreign A setting outside the panel wins over its own
+	Foreign       bool `json:"foreign"`
+	Installed     bool `json:"installed"`
+	PasswordLogin bool `json:"password_login"`
+
+	// PendingUntil A change waits for its confirmation until then; 0 without one
+	PendingUntil int64                `json:"pending_until"`
+	Port         int                  `json:"port"`
+	RootLogin    SSHSettingsRootLogin `json:"root_login"`
+}
+
+// SSHSettingsRootLogin defines model for SSHSettings.RootLogin.
+type SSHSettingsRootLogin string
+
 // Stack defines model for Stack.
 type Stack struct {
 	Compose    *string      `json:"compose,omitempty"`
@@ -3978,14 +4966,20 @@ type Stack struct {
 	Fields *[]StackField `json:"fields,omitempty"`
 
 	// FirewallActive Whether the firewall is on. When it is off, every published port is open to everyone. Missing when the agent can't say
-	FirewallActive *bool       `json:"firewall_active,omitempty"`
-	ID             int64       `json:"id"`
-	LastError      string      `json:"last_error"`
-	Limits         Limits      `json:"limits"`
-	Memory         *int64      `json:"memory,omitempty"`
-	Name           string      `json:"name"`
-	Ports          []StackPort `json:"ports"`
-	Recipe         string      `json:"recipe"`
+	FirewallActive *bool  `json:"firewall_active,omitempty"`
+	ID             int64  `json:"id"`
+	LastError      string `json:"last_error"`
+	Limits         Limits `json:"limits"`
+	Memory         *int64 `json:"memory,omitempty"`
+
+	// Modules Modules that have a page for this stack, only in getStack
+	Modules *[]struct {
+		Name  string `json:"name"`
+		Title string `json:"title"`
+	} `json:"modules,omitempty"`
+	Name   string      `json:"name"`
+	Ports  []StackPort `json:"ports"`
+	Recipe string      `json:"recipe"`
 
 	// RestartNeeded The stack's Docker daemon still runs a version that an update replaced. Missing when the agent can't say
 	RestartNeeded *bool  `json:"restart_needed,omitempty"`
@@ -4002,6 +4996,40 @@ type StackAction struct {
 
 // StackActionAction defines model for StackAction.Action.
 type StackActionAction string
+
+// StackBackup defines model for StackBackup.
+type StackBackup struct {
+	ID string `json:"id"`
+
+	// Reason planned is also a backup by hand. The others are the safety copy before a restore or a change by a module
+	Reason StackBackupReason `json:"reason"`
+
+	// Settings Whether the settings of that day can be restored
+	Settings bool `json:"settings"`
+
+	// Size 0 when unknown
+	Size int64  `json:"size"`
+	Time string `json:"time"`
+}
+
+// StackBackupReason planned is also a backup by hand. The others are the safety copy before a restore or a change by a module
+type StackBackupReason string
+
+// StackBackupPlan defines model for StackBackupPlan.
+type StackBackupPlan struct {
+	Enabled     bool   `json:"enabled"`
+	Hour        int    `json:"hour"`
+	KeepDaily   int    `json:"keep_daily"`
+	KeepMonthly int    `json:"keep_monthly"`
+	KeepWeekly  int    `json:"keep_weekly"`
+	LastOkAt    *int64 `json:"last_ok_at,omitempty"`
+	LastRunAt   *int64 `json:"last_run_at,omitempty"`
+
+	// Stop Stop the containers while their files are read. Without it a database or game world can be damaged in the copy
+	Stop        bool   `json:"stop"`
+	StoredBytes *int64 `json:"stored_bytes,omitempty"`
+	TargetID    int64  `json:"target_id"`
+}
 
 // StackField defines model for StackField.
 type StackField struct {
@@ -4039,11 +5067,47 @@ type StackPort struct {
 // StackPortProtocol defines model for StackPort.Protocol.
 type StackPortProtocol string
 
+// StackRestoreInput defines model for StackRestoreInput.
+type StackRestoreInput struct {
+	// Settings Also the Compose file, variables, limits and ports of that day
+	Settings bool   `json:"settings"`
+	Snapshot string `json:"snapshot"`
+}
+
 // SuggestedLimits Sensible limits for one site on this server. Nothing applies them by itself
 type SuggestedLimits struct {
 	CPUPercent  int `json:"cpu_percent"`
 	MaxChildren int `json:"max_children"`
 	MemoryMb    int `json:"memory_mb"`
+}
+
+// Swap defines model for Swap.
+type Swap struct {
+	// Active The server uses the file
+	Active bool `json:"active"`
+
+	// FileBytes The file of the panel, 0 without one
+	FileBytes int64 `json:"file_bytes"`
+
+	// FreeBytes Room on the disk
+	FreeBytes  int64 `json:"free_bytes"`
+	OtherBytes int64 `json:"other_bytes"`
+
+	// Problem Why there can't be a file
+	Problem SwapProblem `json:"problem"`
+
+	// SuggestedMb 0 when there is enough
+	SuggestedMb int   `json:"suggested_mb"`
+	UsedBytes   int64 `json:"used_bytes"`
+}
+
+// SwapProblem Why there can't be a file
+type SwapProblem string
+
+// SwapInput defines model for SwapInput.
+type SwapInput struct {
+	// SizeMb 0 removes the file
+	SizeMb int `json:"size_mb"`
 }
 
 // System defines model for System.
@@ -4086,6 +5150,12 @@ type System struct {
 // SystemAddressesSource server = found on this server, settings = entered as server_ips, unknown = the server is behind a router or a cloud network and nobody entered them
 type SystemAddressesSource string
 
+// SystemLog defines model for SystemLog.
+type SystemLog struct {
+	Lines     []string `json:"lines"`
+	Truncated bool     `json:"truncated"`
+}
+
 // Terminal defines model for Terminal.
 type Terminal struct {
 	ID string `json:"id"`
@@ -4104,6 +5174,15 @@ type TerminalInput struct {
 type TerminalSize struct {
 	Cols int `json:"cols"`
 	Rows int `json:"rows"`
+}
+
+// TimeInput defines model for TimeInput.
+type TimeInput struct {
+	// Sync Switch on a service that sets the clock. False leaves it as it is
+	Sync bool `json:"sync"`
+
+	// Zone Empty leaves it as it is
+	Zone string `json:"zone"`
 }
 
 // ToolCall defines model for ToolCall.
@@ -4150,6 +5229,11 @@ type TrafficHour struct {
 	Visitors int64 `json:"visitors"`
 }
 
+// UndoResult defines model for UndoResult.
+type UndoResult struct {
+	JobID *int64 `json:"job_id,omitempty"`
+}
+
 // Unit defines model for Unit.
 type Unit struct {
 	Active    string `json:"active"`
@@ -4173,28 +5257,63 @@ type UptimeAdded struct {
 
 // UptimeCheck defines model for UptimeCheck.
 type UptimeCheck struct {
-	CheckedAt int64            `json:"checked_at"`
-	Enabled   bool             `json:"enabled"`
-	ID        int64            `json:"id"`
-	IntervalS int              `json:"interval_s"`
-	Keyword   string           `json:"keyword"`
+	// AlertAfter Failures in a row before the alert, 3 when missing
+	AlertAfter *int   `json:"alert_after,omitempty"`
+	CheckedAt  int64  `json:"checked_at"`
+	Enabled    bool   `json:"enabled"`
+	ID         int64  `json:"id"`
+	IntervalS  int    `json:"interval_s"`
+	Keyword    string `json:"keyword"`
+
+	// Kind http when missing
+	Kind      *UptimeCheckKind `json:"kind,omitempty"`
 	LastError string           `json:"last_error"`
 	LastMs    int              `json:"last_ms"`
+	Options   *UptimeOptions   `json:"options,omitempty"`
 	SiteID    *int64           `json:"site_id,omitempty"`
 	State     UptimeCheckState `json:"state"`
 	URL       string           `json:"url"`
 }
+
+// UptimeCheckKind http when missing
+type UptimeCheckKind string
 
 // UptimeCheckState defines model for UptimeCheck.State.
 type UptimeCheckState string
 
 // UptimeInput defines model for UptimeInput.
 type UptimeInput struct {
-	Enabled   bool   `json:"enabled"`
-	IntervalS int    `json:"interval_s"`
-	Keyword   string `json:"keyword"`
-	SiteID    *int64 `json:"site_id,omitempty"`
-	URL       string `json:"url"`
+	// AlertAfter Failures in a row before the alert, 3 when missing
+	AlertAfter *int   `json:"alert_after,omitempty"`
+	Enabled    bool   `json:"enabled"`
+	IntervalS  int    `json:"interval_s"`
+	Keyword    string `json:"keyword"`
+
+	// Kind http when missing
+	Kind    *UptimeInputKind `json:"kind,omitempty"`
+	Options *UptimeOptions   `json:"options,omitempty"`
+	SiteID  *int64           `json:"site_id,omitempty"`
+
+	// URL http: a web address. tcp: host:port. certificate: host or host:port. file: a path in the site
+	URL string `json:"url"`
+}
+
+// UptimeInputKind http when missing
+type UptimeInputKind string
+
+// UptimeOptions defines model for UptimeOptions.
+type UptimeOptions struct {
+	// MaxAgeMinutes file: alert when it is older
+	MaxAgeMinutes *int `json:"max_age_minutes,omitempty"`
+
+	// MaxBytes file: alert when it is larger
+	MaxBytes *int64 `json:"max_bytes,omitempty"`
+
+	// MinBytes file: alert when it is smaller
+	MinBytes *int64 `json:"min_bytes,omitempty"`
+
+	// WarnDays certificate: alert when it ends sooner, 14 when missing
+	WarnDays *int `json:"warn_days,omitempty"`
 }
 
 // User defines model for User.
@@ -4293,6 +5412,9 @@ type WordPressUpdateKind string
 // AiProviderID defines model for AiProviderID.
 type AiProviderID = string
 
+// ModuleName defines model for ModuleName.
+type ModuleName = string
+
 // PackName defines model for PackName.
 type PackName string
 
@@ -4377,6 +5499,17 @@ type RemovePackParamsName string
 
 // InstallPackParamsName defines parameters for InstallPack.
 type InstallPackParamsName string
+
+// ListRevisionsParams defines parameters for ListRevisions.
+type ListRevisionsParams struct {
+	Kind     *ListRevisionsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	SiteID   *int64                   `form:"site_id,omitempty" json:"site_id,omitempty"`
+	ObjectID *int64                   `form:"object_id,omitempty" json:"object_id,omitempty"`
+	Before   *int64                   `form:"before,omitempty" json:"before,omitempty"`
+}
+
+// ListRevisionsParamsKind defines parameters for ListRevisions.
+type ListRevisionsParamsKind string
 
 // SearchParams defines parameters for Search.
 type SearchParams struct {
@@ -4488,8 +5621,21 @@ type GetSiteTrafficParams struct {
 
 // GetStackLogsParams defines parameters for GetStackLogs.
 type GetStackLogsParams struct {
-	Lines *int `form:"lines,omitempty" json:"lines,omitempty"`
+	Lines *int    `form:"lines,omitempty" json:"lines,omitempty"`
+	Q     *string `form:"q,omitempty" json:"q,omitempty"`
 }
+
+// ReadSystemLogParams defines parameters for ReadSystemLog.
+type ReadSystemLogParams struct {
+	Source   *string                      `form:"source,omitempty" json:"source,omitempty"`
+	Lines    *int                         `form:"lines,omitempty" json:"lines,omitempty"`
+	Priority *ReadSystemLogParamsPriority `form:"priority,omitempty" json:"priority,omitempty"`
+	Since    *int64                       `form:"since,omitempty" json:"since,omitempty"`
+	Q        *string                      `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// ReadSystemLogParamsPriority defines parameters for ReadSystemLog.
+type ReadSystemLogParamsPriority string
 
 // ListUptimeParams defines parameters for ListUptime.
 type ListUptimeParams struct {
@@ -4610,8 +5756,20 @@ type LoginRecoveryJSONRequestBody = CodeInput
 // LoginTotpJSONRequestBody defines body for LoginTotp for application/json ContentType.
 type LoginTotpJSONRequestBody = CodeInput
 
+// SetMailJSONRequestBody defines body for SetMail for application/json ContentType.
+type SetMailJSONRequestBody = MailInput
+
 // SelectMetricsJSONRequestBody defines body for SelectMetrics for application/json ContentType.
 type SelectMetricsJSONRequestBody = MetricSelection
+
+// AddModuleJSONRequestBody defines body for AddModule for application/json ContentType.
+type AddModuleJSONRequestBody = ModuleInput
+
+// CheckModuleJSONRequestBody defines body for CheckModule for application/json ContentType.
+type CheckModuleJSONRequestBody = ModuleScript
+
+// SetPanelBackupJSONRequestBody defines body for SetPanelBackup for application/json ContentType.
+type SetPanelBackupJSONRequestBody = PanelBackupPlan
 
 // ReauthJSONRequestBody defines body for Reauth for application/json ContentType.
 type ReauthJSONRequestBody = ReauthInput
@@ -4676,6 +5834,9 @@ type DeleteFileJSONRequestBody = PathInput
 // ExtractFileJSONRequestBody defines body for ExtractFile for application/json ContentType.
 type ExtractFileJSONRequestBody = PathInput
 
+// FetchFileJSONRequestBody defines body for FetchFile for application/json ContentType.
+type FetchFileJSONRequestBody = FetchInput
+
 // MakeFolderJSONRequestBody defines body for MakeFolder for application/json ContentType.
 type MakeFolderJSONRequestBody = PathInput
 
@@ -4718,14 +5879,32 @@ type UpdateStackJSONRequestBody = StackInput
 // ControlStackJSONRequestBody defines body for ControlStack for application/json ContentType.
 type ControlStackJSONRequestBody = StackAction
 
+// SetStackBackupPlanJSONRequestBody defines body for SetStackBackupPlan for application/json ContentType.
+type SetStackBackupPlanJSONRequestBody = StackBackupPlan
+
+// RestoreStackBackupJSONRequestBody defines body for RestoreStackBackup for application/json ContentType.
+type RestoreStackBackupJSONRequestBody = StackRestoreInput
+
 // StackConsoleJSONRequestBody defines body for StackConsole for application/json ContentType.
 type StackConsoleJSONRequestBody = ConsoleInput
+
+// ShowStackModuleJSONRequestBody defines body for ShowStackModule for application/json ContentType.
+type ShowStackModuleJSONRequestBody = ModuleCall
+
+// ApplyStackModuleJSONRequestBody defines body for ApplyStackModule for application/json ContentType.
+type ApplyStackModuleJSONRequestBody = ModuleApply
 
 // RunBenchmarkJSONRequestBody defines body for RunBenchmark for application/json ContentType.
 type RunBenchmarkJSONRequestBody = BenchmarkInput
 
 // InstallComponentJSONRequestBody defines body for InstallComponent for application/json ContentType.
 type InstallComponentJSONRequestBody = ComponentInput
+
+// TestDiskJSONRequestBody defines body for TestDisk for application/json ContentType.
+type TestDiskJSONRequestBody = DiskTest
+
+// HoldPackageJSONRequestBody defines body for HoldPackage for application/json ContentType.
+type HoldPackageJSONRequestBody = PackageHold
 
 // UpgradePackagesJSONRequestBody defines body for UpgradePackages for application/json ContentType.
 type UpgradePackagesJSONRequestBody = UpgradeInput
@@ -4739,11 +5918,26 @@ type SetPanelUpdatePlanJSONRequestBody = PanelUpdatePlan
 // ChangePhpExtensionJSONRequestBody defines body for ChangePhpExtension for application/json ContentType.
 type ChangePhpExtensionJSONRequestBody = PhpExtensionInput
 
+// EndProcessJSONRequestBody defines body for EndProcess for application/json ContentType.
+type EndProcessJSONRequestBody = ProcessEnd
+
 // ScheduleRebootJSONRequestBody defines body for ScheduleReboot for application/json ContentType.
 type ScheduleRebootJSONRequestBody = RebootInput
 
 // ControlServiceJSONRequestBody defines body for ControlService for application/json ContentType.
 type ControlServiceJSONRequestBody = ServiceAction
+
+// ChangeSSHJSONRequestBody defines body for ChangeSSH for application/json ContentType.
+type ChangeSSHJSONRequestBody = SSHInput
+
+// ConfirmSSHJSONRequestBody defines body for ConfirmSSH for application/json ContentType.
+type ConfirmSSHJSONRequestBody = SSHConfirm
+
+// SetSwapJSONRequestBody defines body for SetSwap for application/json ContentType.
+type SetSwapJSONRequestBody = SwapInput
+
+// SetTimeJSONRequestBody defines body for SetTime for application/json ContentType.
+type SetTimeJSONRequestBody = TimeInput
 
 // CreateUptimeJSONRequestBody defines body for CreateUptime for application/json ContentType.
 type CreateUptimeJSONRequestBody = UptimeInput
@@ -5068,6 +6262,15 @@ type ServerInterface interface {
 	// Logout Sign out
 	// (POST /logout)
 	Logout(w http.ResponseWriter, r *http.Request)
+	// GetMail Sending for sites
+	// (GET /mail)
+	GetMail(w http.ResponseWriter, r *http.Request)
+	// SetMail Change the mail provider
+	// (PUT /mail)
+	SetMail(w http.ResponseWriter, r *http.Request)
+	// TestMail Send a test message to yourself
+	// (POST /mail/test)
+	TestMail(w http.ResponseWriter, r *http.Request)
 	// GetMetrics History of server metrics, thinned out to at most 500 points
 	// (GET /metrics)
 	GetMetrics(w http.ResponseWriter, r *http.Request, params GetMetricsParams)
@@ -5080,6 +6283,21 @@ type ServerInterface interface {
 	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
 	WatchMetrics(w http.ResponseWriter, r *http.Request)
+	// ListModules Scripts that extend the panel
+	// (GET /modules)
+	ListModules(w http.ResponseWriter, r *http.Request)
+	// AddModule Add or update a module. The owner agrees to this file
+	// (POST /modules)
+	AddModule(w http.ResponseWriter, r *http.Request)
+	// CheckModule Read the header of a module without running it
+	// (POST /modules/check)
+	CheckModule(w http.ResponseWriter, r *http.Request)
+	// RemoveModule Remove a module. Stacks keep what it has set
+	// (DELETE /modules/{module})
+	RemoveModule(w http.ResponseWriter, r *http.Request, module ModuleName)
+	// RevertModule Go back to the script before the last update
+	// (POST /modules/{module}/back)
+	RevertModule(w http.ResponseWriter, r *http.Request, module ModuleName)
 	// ListPacks Optional packages of the panel
 	// (GET /packs)
 	ListPacks(w http.ResponseWriter, r *http.Request)
@@ -5089,6 +6307,27 @@ type ServerInterface interface {
 	// InstallPack Install or update an optional package of the panel
 	// (PUT /packs/{name})
 	InstallPack(w http.ResponseWriter, r *http.Request, name InstallPackParamsName)
+	// GetPanelBackup Backup plan of the panel itself
+	// (GET /panel-backup)
+	GetPanelBackup(w http.ResponseWriter, r *http.Request)
+	// SetPanelBackup Change the backup plan of the panel
+	// (PUT /panel-backup)
+	SetPanelBackup(w http.ResponseWriter, r *http.Request)
+	// RunPanelBackup Back up the panel now
+	// (POST /panel-backup/run)
+	RunPanelBackup(w http.ResponseWriter, r *http.Request)
+	// ListPanelBackups Snapshots of the panel
+	// (GET /panel-backup/snapshots)
+	ListPanelBackups(w http.ResponseWriter, r *http.Request)
+	// EndPanelRebuild Leave the rest as it is
+	// (DELETE /panel-rebuild)
+	EndPanelRebuild(w http.ResponseWriter, r *http.Request)
+	// GetPanelRebuild What still has to be set up after the panel came back on another server
+	// (GET /panel-rebuild)
+	GetPanelRebuild(w http.ResponseWriter, r *http.Request)
+	// StartPanelRebuild Set up what is waiting or failed
+	// (POST /panel-rebuild)
+	StartPanelRebuild(w http.ResponseWriter, r *http.Request)
 	// Reauth Confirm identity for a dangerous action
 	// (POST /reauth)
 	Reauth(w http.ResponseWriter, r *http.Request)
@@ -5101,6 +6340,15 @@ type ServerInterface interface {
 	// ListRecipes App catalog
 	// (GET /recipes)
 	ListRecipes(w http.ResponseWriter, r *http.Request)
+	// ListRevisions Earlier settings
+	// (GET /revisions)
+	ListRevisions(w http.ResponseWriter, r *http.Request, params ListRevisionsParams)
+	// GetRevision Settings before and after a change
+	// (GET /revisions/{id})
+	GetRevision(w http.ResponseWriter, r *http.Request, id int64)
+	// UndoRevision Go back to the settings before a change
+	// (POST /revisions/{id}/undo)
+	UndoRevision(w http.ResponseWriter, r *http.Request, id int64)
 	// Search Search everything
 	// (GET /search)
 	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
@@ -5230,6 +6478,9 @@ type ServerInterface interface {
 	// ExtractFile Unpack a zip
 	// (POST /sites/{site_id}/files/extract)
 	ExtractFile(w http.ResponseWriter, r *http.Request, siteID int64)
+	// FetchFile Load a file from a URL into the site
+	// (POST /sites/{site_id}/files/fetch)
+	FetchFile(w http.ResponseWriter, r *http.Request, siteID int64)
 	// ReadFileLines Part of a text file, without files that usually hold secrets
 	// (GET /sites/{site_id}/files/lines)
 	ReadFileLines(w http.ResponseWriter, r *http.Request, siteID int64, params ReadFileLinesParams)
@@ -5356,12 +6607,36 @@ type ServerInterface interface {
 	// ControlStack Start, stop, restart or update
 	// (POST /stacks/{id}/action)
 	ControlStack(w http.ResponseWriter, r *http.Request, id int64)
+	// DeleteStackBackupPlan Remove the backup schedule of a stack. Its snapshots stay at the target
+	// (DELETE /stacks/{id}/backup-plan)
+	DeleteStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64)
+	// GetStackBackupPlan Backup schedule of a stack. 404 without one
+	// (GET /stacks/{id}/backup-plan)
+	GetStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64)
+	// SetStackBackupPlan Set the backup schedule of a stack
+	// (PUT /stacks/{id}/backup-plan)
+	SetStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64)
+	// ListStackBackups Snapshots of a stack, newest first
+	// (GET /stacks/{id}/backups)
+	ListStackBackups(w http.ResponseWriter, r *http.Request, id int64)
+	// RunStackBackup Back up a stack now
+	// (POST /stacks/{id}/backups)
+	RunStackBackup(w http.ResponseWriter, r *http.Request, id int64)
+	// RestoreStackBackup Replace the data of a stack with a snapshot
+	// (POST /stacks/{id}/backups/restore)
+	RestoreStackBackup(w http.ResponseWriter, r *http.Request, id int64)
 	// StackConsole Send a command to the console
 	// (POST /stacks/{id}/console)
 	StackConsole(w http.ResponseWriter, r *http.Request, id int64)
 	// GetStackLogs Log lines
 	// (GET /stacks/{id}/logs)
 	GetStackLogs(w http.ResponseWriter, r *http.Request, id int64, params GetStackLogsParams)
+	// ShowStackModule Page of a module for a stack, or the change that one of its buttons proposes. Changes nothing
+	// (POST /stacks/{id}/modules/{module})
+	ShowStackModule(w http.ResponseWriter, r *http.Request, id int64, module ModuleName)
+	// ApplyStackModule Carry out a change that showStackModule returned
+	// (POST /stacks/{id}/modules/{module}/apply)
+	ApplyStackModule(w http.ResponseWriter, r *http.Request, id int64, module ModuleName)
 	// ShowStackSecrets Show the variables of a stack with their values, generated passwords included
 	// (POST /stacks/{id}/secrets)
 	ShowStackSecrets(w http.ResponseWriter, r *http.Request, id int64)
@@ -5377,12 +6652,27 @@ type ServerInterface interface {
 	// InstallComponent Install a component
 	// (POST /system/components)
 	InstallComponent(w http.ResponseWriter, r *http.Request)
+	// ListDiskHealth What the disks report about themselves
+	// (GET /system/disk-health)
+	ListDiskHealth(w http.ResponseWriter, r *http.Request)
+	// TestDisk Start a short self-test
+	// (POST /system/disk-health)
+	TestDisk(w http.ResponseWriter, r *http.Request)
 	// GetHardware Processor, memory, disks and network cards of the server
 	// (GET /system/hardware)
 	GetHardware(w http.ResponseWriter, r *http.Request)
+	// ReadSystemLog System log
+	// (GET /system/logs)
+	ReadSystemLog(w http.ResponseWriter, r *http.Request, params ReadSystemLogParams)
 	// ListPackages Pending updates
 	// (GET /system/packages)
 	ListPackages(w http.ResponseWriter, r *http.Request)
+	// ListHeldPackages Packages that stay at their version
+	// (GET /system/packages/held)
+	ListHeldPackages(w http.ResponseWriter, r *http.Request)
+	// HoldPackage Keep a package at its version, or let it go on
+	// (PUT /system/packages/held)
+	HoldPackage(w http.ResponseWriter, r *http.Request)
 	// UpgradePackages Install updates
 	// (POST /system/packages/upgrade)
 	UpgradePackages(w http.ResponseWriter, r *http.Request)
@@ -5407,6 +6697,12 @@ type ServerInterface interface {
 	// ListProcesses Top processes
 	// (GET /system/processes)
 	ListProcesses(w http.ResponseWriter, r *http.Request)
+	// EndProcess End a process of a site or a stack
+	// (POST /system/processes/end)
+	EndProcess(w http.ResponseWriter, r *http.Request)
+	// GetQuota Limits in the file system
+	// (GET /system/quota)
+	GetQuota(w http.ResponseWriter, r *http.Request)
 	// CancelReboot Cancel the planned restart of the server
 	// (DELETE /system/reboot)
 	CancelReboot(w http.ResponseWriter, r *http.Request)
@@ -5419,6 +6715,27 @@ type ServerInterface interface {
 	// GetSoftware Installed and newest offered versions of the panel, services and languages
 	// (GET /system/software)
 	GetSoftware(w http.ResponseWriter, r *http.Request)
+	// GetSSH How people sign in over SSH
+	// (GET /system/ssh)
+	GetSSH(w http.ResponseWriter, r *http.Request)
+	// ChangeSSH Change how people sign in over SSH. Goes back by itself without a confirmation
+	// (PUT /system/ssh)
+	ChangeSSH(w http.ResponseWriter, r *http.Request)
+	// ConfirmSSH Keep the last change of the SSH sign-in
+	// (POST /system/ssh/confirm)
+	ConfirmSSH(w http.ResponseWriter, r *http.Request)
+	// GetSwap Swap file
+	// (GET /system/swap)
+	GetSwap(w http.ResponseWriter, r *http.Request)
+	// SetSwap Create, resize or remove the swap file
+	// (PUT /system/swap)
+	SetSwap(w http.ResponseWriter, r *http.Request)
+	// GetTime Time zone and clock
+	// (GET /system/time)
+	GetTime(w http.ResponseWriter, r *http.Request)
+	// SetTime Change the time zone or set the clock over the network
+	// (PUT /system/time)
+	SetTime(w http.ResponseWriter, r *http.Request)
 	// ListTerminals Terminals that this browser session keeps running
 	// (GET /terminals)
 	ListTerminals(w http.ResponseWriter, r *http.Request)
@@ -7637,6 +8954,48 @@ func (siw *ServerInterfaceWrapper) Logout(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// GetMail operation middleware
+func (siw *ServerInterfaceWrapper) GetMail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetMail operation middleware
+func (siw *ServerInterfaceWrapper) SetMail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetMail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestMail operation middleware
+func (siw *ServerInterfaceWrapper) TestMail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestMail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMetrics operation middleware
 func (siw *ServerInterfaceWrapper) GetMetrics(w http.ResponseWriter, r *http.Request) {
 
@@ -7757,6 +9116,100 @@ func (siw *ServerInterfaceWrapper) WatchMetrics(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListModules operation middleware
+func (siw *ServerInterfaceWrapper) ListModules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListModules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddModule operation middleware
+func (siw *ServerInterfaceWrapper) AddModule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddModule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckModule operation middleware
+func (siw *ServerInterfaceWrapper) CheckModule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckModule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveModule operation middleware
+func (siw *ServerInterfaceWrapper) RemoveModule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module ModuleName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveModule(w, r, module)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevertModule operation middleware
+func (siw *ServerInterfaceWrapper) RevertModule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "module" -------------
+	var module ModuleName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevertModule(w, r, module)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPacks operation middleware
 func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Request) {
 
@@ -7839,6 +9292,104 @@ func (siw *ServerInterfaceWrapper) InstallPack(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetPanelBackup operation middleware
+func (siw *ServerInterfaceWrapper) GetPanelBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPanelBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPanelBackup operation middleware
+func (siw *ServerInterfaceWrapper) SetPanelBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPanelBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunPanelBackup operation middleware
+func (siw *ServerInterfaceWrapper) RunPanelBackup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunPanelBackup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPanelBackups operation middleware
+func (siw *ServerInterfaceWrapper) ListPanelBackups(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPanelBackups(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndPanelRebuild operation middleware
+func (siw *ServerInterfaceWrapper) EndPanelRebuild(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndPanelRebuild(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPanelRebuild operation middleware
+func (siw *ServerInterfaceWrapper) GetPanelRebuild(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPanelRebuild(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartPanelRebuild operation middleware
+func (siw *ServerInterfaceWrapper) StartPanelRebuild(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartPanelRebuild(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // Reauth operation middleware
 func (siw *ServerInterfaceWrapper) Reauth(w http.ResponseWriter, r *http.Request) {
 
@@ -7886,6 +9437,130 @@ func (siw *ServerInterfaceWrapper) ListRecipes(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListRecipes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRevisions operation middleware
+func (siw *ServerInterfaceWrapper) ListRevisions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRevisionsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "site_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "site_id", r.URL.Query(), &params.SiteID, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "site_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "object_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "object_id", r.URL.Query(), &params.ObjectID, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "object_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "object_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRevisions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRevision operation middleware
+func (siw *ServerInterfaceWrapper) GetRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRevision(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoRevision operation middleware
+func (siw *ServerInterfaceWrapper) UndoRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoRevision(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9086,6 +10761,32 @@ func (siw *ServerInterfaceWrapper) ExtractFile(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExtractFile(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FetchFile operation middleware
+func (siw *ServerInterfaceWrapper) FetchFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FetchFile(w, r, siteID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10428,6 +12129,162 @@ func (siw *ServerInterfaceWrapper) ControlStack(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteStackBackupPlan operation middleware
+func (siw *ServerInterfaceWrapper) DeleteStackBackupPlan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteStackBackupPlan(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStackBackupPlan operation middleware
+func (siw *ServerInterfaceWrapper) GetStackBackupPlan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStackBackupPlan(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetStackBackupPlan operation middleware
+func (siw *ServerInterfaceWrapper) SetStackBackupPlan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetStackBackupPlan(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStackBackups operation middleware
+func (siw *ServerInterfaceWrapper) ListStackBackups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStackBackups(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunStackBackup operation middleware
+func (siw *ServerInterfaceWrapper) RunStackBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunStackBackup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreStackBackup operation middleware
+func (siw *ServerInterfaceWrapper) RestoreStackBackup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreStackBackup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StackConsole operation middleware
 func (siw *ServerInterfaceWrapper) StackConsole(w http.ResponseWriter, r *http.Request) {
 
@@ -10485,8 +12342,91 @@ func (siw *ServerInterfaceWrapper) GetStackLogs(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStackLogs(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShowStackModule operation middleware
+func (siw *ServerInterfaceWrapper) ShowStackModule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "module" -------------
+	var module ModuleName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShowStackModule(w, r, id, module)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyStackModule operation middleware
+func (siw *ServerInterfaceWrapper) ApplyStackModule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "module" -------------
+	var module ModuleName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "module", r.PathValue("module"), &module, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "module", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyStackModule(w, r, id, module)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10578,6 +12518,34 @@ func (siw *ServerInterfaceWrapper) InstallComponent(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListDiskHealth operation middleware
+func (siw *ServerInterfaceWrapper) ListDiskHealth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDiskHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestDisk operation middleware
+func (siw *ServerInterfaceWrapper) TestDisk(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestDisk(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHardware operation middleware
 func (siw *ServerInterfaceWrapper) GetHardware(w http.ResponseWriter, r *http.Request) {
 
@@ -10592,11 +12560,124 @@ func (siw *ServerInterfaceWrapper) GetHardware(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ReadSystemLog operation middleware
+func (siw *ServerInterfaceWrapper) ReadSystemLog(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadSystemLogParams
+
+	// ------------- Optional query parameter "source" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source", r.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lines" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lines", r.URL.Query(), &params.Lines, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lines"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lines", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "priority" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "priority", r.URL.Query(), &params.Priority, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "priority"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "priority", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadSystemLog(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPackages operation middleware
 func (siw *ServerInterfaceWrapper) ListPackages(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListPackages(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListHeldPackages operation middleware
+func (siw *ServerInterfaceWrapper) ListHeldPackages(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListHeldPackages(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// HoldPackage operation middleware
+func (siw *ServerInterfaceWrapper) HoldPackage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HoldPackage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10742,6 +12823,34 @@ func (siw *ServerInterfaceWrapper) ListProcesses(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// EndProcess operation middleware
+func (siw *ServerInterfaceWrapper) EndProcess(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndProcess(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetQuota operation middleware
+func (siw *ServerInterfaceWrapper) GetQuota(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetQuota(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CancelReboot operation middleware
 func (siw *ServerInterfaceWrapper) CancelReboot(w http.ResponseWriter, r *http.Request) {
 
@@ -10789,6 +12898,104 @@ func (siw *ServerInterfaceWrapper) GetSoftware(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSoftware(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSSH operation middleware
+func (siw *ServerInterfaceWrapper) GetSSH(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSSH(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeSSH operation middleware
+func (siw *ServerInterfaceWrapper) ChangeSSH(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeSSH(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmSSH operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmSSH(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmSSH(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSwap operation middleware
+func (siw *ServerInterfaceWrapper) GetSwap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSwap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSwap operation middleware
+func (siw *ServerInterfaceWrapper) SetSwap(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSwap(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTime operation middleware
+func (siw *ServerInterfaceWrapper) GetTime(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTime(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTime operation middleware
+func (siw *ServerInterfaceWrapper) SetTime(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTime(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11287,6 +13494,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/secrets", wrapper.ShowStackSecrets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/logs", wrapper.GetStackLogs)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/console", wrapper.StackConsole)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/stacks/{id}/backup-plan", wrapper.DeleteStackBackupPlan)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/backup-plan", wrapper.GetStackBackupPlan)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/stacks/{id}/backup-plan", wrapper.SetStackBackupPlan)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/backups", wrapper.ListStackBackups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/backups", wrapper.RunStackBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/backups/restore", wrapper.RestoreStackBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/modules/{module}", wrapper.ShowStackModule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/modules/{module}/apply", wrapper.ApplyStackModule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/modules", wrapper.ListModules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/modules", wrapper.AddModule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/modules/check", wrapper.CheckModule)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/modules/{module}", wrapper.RemoveModule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/modules/{module}/back", wrapper.RevertModule)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/compose/check", wrapper.CheckCompose)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/firewall", wrapper.GetFirewall)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/firewall/blocks", wrapper.GetBlocks)
@@ -11333,6 +13553,34 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/system/reboot", wrapper.CancelReboot)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/reboot", wrapper.ScheduleReboot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/processes", wrapper.ListProcesses)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/panel-backup", wrapper.GetPanelBackup)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/panel-backup", wrapper.SetPanelBackup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/panel-backup/run", wrapper.RunPanelBackup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/panel-backup/snapshots", wrapper.ListPanelBackups)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/panel-rebuild", wrapper.EndPanelRebuild)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/panel-rebuild", wrapper.GetPanelRebuild)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/panel-rebuild", wrapper.StartPanelRebuild)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/ssh", wrapper.GetSSH)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/ssh", wrapper.ChangeSSH)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/ssh/confirm", wrapper.ConfirmSSH)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/time", wrapper.GetTime)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/time", wrapper.SetTime)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/swap", wrapper.GetSwap)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/swap", wrapper.SetSwap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/logs", wrapper.ReadSystemLog)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/processes/end", wrapper.EndProcess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/packages/held", wrapper.ListHeldPackages)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/packages/held", wrapper.HoldPackage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/disk-health", wrapper.ListDiskHealth)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/disk-health", wrapper.TestDisk)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/quota", wrapper.GetQuota)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/mail", wrapper.GetMail)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/mail", wrapper.SetMail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/mail/test", wrapper.TestMail)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/revisions", wrapper.ListRevisions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/revisions/{id}", wrapper.GetRevision)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/revisions/{id}/undo", wrapper.UndoRevision)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/files/fetch", wrapper.FetchFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/ports", wrapper.ListPorts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/benchmarks", wrapper.ListBenchmarks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/system/benchmarks", wrapper.RunBenchmark)
@@ -15276,6 +17524,115 @@ func (response LogoutdefaultJSONResponse) VisitLogoutResponse(w http.ResponseWri
 	return err
 }
 
+type GetMailRequestObject struct {
+}
+
+type GetMailResponseObject interface {
+	VisitGetMailResponse(w http.ResponseWriter) error
+}
+
+type GetMail200JSONResponse Mail
+
+func (response GetMail200JSONResponse) VisitGetMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMaildefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetMaildefaultJSONResponse) VisitGetMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMailRequestObject struct {
+	Body *SetMailJSONRequestBody
+}
+
+type SetMailResponseObject interface {
+	VisitSetMailResponse(w http.ResponseWriter) error
+}
+
+type SetMail202JSONResponse JobRef
+
+func (response SetMail202JSONResponse) VisitSetMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMaildefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetMaildefaultJSONResponse) VisitSetMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestMailRequestObject struct {
+}
+
+type TestMailResponseObject interface {
+	VisitTestMailResponse(w http.ResponseWriter) error
+}
+
+type TestMail204Response struct {
+}
+
+func (response TestMail204Response) VisitTestMailResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type TestMaildefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TestMaildefaultJSONResponse) VisitTestMailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMetricsRequestObject struct {
 	Params GetMetricsParams
 }
@@ -15419,6 +17776,200 @@ func (response WatchMetricsdefaultJSONResponse) VisitWatchMetricsResponse(w http
 	return err
 }
 
+type ListModulesRequestObject struct {
+}
+
+type ListModulesResponseObject interface {
+	VisitListModulesResponse(w http.ResponseWriter) error
+}
+
+type ListModules200JSONResponse []Module
+
+func (response ListModules200JSONResponse) VisitListModulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListModulesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListModulesdefaultJSONResponse) VisitListModulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddModuleRequestObject struct {
+	Body *AddModuleJSONRequestBody
+}
+
+type AddModuleResponseObject interface {
+	VisitAddModuleResponse(w http.ResponseWriter) error
+}
+
+type AddModule202JSONResponse JobRef
+
+func (response AddModule202JSONResponse) VisitAddModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddModuledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddModuledefaultJSONResponse) VisitAddModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckModuleRequestObject struct {
+	Body *CheckModuleJSONRequestBody
+}
+
+type CheckModuleResponseObject interface {
+	VisitCheckModuleResponse(w http.ResponseWriter) error
+}
+
+type CheckModule200JSONResponse ModuleCheck
+
+func (response CheckModule200JSONResponse) VisitCheckModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckModuledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckModuledefaultJSONResponse) VisitCheckModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveModuleRequestObject struct {
+	Module ModuleName `json:"module"`
+}
+
+type RemoveModuleResponseObject interface {
+	VisitRemoveModuleResponse(w http.ResponseWriter) error
+}
+
+type RemoveModule202JSONResponse JobRef
+
+func (response RemoveModule202JSONResponse) VisitRemoveModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveModuledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveModuledefaultJSONResponse) VisitRemoveModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertModuleRequestObject struct {
+	Module ModuleName `json:"module"`
+}
+
+type RevertModuleResponseObject interface {
+	VisitRevertModuleResponse(w http.ResponseWriter) error
+}
+
+type RevertModule202JSONResponse JobRef
+
+func (response RevertModule202JSONResponse) VisitRevertModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevertModuledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RevertModuledefaultJSONResponse) VisitRevertModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPacksRequestObject struct {
 }
 
@@ -15525,6 +18076,267 @@ type InstallPackdefaultJSONResponse struct {
 }
 
 func (response InstallPackdefaultJSONResponse) VisitInstallPackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPanelBackupRequestObject struct {
+}
+
+type GetPanelBackupResponseObject interface {
+	VisitGetPanelBackupResponse(w http.ResponseWriter) error
+}
+
+type GetPanelBackup200JSONResponse PanelBackup
+
+func (response GetPanelBackup200JSONResponse) VisitGetPanelBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPanelBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPanelBackupdefaultJSONResponse) VisitGetPanelBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPanelBackupRequestObject struct {
+	Body *SetPanelBackupJSONRequestBody
+}
+
+type SetPanelBackupResponseObject interface {
+	VisitSetPanelBackupResponse(w http.ResponseWriter) error
+}
+
+type SetPanelBackup200JSONResponse PanelBackup
+
+func (response SetPanelBackup200JSONResponse) VisitSetPanelBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPanelBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetPanelBackupdefaultJSONResponse) VisitSetPanelBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunPanelBackupRequestObject struct {
+}
+
+type RunPanelBackupResponseObject interface {
+	VisitRunPanelBackupResponse(w http.ResponseWriter) error
+}
+
+type RunPanelBackup202JSONResponse JobRef
+
+func (response RunPanelBackup202JSONResponse) VisitRunPanelBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunPanelBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RunPanelBackupdefaultJSONResponse) VisitRunPanelBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPanelBackupsRequestObject struct {
+}
+
+type ListPanelBackupsResponseObject interface {
+	VisitListPanelBackupsResponse(w http.ResponseWriter) error
+}
+
+type ListPanelBackups200JSONResponse []Snapshot
+
+func (response ListPanelBackups200JSONResponse) VisitListPanelBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPanelBackupsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListPanelBackupsdefaultJSONResponse) VisitListPanelBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndPanelRebuildRequestObject struct {
+}
+
+type EndPanelRebuildResponseObject interface {
+	VisitEndPanelRebuildResponse(w http.ResponseWriter) error
+}
+
+type EndPanelRebuild204Response struct {
+}
+
+func (response EndPanelRebuild204Response) VisitEndPanelRebuildResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndPanelRebuilddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response EndPanelRebuilddefaultJSONResponse) VisitEndPanelRebuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPanelRebuildRequestObject struct {
+}
+
+type GetPanelRebuildResponseObject interface {
+	VisitGetPanelRebuildResponse(w http.ResponseWriter) error
+}
+
+type GetPanelRebuild200JSONResponse []RebuildItem
+
+func (response GetPanelRebuild200JSONResponse) VisitGetPanelRebuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPanelRebuilddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPanelRebuilddefaultJSONResponse) VisitGetPanelRebuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPanelRebuildRequestObject struct {
+}
+
+type StartPanelRebuildResponseObject interface {
+	VisitStartPanelRebuildResponse(w http.ResponseWriter) error
+}
+
+type StartPanelRebuild202JSONResponse JobRef
+
+func (response StartPanelRebuild202JSONResponse) VisitStartPanelRebuildResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPanelRebuilddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartPanelRebuilddefaultJSONResponse) VisitStartPanelRebuildResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -15679,6 +18491,123 @@ type ListRecipesdefaultJSONResponse struct {
 }
 
 func (response ListRecipesdefaultJSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRevisionsRequestObject struct {
+	Params ListRevisionsParams
+}
+
+type ListRevisionsResponseObject interface {
+	VisitListRevisionsResponse(w http.ResponseWriter) error
+}
+
+type ListRevisions200JSONResponse []Revision
+
+func (response ListRevisions200JSONResponse) VisitListRevisionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRevisionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListRevisionsdefaultJSONResponse) VisitListRevisionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRevisionRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetRevisionResponseObject interface {
+	VisitGetRevisionResponse(w http.ResponseWriter) error
+}
+
+type GetRevision200JSONResponse RevisionDetail
+
+func (response GetRevision200JSONResponse) VisitGetRevisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRevisiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRevisiondefaultJSONResponse) VisitGetRevisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoRevisionRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type UndoRevisionResponseObject interface {
+	VisitUndoRevisionResponse(w http.ResponseWriter) error
+}
+
+type UndoRevision200JSONResponse UndoResult
+
+func (response UndoRevision200JSONResponse) VisitUndoRevisionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoRevisiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UndoRevisiondefaultJSONResponse) VisitUndoRevisionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -17389,6 +20318,46 @@ func (response ExtractFiledefaultJSONResponse) VisitExtractFileResponse(w http.R
 	return err
 }
 
+type FetchFileRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Body   *FetchFileJSONRequestBody
+}
+
+type FetchFileResponseObject interface {
+	VisitFetchFileResponse(w http.ResponseWriter) error
+}
+
+type FetchFile202JSONResponse JobRef
+
+func (response FetchFile202JSONResponse) VisitFetchFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FetchFiledefaultJSONResponse) VisitFetchFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReadFileLinesRequestObject struct {
 	SiteID int64 `json:"site_id"`
 	Params ReadFileLinesParams
@@ -19021,6 +21990,236 @@ func (response ControlStackdefaultJSONResponse) VisitControlStackResponse(w http
 	return err
 }
 
+type DeleteStackBackupPlanRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DeleteStackBackupPlanResponseObject interface {
+	VisitDeleteStackBackupPlanResponse(w http.ResponseWriter) error
+}
+
+type DeleteStackBackupPlan204Response struct {
+}
+
+func (response DeleteStackBackupPlan204Response) VisitDeleteStackBackupPlanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteStackBackupPlandefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteStackBackupPlandefaultJSONResponse) VisitDeleteStackBackupPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStackBackupPlanRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetStackBackupPlanResponseObject interface {
+	VisitGetStackBackupPlanResponse(w http.ResponseWriter) error
+}
+
+type GetStackBackupPlan200JSONResponse StackBackupPlan
+
+func (response GetStackBackupPlan200JSONResponse) VisitGetStackBackupPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStackBackupPlandefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetStackBackupPlandefaultJSONResponse) VisitGetStackBackupPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetStackBackupPlanRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetStackBackupPlanJSONRequestBody
+}
+
+type SetStackBackupPlanResponseObject interface {
+	VisitSetStackBackupPlanResponse(w http.ResponseWriter) error
+}
+
+type SetStackBackupPlan200JSONResponse StackBackupPlan
+
+func (response SetStackBackupPlan200JSONResponse) VisitSetStackBackupPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetStackBackupPlandefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetStackBackupPlandefaultJSONResponse) VisitSetStackBackupPlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStackBackupsRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type ListStackBackupsResponseObject interface {
+	VisitListStackBackupsResponse(w http.ResponseWriter) error
+}
+
+type ListStackBackups200JSONResponse []StackBackup
+
+func (response ListStackBackups200JSONResponse) VisitListStackBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStackBackupsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListStackBackupsdefaultJSONResponse) VisitListStackBackupsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunStackBackupRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type RunStackBackupResponseObject interface {
+	VisitRunStackBackupResponse(w http.ResponseWriter) error
+}
+
+type RunStackBackup202JSONResponse JobRef
+
+func (response RunStackBackup202JSONResponse) VisitRunStackBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunStackBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RunStackBackupdefaultJSONResponse) VisitRunStackBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreStackBackupRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *RestoreStackBackupJSONRequestBody
+}
+
+type RestoreStackBackupResponseObject interface {
+	VisitRestoreStackBackupResponse(w http.ResponseWriter) error
+}
+
+type RestoreStackBackup202JSONResponse JobRef
+
+func (response RestoreStackBackup202JSONResponse) VisitRestoreStackBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreStackBackupdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RestoreStackBackupdefaultJSONResponse) VisitRestoreStackBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StackConsoleRequestObject struct {
 	ID   int64 `json:"id"`
 	Body *StackConsoleJSONRequestBody
@@ -19090,6 +22289,88 @@ type GetStackLogsdefaultJSONResponse struct {
 }
 
 func (response GetStackLogsdefaultJSONResponse) VisitGetStackLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowStackModuleRequestObject struct {
+	ID     int64      `json:"id"`
+	Module ModuleName `json:"module"`
+	Body   *ShowStackModuleJSONRequestBody
+}
+
+type ShowStackModuleResponseObject interface {
+	VisitShowStackModuleResponse(w http.ResponseWriter) error
+}
+
+type ShowStackModule200JSONResponse ModuleAnswer
+
+func (response ShowStackModule200JSONResponse) VisitShowStackModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowStackModuledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ShowStackModuledefaultJSONResponse) VisitShowStackModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyStackModuleRequestObject struct {
+	ID     int64      `json:"id"`
+	Module ModuleName `json:"module"`
+	Body   *ApplyStackModuleJSONRequestBody
+}
+
+type ApplyStackModuleResponseObject interface {
+	VisitApplyStackModuleResponse(w http.ResponseWriter) error
+}
+
+type ApplyStackModule202JSONResponse JobRef
+
+func (response ApplyStackModule202JSONResponse) VisitApplyStackModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApplyStackModuledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ApplyStackModuledefaultJSONResponse) VisitApplyStackModuleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -19294,6 +22575,77 @@ func (response InstallComponentdefaultJSONResponse) VisitInstallComponentRespons
 	return err
 }
 
+type ListDiskHealthRequestObject struct {
+}
+
+type ListDiskHealthResponseObject interface {
+	VisitListDiskHealthResponse(w http.ResponseWriter) error
+}
+
+type ListDiskHealth200JSONResponse []DiskHealth
+
+func (response ListDiskHealth200JSONResponse) VisitListDiskHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDiskHealthdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListDiskHealthdefaultJSONResponse) VisitListDiskHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestDiskRequestObject struct {
+	Body *TestDiskJSONRequestBody
+}
+
+type TestDiskResponseObject interface {
+	VisitTestDiskResponse(w http.ResponseWriter) error
+}
+
+type TestDisk204Response struct {
+}
+
+func (response TestDisk204Response) VisitTestDiskResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type TestDiskdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response TestDiskdefaultJSONResponse) VisitTestDiskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHardwareRequestObject struct {
 }
 
@@ -19332,6 +22684,45 @@ func (response GetHardwaredefaultJSONResponse) VisitGetHardwareResponse(w http.R
 	return err
 }
 
+type ReadSystemLogRequestObject struct {
+	Params ReadSystemLogParams
+}
+
+type ReadSystemLogResponseObject interface {
+	VisitReadSystemLogResponse(w http.ResponseWriter) error
+}
+
+type ReadSystemLog200JSONResponse SystemLog
+
+func (response ReadSystemLog200JSONResponse) VisitReadSystemLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadSystemLogdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReadSystemLogdefaultJSONResponse) VisitReadSystemLogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPackagesRequestObject struct {
 }
 
@@ -19359,6 +22750,77 @@ type ListPackagesdefaultJSONResponse struct {
 }
 
 func (response ListPackagesdefaultJSONResponse) VisitListPackagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHeldPackagesRequestObject struct {
+}
+
+type ListHeldPackagesResponseObject interface {
+	VisitListHeldPackagesResponse(w http.ResponseWriter) error
+}
+
+type ListHeldPackages200JSONResponse HeldPackages
+
+func (response ListHeldPackages200JSONResponse) VisitListHeldPackagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListHeldPackagesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListHeldPackagesdefaultJSONResponse) VisitListHeldPackagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HoldPackageRequestObject struct {
+	Body *HoldPackageJSONRequestBody
+}
+
+type HoldPackageResponseObject interface {
+	VisitHoldPackageResponse(w http.ResponseWriter) error
+}
+
+type HoldPackage204Response struct {
+}
+
+func (response HoldPackage204Response) VisitHoldPackageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type HoldPackagedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response HoldPackagedefaultJSONResponse) VisitHoldPackageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -19674,6 +23136,77 @@ func (response ListProcessesdefaultJSONResponse) VisitListProcessesResponse(w ht
 	return err
 }
 
+type EndProcessRequestObject struct {
+	Body *EndProcessJSONRequestBody
+}
+
+type EndProcessResponseObject interface {
+	VisitEndProcessResponse(w http.ResponseWriter) error
+}
+
+type EndProcess204Response struct {
+}
+
+func (response EndProcess204Response) VisitEndProcessResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type EndProcessdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response EndProcessdefaultJSONResponse) VisitEndProcessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuotaRequestObject struct {
+}
+
+type GetQuotaResponseObject interface {
+	VisitGetQuotaResponse(w http.ResponseWriter) error
+}
+
+type GetQuota200JSONResponse Quota
+
+func (response GetQuota200JSONResponse) VisitGetQuotaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetQuotadefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetQuotadefaultJSONResponse) VisitGetQuotaResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CancelRebootRequestObject struct {
 }
 
@@ -19811,6 +23344,270 @@ type GetSoftwaredefaultJSONResponse struct {
 }
 
 func (response GetSoftwaredefaultJSONResponse) VisitGetSoftwareResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSSHRequestObject struct {
+}
+
+type GetSSHResponseObject interface {
+	VisitGetSSHResponse(w http.ResponseWriter) error
+}
+
+type GetSSH200JSONResponse SSHSettings
+
+func (response GetSSH200JSONResponse) VisitGetSSHResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSSHdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSSHdefaultJSONResponse) VisitGetSSHResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeSSHRequestObject struct {
+	Body *ChangeSSHJSONRequestBody
+}
+
+type ChangeSSHResponseObject interface {
+	VisitChangeSSHResponse(w http.ResponseWriter) error
+}
+
+type ChangeSSH200JSONResponse SSHPending
+
+func (response ChangeSSH200JSONResponse) VisitChangeSSHResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeSSHdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeSSHdefaultJSONResponse) VisitChangeSSHResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmSSHRequestObject struct {
+	Body *ConfirmSSHJSONRequestBody
+}
+
+type ConfirmSSHResponseObject interface {
+	VisitConfirmSSHResponse(w http.ResponseWriter) error
+}
+
+type ConfirmSSH204Response struct {
+}
+
+func (response ConfirmSSH204Response) VisitConfirmSSHResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ConfirmSSHdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ConfirmSSHdefaultJSONResponse) VisitConfirmSSHResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSwapRequestObject struct {
+}
+
+type GetSwapResponseObject interface {
+	VisitGetSwapResponse(w http.ResponseWriter) error
+}
+
+type GetSwap200JSONResponse Swap
+
+func (response GetSwap200JSONResponse) VisitGetSwapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSwapdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSwapdefaultJSONResponse) VisitGetSwapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSwapRequestObject struct {
+	Body *SetSwapJSONRequestBody
+}
+
+type SetSwapResponseObject interface {
+	VisitSetSwapResponse(w http.ResponseWriter) error
+}
+
+type SetSwap202JSONResponse JobRef
+
+func (response SetSwap202JSONResponse) VisitSetSwapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSwapdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetSwapdefaultJSONResponse) VisitSetSwapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimeRequestObject struct {
+}
+
+type GetTimeResponseObject interface {
+	VisitGetTimeResponse(w http.ResponseWriter) error
+}
+
+type GetTime200JSONResponse ServerTime
+
+func (response GetTime200JSONResponse) VisitGetTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetTimedefaultJSONResponse) VisitGetTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTimeRequestObject struct {
+	Body *SetTimeJSONRequestBody
+}
+
+type SetTimeResponseObject interface {
+	VisitSetTimeResponse(w http.ResponseWriter) error
+}
+
+type SetTime200JSONResponse ServerTime
+
+func (response SetTime200JSONResponse) VisitSetTimeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTimedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetTimedefaultJSONResponse) VisitSetTimeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -20531,6 +24328,15 @@ type StrictServerInterface interface {
 	// Logout Sign out
 	// (POST /logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
+	// GetMail Sending for sites
+	// (GET /mail)
+	GetMail(ctx context.Context, request GetMailRequestObject) (GetMailResponseObject, error)
+	// SetMail Change the mail provider
+	// (PUT /mail)
+	SetMail(ctx context.Context, request SetMailRequestObject) (SetMailResponseObject, error)
+	// TestMail Send a test message to yourself
+	// (POST /mail/test)
+	TestMail(ctx context.Context, request TestMailRequestObject) (TestMailResponseObject, error)
 	// GetMetrics History of server metrics, thinned out to at most 500 points
 	// (GET /metrics)
 	GetMetrics(ctx context.Context, request GetMetricsRequestObject) (GetMetricsResponseObject, error)
@@ -20543,6 +24349,21 @@ type StrictServerInterface interface {
 	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
 	WatchMetrics(ctx context.Context, request WatchMetricsRequestObject) (WatchMetricsResponseObject, error)
+	// ListModules Scripts that extend the panel
+	// (GET /modules)
+	ListModules(ctx context.Context, request ListModulesRequestObject) (ListModulesResponseObject, error)
+	// AddModule Add or update a module. The owner agrees to this file
+	// (POST /modules)
+	AddModule(ctx context.Context, request AddModuleRequestObject) (AddModuleResponseObject, error)
+	// CheckModule Read the header of a module without running it
+	// (POST /modules/check)
+	CheckModule(ctx context.Context, request CheckModuleRequestObject) (CheckModuleResponseObject, error)
+	// RemoveModule Remove a module. Stacks keep what it has set
+	// (DELETE /modules/{module})
+	RemoveModule(ctx context.Context, request RemoveModuleRequestObject) (RemoveModuleResponseObject, error)
+	// RevertModule Go back to the script before the last update
+	// (POST /modules/{module}/back)
+	RevertModule(ctx context.Context, request RevertModuleRequestObject) (RevertModuleResponseObject, error)
 	// ListPacks Optional packages of the panel
 	// (GET /packs)
 	ListPacks(ctx context.Context, request ListPacksRequestObject) (ListPacksResponseObject, error)
@@ -20552,6 +24373,27 @@ type StrictServerInterface interface {
 	// InstallPack Install or update an optional package of the panel
 	// (PUT /packs/{name})
 	InstallPack(ctx context.Context, request InstallPackRequestObject) (InstallPackResponseObject, error)
+	// GetPanelBackup Backup plan of the panel itself
+	// (GET /panel-backup)
+	GetPanelBackup(ctx context.Context, request GetPanelBackupRequestObject) (GetPanelBackupResponseObject, error)
+	// SetPanelBackup Change the backup plan of the panel
+	// (PUT /panel-backup)
+	SetPanelBackup(ctx context.Context, request SetPanelBackupRequestObject) (SetPanelBackupResponseObject, error)
+	// RunPanelBackup Back up the panel now
+	// (POST /panel-backup/run)
+	RunPanelBackup(ctx context.Context, request RunPanelBackupRequestObject) (RunPanelBackupResponseObject, error)
+	// ListPanelBackups Snapshots of the panel
+	// (GET /panel-backup/snapshots)
+	ListPanelBackups(ctx context.Context, request ListPanelBackupsRequestObject) (ListPanelBackupsResponseObject, error)
+	// EndPanelRebuild Leave the rest as it is
+	// (DELETE /panel-rebuild)
+	EndPanelRebuild(ctx context.Context, request EndPanelRebuildRequestObject) (EndPanelRebuildResponseObject, error)
+	// GetPanelRebuild What still has to be set up after the panel came back on another server
+	// (GET /panel-rebuild)
+	GetPanelRebuild(ctx context.Context, request GetPanelRebuildRequestObject) (GetPanelRebuildResponseObject, error)
+	// StartPanelRebuild Set up what is waiting or failed
+	// (POST /panel-rebuild)
+	StartPanelRebuild(ctx context.Context, request StartPanelRebuildRequestObject) (StartPanelRebuildResponseObject, error)
 	// Reauth Confirm identity for a dangerous action
 	// (POST /reauth)
 	Reauth(ctx context.Context, request ReauthRequestObject) (ReauthResponseObject, error)
@@ -20564,6 +24406,15 @@ type StrictServerInterface interface {
 	// ListRecipes App catalog
 	// (GET /recipes)
 	ListRecipes(ctx context.Context, request ListRecipesRequestObject) (ListRecipesResponseObject, error)
+	// ListRevisions Earlier settings
+	// (GET /revisions)
+	ListRevisions(ctx context.Context, request ListRevisionsRequestObject) (ListRevisionsResponseObject, error)
+	// GetRevision Settings before and after a change
+	// (GET /revisions/{id})
+	GetRevision(ctx context.Context, request GetRevisionRequestObject) (GetRevisionResponseObject, error)
+	// UndoRevision Go back to the settings before a change
+	// (POST /revisions/{id}/undo)
+	UndoRevision(ctx context.Context, request UndoRevisionRequestObject) (UndoRevisionResponseObject, error)
 	// Search Search everything
 	// (GET /search)
 	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
@@ -20693,6 +24544,9 @@ type StrictServerInterface interface {
 	// ExtractFile Unpack a zip
 	// (POST /sites/{site_id}/files/extract)
 	ExtractFile(ctx context.Context, request ExtractFileRequestObject) (ExtractFileResponseObject, error)
+	// FetchFile Load a file from a URL into the site
+	// (POST /sites/{site_id}/files/fetch)
+	FetchFile(ctx context.Context, request FetchFileRequestObject) (FetchFileResponseObject, error)
 	// ReadFileLines Part of a text file, without files that usually hold secrets
 	// (GET /sites/{site_id}/files/lines)
 	ReadFileLines(ctx context.Context, request ReadFileLinesRequestObject) (ReadFileLinesResponseObject, error)
@@ -20819,12 +24673,36 @@ type StrictServerInterface interface {
 	// ControlStack Start, stop, restart or update
 	// (POST /stacks/{id}/action)
 	ControlStack(ctx context.Context, request ControlStackRequestObject) (ControlStackResponseObject, error)
+	// DeleteStackBackupPlan Remove the backup schedule of a stack. Its snapshots stay at the target
+	// (DELETE /stacks/{id}/backup-plan)
+	DeleteStackBackupPlan(ctx context.Context, request DeleteStackBackupPlanRequestObject) (DeleteStackBackupPlanResponseObject, error)
+	// GetStackBackupPlan Backup schedule of a stack. 404 without one
+	// (GET /stacks/{id}/backup-plan)
+	GetStackBackupPlan(ctx context.Context, request GetStackBackupPlanRequestObject) (GetStackBackupPlanResponseObject, error)
+	// SetStackBackupPlan Set the backup schedule of a stack
+	// (PUT /stacks/{id}/backup-plan)
+	SetStackBackupPlan(ctx context.Context, request SetStackBackupPlanRequestObject) (SetStackBackupPlanResponseObject, error)
+	// ListStackBackups Snapshots of a stack, newest first
+	// (GET /stacks/{id}/backups)
+	ListStackBackups(ctx context.Context, request ListStackBackupsRequestObject) (ListStackBackupsResponseObject, error)
+	// RunStackBackup Back up a stack now
+	// (POST /stacks/{id}/backups)
+	RunStackBackup(ctx context.Context, request RunStackBackupRequestObject) (RunStackBackupResponseObject, error)
+	// RestoreStackBackup Replace the data of a stack with a snapshot
+	// (POST /stacks/{id}/backups/restore)
+	RestoreStackBackup(ctx context.Context, request RestoreStackBackupRequestObject) (RestoreStackBackupResponseObject, error)
 	// StackConsole Send a command to the console
 	// (POST /stacks/{id}/console)
 	StackConsole(ctx context.Context, request StackConsoleRequestObject) (StackConsoleResponseObject, error)
 	// GetStackLogs Log lines
 	// (GET /stacks/{id}/logs)
 	GetStackLogs(ctx context.Context, request GetStackLogsRequestObject) (GetStackLogsResponseObject, error)
+	// ShowStackModule Page of a module for a stack, or the change that one of its buttons proposes. Changes nothing
+	// (POST /stacks/{id}/modules/{module})
+	ShowStackModule(ctx context.Context, request ShowStackModuleRequestObject) (ShowStackModuleResponseObject, error)
+	// ApplyStackModule Carry out a change that showStackModule returned
+	// (POST /stacks/{id}/modules/{module}/apply)
+	ApplyStackModule(ctx context.Context, request ApplyStackModuleRequestObject) (ApplyStackModuleResponseObject, error)
 	// ShowStackSecrets Show the variables of a stack with their values, generated passwords included
 	// (POST /stacks/{id}/secrets)
 	ShowStackSecrets(ctx context.Context, request ShowStackSecretsRequestObject) (ShowStackSecretsResponseObject, error)
@@ -20840,12 +24718,27 @@ type StrictServerInterface interface {
 	// InstallComponent Install a component
 	// (POST /system/components)
 	InstallComponent(ctx context.Context, request InstallComponentRequestObject) (InstallComponentResponseObject, error)
+	// ListDiskHealth What the disks report about themselves
+	// (GET /system/disk-health)
+	ListDiskHealth(ctx context.Context, request ListDiskHealthRequestObject) (ListDiskHealthResponseObject, error)
+	// TestDisk Start a short self-test
+	// (POST /system/disk-health)
+	TestDisk(ctx context.Context, request TestDiskRequestObject) (TestDiskResponseObject, error)
 	// GetHardware Processor, memory, disks and network cards of the server
 	// (GET /system/hardware)
 	GetHardware(ctx context.Context, request GetHardwareRequestObject) (GetHardwareResponseObject, error)
+	// ReadSystemLog System log
+	// (GET /system/logs)
+	ReadSystemLog(ctx context.Context, request ReadSystemLogRequestObject) (ReadSystemLogResponseObject, error)
 	// ListPackages Pending updates
 	// (GET /system/packages)
 	ListPackages(ctx context.Context, request ListPackagesRequestObject) (ListPackagesResponseObject, error)
+	// ListHeldPackages Packages that stay at their version
+	// (GET /system/packages/held)
+	ListHeldPackages(ctx context.Context, request ListHeldPackagesRequestObject) (ListHeldPackagesResponseObject, error)
+	// HoldPackage Keep a package at its version, or let it go on
+	// (PUT /system/packages/held)
+	HoldPackage(ctx context.Context, request HoldPackageRequestObject) (HoldPackageResponseObject, error)
 	// UpgradePackages Install updates
 	// (POST /system/packages/upgrade)
 	UpgradePackages(ctx context.Context, request UpgradePackagesRequestObject) (UpgradePackagesResponseObject, error)
@@ -20870,6 +24763,12 @@ type StrictServerInterface interface {
 	// ListProcesses Top processes
 	// (GET /system/processes)
 	ListProcesses(ctx context.Context, request ListProcessesRequestObject) (ListProcessesResponseObject, error)
+	// EndProcess End a process of a site or a stack
+	// (POST /system/processes/end)
+	EndProcess(ctx context.Context, request EndProcessRequestObject) (EndProcessResponseObject, error)
+	// GetQuota Limits in the file system
+	// (GET /system/quota)
+	GetQuota(ctx context.Context, request GetQuotaRequestObject) (GetQuotaResponseObject, error)
 	// CancelReboot Cancel the planned restart of the server
 	// (DELETE /system/reboot)
 	CancelReboot(ctx context.Context, request CancelRebootRequestObject) (CancelRebootResponseObject, error)
@@ -20882,6 +24781,27 @@ type StrictServerInterface interface {
 	// GetSoftware Installed and newest offered versions of the panel, services and languages
 	// (GET /system/software)
 	GetSoftware(ctx context.Context, request GetSoftwareRequestObject) (GetSoftwareResponseObject, error)
+	// GetSSH How people sign in over SSH
+	// (GET /system/ssh)
+	GetSSH(ctx context.Context, request GetSSHRequestObject) (GetSSHResponseObject, error)
+	// ChangeSSH Change how people sign in over SSH. Goes back by itself without a confirmation
+	// (PUT /system/ssh)
+	ChangeSSH(ctx context.Context, request ChangeSSHRequestObject) (ChangeSSHResponseObject, error)
+	// ConfirmSSH Keep the last change of the SSH sign-in
+	// (POST /system/ssh/confirm)
+	ConfirmSSH(ctx context.Context, request ConfirmSSHRequestObject) (ConfirmSSHResponseObject, error)
+	// GetSwap Swap file
+	// (GET /system/swap)
+	GetSwap(ctx context.Context, request GetSwapRequestObject) (GetSwapResponseObject, error)
+	// SetSwap Create, resize or remove the swap file
+	// (PUT /system/swap)
+	SetSwap(ctx context.Context, request SetSwapRequestObject) (SetSwapResponseObject, error)
+	// GetTime Time zone and clock
+	// (GET /system/time)
+	GetTime(ctx context.Context, request GetTimeRequestObject) (GetTimeResponseObject, error)
+	// SetTime Change the time zone or set the clock over the network
+	// (PUT /system/time)
+	SetTime(ctx context.Context, request SetTimeRequestObject) (SetTimeResponseObject, error)
 	// ListTerminals Terminals that this browser session keeps running
 	// (GET /terminals)
 	ListTerminals(ctx context.Context, request ListTerminalsRequestObject) (ListTerminalsResponseObject, error)
@@ -23788,6 +27708,85 @@ func (sh *strictHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetMail operation middleware
+func (sh *strictHandler) GetMail(w http.ResponseWriter, r *http.Request) {
+	var request GetMailRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMail(ctx, request.(GetMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMailResponseObject); ok {
+		if err := validResponse.VisitGetMailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetMail operation middleware
+func (sh *strictHandler) SetMail(w http.ResponseWriter, r *http.Request) {
+	var request SetMailRequestObject
+
+	var body SetMailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetMail(ctx, request.(SetMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetMailResponseObject); ok {
+		if err := validResponse.VisitSetMailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestMail operation middleware
+func (sh *strictHandler) TestMail(w http.ResponseWriter, r *http.Request) {
+	var request TestMailRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestMail(ctx, request.(TestMailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestMail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestMailResponseObject); ok {
+		if err := validResponse.VisitTestMailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMetrics operation middleware
 func (sh *strictHandler) GetMetrics(w http.ResponseWriter, r *http.Request, params GetMetricsParams) {
 	var request GetMetricsRequestObject
@@ -23895,6 +27894,144 @@ func (sh *strictHandler) WatchMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ListModules operation middleware
+func (sh *strictHandler) ListModules(w http.ResponseWriter, r *http.Request) {
+	var request ListModulesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListModules(ctx, request.(ListModulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListModules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListModulesResponseObject); ok {
+		if err := validResponse.VisitListModulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddModule operation middleware
+func (sh *strictHandler) AddModule(w http.ResponseWriter, r *http.Request) {
+	var request AddModuleRequestObject
+
+	var body AddModuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddModule(ctx, request.(AddModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddModuleResponseObject); ok {
+		if err := validResponse.VisitAddModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckModule operation middleware
+func (sh *strictHandler) CheckModule(w http.ResponseWriter, r *http.Request) {
+	var request CheckModuleRequestObject
+
+	var body CheckModuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckModule(ctx, request.(CheckModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckModuleResponseObject); ok {
+		if err := validResponse.VisitCheckModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveModule operation middleware
+func (sh *strictHandler) RemoveModule(w http.ResponseWriter, r *http.Request, module ModuleName) {
+	var request RemoveModuleRequestObject
+
+	request.Module = module
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveModule(ctx, request.(RemoveModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveModuleResponseObject); ok {
+		if err := validResponse.VisitRemoveModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevertModule operation middleware
+func (sh *strictHandler) RevertModule(w http.ResponseWriter, r *http.Request, module ModuleName) {
+	var request RevertModuleRequestObject
+
+	request.Module = module
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevertModule(ctx, request.(RevertModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevertModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevertModuleResponseObject); ok {
+		if err := validResponse.VisitRevertModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPacks operation middleware
 func (sh *strictHandler) ListPacks(w http.ResponseWriter, r *http.Request) {
 	var request ListPacksRequestObject
@@ -23965,6 +28102,181 @@ func (sh *strictHandler) InstallPack(w http.ResponseWriter, r *http.Request, nam
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InstallPackResponseObject); ok {
 		if err := validResponse.VisitInstallPackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPanelBackup operation middleware
+func (sh *strictHandler) GetPanelBackup(w http.ResponseWriter, r *http.Request) {
+	var request GetPanelBackupRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPanelBackup(ctx, request.(GetPanelBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPanelBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPanelBackupResponseObject); ok {
+		if err := validResponse.VisitGetPanelBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetPanelBackup operation middleware
+func (sh *strictHandler) SetPanelBackup(w http.ResponseWriter, r *http.Request) {
+	var request SetPanelBackupRequestObject
+
+	var body SetPanelBackupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetPanelBackup(ctx, request.(SetPanelBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetPanelBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetPanelBackupResponseObject); ok {
+		if err := validResponse.VisitSetPanelBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunPanelBackup operation middleware
+func (sh *strictHandler) RunPanelBackup(w http.ResponseWriter, r *http.Request) {
+	var request RunPanelBackupRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunPanelBackup(ctx, request.(RunPanelBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunPanelBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunPanelBackupResponseObject); ok {
+		if err := validResponse.VisitRunPanelBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPanelBackups operation middleware
+func (sh *strictHandler) ListPanelBackups(w http.ResponseWriter, r *http.Request) {
+	var request ListPanelBackupsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPanelBackups(ctx, request.(ListPanelBackupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPanelBackups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPanelBackupsResponseObject); ok {
+		if err := validResponse.VisitListPanelBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndPanelRebuild operation middleware
+func (sh *strictHandler) EndPanelRebuild(w http.ResponseWriter, r *http.Request) {
+	var request EndPanelRebuildRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndPanelRebuild(ctx, request.(EndPanelRebuildRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndPanelRebuild")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndPanelRebuildResponseObject); ok {
+		if err := validResponse.VisitEndPanelRebuildResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPanelRebuild operation middleware
+func (sh *strictHandler) GetPanelRebuild(w http.ResponseWriter, r *http.Request) {
+	var request GetPanelRebuildRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPanelRebuild(ctx, request.(GetPanelRebuildRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPanelRebuild")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPanelRebuildResponseObject); ok {
+		if err := validResponse.VisitGetPanelRebuildResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartPanelRebuild operation middleware
+func (sh *strictHandler) StartPanelRebuild(w http.ResponseWriter, r *http.Request) {
+	var request StartPanelRebuildRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartPanelRebuild(ctx, request.(StartPanelRebuildRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartPanelRebuild")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartPanelRebuildResponseObject); ok {
+		if err := validResponse.VisitStartPanelRebuildResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -24075,6 +28387,84 @@ func (sh *strictHandler) ListRecipes(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRecipesResponseObject); ok {
 		if err := validResponse.VisitListRecipesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRevisions operation middleware
+func (sh *strictHandler) ListRevisions(w http.ResponseWriter, r *http.Request, params ListRevisionsParams) {
+	var request ListRevisionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRevisions(ctx, request.(ListRevisionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRevisions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRevisionsResponseObject); ok {
+		if err := validResponse.VisitListRevisionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRevision operation middleware
+func (sh *strictHandler) GetRevision(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetRevisionRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRevision(ctx, request.(GetRevisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRevision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRevisionResponseObject); ok {
+		if err := validResponse.VisitGetRevisionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoRevision operation middleware
+func (sh *strictHandler) UndoRevision(w http.ResponseWriter, r *http.Request, id int64) {
+	var request UndoRevisionRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoRevision(ctx, request.(UndoRevisionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoRevision")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoRevisionResponseObject); ok {
+		if err := validResponse.VisitUndoRevisionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -25329,6 +29719,39 @@ func (sh *strictHandler) ExtractFile(w http.ResponseWriter, r *http.Request, sit
 	}
 }
 
+// FetchFile operation middleware
+func (sh *strictHandler) FetchFile(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request FetchFileRequestObject
+
+	request.SiteID = siteID
+
+	var body FetchFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FetchFile(ctx, request.(FetchFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FetchFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FetchFileResponseObject); ok {
+		if err := validResponse.VisitFetchFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReadFileLines operation middleware
 func (sh *strictHandler) ReadFileLines(w http.ResponseWriter, r *http.Request, siteID int64, params ReadFileLinesParams) {
 	var request ReadFileLinesRequestObject
@@ -26528,6 +30951,176 @@ func (sh *strictHandler) ControlStack(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// DeleteStackBackupPlan operation middleware
+func (sh *strictHandler) DeleteStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeleteStackBackupPlanRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteStackBackupPlan(ctx, request.(DeleteStackBackupPlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteStackBackupPlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteStackBackupPlanResponseObject); ok {
+		if err := validResponse.VisitDeleteStackBackupPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStackBackupPlan operation middleware
+func (sh *strictHandler) GetStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetStackBackupPlanRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStackBackupPlan(ctx, request.(GetStackBackupPlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStackBackupPlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStackBackupPlanResponseObject); ok {
+		if err := validResponse.VisitGetStackBackupPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetStackBackupPlan operation middleware
+func (sh *strictHandler) SetStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetStackBackupPlanRequestObject
+
+	request.ID = id
+
+	var body SetStackBackupPlanJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetStackBackupPlan(ctx, request.(SetStackBackupPlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetStackBackupPlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetStackBackupPlanResponseObject); ok {
+		if err := validResponse.VisitSetStackBackupPlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListStackBackups operation middleware
+func (sh *strictHandler) ListStackBackups(w http.ResponseWriter, r *http.Request, id int64) {
+	var request ListStackBackupsRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListStackBackups(ctx, request.(ListStackBackupsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListStackBackups")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListStackBackupsResponseObject); ok {
+		if err := validResponse.VisitListStackBackupsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunStackBackup operation middleware
+func (sh *strictHandler) RunStackBackup(w http.ResponseWriter, r *http.Request, id int64) {
+	var request RunStackBackupRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunStackBackup(ctx, request.(RunStackBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunStackBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunStackBackupResponseObject); ok {
+		if err := validResponse.VisitRunStackBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreStackBackup operation middleware
+func (sh *strictHandler) RestoreStackBackup(w http.ResponseWriter, r *http.Request, id int64) {
+	var request RestoreStackBackupRequestObject
+
+	request.ID = id
+
+	var body RestoreStackBackupJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreStackBackup(ctx, request.(RestoreStackBackupRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreStackBackup")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreStackBackupResponseObject); ok {
+		if err := validResponse.VisitRestoreStackBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // StackConsole operation middleware
 func (sh *strictHandler) StackConsole(w http.ResponseWriter, r *http.Request, id int64) {
 	var request StackConsoleRequestObject
@@ -26581,6 +31174,74 @@ func (sh *strictHandler) GetStackLogs(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetStackLogsResponseObject); ok {
 		if err := validResponse.VisitGetStackLogsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ShowStackModule operation middleware
+func (sh *strictHandler) ShowStackModule(w http.ResponseWriter, r *http.Request, id int64, module ModuleName) {
+	var request ShowStackModuleRequestObject
+
+	request.ID = id
+	request.Module = module
+
+	var body ShowStackModuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ShowStackModule(ctx, request.(ShowStackModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ShowStackModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ShowStackModuleResponseObject); ok {
+		if err := validResponse.VisitShowStackModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApplyStackModule operation middleware
+func (sh *strictHandler) ApplyStackModule(w http.ResponseWriter, r *http.Request, id int64, module ModuleName) {
+	var request ApplyStackModuleRequestObject
+
+	request.ID = id
+	request.Module = module
+
+	var body ApplyStackModuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApplyStackModule(ctx, request.(ApplyStackModuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApplyStackModule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApplyStackModuleResponseObject); ok {
+		if err := validResponse.VisitApplyStackModuleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -26724,6 +31385,61 @@ func (sh *strictHandler) InstallComponent(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListDiskHealth operation middleware
+func (sh *strictHandler) ListDiskHealth(w http.ResponseWriter, r *http.Request) {
+	var request ListDiskHealthRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDiskHealth(ctx, request.(ListDiskHealthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDiskHealth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDiskHealthResponseObject); ok {
+		if err := validResponse.VisitListDiskHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestDisk operation middleware
+func (sh *strictHandler) TestDisk(w http.ResponseWriter, r *http.Request) {
+	var request TestDiskRequestObject
+
+	var body TestDiskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestDisk(ctx, request.(TestDiskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestDisk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestDiskResponseObject); ok {
+		if err := validResponse.VisitTestDiskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHardware operation middleware
 func (sh *strictHandler) GetHardware(w http.ResponseWriter, r *http.Request) {
 	var request GetHardwareRequestObject
@@ -26748,6 +31464,32 @@ func (sh *strictHandler) GetHardware(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ReadSystemLog operation middleware
+func (sh *strictHandler) ReadSystemLog(w http.ResponseWriter, r *http.Request, params ReadSystemLogParams) {
+	var request ReadSystemLogRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadSystemLog(ctx, request.(ReadSystemLogRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadSystemLog")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadSystemLogResponseObject); ok {
+		if err := validResponse.VisitReadSystemLogResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListPackages operation middleware
 func (sh *strictHandler) ListPackages(w http.ResponseWriter, r *http.Request) {
 	var request ListPackagesRequestObject
@@ -26765,6 +31507,61 @@ func (sh *strictHandler) ListPackages(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPackagesResponseObject); ok {
 		if err := validResponse.VisitListPackagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListHeldPackages operation middleware
+func (sh *strictHandler) ListHeldPackages(w http.ResponseWriter, r *http.Request) {
+	var request ListHeldPackagesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListHeldPackages(ctx, request.(ListHeldPackagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListHeldPackages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListHeldPackagesResponseObject); ok {
+		if err := validResponse.VisitListHeldPackagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// HoldPackage operation middleware
+func (sh *strictHandler) HoldPackage(w http.ResponseWriter, r *http.Request) {
+	var request HoldPackageRequestObject
+
+	var body HoldPackageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.HoldPackage(ctx, request.(HoldPackageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "HoldPackage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(HoldPackageResponseObject); ok {
+		if err := validResponse.VisitHoldPackageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -26996,6 +31793,61 @@ func (sh *strictHandler) ListProcesses(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// EndProcess operation middleware
+func (sh *strictHandler) EndProcess(w http.ResponseWriter, r *http.Request) {
+	var request EndProcessRequestObject
+
+	var body EndProcessJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndProcess(ctx, request.(EndProcessRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndProcess")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndProcessResponseObject); ok {
+		if err := validResponse.VisitEndProcessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetQuota operation middleware
+func (sh *strictHandler) GetQuota(w http.ResponseWriter, r *http.Request) {
+	var request GetQuotaRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetQuota(ctx, request.(GetQuotaRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetQuota")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetQuotaResponseObject); ok {
+		if err := validResponse.VisitGetQuotaResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CancelReboot operation middleware
 func (sh *strictHandler) CancelReboot(w http.ResponseWriter, r *http.Request) {
 	var request CancelRebootRequestObject
@@ -27099,6 +31951,202 @@ func (sh *strictHandler) GetSoftware(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSoftwareResponseObject); ok {
 		if err := validResponse.VisitGetSoftwareResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSSH operation middleware
+func (sh *strictHandler) GetSSH(w http.ResponseWriter, r *http.Request) {
+	var request GetSSHRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSSH(ctx, request.(GetSSHRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSSH")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSSHResponseObject); ok {
+		if err := validResponse.VisitGetSSHResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeSSH operation middleware
+func (sh *strictHandler) ChangeSSH(w http.ResponseWriter, r *http.Request) {
+	var request ChangeSSHRequestObject
+
+	var body ChangeSSHJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeSSH(ctx, request.(ChangeSSHRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeSSH")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeSSHResponseObject); ok {
+		if err := validResponse.VisitChangeSSHResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmSSH operation middleware
+func (sh *strictHandler) ConfirmSSH(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmSSHRequestObject
+
+	var body ConfirmSSHJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmSSH(ctx, request.(ConfirmSSHRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmSSH")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmSSHResponseObject); ok {
+		if err := validResponse.VisitConfirmSSHResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSwap operation middleware
+func (sh *strictHandler) GetSwap(w http.ResponseWriter, r *http.Request) {
+	var request GetSwapRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSwap(ctx, request.(GetSwapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSwap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSwapResponseObject); ok {
+		if err := validResponse.VisitGetSwapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSwap operation middleware
+func (sh *strictHandler) SetSwap(w http.ResponseWriter, r *http.Request) {
+	var request SetSwapRequestObject
+
+	var body SetSwapJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSwap(ctx, request.(SetSwapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSwap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSwapResponseObject); ok {
+		if err := validResponse.VisitSetSwapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTime operation middleware
+func (sh *strictHandler) GetTime(w http.ResponseWriter, r *http.Request) {
+	var request GetTimeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTime(ctx, request.(GetTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTime")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTimeResponseObject); ok {
+		if err := validResponse.VisitGetTimeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetTime operation middleware
+func (sh *strictHandler) SetTime(w http.ResponseWriter, r *http.Request) {
+	var request SetTimeRequestObject
+
+	var body SetTimeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetTime(ctx, request.(SetTimeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetTime")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetTimeResponseObject); ok {
+		if err := validResponse.VisitSetTimeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,11 @@
+# Managed by BulwarkCP, see Security, SSH in the panel; changes are overwritten.
+# sshd takes the first value it finds, so this file comes before all others.
+{{- if .Port}}
+Port {{.Port}}
+{{- end}}
+PermitRootLogin {{.Root}}
+PasswordAuthentication {{if .Password}}yes{{else}}no{{end}}
+{{- if not .Password}}
+# With PAM this asks for the password, too.
+KbdInteractiveAuthentication no
+{{- end}}

@@ -22,6 +22,7 @@ const (
 	SettingOptional2FA    = "second_factor_optional"
 	SettingConfirmActions = "confirm_actions" // "0": off
 	SettingServerIPs      = "server_ips"
+	SettingSignInAlerts   = "sign_in_alerts" // "0": off
 	SystemLock            = "system"
 )
 
@@ -84,7 +85,7 @@ func upgrade(ctx context.Context, r *Run, a UpgradeArgs) error {
 			return err
 		}
 		return errors.Join(err, RaiseAlert(ctx, r.Deps, Alert{Key: updatesFailed, Severity: "critical", Title: "Updates could not be installed",
-			Detail: "The server may still have holes that are known. The log of the job says more. Reason: " + err.Error()}))
+			Detail: "The server may still have holes that are known. The log of the job says more. Reason: " + outsideReason(err)}))
 	}
 	broken := len(res.SitesFailed) > 0
 	if broken {

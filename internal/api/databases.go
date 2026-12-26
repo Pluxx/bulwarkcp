@@ -221,6 +221,9 @@ func (s *Server) OpenLdb(ctx context.Context, in apigen.OpenLdbRequestObject) (a
 	if d.State != jobs.DatabaseActive {
 		return nil, problem(http.StatusConflict, "conflict", "This database isn't ready.")
 	}
+	if req := from(ctx); req.https && strings.Contains(req.host, ":") { // the page's policy can't name such an address as a target of forms
+		return nil, problem(http.StatusConflict, "ldb_unavailable", "Signing in to LDB with one click doesn't work at an IPv6 address. Open the panel by a domain, an IPv4 address or an SSH tunnel, or open LDB on port %s and enter the password of the database.", ldb.Port)
+	}
 	secret, err := ldb.ReadSecret(ldbSecretFile)
 	if errors.Is(err, ldb.ErrNotSetUp) {
 		return nil, problem(http.StatusConflict, "ldb_missing", "LDB isn't set up on this server. An admin can install it under Server, Components.")

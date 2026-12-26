@@ -174,8 +174,8 @@ func TestRestore(t *testing.T) {
 	if err := restore(); err != nil {
 		t.Fatal(err)
 	}
-	if agent.count("site.apply") != applies+1 {
-		t.Fatal("the site was not applied again after its files were replaced")
+	if got := agent.inputs("site.apply", "site")[applies:]; len(got) != 2 || got[0].(map[string]any)["suspended"] != true || got[1].(map[string]any)["suspended"] == true {
+		t.Fatalf("the site was not offline while its files were replaced, and online afterwards: %v", got)
 	}
 	if got := agent.inputs("db.import", "path"); got[len(got)-1] != "app/"+copied+"/backups/shop-0.sql.gz" {
 		t.Fatalf("imported: %v", got)

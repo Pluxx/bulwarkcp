@@ -19,6 +19,9 @@ type Input struct {
 	Values   map[string]string
 	Ports    map[string]int // port on the server by port id
 	MemoryMB int
+	// ModuleEnv are the variables that a module has set. One that is there but empty reaches the app as an empty variable,
+	// which is not the same as leaving it out.
+	ModuleEnv map[string]string
 }
 
 // EnvVar is one line of the stack's .env file.
@@ -66,10 +69,13 @@ func (r *Recipe) Render(in Input) (Project, error) {
 	if in.MemoryMB < r.Resources.MinMemoryMB {
 		return Project{}, fmt.Errorf("%s needs at least %d MB of memory", r.Name, r.Resources.MinMemoryMB)
 	}
-	return r.fill(values, ports, in.MemoryMB)
+	if err := r.CheckModuleEnv(in.ModuleEnv); err != nil {
+		return Project{}, err
+	}
+	return r.fill(values, ports, in.MemoryMB, in.ModuleEnv)
 }
 
-func (r *Recipe) fill(values map[string]string, ports []Published, memoryMB int) (Project, error) {
+func (r *Recipe) fill(values map[string]string, ports []Published, memoryMB int, moduleEnv map[string]string) (Project, error) {
 	// printf and the like would turn a value into a plain string and lose the quoting.
 	forbidden := func(...any) (string, error) { return "", errors.New("this function is not available in recipes") }
 	funcs := template.FuncMap{
@@ -77,6 +83,7 @@ func (r *Recipe) fill(values map[string]string, ports []Published, memoryMB int)
 		"hostport": func(id string) (string, error) { return hostPorts(ports, id) },
 		// memory returns a share of what the apps of this stack may use, in MB.
 		"memory": func(percent int) int { return (memoryMB - daemonMemoryMB) * percent / 100 },
+		"module": func() []moduleVar { return moduleVars(moduleEnv) },
 		"printf": forbidden, "print": forbidden, "println": forbidden, "html": forbidden, "js": forbidden, "urlquery": forbidden,
 		"slice": forbidden, "index": forbidden, "call": forbidden,
 	}

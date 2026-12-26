@@ -32,7 +32,8 @@ const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 
 
 var plainHost = regexp.MustCompile(`^[a-z0-9.-]+$`) // anything else could add rules of its own
 
-// policyFor allows forms to LDB, which signs people in with a one-time token on its own port.
+// policyFor allows forms to LDB, which signs people in with a one-time token on its own port. A policy can't name an
+// IPv6 address, so there this doesn't work, and OpenLdb says so.
 func policyFor(r *http.Request) string {
 	host := strings.ToLower(r.Host)
 	if name, _, err := net.SplitHostPort(host); err == nil {

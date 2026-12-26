@@ -4,6 +4,7 @@
   import { session } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import Logo from '#lib/ui/Logo.svelte';
+  import LanguageMenu from './LanguageMenu.svelte';
   import { isCurrent, navigation } from './nav.ts';
 
   const t = messages('shell.sidebar', { label: 'Sections', collapse: 'Collapse sidebar', expand: 'Expand sidebar', close: 'Close menu' });
@@ -56,7 +57,7 @@
       <Logo />
       <span><span class="block text-[15px] leading-5 font-semibold tracking-tight">BulwarkCP</span>{#if session.info?.version}<span class="block text-xs leading-4 text-subtle">v {session.info.version}</span>{/if}</span>
     </a>
-    <button type="button" class="btn btn-ghost btn-sm btn-icon ms-auto lg:hidden" aria-label={t('close')} onclick={onclose}><Icon name="x" /></button>
+    <button type="button" class="btn btn-ghost btn-icon ms-auto lg:hidden" aria-label={t('close')} onclick={onclose}><Icon name="x" /></button>
   </div>
   <nav class="nav-list min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-2" aria-label={t('label')}>
     {#each navigation() as group, i (group.label ?? '')}
@@ -72,4 +73,6 @@
       </ul>
     {/each}
   </nav>
+  <!-- The top bar of a phone has no room for it. -->
+  <div class="border-t border-border px-2.5 py-2 pb-[max(.5rem,env(safe-area-inset-bottom))] empty:hidden sm:hidden"><LanguageMenu named class="nav-row" /></div>
 </aside>

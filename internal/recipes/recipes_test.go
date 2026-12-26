@@ -119,7 +119,7 @@ func (r *Recipe) renderUnchecked(in Input) (Project, error) {
 	if err != nil {
 		return Project{}, err
 	}
-	return r.fill(values, ports, r.Resources.MemoryMB)
+	return r.fill(values, ports, r.Resources.MemoryMB, in.ModuleEnv)
 }
 
 // shape lists the services and their keys, without the optional environment variables.

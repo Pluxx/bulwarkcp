@@ -1,6 +1,5 @@
 <script lang="ts">
   import { bytes, dateTime } from '#lib/format.ts';
-  import { messages } from '#lib/i18n/index.ts';
   import { confirmIdentity } from '#lib/reauth.svelte.ts';
   import { allowed, identityConfirmed } from '#lib/session.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -9,10 +8,8 @@
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import Time from '#lib/ui/Time.svelte';
   import { takenAt, zipUrl, type Place, type Snapshot } from './backup.ts';
+  import { snapshotWords as t } from './words.ts';
 
-  const t = messages('backups.snapshots', {
-    label: 'Backups', taken: 'Taken', size: 'Size', id: 'Snapshot', checked: 'Tested', unverified: 'Not verified', actions: 'Actions', restore: 'Restore', restoreOf: 'Restore the backup from {time}', format: 'Format', zip: 'ZIP', snapshots: 'Snapshot', encrypted: 'Encrypted', open: 'Not encrypted', downloadOf: 'Download the ZIP from {time}', none: 'No backups yet', noneText: 'The first one is made at the time of the schedule, or now if you start it.',
-  });
   let { siteId, place, snapshots, onrestore }: { siteId: number; place: Place; snapshots: Snapshot[]; onrestore: (snapshot: Snapshot) => void } = $props();
   const columns = $derived<Column<Snapshot>[]>([
     { key: 'taken', label: t('taken'), value: takenAt, cell: taken },
@@ -45,6 +42,6 @@
   </span>
 {/snippet}
 
-<Table label={t('label')} rows={snapshots} {columns} key={(s) => s.id} sort={{ key: 'taken', down: true }}>
+<Table label={t('label')} rows={snapshots} {columns} key={(s) => s.id} nameOf={(s) => dateTime(takenAt(s))} sort={{ key: 'taken', down: true }}>
   {#snippet empty()}<EmptyState icon="archive" title={t('none')} text={t('noneText')} />{/snippet}
 </Table>

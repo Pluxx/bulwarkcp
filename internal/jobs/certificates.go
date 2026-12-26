@@ -41,6 +41,8 @@ const (
 	recheck    = 6 * time.Hour
 	recheckNew = 50 * time.Minute // less than the hour between two looks, so that none is skipped
 	newFor     = 3 * 24 * time.Hour
+	// recheckAddress is for the certificate of an IP address, which ends within days.
+	recheckAddress = 3 * time.Hour
 	// firstPatience is how long a new site may wait for its certificate before people hear of it.
 	firstPatience = 24 * time.Hour
 	giveUp        = 30 * 24 * time.Hour
@@ -79,7 +81,7 @@ func certificateDomains(c db.Certificate) []string {
 
 // CertificateName derives a unique name that is also a folder on the server.
 func CertificateName(ctx context.Context, q *db.Queries, domain string) (string, error) {
-	base := strings.Replace(domain, "*", "wildcard", 1)
+	base := strings.ReplaceAll(strings.Replace(domain, "*", "wildcard", 1), ":", "-")
 	base = strings.TrimRight(base[:min(len(base), 90)], ".-")
 	for n := 1; ; n++ {
 		name := base
@@ -187,9 +189,12 @@ func certificateFailed(ctx context.Context, r *Run, cert db.Certificate, failure
 	if cert.NotAfter == 0 && time.Since(time.Unix(cert.CreatedAt, 0)) < newFor {
 		wait = recheckNew
 	}
+	if forAddress(cert) {
+		wait = min(wait, recheckAddress)
+	}
 	if early := (notReady{}); !errors.As(failure, &early) && !errors.Is(failure, context.Canceled) {
 		failures++
-		wait = acme.RetryAfter(failures)
+		wait = acme.RetryAfter(failures, forAddress(cert))
 	}
 	next := time.Now().Add(wait)
 	if limited := new(acme.RateLimited); errors.As(failure, &limited) && limited.Until.After(next) {
@@ -215,6 +220,27 @@ const (
 	renewalAlertFailures = 3
 	renewalCritical      = 7 * 24 * time.Hour
 )
+
+// addressPatience is for certificates of about 6 days, which are renewed when 3 are left. The first failure is no news yet.
+const (
+	addressAlertBefore   = 60 * time.Hour
+	addressAlertFailures = 2
+	addressCritical      = 36 * time.Hour
+)
+
+// forAddress reports whether a certificate is for an IP address, so that it lasts only days.
+func forAddress(cert db.Certificate) bool {
+	domains := certificateDomains(cert)
+	return len(domains) > 0 && acme.IsAddress(domains[0])
+}
+
+// RunsOutSoon reports whether a certificate ends within a time. One for an address always does, so it counts only when its renewal is late.
+func RunsOutSoon(cert db.Certificate, now time.Time, within time.Duration) bool {
+	if forAddress(cert) {
+		within = addressAlertBefore
+	}
+	return cert.NotAfter > 0 && time.Unix(cert.NotAfter, 0).Sub(now) < within
+}
 
 func certificateAlertKey(id int64) string { return fmt.Sprintf("certificate:%d", id) }
 
@@ -250,14 +276,20 @@ func alertRenewal(ctx context.Context, d *Deps, cert db.Certificate, failures in
 	}
 	expires := time.Unix(cert.NotAfter, 0)
 	left := time.Until(expires)
-	if cert.Kind != "acme" || (left >= renewalAlertBefore && failures < renewalAlertFailures) {
+	before, critical, enough := renewalAlertBefore, renewalCritical, int64(renewalAlertFailures)
+	detail := "It is valid until " + expires.Format(time.DateOnly) + ". Open Certificates to see why, and check that the domain still points at this server."
+	if forAddress(cert) {
+		before, critical, enough = addressAlertBefore, addressCritical, addressAlertFailures
+		detail = "It is valid until " + expires.Format("2006-01-02 15:04") + ". Open Certificates to see why, and check that port 80 of this address is open to everyone. Without the certificate the panel opens only through an SSH tunnel."
+	}
+	if cert.Kind != "acme" || (left >= before && failures < enough) {
 		return nil
 	}
 	alert := Alert{
 		Key: certificateAlertKey(cert.ID), Severity: "warning", Title: "The certificate for " + certificateTitle(cert) + " could not be renewed",
-		Detail: "It is valid until " + expires.Format(time.DateOnly) + ". Open Certificates to see why, and check that the domain still points at this server.",
+		Detail: detail,
 	}
-	if left < renewalCritical {
+	if left < critical {
 		alert.Severity = "critical"
 	}
 	return raiseCertificateAlert(ctx, d, cert, alert)
@@ -325,6 +357,11 @@ func obtain(ctx context.Context, r *Run, cert *db.Certificate) error {
 		if err := dnsCredentials(ctx, r, *cert, &order); err != nil {
 			return err
 		}
+	} else if forAddress(*cert) {
+		order.Profile = acme.ShortLived
+		if err := checkAddress(ctx, r, order.Domains[0]); err != nil {
+			return err
+		}
 	} else if err := checkDNS(ctx, r, order.Domains); err != nil {
 		return err
 	}
@@ -377,6 +414,22 @@ func dnsCredentials(ctx context.Context, r *Run, cert db.Certificate, order *acm
 	order.Provider = account.Provider
 	r.Printf("Proving ownership through DNS at %s; this can take a few minutes", account.Provider)
 	return r.Box.OpenJSON(DNSAccountLabel(account.Name), account.CredentialsEnc, &order.Credentials)
+}
+
+// checkAddress makes sure that an address still belongs to this server before the CA is asked.
+func checkAddress(ctx context.Context, r *Run, address string) error {
+	dns, err := ServerDNS(ctx, r.Store)
+	if err != nil {
+		return err
+	}
+	mine, err := dns.Addresses()
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(mine, func(a netip.Addr) bool { return a.String() == address }) {
+		return notReady{address + " is not a public address of this server. Choose another one under Settings, Access. Behind a router, enter the public address there first."}
+	}
+	return nil
 }
 
 // checkDNS makes sure the CA can reach this server before it is asked.
@@ -568,10 +621,20 @@ func deleteCertificate(ctx context.Context, r *Run, a CertificateArgs) error {
 	if i := slices.IndexFunc(sites, func(s db.Site) bool { return s.ID != a.PurgedSite }); i >= 0 {
 		return fmt.Errorf("the site %s uses this certificate", sites[i].Name)
 	}
+	panel, err := AppliedPanel(ctx, r.Store)
+	if err != nil {
+		return err
+	}
+	if panel.Certificate == cert.Name {
+		return errors.New("the panel itself uses this certificate")
+	}
 	if _, err := r.Agent.CertDelete(ctx, ops.CertDeleteIn{Name: cert.Name}); err != nil && ops.ErrorCode(err) != "not_found" {
 		return err
 	}
-	if err := r.Store.DeleteCertificate(ctx, cert.ID); err != nil {
+	err = r.Store.Tx(ctx, func(q *db.Queries) error {
+		return errors.Join(q.DeleteCertificate(ctx, cert.ID), MarkUpload(ctx, q, cert.Name, false))
+	})
+	if err != nil {
 		return err
 	}
 	publishCertificate(ctx, r.Deps, cert.ID, "deleted")
@@ -641,12 +704,7 @@ func dropSiteCertificate(ctx context.Context, r *Run, site db.Site) error {
 	if err != nil || len(sites) > 1 || panel.Certificate == cert.Name {
 		return err
 	}
-	_, err = Enqueue(ctx, r.Store.Queries, r.Box, Spec{
-		Kind: "certificate.delete", Title: "Delete the certificate " + cert.Name, Lock: CertificateLock, Actor: r.Job.Actor, UserID: r.Job.UserID,
-		Args: CertificateArgs{ID: cert.ID, PurgedSite: site.ID},
-	})
-	Wake()
-	return err
+	return enqueueCertificateDelete(ctx, r, cert, site.ID)
 }
 
 func renewDue(ctx context.Context, d *Deps) error {
@@ -703,7 +761,15 @@ func refreshRenewalTimes(ctx context.Context, d *Deps) error {
 	return nil
 }
 
-// PanelTarget is how the panel is reachable by name.
+// PanelURL is the address of the panel at a name or an IP address.
+func PanelURL(hostname string) string {
+	if strings.Contains(hostname, ":") {
+		hostname = "[" + hostname + "]"
+	}
+	return "https://" + hostname
+}
+
+// PanelTarget is how the panel is reachable by name or IP address.
 type PanelTarget struct {
 	Hostname    string   `json:"hostname"`
 	Certificate string   `json:"certificate"`
@@ -745,7 +811,7 @@ func applyPanel(ctx context.Context, r *Run, _ struct{}) error {
 		}
 		return panelApplied(ctx, r, want)
 	}
-	if err := validate.Domain(want.Hostname); err != nil {
+	if err := validate.DomainOrIP(want.Hostname); err != nil {
 		return err
 	}
 	cert, err := panelCertificate(ctx, r, want.Hostname)
@@ -757,8 +823,34 @@ func applyPanel(ctx context.Context, r *Run, _ struct{}) error {
 	if _, err := r.Agent.PanelExpose(ctx, ops.PanelExposeIn{Hostname: want.Hostname, Certificate: cert.Name, AllowIPs: want.AllowIPs}); err != nil {
 		return err
 	}
-	r.Result = "https://" + want.Hostname
+	r.Result = PanelURL(want.Hostname)
 	return panelApplied(ctx, r, want)
+}
+
+// dropAddressCertificates deletes those that the panel used or tried before: nothing else can use a certificate for an address.
+func dropAddressCertificates(ctx context.Context, r *Run, now PanelTarget) error {
+	certs, err := r.Store.ListCertificates(ctx)
+	if err != nil {
+		return err
+	}
+	for _, cert := range certs {
+		if cert.Kind != "acme" || !forAddress(cert) || cert.Name == now.Certificate {
+			continue
+		}
+		if err := enqueueCertificateDelete(ctx, r, cert, 0); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func enqueueCertificateDelete(ctx context.Context, r *Run, cert db.Certificate, purgedSite int64) error {
+	_, err := Enqueue(ctx, r.Store.Queries, r.Box, Spec{
+		Kind: "certificate.delete", Title: "Delete the certificate " + cert.Name, Lock: CertificateLock, Actor: r.Job.Actor, UserID: r.Job.UserID,
+		Args: CertificateArgs{ID: cert.ID, PurgedSite: purgedSite},
+	})
+	Wake()
+	return err
 }
 
 func panelApplied(ctx context.Context, r *Run, p PanelTarget) error {
@@ -768,6 +860,9 @@ func panelApplied(ctx context.Context, r *Run, p PanelTarget) error {
 		return err
 	}
 	err = r.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := leavePanelName(ctx, q, p.Hostname); err != nil {
+			return fmt.Errorf("leave the former name of the panel: %w", err)
+		}
 		return errors.Join(
 			q.SetSetting(ctx, db.SetSettingParams{Key: SettingHostname, Value: p.Hostname}),
 			q.SetSetting(ctx, db.SetSettingParams{Key: "panel_applied", Value: string(raw)}),
@@ -776,7 +871,35 @@ func panelApplied(ctx context.Context, r *Run, p PanelTarget) error {
 	if err != nil {
 		return err
 	}
-	return events.Publish(ctx, r.Store, events.Event{Type: "system", AdminOnly: true, Data: map[string]any{"panel": true}})
+	return errors.Join(
+		events.Publish(ctx, r.Store, events.Event{Type: "system", AdminOnly: true, Data: map[string]any{"panel": true}}),
+		dropAddressCertificates(ctx, r, p),
+	)
+}
+
+// mayServePanel: an admin who is no owner can upload certificates as well, and must not put one of their own in front of everybody's
+// sign-in. The one in use stays, so that old uploads, of which nobody knows the owner, keep working.
+func mayServePanel(ctx context.Context, s *store.Store, cert db.Certificate, hostname string) (bool, error) {
+	if cert.Kind != "custom" || acme.Trusted(cert.ChainPem, hostname, time.Now()) {
+		return true, nil
+	}
+	if panel, err := AppliedPanel(ctx, s); err != nil || panel.Certificate == cert.Name {
+		return err == nil, err
+	}
+	owned, err := namesIn(ctx, s, settingOwnerUploads)
+	return slices.Contains(owned, cert.Name), err
+}
+
+// MarkUpload remembers whether an owner uploaded what this certificate holds now.
+func MarkUpload(ctx context.Context, q *db.Queries, name string, byOwner bool) error {
+	names, err := namesIn(ctx, &store.Store{Queries: q}, settingOwnerUploads)
+	if err != nil || slices.Contains(names, name) == byOwner {
+		return err
+	}
+	if byOwner {
+		return saveNames(ctx, q, settingOwnerUploads, append(names, name))
+	}
+	return saveNames(ctx, q, settingOwnerUploads, slices.DeleteFunc(names, func(n string) bool { return n == name }))
 }
 
 // panelCertificate finds the installed certificate that lasts longest, or requests one.
@@ -788,7 +911,13 @@ func panelCertificate(ctx context.Context, r *Run, hostname string) (db.Certific
 	var best, own db.Certificate
 	for _, c := range certs {
 		if c.NotAfter > max(best.NotAfter, time.Now().Unix()) && acme.Covers(certificateDomains(c), hostname) {
-			best = c
+			if may, err := mayServePanel(ctx, r.Store, c, hostname); err != nil {
+				return db.Certificate{}, err
+			} else if may {
+				best = c
+			} else {
+				r.Printf("The uploaded certificate %s is left out: browsers don't trust it, and no owner has uploaded it", c.Name)
+			}
 		}
 		if c.Kind == "acme" && c.Challenge == acme.HTTP01 && slices.Equal(certificateDomains(c), []string{hostname}) {
 			own = c

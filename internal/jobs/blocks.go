@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/events"
+	"bulwarkcp/internal/history"
 	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
@@ -32,11 +34,14 @@ type Blocks struct {
 type blocksArgs struct {
 	Blocks
 	Caller string `json:"caller,omitempty"`
+	Undoes int64  `json:"undoes,omitempty"` // a change in the history
+	// Expected are the blocks that the change was made for, if it must not overwrite others.
+	Expected *Blocks `json:"expected,omitempty"`
 }
 
 // BlocksSpec carries the address of the person, so that nobody locks themselves out.
 func BlocksSpec(b Blocks, caller string) Spec {
-	return Spec{Kind: "firewall.block", Title: "Block countries and networks", Lock: "firewall.block", Args: blocksArgs{b, caller}}
+	return Spec{Kind: "firewall.block", Title: "Block countries and networks", Lock: "firewall.block", Args: blocksArgs{Blocks: b, Caller: caller}}
 }
 
 // ActiveBlocks are those that were loaded last.
@@ -48,15 +53,44 @@ func ActiveBlocks(ctx context.Context, s *store.Store) (b Blocks, err error) {
 	return b, json.Unmarshal([]byte(v), &b)
 }
 
-func storeBlocks(ctx context.Context, s *store.Store, b Blocks) error {
+func storeBlocks(ctx context.Context, d *Deps, b Blocks) error {
 	raw, err := json.Marshal(b)
 	if err != nil {
 		return err
 	}
-	return s.SetSetting(ctx, db.SetSettingParams{Key: settingBlocks, Value: string(raw)})
+	return d.Store.Tx(ctx, func(q *db.Queries) error {
+		return ChangeFirewall(ctx, q, d.Box, func() error {
+			return q.SetSetting(ctx, db.SetSettingParams{Key: settingBlocks, Value: string(raw)})
+		})
+	})
+}
+
+// UndoBlocksSpec brings back earlier blocks, unless somebody changes the present ones first.
+func UndoBlocksSpec(b, now Blocks, caller string, revision int64) Spec {
+	spec := BlocksSpec(b, caller)
+	spec.Args = blocksArgs{Blocks: b, Caller: caller, Undoes: revision, Expected: &now}
+	return spec
+}
+
+func (b Blocks) same(o Blocks) bool {
+	return slices.Equal(b.Countries, o.Countries) && slices.Equal(b.Networks, o.Networks) && slices.Equal(b.Allow, o.Allow) && b.Web == o.Web
 }
 
 func applyBlocks(ctx context.Context, r *Run, a blocksArgs) error {
+	if a.Undoes != 0 { // the history refuses this as well, but only once the agent has loaded them
+		if past, err := r.Store.GetRevision(ctx, a.Undoes); err != nil || past.UndoneBy != 0 {
+			return errors.Join(errors.New("nothing was changed: that change was already undone or is too old"), err)
+		}
+	}
+	if a.Expected != nil {
+		now, err := ActiveBlocks(ctx, r.Store)
+		if err != nil {
+			return err
+		}
+		if !now.same(*a.Expected) {
+			return errors.New("nothing was changed: the blocked countries and networks are different ones by now")
+		}
+	}
 	res, err := r.Agent.FirewallBlock(ctx, ops.FirewallBlockIn{Countries: a.Countries, Networks: a.Networks, Allow: a.Allow, Web: a.Web, Caller: a.Caller})
 	if err != nil {
 		return err
@@ -64,7 +98,7 @@ func applyBlocks(ctx context.Context, r *Run, a blocksArgs) error {
 	a.Ranges, a.AppliedAt = res.Ranges, time.Now().Unix()
 	r.Result = fmt.Sprintf("%d networks blocked", res.Ranges)
 	ctx = context.WithoutCancel(ctx)
-	return errors.Join(storeBlocks(ctx, r.Store, a.Blocks),
+	return errors.Join(storeBlocks(history.Undo(ctx, a.Undoes), r.Deps, a.Blocks),
 		events.Publish(ctx, r.Store, events.Event{Type: "firewall", Data: map[string]any{}}))
 }
 

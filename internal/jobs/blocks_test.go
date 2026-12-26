@@ -19,13 +19,13 @@ func TestBlocks(t *testing.T) {
 		return ops.FirewallBlockOut{Ranges: 7}, nil
 	})
 	b := Blocks{Countries: []string{"RU"}}
-	if err := applyBlocks(t.Context(), r, blocksArgs{b, "203.0.113.7"}); err == nil {
+	if err := applyBlocks(t.Context(), r, blocksArgs{Blocks: b, Caller: "203.0.113.7"}); err == nil {
 		t.Fatal("a lock-out was not reported")
 	}
 	if active, err := ActiveBlocks(t.Context(), r.Store); err != nil || len(active.Countries) != 0 {
 		t.Fatalf("a refused change was stored: %+v, %v", active, err)
 	}
-	if err := applyBlocks(t.Context(), r, blocksArgs{b, ""}); err != nil {
+	if err := applyBlocks(t.Context(), r, blocksArgs{Blocks: b, Caller: ""}); err != nil {
 		t.Fatal(err)
 	}
 	active, err := ActiveBlocks(t.Context(), r.Store)
@@ -46,7 +46,7 @@ func TestBlocks(t *testing.T) {
 		t.Fatal("a fresh list was loaded again")
 	}
 	active.AppliedAt = time.Now().Add(-8 * 24 * time.Hour).Unix()
-	if err := storeBlocks(t.Context(), r.Store, active); err != nil {
+	if err := storeBlocks(t.Context(), r.Deps, active); err != nil {
 		t.Fatal(err)
 	}
 	if n := queued(); n != 1 {

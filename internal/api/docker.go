@@ -142,6 +142,9 @@ func (s *Server) GetStack(ctx context.Context, in apigen.GetStackRequestObject) 
 	out := stackOut(row)
 	out.Console = ptr(row.Recipe == "" || known && recipe.Console != nil)
 	out.Volumes = ptr(composeVolumes(row.Compose))
+	if out.Modules, err = s.modulesFor(ctx, row.Recipe); err != nil {
+		return nil, err
+	}
 	// A hand-written Compose file may hold passwords, so only those who may change the stack see it.
 	if who(ctx).Role().Has(auth.RoleAdmin) {
 		env, err := s.stackEnv(row)
@@ -214,6 +217,14 @@ type stackSpec struct {
 	env             []ops.Env
 	limits          ops.Limits
 	ports           []jobs.StackPort
+	modules         string // what modules have set, see jobs.StackModules
+}
+
+// stored is the row of the stack with this version. fields and env come from sealStack.
+func (spec stackSpec) stored(row db.Stack, fields, env []byte) db.Stack {
+	row.Recipe, row.Compose, row.FieldsEnc, row.EnvEnc = spec.recipe, spec.compose, fields, env
+	row.Limits, row.Ports, row.Modules = toJSON(spec.limits), toJSON(spec.ports), spec.modules
+	return row
 }
 
 // asksForPerson: a Compose file can print every variable it gets, so a new text of one's own is a way to read the stored
@@ -246,6 +257,7 @@ func keptVariables(env, old []ops.Env, in *[]apigen.EnvInput) []string {
 
 // buildStack turns the input into a checked version. old is nil for a new stack.
 func (s *Server) buildStack(in apigen.StackInput, old *db.Stack) (spec stackSpec, err error) {
+	spec.modules = "{}" // a hand-written Compose file is on its own
 	spec.limits = ops.Limits{MemoryMB: in.Limits.MemoryMb, CPUPercent: in.Limits.CPUPercent, Tasks: in.Limits.Tasks}
 	if spec.limits.MemoryMB < minStackMemory {
 		return spec, badInput("limits", "A stack needs at least %d MB of memory.", minStackMemory)
@@ -269,6 +281,9 @@ func (s *Server) buildStack(in apigen.StackInput, old *db.Stack) (spec stackSpec
 		}
 	}
 	if spec.recipe != "" {
+		if old != nil {
+			spec.modules = old.Modules
+		}
 		return spec, s.buildRecipe(&spec, in, oldEnv, oldValues)
 	}
 
@@ -324,7 +339,11 @@ func (s *Server) buildRecipe(spec *stackSpec, in apigen.StackInput, oldEnv []ops
 	if err != nil {
 		return err
 	}
-	project, err := recipe.Render(recipes.Input{Values: values, Ports: hostPorts, MemoryMB: spec.limits.MemoryMB})
+	moduleEnv, err := storedModuleEnv(recipe, spec.modules)
+	if err != nil {
+		return err
+	}
+	project, err := recipe.Render(recipes.Input{Values: values, Ports: hostPorts, MemoryMB: spec.limits.MemoryMB, ModuleEnv: moduleEnv})
 	if err != nil {
 		return badInput("fields", "%s", sentence(err))
 	}
@@ -444,7 +463,7 @@ func (s *Server) CreateStack(ctx context.Context, in apigen.CreateStackRequestOb
 		if err := reservePorts(ctx, q, 0, spec.ports); err != nil {
 			return err
 		}
-		row, err := q.CreateStack(ctx, db.CreateStackParams{
+		row, err := jobs.AddStack(ctx, q, s.Box, db.CreateStackParams{
 			Name: name, Recipe: spec.recipe, Compose: spec.compose, FieldsEnc: fields, EnvEnc: env, Limits: toJSON(spec.limits),
 			Ports: toJSON(spec.ports), CreatedAt: time.Now().Unix(),
 		})
@@ -528,24 +547,16 @@ func (s *Server) UpdateStack(ctx context.Context, in apigen.UpdateStackRequestOb
 			return err
 		}
 		args := jobs.StackArgs{StackID: row.ID}
-		ports := spec.ports
+		next := spec.stored(row, fields, env)
+		next.State, next.LastError = jobs.StackPending, ""
 		// Only a version that was set up is worth going back to.
 		if row.State == jobs.StackActive || row.State == jobs.StackStopped {
 			previous := row
 			previous.Ports = toJSON(jobs.StackPorts(row.Ports))
 			args.Previous = &previous
-			for _, old := range jobs.StackPorts(row.Ports) {
-				if !slices.ContainsFunc(spec.ports, func(p jobs.StackPort) bool { return p.Port == old.Port && p.Protocol == old.Protocol }) {
-					old.Releasing, old.Open = true, false
-					ports = append(ports, old)
-				}
-			}
+			next.Ports = toJSON(jobs.WithReleasing(spec.ports, jobs.StackPorts(row.Ports)))
 		}
-		err = q.SetStackSpec(ctx, db.SetStackSpecParams{
-			Recipe: spec.recipe, Compose: spec.compose, FieldsEnc: fields, EnvEnc: env, Limits: toJSON(spec.limits), Ports: toJSON(ports),
-			State: jobs.StackPending, ID: row.ID,
-		})
-		if err != nil {
+		if err := jobs.StoreStack(ctx, q, s.Box, next); err != nil {
 			return err
 		}
 		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "stack.apply", Title: "Update stack " + row.Name, Lock: jobs.StackLock(row.ID), StackID: &row.ID, Args: args})
@@ -634,11 +645,26 @@ func (s *Server) GetStackLogs(ctx context.Context, in apigen.GetStackLogsRequest
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Agent.StackLogs(ctx, ops.StackLogsIn{Name: row.Name, Lines: lines})
+	search := deref(in.Params.Q)
+	if search != "" && validate.SearchText(search) != nil {
+		return nil, badInput("q", "Search for 1 to 200 characters in one line.")
+	}
+	asked := lines
+	if search != "" { // see below: what is left out there must not be missing in the answer
+		asked = maxLogLines
+	}
+	out, err := s.Agent.StackLogs(ctx, ops.StackLogsIn{Name: row.Name, Lines: asked, Search: search})
 	if err != nil {
 		return nil, err
 	}
-	return apigen.GetStackLogs200JSONResponse{Lines: mapAll(out.Lines, scrub)}, nil
+	shown := mapAll(out.Lines, scrub)
+	if search != "" { // or the search would tell, letter by letter, what the log has in place of a password
+		shown = slices.DeleteFunc(shown, func(line string) bool {
+			_, text, _ := strings.Cut(line, "| ")
+			return !strings.Contains(strings.ToLower(text), strings.ToLower(search))
+		})
+	}
+	return apigen.GetStackLogs200JSONResponse{Lines: shown[max(0, len(shown)-lines):]}, nil
 }
 
 // consoleCommand turns what the user typed into a command. Recipes fix both the service and the program, and the program

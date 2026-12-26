@@ -110,3 +110,54 @@ func TestCommandOfAGoneSiteIsUndone(t *testing.T) {
 		t.Errorf("%+v, %v", rows, err)
 	}
 }
+
+func TestOneTimeCommands(t *testing.T) {
+	r, agent := newRun(t)
+	site := newSite(t, r, "shop")
+	now := time.Now()
+	add := func(at time.Time) db.CronJob {
+		t.Helper()
+		id, err := r.Store.CreateCronJob(t.Context(), db.CreateCronJobParams{SiteID: site.ID, Name: "move", OnceAt: at.Unix(), CatchUp: 1, Command: `["true"]`, TimeoutS: 60, Enabled: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := r.Store.GetCronJob(t.Context(), db.GetCronJobParams{ID: id, SiteID: site.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	late := add(now.Add(-time.Second)) // the job waited behind others
+	if err := applyOrUndoCron(t.Context(), r, site, late, CronArgs{SiteID: site.ID, ID: late.ID, New: true}); err == nil || agent.count("cron.apply") != 0 {
+		t.Errorf("a time that has passed: %v", err)
+	}
+	if _, err := r.Store.GetCronJob(t.Context(), db.GetCronJobParams{ID: late.ID, SiteID: site.ID}); err == nil {
+		t.Error("the refused command is still there")
+	}
+
+	done, old := add(now.Add(-time.Hour)), add(now.Add(-onceStays-time.Hour))
+	renamed := done
+	renamed.Name = "moved"
+	if err := applyOrUndoCron(t.Context(), r, site, renamed, CronArgs{SiteID: site.ID, ID: done.ID, Previous: &done}); err != nil {
+		t.Errorf("a new name for one that has run: %v", err)
+	}
+	if err := applyAllCron(t.Context(), r, site); err != nil {
+		t.Errorf("a finished command keeps the site from changing: %v", err)
+	}
+	if at := agent.inputs("cron.apply", "once_at"); len(at) != 3 || at[0] != float64(done.OnceAt) || agent.inputs("cron.apply", "catch_up")[0] != true {
+		t.Errorf("the server got %v", at)
+	}
+
+	if err := dropOldOnce(t.Context(), r.Deps, now); err != nil {
+		t.Fatal(err)
+	}
+	job, err := r.Store.ClaimJob(t.Context(), now.Add(time.Minute).Unix())
+	if err != nil {
+		t.Fatal(err)
+	}
+	(&Worker{Deps: r.Deps}).execute(t.Context(), job)
+	rows, err := r.Store.ListCronJobs(t.Context(), site.ID)
+	if err != nil || len(rows) != 1 || rows[0].ID != done.ID || old.ID == done.ID {
+		t.Errorf("%+v %v", rows, err)
+	}
+}

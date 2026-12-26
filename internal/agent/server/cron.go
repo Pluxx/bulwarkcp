@@ -1,10 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"regexp"
 	"strconv"
@@ -20,7 +22,15 @@ import (
 	"bulwarkcp/internal/agent/siteops"
 )
 
-const unitDir = "/etc/systemd/system/"
+const (
+	unitDir = "/etc/systemd/system/"
+	// stampDir is where systemd notes when a timer with Persistent= last ran.
+	stampDir = "/var/lib/systemd/timers/"
+
+	latestOnce = 366 * 24 * time.Hour
+)
+
+func stampPath(timer string) string { return stampDir + "stamp-" + timer }
 
 var nextElapse = regexp.MustCompile(`next_elapse=(@\d+)`)
 
@@ -43,7 +53,7 @@ func (a *Agent) CronApply(ctx context.Context, in ops.CronApplyIn) (out ops.Cron
 		return out, err
 	}
 	defer unlock()
-	if err := checkSchedule(ctx, in.Schedule); err != nil {
+	if err := checkTime(ctx, in, time.Now()); err != nil {
 		return out, err
 	}
 	command, inApp, err := siteops.ResolveCommand(in.Site, lastPHPVersion(in.Site), in.Command)
@@ -57,7 +67,7 @@ func (a *Agent) CronApply(ctx context.Context, in ops.CronApplyIn) (out ops.Cron
 		}
 	}
 	unit := siteops.CronUnit{
-		Site: in.Site, ID: in.ID, Schedule: in.Schedule, Command: command, Path: siteops.SearchPath(), Timeout: in.TimeoutS,
+		Site: in.Site, ID: in.ID, Schedule: in.Schedule, OnceAt: in.OnceAt, CatchUp: in.CatchUp, Command: command, Path: siteops.SearchPath(), Timeout: in.TimeoutS,
 	}
 	suspended, err := isSuspended(in.Site)
 	if err != nil {
@@ -67,6 +77,19 @@ func (a *Agent) CronApply(ctx context.Context, in ops.CronApplyIn) (out ops.Cron
 		return out, err
 	}
 	return out, applyCron(ctx, unit, in.Enabled && !suspended)
+}
+
+// checkTime takes a single time that has passed, which then stays off: a site that comes back brings its finished commands along.
+func checkTime(ctx context.Context, in ops.CronApplyIn, now time.Time) error {
+	switch {
+	case in.OnceAt > 0 && in.Schedule != "":
+		return proto.Errorf("invalid", "a command runs either by a schedule or once")
+	case in.OnceAt == 0:
+		return checkSchedule(ctx, in.Schedule)
+	case time.Unix(in.OnceAt, 0).After(now.Add(latestOnce)):
+		return proto.Errorf("invalid", "the time is more than a year away")
+	}
+	return nil
 }
 
 // checkSchedule asks systemd, which knows the whole syntax. A schedule in the past never runs and is refused.
@@ -115,49 +138,98 @@ func applyCron(ctx context.Context, unit siteops.CronUnit, enabled bool) (err er
 	if err != nil {
 		return err
 	}
+	name := unit.Name() + ".timer"
+	was, changed, err := timerNow(ctx, name, timer)
+	if err != nil {
+		return err
+	}
+	if passed := unit.OnceAt > 0 && unit.OnceAt <= time.Now().Unix(); passed && (changed || !was.active) {
+		enabled = false // else systemd is about to run it, or has done so
+	}
+	anew := enabled && (changed || !was.active)
 	var tx fsx.Txn
 	defer func() {
-		if err != nil && tx.Dirty {
-			undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-			defer cancel()
-			err = errors.Join(err, tx.Rollback(), systemctl(undo, "daemon-reload"))
+		if err != nil {
+			err = errors.Join(err, undoCron(ctx, &tx, name, was))
 		}
 	}()
-	if _, err := tx.Write(unitDir+unit.Name()+".service", service, 0o600, 0); err != nil {
+	if was.loaded && (anew || !enabled) {
+		if err := forgetTimer(ctx, &tx, name); err != nil {
+			return err
+		}
+	}
+	if err := writeCron(ctx, &tx, unit.Name(), service, timer); err != nil {
 		return err
 	}
-	if _, err := tx.Write(unitDir+unit.Name()+".timer", timer, 0o600, 0); err != nil {
+	if enabled {
+		if err := systemctl(ctx, "enable", "--now", name); err != nil {
+			return err
+		}
+	}
+	tx.Commit()
+	return nil
+}
+
+func timerNow(ctx context.Context, name string, timer []byte) (was unitState, changed bool, err error) {
+	old, err := os.ReadFile(unitDir + name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return was, true, nil
+	}
+	if err != nil {
+		return was, false, err
+	}
+	states, err := unitStates(ctx, name)
+	return states[name], !bytes.Equal(old, timer), err
+}
+
+// forgetTimer switches a timer off, after which systemd no longer knows when it last ran. Otherwise it would make up at once for a
+// run that only the new schedule, or the time it was off, says was missed.
+func forgetTimer(ctx context.Context, tx *fsx.Txn, name string) error {
+	tx.Dirty = true
+	if err := systemctl(ctx, "disable", "--now", name); err != nil {
 		return err
 	}
-	if tx.Dirty {
+	_, err := tx.Remove(stampPath(name))
+	return err
+}
+
+func writeCron(ctx context.Context, tx *fsx.Txn, name string, service, timer []byte) error {
+	newService, err := tx.Write(unitDir+name+".service", service, 0o600, 0)
+	if err != nil {
+		return err
+	}
+	newTimer, err := tx.Write(unitDir+name+".timer", timer, 0o600, 0)
+	if err != nil {
+		return err
+	}
+	if newService || newTimer {
 		if err := systemctl(ctx, "daemon-reload"); err != nil {
 			return err
 		}
 	}
-	for _, name := range []string{unit.Name() + ".service", unit.Name() + ".timer"} {
-		state, err := unitProperties(ctx, name, "LoadState")
+	for _, unit := range []string{name + ".service", name + ".timer"} {
+		state, err := unitProperties(ctx, unit, "LoadState")
 		if err != nil {
 			return err
 		}
 		if state["LoadState"] != "loaded" {
-			return fmt.Errorf("systemd refuses %s: %s", name, state["LoadState"])
+			return fmt.Errorf("systemd refuses %s: %s", unit, state["LoadState"])
 		}
 	}
-	name := unit.Name() + ".timer"
-	if !enabled {
-		err = systemctl(ctx, "disable", "--now", name)
-	} else if err = systemctl(ctx, "enable", name); err == nil {
-		start := "start"
-		if tx.Dirty {
-			start = "restart" // a running timer keeps its old schedule
-		}
-		err = systemctl(ctx, start, name)
-	}
-	if err != nil {
-		return err
-	}
-	tx.Commit()
 	return nil
+}
+
+func undoCron(ctx context.Context, tx *fsx.Txn, name string, was unitState) error {
+	if !tx.Dirty {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	err := errors.Join(tx.Rollback(), systemctl(ctx, "daemon-reload"))
+	if was.enabled {
+		err = errors.Join(err, systemctl(ctx, "enable", "--now", name))
+	}
+	return err
 }
 
 func (a *Agent) CronDelete(ctx context.Context, in ops.CronDeleteIn) (out ops.CronDeleteOut, err error) {
@@ -178,8 +250,8 @@ func (a *Agent) CronDelete(ctx context.Context, in ops.CronDeleteIn) (out ops.Cr
 	}
 	var tx fsx.Txn
 	defer func() { err = errors.Join(err, tx.Rollback()) }()
-	for _, suffix := range []string{".timer", ".service"} {
-		if _, err := tx.Remove(unitDir + name + suffix); err != nil {
+	for _, file := range []string{unitDir + name + ".timer", unitDir + name + ".service", stampPath(name + ".timer")} {
+		if _, err := tx.Remove(file); err != nil {
 			return out, err
 		}
 	}
@@ -225,7 +297,7 @@ func (a *Agent) CronStatus(ctx context.Context, in ops.CronStatusIn) (out ops.Cr
 	if !cronExists(name) {
 		return out, proto.Errorf("not_found", "there is no scheduled command %d", in.ID)
 	}
-	timer, err := unitProperties(ctx, name+".timer", "ActiveState", "TimersCalendar")
+	timer, err := unitProperties(ctx, name+".timer", "ActiveState", "SubState", "TimersCalendar")
 	if err != nil {
 		return out, err
 	}
@@ -233,7 +305,7 @@ func (a *Agent) CronStatus(ctx context.Context, in ops.CronStatusIn) (out ops.Cr
 	if err != nil {
 		return out, err
 	}
-	if timer["ActiveState"] == "active" {
+	if timer["ActiveState"] == "active" && timer["SubState"] != "elapsed" { // then it still names the last time
 		if m := nextElapse.FindStringSubmatch(timer["TimersCalendar"]); m != nil {
 			out.NextRun = unixTime(m[1])
 		}

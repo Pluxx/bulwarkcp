@@ -1,0 +1,44 @@
+[Unit]
+Description=BulwarkCP return of the panel from a backup
+# "bulwarkcp restore-panel" writes the plan. One that a crash or a power cut has interrupted goes back at the next start.
+ConditionPathExists=/var/lib/bulwarkcp-restore/plan.json
+# At a boot the panel must not work with half of an exchange. This unit starts both itself, without waiting for the order.
+Before=bulwarkcp-api.service bulwarkcp-worker.service
+After=bulwarkcp-agent.service bulwarkcp-api.socket
+Wants=bulwarkcp-agent.service bulwarkcp-api.socket
+StartLimitIntervalSec=10min
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bulwarkcp restore-run
+Restart=on-failure
+RestartSec=5
+UMask=0077
+MemoryMax=512M
+
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bulwarkcp /var/lib/bulwarkcp-restore /etc/bulwarkcp
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETUID CAP_SETGID CAP_KILL
+
+[Install]
+WantedBy=multi-user.target

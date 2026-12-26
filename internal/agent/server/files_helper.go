@@ -216,10 +216,15 @@ func untrustedError(e *proto.Error) *proto.Error {
 	if !slices.Contains([]string{"invalid", "not_found", "conflict", "denied", "canceled"}, e.Code) {
 		e.Code = "failed"
 	}
-	if len(e.Message) > maxErrorText {
-		e.Message = e.Message[:maxErrorText] + "…"
+	return proto.Errorf(e.Code, "%s", clamped(e.Message))
+}
+
+// clamped is for text that a site or stack has a say in.
+func clamped(text string) string {
+	if len(text) > maxErrorText {
+		text = text[:maxErrorText] + "…"
 	}
-	return proto.Errorf(e.Code, "%s", strings.ToValidUTF8(e.Message, "?"))
+	return exec.Printable(strings.ToValidUTF8(text, "?"))
 }
 
 const maxErrorText = 4 << 10

@@ -21,6 +21,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/agent/validate"
 )
 
 // KnownHosts are the published host keys of github.com, gitlab.com and bitbucket.org.
@@ -54,10 +55,17 @@ type treeLimits struct {
 
 var commitHash = regexp.MustCompile(`\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z`)
 
-// privateRanges are closed for the fetch service, so a repository address cannot reach into the server or its network.
-var privateRanges = []string{
-	"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
-	"224.0.0.0/4", "240.0.0.0/4", "::/127", "fc00::/7", "fe80::/10", "ff00::/8",
+// FetchGroup marks services whose addresses strangers choose, for local-ports.tmpl: of this server itself they reach only what is public
+// anyway, although systemd can't filter ports. The group owns nothing.
+const FetchGroup = "nogroup"
+
+// closedNetworks is for IPAddressDeny.
+func closedNetworks() string {
+	out := make([]string, 0, len(validate.ClosedNetworks))
+	for _, n := range validate.ClosedNetworks {
+		out = append(out, n.String())
+	}
+	return strings.Join(out, " ")
 }
 
 // FetchSandbox lists the systemd properties of the service that fetches code. It runs as a user that exists only for
@@ -66,8 +74,9 @@ var privateRanges = []string{
 func FetchSandbox(resolvers []string) []string {
 	return append([]string{
 		"DynamicUser=yes",
+		"Group=" + FetchGroup,
 		"TemporaryFileSystem=/srv:ro",
-		"IPAddressDeny=" + strings.Join(privateRanges, " "),
+		"IPAddressDeny=" + closedNetworks(),
 		"IPAddressAllow=" + strings.Join(resolvers, " "),
 		"RuntimeMaxSec=1200",
 		"MemoryMax=512M",
@@ -232,10 +241,9 @@ func RepositoryHost(repository string) (host string, overSSH bool) {
 // CheckPublic gives a clear error for what FetchSandbox blocks anyway.
 func CheckPublic(host string, addresses []netip.Addr) error {
 	for _, a := range addresses {
-		for _, r := range privateRanges {
-			if netip.MustParsePrefix(r).Contains(a.Unmap()) {
-				return proto.Errorf("invalid", "%s has a private address (%s); Git servers in private networks are not supported yet", host, a.Unmap())
-			}
+		a = a.Unmap()
+		if slices.ContainsFunc(validate.ClosedNetworks, func(n netip.Prefix) bool { return n.Contains(a) }) {
+			return proto.Errorf("invalid", "%s has a private address (%s); Git servers in private networks are not supported yet", host, a)
 		}
 	}
 	return nil

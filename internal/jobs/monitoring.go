@@ -225,12 +225,17 @@ func init() {
 	})
 }
 
-const updatesKey = "updates.pending"
+const (
+	updatesKey  = "updates.pending"
+	updatesHeld = "updates:held" // an alert
+)
 
 // Updates is what the dashboard says about pending updates.
 type Updates struct {
 	All      int `json:"all"`
 	Security int `json:"security"`
+	// Held names packages whose security updates wait because somebody keeps a package at its version. All doesn't count them.
+	Held []string `json:"held,omitempty"`
 	// Of services and languages, so that the overview can compare them with what is installed.
 	Programs []ops.Package     `json:"programs,omitempty"`
 	Newest   map[string]string `json:"newest,omitempty"` // what comes from no package, by its id: Node.js, Composer, WP-CLI
@@ -246,7 +251,20 @@ func PendingUpdates(ctx context.Context, s *store.Store) (u Updates, err error) 
 	return u, err
 }
 
-func lookForUpdates(ctx context.Context, r *Run, _ struct{}) error {
+type lookArgs struct {
+	Known bool `json:"known"` // only count what the server knows already
+}
+
+// CountUpdatesSpec is for a change that needs no new look at the package servers.
+func CountUpdatesSpec() Spec {
+	return Spec{Kind: "system.updates", Title: "Count the waiting updates", Lock: SystemLock, Args: lookArgs{Known: true}}
+}
+
+func lookForUpdates(ctx context.Context, r *Run, a lookArgs) error {
+	if a.Known {
+		_, err := countUpdates(ctx, r, false)
+		return err
+	}
 	u, err := countUpdates(ctx, r, true)
 	if err != nil {
 		return errors.Join(err, checkPanel(ctx, r)) // trouble with a repository may be that with the panel's own
@@ -261,8 +279,14 @@ func countUpdates(ctx context.Context, r *Run, refresh bool) (u Updates, err err
 	if err != nil {
 		return u, err
 	}
-	u = Updates{All: len(res.Packages)}
 	for _, p := range res.Packages {
+		if p.Held { // nothing that the panel would install
+			if p.Security {
+				u.Held = append(u.Held, p.Name)
+			}
+			continue
+		}
+		u.All++
 		if p.Security && p.Current != "" { // a package that others now need comes along with them
 			u.Security++
 		}
@@ -274,7 +298,16 @@ func countUpdates(ctx context.Context, r *Run, refresh bool) (u Updates, err err
 	if err != nil {
 		return u, err
 	}
-	return u, r.Store.SetSetting(ctx, db.SetSettingParams{Key: updatesKey, Value: string(raw)})
+	return u, errors.Join(r.Store.SetSetting(ctx, db.SetSettingParams{Key: updatesKey, Value: string(raw)}), alertHeld(ctx, r.Deps, u.Held))
+}
+
+func alertHeld(ctx context.Context, d *Deps, names []string) error {
+	if len(names) == 0 {
+		return ClearAlert(ctx, d, updatesHeld)
+	}
+	list := strings.Join(names, ", ")
+	return RaiseAlert(ctx, d, Alert{Key: updatesHeld, Severity: "warning", Title: "Security updates are held back", Cause: list,
+		Detail: "Nothing installs them while you keep packages at their version: " + list + ". Let the packages go on under System, Updates."})
 }
 
 func (u *Updates) addPrograms(ctx context.Context, r *Run, pending []ops.Package, refresh bool) error {

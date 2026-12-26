@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,8 +21,26 @@ func init() {
 	Helpers["idle"] = func([]string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		return errors.Join(stopIdle(ctx, time.Now()), tidyPageCaches(ctx, time.Now()))
+		return errors.Join(stopIdle(ctx, time.Now()), tidyPageCaches(ctx, time.Now()), rotateLargeLogs(ctx, render.SitesDir))
 	}
+}
+
+// largeLog is maxsize in logrotate.tmpl.
+const largeLog = 100 << 20
+
+func rotateLargeLogs(ctx context.Context, sites string) error {
+	if !hasLargeLog(sites) {
+		return nil
+	}
+	return systemctl(ctx, "start", "--no-block", "logrotate.service")
+}
+
+func hasLargeLog(sites string) bool {
+	logs, _ := filepath.Glob(sites + "*/logs/*.log") // the pattern is valid
+	return slices.ContainsFunc(logs, func(file string) bool {
+		log, err := os.Lstat(file)
+		return err == nil && log.Size() > largeLog
+	})
 }
 
 // stopIdle ends PHP masters without workers, so that a quiet site uses no memory. Nothing is lost: systemd keeps the

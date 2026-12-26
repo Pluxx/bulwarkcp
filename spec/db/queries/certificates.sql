@@ -5,8 +5,8 @@ SELECT * FROM certificates ORDER BY name;
 -- name: GetCertificateByName :one
 SELECT * FROM certificates WHERE name = ?;
 -- name: CreateCertificate :one
-INSERT INTO certificates (name, domains, kind, challenge, dns_account_id, renew_at, chain_pem, key_enc, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO certificates (id, name, domains, kind, challenge, dns_account_id, renew_at, chain_pem, key_enc, created_at)
+VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'certificates'), ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *;
 -- name: DeleteCertificate :exec
 DELETE FROM certificates WHERE id = ?;
 -- name: SetCertificateMethod :exec
@@ -31,7 +31,7 @@ ORDER BY c.not_after = 0, c.not_after, c.renew_at LIMIT 20;
 SELECT * FROM certificates WHERE kind = 'acme' AND state = 'valid' AND failures = 0 AND not_after > ? ORDER BY not_after LIMIT 500;
 
 -- name: CreateDNSAccount :one
-INSERT INTO dns_accounts (name, provider, credentials_enc, created_at) VALUES (?, ?, ?, ?) RETURNING id;
+INSERT INTO dns_accounts (id, name, provider, credentials_enc, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'dns_accounts'), ?, ?, ?, ?) RETURNING id;
 -- name: GetDNSAccount :one
 SELECT * FROM dns_accounts WHERE id = ?;
 -- name: ListDNSAccounts :many

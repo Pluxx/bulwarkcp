@@ -13,7 +13,7 @@ func TestLocalPortsFile(t *testing.T) {
 			Stacks: []UIDRange{{1003, 1003}, {165536, 231071}, {100000, 165535}, {200000, 200001}},
 			Ports:  []OwnedPort{{1003, "udp", 9000}, {1001, "tcp", 3000}, {1003, "tcp", 9000}, {1001, "tcp", 3000}},
 
-			StorageGID: 997,
+			StorageGID: 997, SSH: []int{222, 2222},
 		},
 	} {
 		file, err := LocalPortsFile(in)
@@ -29,6 +29,7 @@ func TestLocalPortsRefusesNonsense(t *testing.T) {
 		"root owns a port": {Ports: []OwnedPort{{0, "tcp", 3000}}},
 		"protocol":         {Ports: []OwnedPort{{1001, "tcp . 1 }", 3000}}},
 		"database":         {Ports: []OwnedPort{{1001, "tcp", 5432}}},
+		"SSH":              {Ports: []OwnedPort{{1001, "tcp", 2222}}, SSH: []int{2222}},
 		"CrowdSec":         {Ports: []OwnedPort{{1001, "udp", 17422}}},
 		"port":             {Ports: []OwnedPort{{1001, "tcp", 65536}}},
 		"root is a site":   {Sites: []UIDRange{{0, 0}}},
@@ -43,14 +44,14 @@ func TestLocalPortsRefusesNonsense(t *testing.T) {
 
 // The rules that must hold no matter which sites exist.
 func TestLocalPortsOrder(t *testing.T) {
-	file, err := LocalPortsFile(LocalPorts{})
+	file, err := LocalPortsFile(LocalPorts{SSH: []int{22}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	last := -1
 	for _, rule := range []string{
 		"ct direction reply", "th dport 53 accept", "169.254.0.0/16", "fe80::/10", "fib daddr type unicast accept", "fib daddr type != local reject",
-		"{ 8443, 844, 17422 } reject", "th dport @own accept", "th dport @taken reject", "@stacks reject", "th sport @services drop", "th sport @own accept", "th sport @taken drop",
+		"{ 22, 844, 8443, 17422 } reject", "th dport @own accept", "th dport @taken reject", "@stacks reject", "th sport @services drop", "th sport @own accept", "th sport @taken drop",
 	} {
 		at := strings.Index(file.Content, rule)
 		if at <= last {

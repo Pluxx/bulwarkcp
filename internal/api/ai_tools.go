@@ -245,8 +245,8 @@ func (s *Server) agentOut(ctx context.Context, st *store.Store, c toolCaller) (s
 	if reason, err := agentStopped(ctx, st, c.agent.ID); err != nil || reason != "" {
 		return reason, err
 	}
-	_, err := st.GetTokenByID(ctx, db.GetTokenByIDParams{ID: c.who.Token.ID, ExpiresAt: time.Now().Unix()})
-	if errors.Is(err, sql.ErrNoRows) {
+	row, err := st.GetTokenByID(ctx, db.GetTokenByIDParams{ID: c.who.Token.ID, ExpiresAt: time.Now().Unix()})
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !bytes.Equal(row.ApiToken.TokenHash, c.who.Token.TokenHash) { // a later token can have its number
 		return "This token isn't valid any more.", nil
 	}
 	return "", err
@@ -311,7 +311,7 @@ func (s *Server) useTool(ctx context.Context, c toolCaller, name string, raw jso
 		}
 		return s.propose(ctx, c, t, in, change, verdict)
 	}
-	body, err := s.runTool(ctx, c.who, c.base, t, in.args, c.audit(nil))
+	body, err := s.runTool(withPolicy(ctx, c.policy), c.who, c.base, t, in.args, c.audit(nil))
 	if err != nil {
 		return s.failed(ctx, c, err)
 	}

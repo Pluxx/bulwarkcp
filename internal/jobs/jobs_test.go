@@ -123,7 +123,7 @@ func TestWorker(t *testing.T) {
 
 func TestOneBackupAtATime(t *testing.T) {
 	d := newDeps(t)
-	for _, s := range []Spec{{Kind: "backup.run", Lock: "site:1"}, {Kind: "backup.run", Lock: "site:2"}, {Kind: "site.apply", Lock: "site:3"}} {
+	for _, s := range []Spec{{Kind: "backup.run", Lock: "site:1"}, {Kind: "stack.backup", Lock: "stack:2"}, {Kind: "site.apply", Lock: "site:3"}} {
 		if _, err := Enqueue(t.Context(), d.Store.Queries, d.Box, s); err != nil {
 			t.Fatal(err)
 		}

@@ -13,13 +13,14 @@ server {
     include /etc/bulwarkcp/nginx/acme.conf;
     access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
     error_log "/srv/sites/demo/logs/error.log" warn;
+    # No real path has one, but "." and "$" in the patterns of the panel, of apps and of snippets stop at a line break.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 444;
+    }
     # Without this, a location of the snippet would read files of nginx's own folder.
     root /dev/null;
     # A rewrite of the snippet must not lead out of the document root. No error_page can redirect the 444. In a pattern "$" and "."
-    # also stop at a line break, so a group could make "/.." of a folder that only begins like that.
-    if ($uri ~ "/\.\.?[\x00-\x1f\x7f]") {
-        return 444;
-    }
+    # also stop at a line break, so rewrites could make ".." of a path that has one: such paths are refused above.
     location ~ "(?:^|/)\.\.?(?:/|$)" {
         error_page 444 /; # for an upload that is too large, see below
         return 444;

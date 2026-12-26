@@ -36,7 +36,7 @@
     <nav class="view px-4 pt-5 sm:px-6" aria-label={t('path')}>
       <ol class="flex flex-wrap items-center gap-1 text-[13px]">
         {#each parents as crumb, i (crumb.label)}
-          <li class="flex min-w-0 items-center gap-1 text-muted"><Icon name={i ? 'chevron-right' : 'chevron-left'} class="size-3.5 text-subtle" /><a href={crumb.href} class="block max-w-60 truncate rounded-sm py-1 hover:text-fg hover:underline">{crumb.label}</a></li>
+          <li class="flex min-w-0 items-center gap-1 text-muted"><Icon name={i ? 'chevron-right' : 'chevron-left'} class="size-3.5 text-subtle" /><a href={crumb.href} class="block max-w-60 truncate rounded-sm py-1 pointer-coarse:py-[11px] hover:text-fg hover:underline">{crumb.label}</a></li>
         {/each}
       </ol>
     </nav>

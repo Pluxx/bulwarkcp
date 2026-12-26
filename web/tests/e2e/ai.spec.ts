@@ -15,6 +15,8 @@ test('the module is installed, and removed with its keys', async ({ page, start 
   await page.getByRole('main').getByRole('link', { name: 'Open Components' }).click();
   await page.getByRole('button', { name: 'Install LLM Module' }).click();
   await identify(page);
+  await expect(page.getByRole('dialog', { name: 'Installation' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(page.getByText('Version 1.0.0')).toBeVisible(SLOW);
   await page.goto('/agents/settings');
   await expect(page.getByLabel('Provider', { exact: true })).toHaveValue('');

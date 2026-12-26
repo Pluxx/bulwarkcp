@@ -22,6 +22,7 @@
   import CreateSite from '#lib/features/sites/CreateSite.svelte';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
   import { mayOpen } from '#lib/shell/nav.ts';
+  import RebuildNotice from '#lib/features/panel-backup/RebuildNotice.svelte';
   import CustomerUsage from './CustomerUsage.svelte';
   import FirstSteps from './FirstSteps.svelte';
   import ServerCharts from './ServerCharts.svelte';
@@ -44,7 +45,7 @@
 
   const tiles = (d: Schemas['Dashboard']): Tile[] => [
     { label: t('sites'), icon: 'globe', value: d.sites, note: d.sites_failed ? t('sitesFailed', { count: d.sites_failed }) : d.sites ? t('allFine') : t('noSites'), bad: d.sites_failed > 0, href: d.sites_failed === 1 && failed ? `/sites/${failed.id}` : '/sites' },
-    ...(allowed('listStacks') ? [{ label: t('stacks'), icon: 'container' as const, value: d.stacks, href: '/docker' }] : []),
+    ...(allowed('listStacks') ? [{ label: t('stacks'), icon: 'docker' as const, value: d.stacks, href: '/docker' }] : []),
     ...(feature('databases') ? [{ label: t('databases'), icon: 'database' as const, value: d.databases, href: '/databases' }] : []),
     { label: t('expiringLabel'), icon: 'certificate', value: d.certificates_expiring, note: d.certificates_expiring ? undefined : t('renewed'), bad: d.certificates_expiring > 0, href: '/certificates' },
     ...(allowed('listPackages') ? [{ label: t('updates'), icon: 'refresh' as const, value: d.updates, note: d.reboot_required ? t('reboot') : d.security_updates ? t('security', { count: d.security_updates }) : t('noSecurity'), bad: d.reboot_required || d.security_updates > 0, href: d.reboot_required ? '/system' : '/system/updates' }] : []),
@@ -55,6 +56,7 @@
   {#snippet actions()}<CreateSite class="btn-sm" />{/snippet}
 </PageHeader>
 <Page>
+  <RebuildNotice />
   <Load {query}>
     {#snippet loading()}<Skeleton class="h-20" /><Skeleton class="h-48" /><Skeleton class="h-48" />{/snippet}
     {#snippet children(dashboard)}
@@ -62,12 +64,12 @@
       {#if empty && allowed('createSite')}<FirstSteps {notifies} />
       {:else if empty}<div class="card"><EmptyState icon="globe" title={t('noAccess')} text={t('noAccessText')} /></div>
       {:else}
-        <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3">
+        <ul class="flex flex-wrap gap-2 sm:gap-3">
           {#each tiles(dashboard) as tile (tile.label)}
-            <li>
-              <a href={tile.href} class="card block h-full px-4 py-3.5 transition-colors hover:border-border-strong">
+            <li class="min-w-0 flex-1 basis-[calc(50%-.5rem)] sm:basis-[calc(33.3%-.75rem)] lg:basis-40">
+              <a href={tile.href} class="card block h-full px-4 py-3.5 transition-colors max-sm:px-3 max-sm:py-2.5 hover:border-border-strong">
                 <span class="flex items-center gap-2 text-[13px] text-muted"><Icon name={tile.icon} class="size-4" /><span class="truncate">{tile.label}</span></span>
-                <span class="block mt-1.5 text-[28px] leading-9 font-semibold tracking-[-0.03em] tabular-nums">{tile.value}</span>
+                <span class="block mt-1.5 text-[28px] leading-9 max-sm:mt-0.5 max-sm:text-[22px] max-sm:leading-7 font-semibold tracking-[-0.03em] tabular-nums">{tile.value}</span>
                 {#if tile.note}<span class="flex items-center gap-1 text-xs {tile.bad ? 'text-warning' : 'text-subtle'}">{#if tile.bad}<Icon name="triangle-alert" class="size-3" />{/if}{tile.note}</span>{/if}
               </a>
             </li>
@@ -77,7 +79,7 @@
       {#if dashboard.alerts.length}
         <Section title={t('alerts')}>
           {#snippet actions()}{#if mayOpen('/monitoring/alerts')}<a class="link text-[13px]" href="/monitoring/alerts">{t('allAlerts')}</a>{/if}{/snippet}
-          <ul class="divide-y divide-border">{#each dashboard.alerts.slice(0, 6) as alert (alert.id)}<AlertItem {alert}><AlertAction {alert} /></AlertItem>{/each}</ul>
+          <ul class="space-y-2 p-2">{#each dashboard.alerts.slice(0, 6) as alert (alert.id)}<AlertItem {alert}><AlertAction {alert} /></AlertItem>{/each}</ul>
         </Section>
       {:else}
         <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">

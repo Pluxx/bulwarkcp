@@ -68,7 +68,7 @@ func TestPebble(t *testing.T) {
 		t.Fatal("nobody answers the challenge, but there is a certificate")
 	}
 
-	listener, err := net.Listen("tcp", "127.0.0.1:5002")
+	listener, err := net.Listen("tcp", ":5002") // IPv4 and IPv6
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,6 +100,19 @@ func TestPebble(t *testing.T) {
 	left, err := os.ReadDir(dir)
 	if err != nil || len(left) != 0 {
 		t.Fatalf("answers stay behind: %v %v", left, err)
+	}
+	for _, address := range []string{"127.0.0.1", "::1"} {
+		chain, _, err := issuer.Obtain(t.Context(), account, acme.Order{Domains: []string{address}, Challenge: acme.HTTP01, Profile: acme.ShortLived})
+		if err != nil {
+			t.Fatal(address, err)
+		}
+		leaf, err := acme.ParseChain(chain)
+		if err != nil || leaf.VerifyHostname(address) != nil || len(leaf.DNSNames) != 0 || leaf.Subject.CommonName != "" || leaf.NotAfter.Sub(leaf.NotBefore) > 7*24*time.Hour {
+			t.Fatalf("%s: %v %+v", address, err, leaf)
+		}
+	}
+	if _, _, err := issuer.Obtain(t.Context(), account, acme.Order{Domains: []string{"shop.test"}, Challenge: acme.HTTP01, Profile: "unknown"}); err == nil {
+		t.Error("the profile isn't sent")
 	}
 	account.URI += "0"
 	if _, _, err := issuer.Obtain(t.Context(), account, order); !errors.Is(err, acme.ErrNoAccount) {

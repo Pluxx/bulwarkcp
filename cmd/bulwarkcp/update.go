@@ -27,8 +27,11 @@ const (
 	settle = 5 * time.Second
 )
 
-// internalCommands belong to bulwarkcp-update.service.
-var internalCommands = map[string]func([]string) error{"update-run": updateRun, "update-step": updateStep}
+// internalCommands do without the panel. All but restore-panel are for BulwarkCP itself.
+var internalCommands = map[string]func([]string) error{
+	"update-run": updateRun, "update-step": updateStep,
+	"copy-database": copyDatabase, "restore-panel": restorePanel, "restore-run": restoreRun, "restore-step": restoreStep,
+}
 
 func (p *panel) deps() *jobs.Deps {
 	return &jobs.Deps{Store: p.st, Box: p.box, Agent: &ops.Client{Socket: agentSocket}}

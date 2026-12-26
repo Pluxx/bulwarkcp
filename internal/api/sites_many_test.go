@@ -53,8 +53,13 @@ func TestAddMissingUptime(t *testing.T) {
 	a.enable("uptime")
 	mine, watched, trashed := a.site("mine"), a.site("watched"), a.site("trashed")
 	a.site("hidden")
-	if _, err := a.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: &watched.ID, Url: "http://watched.test/", IntervalS: 60}); err != nil {
+	if _, err := a.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: &watched.ID, Kind: "http", Options: "{}", AlertAfter: 3, Url: "http://watched.test/", IntervalS: 60}); err != nil {
 		t.Fatal(err)
+	}
+	for kind, url := range map[string]string{"file": "x.sql", "certificate": "mine.test:443", "tcp": "mine.test:443"} { // none tells whether the site answers
+		if _, err := a.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: &mine.ID, Kind: kind, Options: "{}", AlertAfter: 3, Url: url, IntervalS: 60}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := a.Store.SetSiteState(t.Context(), db.SetSiteStateParams{State: "trashed", ID: trashed.ID}); err != nil {
 		t.Fatal(err)
@@ -66,7 +71,7 @@ func TestAddMissingUptime(t *testing.T) {
 		}
 	}
 	rows, err := a.Store.ListUptimeChecks(t.Context())
-	if err != nil || len(rows) != 2 || rows[0].Url != "http://mine.test/" || rows[0].Enabled != 1 {
+	if err != nil || len(rows) != 5 || rows[0].Url != "http://mine.test/" || rows[0].Enabled != 1 {
 		t.Errorf("%+v %v", rows, err)
 	}
 }

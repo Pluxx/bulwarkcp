@@ -29,6 +29,10 @@ types:
     runtime: {type: string, enum: ["", fpm, frankenphp], optional: true} # empty means fpm
     worker_script: {type: string, rule: WorkerScript, optional: true} # below the document root; empty means classic mode
     workers: {type: int, min: 0, max: 200, optional: true}
+    timezone: {type: string, rule: TimeZone, optional: true} # empty means the server's
+    max_input_vars: {type: int, min: 0, max: 100000, optional: true} # 0 means PHP's default, as below
+    session_minutes: {type: int, min: 0, max: 525600, optional: true}
+    opcache: {type: string, enum: ["", "off"], optional: true} # empty means on
   Limits:
     memory_mb: {type: int, min: 64, max: 262144}
     cpu_percent: {type: int, min: 5, max: 6400}
@@ -66,6 +70,8 @@ types:
     page_cache_seconds: {type: int, min: 0, max: 86400, optional: true} # 0 switches the page cache off
     page_cache_mb: {type: int, min: 0, max: 10240, optional: true}
     page_cache_exclude: {type: "[]string", rule: URLPath, max_items: 50, optional: true}
+    mail: {type: bool, optional: true} # may send through the mail provider of the server
+    mail_domains: {type: "[]string", rule: Domain, max_items: 200, optional: true} # the names of the site that it may send as
   ConfigFile:
     path: {type: string}
     content: {type: string}
@@ -98,6 +104,30 @@ types:
     reason: {type: string}
     since: {type: int64}
     until: {type: int64}
+  AdminKeys:
+    user: {type: string}
+    keys: {type: int}
+  DiskReport:
+    name: {type: string}
+    model: {type: string}
+    removable: {type: bool} # on USB, where disks come and go
+    state: {type: string, enum: [ok, warning, failing, unknown]}
+    reasons: {type: "[]string"} # fixed words: failed, reallocated, pending, wear, spare, media_errors, temperature, test_failed, unsupported, no_answer
+    hours: {type: int64}
+    temperature: {type: int}
+    wear_percent: {type: int} # -1 when unknown
+    bad_sectors: {type: int64}
+    test: {type: string, enum: ["", running, passed, failed]}
+  MailCount:
+    site: {type: string}
+    sent: {type: int64}
+    failed: {type: int64}
+    refused: {type: int64} # over the limit
+    last_error: {type: string}
+  QuotaUse:
+    site: {type: string}
+    used: {type: int64}
+    limit: {type: int64} # 0 without one
   PHPUpdate:
     php: {type: string} # such as 8.4
     from: {type: string}
@@ -116,6 +146,7 @@ types:
     current: {type: string}
     candidate: {type: string}
     security: {type: bool}
+    held: {type: bool}
   DBInfo:
     name: {type: string}
     size: {type: int64}
@@ -133,6 +164,7 @@ types:
     id: {type: string}
     time: {type: string}
     size: {type: int64}
+    host: {type: string} # differs between panels that use one repository
   RestorePath:
     path: {type: string, rule: RelPath}
   Mount:
@@ -273,6 +305,7 @@ ops:
       refresh: {type: bool}
     output:
       packages: {type: "[]Package"}
+      held: {type: "[]string"} # also those without a waiting update
   software.versions:
     doc: Installed versions of the services and languages. With refresh, nodejs.org is asked for the newest Node.js of each installed line.
     timeout: 120
@@ -362,6 +395,12 @@ ops:
     timeout: 300
     input:
       name: {type: string, enum: [llm]}
+  pack.script_runner:
+    doc: Write or remove the units of the script runner for modules (ADR 032). Nothing runs between calls.
+    mutates: true
+    timeout: 120
+    input:
+      enabled: {type: bool}
   pack.configure:
     doc: Allow a pack to reach the owner's own server, besides public addresses. Without a server only those.
     mutates: true
@@ -762,7 +801,9 @@ ops:
     input:
       site: {type: string, rule: SiteName}
       id: {type: int64, min: 1}
-      schedule: {type: string, rule: CalendarSpec}
+      schedule: {type: string, rule: CalendarSpec, optional: true} # empty with once_at
+      once_at: {type: int64, min: 0, optional: true} # runs only then
+      catch_up: {type: bool, optional: true} # make up for a run that was missed while the server was off
       command: {type: "[]string", rule: CommandArg, min_items: 1, max_items: 32}
       timeout_s: {type: int, min: 1, max: 86400}
       enabled: {type: bool}
@@ -795,12 +836,12 @@ ops:
     input:
       rules: {type: "[]FirewallRule", max_items: 500}
       ssh_sources: {type: "[]string", rule: CIDR, max_items: 2000, optional: true, doc: "Who may reach SSH. Empty: everyone."}
-      confirm_token: {type: string, rule: Token}
+      confirm_token: {type: string, rule: Token, secret: true}
   firewall.confirm:
     doc: Keep the rules loaded last.
     mutates: true
     input:
-      confirm_token: {type: string, rule: Token}
+      confirm_token: {type: string, rule: Token, secret: true}
   firewall.block:
     doc: Refuse new connections from countries and networks. Without both nothing is blocked any more. Replaces what was blocked before.
     mutates: true
@@ -833,6 +874,7 @@ ops:
       keep_weekly: {type: int, min: 0, max: 520}
       keep_monthly: {type: int, min: 0, max: 120}
       keep_all: {type: bool, doc: "Delete no older snapshot. For the safety snapshot before a restore."}
+      host: {type: string, rule: BackupHost, optional: true, doc: "Whose snapshots these are. Only older ones of the same host are deleted. Empty: bulwarkcp"}
     output:
       snapshot: {type: string}
       stored: {type: int64, doc: "Bytes that all snapshots of the site take in the repository, -1 if unknown"}
@@ -976,8 +1018,56 @@ ops:
     input:
       name: {type: string, rule: StackName}
       lines: {type: int, min: 1, max: 2000}
+      search: {type: string, rule: SearchText, optional: true} # only lines with this text, looked for in the last 100,000
     output:
       lines: {type: "[]string"}
+  stack.backup:
+    doc: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
+    mutates: true
+    timeout: 14400
+    input:
+      name: {type: string, rule: StackName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      keep_daily: {type: int, min: 1, max: 365}
+      keep_weekly: {type: int, min: 0, max: 520}
+      keep_monthly: {type: int, min: 0, max: 120}
+      keep_all: {type: bool, doc: "Delete no older snapshot. For the safety snapshot before a restore or a change."}
+      host: {type: string, rule: BackupHost, optional: true, doc: "Whose snapshots these are. Only older ones of the same host are deleted. Empty: bulwarkcp"}
+      stop: {type: bool, doc: "Stop the containers while their files are read"}
+    output:
+      snapshot: {type: string}
+      size: {type: int64, doc: "Bytes of the archive"}
+      stored: {type: int64, doc: "Bytes that all snapshots of the stack take in the repository, -1 if unknown"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  stack.backup_list:
+    doc: Snapshots of a stack.
+    timeout: 120
+    input:
+      name: {type: string, rule: StackName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+    output:
+      snapshots: {type: "[]Snapshot"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  stack.restore:
+    doc: Replace the volumes and the bind-mounted project files of a stack with those of a snapshot. The Compose file, .env and the panel's files stay. Containers are stopped afterwards; stack.control starts them.
+    mutates: true
+    timeout: 14400
+    input:
+      name: {type: string, rule: StackName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      snapshot: {type: string, rule: SnapshotID}
+    output:
+      skipped: {type: "[]string", doc: "Volumes of the snapshot that the stack doesn't have"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
   stack.exec:
     doc: Run a command inside a container of the stack, for game consoles.
     mutates: true
@@ -1000,9 +1090,191 @@ ops:
     doc: Serve the panel and LDB on a hostname, limited to the given networks.
     mutates: true
     input:
-      hostname: {type: string, rule: Domain}
+      hostname: {type: string, rule: DomainOrIP}
       certificate: {type: string, rule: CertName}
       allow_ips: {type: "[]string", rule: CIDR, min_items: 1, max_items: 200}
   panel.unexpose:
     doc: Back to loopback only.
     mutates: true
+
+  # The panel has a repository of its own below the address of a target, see validate.PanelRepository, with a password of its own.
+  panel.backup:
+    doc: Encrypted restic snapshot of the panel, its database and its key included.
+    mutates: true
+    timeout: 3600
+    input:
+      repository: {type: string, rule: BackupRepository, doc: "Address of the target"}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      keep_daily: {type: int, min: 1, max: 365}
+      keep_weekly: {type: int, min: 0, max: 520}
+      keep_monthly: {type: int, min: 0, max: 120}
+      host: {type: string, rule: BackupHost, optional: true, doc: "Whose snapshots these are. Only older ones of the same host are deleted. Empty: bulwarkcp"}
+    output:
+      snapshot: {type: string}
+      stored: {type: int64, doc: "Bytes in the repository, -1 if unknown"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  panel.backup_list:
+    doc: Snapshots of the panel.
+    timeout: 120
+    input:
+      repository: {type: string, rule: BackupRepository, doc: "Address of the target"}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+    output:
+      snapshots: {type: "[]Snapshot"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  panel.backup_password:
+    doc: Change the password of the panel's repository, if there is one. It can run again with the same input.
+    mutates: true
+    timeout: 120
+    input:
+      repository: {type: string, rule: BackupRepository, doc: "Address of the target"}
+      password: {type: string, rule: Secret, secret: true}
+      new_password: {type: string, rule: PanelBackupPassword, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+    output:
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+
+  ssh.show:
+    doc: How people can sign in over SSH. Takes back a change whose time is over.
+    timeout: 60
+    output:
+      installed: {type: bool}
+      port: {type: int}
+      root_login: {type: string, enum: ["no", keys, "yes"]}
+      password_login: {type: bool}
+      admins: {type: "[]AdminKeys"} # accounts that are root or can become it, with the number of their usable keys
+      pending_until: {type: int64} # a change waits for its confirmation until then; 0 without one
+      foreign: {type: bool} # a setting outside the panel's file wins over it, for example in a Match block
+  ssh.apply:
+    doc: Change how people sign in over SSH. Goes back by itself after two minutes without ssh.confirm.
+    mutates: true
+    timeout: 120
+    input:
+      port: {type: int, min: 1, max: 65535}
+      root_login: {type: string, enum: ["no", keys, "yes"]}
+      password_login: {type: bool}
+      confirm_token: {type: string, rule: Token, secret: true}
+    output:
+      until: {type: int64}
+  ssh.confirm:
+    doc: Keep the last change of ssh.apply.
+    mutates: true
+    timeout: 60
+    input:
+      confirm_token: {type: string, rule: Token, secret: true}
+
+  time.show:
+    doc: Time zone and whether the clock is set over the network.
+    output:
+      zone: {type: string}
+      service: {type: string} # what sets the clock, empty without anything
+      synced: {type: bool}
+      now: {type: int64}
+  time.set:
+    doc: Set the time zone, and switch the clock's service on.
+    mutates: true
+    timeout: 300
+    input:
+      zone: {type: string, rule: TimeZone, optional: true} # empty leaves it as it is
+      sync: {type: bool} # false leaves the service as it is
+  swap.show:
+    doc: The panel's swap file and what else there is.
+    output:
+      file_bytes: {type: int64} # the panel's own file, 0 without one
+      active: {type: bool} # the kernel uses that file
+      other_bytes: {type: int64}
+      used_bytes: {type: int64}
+      free_bytes: {type: int64} # room on the disk
+      problem: {type: string, enum: ["", filesystem, container]} # why there can't be one
+  swap.set:
+    doc: Create, resize or remove the panel's swap file. 0 removes it.
+    mutates: true
+    timeout: 900
+    input:
+      size_mb: {type: int, min: 0, max: 65536}
+  package.hold:
+    doc: Keep a package at its version, or let it go on.
+    mutates: true
+    timeout: 60
+    input:
+      name: {type: string, rule: PackageName}
+      hold: {type: bool}
+  process.end:
+    doc: End a process of a site or a stack, never one of the system. started protects against a number that was given away again.
+    mutates: true
+    input:
+      pid: {type: int, min: 2, max: 4194304}
+      started: {type: int64, min: 1} # field 22 of /proc/<pid>/stat
+      force: {type: bool}
+  journal.read:
+    doc: Lines of the system log.
+    timeout: 60
+    input:
+      source: {type: string, rule: JournalSource} # all, kernel, signin, or a managed service or part of the panel
+      lines: {type: int, min: 1, max: 1000}
+      priority: {type: string, enum: ["", err, warning]}
+      since: {type: int64, min: 0, optional: true}
+      search: {type: string, rule: SearchText, optional: true}
+    output:
+      lines: {type: "[]string"}
+      truncated: {type: bool} # there was more than was read in time
+
+  disk.health:
+    doc: What the disks report about themselves. Serial numbers stay on the server.
+    timeout: 900
+    output:
+      disks: {type: "[]DiskReport"}
+  disk.test:
+    doc: Start the short self-test of a disk.
+    mutates: true
+    input:
+      name: {type: string, rule: DiskName}
+
+  mail.apply:
+    doc: Let sites send through a mail provider. enabled false removes the socket and the password.
+    mutates: true
+    input:
+      enabled: {type: bool}
+      host: {type: string, rule: Domain, optional: true}
+      port: {type: int, min: 0, max: 65535}
+      security: {type: string, enum: ["", starttls, tls]}
+      username: {type: string, rule: EnvValue, optional: true}
+      password: {type: string, rule: EnvValue, optional: true, secret: true}
+      sender: {type: string, rule: Email, optional: true}
+      hourly_limit: {type: int, min: 0, max: 100000} # recipients of each site
+    output:
+      failed: {type: "[]string", optional: true} # sites whose socket could not be set up
+  mail.test:
+    doc: Send a test message with the stored settings.
+    mutates: true
+    timeout: 60
+    input:
+      to: {type: string, rule: Email, secret: true}
+  mail.status:
+    doc: Numbers of the last 24 hours. Never a recipient.
+    output:
+      sites: {type: "[]MailCount"}
+
+  quota.status:
+    doc: Whether the file system can limit each site, and what they use.
+    output:
+      active: {type: bool}
+      problem: {type: string, enum: ["", filesystem, kernel, package, restart]} # why not
+      sites: {type: "[]QuotaUse"}
+  quota.switch:
+    doc: Switch the limits of the file system on or off. Off keeps all files.
+    mutates: true
+    timeout: 1800
+    input:
+      on: {type: bool}
+  quota.set:
+    doc: The most that a site's files may take. 0 removes the limit.
+    mutates: true
+    input:
+      site: {type: string, rule: SiteName}
+      limit_bytes: {type: int64, min: 0}

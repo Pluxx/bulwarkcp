@@ -3,6 +3,7 @@ package jobs
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -24,7 +25,8 @@ const (
 	uptimePerRun   = 50
 	uptimePerSite  = 5       // in one run; the others are first in the next one
 	uptimeBody     = 1 << 20 // searched for the keyword
-	failuresToDown = 3       // the first ones are repeated after 30 seconds, see DueUptimeChecks
+	// DefaultAlertAfter is how many failures in a row make an alert. All before it are repeated after 30 seconds, see DueUptimeChecks.
+	DefaultAlertAfter = 3
 )
 
 func UptimeKey(id int64) string { return fmt.Sprintf("uptime:%d", id) }
@@ -57,8 +59,27 @@ func ownHost(ctx context.Context, d *Deps, siteID *int64) func(string) bool {
 
 // probe is replaced in tests.
 var probe = func(ctx context.Context, d *Deps, c db.UptimeCheck) error {
-	client := netguard.Client(netguard.Dialer{Timeout: uptimeTimeout, OwnHost: ownHost(ctx, d, c.SiteID), Ports: []uint16{80, 443}}, 5)
-	return fetch(ctx, client, c.Url, c.Keyword)
+	ctx, cancel := context.WithTimeout(ctx, uptimeTimeout)
+	defer cancel()
+	var options UptimeOptions
+	if err := json.Unmarshal([]byte(c.Options), &options); err != nil {
+		return fmt.Errorf("The settings of this check can't be read. Save them again.") //nolint:staticcheck,revive // shown to the user
+	}
+	dialer := netguard.Dialer{Timeout: uptimeTimeout, OwnHost: ownHost(ctx, d, c.SiteID)}
+	switch c.Kind {
+	case UptimeHTTP:
+		dialer.Ports = []uint16{80, 443}
+		return fetch(ctx, netguard.Client(dialer, 5), c.Url, c.Keyword)
+	case UptimeTCP:
+		dialer.OwnPorts = options.OwnPorts
+		return checkPort(ctx, dialer, c.Url)
+	case UptimeCertificate:
+		dialer.OwnPorts = options.OwnPorts
+		return checkCertificate(ctx, dialer, c.Url, options.WarnDays)
+	case UptimeFile:
+		return checkFile(ctx, d, c, options)
+	}
+	return fmt.Errorf("This version of the panel doesn't know the kind of this check.") //nolint:staticcheck,revive // shown to the user
 }
 
 // fetch returns an error that is a sentence for the user.
@@ -140,24 +161,19 @@ func checkOne(ctx context.Context, d *Deps, c db.UptimeCheck) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	result := db.SetUptimeResultParams{State: "up", LastMs: time.Since(start).Milliseconds(), CheckedAt: start.Unix(), ID: c.ID, Url: c.Url}
+	result := db.SetUptimeResultParams{State: "up", LastMs: time.Since(start).Milliseconds(), CheckedAt: start.Unix(), ID: c.ID, Kind: c.Kind, Url: c.Url, Options: c.Options}
 	if failure != nil {
 		result.State, result.Failures, result.LastError = c.State, c.Failures+1, failure.Error()
-		if result.Failures >= failuresToDown {
+		if result.Failures >= c.AlertAfter {
 			result.State = "down"
 		}
 	}
 	n, err := d.Store.SetUptimeResult(ctx, result)
-	if err != nil || n == 0 || result.State == c.State { // 0: changed or deleted in the meantime
-		return err
-	}
 	switch {
-	case result.State == "down":
-		u, err := url.Parse(c.Url)
-		if err != nil {
-			return err
-		}
-		return RaiseAlert(ctx, d, Alert{Key: UptimeKey(c.ID), Severity: "critical", Title: u.Host + " is down", Detail: result.LastError + " Checked: " + u.Scheme + "://" + u.Host + u.EscapedPath(), SiteID: c.SiteID})
+	case err != nil, n == 0: // changed or deleted in the meantime
+		return err
+	case result.State == "down": // each time, because it can get worse; an alert that is open already stays as it is
+		return RaiseAlert(ctx, d, uptimeAlert(c, failure))
 	case c.State == "down":
 		return ClearAlert(ctx, d, UptimeKey(c.ID))
 	}

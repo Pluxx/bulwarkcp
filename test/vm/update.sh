@@ -29,7 +29,7 @@ build() { # version, file to break, line after which it breaks
     [[ $version != 0.3.0 ]] || printf -- '-- +goose Up\nALTER TABLE settings ADD COLUMN broken TEXT;\n' >"$tree/spec/db/migrations/99999_broken.sql"
     # shellcheck disable=SC2016 # for the shell in the container
     "$tree/bin/dev" env VERSION="$version" ARCH=amd64 CGO_ENABLED=0 bash -ec '
-        for b in bulwarkcp bulwarkcp-api bulwarkcp-worker bulwarkcp-agent bulwarkcp-ssh-login; do
+        for b in bulwarkcp bulwarkcp-api bulwarkcp-worker bulwarkcp-agent bulwarkcp-ssh-login bulwarkcp-script bulwarkcp-mail; do
             go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/$b ./cmd/$b
         done
         nfpm package -f packaging/nfpm.yaml -p deb -t dist/' >/dev/null
@@ -61,6 +61,7 @@ new_key wrong
 ### VM
 "$root/bin/vm" reset "$name" >/dev/null
 incus file push -q "$root/packaging/install.sh" "$root/test/vm/scenario.py" "$root/test/vm/fake_cloud.py" "$vm/root/"
+for helper in fake_cloud fake_mail minecraft_player; do incus file push --quiet "$root/test/vm/$helper.py" "$vm/root/$helper.py"; done
 # shellcheck disable=SC2016 # for the shell in the VM
 in_vm bash -ec '
     [[ $(hostname) == bcp-* ]] || exit 1
@@ -157,7 +158,7 @@ traffic_stop() {
 
 echo '== update from the panel'
 publish good --rollout 0.2.0=25 "$(deb 0.2.0)"
-in_vm sh -c 'apt-get update -q >/dev/null; { apt-get -s upgrade; apt-get -s dist-upgrade; } | grep "^Inst bulwarkcp"' && fail 'apt would upgrade the panel without a way back'
+in_vm sh -c 'until apt-get update -q >/dev/null 2>&1; do sleep 2; done; { apt-get -s upgrade; apt-get -s dist-upgrade; } | grep "^Inst bulwarkcp"' && fail 'apt would upgrade the panel without a way back'
 incus exec "$vm" -- sh -c 'cat >/root/update.py' <<'PY'
 import json, socket, subprocess, time, urllib.error
 if not socket.gethostname().startswith("bcp-"):

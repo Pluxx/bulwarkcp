@@ -1,0 +1,22 @@
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 033.
+# If this fails, the server starts all the same, without limits for the storage of sites.
+[Unit]
+Description=BulwarkCP storage limits of the sites
+ConditionPathExists=/etc/bulwarkcp/quota.json
+DefaultDependencies=no
+RequiresMountsFor=/srv/sites
+After=local-fs.target
+Before=basic.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent quota start
+TimeoutStartSec=30
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_RESOURCE CAP_DAC_OVERRIDE
+
+[Install]
+WantedBy=basic.target

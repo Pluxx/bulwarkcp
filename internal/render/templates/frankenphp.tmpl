@@ -37,7 +37,19 @@
 			upload_tmp_dir {{caddy (print .Home "/tmp")}}
 			session.save_path {{caddy (print .Home "/tmp")}}
 			session.gc_probability 1
-			session.gc_divisor 1000
+			session.gc_divisor {{.SessionDivisor}}
+{{- if .PHP.SessionMinutes}}
+			session.gc_maxlifetime {{mul .PHP.SessionMinutes 60}}
+{{- end}}
+{{- if .PHP.Timezone}}
+			date.timezone {{caddy .PHP.Timezone}}
+{{- end}}
+{{- if .PHP.MaxInputVars}}
+			max_input_vars {{.PHP.MaxInputVars}}
+{{- end}}
+{{- if .Mail}}
+			sendmail_path {{caddy .MailCommand}}
+{{- end}}
 			memory_limit {{.PHP.MemoryMB}}M
 			upload_max_filesize {{.PHP.UploadMB}}M
 			post_max_size {{add .PHP.UploadMB 8}}M
@@ -47,6 +59,9 @@
 			expose_php Off
 			opcache.memory_consumption {{.Opcache}}
 			opcache.interned_strings_buffer {{.Interned}}
+{{- if .OpcacheOff}}
+			opcache.enable 0
+{{- end}}
 		}
 	}
 }

@@ -30,7 +30,7 @@ func (p Permission) openTo(who *auth.Principal) bool {
 // planned backups: their number is limited by the plan.
 var grows = map[string]bool{
 	"CreateSite": true, "CreateDatabase": true, "InstallApp": true, "InstallWordPress": true, "DeploySite": true,
-	"UploadFile": true, "ExtractFile": true, "ArchiveFiles": true, "DumpDatabase": true, "ImportDatabase": true, "RunBackup": true, "RestoreBackup": true,
+	"UploadFile": true, "FetchFile": true, "ExtractFile": true, "ArchiveFiles": true, "DumpDatabase": true, "ImportDatabase": true, "RunBackup": true, "RestoreBackup": true,
 }
 
 func errLimit(format string, args ...any) error {
@@ -173,6 +173,8 @@ func checkCustomerConfig(ctx context.Context, old, next apigen.SiteConfig) error
 		wrong = "php.runtime"
 	case next.RedisMb != old.RedisMb, next.MemcachedMb != old.MemcachedMb:
 		wrong = "limits"
+	case deref(next.Mail) != deref(old.Mail):
+		wrong = "mail"
 	case slices.ContainsFunc(names, func(name string) bool { return strings.HasPrefix(name, "*.") && !slices.Contains(had, name) }):
 		wrong = "domains"
 	default:
@@ -295,12 +297,13 @@ func (s *Server) alignSite(ctx context.Context, q *db.Queries, site db.Site, old
 		if _, err := siteconf.BuildWith(ctx, q, s.Box, site, c); err != nil {
 			return nil, configError(err)
 		}
+		// Without a way back: another change that fails, which the customer can make, must not bring the old limits back.
 		id, err := s.enqueueIn(ctx, q, jobs.Spec{Kind: "site.apply", Title: "Change limits of " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
-			Args: jobs.SiteArgs{SiteID: site.ID, Previous: site.Config}})
+			Args: jobs.SiteArgs{SiteID: site.ID}})
 		if err != nil {
 			return nil, err
 		}
-		if err := q.SetSiteConfig(ctx, db.SetSiteConfigParams{Config: toJSON(c), ID: site.ID}); err != nil {
+		if err := jobs.StoreSiteConfig(ctx, q, s.Box, site.ID, toJSON(c)); err != nil {
 			return nil, err
 		}
 		started = append(started, id)

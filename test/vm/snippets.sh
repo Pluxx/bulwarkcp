@@ -40,7 +40,8 @@ def swap(old, new):
     assert n, old
 swap(r"set \$marker 1;", snippet)
 if guards != "all":
-    swap(r'    if \(\$uri ~ "/\\\.\\\.\?\[.*?\n    }\n    location ~ "\(\?:\^\|/\).*?\n    }\n', "")
+    swap(r'    if \(\$uri ~ "\[\\x00-.*?\n    }\n', "")
+    swap(r'    location ~ "\(\?:\^\|/\).*?\n    }\n', "")
 if guards == "none":
     if "root /dev/null;" in text:
         swap(r"    root /dev/null;\n", "")
@@ -101,13 +102,18 @@ rewrite_attack "rewrite ^/x(\\.)/\$ \$1/ last; location ~ ^\\./\$ { try_files /.
 kind=proxy port=9000 rewrite_attack "location ^~ /. { } $four" "/t/a../a../a../a../srv/sites/$file"
 # The check accepts these, because the vhost refuses the line break before the snippet sees it.
 for snippet in "rewrite ^/old/(.*)\$ /\$1/\$1/\$1/$file last; error_page 404 = @fb; location @fb { }" \
+    "rewrite '^/qx([^/]*[^./])\$' /old/\$1; rewrite ^/old/(.*) /\$1/\$1/\$1/$file last; error_page 404 = @fb; location @fb { }" \
     "location ^~ /. { } error_page 404 = @fb; location @fb { rewrite ^/old/(.*)\$ /\$1/\$1/\$1/$file last; }"; do
     by_hand none "$snippet"
-    [[ $(get /old/..%0a) == 'other site' ]] || fail "the line break does not work, so refusing it proves nothing"
+    request=/old/..%0a
+    [[ $snippet != *qx* ]] || request=/qx..%0ay # the first rewrite moves the line break to where the second one stops at it
+    [[ $(get $request) == 'other site' ]] || fail "the line break does not work, so refusing it proves nothing"
     agent site.apply "$(site evil "$snippet")" >/dev/null
     sleep 0.5
-    [[ $(get /old/..%0a -o /dev/null -w '%{http_code}' || true) == 000 ]] || fail "line break: $snippet"
+    [[ $(get $request -o /dev/null -w '%{http_code}' || true) == 000 ]] || fail "line break: $snippet"
 done
+
+refused invalid site.apply "$(site evil 'set $BCP_outside "";')"
 
 echo '== accepted snippets lead nowhere'
 agent site.apply "$(site evil 'rewrite ^/old/(.*)$ /new/$1 last; rewrite ^/new(.*)\.v[0-9]+\.txt$ /new$1.txt last; error_page 404 = @lost; location @lost { return 404 lost; }

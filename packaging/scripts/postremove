@@ -3,7 +3,7 @@ set -e
 kept=/usr/lib/bulwarkcp-agent.kept
 agent=/usr/lib/bulwarkcp/bulwarkcp-agent
 
-in_use() { [ -e /etc/bulwarkcp/firewall/rules.nft ] || [ -n "$(find /etc/bulwarkcp/sites -name '*.json' 2>/dev/null)" ]; }
+in_use() { [ -e /etc/bulwarkcp/firewall/rules.nft ] || [ -e /etc/bulwarkcp/ssh/login-pending.json ] || [ -n "$(find /etc/bulwarkcp/sites -name '*.json' 2>/dev/null)" ]; }
 
 if [ "$1" = remove ] && [ -e $kept ]; then
     if in_use; then
@@ -32,6 +32,7 @@ if [ "$1" = purge ]; then
     fi
     rm -rf /var/lib/bulwarkcp-php # packages for the way back after an update of PHP
     rm -rf /var/lib/bulwarkcp-update # only the old package and the state of the last update
+    rm -rf /var/lib/bulwarkcp-restore /var/lib/bulwarkcp-panel-backup # copies of the database and the key
     rm -rf /run/bulwarkcp # made by the agent
     rm -rf /var/log/bulwarkcp # the log of what the panel did
     # Sites in /srv, their certificates and the key stay: deleting them must be a decision, not a side effect.
@@ -42,7 +43,8 @@ Kept, because sites and the firewall use it:
   /var/lib/bulwarkcp-backups              backups on this server; their passwords are in the database above
   /etc/systemd/system/bulwarkcp*          services of the sites and the firewall
   /etc/nginx/conf.d/bulwarkcp*.conf       nginx reads the sites through these; delete them before /etc/bulwarkcp
-  /etc/ssh/sshd_config.d/50-bulwarkcp.conf, /etc/logrotate.d/bulwarkcp, /etc/tmpfiles.d/bulwarkcp*, /etc/sysctl.d/60-bulwarkcp.conf
+  /etc/ssh/sshd_config.d/{00,50}-bulwarkcp.conf, /etc/logrotate.d/bulwarkcp, /etc/tmpfiles.d/bulwarkcp*, /etc/sysctl.d/60-bulwarkcp.conf
+  /bulwarkcp.swap                         swap file, if you made one, with its service bulwarkcp.swap.swap
   /opt/bulwarkcp                          Node.js of the sites, and rclone
   settings for PHP, databases and blocked addresses: /etc/apt/{sources.list,preferences}.d/bulwarkcp-*, /etc/apt/keyrings/bulwarkcp-*,
     /etc/mysql/mariadb.conf.d/90-bulwarkcp.cnf, /etc/fail2ban/jail.d/zz*bulwarkcp*, /etc/crowdsec/**/bulwarkcp*

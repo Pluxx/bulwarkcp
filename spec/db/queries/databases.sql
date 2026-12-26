@@ -1,6 +1,6 @@
 -- Queries of the databases area.
 -- name: CreateDatabase :one
-INSERT INTO databases (site_id, engine, name, username, password_enc, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING *;
+INSERT INTO databases (id, site_id, engine, name, username, password_enc, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'databases'), ?, ?, ?, ?, ?, ?) RETURNING *;
 -- name: GetDatabase :one
 SELECT * FROM databases WHERE id = ?;
 -- name: ListDatabases :many

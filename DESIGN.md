@@ -11,12 +11,12 @@ December 2026 it has its own.
 2. **Three levels:** page (`bg`), sheet (`.card`: white, thin edge, radius 10), control (radius 7). Only what floats has a real shadow.
 3. **Size gives order:** page title 22, numbers 28, section title 15, text 13 to 14, notes 12. No capitals, no extra label above headings.
 4. **WCAG 2.2 AA in both themes.** Text at least 4.5:1 on every surface it can sit on, edges of fields and chart colours at least 3:1.
-   Targets are at least 24px. Usable at 360px and with the keyboard alone.
+   Targets are at least 24px, with a finger (`pointer: coarse`) 40 to 44px. Usable at 360px and with the keyboard alone.
 5. **Never colour alone.** States also have a word and a sign. Links in text are underlined.
 6. **One focus ring:** 2px solid in the text colour (`--o-focus`), offset 2px, inside where the surroundings clip.
 7. **Sizes:** 14px is the base, 13px dense lists and tables, `text-xs` (12.5px) the smallest text; only counters on icons are smaller.
    **Fonts:** Noto Sans for the interface, Noto Sans Mono for paths, identifiers, logs and code: variable fonts from the own server, cut down by
-   `bin/fonts` (44 kB for English). Cyrillic, extended Latin and Arabic load only when a page shows them; Japanese, Korean and Chinese (66 to 210 kB)
+   `bin/fonts` (44 kB for English). Cyrillic, extended Latin and Arabic load only when a page shows them; Japanese, Korean and Chinese (69 to 216 kB)
    only in that language and only with the characters of the translation, so run `bin/fonts` after changing one (a test tells).
    The terminal of a site loads JetBrains Mono (41 kB) when it is opened, for the lines and blocks that programs draw with.
 8. **Nothing the CSP blocks:** no inline style or script, no `data:` image, no request to another host.
@@ -49,6 +49,7 @@ One word per thing, in every text of the interface:
 | Site name | short name of a site, also its folder and user on the server | system name |
 | Variables | of a site or stack | environment, env |
 | Stack | one running Docker app with its containers | Docker stack, project |
+| Module | a script that an owner adds and that gives stacks a page (the LLM Module is a package) | plugin, extension |
 | App | what the catalogue offers, and a site that runs its own server | |
 | Notification channel | where alerts are sent; "channel" once that is clear | notifications |
 | Alert, job | what needs attention; work in the background | warning, task |
@@ -70,6 +71,7 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
 ## Components
 
 - **Buttons:** white with a thin edge; one filled `btn-primary` per area; `btn-danger` is outlined; `btn-ghost` for toolbars.
+- **Alerts** (`AlertItem.svelte`): a box in the tint of the severity, with its sign and a word for screen readers. The box at the top shows only title and time.
 - **States** (`State.svelte`): sign and word; tinted only when it needs attention. An unknown state shows as neutral text, never as success.
 - **Subtabs:** a page with several parts of its own (`SubTabs`) shows one at a time and keeps the open one in the address (`?tab=`). A field with an
   error opens its part. Not for parts that people compare.
@@ -80,6 +82,8 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
   opens by itself only for long work whose log matters (`startJob(…, { log: true })`). A failure stays until closed and marks the
   Jobs button. **Destructive work** opens a dialog that names the
   object and the effect; what cannot be undone asks to type the name.
+- **Changes that can lock people out** (firewall, SSH) run on trial (`lib/trial.svelte.ts`, `Countdown.svelte`): the dialog says what happens and for whom, then a
+  countdown runs with one button to keep the change. Nothing done means the old settings return. A reload doesn't end the trial.
 - **Features that are off** are not shown at all: no greyed-out navigation, no advertising. Only their switch explains them. The one exception is Terminal, which people who can switch it on always see.
 - **Sidebar:** its switch sits at the top left and stays there; below the name is the version. Narrow shows only icons, at the same height as before.
 - **Motion:** soft, only for a change of state, and off with "reduce motion" of the system (only the theme still fades) or "Animations" in the account menu, which wins. Curves of Material 3 (`--o-ease`, `--o-spring`, `--o-fade`):
@@ -89,6 +93,19 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
   clicks work at once. Exits are in `lib/ui/motion.ts`. No blur, gradients or glow.
 
 `web/tests/e2e` checks contrast, names, targets and reflow on every finished screen.
+
+- **Pages of modules** (`features/modules`) are drawn from blocks of text by somebody else: plain text, https links that say they leave the panel, no filled buttons in
+  rows, and a line that says where the page comes from. On a phone the other columns of a row stand below its name.
+  A list of more than ten can be searched and shows 50 rows at a time (`step` of `Table`, for rows of different heights).
+- **Before and after** (`history/Values.svelte`): old value quiet, new one strong, in the words of the form; long texts and lists as the lines that differ.
+- **Times that a person picks** are in the time zone of the browser, and the server's is shown beside it when it differs. `ZoneField` picks a time zone, `AmountField` a number with its unit.
+
+## Phones and tablets
+- Touch sizes and the 16px text of fields (iOS zooms into smaller ones) come from `app.css`; don't set heights that undo them.
+- A table column with `from` moves into the details of its row, which the arrow at the end opens. Name and state always stay columns.
+  `folds={false}` where a row already opens all its data.
+- Tabs that don't fit are also in a menu at their end. Dialogs are sheets at the bottom, side panels take the full width.
+- Nothing depends on hovering or on a key that a phone lacks: the terminal has its own row of keys.
 
 ## Scrolling
 The bar of the page is always visible, also on short pages, so that nothing jumps sideways. Lists inside a page show theirs only when they need it.

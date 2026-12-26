@@ -132,6 +132,10 @@ func TestParseListener(t *testing.T) {
 	if uid, ok := parseListener(table, 3000); !ok || uid != 1001 {
 		t.Errorf("3000: %d %v", uid, ok)
 	}
+	root := strings.Replace(strings.Split(table, "\n")[1], " 1001 ", " 0 ", 1) + "\n"
+	if uid, ok := parseListener(table+root, 3000); !ok || uid != 0 {
+		t.Errorf("root holds another address of the port: %d %v", uid, ok)
+	}
 	for _, port := range []int{3001, 80} { // connected, unused
 		if _, ok := parseListener(table, port); ok {
 			t.Errorf("%d counts as listening", port)

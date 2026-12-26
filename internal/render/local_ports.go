@@ -3,6 +3,7 @@ package render
 import (
 	"cmp"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -32,17 +33,23 @@ type LocalPorts struct {
 	Ports  []OwnedPort
 	// StorageGID is the group of root's processes that talk to backup storages; 0: there are none.
 	StorageGID int
+	// SSH has the ports of sshd, also those of a change that waits.
+	SSH []int
 }
 
 func (p LocalPorts) Tenants() []UIDRange { return mergeRanges(slices.Concat(p.Sites, p.Stacks)) }
 
 // ClosedToStorage4 and 6 are what validate keeps backups away from.
-func (p LocalPorts) ClosedToStorage4() string { return closedToStorage(true) }
-func (p LocalPorts) ClosedToStorage6() string { return closedToStorage(false) }
+func (p LocalPorts) ClosedToStorage4() string { return ofFamily(validate.ClosedToStorage, true) }
+func (p LocalPorts) ClosedToStorage6() string { return ofFamily(validate.ClosedToStorage, false) }
 
-func closedToStorage(v4 bool) string {
+// ClosedToFetch4 and 6 are what no program with access to the internet alone may reach.
+func (p LocalPorts) ClosedToFetch4() string { return ofFamily(validate.ClosedNetworks, true) }
+func (p LocalPorts) ClosedToFetch6() string { return ofFamily(validate.ClosedNetworks, false) }
+
+func ofFamily(networks []netip.Prefix, v4 bool) string {
 	var out []string
-	for _, n := range validate.ClosedToStorage {
+	for _, n := range networks {
 		if n.Addr().Is4() == v4 {
 			out = append(out, n.String())
 		}
@@ -51,10 +58,19 @@ func closedToStorage(v4 bool) string {
 }
 
 // ServicePorts can't be owned by a tenant.
-func (p LocalPorts) ServicePorts() []int { return servicePorts(false) }
+func (p LocalPorts) ServicePorts() []int {
+	ports := slices.Concat(servicePorts(false), p.SSH)
+	slices.Sort(ports)
+	return slices.Compact(ports)
+}
 
-// ClosedPorts can't even be reached by one.
-func (p LocalPorts) ClosedPorts() []int { return servicePorts(true) }
+// ClosedPorts can't even be reached by one. SSH is among them because bans leave out the server itself, so a site could guess
+// passwords there without end.
+func (p LocalPorts) ClosedPorts() []int {
+	ports := slices.Concat(servicePorts(true), p.SSH)
+	slices.Sort(ports)
+	return slices.Compact(ports)
+}
 
 func servicePorts(closedOnly bool) []int {
 	var out []int
@@ -71,6 +87,9 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 	for _, port := range p.Ports {
 		if s, ok := validate.ServicePortIn(port.Port, port.Port); ok {
 			return File{}, fmt.Errorf("port %d belongs to %s", s.Port, s.Owner)
+		}
+		if slices.Contains(p.SSH, port.Port) {
+			return File{}, fmt.Errorf("port %d belongs to the SSH server", port.Port)
 		}
 		if port.UID <= 0 || port.Protocol != "tcp" && port.Protocol != "udp" || port.Port < 1 || port.Port > 65535 {
 			return File{}, fmt.Errorf("not a port of a site or stack: %+v", port)

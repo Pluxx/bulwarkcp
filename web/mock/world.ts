@@ -3,11 +3,13 @@ import type { components } from '../src/lib/api/schema.d.ts';
 import { newAi, type Module } from './ai.ts';
 import { newLogCheck, type LogState } from './logcheck.ts';
 import { newCatalog } from './metrics.ts';
+import { newRevisions } from './history.ts';
+import { newModules, type ModuleState } from './modules.ts';
 
 type S = components['schemas'];
 export type Listener = (event: { type: string; site_id: number | null; data: unknown }) => void;
 
-export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck'];
+export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck', 'diskhealth', 'mail', 'quota'];
 const MIB = 1024 ** 2;
 const DAY = 86_400;
 
@@ -22,7 +24,7 @@ export const siteConfig = (domain: string, more: Partial<S['SiteConfig']> = {}):
 export const mustFinish = (kind: string) => /^site\.(create|apply|trash|restore|purge|suspend|resume|ssh_keys)$/.test(kind);
 
 /** Everything one test or developer sees and changes. Nothing is shared between worlds. */
-export function newWorld({ state = 'full', role = 'owner', features = FEATURES, empty = false, full = false, module = 'ready', logs = 'found' }: { state?: S['SessionInfo']['state']; role?: S['User']['role']; features?: S['FeatureName'][]; /** A panel that was just installed. */ empty?: boolean; /** A customer who has used all sites and databases. */ full?: boolean; /** State of the LLM Module. */ module?: Module; /** How the last log check ended. */ logs?: LogState } = {}) {
+export function newWorld({ state = 'full', role = 'owner', features = FEATURES, empty = false, full = false, module = 'ready', logs = 'found', scripts = 'ready', players }: { state?: S['SessionInfo']['state']; role?: S['User']['role']; features?: S['FeatureName'][]; /** A panel that was just installed. */ empty?: boolean; /** A customer who has used all sites and databases. */ full?: boolean; /** State of the LLM Module. */ module?: Module; /** How the last log check ended. */ logs?: LogState; /** Modules that are scripts, and the backups of stacks. */ scripts?: ModuleState; /** Length of the lists of the module for players. */ players?: number } = {}) {
   const now = Math.floor(Date.now() / 1000);
   let nextId = 1000;
   const certificate = (id: number, domain: string, days: number, more: Partial<S['Certificate']> = {}): S['Certificate'] => ({
@@ -57,6 +59,8 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
     catalog: newCatalog(),
     liveUntil: 0,
     rebootAt: 0,
+    /** What is unusual about the server, see care.ts. */
+    care: '',
     listeners: new Set<Listener>(),
     emit(type: string, data: unknown, siteId: number | null = null) {
       for (const listener of world.listeners) listener({ type, site_id: siteId, data });
@@ -110,6 +114,9 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
     uptime: [
       { id: 1, url: 'https://shop.example.com/', keyword: 'Cart', interval_s: 60, enabled: true, state: 'up', last_ms: 84, last_error: '', checked_at: now - 30, site_id: 1 },
       { id: 2, url: 'https://legacy.example.com/', keyword: '', interval_s: 300, enabled: true, state: 'down', last_ms: 0, last_error: 'Status 502', checked_at: now - 120, site_id: 7 },
+      { id: 3, kind: 'certificate', url: 'mail.example.com:993', keyword: '', interval_s: 86_400, enabled: true, state: 'up', last_ms: 41, last_error: '', checked_at: now - 9000, alert_after: 1, options: { warn_days: 21 } },
+      { id: 4, kind: 'file', url: 'var/export/orders.csv', keyword: '', interval_s: 3600, enabled: true, state: 'up', last_ms: 0, last_error: '', checked_at: now - 1800, alert_after: 1, options: { max_age_minutes: 1440, min_bytes: 1024 }, site_id: 1 },
+      { id: 5, kind: 'tcp', url: 'db.example.net:5432', keyword: '', interval_s: 300, enabled: false, state: 'unknown', last_ms: 0, last_error: '', checked_at: 0 },
     ] as S['UptimeCheck'][],
     channels: [{ id: 1, name: 'Ops mail', kind: 'email', min_severity: 'warning', enabled: true, last_error: '' }] as S['Channel'][],
     users: [] as S['User'][],
@@ -129,6 +136,8 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
       { name: 'xml', description: 'DOM, SimpleXML, XML, and XSL module for PHP', installed: true, needed: false }, { name: 'zip', description: 'Zip module for PHP', installed: true, needed: false },
     ] as S['PhpExtension'][],
     wordpress: { version: '7.0.2', updates: [{ kind: 'core', name: 'WordPress', from: '7.0.2', to: '7.1' }, { kind: 'plugin', name: 'Contact Form 7', from: '6.1.1', to: '6.1.4' }], checked_at: now - 9000, auto_update: false } as S['WordPressState'],
+    modules: newModules(scripts, now, players),
+    revisions: newRevisions(now),
     ai: newAi(module),
     logCheck: newLogCheck(logs, module !== 'missing' && logs !== 'none', now),
     conversations: [{ id: 1, title: 'Why does legacy.example.com return 502?', updated_at: now - 5000, provider: 'anthropic', messages: [{ role: 'user', text: 'Why does legacy.example.com return 502?' }, { role: 'assistant', text: 'PHP-FPM does not start: the snippet contains an unknown setting. I prepared a change that removes it.', tools: ['get_site', 'get_site_logs'], change_set_id: 1 }] }, { id: 2, title: 'How much memory does shop need?', updated_at: now - 4 * DAY, provider: 'google', messages: [{ role: 'user', text: 'How much memory does shop need?' }, { role: 'assistant', text: 'About 300 MB at its busiest hour. The limit of 512 MB leaves enough room.', tools: ['get_site'] }] }, { id: 3, title: 'Tidy up old backups', updated_at: now - 9 * DAY, provider: 'anthropic', closed: 'full', messages: [{ role: 'user', text: 'Tidy up old backups' }, { role: 'assistant', text: 'The plan keeps seven daily, four weekly and six monthly backups.' }] }] as S['AiConversation'][],
@@ -150,7 +159,8 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
     Object.assign(world.user, { email: 'customer@example.com', name: 'Casey Customer', site_ids: [1, 2] });
     Object.assign(world, { sites: world.sites.filter(({ id }) => id < 3), databases: world.databases.filter(own), alerts: world.alerts.filter(own), jobs: world.jobs.filter(own), stacks: [], uptime: [] });
   }
-  if (empty) Object.assign(world, { sites: [], stacks: [], databases: [], alerts: [], jobs: [], uptime: [], channels: [], backupTargets: [], benchmarks: [] });
+  if (scripts === 'untargeted') world.backupTargets = [];
+  if (empty) Object.assign(world, { sites: [], stacks: [], databases: [], alerts: [], jobs: [], uptime: [], channels: [], backupTargets: [], benchmarks: [], revisions: [] });
   return world;
 }
 export type World = ReturnType<typeof newWorld>;

@@ -1,0 +1,24 @@
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 033.
+[Unit]
+Description=BulwarkCP site {{.Name}}: one message
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart={{.MailProgram}} receive
+StandardInput=socket
+StandardOutput=null
+# An error could quote the message.
+StandardError=null
+LogLevelMax=notice
+Slice={{.Slice}}
+RuntimeMaxSec={{.MailTime}}
+{{- range .MailCredentials}}
+LoadCredential={{.}}
+{{- end}}
+# One user for the messages of a site, because they share the counts.
+User={{.MailUser}}
+StateDirectory={{.MailStateDir}}
+StateDirectoryMode=0700
+{{- range .MailSandbox}}
+{{.}}
+{{- end}}

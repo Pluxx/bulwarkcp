@@ -20,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/logcount"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 )
 
 const (
@@ -153,8 +154,8 @@ var fail2banLine = regexp.MustCompile(`(?m)^(\S+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d:\
 func parseFail2ban(text string) []ops.Ban {
 	bans := []ops.Ban{}
 	for _, m := range fail2banLine.FindAllStringSubmatch(text, -1) {
-		since, err1 := time.ParseInLocation(time.DateTime, m[2], time.Local)
-		until, err2 := time.ParseInLocation(time.DateTime, m[3], time.Local)
+		since, err1 := time.ParseInLocation(time.DateTime, m[2], clock.Zone())
+		until, err2 := time.ParseInLocation(time.DateTime, m[3], clock.Zone())
 		if _, err := netip.ParseAddr(m[1]); errors.Join(err, err1, err2) == nil {
 			bans = append(bans, ops.Ban{Address: m[1], Tool: "fail2ban", Reason: fail2banJail, Since: since.Unix(), Until: until.Unix()})
 		}
@@ -179,7 +180,7 @@ func countBans(log string, since time.Time) (count int) {
 		if len(line) < len(time.DateTime) || !strings.Contains(line, "fail2ban.actions") || !strings.Contains(line, "] Ban ") {
 			continue
 		}
-		if at, err := time.ParseInLocation(time.DateTime, line[:len(time.DateTime)], time.Local); err == nil && !at.Before(since) {
+		if at, err := time.ParseInLocation(time.DateTime, line[:len(time.DateTime)], clock.Zone()); err == nil && !at.Before(since) {
 			count++
 		}
 	}

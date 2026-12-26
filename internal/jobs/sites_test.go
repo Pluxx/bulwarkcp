@@ -49,6 +49,22 @@ func TestCommandsFollowThePHP(t *testing.T) {
 	}
 }
 
+func TestFailedChangeLeavesNewerSettings(t *testing.T) {
+	r, agent := newRun(t)
+	site := newSite(t, r, "shop")
+	const newer = `{"kind":"static","domains":["newer.test"]}`
+	if err := r.Store.SetSiteConfig(t.Context(), db.SetSiteConfigParams{Config: newer, ID: site.ID}); err != nil {
+		t.Fatal(err)
+	}
+	agent.reply["site.apply"] = func(map[string]any) (any, error) { return nil, errors.New("no such PHP") }
+	if err := applyOrRevert(t.Context(), r, SiteArgs{SiteID: site.ID, Previous: site.Config, Applied: `{"kind":"php"}`}); err == nil {
+		t.Fatal("no error")
+	}
+	if now, err := r.Store.GetSite(t.Context(), site.ID); err != nil || now.Config != newer {
+		t.Error("a change that somebody else made is gone:", now.Config, err)
+	}
+}
+
 func TestFailedChangeKeepsSuspension(t *testing.T) {
 	r, agent := newRun(t)
 	site := newSite(t, r, "shop")

@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+
+	"bulwarkcp/internal/agent/validate"
 )
 
 func addresses(list ...string) (out []netip.Addr) {
@@ -15,7 +17,8 @@ func addresses(list ...string) (out []netip.Addr) {
 
 func TestPackUnits(t *testing.T) {
 	for name, in := range map[string]Pack{
-		"pack": {Name: "llm", Resolvers: addresses("127.0.0.53")},
+		"pack":        {Name: "llm", Resolvers: addresses("127.0.0.53")},
+		"pack-script": {Name: ScriptRunner, Resolvers: addresses("127.0.0.53")},
 		"pack-own-server": {
 			Name: "llm", Resolvers: addresses("192.168.1.1", "fd00::53", "192.168.1.1"), Server: addresses("127.0.0.1", "::ffff:192.168.1.9"),
 			Own: addresses("2001:db8:1::5", "203.0.113.7", "10.0.0.5", "fd00::5"),
@@ -55,7 +58,7 @@ func TestPackNetworks(t *testing.T) {
 	for _, closed := range addresses("127.0.0.1", "10.1.2.3", "172.31.0.1", "192.168.0.1", "169.254.169.254", "100.100.100.200", "168.63.129.16",
 		"224.0.0.1", "255.255.255.255", "0.0.0.0", "::1", "::", "::ffff:127.0.0.1", "64:ff9b::7f00:1", "fd00:ec2::254", "fe80::1", "ff02::1", "2002:7f00:1::") {
 		found := false
-		for _, n := range closedToPacks {
+		for _, n := range validate.ClosedNetworks {
 			found = found || n.Contains(closed)
 		}
 		if !found {

@@ -154,6 +154,9 @@ func takeOffline(ctx context.Context, name string, tx *fsx.Txn) error {
 	}
 
 	files := append(render.SitePaths(name), statePath(name))
+	for _, file := range crons {
+		files = append(files, stampPath(filepath.Base(file)))
+	}
 	for _, file := range append(files, crons...) {
 		if _, err := tx.Remove(file); err != nil {
 			return err
@@ -263,6 +266,12 @@ func (a *Agent) SitePurge(ctx context.Context, in ops.SitePurgeIn) (out ops.Site
 	}
 	if kept {
 		return out, nil // a newer site or another trashed copy uses the same user
+	}
+	if err := forgetMailCounts(in.Name); err != nil {
+		return out, err
+	}
+	if err := forgetQuota(ctx, in.Name); err != nil {
+		return out, err
 	}
 	var tx fsx.Txn
 	for _, file := range []string{deployKeyFile(in.Name), siteHostsFile(in.Name)} {

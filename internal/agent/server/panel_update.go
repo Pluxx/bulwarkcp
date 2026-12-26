@@ -13,6 +13,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/panelrestore"
 	"bulwarkcp/internal/panelupdate"
 )
 
@@ -104,7 +105,14 @@ func (a *Agent) PanelUpdate(ctx context.Context, in ops.PanelUpdateIn) (out ops.
 	if err := savePlan(plan); err != nil {
 		return out, err
 	}
-	if err := startPanelUpdate(ctx); err != nil {
+	restoring, err := panelrestore.Current() // after the plan is there, see startReturn
+	if err == nil && restoring != nil {
+		err = proto.Errorf("conflict", "the panel is just being brought back from a backup. Try again when that has ended")
+	}
+	if err == nil {
+		err = startPanelUpdate(ctx)
+	}
+	if err != nil {
 		return out, errors.Join(err, os.Remove(filepath.Join(panelupdate.Dir, panelupdate.PlanFile)))
 	}
 	return out, nil

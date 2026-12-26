@@ -214,7 +214,7 @@ func TestAlertsAreSentOnce(t *testing.T) {
 func TestUptimeStates(t *testing.T) {
 	d := newDeps(t)
 	site := activeSite(t, d, "shop")
-	id, err := d.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: &site.ID, Url: "https://shop.test/x?token=secret", IntervalS: 300, Enabled: 1})
+	id, err := d.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: &site.ID, Kind: UptimeHTTP, Options: "{}", AlertAfter: DefaultAlertAfter, Url: "https://shop.test/x?token=secret", IntervalS: 300, Enabled: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestUptimeRunIsBounded(t *testing.T) {
 	d := newDeps(t)
 	slow, quick := activeSite(t, d, "slow"), activeSite(t, d, "quick")
 	add := func(site *int64) {
-		if _, err := d.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: site, Url: "https://shop.test/", IntervalS: 300, Enabled: 1}); err != nil {
+		if _, err := d.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{SiteID: site, Kind: UptimeHTTP, Options: "{}", AlertAfter: DefaultAlertAfter, Url: "https://shop.test/", IntervalS: 300, Enabled: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -290,8 +290,8 @@ func TestUptimeRunIsBounded(t *testing.T) {
 
 func TestUptimeAlertCantForgeLines(t *testing.T) {
 	d := newDeps(t)
-	c := db.UptimeCheck{Url: "https://shop.test/a%0AServer: other", State: "up", Failures: failuresToDown - 1}
-	id, err := d.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{Url: c.Url, IntervalS: 300, Enabled: 1})
+	c := db.UptimeCheck{Kind: UptimeHTTP, Options: "{}", AlertAfter: 3, Url: "https://shop.test/a%0AServer: other", State: "up", Failures: 2}
+	id, err := d.Store.CreateUptimeCheck(t.Context(), db.CreateUptimeCheckParams{Kind: UptimeHTTP, Options: "{}", AlertAfter: DefaultAlertAfter, Url: c.Url, IntervalS: 300, Enabled: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestFetch(t *testing.T) {
 			t.Errorf("%s: %v", c.path, err)
 		}
 	}
-	if err := probe(t.Context(), newDeps(t), db.UptimeCheck{Url: strings.Replace(s.URL, "127.0.0.1", "localhost", 1)}); err == nil || !strings.Contains(err.Error(), "private network") {
+	if err := probe(t.Context(), newDeps(t), db.UptimeCheck{Kind: UptimeHTTP, Options: "{}", Url: strings.Replace(s.URL, "127.0.0.1", "localhost", 1)}); err == nil || !strings.Contains(err.Error(), "private network") {
 		t.Errorf("a name of the server itself: %v", err)
 	}
 }

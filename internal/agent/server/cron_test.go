@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"bulwarkcp/internal/agent/ops"
 )
@@ -44,5 +45,22 @@ func TestCheckElapse(t *testing.T) {
 	}
 	if checkElapse(fmt.Sprintf(answer, "2020-01-01 00:00:00", "never"), "x") == nil {
 		t.Error("accepted a schedule in the past")
+	}
+}
+
+func TestOneTimeOnly(t *testing.T) {
+	now := time.Now()
+	for name, c := range map[string]struct {
+		in ops.CronApplyIn
+		ok bool
+	}{
+		"soon":        {ops.CronApplyIn{OnceAt: now.Add(time.Minute).Unix()}, true},
+		"passed":      {ops.CronApplyIn{OnceAt: now.Add(-time.Hour).Unix()}, true}, // comes along with a site that was restored
+		"both":        {ops.CronApplyIn{OnceAt: now.Add(time.Minute).Unix(), Schedule: "daily"}, false},
+		"far too far": {ops.CronApplyIn{OnceAt: now.Add(2 * latestOnce).Unix()}, false},
+	} {
+		if err := checkTime(t.Context(), c.in, now); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

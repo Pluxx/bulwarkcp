@@ -284,11 +284,11 @@ func slug(s string) string {
 	return strings.Trim(out, "-")
 }
 
-// OfDevice tells whether a metric names a single disk, mount or network card and so shows how the server is built.
+// OfDevice tells whether a metric names a single disk, mount, network card or stack and so shows how the server is built and used.
 func OfDevice(id string) bool {
 	kind, rest, _ := strings.Cut(id, ".")
 	switch kind {
-	case "raid":
+	case "raid", "stack":
 		return true
 	case "space":
 		return !strings.HasPrefix(rest, "root.")

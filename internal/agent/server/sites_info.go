@@ -3,9 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
-	"io/fs"
 	"os"
 	"strconv"
 	"strings"
@@ -116,19 +114,12 @@ func tail(dir, name string) (string, error) {
 		return "", err
 	}
 	defer root.Close()
-	f, err := root.Open(name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
-	}
-	if err != nil {
+	f, err := openLog(root, name)
+	if err != nil || f == nil {
 		return "", err
 	}
 	defer f.Close()
-	st, err := f.Stat()
-	if err != nil {
-		return "", err
-	}
-	start := max(0, st.Size()-siteLogBytes)
+	start := max(0, f.size-siteLogBytes)
 	data, err := io.ReadAll(io.NewSectionReader(f, start, siteLogBytes))
 	if err != nil {
 		return "", err

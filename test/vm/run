@@ -3,6 +3,7 @@
 #   test/vm/run [vm] [package.deb]       default: clean, newest package in dist/
 #   KEEP=1 test/vm/run                   don't reset the VM first
 #   ALL=1 test/vm/run                    also Node, Git, SFTP, PostgreSQL and Docker (needs the internet, about 10 minutes)
+#   ALL=1 ONLY=docker_app test/vm/run   only these scenarios, separated by commas, after the first sign-in
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 name=${1:-clean}
@@ -15,6 +16,10 @@ incus file push --quiet "$package" "$vm/root/bulwarkcp.deb"
 incus file push --quiet "$root/packaging/install.sh" "$vm/root/install.sh"
 incus file push --quiet "$root/test/vm/scenario.py" "$vm/root/scenario.py"
 incus file push --quiet "$root/test/vm/fake_cloud.py" "$vm/root/fake_cloud.py"
+incus file push --quiet "$root/test/vm/fake_mail.py" "$vm/root/fake_mail.py"
+incus file push --quiet "$root/modules/minecraft-mods.star" "$vm/root/minecraft-mods.star"
+incus file push --quiet "$root/modules/minecraft-players.star" "$vm/root/minecraft-players.star"
+incus file push --quiet "$root/test/vm/minecraft_player.py" "$vm/root/minecraft_player.py"
 # No updates in between: they restart the services that a scenario is using.
 incus exec "$vm" -- sh /root/install.sh /root/bulwarkcp.deb --yes --php=8.4 --database=mariadb --ldb --features=traffic --auto-updates=false </dev/null
-incus exec "$vm" -- python3 -u /root/scenario.py ${ALL:+--all} </dev/null
+incus exec "$vm" -- python3 -u /root/scenario.py ${ALL:+--all} ${ONLY:+--only=$ONLY} </dev/null

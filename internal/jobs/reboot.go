@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/kernel"
 	"bulwarkcp/internal/panelupdate"
 	"bulwarkcp/internal/store"
@@ -118,7 +119,7 @@ func lookBeforeReboot(ctx context.Context, r *Run, a rebootCheckArgs) error {
 	if err != nil {
 		return err
 	}
-	r.Result = fmt.Sprintf("The restart waits until %s for: %s", at.Format("15:04"), strings.Join(work, ", "))
+	r.Result = fmt.Sprintf("The restart waits until %s for: %s", at.In(clock.Zone()).Format("15:04"), strings.Join(work, ", "))
 	return systemChanged(ctx, r)
 }
 
@@ -187,7 +188,7 @@ func autoRestart(ctx context.Context, d *Deps, now time.Time, waiting string) er
 
 func init() {
 	Handle(rebootCheck, checkBeforeReboot)
-	Every("restart", 10*time.Minute, func(ctx context.Context, d *Deps) error { return autoRestart(ctx, d, time.Now(), kernel.Waiting()) })
+	Every("restart", 10*time.Minute, func(ctx context.Context, d *Deps) error { return autoRestart(ctx, d, clock.Now(), kernel.Waiting()) })
 }
 
 // remindOfRestart tells people that installed updates, mostly of the kernel, protect only after a restart.

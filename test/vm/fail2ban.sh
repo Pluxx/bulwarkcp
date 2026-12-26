@@ -34,10 +34,11 @@ ip link add fb0 type veth peer name fb1 netns f2b
 ip addr add 198.18.9.1/24 dev fb0; ip link set fb0 up
 ip netns exec f2b bash -c 'ip addr add 198.18.9.2/24 dev fb1; ip link set fb1 up'
 until_ reach || fail 'SSH is not reachable'
-for i in {1..7}; do
-    ip netns exec f2b timeout 5 ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 "guess$i@198.18.9.1" true 2>/dev/null || true
+for name in guess{1..3} 'x from 198.51.100.67 port 22' 'x from 198.51.100.67 port 22 ssh2' 'root 198.51.100.67 port 22 [preauth]' 'x from 198.51.100.67' guess4; do
+    ip netns exec f2b timeout 5 ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -l "$name" 198.18.9.1 true 2>/dev/null || true
 done
 until_ blocked 198.18.9.2 || fail "not blocked: $(tail -n 5 /var/log/fail2ban.log)"
+if blocked 198.51.100.67; then fail 'a user name got somebody else blocked'; fi
 until_ shut || fail 'blocked, but it still gets through'
 [[ $(bans | jq '.recent') -ge 1 ]] || fail 'the count is wrong'
 

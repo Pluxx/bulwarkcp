@@ -13,18 +13,22 @@
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextArea from '#lib/ui/TextArea.svelte';
   import TextField from '#lib/ui/TextField.svelte';
-  import { covers, splitNetworks, warningsFor } from './access.ts';
+  import { covers, isAddress, panelUrl, splitNetworks, warningsFor } from './access.ts';
   import AddressJob from './AddressJob.svelte';
   import ConfirmActions from './ConfirmActions.svelte';
   import { saveSettings, type Settings } from './queries.ts';
   import TunnelHelp from './TunnelHelp.svelte';
 
   const t = messages('settings.access', {
-    title: 'Address of the panel', text: 'Without a host name the panel is only reachable through an SSH tunnel, which is the safest choice.',
-    hostname: 'Host name', hostnameHelp: 'For example panel.example.com. It has to point to this server; the certificate is requested by itself.', ips: 'Who may open it', ipsHelp: 'One address or network per line, such as 203.0.113.7 or 198.51.100.0/24. Everyone else is refused.',
+    title: 'Address of the panel', without: 'While the field is empty, the panel is only reachable through an SSH tunnel, which is the safest choice.',
+    host: 'Host name or IP address', hostHelp: 'For example panel.example.com, or the public IP address of this server. A name has to point to this server. The certificate is requested by itself.',
+    byAddress: 'A name is the better choice. The certificate for an IP address is valid for only about 6 days. The panel renews it by itself, and port 80 has to stay reachable from the internet for that. Passkeys don’t work with an address.',
+    ips: 'Who may open it', ipsHelp: 'One address or network per line, such as 203.0.113.7 or 198.51.100.0/24. Everyone else is refused.',
     own: 'You are connected from {ip}.', addOwn: 'Add my address', noIps: 'Enter at least one address that may open the panel.', save: 'Save access', saved: 'Access saved', nothing: 'Nothing has changed', onlyOwner: 'Only an owner can change the settings.', back: 'If you lock yourself out',
-    confirm: 'Change who can open the panel?', cancel: 'Cancel', apply: 'Change access', opens: 'The panel opens at https://{name} for one address or network.|The panel opens at https://{name} for {count} addresses or networks.',
+    confirm: 'Change who can open the panel?', cancel: 'Cancel', apply: 'Change access', opensAt: 'The panel opens at {url} for one address or network.|The panel opens at {url} for {count} addresses or networks.',
     tunnelOnly: 'The panel can no longer be opened by name. The only way in is an SSH tunnel.', everyone: 'Everyone on the internet can open the sign-in page. This is not recommended.',
+    address: 'The old name stops working. Passkeys don’t work with an IP address: whoever signs in with one needs an authenticator app first.',
+    signsOut: 'Everyone is signed out, you too, and signs in again at the new address. Tools with an access token need the new address.',
     newName: 'The old name stops working. Passkeys belong to a name, so they don’t work with the new one: keep an authenticator app ready.', removed: 'Addresses you removed are refused at once. If yours changes, you are locked out too.',
   });
   let { settings }: { settings: Settings } = $props();
@@ -66,10 +70,11 @@
 <div class="grid max-w-3xl gap-4">
   {#if disabled}<Notice>{t('onlyOwner')}</Notice>{/if}
   {#if setup}{#key setup}<AddressJob {...setup} />{/key}{/if}
-  <Section title={t('title')} text={t('text')}>
+  <Section title={t('title')} text={t('without')}>
     <form class="grid gap-4 p-4" novalidate onsubmit={form.submit}>
       {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
-      <TextField label={t('hostname')} bind:value={input.hostname} help={t('hostnameHelp')} maxlength={253} autocomplete="off" autocapitalize="off" spellcheck={false} class="max-w-sm" {disabled} error={form.field('hostname')} />
+      <TextField label={t('host')} bind:value={input.hostname} help={t('hostHelp')} maxlength={253} autocomplete="off" autocapitalize="off" spellcheck={false} class="max-w-sm" {disabled} error={form.field('hostname')} />
+      {#if isAddress(next.hostname)}<Notice>{t('byAddress')}</Notice>{/if}
       <div>
         <TextArea label={t('ips')} bind:value={input.networks} help={t('ipsHelp')} mono rows={4} spellcheck={false} {disabled} error={form.field('panel_ips')} />
         {#if missing && !disabled}
@@ -86,7 +91,8 @@
 {#if asking}
   <Dialog title={t('confirm')} onclose={() => (asking = false)} onsubmit={apply.submit} busy={apply.busy}>
     <div class="grid gap-3">
-      {#if next.hostname}<p class="text-[13px]">{t('opens', { name: next.hostname, count: next.panel_ips.length })}</p>{/if}
+      {#if next.hostname}<p class="text-[13px]">{t('opensAt', { url: panelUrl(next.hostname), count: next.panel_ips.length })}</p>{/if}
+      {#if next.hostname !== settings.hostname}<Notice>{t('signsOut')}</Notice>{/if}
       {#each warningsFor(settings, next) as warning (warning)}<Notice type="warning">{t(warning)}</Notice>{/each}
       <section class="border-t border-border pt-3"><h3 class="mb-1 text-[13px] font-semibold">{t('back')}</h3><TunnelHelp /></section>
     </div>

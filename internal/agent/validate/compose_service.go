@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
@@ -57,7 +58,7 @@ func init() {
 		"extra_hosts": asTexts, "dns": asTexts, "dns_search": asTexts, "dns_opt": asTexts, "group_add": asTexts,
 		"profiles": asTexts, "cap_drop": asTexts, "links": asTexts,
 		"container_name": asText, "hostname": asText, "domainname": asText, "user": asText, "working_dir": asText,
-		"stop_signal": asText, "stop_grace_period": asText, "pull_policy": asText, "platform": asText, "scale": asText,
+		"stop_signal": asText, "stop_grace_period": (*composeLinter).stopTime, "pull_policy": asText, "platform": asText, "scale": asText,
 		"mem_limit": asText, "mem_reservation": asText, "memswap_limit": asText, "cpus": asText, "cpu_shares": asText,
 		"pids_limit": asText, "shm_size": asText,
 		"init": asBool, "tty": asBool, "stdin_open": asBool, "read_only": asBool,
@@ -113,6 +114,24 @@ func (l *composeLinter) checkService(name string, def *yaml.Node) {
 	}
 	if child(def, "healthcheck") == nil {
 		l.warn("no-healthcheck", "has no health check, so a hung app isn't noticed")
+	}
+}
+
+// maxStopTime is shorter than what a backup waits for the containers.
+const maxStopTime = 10 * time.Minute
+
+var composeDuration = regexp.MustCompile(`\A(?:[0-9]{1,9}(?:h|m|s|ms|us))+\z`)
+
+func (l *composeLinter) stopTime(where string, n *yaml.Node) {
+	if !l.isFixed(where, n) {
+		return
+	}
+	if !composeDuration.MatchString(n.Value) {
+		l.block("syntax", "%s: %q is not a time such as 90s or 1m30s", where, n.Value)
+		return
+	}
+	if limit, err := time.ParseDuration(n.Value); err != nil || limit > maxStopTime {
+		l.block("stop-time", "%s: use at most %d minutes", where, int(maxStopTime.Minutes()))
 	}
 }
 

@@ -4,7 +4,6 @@
   import { attempt } from '#lib/attempt.ts';
   import { onEvent } from '#lib/events/index.svelte.ts';
   import { limitReached } from '#lib/features/customer/limits.ts';
-  import { messages } from '#lib/i18n/index.ts';
   import { isOver, startJob } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
@@ -21,11 +20,8 @@
   import PlanForm from './PlanForm.svelte';
   import PlanInfo from './PlanInfo.svelte';
   import RestoreWizard from './RestoreWizard.svelte';
+  import { backupWords as t } from './words.ts';
 
-  const t = messages('backups.site', {
-    schedule: 'Schedule', now: 'Back up now', last: 'Last good backup:', never: 'There is no good backup yet.', failed: 'The last run did not finish well.', places: 'Where the backups are', first: 'First place', second: 'Second place', firstState: 'First place, {name}:', secondState: 'Second place, {name}:', secondFailed: 'The second backup did not work the last time. The first one doesn’t depend on it.', jobs: 'Look at the jobs', unplanned: 'This site has no backups. Choose a target and save the schedule.', unplannedAsk: 'This site has no backups. An admin can set them up.', off: 'The schedule is off: this site is not backed up by itself.', noTargets: 'First add a place for backups', noTargetsText: 'Sites are backed up to a target, for example S3 storage.', add: 'Go to targets', ask: 'An admin can add one under Backups, Targets.',
-    unverified: 'The panel makes backups but does not test whether they can be restored. Unpack one into a copy folder now and then and look at it.', backups: 'Backups of {site}',
-  });
   /** Schedule, snapshots and restore of one site. Give it a key per site. */
   let { siteId, site }: { siteId: number; site: string } = $props();
   const targets = createQuery(() => ({ ...targetsOptions(), enabled: allowed('listBackupTargets') }));

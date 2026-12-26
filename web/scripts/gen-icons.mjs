@@ -1,11 +1,14 @@
 // Writes the icon sprite and the type of its names from the Lucide icons listed in icons.txt ("name" or "name=lucide-name").
-import { readFileSync, writeFileSync } from 'node:fs';
+// Marks that Lucide lacks are filled shapes in icons/, from Simple Icons (CC0).
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** @param {string} path */
 const here = (path) => new URL(path, import.meta.url);
 const names = readFileSync(here('./icons.txt'), 'utf8').split(/\s+/).filter(Boolean).sort();
 const symbols = names.map((entry) => {
   const [name, source = name] = entry.split('=');
+  const mark = here(`./icons/${source}.svg`);
+  if (existsSync(mark)) return `<symbol id="${name}" viewBox="0 0 24 24" fill="currentColor">${readFileSync(mark, 'utf8').match(/<path[^>]*>/)?.[0]}</symbol>`;
   const svg = readFileSync(here(`../node_modules/lucide-static/icons/${source}.svg`), 'utf8');
   const shapes = svg.replace(/<!--.*?-->/gs, '').replace(/^[\s\S]*?<svg[^>]*>/, '').replace('</svg>', '')
     .replace(/\s*\n\s*/g, '').replace(/ \/>/g, '/>');

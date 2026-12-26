@@ -11,9 +11,9 @@
     password: 'Password of the repository {name}', copy: 'Copy', download: 'Download as text', stored: 'I have stored the password outside this server', done: 'Done', fileTitle: 'Password of a BulwarkCP backup repository (restic)', fileWarning: 'Without this password the backups cannot be opened. Keep it outside the server.',
     zipLead: 'Without this password nobody can open the new ZIP files: not you and not an admin.', zipPassword: 'Password of the ZIP files of {name}', zipTitle: 'Password of the BulwarkCP backups as ZIP files',
   });
-  /** Without `repository` it is the password of ZIP files. */
-  let { name, repository, password, ondone }: { name: string; repository?: string; password: string; ondone: () => void } = $props();
-  const label = $derived(repository ? t('password', { name }) : t('zipPassword', { name }));
+  /** Without `repository` it is the password of ZIP files. `label`: instead of the name of the repository. */
+  let { name, repository, label: own, password, ondone }: { name: string; repository?: string; label?: string; password: string; ondone: () => void } = $props();
+  const label = $derived(own ?? (repository ? t('password', { name }) : t('zipPassword', { name })));
   let stored = $state(false);
 
   function download() {

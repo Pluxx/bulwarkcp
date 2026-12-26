@@ -77,7 +77,7 @@
   </select>
 </div>
 {#if entries}
-  <Table label={t('label')} rows={entries} {columns} key={(e) => e.id}>
+  <Table folds={false} label={t('label')} rows={entries} {columns} key={(e) => e.id}>
     {#snippet empty()}
       <EmptyState icon="list-checks" title={q || site ? t('noMatch') : t('none')}>{#if q || site}<button type="button" class="btn" onclick={clear}>{t('clear')}</button>{/if}</EmptyState>
     {/snippet}

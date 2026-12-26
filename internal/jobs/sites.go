@@ -19,6 +19,8 @@ type SiteArgs struct {
 	SiteID int64 `json:"site_id"`
 	// Previous is the config to go back to when the server refuses the new one.
 	Previous string `json:"previous,omitempty"`
+	// Applied is the config this job was made for. If the site has another one by now, that one stays.
+	Applied string `json:"applied,omitempty"`
 }
 
 type SiteCreateArgs struct {
@@ -72,6 +74,9 @@ func ApplySite(ctx context.Context, r *Run, id int64) error {
 	if _, err := r.Agent.SiteApply(ctx, ops.SiteApplyIn{Site: want}); err != nil {
 		return err
 	}
+	if err := mailApplied(ctx, r.Deps, id, want); err != nil {
+		return err
+	}
 	state := "active"
 	if want.Suspended {
 		state = "suspended"
@@ -113,10 +118,10 @@ func applyOrRevert(ctx context.Context, r *Run, a SiteArgs) error {
 			newer := false
 			revert := r.Store.Tx(clean, func(q *db.Queries) error {
 				site, err := q.GetSite(clean, a.SiteID)
-				if newer = err == nil && site.Config != tried.Config; err != nil || newer {
+				if newer = err == nil && (site.Config != tried.Config || a.Applied != "" && site.Config != a.Applied); err != nil || newer {
 					return err
 				}
-				if err := q.SetSiteConfig(clean, db.SetSiteConfigParams{Config: a.Previous, ID: a.SiteID}); err != nil {
+				if err := StoreSiteConfig(clean, q, r.Box, a.SiteID, a.Previous); err != nil {
 					return err
 				}
 				if err := q.DeleteSiteDomains(clean, a.SiteID); err != nil {
@@ -230,7 +235,10 @@ func trashSite(ctx context.Context, r *Run, a SiteArgs) error {
 	if err != nil {
 		return err
 	}
-	if err := r.Store.MoveSiteToTrash(stored, db.MoveSiteToTrashParams{TrashedAt: time.Now().Unix(), ID: site.ID}); err != nil {
+	err = r.Store.Tx(stored, func(q *db.Queries) error {
+		return siteToTrash(stored, q, r.Box, site, db.MoveSiteToTrashParams{TrashedAt: time.Now().Unix(), ID: site.ID})
+	})
+	if err != nil {
 		return err
 	}
 	r.Result = fmt.Sprintf("It can be restored for %d days. Then its files and databases are deleted.", trashDays)
@@ -264,7 +272,12 @@ func restoreSite(ctx context.Context, r *Run, a SiteArgs) error {
 	if err != nil {
 		return err
 	}
-	if site, err = r.Store.TakeSiteFromTrash(context.WithoutCancel(ctx), site.ID); err != nil {
+	stored := context.WithoutCancel(ctx)
+	err = r.Store.Tx(stored, func(q *db.Queries) error {
+		site, err = siteFromTrash(stored, q, r.Box, site.ID)
+		return err
+	})
+	if err != nil {
 		return err
 	}
 	if err := ApplySite(ctx, r, site.ID); err != nil {

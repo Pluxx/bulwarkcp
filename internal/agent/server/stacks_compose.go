@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"slices"
@@ -226,15 +227,20 @@ func (s stack) projectArgs(args []string) []string {
 
 // compose runs a command on the project and forwards its output as progress. The result has stdout and stderr.
 func (s stack) compose(ctx context.Context, args ...string) (string, error) {
-	starts := args[0] == "up" || args[0] == "restart"
+	starts := args[0] == "up" || args[0] == "restart" || args[0] == "create"
 	return s.runCompose(ctx, nil, logLines(ctx), composeCall{Args: s.projectArgs(args), Starts: starts})
 }
 
 // composeOutput returns stdout only, its end if it is long.
 func (s stack) composeOutput(ctx context.Context, args ...string) (string, error) {
 	out := &tailBuffer{max: 8 << 20}
-	_, err := s.runCompose(ctx, out, nil, composeCall{Args: s.projectArgs(args)})
+	err := s.composeTo(ctx, out, args...)
 	return out.String(), err
+}
+
+func (s stack) composeTo(ctx context.Context, out io.Writer, args ...string) error {
+	_, err := s.runCompose(ctx, out, nil, composeCall{Args: s.projectArgs(args)})
+	return err
 }
 
 // composeCall is the input of the helper "stack-compose".
@@ -247,13 +253,13 @@ type composeCall struct {
 }
 
 // runCompose returns stdout and stderr together, or stderr only if out takes the rest.
-func (s stack) runCompose(ctx context.Context, out *tailBuffer, log func(string), call composeCall) (string, error) {
+func (s stack) runCompose(ctx context.Context, out io.Writer, log func(string), call composeCall) (string, error) {
 	return s.runHelper(ctx, "stack-compose", call, out, log)
 }
 
 // runHelper starts a helper that talks to the stack's Docker. It counts towards the limits of the stack. Its input goes
 // through stdin, because every local user can read a command line.
-func (s stack) runHelper(ctx context.Context, name string, input any, out *tailBuffer, log func(string)) (string, error) {
+func (s stack) runHelper(ctx context.Context, name string, input any, out io.Writer, log func(string)) (string, error) {
 	c, err := helperCall(name, input)
 	if err != nil {
 		return "", err
@@ -262,8 +268,19 @@ func (s stack) runHelper(ctx context.Context, name string, input any, out *tailB
 	if out != nil {
 		c.Stdout = out
 	}
+	props := append(s.confinement(ctx), "NoNewPrivileges=yes", "ReadWritePaths="+s.home, "PrivateDevices=yes")
+	text, err := exec.Host(ctx, c, props...)
+	var failed *exec.Error
+	if errors.As(err, &failed) {
+		failed.Name = map[string]string{"stack-compose": "docker compose", "stack-exec": "the command", "stack-containers": "Docker"}[name]
+	}
+	return text, err
+}
+
+// confinement is what every unit that works for the stack has.
+func (s stack) confinement(ctx context.Context) []string {
 	props := []string{
-		"NoNewPrivileges=yes", "ProtectSystem=strict", "ReadWritePaths=" + s.home, "PrivateTmp=yes", "PrivateDevices=yes",
+		"ProtectSystem=strict", "PrivateTmp=yes",
 		"InaccessiblePaths=-/home -/root -/etc/bulwarkcp -/srv/sites", "MemoryMax=1G", "TasksMax=512",
 		// A runaway container goes before this process: otherwise nobody could stop a stack that is at its memory limit.
 		"Slice=" + s.slice(), "OOMScoreAdjust=0",
@@ -271,12 +288,7 @@ func (s stack) runHelper(ctx context.Context, name string, input any, out *tailB
 	if deadline, ok := ctx.Deadline(); ok {
 		props = append(props, fmt.Sprintf("RuntimeMaxSec=%d", int(time.Until(deadline).Seconds())+5))
 	}
-	text, err := exec.Host(ctx, c, props...)
-	var failed *exec.Error
-	if errors.As(err, &failed) {
-		failed.Name = map[string]string{"stack-compose": "docker compose", "stack-exec": "the command"}[name]
-	}
-	return text, err
+	return props
 }
 
 // stackComposeHelper runs docker as the stack user, or for checkReading as one without any rights, and stops it when the operation is canceled.
@@ -349,8 +361,15 @@ func parseContainers(text string) ([]ops.Container, error) {
 
 var terminalCodes = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])`)
 
+const (
+	maxLineBytes   = 4096
+	maxAnswerBytes = 64 << 10 // of a line that a console answers: some put a whole list into one
+)
+
 // outputLines makes the output of a container safe to show as text.
-func outputLines(text string) []string {
+func outputLines(text string) []string { return cleanLines(text, maxLineBytes) }
+
+func cleanLines(text string, most int) []string {
 	lines := []string{}
 	for line := range strings.Lines(terminalCodes.ReplaceAllString(strings.ToValidUTF8(text, "?"), "")) {
 		line = strings.Map(func(r rune) rune {
@@ -359,8 +378,8 @@ func outputLines(text string) []string {
 			}
 			return r
 		}, line)
-		if len(line) > 4096 {
-			line = strings.ToValidUTF8(line[:4096], "") + "…"
+		if len(line) > most {
+			line = strings.ToValidUTF8(line[:most], "") + "…"
 		}
 		lines = append(lines, line)
 	}

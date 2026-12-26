@@ -69,6 +69,14 @@ func StackPorts(stored string) []StackPort {
 	return ports
 }
 
+func encodePorts(ports []StackPort) (string, error) {
+	raw, err := json.Marshal(ports)
+	if err != nil {
+		return "", fmt.Errorf("store the ports: %w", err)
+	}
+	return string(raw), nil
+}
+
 // StackScrubber hides the stack's secret values in text that comes from its containers or from Docker.
 func StackScrubber(box *secrets.Box, stack db.Stack) (func(string) string, error) {
 	var env []ops.Env
@@ -119,7 +127,7 @@ func reportStackRules(ctx context.Context, r *Run, failure error) error {
 	r.Printf("The firewall was not updated: %s", failure)
 	return RaiseAlert(ctx, r.Deps, Alert{
 		Key: StackRulesAlert, Severity: "warning", Title: "The firewall did not take over the ports of a Docker stack",
-		Detail: "Ports may be open that should be closed, or closed that should be open. Look at the rules under Firewall and apply them. This message goes away when the next stack starts or stops without a problem. Reason: " + failure.Error(),
+		Detail: "Ports may be open that should be closed, or closed that should be open. Look at the rules under Firewall and apply them. This message goes away when the next stack starts or stops without a problem. Reason: " + outsideReason(failure),
 	})
 }
 
@@ -132,15 +140,23 @@ func stackSession(ctx context.Context, r *Run, stack db.Stack) (context.Context,
 	return ops.WithLog(ctx, func(line string) { r.Printf("%s", scrub(line)) }), scrub, nil
 }
 
-func agentApply(ctx context.Context, r *Run, stack db.Stack, start bool) error {
+func applyInput(box *secrets.Box, stack db.Stack, start bool) (ops.StackApplyIn, error) {
 	in := ops.StackApplyIn{Name: stack.Name, Compose: stack.Compose, Start: start}
-	if err := r.Box.OpenJSON(StackEnvLabel(stack.Name), stack.EnvEnc, &in.Env); err != nil {
-		return err
+	if err := box.OpenJSON(StackEnvLabel(stack.Name), stack.EnvEnc, &in.Env); err != nil {
+		return in, err
 	}
 	if err := json.Unmarshal([]byte(stack.Limits), &in.Limits); err != nil {
-		return fmt.Errorf("stored limits: %w", err)
+		return in, fmt.Errorf("stored limits: %w", err)
 	}
-	_, err := r.Agent.StackApply(ctx, in)
+	return in, nil
+}
+
+func agentApply(ctx context.Context, r *Run, stack db.Stack, start bool) error {
+	in, err := applyInput(r.Box, stack, start)
+	if err != nil {
+		return err
+	}
+	_, err = r.Agent.StackApply(ctx, in)
 	return err
 }
 
@@ -170,16 +186,13 @@ func applyStack(ctx context.Context, r *Run, a StackArgs) error {
 
 // saveApplied gives up the old ports and writes the firewall rules of the new ones.
 func saveApplied(ctx context.Context, r *Run, stack db.Stack, ports []StackPort, state string) error {
-	stored, err := json.Marshal(ports)
-	if err != nil {
+	var err error
+	if stack.Ports, err = encodePorts(ports); err != nil {
 		return err
 	}
+	stack.State, stack.LastError = state, ""
 	return r.Store.Tx(ctx, func(q *db.Queries) error {
-		err := q.SetStackSpec(ctx, db.SetStackSpecParams{
-			Recipe: stack.Recipe, Compose: stack.Compose, FieldsEnc: stack.FieldsEnc, EnvEnc: stack.EnvEnc, Limits: stack.Limits,
-			Ports: string(stored), State: state, ID: stack.ID,
-		})
-		if err != nil {
+		if err := StoreStack(ctx, q, r.Box, stack); err != nil {
 			return err
 		}
 		if err := q.DeleteStackRules(ctx, &stack.ID); err != nil {
@@ -219,11 +232,9 @@ func stackApplyFailed(ctx context.Context, r *Run, a StackArgs, reason string) e
 		return errors.New(reason)
 	}
 	kept := "The update failed, the previous version is kept: " + reason
-	err := r.Store.SetStackSpec(clean, db.SetStackSpecParams{
-		Recipe: p.Recipe, Compose: p.Compose, FieldsEnc: p.FieldsEnc, EnvEnc: p.EnvEnc, Limits: p.Limits, Ports: p.Ports,
-		State: p.State, LastError: kept, ID: p.ID,
-	})
-	if err != nil {
+	back := *p
+	back.LastError = kept
+	if err := storeStackAlone(clean, r.Deps, back); err != nil {
 		return err
 	}
 	limited, cancel := context.WithTimeout(clean, reapplyTimeout)
@@ -312,11 +323,11 @@ func deleteStack(ctx context.Context, r *Run, a StackArgs) error {
 		return errors.New(reason)
 	}
 	clean := context.WithoutCancel(ctx)
-	if err := r.Store.DeleteStack(clean, stack.ID); err != nil { // its firewall rules go with it
+	if err := r.Store.Tx(clean, func(q *db.Queries) error { return removeStack(clean, q, r.Box, stack) }); err != nil { // its firewall rules go with it
 		return err
 	}
 	stackRulesChanged(ctx, r)
-	return errors.Join(metrics.Forget(clean, r.Store, "stack."+stack.Name), publishStack(clean, r.Deps, stack.ID, "deleted"))
+	return errors.Join(metrics.Forget(clean, r.Store, "stack."+stack.Name), ForgetStackBackupAlert(clean, r.Deps, stack.ID), publishStack(clean, r.Deps, stack.ID, "deleted"))
 }
 
 func init() {

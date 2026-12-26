@@ -5,7 +5,13 @@ import (
 	"net/netip"
 	"regexp"
 	"slices"
+
+	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/modules"
 )
+
+// ScriptRunner is the name that the runner for modules has among the packs. It uses the same units, but comes with the panel (ADR 032).
+const ScriptRunner = modules.RunnerName
 
 // Pack is what the units of an optional package depend on, see ADR 029.
 type Pack struct {
@@ -19,17 +25,6 @@ type Pack struct {
 
 var packName = regexp.MustCompile(`\A[a-z]{1,16}\z`)
 
-// closedToPacks: this server, its network, the metadata of cloud servers and every way to write such an address in IPv6.
-var closedToPacks = []netip.Prefix{
-	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("100.64.0.0/10"),
-	netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("168.63.129.16/32"), netip.MustParsePrefix("169.254.0.0/16"),
-	netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.0.0.0/24"), netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("198.18.0.0/15"), netip.MustParsePrefix("224.0.0.0/4"), netip.MustParsePrefix("240.0.0.0/4"),
-	netip.MustParsePrefix("::/96"), netip.MustParsePrefix("::ffff:0:0/96"), netip.MustParsePrefix("64:ff9b::/96"),
-	netip.MustParsePrefix("64:ff9b:1::/48"), netip.MustParsePrefix("2002::/16"), netip.MustParsePrefix("fc00::/7"),
-	netip.MustParsePrefix("fe80::/10"), netip.MustParsePrefix("fec0::/10"), netip.MustParsePrefix("ff00::/8"),
-}
-
 func PackSocketUnit(name string) string  { return "bulwarkcp-pack-" + name + ".socket" }
 func PackServiceUnit(name string) string { return "bulwarkcp-pack-" + name + "@.service" }
 
@@ -39,7 +34,12 @@ func PackSocket(name string) string    { return "/run/bulwarkcp/pack-" + name + 
 func PackFolder(name string) string    { return "/usr/lib/bulwarkcp/packs/" + name }
 
 // PackProgram never comes from the pack itself.
-func PackProgram(name string) string { return PackFolder(name) + "/bulwarkcp-pack-" + name }
+func PackProgram(name string) string {
+	if name == ScriptRunner {
+		return "/usr/lib/bulwarkcp/bulwarkcp-script"
+	}
+	return PackFolder(name) + "/bulwarkcp-pack-" + name
+}
 
 // PackUnits renders the socket and the service that systemd starts for each connection.
 func PackUnits(p Pack) ([]File, error) {
@@ -66,16 +66,30 @@ func PackUnits(p Pack) ([]File, error) {
 
 func (p Pack) Socket() string  { return PackSocket(p.Name) }
 func (p Pack) Program() string { return PackProgram(p.Name) }
-func (p Pack) Folder() string  { return PackFolder(p.Name) }
+
+// Files is all that the process sees of the panel.
+func (p Pack) Files() string {
+	if p.Name == ScriptRunner { // the other programs of the panel are none of its business
+		return PackProgram(p.Name)
+	}
+	return PackFolder(p.Name)
+}
+
+func (p Pack) Title() string {
+	if p.Name == ScriptRunner {
+		return "runner for modules"
+	}
+	return "pack " + p.Name
+}
 
 func (p Pack) Allowed() []netip.Addr { return sortedAddresses(slices.Concat(p.Resolvers, p.Server)) }
 
-func (p Pack) Closed() []netip.Prefix { return closedToPacks }
+func (p Pack) Closed() []netip.Prefix { return validate.ClosedNetworks }
 
 // OwnPublic: a connection to one of them never leaves the server, and the panel, databases and mail servers may listen there.
 func (p Pack) OwnPublic() []netip.Addr {
 	return slices.DeleteFunc(sortedAddresses(p.Own), func(a netip.Addr) bool {
-		return slices.ContainsFunc(closedToPacks, func(n netip.Prefix) bool { return n.Contains(a) })
+		return slices.ContainsFunc(validate.ClosedNetworks, func(n netip.Prefix) bool { return n.Contains(a) })
 	})
 }
 

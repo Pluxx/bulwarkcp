@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unicode"
 
 	"golang.org/x/sys/unix"
 )
@@ -47,6 +48,10 @@ var (
 	Nft             = Bin{"/usr/sbin/nft"}
 	AptGet          = Bin{"/usr/bin/apt-get"}
 	Apt             = Bin{"/usr/bin/apt"}
+	AptMark         = Bin{"/usr/bin/apt-mark"}
+	Timedatectl     = Bin{"/usr/bin/timedatectl"}
+	Mkswap          = Bin{"/usr/sbin/mkswap"}
+	Smartctl        = Bin{"/usr/sbin/smartctl"}
 	Fail2banClient  = Bin{"/usr/bin/fail2ban-client"}
 	Cscli           = Bin{"/usr/bin/cscli"}
 	Dpkg            = Bin{"/usr/bin/dpkg"}
@@ -66,8 +71,10 @@ var (
 	SSHKeygen       = Bin{"/usr/bin/ssh-keygen"}
 	Docker          = Bin{"/usr/bin/docker"}
 	DockerdRootless = Bin{"/usr/bin/dockerd-rootless-setuptool.sh"}
+	Rootlesskit     = Bin{"/usr/bin/rootlesskit"} // its AppArmor profile knows it by this path
 	Env             = Bin{"/usr/bin/env"}
 	Bash            = Bin{"/usr/bin/bash"} // only for the benchmark script of the package
+	SiteMail        = Bin{"/usr/lib/bulwarkcp/bulwarkcp-mail"}
 	SiteShell       = Bin{"/usr/lib/bulwarkcp/site-shell"}
 )
 
@@ -95,11 +102,21 @@ type Error struct {
 }
 
 func (e *Error) Error() string {
-	msg := strings.TrimSpace(e.Output)
+	msg := strings.TrimSpace(Printable(e.Output))
 	if len(msg) > 2000 {
 		msg = "…" + msg[len(msg)-2000:]
 	}
 	return fmt.Sprintf("%s failed (exit %d): %s", e.Name, e.Code, msg)
+}
+
+// Printable drops what could control a terminal: sites and other servers have a say in the output, and root reads it in one.
+func Printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) && r != '\n' && r != '\t' || unicode.Is(unicode.Bidi_Control, r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // limited keeps the first part of the output and drops the rest, so a noisy process cannot fill memory.
@@ -120,7 +137,7 @@ func (l *limited) Write(p []byte) (int, error) {
 			if i < 0 {
 				break
 			}
-			if s := strings.TrimSpace(string(l.part[:i])); s != "" {
+			if s := strings.TrimSpace(Printable(string(l.part[:i]))); s != "" {
 				l.line(s)
 			}
 			l.part = l.part[i+1:]

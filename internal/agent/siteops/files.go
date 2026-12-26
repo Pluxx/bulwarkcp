@@ -151,12 +151,6 @@ func etag(f *os.File, st fs.FileInfo) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// uploadName is the same for every chunk of an upload and short enough for any file name.
-func uploadName(base string) string {
-	sum := sha256.Sum256([]byte(base))
-	return ".bcp-upload-" + hex.EncodeToString(sum[:8])
-}
-
 func Write(_ context.Context, root *os.Root, in ops.FileWriteIn) (out ops.FileWriteOut, err error) {
 	target, err := resolve(root, in.Path)
 	if err != nil {
@@ -171,7 +165,7 @@ func Write(_ context.Context, root *os.Root, in ops.FileWriteIn) (out ops.FileWr
 			return out, err
 		}
 	}
-	tmp := path.Join(path.Dir(target), uploadName(path.Base(target)))
+	tmp := path.Join(path.Dir(target), ops.UploadName(path.Base(target)))
 	f, err := openUpload(root, tmp, in.Offset)
 	if err != nil {
 		return out, err

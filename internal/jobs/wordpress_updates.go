@@ -51,7 +51,7 @@ func updateWordPress(ctx context.Context, r *Run, a WordPressUpdatesArgs) error 
 	out, err := r.Agent.SiteWordpressUpdates(ctx, ops.SiteWordpressUpdatesIn{Name: site.Name, Install: a.Install})
 	if err != nil {
 		if a.Install != "none" && ctx.Err() == nil {
-			err = errors.Join(err, RaiseAlert(ctx, r.Deps, wordPressFailed(site, "Reason: "+err.Error())))
+			err = errors.Join(err, RaiseAlert(ctx, r.Deps, wordPressFailed(site, "Reason: "+outsideReason(err))))
 		}
 		return err
 	}
@@ -74,7 +74,7 @@ func updateWordPress(ctx context.Context, r *Run, a WordPressUpdatesArgs) error 
 	}
 	if len(out.Failed) > 0 {
 		r.Result = "Not updated: " + strings.Join(out.Failed, ", ")
-		return RaiseAlert(ctx, r.Deps, wordPressFailed(site, r.Result))
+		return RaiseAlert(ctx, r.Deps, wordPressFailed(site, fmt.Sprintf("Not updated: %d. The job of the site names them.", len(out.Failed))))
 	}
 	r.Result = "WordPress, its plugins and themes are updated."
 	return ClearAlert(ctx, r.Deps, wordPressKey("wordpress-failed", site.ID))
@@ -128,11 +128,9 @@ func saveWordPress(ctx context.Context, d *Deps, site db.Site, out ops.SiteWordp
 	if len(out.Updates) == 0 {
 		return ClearAlert(ctx, d, key)
 	}
-	names := make([]string, 0, len(out.Updates))
-	for _, u := range out.Updates {
-		names = append(names, u.Name+" "+u.To)
-	}
-	return RaiseAlert(ctx, d, Alert{Key: key, SiteID: &site.ID, Severity: "info", Title: "WordPress on " + site.Name + " has updates", Detail: strings.Join(names, ", ")})
+	// Without the names, which the plugins of the site choose.
+	detail := fmt.Sprintf("Waiting updates: %d. The page of the site lists them.", len(out.Updates))
+	return RaiseAlert(ctx, d, Alert{Key: key, SiteID: &site.ID, Severity: "info", Title: "WordPress on " + site.Name + " has updates", Detail: detail})
 }
 
 // checkWordPress looks at all sites that are due, one after another.

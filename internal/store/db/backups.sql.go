@@ -71,7 +71,7 @@ func (q *Queries) CountActivePlansOfTarget(ctx context.Context, targetID int64) 
 }
 
 const createBackupTarget = `-- name: CreateBackupTarget :one
-INSERT INTO backup_targets (name, repository, password_enc, env_enc, cloud_enc, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO backup_targets (id, name, repository, password_enc, env_enc, cloud_enc, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'backup_targets'), ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateBackupTargetParams struct {
@@ -204,7 +204,9 @@ func (q *Queries) InterruptedBackups(ctx context.Context) ([]*int64, error) {
 
 const listActiveBackupPlans = `-- name: ListActiveBackupPlans :many
 SELECT backup_plans.site_id, backup_plans.target_id, backup_plans.hour, backup_plans.keep_daily, backup_plans.keep_weekly, backup_plans.keep_monthly, backup_plans.enabled, backup_plans.last_run_at, backup_plans.last_ok_at, backup_plans.stored_bytes, backup_plans.format, backup_plans.zip_password_enc, backup_plans.second_target_id, backup_plans.second_run_at, backup_plans.second_ok_at, backup_plans.second_stored_bytes, sites.name FROM backup_plans JOIN sites ON sites.id = backup_plans.site_id
-WHERE backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed') ORDER BY backup_plans.site_id
+WHERE backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed')
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'site' AND i.name = sites.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY backup_plans.site_id
 `
 
 type ListActiveBackupPlansRow struct {
@@ -212,6 +214,7 @@ type ListActiveBackupPlansRow struct {
 	Name       string
 }
 
+// Without sites that wait for their data after a move: backups of an empty site would push out the good ones.
 func (q *Queries) ListActiveBackupPlans(ctx context.Context) ([]ListActiveBackupPlansRow, error) {
 	rows, err := q.db.QueryContext(ctx, listActiveBackupPlans)
 	if err != nil {

@@ -19,6 +19,7 @@ import (
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/pagecache"
 	"bulwarkcp/internal/render"
+	"bulwarkcp/internal/sitemail"
 )
 
 const systemPath = "/usr/local/bin:/usr/bin:/bin"
@@ -46,14 +47,20 @@ func planSite(ctx context.Context, site ops.Site) (in render.SiteInput, err erro
 	if err != nil {
 		return in, err
 	}
-	if err := claims.check(siteUser(site.Name), sitePorts(site)); err != nil {
+	if err := errors.Join(claims.check(siteUser(site.Name), sitePorts(site)), checkSSHFree(ctx, sitePorts(site))); err != nil {
 		return in, err
 	}
 	in = render.SiteInput{Site: site}
+	if err := addMail(&in); err != nil {
+		return in, err
+	}
 	if in.Server, err = nginxServer(ctx); err != nil {
 		return in, err
 	}
 	in.Path, in.Exec, err = resolveCommand(site.Command, in.Root(), nodeVersions(), exists)
+	if site.Mail {
+		in.Path += ":" + sitemail.Folder
+	}
 	if err != nil && site.Kind != "app" {
 		err = nil
 	}

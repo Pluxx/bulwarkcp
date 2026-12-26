@@ -45,10 +45,20 @@ func checkSnippetPaths(directives []nginxDirective) error {
 			err = checkLocation(d.args)
 		case "rewrite":
 			err = checkRewrite(d.args)
+		case "set":
+			err = checkSet(d.args[0])
 		}
 		if err != nil {
 			return fmt.Errorf("%s: %w", d.name, err)
 		}
+	}
+	return nil
+}
+
+// checkSet protects the variables of the panel, such as the guard in front of each root. nginx ignores the case of names.
+func checkSet(variable string) error {
+	if strings.HasPrefix(strings.ToLower(variable), "$bcp") {
+		return errors.New("variables that begin with bcp belong to the panel")
 	}
 	return nil
 }

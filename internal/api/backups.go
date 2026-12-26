@@ -158,7 +158,8 @@ func (s *Server) newPlace(ctx context.Context, q *db.Queries, t newTarget) error
 		if t.cloud != nil { // OneDrive ignores the case of names
 			same = strings.EqualFold(row.Repository, t.repository)
 		}
-		if !same {
+		clash := validate.PanelRepositoryClash(row.Repository, t.repository)
+		if !same && !clash {
 			continue
 		}
 		if t.cloud != nil {
@@ -169,6 +170,9 @@ func (s *Server) newPlace(ctx context.Context, q *db.Queries, t newTarget) error
 			if len(other.Cloud) == 1 && other.Cloud[0].Drive != t.cloud.Drive {
 				continue
 			}
+		}
+		if clash {
+			return badInput("repository", "One of this address and that of the target %s is where the panel would keep its own backups for the other. Choose another folder.", row.Name)
 		}
 		return badInput("repository", "The target %s uses this address already.", row.Name)
 	}
@@ -183,6 +187,18 @@ func (s *Server) DeleteBackupTarget(ctx context.Context, in apigen.DeleteBackupT
 		}
 		if n > 0 {
 			return problem(http.StatusConflict, "in_use", "Sites that still back up to this target: %d. Choose another target for them or switch their backups off first.", n)
+		}
+		if n, err = q.CountActiveStackPlansOfTarget(ctx, in.ID); err != nil {
+			return err
+		}
+		if n > 0 {
+			return problem(http.StatusConflict, "in_use", "Docker stacks that still back up to this target: %d. Choose another target for them or switch their backups off first.", n)
+		}
+		if n, err = q.CountPanelPlansOfTarget(ctx, in.ID); err != nil {
+			return err
+		}
+		if n > 0 {
+			return problem(http.StatusConflict, "in_use", "The plan for the backup of the panel itself has this target. Choose another one there first.")
 		}
 		n, err = q.DeleteBackupTarget(ctx, in.ID)
 		if err == nil && n == 0 {
@@ -328,6 +344,37 @@ func confirmPlan(ctx context.Context, q *db.Queries, unconfirmed error, old *db.
 	return nil
 }
 
+// lookLimit is what a person waits at most before the panel asks for the password instead.
+const lookLimit = 30 * time.Second
+
+// newPlaceHasBackups: a plan for a place that the site doesn't use yet can delete backups that the panel no longer knows, for example of
+// an earlier site with this name. No answer counts as yes.
+func (s *Server) newPlaceHasBackups(ctx context.Context, site db.Site, targetID int64) bool {
+	plan, err := s.Store.GetBackupPlan(ctx, site.ID)
+	if err == nil && plan.TargetID == targetID {
+		return false
+	}
+	return s.holdsBackups(ctx, targetID, func(ctx context.Context, place *jobs.BackupPlace) (int, error) {
+		list, err := place.List(ctx, s.deps(), site, jobs.FormatSnapshots)
+		return len(list), err
+	})
+}
+
+func (s *Server) holdsBackups(ctx context.Context, targetID int64, count func(context.Context, *jobs.BackupPlace) (int, error)) bool {
+	ctx, cancel := context.WithTimeout(ctx, lookLimit)
+	defer cancel()
+	target, err := s.Store.GetBackupTarget(ctx, targetID)
+	if err != nil {
+		return true
+	}
+	place, err := jobs.OpenTarget(s.Box, target)
+	if err != nil {
+		return true
+	}
+	n, err := count(ctx, place)
+	return err != nil || n > 0
+}
+
 func checkPlan(p apigen.BackupPlan) error {
 	for _, f := range []struct {
 		field, title    string
@@ -422,14 +469,16 @@ func (s *Server) newZipPassword(p *db.SetBackupPlanParams, in apigen.BackupPlan)
 }
 
 func (s *Server) SetBackupPlan(ctx context.Context, in apigen.SetBackupPlanRequestObject) (apigen.SetBackupPlanResponseObject, error) {
-	if _, err := s.site(ctx, in.SiteID, false); err != nil {
+	site, err := s.site(ctx, in.SiteID, false)
+	if err != nil {
 		return nil, err
 	}
 	if err := checkPlan(*in.Body); err != nil {
 		return nil, err
 	}
 	made, unconfirmed := "", s.recentlyConfirmed(ctx, who(ctx))
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	prunes := unconfirmed != nil && s.newPlaceHasBackups(ctx, site, in.Body.TargetID)
+	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		var old *db.BackupPlan
 		plan, err := q.GetBackupPlan(ctx, in.SiteID)
 		if err == nil {
@@ -444,6 +493,9 @@ func (s *Server) SetBackupPlan(ctx context.Context, in apigen.SetBackupPlanReque
 		if err := confirmPlan(ctx, q, unconfirmed, old, next); err != nil {
 			return err
 		}
+		if prunes {
+			return unconfirmed
+		}
 		made = password
 		return q.SetBackupPlan(ctx, next)
 	})
@@ -455,6 +507,22 @@ func (s *Server) SetBackupPlan(ctx context.Context, in apigen.SetBackupPlanReque
 		out.ZipPassword = &made
 	}
 	return out, nil
+}
+
+// sitesWithoutPlan lists only those that the caller may see.
+func sitesWithoutPlan(ctx context.Context, q *db.Queries) ([]db.Site, error) {
+	sites, err := q.ListSites(ctx)
+	if err != nil {
+		return nil, err
+	}
+	planned, err := q.ListBackupPlans(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(sites, func(site db.Site) bool {
+		has := slices.ContainsFunc(planned, func(p db.BackupPlan) bool { return p.SiteID == site.ID })
+		return has || site.State == "trashed" || !who(ctx).CanSite(site.ID)
+	}), nil
 }
 
 // PlanMissingBackups covers the sites that the caller may see, all of them or none.
@@ -470,6 +538,16 @@ func (s *Server) PlanMissingBackups(ctx context.Context, in apigen.PlanMissingBa
 	out := apigen.PlanMissingBackups200JSONResponse{}
 	names := []string{}
 	unconfirmed := s.recentlyConfirmed(ctx, who(ctx))
+	prunes := false
+	if unconfirmed != nil {
+		sites, err := sitesWithoutPlan(ctx, s.Store.Queries)
+		if err != nil {
+			return nil, err
+		}
+		looking, cancel := context.WithTimeout(ctx, lookLimit)
+		defer cancel()
+		prunes = slices.ContainsFunc(sites, func(site db.Site) bool { return s.newPlaceHasBackups(looking, site, b.TargetID) })
+	}
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		first, _, err := s.nextPlan(ctx, q, 0, plan, nil) // also when no site needs it
 		if err != nil {
@@ -478,19 +556,14 @@ func (s *Server) PlanMissingBackups(ctx context.Context, in apigen.PlanMissingBa
 		if err := confirmPlan(ctx, q, unconfirmed, nil, first); err != nil {
 			return err
 		}
-		sites, err := q.ListSites(ctx)
-		if err != nil {
-			return err
+		if prunes {
+			return unconfirmed
 		}
-		planned, err := q.ListBackupPlans(ctx)
+		sites, err := sitesWithoutPlan(ctx, q)
 		if err != nil {
 			return err
 		}
 		for _, site := range sites {
-			has := slices.ContainsFunc(planned, func(p db.BackupPlan) bool { return p.SiteID == site.ID })
-			if has || site.State == "trashed" || !who(ctx).CanSite(site.ID) {
-				continue
-			}
 			next, _, err := s.nextPlan(ctx, q, site.ID, plan, nil)
 			if err != nil {
 				return err
@@ -594,6 +667,13 @@ func (s *Server) backupJob(ctx context.Context, siteID int64, kind, title string
 }
 
 func (s *Server) RunBackup(ctx context.Context, in apigen.RunBackupRequestObject) (apigen.RunBackupResponseObject, error) {
+	site, err := s.site(ctx, in.SiteID, true)
+	if err != nil {
+		return nil, err
+	}
+	if half, err := jobs.HalfSetUp(ctx, s.Store.Queries, site.Name); err != nil || half {
+		return nil, errors.Join(err, errHalfSetUp)
+	}
 	ref, err := s.backupJob(ctx, in.SiteID, "backup.run", "Back up", jobs.BackupArgs{SiteID: in.SiteID})
 	return apigen.RunBackup202JSONResponse(ref), err
 }

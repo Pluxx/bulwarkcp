@@ -6,6 +6,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/sitemail"
 	"bulwarkcp/internal/sshlogin"
 )
 
@@ -68,6 +70,9 @@ type SiteInput struct {
 	Exec []string
 	// Path is the PATH of the site's processes.
 	Path string
+	// MailRelay: the owner has a mail provider for the sites. UID is known once the site's user exists.
+	MailRelay bool
+	UID       int
 }
 
 //go:embed templates
@@ -142,13 +147,13 @@ func TmpfilesPath(site string) string { return "/etc/tmpfiles.d/bulwarkcp-site-"
 
 // SitePaths lists every file a site can have, so that leftovers of an earlier configuration can be removed.
 func SitePaths(site string) []string {
-	return []string{
+	return append(MailPaths(site), []string{
 		VhostPath(site), AuthPath(site), PHPPath(site), EnvPath(site), TmpfilesPath(site),
 		UnitDir + SliceUnit(site), UnitDir + SocketUnit(site), UnitDir + MainUnit(site),
 		UnitDir + MemcachedUnit(site), UnitDir + RedisUnit(site),
 		FrankenPath(site), UnitDir + FrankenSocketUnit(site), UnitDir + FrankenUnit(site),
 		UnitDir + PageCacheSocketUnit(site), UnitDir + PageCacheUnit(site),
-	}
+	}...)
 }
 
 // The methods below are used by the templates.
@@ -241,6 +246,17 @@ func (s SiteInput) Opcache() int { return min(128, max(32, s.Limits.MemoryMB/8))
 // Interned is the part of Opcache for strings.
 func (s SiteInput) Interned() int { return max(4, s.Opcache()/8) }
 
+// OpcacheOff has PHP compile every script anew for each request. The cache is then never touched, so it takes no memory.
+func (s SiteInput) OpcacheOff() bool { return s.PHP.Opcache == "off" }
+
+// SessionDivisor: one of that many requests with a session deletes the old ones. More of them do if the site wants a certain lifetime.
+func (s SiteInput) SessionDivisor() int {
+	if s.PHP.SessionMinutes > 0 {
+		return 100
+	}
+	return 1000
+}
+
 // Writable lists the folders the site's process may change.
 func (s SiteInput) Writable() []string {
 	out := []string{s.Home() + "/tmp"}
@@ -297,6 +313,10 @@ func (s SiteInput) Variables() []ops.Env {
 	if s.PageCache() {
 		out = append(out, ops.Env{Name: "PAGE_CACHE_SOCKET", Value: s.PageCacheSocket()})
 	}
+	if s.Mail {
+		out = append(out, ops.Env{Name: "SENDMAIL_PATH", Value: sitemail.Sendmail},
+			ops.Env{Name: "PHP_INI_SCAN_DIR", Value: ":" + sitemail.INIFolder}) // for PHP on the command line, after its own folder
+	}
 	switch s.Kind {
 	case "app":
 		out = append(out, ops.Env{Name: "HOST", Value: "127.0.0.1"})
@@ -338,7 +358,7 @@ func renderAll(items []item, data any) ([]File, error) {
 // SiteFiles renders everything root owns for a site.
 func SiteFiles(s SiteInput) ([]File, error) {
 	php, app, franken := s.Kind == "php", s.Kind == "app", s.FrankenPHP()
-	return renderAll([]item{
+	files, err := renderAll([]item{
 		{true, "vhost.tmpl", File{Path: VhostPath(s.Name), Mode: 0o600}},
 		{len(s.BasicAuth) > 0, "auth.tmpl", File{Path: AuthPath(s.Name), Mode: 0o640, Group: GroupWeb, Secret: true}},
 		{php && !franken, "fpm.tmpl", File{Path: PHPPath(s.Name), Mode: 0o640, Group: GroupSite}},
@@ -353,6 +373,11 @@ func SiteFiles(s SiteInput) ([]File, error) {
 		{s.PageCache(), "page-cache-socket.tmpl", File{Path: UnitDir + PageCacheSocketUnit(s.Name)}},
 		{s.PageCache(), "page-cache-service.tmpl", File{Path: UnitDir + PageCacheUnit(s.Name)}},
 	}, s)
+	if err != nil {
+		return nil, err
+	}
+	mail, err := MailFiles(s)
+	return append(files, mail...), err
 }
 
 // Vhost renders only the nginx config of a site.
@@ -415,6 +440,8 @@ const (
 	LDBSocket  = "bulwarkcp-ldb.socket"
 	LDBVhost   = ConfigDir + "nginx/ldb.conf"
 	PanelPath  = ConfigDir + "nginx/panel.conf"
+	// placeholderDir holds a certificate that says nothing about this server.
+	placeholderDir = ConfigDir + "nginx/placeholder"
 )
 
 // LDBPaths are the files of the optional database tool.
@@ -431,16 +458,33 @@ func LDBFiles(s Server, phpVersion string) ([]File, error) {
 	}, map[string]any{"Server": s, "PHPVersion": phpVersion})
 }
 
+// SFTPPath comes after most other files, but its Match blocks win over what they say in general.
+const SFTPPath = "/etc/ssh/sshd_config.d/50-bulwarkcp.conf"
+
 // SSHD is the drop-in that locks SFTP users into their site and, with shell, lets the shared account open shells in sites.
 func SSHD(shell bool) (File, error) {
 	content, err := execute("sshd.tmpl", map[string]any{"Shell": shell, "Account": sshlogin.Account, "Program": sshlogin.Program})
-	return File{Path: "/etc/ssh/sshd_config.d/50-bulwarkcp.conf", Content: content, Mode: 0o644}, err
+	return File{Path: SFTPPath, Content: content, Mode: 0o644}, err
 }
 
-// Panel exposes the panel, and LDB if it is set up, on a hostname.
+// DefaultTLS is the certificate for visitors who name no host. in is empty when the panel isn't exposed.
+func DefaultTLS(in ops.PanelExposeIn) (File, error) {
+	dir := placeholderDir
+	if _, err := netip.ParseAddr(in.Hostname); err == nil {
+		dir = ConfigDir + "certs/" + in.Certificate
+	}
+	content, err := execute("default-tls.tmpl", map[string]any{"CertDir": dir})
+	return File{Path: ConfigDir + "nginx/default-tls.conf", Content: content, Mode: 0o644}, err
+}
+
+// Panel exposes the panel, and LDB if it is set up, on a hostname or an IP address.
 func Panel(in ops.PanelExposeIn, s Server, ldb bool) (File, error) {
+	name := in.Hostname
+	if ip, err := netip.ParseAddr(name); err == nil && ip.Is6() {
+		name = "[" + name + "]" // as in the Host header
+	}
 	content, err := execute("panel.tmpl", map[string]any{
-		"Server": s, "Hostname": in.Hostname, "CertDir": ConfigDir + "certs/" + in.Certificate, "AllowIPs": in.AllowIPs, "LDB": ldb,
+		"Server": s, "Name": name, "CertDir": ConfigDir + "certs/" + in.Certificate, "AllowIPs": in.AllowIPs, "LDB": ldb,
 	})
 	return File{Path: PanelPath, Content: content, Mode: 0o600}, err
 }
