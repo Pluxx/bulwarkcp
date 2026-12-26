@@ -4212,6 +4212,44 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SecurityReport'}
         default: {$ref: '#/components/responses/Error'}
+  /security/holes:
+    get:
+      operationId: getKnownHoles
+      summary: Known security holes in the PHP packages of the sites
+      description: From the last look. Only Composer projects, such as TYPO3, Symfony and Drupal
+      x-role: viewer
+      x-mcp: observe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KnownHoles'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setKnownHoles
+      summary: Look for known holes in PHP packages once a day, or not
+      description: While on, the names of the packages that come from packagist.org are sent there
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/KnownHolesInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: checkKnownHoles
+      summary: Look for known holes now
+      x-role: admin
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
   /security/{check}/fix:
     post:
       operationId: fixSecurityCheck
@@ -5327,6 +5365,13 @@ components:
           items: {type: string, maxLength: 50}
           maxItems: 1000
         rate_limit_rps: {type: integer}
+        login_limit: {type: integer, minimum: 0, maximum: 1000, description: 'How often a visitor may send the forms of login_paths in a minute. 0 = no limit; missing = nobody has decided yet, so there is none either'}
+        login_paths:
+          description: Paths where people sign in, such as /wp-login.php. Only sent forms count, never the visit of a page
+          type: array
+          items: {type: string, maxLength: 500}
+          maxItems: 20
+        php_per_visitor: {type: integer, minimum: 0, maximum: 1000, description: 'How many PHP requests of one visitor run or wait at the same time. 0, the default: 100, or twice php.max_children if that is more'}
         hotlink_protection: {type: boolean}
         redirects:
           type: array
@@ -7235,6 +7280,42 @@ components:
         checks:
           type: array
           items: {$ref: '#/components/schemas/SecurityCheck'}
+    KnownHolesInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    KnownHoles:
+      type: object
+      required: [enabled, sites]
+      properties:
+        enabled: {type: boolean}
+        sites:
+          description: Those that are Composer projects and were looked at
+          type: array
+          items: {$ref: '#/components/schemas/SiteHoles'}
+    SiteHoles:
+      type: object
+      required: [site_id, name, checked_at, packages, holes]
+      properties:
+        site_id: {type: integer, format: int64}
+        name: {type: string}
+        checked_at: {type: integer, format: int64}
+        packages: {type: integer, description: How many could be checked}
+        holes:
+          type: array
+          items: {$ref: '#/components/schemas/KnownHole'}
+    KnownHole:
+      type: object
+      required: [package, version, fixed_in, title, cve, link, severity]
+      properties:
+        package: {type: string}
+        version: {type: string, description: The installed one}
+        fixed_in: {type: string, description: Empty when not known}
+        title: {type: string}
+        cve: {type: string}
+        link: {type: string, description: 'An https address, or empty'}
+        severity: {type: string, enum: [critical, high, medium, low, unknown]}
     AuditEntry:
       type: object
       required: [id, at, actor_type, actor, action, target, detail, ip, ok]

@@ -1538,7 +1538,8 @@
    "second_factor": "打开设置",
    "auto_updates": "打开设置",
    "panel": "打开访问设置",
-   "updates": "查看更新"
+   "updates": "查看更新",
+   "holes": "显示漏洞"
   },
   "settings.access": {
    "title": "面板地址",
@@ -2671,7 +2672,15 @@
    "speed": "速度",
    "mail": "允许发送邮件",
    "history": "历史",
-   "mailUse": "通过此服务器的邮件服务商发送。网站不会获知其密码。没有自己证书的客户网站会使用已配置的发件人发送，回复则发往该网站的地址。"
+   "mailUse": "通过此服务器的邮件服务商发送。网站不会获知其密码。没有自己证书的客户网站会使用已配置的发件人发送，回复则发往该网站的地址。",
+   "signIn": "登录页面",
+   "signInText": "猜测密码的程序会反复发送登录表单。打开页面不计入次数。",
+   "loginLimit": "每位访客每分钟尝试次数",
+   "loginLimitHelp": "10 适合大多数网站，0 表示不限。在 Cloudflare 等代理之后，许多访客共用一个地址：请设置更大的值。",
+   "loginPaths": "表单发送到的路径",
+   "loginPathsHelp": "每行一个。WordPress：/wp-login.php 和 /xmlrpc.php，TYPO3：/typo3/login，Drupal：/user/login，Symfony：通常为 /login。",
+   "perVisitor": "每位访客的 PHP 并发请求数",
+   "perVisitorHelp": "防止一个地址占用全部 PHP。0 表示自动：100，如果 PHP 能同时响应许多请求则更多。图片和其他文件不计入。"
   },
   "sites.settingsErrors": {
    "range": "请输入 {min} 到 {max} 之间的整数。",
@@ -2687,7 +2696,8 @@
    "to": "请输入以斜杠开头的路径，或以 https:// 开头的完整地址。",
    "tooMany": "最多输入 {max} 个路径。",
    "urlPath": "“{name}”不是类似 /members 的路径。",
-   "zone": "请从列表中选择时区，例如 Europe/Berlin。"
+   "zone": "请从列表中选择时区，例如 Europe/Berlin。",
+   "noLogin": "请至少输入一个登录路径，例如 /login。"
   },
   "sites.wordpressCheck": {
    "noTitle": "请输入网站标题。",
@@ -4388,7 +4398,10 @@
    "from": "发件人",
    "to": "收件人",
    "code": "状态码",
-   "auto_certificates": "为新网站申请证书"
+   "auto_certificates": "为新网站申请证书",
+   "login_limit": "每位访客每分钟登录尝试次数",
+   "login_paths": "登录表单的路径",
+   "php_per_visitor": "每位访客的 PHP 并发请求数"
   },
   "history.link": {
    "history": "历史"
@@ -4878,6 +4891,32 @@
    "label": "测试类型",
    "once": "单次",
    "repeated": "重复"
+  },
+  "security.holes": {
+   "title": "PHP 软件包中的已知漏洞",
+   "about": "面板每天将 TYPO3、Symfony、Drupal 和其他 Composer 项目的软件包与公开的安全漏洞列表进行比对。",
+   "sends": "为此，packagist.org 会收到来自该处的软件包名称和此服务器的地址，不会收到网站名称、版本或私有软件包。",
+   "toggle": "每天查找一次已知漏洞",
+   "check": "立即检查",
+   "none": "尚未找到 Composer 项目。",
+   "fine": "{count} 个软件包中没有已知漏洞。",
+   "checked": "已检查",
+   "severity": "严重程度",
+   "package": "软件包",
+   "installed": "已安装",
+   "fixed": "修复版本",
+   "hole": "漏洞",
+   "open": "未知",
+   "newTab": "（在新标签页中打开）",
+   "update": "要修复漏洞，请先在副本上使用 Composer 更新软件包，或通过您的部署更新。",
+   "private": "没有来自 packagist.org 的软件包，因此无法检查。"
+  },
+  "security.severity": {
+   "critical": "严重",
+   "high": "高",
+   "medium": "中",
+   "low": "低",
+   "unknown": "未知"
   }
  },
  "server": {
@@ -7231,6 +7270,31 @@
   "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "您的限额为 {0} GB。超出部分可能产生额外费用或使服务器变慢，具体取决于主机商。请查看各网站的流量，或在“监控”中更改限额。",
   "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} 仅在专用网络中有效，因此没有公共机构能够验证它。请改为上传您自己的证书。",
   "Choose 1 to 30 days.": "请选择 1 到 30 天。",
-  "Choose 1, 3, 6 or 24 hours.": "请选择 1、3、6 或 24 小时。"
+  "Choose 1, 3, 6 or 24 hours.": "请选择 1、3、6 或 24 小时。",
+  "Asking packagist.org about {0} packages": "正在向 packagist.org 查询 {0} 个软件包",
+  "Enter at least one path where people sign in.": "请至少输入一个登录路径。",
+  "Holes in plugins mostly let attackers store a PHP file and open it. Programs also guess passwords there all day.": "攻击者大多利用插件漏洞存入 PHP 文件并打开它。此外，还有程序整天在那里猜测密码。",
+  "Its list of packages changed at the same time.": "其软件包列表在同一时间发生了变化。",
+  "Its list of packages is too large.": "其软件包列表过大。",
+  "Known holes in PHP packages": "PHP 软件包中的已知漏洞",
+  "Known holes: {0}, in {1}. Update them with Composer. The page Security names the versions that fix them.": "已知漏洞：{0}，位于 {1}。请使用 Composer 更新。“安全”页面列出了修复版本。",
+  "Look for known holes in PHP packages": "查找 PHP 软件包中的已知漏洞",
+  "No site uses a package with a known hole.": "没有网站使用存在已知漏洞的软件包。",
+  "Nobody looks for them. An administrator can switch the daily check on below.": "目前没有查找漏洞。管理员可以在下方开启每日检查。",
+  "Protect the WordPress sites": "保护 WordPress 网站",
+  "Protect these sites": "保护这些网站",
+  "Protect {0}": "保护 {0}",
+  "Sites that use packages with known holes: {0}. The list below names the versions that fix them.": "使用存在已知漏洞软件包的网站：{0}。下方列表列出了修复版本。",
+  "Sites with known holes: {0} of {1}": "存在已知漏洞的网站：{0} / {1}",
+  "Switch the check for known holes on first.": "请先开启已知漏洞检查。",
+  "TYPO3, Symfony, Drupal and their extensions get security updates that somebody has to install with Composer.": "TYPO3、Symfony、Drupal 及其扩展会发布安全更新，需要有人使用 Composer 安装。",
+  "The check hasn't worked for days. The job names the reason.": "检查已有数天未成功。任务中说明了原因。",
+  "The first check hasn't finished yet.": "首次检查尚未完成。",
+  "The packages of {0} sites could not be read. The log names them.": "无法读取 {0} 个网站的软件包。日志中列出了这些网站。",
+  "The site {0} uses packages with known security holes": "网站 {0} 使用了存在已知安全漏洞的软件包",
+  "These sites still run PHP files from the folders for caches and uploads, or let anybody try passwords without a limit: {0}.": "这些网站仍会运行缓存和上传文件夹中的 PHP 文件，或允许任何人无限次尝试密码：{0}。",
+  "{0}: {1} packages, {2} known holes": "{0}：{1} 个软件包，{2} 个已知漏洞",
+  "{0}: {1} reports name no versions that can be compared": "{0}：{1} 条报告未提供可比较的版本",
+  "No package comes from packagist.org, so none could be checked.": "没有来自 packagist.org 的软件包，因此无法检查。"
  }
 }

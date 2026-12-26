@@ -1538,7 +1538,8 @@
    "second_factor": "Ouvrir les paramètres",
    "auto_updates": "Ouvrir les paramètres",
    "panel": "Ouvrir les paramètres d’accès",
-   "updates": "Afficher les mises à jour"
+   "updates": "Afficher les mises à jour",
+   "holes": "Afficher les failles"
   },
   "settings.access": {
    "title": "Adresse du panneau",
@@ -2671,7 +2672,15 @@
    "speed": "Vitesse",
    "mail": "Peut envoyer des e-mails",
    "history": "Historique",
-   "mailUse": "Par le fournisseur de messagerie de ce serveur. Le site n’en connaît jamais le mot de passe. Le site d’un client sans certificat propre envoie avec l’expéditeur configuré, et les réponses vont à l’adresse du site."
+   "mailUse": "Par le fournisseur de messagerie de ce serveur. Le site n’en connaît jamais le mot de passe. Le site d’un client sans certificat propre envoie avec l’expéditeur configuré, et les réponses vont à l’adresse du site.",
+   "signIn": "Pages de connexion",
+   "signInText": "Les programmes qui devinent les mots de passe envoient le formulaire sans arrêt. Ouvrir la page ne compte pas.",
+   "loginLimit": "Tentatives par minute et par visiteur",
+   "loginLimitHelp": "10 convient à la plupart des sites, 0 signifie aucune limite. Derrière un proxy comme Cloudflare, de nombreux visiteurs partagent une adresse : choisissez-y plus.",
+   "loginPaths": "Chemins auxquels les formulaires sont envoyés",
+   "loginPathsHelp": "Un par ligne. WordPress : /wp-login.php et /xmlrpc.php, TYPO3 : /typo3/login, Drupal : /user/login, Symfony : le plus souvent /login.",
+   "perVisitor": "Requêtes PHP simultanées par visiteur",
+   "perVisitorHelp": "Empêche une seule adresse d’occuper tout PHP. 0 signifie automatique : 100, ou plus si PHP répond à beaucoup de requêtes en même temps. Les images et autres fichiers ne comptent pas."
   },
   "sites.settingsErrors": {
    "range": "Saisissez un nombre entier entre {min} et {max}.",
@@ -2687,7 +2696,8 @@
    "to": "Saisissez un chemin commençant par une barre oblique, ou une adresse complète avec https://.",
    "tooMany": "Saisissez au plus {max} chemins.",
    "urlPath": "« {name} » n’est pas un chemin comme /members.",
-   "zone": "Choisissez un fuseau horaire dans la liste, par exemple Europe/Berlin."
+   "zone": "Choisissez un fuseau horaire dans la liste, par exemple Europe/Berlin.",
+   "noLogin": "Saisissez au moins un chemin de connexion, comme /login."
   },
   "sites.wordpressCheck": {
    "noTitle": "Saisissez un titre pour le site.",
@@ -4388,7 +4398,10 @@
    "from": "De",
    "to": "À",
    "code": "Statut",
-   "auto_certificates": "Demander des certificats pour les nouveaux sites"
+   "auto_certificates": "Demander des certificats pour les nouveaux sites",
+   "login_limit": "Tentatives de connexion par minute et par visiteur",
+   "login_paths": "Chemins des formulaires de connexion",
+   "php_per_visitor": "Requêtes PHP simultanées par visiteur"
   },
   "history.link": {
    "history": "Historique"
@@ -4878,6 +4891,32 @@
    "label": "Types de tests",
    "once": "Une fois",
    "repeated": "Répétés"
+  },
+  "security.holes": {
+   "title": "Failles connues dans les paquets PHP",
+   "about": "Une fois par jour, le panneau compare les paquets de TYPO3, Symfony, Drupal et des autres projets Composer avec la liste publique des failles de sécurité.",
+   "sends": "Pour cela, packagist.org reçoit les noms des paquets qui en proviennent et l’adresse de ce serveur. Il ne reçoit ni noms de sites, ni versions, ni paquets privés.",
+   "toggle": "Rechercher les failles connues une fois par jour",
+   "check": "Vérifier maintenant",
+   "none": "Aucun projet Composer n’a encore été trouvé.",
+   "fine": "Aucune faille connue dans {count} paquets.",
+   "checked": "Vérifié",
+   "severity": "Gravité",
+   "package": "Paquet",
+   "installed": "Installé",
+   "fixed": "Corrigé dans",
+   "hole": "Faille",
+   "open": "Non connu",
+   "newTab": "(s’ouvre dans un nouvel onglet)",
+   "update": "Pour les fermer, mettez les paquets à jour avec Composer, d’abord sur une copie, ou par votre déploiement.",
+   "private": "Aucun paquet ne provient de packagist.org, aucun n’a donc pu être vérifié."
+  },
+  "security.severity": {
+   "critical": "Critique",
+   "high": "Élevée",
+   "medium": "Moyenne",
+   "low": "Faible",
+   "unknown": "Non connue"
   }
  },
  "server": {
@@ -7231,6 +7270,31 @@
   "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Votre limite est de {0} Go. Un dépassement peut entraîner des frais ou ralentir le serveur, selon l’hébergeur. Consultez le trafic de vos sites ou modifiez la limite sous Supervision.",
   "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} ne fonctionne que dans les réseaux privés, aucune autorité publique ne peut donc le vérifier. Envoyez plutôt votre propre certificat.",
   "Choose 1 to 30 days.": "Choisissez de 1 à 30 jours.",
-  "Choose 1, 3, 6 or 24 hours.": "Choisissez 1, 3, 6 ou 24 heures."
+  "Choose 1, 3, 6 or 24 hours.": "Choisissez 1, 3, 6 ou 24 heures.",
+  "Asking packagist.org about {0} packages": "packagist.org est interrogé sur {0} paquets",
+  "Enter at least one path where people sign in.": "Saisissez au moins un chemin de connexion.",
+  "Holes in plugins mostly let attackers store a PHP file and open it. Programs also guess passwords there all day.": "Les failles des extensions permettent le plus souvent à un attaquant de déposer un fichier PHP et de l’ouvrir. Des programmes y devinent aussi des mots de passe toute la journée.",
+  "Its list of packages changed at the same time.": "Sa liste de paquets a changé en même temps.",
+  "Its list of packages is too large.": "Sa liste de paquets est trop grande.",
+  "Known holes in PHP packages": "Failles connues dans les paquets PHP",
+  "Known holes: {0}, in {1}. Update them with Composer. The page Security names the versions that fix them.": "Failles connues : {0}, dans {1}. Mettez les paquets à jour avec Composer. La page Sécurité indique les versions qui les corrigent.",
+  "Look for known holes in PHP packages": "Rechercher les failles connues dans les paquets PHP",
+  "No site uses a package with a known hole.": "Aucun site n’utilise un paquet avec une faille connue.",
+  "Nobody looks for them. An administrator can switch the daily check on below.": "Personne ne les recherche. Un administrateur peut activer la vérification quotidienne ci-dessous.",
+  "Protect the WordPress sites": "Protéger les sites WordPress",
+  "Protect these sites": "Protéger ces sites",
+  "Protect {0}": "Protéger {0}",
+  "Sites that use packages with known holes: {0}. The list below names the versions that fix them.": "Sites qui utilisent des paquets avec des failles connues : {0}. La liste ci-dessous indique les versions qui les corrigent.",
+  "Sites with known holes: {0} of {1}": "Sites avec des failles connues : {0} sur {1}",
+  "Switch the check for known holes on first.": "Activez d’abord la recherche des failles connues.",
+  "TYPO3, Symfony, Drupal and their extensions get security updates that somebody has to install with Composer.": "TYPO3, Symfony, Drupal et leurs extensions reçoivent des mises à jour de sécurité que quelqu’un doit installer avec Composer.",
+  "The check hasn't worked for days. The job names the reason.": "La vérification ne fonctionne plus depuis des jours. La tâche en indique la raison.",
+  "The first check hasn't finished yet.": "La première vérification n’est pas encore terminée.",
+  "The packages of {0} sites could not be read. The log names them.": "Les paquets de {0} sites n’ont pas pu être lus. Le journal les indique.",
+  "The site {0} uses packages with known security holes": "Le site {0} utilise des paquets avec des failles de sécurité connues",
+  "These sites still run PHP files from the folders for caches and uploads, or let anybody try passwords without a limit: {0}.": "Ces sites exécutent encore des fichiers PHP des dossiers de cache et d’envoi, ou laissent n’importe qui essayer des mots de passe sans limite : {0}.",
+  "{0}: {1} packages, {2} known holes": "{0} : {1} paquets, {2} failles connues",
+  "{0}: {1} reports name no versions that can be compared": "{0} : {1} avis n’indiquent aucune version comparable",
+  "No package comes from packagist.org, so none could be checked.": "Aucun paquet ne provient de packagist.org, aucun n’a donc pu être vérifié."
  }
 }

@@ -306,6 +306,16 @@ func RedirectTarget(s string) error {
 	return err
 }
 
+// EscapedPaths checks what the pattern of URLPath can't: the codes in a path must be right, and none may hide a control character.
+func EscapedPaths(paths []string) error {
+	for _, path := range paths {
+		if decoded, err := url.PathUnescape(path); err != nil || hasControl(decoded) {
+			return fmt.Errorf("%s: a %% must start a code such as %%20", path)
+		}
+	}
+	return nil
+}
+
 // GitURL accepts https://host/path and git@host:path.
 func GitURL(s string) error {
 	host, repo, ok := strings.Cut(strings.TrimPrefix(s, "git@"), ":")

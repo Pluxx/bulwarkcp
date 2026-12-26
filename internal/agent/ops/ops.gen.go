@@ -277,6 +277,9 @@ type Site struct {
 	AllowIPs          []string    `json:"allow_ips,omitempty"`
 	DenyIPs           []string    `json:"deny_ips,omitempty"`
 	RateLimitRPS      int         `json:"rate_limit_rps"`
+	LoginLimit        int         `json:"login_limit,omitempty"`
+	LoginPaths        []string    `json:"login_paths,omitempty"`
+	PHPPerVisitor     int         `json:"php_per_visitor,omitempty"`
 	HotlinkProtection bool        `json:"hotlink_protection"`
 	Redirects         []Redirect  `json:"redirects,omitempty"`
 	Snippet           string      `json:"snippet,omitempty"`
@@ -393,6 +396,26 @@ func (v Site) Validate() error {
 	}
 	if v.RateLimitRPS > 10000 {
 		return validate.Errorf("rate_limit_rps", "too large")
+	}
+	if v.LoginLimit < 0 {
+		return validate.Errorf("login_limit", "too small")
+	}
+	if v.LoginLimit > 1000 {
+		return validate.Errorf("login_limit", "too large")
+	}
+	if n := len(v.LoginPaths); n < 0 || n > 20 {
+		return validate.Errorf("login_paths", "wrong number of entries")
+	}
+	for _, x := range v.LoginPaths {
+		if err := validate.URLPath(x); err != nil {
+			return validate.Wrap("login_paths", err)
+		}
+	}
+	if v.PHPPerVisitor < 0 {
+		return validate.Errorf("php_per_visitor", "too small")
+	}
+	if v.PHPPerVisitor > 1000 {
+		return validate.Errorf("php_per_visitor", "too large")
 	}
 	if n := len(v.Redirects); n < 0 || n > 500 {
 		return validate.Errorf("redirects", "wrong number of entries")

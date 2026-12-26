@@ -3072,6 +3072,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/security/holes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Known security holes in the PHP packages of the sites
+         * @description From the last look. Only Composer projects, such as TYPO3, Symfony and Drupal
+         */
+        get: operations["getKnownHoles"];
+        /**
+         * Look for known holes in PHP packages once a day, or not
+         * @description While on, the names of the packages that come from packagist.org are sent there
+         */
+        put: operations["setKnownHoles"];
+        /** Look for known holes now */
+        post: operations["checkKnownHoles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/{check}/fix": {
         parameters: {
             query?: never;
@@ -3944,6 +3969,12 @@ export interface components {
             allow_ips: string[];
             deny_ips: string[];
             rate_limit_rps: number;
+            /** @description How often a visitor may send the forms of login_paths in a minute. 0 = no limit; missing = nobody has decided yet, so there is none either */
+            login_limit?: number;
+            /** @description Paths where people sign in, such as /wp-login.php. Only sent forms count, never the visit of a page */
+            login_paths?: string[];
+            /** @description How many PHP requests of one visitor run or wait at the same time. 0, the default: 100, or twice php.max_children if that is more */
+            php_per_visitor?: number;
             hotlink_protection: boolean;
             redirects: components["schemas"]["Redirect"][];
             snippet: string;
@@ -5708,6 +5739,37 @@ export interface components {
         SecurityReport: {
             score: number;
             checks: components["schemas"]["SecurityCheck"][];
+        };
+        KnownHolesInput: {
+            enabled: boolean;
+        };
+        KnownHoles: {
+            enabled: boolean;
+            /** @description Those that are Composer projects and were looked at */
+            sites: components["schemas"]["SiteHoles"][];
+        };
+        SiteHoles: {
+            /** Format: int64 */
+            site_id: number;
+            name: string;
+            /** Format: int64 */
+            checked_at: number;
+            /** @description How many could be checked */
+            packages: number;
+            holes: components["schemas"]["KnownHole"][];
+        };
+        KnownHole: {
+            package: string;
+            /** @description The installed one */
+            version: string;
+            /** @description Empty when not known */
+            fixed_in: string;
+            title: string;
+            cve: string;
+            /** @description An https address, or empty */
+            link: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low" | "unknown";
         };
         AuditEntry: {
             /** Format: int64 */
@@ -11801,6 +11863,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityReport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getKnownHoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnownHoles"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setKnownHoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnownHolesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkKnownHoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             default: components["responses"]["Error"];

@@ -61,6 +61,9 @@ types:
     allow_ips: {type: "[]string", rule: CIDR, max_items: 200, optional: true}
     deny_ips: {type: "[]string", rule: CIDR, max_items: 1000, optional: true}
     rate_limit_rps: {type: int, min: 0, max: 10000}
+    login_limit: {type: int, min: 0, max: 1000, optional: true} # sent sign-in forms a minute and visitor; 0: no limit
+    login_paths: {type: "[]string", rule: URLPath, max_items: 20, optional: true}
+    php_per_visitor: {type: int, min: 0, max: 1000, optional: true} # PHP requests at the same time; 0: the panel decides
     hotlink_protection: {type: bool}
     redirects: {type: "[]Redirect", max_items: 500, optional: true}
     snippet: {type: string, rule: NginxSnippet, optional: true}

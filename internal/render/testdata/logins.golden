@@ -1,0 +1,191 @@
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+map "$request_method:$uri" $bcp_login_demo {
+    default "";
+    "~^(?!GET:|HEAD:|OPTIONS:)[A-Z]+:(?:/index\\.php)?/wp-login\\.php(?:/|$)" $bcp_visitor;
+    "~^(?!GET:|HEAD:|OPTIONS:)[A-Z]+:(?:/index\\.php)?/a\" \\$b(?:/|$)" $bcp_visitor;
+    "~^(?!GET:|HEAD:|OPTIONS:)[A-Z]+:(?:/index\\.php)?/?$" $bcp_visitor;
+}
+limit_req_zone $bcp_login_demo zone=bcp_login_demo:1m rate=10r/m;
+server {
+    listen 80;
+    listen [::]:80;
+    server_name "example.com" "www.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
+    error_log "/srv/sites/demo/logs/error.log" warn;
+    limit_req zone=bcp_login_demo burst=10 nodelay;
+    # No real path has one, but "." and "$" in the patterns of the panel, of apps and of snippets stop at a line break.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 444;
+    }
+    root "$bcp_outside/srv/sites/demo/app/public";
+    disable_symlinks if_not_owner from=/srv/sites/demo/app;
+    index index.php index.html;
+    location ~ "/\.(?!well-known(?:/|$))" {
+        # Never used, but without one here those of the snippet would count, which can send the request on.
+        error_page 444 /;
+        return 404;
+    }
+    client_max_body_size 72m;
+    location / {
+        try_files $uri $uri/ =404;
+    }
+    location ~ "\.php(?:/|$)" {
+        limit_conn bcp_php_visitor 160;
+        fastcgi_split_path_info "^(.+?\.php)(/.*)$";
+        # try_files clears $fastcgi_path_info
+        set $bcp_path_info $fastcgi_path_info;
+        try_files $fastcgi_script_name =404;
+        include /etc/nginx/fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        fastcgi_param PATH_INFO $bcp_path_info;
+        fastcgi_param HTTP_PROXY "";
+        fastcgi_buffer_size 32k;
+        fastcgi_buffers 16 16k;
+        fastcgi_read_timeout 65s;
+        fastcgi_pass unix:/run/bulwarkcp-site/demo/php.sock;
+    }
+    # The maps are empty when the site sends its own value.
+    add_header X-Content-Type-Options $bcp_nosniff always;
+    add_header X-Frame-Options $bcp_frame_options always;
+    add_header Referrer-Policy $bcp_referrer_policy always;
+}
+===== /etc/bulwarkcp/php/demo.conf -rw-r-----
+; Managed by BulwarkCP; changes are overwritten.
+[global]
+daemonize = no
+error_log = syslog
+syslog.ident = php-demo
+process_control_timeout = 10s
+
+[demo]
+; The socket comes from systemd (FPM_SOCKETS).
+listen = /run/bulwarkcp-site/demo/php.sock
+pm = ondemand
+pm.max_children = 80
+pm.process_idle_timeout = 20s
+pm.max_requests = 1000
+request_terminate_timeout = 65s
+; The master starts with the site's own environment only.
+clear_env = no
+catch_workers_output = yes
+decorate_workers_output = no
+security.limit_extensions = .php
+chdir = /srv/sites/demo/app
+
+php_admin_value[open_basedir] = "/srv/sites/demo/:/tmp/:/usr/share/php/"
+php_admin_value[sys_temp_dir] = "/srv/sites/demo/tmp"
+php_admin_value[upload_tmp_dir] = "/srv/sites/demo/tmp"
+php_value[session.save_path] = "/srv/sites/demo/tmp"
+; Debian's cron job only cleans its own session folder.
+php_value[session.gc_probability] = 1
+php_value[session.gc_divisor] = 1000
+php_admin_value[memory_limit] = 256M
+php_admin_value[upload_max_filesize] = 64M
+php_admin_value[post_max_size] = 72M
+php_value[max_execution_time] = 60
+php_flag[display_errors] = off
+php_admin_flag[log_errors] = on
+php_admin_value[error_log] = syslog
+php_admin_flag[expose_php] = off
+===== /etc/bulwarkcp/env/demo.env -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+SITE_DOMAINS="example.com www.example.com"
+
+===== /etc/tmpfiles.d/bulwarkcp-site-demo.conf -rw-r--r--
+# Sticky and owned by root, so the site cannot replace the PHP socket nginx connects to.
+d /run/bulwarkcp-site/demo 1771 root s_demo -
+===== /etc/systemd/system/bulwarkcpsite-demo.slice -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+
+[Slice]
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128
+===== /etc/systemd/system/bulwarkcp-site-demo.socket -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo: PHP on demand
+
+[Socket]
+ListenStream=/run/bulwarkcp-site/demo/php.sock
+SocketUser=root
+SocketGroup=www-data
+SocketMode=0660
+Backlog=511
+
+[Install]
+WantedBy=sockets.target
+===== /etc/systemd/system/bulwarkcp-site-demo.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+After=network.target
+StartLimitIntervalSec=30
+StartLimitBurst=10
+Requires=bulwarkcp-site-demo.socket
+After=bulwarkcp-site-demo.socket
+
+[Service]
+Environment="PATH=/usr/local/bin:/usr/bin:/bin"
+Environment=HOME=/srv/sites/demo/tmp TMPDIR=/srv/sites/demo/tmp
+EnvironmentFile=/etc/bulwarkcp/env/demo.env
+# Started by the first request through the socket, stopped by bulwarkcp-idle.timer.
+Type=notify
+Environment=FPM_SOCKETS=/run/bulwarkcp-site/demo/php.sock=3
+ExecStart=/usr/sbin/php-fpm8.4 --nodaemonize --fpm-config /etc/bulwarkcp/php/demo.conf \
+    -d opcache.memory_consumption=64 -d opcache.interned_strings_buffer=8
+ExecReload=/bin/kill -USR2 $MAINPID
+KillSignal=SIGQUIT
+TimeoutStartSec=20
+Restart=on-failure
+KillMode=mixed
+TimeoutStopSec=15
+RestartSec=2
+
+Slice=bulwarkcpsite-demo.slice
+User=s_demo
+Group=s_demo
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+# No RestrictSUIDSGID=: TYPO3 sets 2775 on its folders, and NoNewPrivileges= already takes the effect from set-user-ID files.
+LockPersonality=yes
+KeyringMode=private
+RemoveIPC=yes
+PrivateIPC=yes
+# PrivateDevices= still shares this folder, which every user of the server can write to.
+TemporaryFileSystem=/dev/shm:mode=1777
+# Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/etc/systemd/system
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Other sites do not exist for this one.
+TemporaryFileSystem=/srv/sites:ro
+BindReadOnlyPaths=/srv/sites/demo
+# PHP also reads its file again while it runs. The folder can't be listed, so it doesn't tell the names of others.
+TemporaryFileSystem=/etc/bulwarkcp:ro
+BindReadOnlyPaths=/etc/bulwarkcp/php
+InaccessiblePaths=-/etc/tmpfiles.d
+ReadWritePaths="-/srv/sites/demo/tmp" "-/srv/sites/demo/app"

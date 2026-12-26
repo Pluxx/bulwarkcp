@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.2).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.3).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -34,7 +34,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 
 | | |
 |---|---|
-| **Protection** | Firewall and fail2ban, both on by default on a new server. ○ CrowdSec, ○ blocked countries and IP ranges, security report with fixes, audit log |
+| **Protection** | Firewall and fail2ban, both on by default on a new server. ○ CrowdSec, ○ blocked countries and IP ranges, limits for sign-in forms and PHP requests, ○ known holes in PHP packages, security report with fixes, audit log |
 | **Backups** | Files and databases together: encrypted snapshots, or a ZIP with an optional password. To this server, S3, Backblaze B2, a REST server, ○ Google Drive or OneDrive, also to two places |
 | **Updates** | Security updates within hours. PHP goes back by itself if a new version causes errors |
 | **Monitoring** | Hardware, processes, versions, websites, ports and certificates. Alerts by email, ntfy, Telegram, Slack, Discord or webhook. ○ Requests per domain, ○ disk health |
@@ -87,13 +87,13 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 1. Build the package, because there is no public download yet (see [Develop](#develop)). Copy it to the server with the installer:
 
    ```sh
-   scp dist/bulwarkcp_0.1.2_amd64.deb packaging/install.sh user@server:
+   scp dist/bulwarkcp_0.1.3_amd64.deb packaging/install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.2_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.3_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.

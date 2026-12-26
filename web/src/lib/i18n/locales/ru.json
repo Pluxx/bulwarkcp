@@ -1538,7 +1538,8 @@
    "second_factor": "Открыть настройки",
    "auto_updates": "Открыть настройки",
    "panel": "Открыть настройки доступа",
-   "updates": "Показать обновления"
+   "updates": "Показать обновления",
+   "holes": "Показать уязвимости"
   },
   "settings.access": {
    "title": "Адрес панели",
@@ -2671,7 +2672,15 @@
    "speed": "Скорость",
    "mail": "Может отправлять почту",
    "history": "История",
-   "mailUse": "Через почтового провайдера этого сервера. Сайт никогда не узнаёт его пароль. Сайт клиента без собственного сертификата отправляет от имени настроенного отправителя, а ответы приходят на адрес сайта."
+   "mailUse": "Через почтового провайдера этого сервера. Сайт никогда не узнаёт его пароль. Сайт клиента без собственного сертификата отправляет от имени настроенного отправителя, а ответы приходят на адрес сайта.",
+   "signIn": "Страницы входа",
+   "signInText": "Программы подбора паролей отправляют форму входа снова и снова. Открытие страницы не считается.",
+   "loginLimit": "Попыток в минуту от одного посетителя",
+   "loginLimitHelp": "10 подходит большинству сайтов, 0 — без ограничений. За прокси, таким как Cloudflare, у многих посетителей один адрес: выберите больше.",
+   "loginPaths": "Пути, на которые отправляются формы",
+   "loginPathsHelp": "По одному в строке. WordPress: /wp-login.php и /xmlrpc.php, TYPO3: /typo3/login, Drupal: /user/login, Symfony: чаще всего /login.",
+   "perVisitor": "Одновременных запросов PHP от одного посетителя",
+   "perVisitorHelp": "Не даёт одному адресу занять весь PHP. 0 — автоматически: 100 или больше, если PHP отвечает на много запросов сразу. Изображения и другие файлы не считаются."
   },
   "sites.settingsErrors": {
    "range": "Введите целое число от {min} до {max}.",
@@ -2687,7 +2696,8 @@
    "to": "Введите путь, начинающийся с косой черты, или полный адрес с https://.",
    "tooMany": "Введите не больше {max} путей.",
    "urlPath": "«{name}» — не путь вида /members.",
-   "zone": "Выберите часовой пояс из списка, например Europe/Berlin."
+   "zone": "Выберите часовой пояс из списка, например Europe/Berlin.",
+   "noLogin": "Укажите хотя бы один путь для входа, например /login."
   },
   "sites.wordpressCheck": {
    "noTitle": "Введите название сайта.",
@@ -4388,7 +4398,10 @@
    "from": "От",
    "to": "Кому",
    "code": "Статус",
-   "auto_certificates": "Запрашивать сертификаты для новых сайтов"
+   "auto_certificates": "Запрашивать сертификаты для новых сайтов",
+   "login_limit": "Попыток входа в минуту от одного посетителя",
+   "login_paths": "Пути форм входа",
+   "php_per_visitor": "Одновременных запросов PHP от одного посетителя"
   },
   "history.link": {
    "history": "История"
@@ -4878,6 +4891,32 @@
    "label": "Виды тестов",
    "once": "Однократно",
    "repeated": "Повторно"
+  },
+  "security.holes": {
+   "title": "Известные уязвимости в пакетах PHP",
+   "about": "Раз в день панель сравнивает пакеты TYPO3, Symfony, Drupal и других проектов Composer с открытым списком уязвимостей.",
+   "sends": "Для этого packagist.org получает имена пакетов, взятых оттуда, и адрес этого сервера. Имена сайтов, версии и частные пакеты не передаются.",
+   "toggle": "Искать известные уязвимости раз в день",
+   "check": "Проверить сейчас",
+   "none": "Проекты Composer пока не найдены.",
+   "fine": "Известных уязвимостей нет, проверено пакетов: {count}.",
+   "checked": "Проверено",
+   "severity": "Опасность",
+   "package": "Пакет",
+   "installed": "Установлено",
+   "fixed": "Исправлено в",
+   "hole": "Уязвимость",
+   "open": "Неизвестно",
+   "newTab": "(откроется в новой вкладке)",
+   "update": "Чтобы закрыть их, обновите пакеты через Composer, сначала на копии, или через ваше развёртывание.",
+   "private": "Ни один пакет не взят с packagist.org, поэтому проверить их не удалось."
+  },
+  "security.severity": {
+   "critical": "Критическая",
+   "high": "Высокая",
+   "medium": "Средняя",
+   "low": "Низкая",
+   "unknown": "Неизвестно"
   }
  },
  "server": {
@@ -7231,6 +7270,31 @@
   "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Ваш лимит — {0} ГБ. Превышение может стоить дополнительно или замедлить сервер, в зависимости от хостера. Проверьте трафик сайтов или измените лимит в разделе «Мониторинг».",
   "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} работает только в частных сетях, поэтому публичный центр сертификации не может его проверить. Загрузите вместо этого собственный сертификат.",
   "Choose 1 to 30 days.": "Выберите от 1 до 30 дней.",
-  "Choose 1, 3, 6 or 24 hours.": "Выберите 1, 3, 6 или 24 часа."
+  "Choose 1, 3, 6 or 24 hours.": "Выберите 1, 3, 6 или 24 часа.",
+  "Asking packagist.org about {0} packages": "Запрос к packagist.org, пакетов: {0}",
+  "Enter at least one path where people sign in.": "Укажите хотя бы один путь для входа.",
+  "Holes in plugins mostly let attackers store a PHP file and open it. Programs also guess passwords there all day.": "Через уязвимости плагинов злоумышленники чаще всего сохраняют файл PHP и открывают его. Кроме того, программы там целыми днями подбирают пароли.",
+  "Its list of packages changed at the same time.": "Список пакетов изменился в это же время.",
+  "Its list of packages is too large.": "Список пакетов слишком большой.",
+  "Known holes in PHP packages": "Известные уязвимости в пакетах PHP",
+  "Known holes: {0}, in {1}. Update them with Composer. The page Security names the versions that fix them.": "Известных уязвимостей: {0}, в {1}. Обновите пакеты через Composer. На странице «Безопасность» указаны версии с исправлениями.",
+  "Look for known holes in PHP packages": "Искать известные уязвимости в пакетах PHP",
+  "No site uses a package with a known hole.": "Ни один сайт не использует пакет с известной уязвимостью.",
+  "Nobody looks for them. An administrator can switch the daily check on below.": "Их никто не ищет. Администратор может включить ежедневную проверку ниже.",
+  "Protect the WordPress sites": "Защитить сайты WordPress",
+  "Protect these sites": "Защитить эти сайты",
+  "Protect {0}": "Защитить {0}",
+  "Sites that use packages with known holes: {0}. The list below names the versions that fix them.": "Сайты с пакетами, в которых есть известные уязвимости: {0}. В списке ниже указаны версии с исправлениями.",
+  "Sites with known holes: {0} of {1}": "Сайты с известными уязвимостями: {0} из {1}",
+  "Switch the check for known holes on first.": "Сначала включите проверку известных уязвимостей.",
+  "TYPO3, Symfony, Drupal and their extensions get security updates that somebody has to install with Composer.": "TYPO3, Symfony, Drupal и их расширения получают обновления безопасности, которые нужно устанавливать через Composer.",
+  "The check hasn't worked for days. The job names the reason.": "Проверка не работает уже несколько дней. Причина указана в задании.",
+  "The first check hasn't finished yet.": "Первая проверка ещё не завершена.",
+  "The packages of {0} sites could not be read. The log names them.": "Не удалось прочитать пакеты сайтов: {0}. Они указаны в журнале.",
+  "The site {0} uses packages with known security holes": "Сайт {0} использует пакеты с известными уязвимостями",
+  "These sites still run PHP files from the folders for caches and uploads, or let anybody try passwords without a limit: {0}.": "Эти сайты всё ещё выполняют файлы PHP из папок кеша и загрузок или позволяют подбирать пароли без ограничений: {0}.",
+  "{0}: {1} packages, {2} known holes": "{0}: пакетов {1}, известных уязвимостей {2}",
+  "{0}: {1} reports name no versions that can be compared": "{0}: сообщений без версий для сравнения: {1}",
+  "No package comes from packagist.org, so none could be checked.": "Ни один пакет не взят с packagist.org, поэтому проверить их не удалось."
  }
 }

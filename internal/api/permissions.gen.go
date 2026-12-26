@@ -21,6 +21,7 @@ var permissions = map[string]Permission{
 	"CheckCompose":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Lint a Compose file", Route: "POST /compose/check", MaxBody: 524288, Body: shapeComposeCheckInput},
 	"CheckConnect":          {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Which app asks to be connected", Route: "POST /agents/connect/check", Body: shapeConnectRequest},
 	"CheckDNS":              {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Does a name point to this server?", Route: "GET /dns-check"},
+	"CheckKnownHoles":       {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Look for known holes now", Route: "POST /security/holes"},
 	"CheckModule":           {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Read the header of a module without running it", Route: "POST /modules/check", MaxBody: 524288, Body: shapeModuleScript},
 	"ChmodFile":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Change permissions", Route: "POST /sites/{site_id}/files/chmod", Body: shapeChmodInput},
 	"ClearPageCache":        {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Delete all pages that the page cache of a site keeps", Route: "POST /sites/{site_id}/page-cache/clear"},
@@ -94,6 +95,7 @@ var permissions = map[string]Permission{
 	"GetGitDeploy":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Git deployment", Route: "GET /sites/{site_id}/git"},
 	"GetHardware":           {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Processor, memory, disks and network cards of the server", Route: "GET /system/hardware"},
 	"GetJob":                {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Job with log", Route: "GET /jobs/{id}"},
+	"GetKnownHoles":         {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Known security holes in the PHP packages of the sites", Route: "GET /security/holes"},
 	"GetLogCheck":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "logcheck", Summary: "The last log check, its settings and earlier results", Route: "GET /log-check"},
 	"GetMail":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "mail", Summary: "Sending for sites", Route: "GET /mail"},
 	"GetMetrics":            {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "History of server metrics, thinned out to at most 500 points", Route: "GET /metrics"},
@@ -234,6 +236,7 @@ var permissions = map[string]Permission{
 	"SetEnvBatch":           {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Set several environment variables with one restart", Route: "PUT /sites/{site_id}/env/batch", MaxBody: 262144, Body: shapeEnvBatch},
 	"SetFeature":            {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Switch an optional feature on or off", Route: "PUT /features/{name}", Body: shapeFeatureInput},
 	"SetGitDeploy":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Configure Git deployment", Route: "PUT /sites/{site_id}/git", Body: shapeGitDeployInput},
+	"SetKnownHoles":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Look for known holes in PHP packages once a day, or not", Route: "PUT /security/holes", Body: shapeKnownHolesInput},
 	"SetMail":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "mail", Summary: "Change the mail provider", Route: "PUT /mail", Body: shapeMailInput},
 	"SetPanelBackup":        {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change the backup plan of the panel", Route: "PUT /panel-backup", Body: shapePanelBackupPlan},
 	"SetPanelUpdatePlan":    {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change automatic panel updates", Route: "PUT /system/panel-update", Body: shapePanelUpdatePlan},
@@ -377,6 +380,8 @@ var shapeGitDeployInput = &shape{Fields: map[string]*shape{"build": {Max: 10, It
 
 var shapeInviteInput = &shape{Fields: map[string]*shape{"customer": shapeCustomerLimits, "email": {Max: 200}, "role": {Enum: []string{"owner", "admin", "developer", "viewer", "customer"}}, "site_ids": {Max: 1000, Items: &shape{}}}}
 
+var shapeKnownHolesInput = &shape{Fields: map[string]*shape{"enabled": {}}}
+
 var shapeLimits = &shape{Fields: map[string]*shape{"cpu_percent": {}, "memory_mb": {}, "tasks": {}}}
 
 var shapeLogCheckSettings = &shape{Fields: map[string]*shape{"ai": {}, "consent": {}, "every": {Enum: []string{"day", "six_hours"}}, "model": {Max: 128}, "provider": {Max: 32}}}
@@ -437,7 +442,7 @@ var shapeServiceAction = &shape{Fields: map[string]*shape{"action": {Enum: []str
 
 var shapeSetupInput = &shape{Fields: map[string]*shape{"email": {Max: 200}, "name": {Max: 100}, "password": {Max: 500}, "token": {Max: 200}}}
 
-var shapeSiteConfig = &shape{Fields: map[string]*shape{"allow_ips": {Max: 200, Items: &shape{Max: 50}}, "basic_auth_users": {Max: 50, Items: &shape{Max: 64}}, "command": {Max: 32, Items: &shape{Max: 4096}}, "deny_ips": {Max: 1000, Items: &shape{Max: 50}}, "docroot": {Max: 500}, "domains": {Max: 100, Items: &shape{Max: 253}}, "front_controller": {}, "hotlink_protection": {}, "hsts": {}, "https_redirect": {}, "kind": {Enum: []string{"static", "php", "app", "proxy"}}, "limits": shapeLimits, "lock_code": {}, "mail": {}, "maintenance": {}, "memcached_mb": {}, "page_cache": shapePageCache, "performance": {Enum: []string{"save_memory", "fast"}}, "php": shapePhpSettings, "php_version": {Max: 10}, "port": {}, "rate_limit_rps": {}, "redirect_domains": {Max: 100, Items: &shape{Max: 253}}, "redirects": {Max: 500, Items: shapeRedirect}, "redis_mb": {}, "snippet": {Max: 32768}, "writable_paths": {Max: 32, Items: &shape{Max: 500}}}}
+var shapeSiteConfig = &shape{Fields: map[string]*shape{"allow_ips": {Max: 200, Items: &shape{Max: 50}}, "basic_auth_users": {Max: 50, Items: &shape{Max: 64}}, "command": {Max: 32, Items: &shape{Max: 4096}}, "deny_ips": {Max: 1000, Items: &shape{Max: 50}}, "docroot": {Max: 500}, "domains": {Max: 100, Items: &shape{Max: 253}}, "front_controller": {}, "hotlink_protection": {}, "hsts": {}, "https_redirect": {}, "kind": {Enum: []string{"static", "php", "app", "proxy"}}, "limits": shapeLimits, "lock_code": {}, "login_limit": {Min: 0, Max: 1000, Number: true}, "login_paths": {Max: 20, Items: &shape{Max: 500}}, "mail": {}, "maintenance": {}, "memcached_mb": {}, "page_cache": shapePageCache, "performance": {Enum: []string{"save_memory", "fast"}}, "php": shapePhpSettings, "php_per_visitor": {Min: 0, Max: 1000, Number: true}, "php_version": {Max: 10}, "port": {}, "rate_limit_rps": {}, "redirect_domains": {Max: 100, Items: &shape{Max: 253}}, "redirects": {Max: 500, Items: shapeRedirect}, "redis_mb": {}, "snippet": {Max: 32768}, "writable_paths": {Max: 32, Items: &shape{Max: 500}}}}
 
 var shapeSiteCreate = &shape{Fields: map[string]*shape{"app": {Enum: []string{"wordpress", "typo3", "drupal", "symfony", "astro"}}, "certificate": {}, "config": shapeSiteConfig, "database": {Enum: []string{"mariadb", "postgresql"}}, "name": {Max: 24}, "setup": shapeAppSetup, "wordpress": shapeWordPressSetup}}
 

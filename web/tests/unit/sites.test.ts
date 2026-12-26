@@ -127,6 +127,14 @@ describe('settings', () => {
     expect(sameConfig(config, { ...config, basic_auth_users: [] })).toBe(true);
     expect(isChanged({ ...toDraft(config), domains: 'shop.example.com\nnew.example.com' }, config)).toBe(true);
   });
+  test('a limit for sign-ins stays undecided until somebody chooses one', () => {
+    const { login_limit: _, login_paths: __, ...old } = config;
+    expect(toConfig(toDraft(old), config.basic_auth_users)).toEqual(old);
+    expect(toConfig({ ...toDraft(old), login_limit: 0 }, [])).toMatchObject({ login_limit: 0, login_paths: [] });
+    expect(toConfig({ ...toDraft(old), login_paths: '/login\n' }, [])).toMatchObject({ login_limit: 0, login_paths: ['/login'] });
+    expect(wrong({ login_limit: 5, login_paths: '' })).toEqual(['login_paths']);
+    expect(wrong({ login_paths: 'login' })).toEqual(['login_paths']);
+  });
   test('names the field with a problem', () => {
     expect(wrong({})).toEqual([]);
     expect(wrong({ domains: 'nonsense' })).toEqual(['domains']);

@@ -107,6 +107,7 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 		Limits:        ops.Limits{MemoryMB: c.Limits.MemoryMb, CPUPercent: c.Limits.CPUPercent, Tasks: c.Limits.Tasks},
 		HTTPSRedirect: c.HTTPSRedirect, HSTS: c.Hsts, Maintenance: c.Maintenance, Suspended: site.State == "suspended", LockCode: c.LockCode, WritablePaths: c.WritablePaths,
 		AllowIPs: c.AllowIps, DenyIPs: c.DenyIps, RateLimitRPS: c.RateLimitRps, HotlinkProtection: c.HotlinkProtection, Snippet: c.Snippet,
+		LoginLimit: value(c.LoginLimit), LoginPaths: value(c.LoginPaths), PHPPerVisitor: value(c.PhpPerVisitor),
 		MemcachedMB: c.MemcachedMb, RedisMB: c.RedisMb, Mail: value(c.Mail),
 	}
 	var err error
@@ -196,6 +197,12 @@ func check(s ops.Site) error {
 		return &FieldError{"port", errors.New("an app needs a port from 1024")}
 	case s.Kind == "proxy" && s.Port < 1024:
 		return &FieldError{"port", errors.New("a proxy needs a target port from 1024")}
+	}
+	if s.LoginLimit > 0 && len(s.LoginPaths) == 0 {
+		return &FieldError{"login_paths", errors.New("enter at least one path where people sign in")}
+	}
+	if err := validate.EscapedPaths(s.LoginPaths); err != nil {
+		return &FieldError{"login_paths", err}
 	}
 	if err := s.Validate(); err != nil {
 		return &FieldError{fieldOf(s, err), err}

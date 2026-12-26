@@ -446,3 +446,33 @@ test('a described rule fills the form, a wrong draft does not', async ({ page, s
   await expect(dialog(page).getByRole('textbox', { name: 'Addresses' })).toHaveValue('203.0.113.7');
   await expectAccessible(page);
 });
+
+test('known holes: a list by site that can be switched off', async ({ page, start }) => {
+  await start();
+  await page.goto('/security');
+  const list = page.getByRole('table', { name: /shop/ });
+  await expect(list.getByRole('row').nth(1)).toContainText('typo3/cms-core');
+  await expect(list.getByRole('row').nth(1)).toContainText('14.3.14');
+  await expect(page.getByText('No known holes in 61 packages.')).toBeVisible();
+  await expectAccessible(page);
+  const toggle = page.getByRole('switch', { name: 'Look for known holes once a day' });
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(list).toBeHidden();
+  await toggle.click();
+  await expect(list).toBeVisible();
+});
+
+test('sign-in pages of a site: a limit needs a path', async ({ page, start }) => {
+  await start();
+  await page.goto('/sites/1/settings?tab=access');
+  const paths = page.getByLabel('Paths that the forms are sent to');
+  await expect(paths).toHaveValue('/wp-login.php\n/xmlrpc.php');
+  await paths.fill('');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Enter at least one path where people sign in, such as /login.')).toBeVisible();
+  await paths.fill('/login');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('You have unsaved changes')).toHaveCount(0);
+});

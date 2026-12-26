@@ -609,19 +609,19 @@ func (e DatabaseMemoryInputEngine) Valid() bool {
 
 // Defines values for DatabaseMemoryInputProfile.
 const (
-	Large  DatabaseMemoryInputProfile = "large"
-	Medium DatabaseMemoryInputProfile = "medium"
-	Small  DatabaseMemoryInputProfile = "small"
+	DatabaseMemoryInputProfileLarge  DatabaseMemoryInputProfile = "large"
+	DatabaseMemoryInputProfileMedium DatabaseMemoryInputProfile = "medium"
+	DatabaseMemoryInputProfileSmall  DatabaseMemoryInputProfile = "small"
 )
 
 // Valid indicates whether the value is a known member of the DatabaseMemoryInputProfile enum.
 func (e DatabaseMemoryInputProfile) Valid() bool {
 	switch e {
-	case Large:
+	case DatabaseMemoryInputProfileLarge:
 		return true
-	case Medium:
+	case DatabaseMemoryInputProfileMedium:
 		return true
-	case Small:
+	case DatabaseMemoryInputProfileSmall:
 		return true
 	default:
 		return false
@@ -910,6 +910,33 @@ func (e JobState) Valid() bool {
 	case JobStateQueued:
 		return true
 	case JobStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for KnownHoleSeverity.
+const (
+	KnownHoleSeverityCritical KnownHoleSeverity = "critical"
+	KnownHoleSeverityHigh     KnownHoleSeverity = "high"
+	KnownHoleSeverityLow      KnownHoleSeverity = "low"
+	KnownHoleSeverityMedium   KnownHoleSeverity = "medium"
+	KnownHoleSeverityUnknown  KnownHoleSeverity = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the KnownHoleSeverity enum.
+func (e KnownHoleSeverity) Valid() bool {
+	switch e {
+	case KnownHoleSeverityCritical:
+		return true
+	case KnownHoleSeverityHigh:
+		return true
+	case KnownHoleSeverityLow:
+		return true
+	case KnownHoleSeverityMedium:
+		return true
+	case KnownHoleSeverityUnknown:
 		return true
 	default:
 		return false
@@ -3671,6 +3698,39 @@ type KeptTerminal struct {
 	SiteID   int64  `json:"site_id"`
 }
 
+// KnownHole defines model for KnownHole.
+type KnownHole struct {
+	Cve string `json:"cve"`
+
+	// FixedIn Empty when not known
+	FixedIn string `json:"fixed_in"`
+
+	// Link An https address, or empty
+	Link     string            `json:"link"`
+	Package  string            `json:"package"`
+	Severity KnownHoleSeverity `json:"severity"`
+	Title    string            `json:"title"`
+
+	// Version The installed one
+	Version string `json:"version"`
+}
+
+// KnownHoleSeverity defines model for KnownHole.Severity.
+type KnownHoleSeverity string
+
+// KnownHoles defines model for KnownHoles.
+type KnownHoles struct {
+	Enabled bool `json:"enabled"`
+
+	// Sites Those that are Composer projects and were looked at
+	Sites []SiteHoles `json:"sites"`
+}
+
+// KnownHolesInput defines model for KnownHolesInput.
+type KnownHolesInput struct {
+	Enabled bool `json:"enabled"`
+}
+
 // LdbLogin defines model for LdbLogin.
 type LdbLogin struct {
 	Token string `json:"token"`
@@ -4861,6 +4921,12 @@ type SiteConfig struct {
 	Limits            Limits         `json:"limits"`
 	LockCode          bool           `json:"lock_code"`
 
+	// LoginLimit How often a visitor may send the forms of login_paths in a minute. 0 = no limit; missing = nobody has decided yet, so there is none either
+	LoginLimit *int `json:"login_limit,omitempty"`
+
+	// LoginPaths Paths where people sign in, such as /wp-login.php. Only sent forms count, never the visit of a page
+	LoginPaths *[]string `json:"login_paths,omitempty"`
+
 	// Mail May send through the mail provider of the server, see feature mail
 	Mail        *bool `json:"mail,omitempty"`
 	Maintenance bool  `json:"maintenance"`
@@ -4870,16 +4936,19 @@ type SiteConfig struct {
 	PageCache *PageCache `json:"page_cache,omitempty"`
 
 	// Performance Only for PHP. save_memory, the default, stops PHP on a quiet site. fast keeps PHP and its compiled code in memory, also after a restart of the server
-	Performance     *SiteConfigPerformance `json:"performance,omitempty"`
-	Php             PhpSettings            `json:"php"`
-	PhpVersion      string                 `json:"php_version"`
-	Port            int                    `json:"port"`
-	RateLimitRps    int                    `json:"rate_limit_rps"`
-	RedirectDomains []string               `json:"redirect_domains"`
-	Redirects       []Redirect             `json:"redirects"`
-	RedisMb         int                    `json:"redis_mb"`
-	Snippet         string                 `json:"snippet"`
-	WritablePaths   []string               `json:"writable_paths"`
+	Performance *SiteConfigPerformance `json:"performance,omitempty"`
+	Php         PhpSettings            `json:"php"`
+
+	// PhpPerVisitor How many PHP requests of one visitor run or wait at the same time. 0, the default: 100, or twice php.max_children if that is more
+	PhpPerVisitor   *int       `json:"php_per_visitor,omitempty"`
+	PhpVersion      string     `json:"php_version"`
+	Port            int        `json:"port"`
+	RateLimitRps    int        `json:"rate_limit_rps"`
+	RedirectDomains []string   `json:"redirect_domains"`
+	Redirects       []Redirect `json:"redirects"`
+	RedisMb         int        `json:"redis_mb"`
+	Snippet         string     `json:"snippet"`
+	WritablePaths   []string   `json:"writable_paths"`
 }
 
 // SiteConfigKind defines model for SiteConfig.Kind.
@@ -4932,6 +5001,17 @@ type SiteDiagnosis struct {
 	State    string        `json:"state"`
 	Units    []Unit        `json:"units"`
 	Uptime   []UptimeCheck `json:"uptime"`
+}
+
+// SiteHoles defines model for SiteHoles.
+type SiteHoles struct {
+	CheckedAt int64       `json:"checked_at"`
+	Holes     []KnownHole `json:"holes"`
+	Name      string      `json:"name"`
+
+	// Packages How many could be checked
+	Packages int   `json:"packages"`
+	SiteID   int64 `json:"site_id"`
 }
 
 // SitePatch defines model for SitePatch.
@@ -5911,6 +5991,9 @@ type ReauthJSONRequestBody = ReauthInput
 // ReauthPasskeyFinishJSONRequestBody defines body for ReauthPasskeyFinish for application/json ContentType.
 type ReauthPasskeyFinishJSONRequestBody = WebAuthnResponse
 
+// SetKnownHolesJSONRequestBody defines body for SetKnownHoles for application/json ContentType.
+type SetKnownHolesJSONRequestBody = KnownHolesInput
+
 // UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
 type UpdateSettingsJSONRequestBody = PanelSettings
 
@@ -6498,6 +6581,15 @@ type ServerInterface interface {
 	// GetSecurityReport Security checks
 	// (GET /security)
 	GetSecurityReport(w http.ResponseWriter, r *http.Request)
+	// GetKnownHoles Known security holes in the PHP packages of the sites
+	// (GET /security/holes)
+	GetKnownHoles(w http.ResponseWriter, r *http.Request)
+	// CheckKnownHoles Look for known holes now
+	// (POST /security/holes)
+	CheckKnownHoles(w http.ResponseWriter, r *http.Request)
+	// SetKnownHoles Look for known holes in PHP packages once a day, or not
+	// (PUT /security/holes)
+	SetKnownHoles(w http.ResponseWriter, r *http.Request)
 	// FixSecurityCheck Fix one finding
 	// (POST /security/{check}/fix)
 	FixSecurityCheck(w http.ResponseWriter, r *http.Request, check string)
@@ -9791,6 +9883,48 @@ func (siw *ServerInterfaceWrapper) GetSecurityReport(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSecurityReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetKnownHoles operation middleware
+func (siw *ServerInterfaceWrapper) GetKnownHoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnownHoles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckKnownHoles operation middleware
+func (siw *ServerInterfaceWrapper) CheckKnownHoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckKnownHoles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetKnownHoles operation middleware
+func (siw *ServerInterfaceWrapper) SetKnownHoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetKnownHoles(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13840,6 +13974,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/probe", wrapper.GetProbe)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/probe", wrapper.StartProbe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security", wrapper.GetSecurityReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security/holes", wrapper.GetKnownHoles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/security/holes", wrapper.CheckKnownHoles)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/security/holes", wrapper.SetKnownHoles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/security/{check}/fix", wrapper.FixSecurityCheck)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/alerts", wrapper.ListAlerts)
@@ -19013,6 +19150,115 @@ type GetSecurityReportdefaultJSONResponse struct {
 }
 
 func (response GetSecurityReportdefaultJSONResponse) VisitGetSecurityReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnownHolesRequestObject struct {
+}
+
+type GetKnownHolesResponseObject interface {
+	VisitGetKnownHolesResponse(w http.ResponseWriter) error
+}
+
+type GetKnownHoles200JSONResponse KnownHoles
+
+func (response GetKnownHoles200JSONResponse) VisitGetKnownHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnownHolesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetKnownHolesdefaultJSONResponse) VisitGetKnownHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckKnownHolesRequestObject struct {
+}
+
+type CheckKnownHolesResponseObject interface {
+	VisitCheckKnownHolesResponse(w http.ResponseWriter) error
+}
+
+type CheckKnownHoles202JSONResponse JobRef
+
+func (response CheckKnownHoles202JSONResponse) VisitCheckKnownHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckKnownHolesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckKnownHolesdefaultJSONResponse) VisitCheckKnownHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetKnownHolesRequestObject struct {
+	Body *SetKnownHolesJSONRequestBody
+}
+
+type SetKnownHolesResponseObject interface {
+	VisitSetKnownHolesResponse(w http.ResponseWriter) error
+}
+
+type SetKnownHoles204Response struct {
+}
+
+func (response SetKnownHoles204Response) VisitSetKnownHolesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetKnownHolesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetKnownHolesdefaultJSONResponse) VisitSetKnownHolesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -24897,6 +25143,15 @@ type StrictServerInterface interface {
 	// GetSecurityReport Security checks
 	// (GET /security)
 	GetSecurityReport(ctx context.Context, request GetSecurityReportRequestObject) (GetSecurityReportResponseObject, error)
+	// GetKnownHoles Known security holes in the PHP packages of the sites
+	// (GET /security/holes)
+	GetKnownHoles(ctx context.Context, request GetKnownHolesRequestObject) (GetKnownHolesResponseObject, error)
+	// CheckKnownHoles Look for known holes now
+	// (POST /security/holes)
+	CheckKnownHoles(ctx context.Context, request CheckKnownHolesRequestObject) (CheckKnownHolesResponseObject, error)
+	// SetKnownHoles Look for known holes in PHP packages once a day, or not
+	// (PUT /security/holes)
+	SetKnownHoles(ctx context.Context, request SetKnownHolesRequestObject) (SetKnownHolesResponseObject, error)
 	// FixSecurityCheck Fix one finding
 	// (POST /security/{check}/fix)
 	FixSecurityCheck(ctx context.Context, request FixSecurityCheckRequestObject) (FixSecurityCheckResponseObject, error)
@@ -29058,6 +29313,85 @@ func (sh *strictHandler) GetSecurityReport(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSecurityReportResponseObject); ok {
 		if err := validResponse.VisitGetSecurityReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetKnownHoles operation middleware
+func (sh *strictHandler) GetKnownHoles(w http.ResponseWriter, r *http.Request) {
+	var request GetKnownHolesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKnownHoles(ctx, request.(GetKnownHolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKnownHoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKnownHolesResponseObject); ok {
+		if err := validResponse.VisitGetKnownHolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckKnownHoles operation middleware
+func (sh *strictHandler) CheckKnownHoles(w http.ResponseWriter, r *http.Request) {
+	var request CheckKnownHolesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckKnownHoles(ctx, request.(CheckKnownHolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckKnownHoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckKnownHolesResponseObject); ok {
+		if err := validResponse.VisitCheckKnownHolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetKnownHoles operation middleware
+func (sh *strictHandler) SetKnownHoles(w http.ResponseWriter, r *http.Request) {
+	var request SetKnownHolesRequestObject
+
+	var body SetKnownHolesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetKnownHoles(ctx, request.(SetKnownHolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetKnownHoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetKnownHolesResponseObject); ok {
+		if err := validResponse.VisitSetKnownHolesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

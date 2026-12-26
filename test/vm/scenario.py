@@ -1,6 +1,7 @@
 """Walks through the panel's API like a browser, inside the test VM. Standard library only."""
 
 import base64
+import concurrent.futures
 import contextlib
 import ctypes
 import fcntl
@@ -183,6 +184,43 @@ def sites_are_separate():
     sh("chown", "s_beta:s_beta", spy)
     body, code = visit("beta.test", "/spy.php")
     assert (body, code) == ("end", "200"), (body, code)
+
+
+def send(domain, path, times, method="POST"):
+    """The codes of requests one after the other."""
+    return [sh("curl", "-s", "-m", "20", "-X", method, "--resolve", f"{domain}:80:127.0.0.1", "-o", "/dev/null", "-w", "%{http_code}", f"http://{domain}{path}", check=False) for _ in range(times)]
+
+
+@step
+def logins_and_php_are_limited():
+    for name in ("alpha", "beta"):
+        write(name, "public/login.php", "<?php echo 'form';")
+        write(name, "public/file.txt", "text")
+        write(name, "public/slow.php", "<?php sleep(2); echo 'slow';")
+        limits = {"login_limit": 2, "login_paths": ["/login.php"], "php_per_visitor": 2}
+        owner.call("PUT", f"/sites/{sites[name]}", {"config": config("php", f"{name}.test", php_version="8.4", login_limit=2)}, want=422)
+        owner.job("PUT", f"/sites/{sites[name]}", {"config": config("php", f"{name}.test", php_version="8.4", front_controller=True, **limits)})
+    assert send("alpha.test", "/login.php", 5) == ["200"] * 3 + ["429"] * 2
+    assert send("alpha.test", "//login.php/x", 1) == send("alpha.test", "/%6cogin.php", 1) == ["429"], "another spelling gets past the limit"
+    assert send("alpha.test", "/login.php", 5, "GET") == ["200"] * 5 and send("alpha.test", "/index.php", 5) == ["200"] * 5
+    assert send("beta.test", "/login.php", 1) == ["200"], "the sites share one limit"
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        slow = [pool.submit(send, "alpha.test", "/slow.php", 1, "GET") for _ in range(6)]
+        time.sleep(0.7)
+        assert send("alpha.test", "/file.txt", 1, "GET") == ["200"], "files count, too"
+        other = pool.submit(send, "beta.test", "/slow.php", 1, "GET")
+        codes = sorted(code for one in slow for code in one.result())
+        assert codes == ["200"] * 2 + ["429"] * 4, codes
+        assert other.result() == ["200"], "the sites share one limit"
+    for name in ("alpha", "beta"):
+        owner.job("PUT", f"/sites/{sites[name]}", {"config": config("php", f"{name}.test", php_version="8.4")})
+
+
+@step
+def room_for_many_connections():
+    memory = int(re.search(r"MemTotal:\s+(\d+)", open("/proc/meminfo").read()).group(1)) // 1024
+    now = int(open("/proc/sys/net/netfilter/nf_conntrack_max").read())
+    assert now >= max(32768, memory * 64), (now, memory)
 
 
 @step
@@ -528,7 +566,8 @@ def site_terminal():
 @step
 def terminal_cannot_harm_the_system():
     owner.job("POST", "/sites", {"name": "wiped", "certificate": False, "config": config("php", "wiped.test", php_version="8.4")})
-    site = next(s["id"] for s in owner.call("GET", "/sites") if s["name"] == "wiped")
+    site = sites["wiped"] = next(s["id"] for s in owner.call("GET", "/sites") if s["name"] == "wiped")
+    write("wiped", "public/mine.txt", "mine")
     files = lambda: set(sh("find", "/boot", "/etc", "/home", "/root", "/usr", "/srv/sites/alpha", "/var/lib/mysql/mysql", "/var/backups").splitlines())
     before = files()
     shell = Terminal(owner, site)
@@ -538,9 +577,10 @@ def terminal_cannot_harm_the_system():
         assert time.time() < end and not shell.ended, shell.text[-600:]
         time.sleep(0.2)
     assert not before - files(), sorted(before - files())[:20]
-    assert not os.listdir("/srv/sites/wiped/app"), "it deleted nothing at all"  # its own files are its own
+    # Its own files are its own. The panel can make the document root again meanwhile.
+    assert not os.path.exists("/srv/sites/wiped/app/public/mine.txt"), "it deleted nothing at all"
     assert visit("alpha.test")[1] == "200" and owner.call("GET", "/sites")
-    owner.job("DELETE", f"/sites/{site}")
+    owner.job("DELETE", f"/sites/{sites.pop('wiped')}")
 
 
 @step
@@ -1101,7 +1141,7 @@ def limits_hold(full, free):
     # Empty files take no storage, but are limited, too.
     code = "import os\nos.mkdir('/srv/sites/%s/app/many')\nn = 0\ntry:\n while n < 400000:\n  os.close(os.open('/srv/sites/%s/app/many/%%d' %% n, os.O_CREAT)); n += 1\nexcept OSError as e:\n print(n, e.errno)" % (full, full)
     made = sh("runuser", "-u", f"s_{full}", "--", "python3", "-c", code).split()
-    assert len(made) == 2 and made[1] == "122" and int(made[0]) > 20000, made
+    assert len(made) == 2 and made[1] == "122" and int(made[0]) > 20000, (made, state(full), limit)
     assert int(made[0]) < max(50000, os.statvfs("/srv/sites").f_files // 10) + 100, made
     sh("rm", "-r", f"/srv/sites/{full}/app/many")
     # Its database still gets into the backup, and the limit is the same afterwards.
@@ -1546,6 +1586,69 @@ def postgresql():
     assert size() == "128MB" and not sh("sh", "-c", "find /etc/postgresql -name '*bulwarkcp*'")
 
 
+def checks():
+    return {c["id"]: c for c in owner.call("GET", "/security")["checks"]}
+
+
+def guarded_wordpress():
+    """A site from before 0.1.3 is offered the new rules; one that has them isn't."""
+    blog = f"/sites/{sites['blog']}"
+    assert "wordpress" not in checks()
+    fresh = owner.call("GET", blog)["config"]
+    old = {k: v for k, v in fresh.items() if k not in ("login_limit", "login_paths")}
+    old["snippet"] = '# PHP never runs from the folder with uploads.\nlocation ~* "^/wp-content/uploads/.*\\.php(?:/|$)" {\n    return 404;\n}\n'
+    owner.job("PUT", blog, {"config": old})
+    write("blog", "wp-content/y.php", "<?php echo 6 * 7;")
+    assert visit("blog.test", "/wp-content/y.php") == ["42", "200"]
+    assert "blog" in checks()["wordpress"]["detail"]
+    owner.job("POST", "/security/wordpress/fix")
+    for _ in range(100):
+        if visit("blog.test", "/wp-content/y.php")[1] == "404":
+            break
+        time.sleep(0.3)
+    assert owner.call("GET", blog)["config"] == fresh and "wordpress" not in checks()
+    for folder in ("wp-content/", "wp-content/cache/", "wp-content/languages/"):
+        no_uploaded_php("blog", "", folder)
+    write("blog", "wp-content/plugins/direct.php", "<?php echo 6 * 7;")
+    assert visit("blog.test", "/wp-content/plugins/direct.php") == ["42", "200"]
+    for path in ("/wp-login.php", "/xmlrpc.php"):  # both count together
+        codes = send("blog.test", path, 40)
+        assert codes[-1] == "429" and (path != "/wp-login.php" or codes[0] == "200"), codes
+    pages = ("/", "/hello-world/", "/wp-login.php", "/wp-includes/css/dashicons.min.css", "/wp-json/")
+    assert [visit("blog.test", path)[1] for path in pages] == ["200"] * len(pages)
+
+
+def composer_login(name, domain, path, page):
+    """The sign-in form is limited, the site itself isn't."""
+    codes = send(domain, path, 13)
+    assert "429" not in codes[:8] and codes[-1] == "429", codes
+    assert send(domain, "/index.php" + path, 1) == ["429"], "another spelling gets past the limit"
+    assert visit(domain, page)[1] == "200" and visit(domain, "/")[1] == "200"
+
+
+def known_holes(name, package, version):
+    """The daily look finds an old package, and nothing any more after the update."""
+    owner.call("PUT", "/security/holes", {"enabled": True})
+    owner.job("POST", "/security/holes")
+    mine = lambda: next(s for s in owner.call("GET", "/security/holes")["sites"] if s["name"] == name)
+    now = mine()
+    print(f"{name}: {now['packages']} packages, holes: {[(h['package'], h['version'], h['fixed_in']) for h in now['holes']]}")
+    assert now["packages"] > 10, now
+    file = f"/srv/sites/{name}/app/vendor/composer/installed.json"
+    right = open(file).read()
+    data = json.loads(right)
+    one = next(p for p in data["packages"] if p["name"] == package)
+    one["version"] = version
+    write(name, "vendor/composer/installed.json", json.dumps(data))
+    owner.job("POST", "/security/holes")
+    found = [h for h in mine()["holes"] if h["package"] == package]
+    assert found and found[0]["version"] == version and any(h["fixed_in"] for h in found), found
+    assert checks()["holes"]["state"] == "critical" and any(name in a["title"] and "holes" in a["title"] for a in owner.call("GET", "/alerts"))
+    write(name, "vendor/composer/installed.json", right)
+    owner.job("POST", "/security/holes")
+    assert mine()["holes"] == now["holes"]
+
+
 @extra
 def wordpress():
     password = "it's \\ \"$HOME\" & <b>10%</b>"
@@ -1573,6 +1676,7 @@ def wordpress():
     assert sh("stat", "-c", "%a %U", "/srv/sites/blog/app/wp-config.php") == "600 s_blog"
     sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
     no_uploaded_php("blog", "", "wp-content/uploads/")
+    guarded_wordpress()
     again = owner.call("POST", f"/sites/{sites['blog']}/wordpress", setup)["job_id"]  # refuses a folder in use
     while (answer := owner.call("GET", f"/jobs/{again}"))["job"]["state"] in ("queued", "running"):
         time.sleep(0.3)
@@ -1729,6 +1833,9 @@ def typo3():
     change = owner.call("GET", f"/sites/{sites['typo']}")["config"] | {"domains": ["neu.test"]}
     owner.job("PUT", f"/sites/{sites['typo']}", {"config": change})
     assert visit("neu.test")[1] == "200" and "username" in visit("neu.test", "/typo3/login")[0]
+    assert owner.call("GET", f"/sites/{sites['typo']}")["config"]["login_paths"] == ["/typo3/login"]
+    composer_login("typo", "neu.test", "/typo3/login", "/typo3/login")
+    known_holes("typo", "typo3/cms-core", "v14.3.0")
 
 
 def drupal_site(name, version):
@@ -1777,6 +1884,9 @@ def symfony():
     answer = wait(owner.call("POST", f"/sites/{sites['sym']}/app", {"app": "drupal", "setup": ADMIN})["job_id"])
     assert "not empty" in answer["job"]["error"], answer
     assert owner.call("GET", f"/sites/{sites['sym']}")["config"] == before and visit("sym.test")[1] == "200"
+    owner.job("PUT", f"/sites/{sites['sym']}", {"config": before | {"login_limit": 10, "login_paths": ["/login"]}})
+    composer_login("sym", "sym.test", "/login", "/")
+    known_holes("sym", "symfony/http-foundation", "v8.0.0")
 
 
 @extra
@@ -1844,6 +1954,10 @@ def frankenphp():
     open("/tmp/frank-stop", "w").close()
     codes = load.communicate()[0].split()
     sh("rm", "/tmp/frank-stop")
+    now = owner.call("GET", f"/sites/{sites['frank']}")["config"]
+    owner.job("PUT", f"/sites/{sites['frank']}", {"config": now | {"login_limit": 2, "login_paths": ["/login"]}})
+    assert send("frank.test", "/index.php/login", 5)[3:] == ["429"] * 2 and send("frank.test", "/index.php/other", 5) == ["200"] * 5
+    runtime("frank", "8.5", runtime="frankenphp")
     assert len(codes) > 50 and set(codes) == {"200"}, (len(codes), set(codes))
     for a, b in zip(fpm, franken):
         assert b.pop("HTTPS") == ""  # FrankenPHP sets it always, and leaves it empty for plain HTTP

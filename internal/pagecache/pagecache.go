@@ -4,10 +4,8 @@ package pagecache
 import (
 	"errors"
 	"fmt"
-	"net/url"
 	"slices"
 	"strings"
-	"unicode"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
@@ -80,10 +78,8 @@ func Check(s ops.Site) error {
 	case s.PageCacheMB < MinMB:
 		return validate.Wrap("page_cache_mb", fmt.Errorf("use at least %d MB", MinMB))
 	}
-	for _, path := range s.PageCacheExclude {
-		if decoded, err := url.PathUnescape(path); err != nil || strings.ContainsFunc(decoded, unicode.IsControl) {
-			return validate.Wrap("page_cache_exclude", fmt.Errorf("%s: a %% must start a code such as %%20", path))
-		}
+	if err := validate.EscapedPaths(s.PageCacheExclude); err != nil {
+		return validate.Wrap("page_cache_exclude", err)
 	}
 	return nil
 }

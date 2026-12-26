@@ -53,6 +53,8 @@ func (p *alertPages) of(ctx context.Context, a db.Alert) (string, error) {
 		return fmt.Sprintf("/sites/%d/logs?log=error", *a.SiteID), nil
 	case "wordpress", "wordpress-failed":
 		return fmt.Sprintf("/sites/%d", topic.ID()), nil
+	case jobs.KnownHolesTopic:
+		return p.allowed(ctx, "GetKnownHoles", "/security"), nil
 	case "deploy":
 		return p.allowed(ctx, "DeploySite", fmt.Sprintf("/sites/%d/deploy", topic.ID())), nil
 	case "customer-storage":

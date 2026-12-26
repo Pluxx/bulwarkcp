@@ -105,6 +105,13 @@ func TestSiteFiles(t *testing.T) {
 		"page-cache-app": site("app", func(s *SiteInput) {
 			s.Docroot, s.Port, s.Exec, s.PageCacheSeconds, s.PageCacheMB = ".", 3000, []string{"/usr/bin/node"}, 600, 50
 		}),
+		"logins": site("php", func(s *SiteInput) {
+			s.PHPVersion, s.PHP.MaxChildren, s.PHPPerVisitor = "8.4", 80, 0
+			s.LoginLimit, s.LoginPaths = 10, []string{"/wp-login.php", "/a%22%20$b/", "/"}
+		}),
+		"logins-frankenphp": site("php", func(s *SiteInput) {
+			s.PHPVersion, s.PHP.Runtime, s.LoginLimit, s.LoginPaths = "8.5", "frankenphp", 10, []string{"/login"}
+		}),
 		"mail": site("php", func(s *SiteInput) {
 			s.PHPVersion, s.Mail, s.MailRelay, s.UID, s.RedirectDomains = "8.3", true, true, 1001, []string{"example.net"}
 			s.MailDomains = []string{"example.com", "example.net", "bank.example"} // the last isn't the site's

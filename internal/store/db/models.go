@@ -324,6 +324,13 @@ type JobLog struct {
 	Line  string
 }
 
+type KnownHole struct {
+	SiteID    int64
+	Packages  int64
+	Holes     string
+	CheckedAt int64
+}
+
 type LogCheck struct {
 	ID        int64
 	At        int64

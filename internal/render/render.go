@@ -408,6 +408,7 @@ func SetupFiles(s Server) ([]File, error) {
 	return renderAll([]item{
 		{true, "shared.tmpl", File{Path: "/etc/nginx/conf.d/bulwarkcp.conf"}},
 		{true, "paths.tmpl", File{Path: "/etc/nginx/conf.d/bulwarkcp-paths.conf"}},
+		{true, "limits.tmpl", File{Path: "/etc/nginx/conf.d/bulwarkcp-limits.conf"}},
 		{true, "server-common.tmpl", File{Path: ConfigDir + "nginx/server.conf"}},
 		{true, "tls.tmpl", File{Path: ConfigDir + "nginx/tls.conf"}},
 		{true, "acme.tmpl", File{Path: ConfigDir + "nginx/acme.conf"}},

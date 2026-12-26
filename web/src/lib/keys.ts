@@ -36,7 +36,7 @@ export const keys = {
   mail: ['mail'],
   quota: ['quota'],
   system: { all: ['system'], time: ['system', 'time'], swap: ['system', 'swap'], held: ['system', 'held'], info: ['system', 'info'], packages: ['system', 'packages'], hardware: ['system', 'hardware'], software: ['system', 'software'], panel: ['system', 'panel'], packs: ['system', 'packs'], modules: ['system', 'modules'], processes: ['system', 'processes'], ports: ['system', 'ports'], benchmarks: ['system', 'benchmarks'], probe: ['system', 'probe'] },
-  security: ['security'],
+  security: ['security'], holes: ['security', 'holes'],
   audit: (filter: object = {}) => ['audit', filter],
   revisions: { all: ['revisions'], list: (filter: object = {}) => ['revisions', 'list', filter], one: (id: number) => ['revisions', 'one', id] },
   alerts: { all: ['alerts'], list: (open: boolean) => ['alerts', { open }] },

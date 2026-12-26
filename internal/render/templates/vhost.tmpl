@@ -2,6 +2,15 @@
 {{- if .RateLimitRPS}}
 limit_req_zone $binary_remote_addr zone=bcp_{{.Name}}:1m rate={{.RateLimitRPS}}r/s;
 {{- end}}
+{{- if .LimitsLogins}}
+map "$request_method:$uri" $bcp_login_{{.Name}} {
+    default "";
+{{- range .LoginPatterns}}
+    {{nginxLiteral .}} $bcp_visitor;
+{{- end}}
+}
+limit_req_zone $bcp_login_{{.Name}} zone=bcp_login_{{.Name}}:1m rate={{.LoginLimit}}r/m;
+{{- end}}
 {{- if .PageCache}}
 {{- template "page-cache-zone" .}}
 {{- end}}
@@ -47,6 +56,9 @@ server {
 {{template "logs" .}}
 {{- if .RateLimitRPS}}
     limit_req zone=bcp_{{.Name}} burst={{mul .RateLimitRPS 2}} nodelay;
+{{- end}}
+{{- if .LimitsLogins}}
+    limit_req zone=bcp_login_{{.Name}} burst={{.LoginLimit}} nodelay;
 {{- end}}
 {{- range .DenyIPs}}
     deny {{.}};
@@ -98,6 +110,10 @@ server {
     # Asked here once, so that it knows the path of the visitor and not the one after a rewrite.
     set $bcp_page_cache ${{.PageCacheZone}};
 {{- end}}
+{{- if and .LimitsLogins .FrankenPHP}}
+    # Asked here once for the same reason: before the rewrite of "/index.php/login".
+    set $bcp_login_seen $bcp_login_{{.Name}};
+{{- end}}
 {{- if .Served}}
     root {{nginxRoot .Root}};
     disable_symlinks if_not_owner from={{.App}};
@@ -133,6 +149,7 @@ server {
         try_files $uri $uri/ {{if .Worker}}{{redirectTo .Worker}}{{else if .FrontController}}/index.php$is_args$args{{else}}=404{{end}};
     }
     location ~ "\.php(?:/|$)" {
+        limit_conn bcp_php_visitor {{.VisitorPHP}};
         fastcgi_split_path_info "^(.+?\.php)(/.*)$";
         # try_files clears $fastcgi_path_info
         set $bcp_path_info $fastcgi_path_info;

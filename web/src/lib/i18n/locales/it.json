@@ -1538,7 +1538,8 @@
    "second_factor": "Apri impostazioni",
    "auto_updates": "Apri impostazioni",
    "panel": "Apri impostazioni di accesso",
-   "updates": "Mostra aggiornamenti"
+   "updates": "Mostra aggiornamenti",
+   "holes": "Mostra le falle"
   },
   "settings.access": {
    "title": "Indirizzo del pannello",
@@ -2671,7 +2672,15 @@
    "speed": "Velocità",
    "mail": "Può inviare email",
    "history": "Cronologia",
-   "mailUse": "Tramite il provider di posta di questo server. Il sito non ne conosce mai la password. Il sito di un cliente senza un certificato proprio invia con il mittente configurato, e le risposte arrivano all’indirizzo del sito."
+   "mailUse": "Tramite il provider di posta di questo server. Il sito non ne conosce mai la password. Il sito di un cliente senza un certificato proprio invia con il mittente configurato, e le risposte arrivano all’indirizzo del sito.",
+   "signIn": "Pagine di accesso",
+   "signInText": "I programmi che indovinano le password inviano il modulo di continuo. Aprire la pagina non conta.",
+   "loginLimit": "Tentativi al minuto per visitatore",
+   "loginLimitHelp": "10 va bene per la maggior parte dei siti, 0 significa nessun limite. Dietro un proxy come Cloudflare molti visitatori condividono un indirizzo: scegli un valore più alto.",
+   "loginPaths": "Percorsi a cui vengono inviati i moduli",
+   "loginPathsHelp": "Uno per riga. WordPress: /wp-login.php e /xmlrpc.php, TYPO3: /typo3/login, Drupal: /user/login, Symfony: di solito /login.",
+   "perVisitor": "Richieste PHP contemporanee per visitatore",
+   "perVisitorHelp": "Impedisce a un solo indirizzo di occupare tutto PHP. 0 significa automatico: 100, o di più se PHP risponde a molte richieste insieme. Immagini e altri file non contano."
   },
   "sites.settingsErrors": {
    "range": "Inserisci un numero intero da {min} a {max}.",
@@ -2687,7 +2696,8 @@
    "to": "Inserisci un percorso che inizia con una barra, o un indirizzo completo con https://.",
    "tooMany": "Inserire al massimo {max} percorsi.",
    "urlPath": "“{name}” non è un percorso come /members.",
-   "zone": "Scegli un fuso orario dall’elenco, ad esempio Europe/Berlin."
+   "zone": "Scegli un fuso orario dall’elenco, ad esempio Europe/Berlin.",
+   "noLogin": "Inserisci almeno un percorso di accesso, ad es. /login."
   },
   "sites.wordpressCheck": {
    "noTitle": "Inserisci un titolo per il sito.",
@@ -4388,7 +4398,10 @@
    "from": "Da",
    "to": "A",
    "code": "Stato",
-   "auto_certificates": "Richiedi certificati per i nuovi siti"
+   "auto_certificates": "Richiedi certificati per i nuovi siti",
+   "login_limit": "Tentativi di accesso al minuto per visitatore",
+   "login_paths": "Percorsi dei moduli di accesso",
+   "php_per_visitor": "Richieste PHP contemporanee per visitatore"
   },
   "history.link": {
    "history": "Cronologia"
@@ -4878,6 +4891,32 @@
    "label": "Tipi di test",
    "once": "Una volta",
    "repeated": "Ripetuti"
+  },
+  "security.holes": {
+   "title": "Falle note nei pacchetti PHP",
+   "about": "Una volta al giorno il pannello confronta i pacchetti di TYPO3, Symfony, Drupal e di altri progetti Composer con l’elenco pubblico delle falle di sicurezza.",
+   "sends": "Per questo packagist.org riceve i nomi dei pacchetti che provengono da lì e l’indirizzo di questo server. Non riceve nomi di siti, versioni o pacchetti privati.",
+   "toggle": "Cerca le falle note una volta al giorno",
+   "check": "Controlla ora",
+   "none": "Non è ancora stato trovato alcun progetto Composer.",
+   "fine": "Nessuna falla nota in {count} pacchetti.",
+   "checked": "Controllato",
+   "severity": "Gravità",
+   "package": "Pacchetto",
+   "installed": "Installato",
+   "fixed": "Corretto in",
+   "hole": "Falla",
+   "open": "Non noto",
+   "newTab": "(si apre in una nuova scheda)",
+   "update": "Per chiuderle, aggiorna i pacchetti con Composer, prima su una copia, oppure tramite il tuo deployment.",
+   "private": "Nessun pacchetto proviene da packagist.org, quindi non è stato possibile controllarne alcuno."
+  },
+  "security.severity": {
+   "critical": "Critica",
+   "high": "Alta",
+   "medium": "Media",
+   "low": "Bassa",
+   "unknown": "Non nota"
   }
  },
  "server": {
@@ -7231,6 +7270,31 @@
   "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Il limite è di {0} GB. Superarlo può comportare costi aggiuntivi o rallentare il server, a seconda del provider. Controllare il traffico dei siti o modificare il limite in Monitoraggio.",
   "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} funziona solo nelle reti private, quindi nessuna autorità pubblica può verificarlo. Caricare invece un certificato proprio.",
   "Choose 1 to 30 days.": "Scegliere da 1 a 30 giorni.",
-  "Choose 1, 3, 6 or 24 hours.": "Scegliere 1, 3, 6 o 24 ore."
+  "Choose 1, 3, 6 or 24 hours.": "Scegliere 1, 3, 6 o 24 ore.",
+  "Asking packagist.org about {0} packages": "Richiesta a packagist.org su {0} pacchetti",
+  "Enter at least one path where people sign in.": "Inserisci almeno un percorso di accesso.",
+  "Holes in plugins mostly let attackers store a PHP file and open it. Programs also guess passwords there all day.": "Le falle nei plugin permettono per lo più di salvare un file PHP e di aprirlo. Inoltre ci sono programmi che vi indovinano password tutto il giorno.",
+  "Its list of packages changed at the same time.": "Il suo elenco di pacchetti è cambiato nello stesso momento.",
+  "Its list of packages is too large.": "Il suo elenco di pacchetti è troppo grande.",
+  "Known holes in PHP packages": "Falle note nei pacchetti PHP",
+  "Known holes: {0}, in {1}. Update them with Composer. The page Security names the versions that fix them.": "Falle note: {0}, in {1}. Aggiorna i pacchetti con Composer. La pagina Sicurezza indica le versioni che le correggono.",
+  "Look for known holes in PHP packages": "Cerca falle note nei pacchetti PHP",
+  "No site uses a package with a known hole.": "Nessun sito usa un pacchetto con una falla nota.",
+  "Nobody looks for them. An administrator can switch the daily check on below.": "Nessuno le cerca. Un amministratore può attivare il controllo quotidiano qui sotto.",
+  "Protect the WordPress sites": "Proteggi i siti WordPress",
+  "Protect these sites": "Proteggi questi siti",
+  "Protect {0}": "Proteggi {0}",
+  "Sites that use packages with known holes: {0}. The list below names the versions that fix them.": "Siti che usano pacchetti con falle note: {0}. L’elenco qui sotto indica le versioni che le correggono.",
+  "Sites with known holes: {0} of {1}": "Siti con falle note: {0} su {1}",
+  "Switch the check for known holes on first.": "Attiva prima il controllo delle falle note.",
+  "TYPO3, Symfony, Drupal and their extensions get security updates that somebody has to install with Composer.": "TYPO3, Symfony, Drupal e le loro estensioni ricevono aggiornamenti di sicurezza che qualcuno deve installare con Composer.",
+  "The check hasn't worked for days. The job names the reason.": "Il controllo non funziona da giorni. Il processo ne indica il motivo.",
+  "The first check hasn't finished yet.": "Il primo controllo non è ancora terminato.",
+  "The packages of {0} sites could not be read. The log names them.": "Non è stato possibile leggere i pacchetti di {0} siti. Il registro li indica.",
+  "The site {0} uses packages with known security holes": "Il sito {0} usa pacchetti con falle di sicurezza note",
+  "These sites still run PHP files from the folders for caches and uploads, or let anybody try passwords without a limit: {0}.": "Questi siti eseguono ancora file PHP dalle cartelle per cache e caricamenti, o lasciano provare password a chiunque senza limite: {0}.",
+  "{0}: {1} packages, {2} known holes": "{0}: {1} pacchetti, {2} falle note",
+  "{0}: {1} reports name no versions that can be compared": "{0}: {1} avvisi non indicano versioni confrontabili",
+  "No package comes from packagist.org, so none could be checked.": "Nessun pacchetto proviene da packagist.org, quindi non è stato possibile controllarne alcuno."
  }
 }

@@ -12,8 +12,10 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/apps"
 	"bulwarkcp/internal/costs"
 	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -215,7 +217,9 @@ func (s *Server) siteChecks(ctx context.Context) ([]securityCheck, error) {
 	for i := range certs {
 		byID[certs[i].ID] = &certs[i]
 	}
-	var open, broken []string
+	var open, broken, unprotected []string
+	var unprotectedIDs []int64
+	composer := false
 	for _, site := range sites {
 		if site.State == "trashed" || !who(ctx).CanSite(site.ID) {
 			continue
@@ -229,6 +233,18 @@ func (s *Server) siteChecks(ctx context.Context) ([]securityCheck, error) {
 			open = append(open, site.Name)
 		case "failed", "expired", "expiring":
 			broken = append(broken, site.Name)
+		}
+		if app, ok := apps.Find(site.App); ok && app.Kind == "php" {
+			composer = true
+		}
+		if site.App == "wordpress" {
+			c, err := siteconf.Parse(site)
+			if err != nil {
+				return nil, err
+			}
+			if c.Kind == "php" && siteconf.ProtectWordPress(&c) {
+				unprotected, unprotectedIDs = append(unprotected, site.Name), append(unprotectedIDs, site.ID)
+			}
 		}
 	}
 	https := newCheck("https", "HTTPS", "Without a valid certificate, others can read and change what visitors send, passwords included.")
@@ -271,7 +287,20 @@ func (s *Server) siteChecks(ctx context.Context) ([]securityCheck, error) {
 			return nil, err
 		}
 	}
-	return []securityCheck{https, backups}, nil
+	checks := []securityCheck{https, backups}
+	if len(unprotected) > 0 {
+		checks = append(checks, newCheck("wordpress", "WordPress", "Holes in plugins mostly let attackers store a PHP file and open it. Programs also guess passwords there all day.").
+			is(stateWarning, "These sites still run PHP files from the folders for caches and uploads, or let anybody try passwords without a limit: %s.", shortList(unprotected)).
+			fixedBy("Protect these sites", jobs.ProtectWordPressSpec(unprotectedIDs)))
+	}
+	holes, err := s.holesCheck(ctx, composer)
+	if err != nil {
+		return nil, err
+	}
+	if holes != nil {
+		checks = append(checks, *holes)
+	}
+	return checks, nil
 }
 
 // bareStacks lists stacks without a backup plan, for those who may see stacks.

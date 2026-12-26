@@ -51,18 +51,9 @@ func wordPressSite(c apigen.SiteConfig) error {
 	return badInput("domains", "WordPress needs a domain without *.")
 }
 
-// noUploadedPHP: a plugin that lets a PHP file through must not become a way to run it.
-const noUploadedPHP = `# PHP never runs from the folder with uploads.
-location ~* "^/wp-content/uploads/.*\.php(?:/|$)" {
-    return 404;
-}
-`
-
 func configureWordPress(c *apigen.SiteConfig) {
 	c.FrontController = true // for readable addresses
-	if !strings.Contains(c.Snippet, noUploadedPHP) {
-		c.Snippet = noUploadedPHP + c.Snippet
-	}
+	siteconf.ProtectWordPress(c)
 }
 
 // newWordPress checks the part of a new site that belongs to WordPress. It returns nil for other sites.

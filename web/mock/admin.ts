@@ -7,7 +7,25 @@ const unit = (name: string, memory: number, active = 'active') => ({ name, activ
 export const mockServices = [unit('nginx', 58), unit('mariadb', 640), unit('docker', 0, 'inactive'), unit('ssh', 6), unit('php8.4-fpm', 0, 'inactive'), { ...unit('crowdsec', 0, 'inactive'), installed: false }];
 
 /** Settings, server, security, audit log, users and notification channels. */
+const holesOff = new WeakSet<object>();
+
 export const adminHandlers = {
+  getKnownHoles: ({ world }): S['KnownHoles'] => ({
+    enabled: !holesOff.has(world),
+    sites: holesOff.has(world) ? [] : [
+      { site_id: 1, name: 'shop', checked_at: world.now() - 7200, packages: 184, holes: [
+        { package: 'symfony/http-foundation', version: '7.4.1', fixed_in: '7.4.8', title: 'CVE-2026-149602: Malformed values in a trusted header let clients choose their address', cve: 'CVE-2026-149602', link: 'https://symfony.com/cve-2026-149602', severity: 'medium' },
+        { package: 'typo3/cms-core', version: '14.3.13', fixed_in: '14.3.14', title: 'TYPO3-CORE-SA-2026-040: Privilege Escalation in Application Context Handling', cve: 'CVE-2026-149849', link: 'https://news.typo3.com/security/advisory/typo3-core-sa-2026-040', severity: 'high' },
+        { package: 'example/forms', version: '2.0.0', fixed_in: '', title: 'Cross-site scripting in a field', cve: '', link: '', severity: 'unknown' },
+      ] },
+      { site_id: 2, name: 'blog', checked_at: world.now() - 7200, packages: 61, holes: [] },
+    ],
+  }),
+  setKnownHoles({ world, body }) {
+    if (body.enabled) holesOff.delete(world);
+    else holesOff.add(world);
+  },
+  checkKnownHoles: ({ world }) => startJob(world, 'security.holes', 'Look for known holes in PHP packages'),
   updateSettings({ world, body }) {
     if (body.hostname && !body.hostname.includes('.')) throw new MockError(400, 'invalid', 'Enter a full host name such as panel.example.com.', 'hostname');
     const moved = ['hostname', 'panel_ips'].some((key) => JSON.stringify(world.settings[key as 'hostname']) !== JSON.stringify(body[key]));
@@ -21,6 +39,7 @@ export const adminHandlers = {
       { id: 'updates', title: 'Security updates are waiting', state: 'critical', detail: '2 packages: openssl, curl', why: 'Known holes are attacked within hours.', fix: 'Install security updates' },
       { id: 'https', title: 'Sites without a certificate', state: 'warning', detail: 'legacy.example.com', why: 'Passwords and cookies travel readable for everyone on the way.' },
       { id: 'crowdsec', title: 'Protection from attackers', state: 'unknown', detail: 'Neither fail2ban nor CrowdSec is installed.', why: 'It blocks addresses that try passwords or scan for holes.', fix: 'Install fail2ban' },
+      { id: 'holes', title: 'Known holes in PHP packages', state: 'critical', detail: 'Sites that use packages with known holes: shop. The list below names the versions that fix them.', why: 'TYPO3, Symfony, Drupal and their extensions get security updates that somebody has to install with Composer.' },
       { id: 'firewall', title: 'The firewall is on', state: 'ok', detail: '4 rules', why: 'Only wanted ports are reachable.' },
       { id: 'second_factor', title: 'Everyone needs a second factor', state: 'ok', detail: 'Required for all accounts', why: 'A stolen password alone is not enough.' },
     ],

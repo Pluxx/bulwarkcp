@@ -59,6 +59,7 @@ func configureApp(app apps.App, c *apigen.SiteConfig) error {
 	c.Docroot, c.FrontController = app.Docroot, app.Kind == "php"
 	c.LockCode, c.WritablePaths = app.Writable != nil, append([]string{}, app.Writable...)
 	c.Php.MaxExecutionS = max(c.Php.MaxExecutionS, app.MaxExecutionS)
+	siteconf.LimitLogins(c, app.Logins)
 	if !strings.Contains(c.Snippet, app.Snippet) {
 		c.Snippet = app.Snippet + c.Snippet
 	}

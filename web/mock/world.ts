@@ -17,7 +17,7 @@ export const siteConfig = (domain: string, more: Partial<S['SiteConfig']> = {}):
   kind: 'php', domains: [domain], redirect_domains: [`www.${domain}`], docroot: 'public', php_version: '8.4',
   php: { memory_mb: 256, upload_mb: 64, max_execution_s: 60, max_children: 5, display_errors: false }, front_controller: true, command: [], port: 0,
   limits: { memory_mb: 512, cpu_percent: 100, tasks: 128 }, https_redirect: true, hsts: true, maintenance: false, lock_code: false, writable_paths: ['public/uploads'],
-  allow_ips: [], deny_ips: [], rate_limit_rps: 20, hotlink_protection: false, redirects: [{ from: '/old', to: '/new', code: 301 }], snippet: '', memcached_mb: 0, redis_mb: 64, basic_auth_users: [], ...more,
+  allow_ips: [], deny_ips: [], rate_limit_rps: 20, login_limit: 10, login_paths: ['/wp-login.php', '/xmlrpc.php'], hotlink_protection: false, redirects: [{ from: '/old', to: '/new', code: 301 }], snippet: '', memcached_mb: 0, redis_mb: 64, basic_auth_users: [], ...more,
 });
 
 /** Like internal/jobs/cancel.go: stopping these would leave a site half made. */

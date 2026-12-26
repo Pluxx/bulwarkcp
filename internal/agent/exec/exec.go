@@ -45,6 +45,7 @@ var (
 	Du              = Bin{"/usr/bin/du"}
 	Cp              = Bin{"/usr/bin/cp"}
 	Rmmod           = Bin{"/usr/sbin/rmmod"}
+	Modprobe        = Bin{"/usr/sbin/modprobe"}
 	Nft             = Bin{"/usr/sbin/nft"}
 	AptGet          = Bin{"/usr/bin/apt-get"}
 	Apt             = Bin{"/usr/bin/apt"}

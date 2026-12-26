@@ -1538,7 +1538,8 @@
    "second_factor": "Einstellungen öffnen",
    "auto_updates": "Einstellungen öffnen",
    "panel": "Zugriffseinstellungen öffnen",
-   "updates": "Updates anzeigen"
+   "updates": "Updates anzeigen",
+   "holes": "Lücken anzeigen"
   },
   "settings.access": {
    "title": "Adresse des Panels",
@@ -2671,7 +2672,15 @@
    "speed": "Geschwindigkeit",
    "mail": "Darf E-Mails senden",
    "history": "Verlauf",
-   "mailUse": "Über den Mail-Anbieter dieses Servers. Die Website erfährt dessen Passwort nie. Die Website eines Kunden ohne eigenes Zertifikat sendet mit dem eingestellten Absender, und Antworten gehen an die Adresse der Website."
+   "mailUse": "Über den Mail-Anbieter dieses Servers. Die Website erfährt dessen Passwort nie. Die Website eines Kunden ohne eigenes Zertifikat sendet mit dem eingestellten Absender, und Antworten gehen an die Adresse der Website.",
+   "signIn": "Anmeldeseiten",
+   "signInText": "Programme, die Passwörter erraten, senden das Anmeldeformular immer wieder. Das Öffnen der Seite zählt nicht.",
+   "loginLimit": "Versuche pro Minute und Besucher",
+   "loginLimitHelp": "10 passt für die meisten Websites, 0 bedeutet kein Limit. Hinter einem Proxy wie Cloudflare teilen sich viele Besucher eine Adresse: Wählen Sie dort mehr.",
+   "loginPaths": "Pfade, an die die Formulare gesendet werden",
+   "loginPathsHelp": "Einer pro Zeile. WordPress: /wp-login.php und /xmlrpc.php, TYPO3: /typo3/login, Drupal: /user/login, Symfony: meist /login.",
+   "perVisitor": "Gleichzeitige PHP-Anfragen pro Besucher",
+   "perVisitorHelp": "Verhindert, dass eine Adresse das ganze PHP belegt. 0 bedeutet automatisch: 100, oder mehr, wenn PHP viele Anfragen gleichzeitig beantwortet. Bilder und andere Dateien zählen nicht."
   },
   "sites.settingsErrors": {
    "range": "Geben Sie eine ganze Zahl von {min} bis {max} ein.",
@@ -2687,7 +2696,8 @@
    "to": "Geben Sie einen Pfad ein, der mit einem Schrägstrich beginnt, oder eine vollständige Adresse mit https://.",
    "tooMany": "Geben Sie höchstens {max} Pfade ein.",
    "urlPath": "„{name}“ ist kein Pfad wie /members.",
-   "zone": "Eine Zeitzone aus der Liste wählen, zum Beispiel Europe/Berlin."
+   "zone": "Eine Zeitzone aus der Liste wählen, zum Beispiel Europe/Berlin.",
+   "noLogin": "Geben Sie mindestens einen Pfad an, an dem man sich anmeldet, z. B. /login."
   },
   "sites.wordpressCheck": {
    "noTitle": "Geben Sie einen Titel für die Website ein.",
@@ -4388,7 +4398,10 @@
    "from": "Von",
    "to": "An",
    "code": "Status",
-   "auto_certificates": "Zertifikate für neue Websites anfordern"
+   "auto_certificates": "Zertifikate für neue Websites anfordern",
+   "login_limit": "Anmeldeversuche pro Minute und Besucher",
+   "login_paths": "Pfade der Anmeldeformulare",
+   "php_per_visitor": "Gleichzeitige PHP-Anfragen pro Besucher"
   },
   "history.link": {
    "history": "Verlauf"
@@ -4878,6 +4891,32 @@
    "label": "Arten von Tests",
    "once": "Einmalig",
    "repeated": "Wiederholt"
+  },
+  "security.holes": {
+   "title": "Bekannte Lücken in PHP-Paketen",
+   "about": "Einmal am Tag vergleicht das Panel die Pakete von TYPO3, Symfony, Drupal und anderen Composer-Projekten mit der öffentlichen Liste der Sicherheitslücken.",
+   "sends": "Dafür erhält packagist.org die Namen der Pakete, die von dort stammen, und die Adresse dieses Servers. Es erhält keine Namen von Websites, keine Versionen und keine privaten Pakete.",
+   "toggle": "Einmal am Tag nach bekannten Lücken suchen",
+   "check": "Jetzt prüfen",
+   "none": "Bisher wurde kein Composer-Projekt gefunden.",
+   "fine": "Keine bekannten Lücken in {count} Paketen.",
+   "checked": "Geprüft",
+   "severity": "Schweregrad",
+   "package": "Paket",
+   "installed": "Installiert",
+   "fixed": "Behoben in",
+   "hole": "Lücke",
+   "open": "Nicht bekannt",
+   "newTab": "(öffnet in neuem Tab)",
+   "update": "Um sie zu schließen, aktualisieren Sie die Pakete mit Composer, am besten zuerst auf einer Kopie, oder über Ihr Deployment.",
+   "private": "Kein Paket stammt von packagist.org, daher konnte keines geprüft werden."
+  },
+  "security.severity": {
+   "critical": "Kritisch",
+   "high": "Hoch",
+   "medium": "Mittel",
+   "low": "Niedrig",
+   "unknown": "Nicht bekannt"
   }
  },
  "server": {
@@ -7231,6 +7270,31 @@
   "Your limit is {0} GB. More may cost extra or slow the server down, depending on your hoster. Look at the traffic of your sites, or change the limit under Monitoring.": "Das Limit beträgt {0} GB. Mehr kann je nach Hoster zusätzlich kosten oder den Server verlangsamen. Den Datenverkehr der Websites ansehen oder das Limit unter Überwachung ändern.",
   "{0} only works in private networks, so no public authority can check it. Upload a certificate of your own instead.": "{0} funktioniert nur in privaten Netzen, daher kann keine öffentliche Zertifizierungsstelle den Namen prüfen. Stattdessen ein eigenes Zertifikat hochladen.",
   "Choose 1 to 30 days.": "1 bis 30 Tage wählen.",
-  "Choose 1, 3, 6 or 24 hours.": "1, 3, 6 oder 24 Stunden wählen."
+  "Choose 1, 3, 6 or 24 hours.": "1, 3, 6 oder 24 Stunden wählen.",
+  "Asking packagist.org about {0} packages": "packagist.org wird nach {0} Paketen gefragt",
+  "Enter at least one path where people sign in.": "Geben Sie mindestens einen Pfad an, an dem man sich anmeldet.",
+  "Holes in plugins mostly let attackers store a PHP file and open it. Programs also guess passwords there all day.": "Über Lücken in Plugins legen Angreifer meist eine PHP-Datei ab und öffnen sie. Außerdem erraten Programme dort den ganzen Tag Passwörter.",
+  "Its list of packages changed at the same time.": "Die Paketliste wurde gleichzeitig geändert.",
+  "Its list of packages is too large.": "Die Paketliste ist zu groß.",
+  "Known holes in PHP packages": "Bekannte Lücken in PHP-Paketen",
+  "Known holes: {0}, in {1}. Update them with Composer. The page Security names the versions that fix them.": "Bekannte Lücken: {0}, in {1}. Aktualisieren Sie die Pakete mit Composer. Die Seite Sicherheit nennt die Versionen, die sie beheben.",
+  "Look for known holes in PHP packages": "Nach bekannten Lücken in PHP-Paketen suchen",
+  "No site uses a package with a known hole.": "Keine Website verwendet ein Paket mit einer bekannten Lücke.",
+  "Nobody looks for them. An administrator can switch the daily check on below.": "Niemand sucht danach. Ein Administrator kann die tägliche Prüfung weiter unten einschalten.",
+  "Protect the WordPress sites": "Die WordPress-Websites schützen",
+  "Protect these sites": "Diese Websites schützen",
+  "Protect {0}": "{0} schützen",
+  "Sites that use packages with known holes: {0}. The list below names the versions that fix them.": "Websites mit Paketen, die bekannte Lücken haben: {0}. Die Liste unten nennt die Versionen, die sie beheben.",
+  "Sites with known holes: {0} of {1}": "Websites mit bekannten Lücken: {0} von {1}",
+  "Switch the check for known holes on first.": "Schalten Sie zuerst die Prüfung auf bekannte Lücken ein.",
+  "TYPO3, Symfony, Drupal and their extensions get security updates that somebody has to install with Composer.": "TYPO3, Symfony, Drupal und ihre Erweiterungen erhalten Sicherheitsupdates, die jemand mit Composer installieren muss.",
+  "The check hasn't worked for days. The job names the reason.": "Die Prüfung hat seit Tagen nicht funktioniert. Der Job nennt den Grund.",
+  "The first check hasn't finished yet.": "Die erste Prüfung ist noch nicht fertig.",
+  "The packages of {0} sites could not be read. The log names them.": "Die Pakete von {0} Websites konnten nicht gelesen werden. Das Protokoll nennt sie.",
+  "The site {0} uses packages with known security holes": "Die Website {0} verwendet Pakete mit bekannten Sicherheitslücken",
+  "These sites still run PHP files from the folders for caches and uploads, or let anybody try passwords without a limit: {0}.": "Diese Websites führen noch PHP-Dateien aus den Ordnern für Caches und Uploads aus oder lassen jeden ohne Limit Passwörter ausprobieren: {0}.",
+  "{0}: {1} packages, {2} known holes": "{0}: {1} Pakete, {2} bekannte Lücken",
+  "{0}: {1} reports name no versions that can be compared": "{0}: {1} Meldungen nennen keine vergleichbaren Versionen",
+  "No package comes from packagist.org, so none could be checked.": "Kein Paket stammt von packagist.org, daher konnte keines geprüft werden."
  }
 }

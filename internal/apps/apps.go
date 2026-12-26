@@ -24,6 +24,8 @@ type App struct {
 	Admin bool
 	// Login is the path of the sign-in page.
 	Login string
+	// Logins are the paths that its sign-in forms are sent to.
+	Logins []string
 	// Writable folders while the rest of the code is locked. Nil: the code stays open.
 	Writable []string
 	Snippet  string
@@ -69,12 +71,12 @@ location ~* "\.(?:bak|engine|inc|install|make|module|orig|po|profile|save|sh|sql
 // All lists the apps. WordPress has an installer of its own, because it is no Composer project.
 var All = []App{
 	{
-		ID: "typo3", Name: "TYPO3", Kind: "php", Docroot: "public", Admin: true, Login: "/typo3/", Snippet: typo3Snippet, MaxExecutionS: 240,
+		ID: "typo3", Name: "TYPO3", Kind: "php", Docroot: "public", Admin: true, Login: "/typo3/", Logins: []string{"/typo3/login"}, Snippet: typo3Snippet, MaxExecutionS: 240,
 		Writable: []string{"config", "var", "public/fileadmin", "public/typo3temp"},
 		Cron:     &Cron{Name: "TYPO3 scheduler", Schedule: "*:0/15", Command: []string{"php", "vendor/bin/typo3", "scheduler:run"}, TimeoutS: 3600},
 	},
 	{
-		ID: "drupal", Name: "Drupal", Kind: "php", Docroot: "web", Admin: true, Login: "/user/login", Snippet: drupalSnippet,
+		ID: "drupal", Name: "Drupal", Kind: "php", Docroot: "web", Admin: true, Login: "/user/login", Logins: []string{"/user/login"}, Snippet: drupalSnippet,
 		Writable: []string{"web/sites/default/files"},
 		Cron:     &Cron{Name: "Drupal cron", Schedule: "hourly", Command: []string{"php", "vendor/bin/dr", "system:cron"}, TimeoutS: 3600},
 	},

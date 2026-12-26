@@ -1,0 +1,10 @@
+# Managed by BulwarkCP; changes are overwritten.
+# A file of its own for the same reason as bulwarkcp-paths.conf.
+# Who a visitor is for the limits: the address, or the first half of an IPv6 one, because a single visitor has all of the second half.
+# In binary, because the text of an address leaves out zeros.
+map $binary_remote_addr $bcp_visitor {
+    default $binary_remote_addr;
+    "~(?s)^(?<bcp_network>.{8}).{8}$" $bcp_network;
+}
+# One zone for all sites: it only holds the requests that run right now. No site can have its name, because names have no underscore.
+limit_conn_zone "$bcp_visitor $server_name" zone=bcp_php_visitor:1m;

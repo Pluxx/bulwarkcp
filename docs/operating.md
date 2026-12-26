@@ -38,6 +38,14 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
 - Blocking countries for websites, too, can stop certificates from renewing, because Let's Encrypt checks from several countries.
 - Country blocks go by where a network is registered. A VPN gets around them.
 
+## Attacks on the sites
+- New WordPress, TYPO3 and Drupal sites limit how often a visitor can send the sign-in form: 10 times a minute, 30 for WordPress, whose app and Jetpack use the same way in. For Symfony and your own apps, enter the path under
+  Settings, Access of the site. Raise the limit for sites behind a proxy such as Cloudflare, where many visitors share an address.
+- WordPress sites from before version 0.1.3 keep their old rules until you press "Protect these sites" under Security. A plugin that needs its own PHP file in a
+  folder such as `wp-content/cache` stops working then; remove the rule from the nginx rules of the site if you have one.
+- The check for known holes under Security covers Composer projects only. It doesn't install anything: update with Composer. Plugins of WordPress aren't in the list, so
+  keep them up to date.
+
 ## Updates
 - Setting PHP back after errors reopens the security holes that the update closed. You get a critical alert; fix the site, then update again.
 - The panel stays within a PHP version, for example 8.4. Moving to 8.5 is your decision, for each site.
@@ -65,6 +73,8 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
   The panel shows before that what is sent and what the provider says about storage and training. Check whether you may send that data.
 - The assistant sends what you ask about: also log lines, files of a site that you allow it to read, and the summary in the report if you switch it on. Addresses and
   known passwords are masked.
+- The check for known holes sends the names of PHP packages from packagist.org there once a day, never names of sites, versions or private packages. It is off until you
+  switch it on.
 - The log check sends only numbers and fixed words: no log line, address, name, domain or path.
 - Google's free tier may use what you send for training. In the EEA, Switzerland and the UK use a Google project with billing.
 - The processor test of the benchmark publishes its result on geekbench.com. It is off until you choose it.

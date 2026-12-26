@@ -44,7 +44,7 @@
     command: 'Start command', commandHelp: 'Runs in the site’s files without a shell, e.g. node server.js', port: 'Port', portHelp: 'The app has to listen here on 127.0.0.1. It also finds the number in the variable PORT.', proxyPort: 'Requests are passed on to this port on 127.0.0.1.',
     limits: 'Limits', limitsText: 'At most {memory} memory, {cpu} % processor, {tasks} processes', limitsLocked: 'Only an admin can change this, because it takes memory and processor time from all other sites.', memory: 'Memory (MB)', memoryHelp: 'Above it, the site’s processes are ended.', cpu: 'Processor (%)', cpuHelp: '100 is one full core.', tasks: 'Processes and threads', suggested: 'Sensible for one busy site on this server: {memory} memory and {cpu} % processor.', suggestedPhp: 'Sensible for one busy site on this server: {memory} memory, {cpu} % processor and {count} requests at the same time.', fill: 'Fill in',
     caches: 'Caches', cachesText: 'On: {names}', cachesOff: 'Fast storage in memory, only for this site. Off', redis: 'Redis', redisHelp: 'Your app finds it through the variable REDIS_SOCKET.', memcached: 'Memcached', memcachedHelp: 'Your app finds it through the variable MEMCACHED_SOCKET.', size: 'Memory (MB)',
-    tabs: 'Parts of the settings', speed: 'Speed', danger: 'Danger zone', history: 'History', access: 'Access', accessText: 'Who may open the site', allow: 'Only these addresses may visit', allowHelp: 'One IP address or network per line. Empty means everyone.', deny: 'Blocked addresses', denyHelp: 'One IP address or network per line, e.g. 203.0.113.0/24.', rate: 'Requests per second and visitor', rateHelp: 'Slows down attacks and bots. 0 means no limit; 20 suits most sites. Short peaks are allowed.', hotlink: 'Keep other sites from embedding your images and videos',
+    tabs: 'Parts of the settings', speed: 'Speed', danger: 'Danger zone', history: 'History', access: 'Access', accessText: 'Who may open the site', allow: 'Only these addresses may visit', allowHelp: 'One IP address or network per line. Empty means everyone.', deny: 'Blocked addresses', denyHelp: 'One IP address or network per line, e.g. 203.0.113.0/24.', rate: 'Requests per second and visitor', signIn: 'Sign-in pages', signInText: 'Programs that guess passwords send the sign-in form again and again. Opening the page doesn’t count.', loginLimit: 'Attempts per minute and visitor', loginLimitHelp: '10 suits most sites, 0 means no limit. Behind a proxy such as Cloudflare many visitors share one address: choose more there.', loginPaths: 'Paths that the forms are sent to', loginPathsHelp: 'One per line. WordPress: /wp-login.php and /xmlrpc.php, TYPO3: /typo3/login, Drupal: /user/login, Symfony: mostly /login.', perVisitor: 'PHP requests at the same time per visitor', perVisitorHelp: 'Keeps one address from using all of PHP. 0 means automatic: 100, or more if PHP answers many requests at the same time. Images and other files don’t count.', rateHelp: 'Slows down attacks and bots. 0 means no limit; 20 suits most sites. Short peaks are allowed.', hotlink: 'Keep other sites from embedding your images and videos',
     protect: 'Maintenance and protection', maintenance: 'Maintenance mode', maintenanceHelp: 'Visitors see a maintenance page. Files, SFTP and scheduled commands keep working.', lock: 'Lock the code', lockHelp: 'The running site can no longer change its own files, so a break-in cannot plant code. You, deploys, SFTP and scheduled commands still can. Updates from inside the site, as in WordPress, do not work while it is on.', writable: 'Folders the site may still write to', writableHelp: 'One per line, e.g. public/uploads or var.',
     redirects: 'Redirects', redirectsText: 'Send visitors from an old address to a new one', snippet: 'Own nginx rules', snippetText: 'For experts: added to the web server configuration of this site', snippetSet: 'One line is added to the web server configuration of this site|{count} lines are added to the web server configuration of this site', snippetHelp: 'Only rules that cannot harm other sites are accepted, such as add_header, location, rewrite, return and expires. The preview shows where they end up. To block a PHP file, use location ~ "^/name\\.php(?:/|$)", because location = /name.php leaves /name.php/ open.', snippetLabel: 'nginx rules of this site',
   });
@@ -76,7 +76,7 @@
   const config = $derived(toConfig(draft, site.config.basic_auth_users));
   const missing = $derived(site.certificate?.not_after ? uncovered([...config.domains, ...config.redirect_domains], site.certificate.domains) : []);
 
-  const FIELDS = [...Object.keys(RANGES), 'domains', 'redirect_domains', 'php_version', 'php.runtime', 'php.worker_script', 'php.timezone', 'php.opcache', 'mail', 'command', 'docroot', 'writable_paths', 'allow_ips', 'deny_ips', 'snippet', 'performance', 'page_cache', 'page_cache.exclude', ...Array.from({ length: 500 }, (_, i) => [`redirects.${i}.from`, `redirects.${i}.to`]).flat()];
+  const FIELDS = [...Object.keys(RANGES), 'domains', 'redirect_domains', 'php_version', 'php.runtime', 'php.worker_script', 'php.timezone', 'php.opcache', 'mail', 'command', 'docroot', 'writable_paths', 'login_paths', 'allow_ips', 'deny_ips', 'snippet', 'performance', 'page_cache', 'page_cache.exclude', ...Array.from({ length: 500 }, (_, i) => [`redirects.${i}.from`, `redirects.${i}.to`]).flat()];
   const check = () => form.check(problemsOf(draft));
   const form = new Form(async () => {
     if (!check()) return;
@@ -104,7 +104,7 @@
   }
   type Tab = keyof typeof TABS | 'history' | 'danger';
   /** The parts of the page, with the start of the names of their fields. */
-  const TABS = { domains: ['domains', 'redirect'], runtime: ['php', 'command', 'docroot', 'port', 'limits.', 'redis_mb', 'memcached_mb'], speed: ['performance', 'page_cache'], access: ['allow_ips', 'deny_ips', 'rate_limit', 'writable_paths'], rules: ['snippet'] };
+  const TABS = { domains: ['domains', 'redirect'], runtime: ['php.', 'php_version', 'command', 'docroot', 'port', 'limits.', 'redis_mb', 'memcached_mb'], speed: ['performance', 'page_cache'], access: ['allow_ips', 'deny_ips', 'rate_limit', 'login_', 'php_per_visitor', 'writable_paths'], rules: ['snippet'] };
   const tabs: Tab[] = [...(Object.keys(TABS) as (keyof typeof TABS)[]).filter((id) => !(customer && id === 'rules') && !(kind === 'static' && id === 'speed')), ...(allowed('listRevisions') ? (['history'] as const) : []), ...(allowed('trashSite') || allowed('suspendSite') ? (['danger'] as const) : [])];
   let opened = $state<Tab>();
   /** A tab opens when one of its fields has an error and the open one has none. */
@@ -234,7 +234,15 @@
               <LinesField label={t('deny')} help={t('denyHelp')} bind:value={draft.deny_ips} error={form.field('deny_ips')} />
             </div>
             <div class="max-w-md">{@render amount(t('rate'), 'rate_limit_rps', () => draft.rate_limit_rps, (value) => (draft.rate_limit_rps = value), t('rateHelp'))}</div>
+            {#if kind === 'php'}<div class="max-w-md">{@render amount(t('perVisitor'), 'php_per_visitor', () => draft.php_per_visitor ?? 0, (value) => (draft.php_per_visitor = value), t('perVisitorHelp'))}</div>{/if}
             <Checkbox label={t('hotlink')} bind:checked={draft.hotlink_protection} />
+          </div>
+        </Section>
+
+        <Section title={t('signIn')} text={t('signInText')}>
+          <div class="grid gap-4 p-4 md:grid-cols-2">
+            {@render amount(t('loginLimit'), 'login_limit', () => draft.login_limit ?? 0, (value) => (draft.login_limit = value), t('loginLimitHelp'))}
+            <LinesField label={t('loginPaths')} help={t('loginPathsHelp')} bind:value={draft.login_paths} error={form.field('login_paths')} />
           </div>
         </Section>
 

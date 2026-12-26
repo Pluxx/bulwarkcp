@@ -85,6 +85,7 @@ func setup(ctx context.Context, args []string) error {
 		{"SFTP", func() error { return setupSSH(ctx) }},
 		{"way back for SSH", func() error { return setupSSHRevert(ctx) }},
 		{"kernel defaults", setupKernelDefaults},
+		{"room for connections", func() error { return setupConnections(ctx) }},
 		{"kernel modules", func() error { return setupKernelModules(ctx) }},
 		{"huge memory pages", func() error { return setupHugePages(ctx) }},
 	} {

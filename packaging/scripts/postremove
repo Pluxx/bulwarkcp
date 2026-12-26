@@ -25,7 +25,7 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then # what the agent wrote for packs,
 fi
 [ ! -d /run/systemd/system ] || systemctl daemon-reload || true
 if [ "$1" = purge ]; then
-    rm -f /etc/modprobe.d/bulwarkcp.conf
+    rm -f /etc/modprobe.d/bulwarkcp.conf /etc/modules-load.d/bulwarkcp.conf /etc/sysctl.d/61-bulwarkcp-connections.conf
     if [ -e /etc/tmpfiles.d/bulwarkcp-memory.conf ]; then # it was written only where "always" was the default
         rm -f /etc/tmpfiles.d/bulwarkcp-memory.conf
         echo always 2>/dev/null >/sys/kernel/mm/transparent_hugepage/enabled || true

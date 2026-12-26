@@ -37,6 +37,7 @@ server {
         try_files $uri $uri/ =404;
     }
     location ~ "\.php(?:/|$)" {
+        limit_conn bcp_php_visitor 100;
         fastcgi_split_path_info "^(.+?\.php)(/.*)$";
         # try_files clears $fastcgi_path_info
         set $bcp_path_info $fastcgi_path_info;

@@ -19,9 +19,9 @@
     score: 'Security score', of: '{score} of 100', open: 'one check needs attention|{count} checks need attention', fine: 'Every check is in order', attention: 'Needs attention', order: 'In order', why: 'Why it matters',
     refresh: 'Check again', unknown: 'Not known',
   });
-  const linkName = messages('security.links', { firewall: 'Open Firewall', https: 'Open Certificates', backups: 'Open Backups', second_factor: 'Open Settings', auto_updates: 'Open Settings', panel: 'Open Access settings', updates: 'Show updates' });
+  const linkName = messages('security.links', { firewall: 'Open Firewall', https: 'Open Certificates', backups: 'Open Backups', second_factor: 'Open Settings', auto_updates: 'Open Settings', panel: 'Open Access settings', updates: 'Show updates', holes: 'Show holes' });
   /** Where to act on a check. Settings and firewall are for admins. */
-  const LINKS: Record<string, string> = { firewall: '/firewall', https: '/certificates', backups: '/backups', second_factor: '/settings', auto_updates: '/settings', panel: '/settings/access', updates: '/system/updates' };
+  const LINKS: Record<string, string> = { firewall: '/firewall', https: '/certificates', backups: '/backups', second_factor: '/settings', auto_updates: '/settings', panel: '/settings/access', updates: '/system/updates', holes: '#holes' };
   const RANK = ['critical', 'warning', 'unknown'];
   const query = createQuery(() => ({ queryKey: keys.security, queryFn: () => ok(api.GET('/security')) }));
 
