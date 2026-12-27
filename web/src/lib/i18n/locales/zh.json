@@ -17,6 +17,13 @@
    "saved": "我已保存恢复码",
    "done": "继续"
   },
+  "account.emails": {
+   "title": "邮箱地址",
+   "text": "面板以缩略形式显示，例如 ar***z@e***e.com。可在账户菜单中显示完整地址。",
+   "label": "重新隐藏的时间",
+   "minutes": "{count} 分钟",
+   "saved": "已保存"
+  },
   "account.security": {
    "password": "密码",
    "passwordText": "修改密码后，您的其他所有会话将退出登录。",
@@ -818,6 +825,7 @@
    "filter": "筛选数据库"
   },
   "databases.list": {
+   "tabs": "数据库类型",
    "summary": "{count} 个数据库，{size}",
    "table": "{engine} 数据库",
    "none": "无 {engine} 数据库",
@@ -1099,14 +1107,20 @@
    "recent": "过去 24 小时内 {count} 个",
    "more": "列表显示最新的 {count} 条。",
    "ssh": "SSH 登录失败次数过多",
+   "panel": "登录面板失败次数过多",
+   "probes": "搜索过网站的安全漏洞",
    "by": "由 {tool}",
    "remove": "解除阻止",
    "removeLabel": "解除对 {address} 的阻止",
    "removed": "{address} 可以再次连接",
    "none": "没有被阻止的地址",
-   "noneText": "在十分钟内通过 SSH 登录失败五次者会显示在此处。",
+   "noneText": "多次登录失败的地址会显示在这里。",
+   "block": "同时阻止搜索网站安全漏洞的地址",
+   "blockHelp": "十分钟内五次请求网站没有的内容（例如 /.env 或 /.git/config）后阻止。浏览器、搜索引擎和通过代理访问的访客不计入。",
+   "blockOn": "从现在起阻止搜索漏洞的地址",
+   "blockOff": "不再阻止搜索漏洞的地址",
    "noTool": "尚未有任何工具阻止攻击者",
-   "noToolText": "fail2ban 会阻止通过 SSH 不断猜测密码的地址。CrowdSec 还会阻止已知攻击者，但需要更多内存。",
+   "noToolText": "fail2ban 会阻止通过 SSH 或在面板上不断猜测密码的地址，以及搜索网站漏洞的地址。CrowdSec 只监视 SSH，但也会阻止已知攻击者，并需要更多内存。",
    "install": "打开组件"
   },
   "firewall.block": {
@@ -1528,6 +1542,12 @@
    "lastVisit": "您上次访问：",
    "noneFailed": "此后没有失败的登录",
    "signInsFailed": "此后有 {count} 次登录失败"
+  },
+  "overview.factor": {
+   "text": "目前只有您的密码在保护此服务器。使用通行密钥或验证码应用后，仅凭被盗的密码无法登录。",
+   "setUp": "设置第二重验证",
+   "later": "暂不",
+   "laterHint": "30 天后在此浏览器中再次询问"
   },
   "security.report": {
    "score": "安全评分",
@@ -7061,6 +7081,8 @@
   "The kernel of this server lacks the module quota_v2. On Ubuntu, install the package linux-modules-extra for your kernel, such as linux-modules-extra-$(uname -r), and try again. Kernels for cloud servers often leave it out.": "本服务器的内核缺少 quota_v2 模块。在 Ubuntu 上，请安装与您的内核对应的 linux-modules-extra 软件包，例如 linux-modules-extra-$(uname -r)，然后重试。云服务器的内核通常不包含该模块。",
   "The key in this backup doesn't open its database (target {0}): {1}": "此备份中的密钥无法打开其数据库（目标 {0}）：{1}",
   "The mail provider refuses the sign-in": "邮件服务商拒绝登录",
+  "Choose 1 to 10 minutes.": "请选择 1 到 10 分钟。",
+  "Fail2ban is not installed.": "未安装 Fail2ban。",
   "The package {0} is not installed.": "未安装软件包 {0}。",
   "The packages of BulwarkCP can't be held, because their updates close security holes.": "无法锁定 BulwarkCP 的软件包，因为其更新会修复安全漏洞。",
   "The panel came back from a backup before this was finished.": "此操作完成之前，面板已从备份恢复。",

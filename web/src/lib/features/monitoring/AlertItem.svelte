@@ -13,7 +13,7 @@
   let { alert, brief = false, heading = 'p', onopen, children }: { alert: Alert; brief?: boolean; heading?: 'p' | 'h3'; onopen?: () => void; children?: Snippet } = $props();
   const BOX: Record<string, string> = { danger: 'bg-danger-soft ring-danger', warning: 'bg-warning-soft ring-warning', info: 'bg-info-soft ring-info' };
   const INK: Record<string, string> = { danger: 'text-danger', warning: 'text-warning', info: 'text-info' };
-  const CHIP: Record<string, string> = { danger: 'chip-danger', warning: 'chip-warning' };
+  const CHIP: Record<string, string> = { danger: 'chip-danger', warning: 'chip-warning', info: 'chip-info' };
   const look = $derived(stateLook(alert.severity));
   const place = $derived(brief ? alertPlace(alert.id) : undefined);
   const href = $derived(place ?? alertHref(alert));

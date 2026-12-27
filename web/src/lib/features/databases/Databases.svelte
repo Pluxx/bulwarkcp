@@ -15,6 +15,8 @@
   import Dialog from '#lib/ui/Dialog.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Load from '#lib/ui/Load.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
+  import SubTabs from '#lib/ui/SubTabs.svelte';
   import DatabaseTable, { type DatabaseAction } from './DatabaseTable.svelte';
   import ImportDump from './ImportDump.svelte';
   import InstallNotice from './InstallNotice.svelte';
@@ -22,14 +24,16 @@
   import { databasesOptions, DB_HOST, DB_PORT, ENGINES, isInstalled, type Database, type Engine } from './queries.ts';
 
   const t = messages('databases.list', {
-    summary: 'one database, {size}|{count} databases, {size}', table: '{engine} databases', none: 'No {engine} databases', noneText: 'A database belongs to a site and gets its own user and password.', create: 'Create database', optional: 'Install it only if a site needs it: it uses memory all the time.',
+    tabs: 'Types of databases', summary: 'one database, {size}|{count} databases, {size}', table: '{engine} databases', none: 'No {engine} databases', noneText: 'A database belongs to a site and gets its own user and password.', create: 'Create database', optional: 'Install it only if a site needs it: it uses memory all the time.',
     access: 'Access data of {name}', host: 'Host', port: 'Port', local: 'Works only on this server. From elsewhere, use an SSH tunnel.', dbName: 'Database', user: 'User', password: 'Password', copy: 'Copy {what}', close: 'Close', cancel: 'Cancel',
     resetTitle: 'New password for {name}?', resetBody: 'The old password stops working at once. A site that got this database from the wizard is updated by itself; change it yourself everywhere else.', resetAction: 'Set new password',
     dropTitle: 'Drop the database {name}?', dropBody: 'All its data and its user are deleted. A last dump is written to the backups folder of the site.', dropBodyNoSite: 'All its data and its user are deleted. It belongs to no site, so there is no last dump.', dropAction: 'Drop database', memory: 'Memory', memoryOf: 'Memory of {engine}',
     ldbTitle: 'LDB is missing', ldbText: 'LDB is the web tool for looking into databases. It runs only while someone uses it.',
     tabTitle: 'Open {name} in LDB', tabText: 'The browser blocked the new tab. Use the button to open it. If nothing happens, allow pop-ups for this page.', tabAction: 'Open LDB',
   });
-  let { oncreate }: { oncreate: (engine: Engine) => void } = $props();
+  type Props = { /** Type whose tab is open. */ engine?: Engine; oncreate: () => void };
+  let { engine = $bindable(), oncreate }: Props = $props();
+  const TYPES = Object.keys(ENGINES) as Engine[];
   const query = createQuery(() => databasesOptions());
   const system = createQuery(() => systemOptions());
   const sites = createQuery(() => sitesOptions());
@@ -69,33 +73,40 @@
   const total = (list: Database[]) => list.reduce((sum, { size }) => sum + size, 0);
 </script>
 
-<Load {query}>
-  {#snippet children(databases)}
-    {#each Object.entries(ENGINES) as [id, name] (id)}
-      {const engine = $derived(id as Engine)}
-      {const own = $derived(databases.filter((database) => database.engine === engine))}
-      {const missing = $derived(!own.length && !isInstalled(system.data, engine))}
-      <section aria-labelledby="engine-{id}">
-        <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 id="engine-{id}" class="text-[15px] font-semibold">{name}</h2>
-          {#if own.length}<p class="text-xs text-muted">{t('summary', { count: own.length, size: bytes(total(own)) })}</p>{/if}
-          {#if !missing && allowed('setDatabaseMemory')}<button type="button" class="btn btn-sm ms-auto" aria-label={t('memoryOf', { engine: name })} aria-haspopup="dialog" onclick={() => (open = { kind: 'memory', engine })}><Icon name="sliders" />{t('memory')}</button>{/if}
-        </div>
-        {#if missing}
-          <InstallNotice component={engine} {name} text={t('optional')} />
-        {:else}
-          <DatabaseTable label={t('table', { engine: name })} databases={own} {siteName} {onaction}>
-            {#snippet empty()}
-              <EmptyState icon="database" title={t('none', { engine: name })} text={t('noneText')}>
-                {#if allowed('createDatabase') && !limitReached('databases')}<button type="button" class="btn btn-sm" onclick={() => oncreate(engine)}>{t('create')}</button>{/if}
-              </EmptyState>
-            {/snippet}
-          </DatabaseTable>
-        {/if}
-      </section>
-    {/each}
-  {/snippet}
-</Load>
+{#if system.isPending}<Skeleton />{:else}
+  <Load {query}>
+    {#snippet children(databases)}
+      {const isMissing = (engine: Engine) => !isInstalled(system.data, engine) && !databases.some((database) => database.engine === engine)}
+      <SubTabs label={t('tabs')} items={TYPES.map((id) => ({ id, label: ENGINES[id] }))} bind:current={() => engine ?? TYPES.find((id) => !isMissing(id)), (id) => (engine = id)}>
+        {#snippet children(engine)}
+          {const name = $derived(ENGINES[engine])}
+          {const own = $derived(databases.filter((database) => database.engine === engine))}
+          {#key engine}
+            {#if isMissing(engine)}
+              <InstallNotice component={engine} {name} text={t('optional')} />
+            {:else}
+              <div>
+                {#if own.length || allowed('setDatabaseMemory')}
+                  <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {#if own.length}<p class="text-xs text-muted">{t('summary', { count: own.length, size: bytes(total(own)) })}</p>{/if}
+                    {#if allowed('setDatabaseMemory')}<button type="button" class="btn btn-sm ms-auto" aria-label={t('memoryOf', { engine: name })} aria-haspopup="dialog" onclick={() => (open = { kind: 'memory', engine })}><Icon name="sliders" />{t('memory')}</button>{/if}
+                  </div>
+                {/if}
+                <DatabaseTable label={t('table', { engine: name })} databases={own} {siteName} {onaction}>
+                  {#snippet empty()}
+                    <EmptyState icon="database" title={t('none', { engine: name })} text={t('noneText')}>
+                      {#if allowed('createDatabase') && !limitReached('databases')}<button type="button" class="btn btn-sm" onclick={oncreate}>{t('create')}</button>{/if}
+                    </EmptyState>
+                  {/snippet}
+                </DatabaseTable>
+              </div>
+            {/if}
+          {/key}
+        {/snippet}
+      </SubTabs>
+    {/snippet}
+  </Load>
+{/if}
 
 {#if open?.kind === 'password'}
   {const { database, password } = $derived(open)}

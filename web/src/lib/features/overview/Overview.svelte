@@ -17,7 +17,6 @@
   import JobState from '#lib/features/jobs/JobState.svelte';
   import Time from '#lib/ui/Time.svelte';
   import { fold } from '#lib/ui/motion.ts';
-  import Rolling from '#lib/ui/Rolling.svelte';
   import AlertAction from '#lib/features/monitoring/AlertAction.svelte';
   import AlertItem from '#lib/features/monitoring/AlertItem.svelte';
   import { channelsOptions } from '#lib/features/monitoring/channels.ts';
@@ -29,6 +28,7 @@
   import { refresh } from './refresh.svelte.ts';
   import RefreshMenu from './RefreshMenu.svelte';
   import FirstSteps from './FirstSteps.svelte';
+  import SecondFactorHint from './SecondFactorHint.svelte';
   import ServerCharts from './ServerCharts.svelte';
   import ServerHardware from './ServerHardware.svelte';
   import SoftwareVersions from './SoftwareVersions.svelte';
@@ -62,6 +62,7 @@
 </PageHeader>
 <Page>
   <RebuildNotice />
+  <SecondFactorHint />
   <Load {query}>
     {#snippet loading()}<Skeleton class="h-20" /><Skeleton class="h-48" /><Skeleton class="h-48" />{/snippet}
     {#snippet children(dashboard)}
@@ -81,7 +82,7 @@
             <li class="min-w-0 flex-1 basis-[calc(50%-.5rem)] sm:basis-[calc(33.3%-.75rem)] lg:basis-40">
               <a href={tile.href} class="card block h-full px-4 py-3.5 max-sm:px-3 max-sm:py-2.5">
                 <span class="flex items-center gap-2.5 text-[13px] text-muted"><span class="chip"><Icon name={tile.icon} /></span><span class="truncate">{tile.label}</span></span>
-                <span class="block mt-1.5 text-[30px] leading-9 max-sm:mt-1 max-sm:text-[24px] max-sm:leading-7 font-semibold tracking-[-0.03em]"><Rolling text={String(tile.value)} /></span>
+                <span class="block mt-1.5 text-[30px] leading-9 max-sm:mt-1 max-sm:text-[24px] max-sm:leading-7 font-semibold tabular-nums tracking-[-0.03em]">{tile.value}</span>
                 {#if tile.note}<span class="flex items-center gap-1 text-xs {tile.bad ? 'text-warning' : 'text-subtle'}">{#if tile.bad}<Icon name="triangle-alert" class="size-3" />{/if}{tile.note}</span>{/if}
               </a>
             </li>

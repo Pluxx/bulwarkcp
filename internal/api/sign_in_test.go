@@ -1,9 +1,11 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -365,4 +367,49 @@ func TestPasswordIsEnoughWhenTheOwnerSaysSo(t *testing.T) {
 	signIn(auth.StateFull)
 	a.exec("UPDATE settings SET value = '0' WHERE key = 'second_factor_optional'")
 	signIn(auth.StateEnroll)
+}
+
+func TestFailedSignInsAreReported(t *testing.T) {
+	a := newTestAPI(t)
+	owner := a.user(auth.RoleOwner)
+	var log bytes.Buffer
+	a.Log = slog.New(slog.NewTextHandler(&log, nil))
+	body := func(password string) string { return fmt.Sprintf(`{"email":%q,"password":%q}`, owner.Email, password) }
+	for _, c := range []struct {
+		name, ip, password string
+		device             *http.Cookie
+		want               string
+	}{
+		{"wrong", "203.0.113.1", "wrong", nil, `level=INFO msg="sign-in failed" address=203.0.113.1` + "\n"},
+		{"IPv6", "2001:db8::1", "wrong", nil, `msg="sign-in failed" address=2001:db8::1` + "\n"},
+		{"right", "203.0.113.1", testPassword, nil, ""},
+		{"known browser", "203.0.113.1", "wrong", a.device(owner), ""},
+		{"load balancer", "10.0.0.7", "wrong", nil, ""},
+		{"no address", "x address=198.51.100.1", "wrong", nil, ""},
+	} {
+		log.Reset()
+		a.from(c.ip, "/login", body(c.password), c.device)
+		if got := log.String(); (c.want == "") == strings.Contains(got, "sign-in failed") || !strings.HasSuffix(got, c.want) {
+			t.Errorf("%s: %q", c.name, got)
+		}
+	}
+	log.Reset()
+	a.as(auth.RoleViewer) // over the loopback port, whose address says nothing
+	if strings.Contains(log.String(), "sign-in failed") {
+		t.Error(log.String())
+	}
+}
+
+func TestEmailMinutesBelongToTheAccount(t *testing.T) {
+	a := newTestAPI(t)
+	viewer, other := a.as(auth.RoleViewer), a.as(auth.RoleAdmin)
+	for minutes, code := range map[int]int{0: 422, 11: 422, 10: 204} {
+		viewer.want(code, map[bool]string{true: "invalid"}[code == 422], "PUT", "/account/display", map[string]any{"email_minutes": minutes})
+	}
+	if got := viewer.want(200, "", "GET", "/session", nil); got["email_minutes"] != 10.0 {
+		t.Error(got["email_minutes"])
+	}
+	if got := other.want(200, "", "GET", "/session", nil); got["email_minutes"] != 5.0 {
+		t.Error("another account:", got["email_minutes"])
+	}
 }

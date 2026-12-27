@@ -24,4 +24,5 @@
 {{- end}}
 {{- define "logs"}}    access_log {{nginx (print .Home "/logs/access.log")}} bulwarkcp;
     error_log {{nginx (print .Home "/logs/error.log")}} warn;
+    include /etc/bulwarkcp/nginx/probes[.]conf;
 {{- end}}

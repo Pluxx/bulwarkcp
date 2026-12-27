@@ -17,6 +17,13 @@
    "saved": "He guardado los códigos",
    "done": "Continuar"
   },
+  "account.emails": {
+   "title": "Direcciones de correo",
+   "text": "El panel las muestra abreviadas, por ejemplo ar***z@e***e.com. Puede mostrarlas completas en el menú de la cuenta.",
+   "label": "Volver a ocultarlas después de",
+   "minutes": "un minuto|{count} minutos",
+   "saved": "Guardado"
+  },
   "account.security": {
    "password": "Contraseña",
    "passwordText": "Al cambiarla se cierran todas sus demás sesiones.",
@@ -818,6 +825,7 @@
    "filter": "Filtrar bases de datos"
   },
   "databases.list": {
+   "tabs": "Tipos de bases de datos",
    "summary": "una base de datos, {size}|{count} bases de datos, {size}",
    "table": "Bases de datos {engine}",
    "none": "No hay bases de datos {engine}",
@@ -1099,14 +1107,20 @@
    "recent": "una en las últimas 24 horas|{count} en las últimas 24 horas",
    "more": "La lista muestra las {count} más recientes.",
    "ssh": "Demasiados intentos fallidos de inicio de sesión por SSH",
+   "panel": "Demasiados inicios de sesión fallidos en el panel",
+   "probes": "Buscó fallos de seguridad en sitios web",
    "by": "por {tool}",
    "remove": "Desbloquear",
    "removeLabel": "Desbloquear {address}",
    "removed": "{address} puede volver a conectarse",
    "none": "No hay nadie bloqueado",
-   "noneText": "Quien falla al iniciar sesión por SSH cinco veces en diez minutos aparece aquí.",
+   "noneText": "Aquí aparece quien no consigue iniciar sesión repetidamente.",
+   "block": "Bloquear también a quien busca fallos de seguridad en los sitios web",
+   "blockHelp": "Tras cinco solicitudes en diez minutos de cosas como /.env o /.git/config que el sitio web no tiene. Los navegadores, los buscadores y los visitantes detrás de un proxy nunca cuentan.",
+   "blockOn": "A partir de ahora se bloquea a quien busca fallos",
+   "blockOff": "Ya no se bloquea a quien busca fallos",
    "noTool": "Aún nada bloquea a los atacantes",
-   "noToolText": "fail2ban bloquea las direcciones que siguen adivinando contraseñas por SSH. CrowdSec también bloquea atacantes conocidos, pero necesita más memoria.",
+   "noToolText": "fail2ban bloquea las direcciones que adivinan contraseñas por SSH o en el panel, o que buscan fallos en los sitios web. CrowdSec solo vigila SSH, pero también bloquea a atacantes conocidos y necesita más memoria.",
    "install": "Abrir Componentes"
   },
   "firewall.block": {
@@ -1528,6 +1542,12 @@
    "lastVisit": "Su última visita:",
    "noneFailed": "Ningún inicio de sesión fallido desde entonces",
    "signInsFailed": "1 inicio de sesión fallido desde entonces|{count} inicios de sesión fallidos desde entonces"
+  },
+  "overview.factor": {
+   "text": "Solo su contraseña protege este servidor. Con una clave de acceso o una aplicación de códigos, una contraseña robada no basta para entrar.",
+   "setUp": "Configurar un segundo factor",
+   "later": "Ahora no",
+   "laterHint": "Vuelve a preguntar en 30 días en este navegador"
   },
   "security.report": {
    "score": "Puntuación de seguridad",
@@ -7061,6 +7081,8 @@
   "The kernel of this server lacks the module quota_v2. On Ubuntu, install the package linux-modules-extra for your kernel, such as linux-modules-extra-$(uname -r), and try again. Kernels for cloud servers often leave it out.": "Al kernel de este servidor le falta el módulo quota_v2. En Ubuntu, instale el paquete linux-modules-extra para su kernel, como linux-modules-extra-$(uname -r), e inténtelo de nuevo. Los kernels para servidores en la nube suelen no incluirlo.",
   "The key in this backup doesn't open its database (target {0}): {1}": "La clave de esta copia no abre su base de datos (destino {0}): {1}",
   "The mail provider refuses the sign-in": "El proveedor de correo rechaza el inicio de sesión",
+  "Choose 1 to 10 minutes.": "Elija entre 1 y 10 minutos.",
+  "Fail2ban is not installed.": "Fail2ban no está instalado.",
   "The package {0} is not installed.": "El paquete {0} no está instalado.",
   "The packages of BulwarkCP can't be held, because their updates close security holes.": "Los paquetes de BulwarkCP no se pueden retener, porque sus actualizaciones cierran fallos de seguridad.",
   "The panel came back from a backup before this was finished.": "El panel se restauró desde una copia antes de que esto terminara.",

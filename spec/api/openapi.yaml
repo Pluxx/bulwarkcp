@@ -191,6 +191,20 @@ paths:
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
+  /account/display:
+    put:
+      operationId: setDisplay
+      summary: How the panel shows things to this account
+      x-role: user
+      x-customer: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DisplayInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
   /account/totp/begin:
     post:
       operationId: totpBegin
@@ -3023,6 +3037,19 @@ paths:
       responses:
         '204': {description: Done}
         default: {$ref: '#/components/responses/Error'}
+  /firewall/bans/probes:
+    put:
+      operationId: setBanProbes
+      summary: Whether fail2ban also blocks who searches websites for holes
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProbesInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
   /firewall/rules:
     post:
       operationId: createFirewallRule
@@ -5191,10 +5218,16 @@ components:
         ldb: {type: boolean}
         auto_certificates: {type: boolean, description: New sites can get a certificate by themselves}
         hostname: {type: string}
+        email_minutes: {type: integer, description: Minutes until whole email addresses are hidden again}
         languages: {type: array, items: {type: string}, description: Language packs people can use besides English}
         features:
           type: array
           items: {$ref: '#/components/schemas/FeatureName'}
+    DisplayInput:
+      type: object
+      required: [email_minutes]
+      properties:
+        email_minutes: {type: integer, description: 'Minutes until whole email addresses are hidden again, 1 to 10'}
     SetupInput:
       type: object
       required: [token, name, email, password]
@@ -6698,7 +6731,7 @@ components:
         address: {type: string, maxLength: 50}
     BanReport:
       type: object
-      required: [tools, bans, total, recent]
+      required: [tools, bans, total, recent, probes]
       properties:
         tools:
           description: Those that run
@@ -6712,6 +6745,12 @@ components:
           items: {$ref: '#/components/schemas/Ban'}
         total: {type: integer}
         recent: {type: integer, description: 'Blocked in the last 24 hours, also those that are over'}
+        probes: {type: boolean, description: fail2ban also blocks who searches websites for holes}
+    ProbesInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
     FirewallRuleInput:
       type: object
       required: [port, port_end, protocol, sources, rate_per_minute, comment, enabled]

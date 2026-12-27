@@ -231,9 +231,11 @@ var permissions = map[string]Permission{
 	"SearchFiles":           {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Find text", Route: "GET /sites/{site_id}/files/search"},
 	"SelectMetrics":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Choose which metrics are recorded", Route: "PUT /metrics/catalog", Body: shapeMetricSelection},
 	"SetBackupPlan":         {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Set the backup schedule", Route: "PUT /sites/{site_id}/backup-plan", Body: shapeBackupPlan},
+	"SetBanProbes":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Whether fail2ban also blocks who searches websites for holes", Route: "PUT /firewall/bans/probes", Body: shapeProbesInput},
 	"SetBasicAuth":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Add or change a password-protected user", Route: "PUT /sites/{site_id}/basic-auth", Body: shapeBasicAuthInput},
 	"SetBlocks":             {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Block countries and networks", Route: "PUT /firewall/blocks", Body: shapeBlocksInput},
 	"SetDatabaseMemory":     {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "Change the memory profile of a database server. It restarts", Route: "PUT /database-memory", Body: shapeDatabaseMemoryInput},
+	"SetDisplay":            {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "How the panel shows things to this account", Route: "PUT /account/display", Body: shapeDisplayInput},
 	"SetEntrance":           {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Hide the panel behind a secret address, or show it again", Route: "PUT /settings/entrance", Body: shapeEntranceChange},
 	"SetEnv":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Set an environment variable", Route: "PUT /sites/{site_id}/env", Body: shapeEnvInput},
 	"SetEnvBatch":           {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Set several environment variables with one restart", Route: "PUT /sites/{site_id}/env/batch", MaxBody: 262144, Body: shapeEnvBatch},
@@ -367,6 +369,8 @@ var shapeDecision = &shape{Fields: map[string]*shape{"approve": {}, "comment": {
 
 var shapeDiskTest = &shape{Fields: map[string]*shape{"name": {Max: 40}}}
 
+var shapeDisplayInput = &shape{Fields: map[string]*shape{"email_minutes": {}}}
+
 var shapeDnsAccountInput = &shape{Fields: map[string]*shape{"credentials": {Free: true}, "name": {Max: 60}, "provider": {Enum: []string{"cloudflare", "hetzner", "digitalocean", "route53", "ovh", "gandi"}}}}
 
 var shapeEntranceChange = &shape{Fields: map[string]*shape{"enabled": {}, "renew": {}}}
@@ -430,6 +434,8 @@ var shapePhpSettings = &shape{Fields: map[string]*shape{"display_errors": {}, "m
 var shapePhpVersionInput = &shape{Fields: map[string]*shape{"site_ids": {Max: 500, Items: &shape{}}, "version": {Max: 10}}}
 
 var shapeProbeInput = &shape{Fields: map[string]*shape{"days": {Min: 1, Max: 30, Number: true}, "disk": {}, "every_hours": {Min: 1, Max: 24, Number: true}, "network": {}}}
+
+var shapeProbesInput = &shape{Fields: map[string]*shape{"enabled": {}}}
 
 var shapeProcessEnd = &shape{Fields: map[string]*shape{"force": {}, "pid": {Min: 2, Max: 4194304, Number: true}, "started": {}}}
 

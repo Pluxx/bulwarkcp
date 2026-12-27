@@ -2,6 +2,7 @@ import { tick } from 'svelte';
 import { api, CancelledError, connectClient, ok } from './api/client.ts';
 import { customerOperations, permissions } from './api/permissions.ts';
 import type { FeatureName, OperationId, Role, SessionInfo } from './api/types.ts';
+import { emails } from './emails.svelte.ts';
 import { keys } from './keys.ts';
 import { queryClient } from './query.ts';
 import { confirmIdentity } from './reauth.svelte.ts';
@@ -68,6 +69,7 @@ queryClient.getQueryCache().subscribe(({ type, query }) => {
   // Without an id the person still owes the second factor.
   if (info?.user?.id && !claim(info.user.id)) return void startClean('/');
   session.info = info;
+  emails.minutes = info?.email_minutes ?? 5;
 });
 
 export const setSession = (info: SessionInfo) => queryClient.setQueryData(keys.session, info);

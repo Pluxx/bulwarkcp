@@ -19,7 +19,7 @@ func (s *Server) ListBans(ctx context.Context, _ apigen.ListBansRequestObject) (
 		return apigen.Ban{Address: b.Address, Tool: apigen.BanTool(b.Tool), Reason: b.Reason, Since: b.Since, Until: b.Until}
 	})
 	tools := mapAll(res.Tools, func(t string) apigen.BanReportTools { return apigen.BanReportTools(t) })
-	return apigen.ListBans200JSONResponse{Tools: tools, Bans: bans, Total: res.Total, Recent: res.Recent}, nil
+	return apigen.ListBans200JSONResponse{Tools: tools, Bans: bans, Total: res.Total, Recent: res.Recent, Probes: res.Probes}, nil
 }
 
 func (s *Server) RemoveBan(ctx context.Context, in apigen.RemoveBanRequestObject) (apigen.RemoveBanResponseObject, error) {
@@ -31,4 +31,10 @@ func (s *Server) RemoveBan(ctx context.Context, in apigen.RemoveBanRequestObject
 	note(ctx, "address", address.String())
 	_, err = s.Agent.BanRemove(agentCtx(ctx), ops.BanRemoveIn{Address: address.String()})
 	return apigen.RemoveBan204Response{}, err
+}
+
+func (s *Server) SetBanProbes(ctx context.Context, in apigen.SetBanProbesRequestObject) (apigen.SetBanProbesResponseObject, error) {
+	note(ctx, "enabled", in.Body.Enabled)
+	_, err := s.Agent.BanProbes(agentCtx(ctx), ops.BanProbesIn{Enabled: in.Body.Enabled})
+	return apigen.SetBanProbes204Response{}, err
 }

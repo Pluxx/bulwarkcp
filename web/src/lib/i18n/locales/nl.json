@@ -17,6 +17,13 @@
    "saved": "Ik heb de codes opgeslagen",
    "done": "Doorgaan"
   },
+  "account.emails": {
+   "title": "E-mailadressen",
+   "text": "Het paneel toont ze verkort, zoals ar***z@e***e.com. In het accountmenu kunt u volledige adressen tonen.",
+   "label": "Weer verbergen na",
+   "minutes": "één minuut|{count} minuten",
+   "saved": "Opgeslagen"
+  },
   "account.security": {
    "password": "Wachtwoord",
    "passwordText": "Wijzigen meldt al uw andere sessies af.",
@@ -818,6 +825,7 @@
    "filter": "Databases filteren"
   },
   "databases.list": {
+   "tabs": "Soorten databases",
    "summary": "één database, {size}|{count} databases, {size}",
    "table": "{engine}-databases",
    "none": "Geen {engine}-databases",
@@ -1099,14 +1107,20 @@
    "recent": "één in de afgelopen 24 uur|{count} in de afgelopen 24 uur",
    "more": "De lijst toont de nieuwste {count}.",
    "ssh": "Te veel mislukte inlogpogingen via SSH",
+   "panel": "Te veel mislukte aanmeldingen bij het paneel",
+   "probes": "Zocht op websites naar beveiligingslekken",
    "by": "door {tool}",
    "remove": "Deblokkeren",
    "removeLabel": "{address} deblokkeren",
    "removed": "{address} mag weer verbinden",
    "none": "Niemand is geblokkeerd",
-   "noneText": "Wie binnen tien minuten vijf keer vergeefs via SSH probeert in te loggen, verschijnt hier.",
+   "noneText": "Wie herhaaldelijk niet kan aanmelden, verschijnt hier.",
+   "block": "Blokkeer ook wie op websites naar beveiligingslekken zoekt",
+   "blockHelp": "Na vijf verzoeken in tien minuten om zaken als /.env of /.git/config die een website niet heeft. Browsers, zoekmachines en bezoekers achter een proxy tellen nooit mee.",
+   "blockOn": "Wie naar lekken zoekt, wordt vanaf nu geblokkeerd",
+   "blockOff": "Wie naar lekken zoekt, wordt niet meer geblokkeerd",
    "noTool": "Aanvallers worden nog niet geblokkeerd",
-   "noToolText": "fail2ban blokkeert adressen die via SSH blijven raden naar wachtwoorden. CrowdSec blokkeert ook bekende aanvallers, maar gebruikt meer geheugen.",
+   "noToolText": "fail2ban blokkeert adressen die via SSH of bij het paneel wachtwoorden blijven raden of op websites naar lekken zoeken. CrowdSec bewaakt alleen SSH, maar blokkeert ook bekende aanvallers en heeft meer geheugen nodig.",
    "install": "Onderdelen openen"
   },
   "firewall.block": {
@@ -1528,6 +1542,12 @@
    "lastVisit": "Uw laatste bezoek:",
    "noneFailed": "Sindsdien geen mislukte aanmeldingen",
    "signInsFailed": "1 mislukte aanmelding sindsdien|{count} mislukte aanmeldingen sindsdien"
+  },
+  "overview.factor": {
+   "text": "Alleen uw wachtwoord beschermt deze server. Met een passkey of een app voor codes is een gestolen wachtwoord niet genoeg om binnen te komen.",
+   "setUp": "Tweede factor instellen",
+   "later": "Niet nu",
+   "laterHint": "Vraagt het over 30 dagen opnieuw in deze browser"
   },
   "security.report": {
    "score": "Beveiligingsscore",
@@ -7061,6 +7081,8 @@
   "The kernel of this server lacks the module quota_v2. On Ubuntu, install the package linux-modules-extra for your kernel, such as linux-modules-extra-$(uname -r), and try again. Kernels for cloud servers often leave it out.": "De kernel van deze server mist de module quota_v2. Installeer op Ubuntu het pakket linux-modules-extra voor uw kernel, zoals linux-modules-extra-$(uname -r), en probeer het opnieuw. Bij kernels voor cloudservers ontbreekt het vaak.",
   "The key in this backup doesn't open its database (target {0}): {1}": "De sleutel in deze back-up opent de database ervan niet (doel {0}): {1}",
   "The mail provider refuses the sign-in": "De mailprovider weigert de aanmelding",
+  "Choose 1 to 10 minutes.": "Kies 1 tot 10 minuten.",
+  "Fail2ban is not installed.": "Fail2ban is niet geïnstalleerd.",
   "The package {0} is not installed.": "Het pakket {0} is niet geïnstalleerd.",
   "The packages of BulwarkCP can't be held, because their updates close security holes.": "De pakketten van BulwarkCP kunnen niet worden vastgehouden, omdat hun updates beveiligingslekken dichten.",
   "The panel came back from a backup before this was finished.": "Het paneel is hersteld uit een back-up voordat dit klaar was.",

@@ -335,12 +335,19 @@ ops:
       bans: {type: "[]Ban"} # the newest 1000
       total: {type: int}
       recent: {type: int} # since the given moment, also those that are over
+      probes: {type: bool} # fail2ban also blocks who searches websites for holes
   ban.remove:
     doc: Let an address in again.
     mutates: true
     timeout: 60
     input:
       address: {type: string, rule: IP}
+  ban.probes:
+    doc: Whether fail2ban also blocks addresses that search websites for holes.
+    mutates: true
+    timeout: 120
+    input:
+      enabled: {type: bool}
   php.check:
     doc: Errors that the sites of a PHP version have had only since a moment, such as its last update.
     timeout: 300

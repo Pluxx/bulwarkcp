@@ -8,6 +8,7 @@ server {
     include /etc/bulwarkcp/nginx/acme.conf;
     access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
     error_log "/srv/sites/demo/logs/error.log" warn;
+    include /etc/bulwarkcp/nginx/probes[.]conf;
     # No real path has one, but "." and "$" in the patterns of the panel, of apps and of snippets stop at a line break.
     if ($uri ~ "[\x00-\x1f\x7f]") {
         return 444;

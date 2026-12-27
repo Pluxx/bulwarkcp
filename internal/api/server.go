@@ -120,6 +120,7 @@ type request struct {
 	https   bool
 	proxied bool   // came through nginx, so client.IP is the visitor's address
 	host    string // without port
+	shared  bool   // client.IP may belong to a CDN, or the attempt to a page of somebody else: never count it against the address
 	origin  string
 	// language of the UI in English, empty if it isn't one of ours.
 	language string
@@ -215,6 +216,7 @@ func newRequest(w http.ResponseWriter, r *http.Request) *request {
 	if trusted, _ := r.Context().Value(trustKey{}).(bool); trusted {
 		req.proxied, req.https = true, r.Header.Get("X-Forwarded-Proto") == "https"
 		req.client.IP, req.client.Local = r.Header.Get("X-Real-IP"), false
+		req.shared = r.Header.Get("X-Bcp-Proxies") != ""
 	}
 	req.client.Device = ownCookie(w, r, auth.DeviceCookieName(req.https), req.https)
 	scheme := "http://"
@@ -222,6 +224,9 @@ func newRequest(w http.ResponseWriter, r *http.Request) *request {
 		scheme = "https://"
 	}
 	req.origin = scheme + r.Host
+	if from := r.Header.Get("Origin"); from != "" && from != req.origin {
+		req.shared = true
+	}
 	return req
 }
 

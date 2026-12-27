@@ -5,6 +5,31 @@ server_names_hash_max_size 4096;
 log_format bulwarkcp '$remote_addr - $remote_user [$time_iso8601] "$request" $status $body_bytes_sent '
                      '"$http_referer" "$http_user_agent" $host $request_time';
 
+# Requests that only a search for holes makes, see probes.conf: the answer is an error, and no person or app asks for these paths. Browsers
+# (they always send a language), webhooks (POST), crawlers and visitors behind a proxy or load balancer never count: a planted image or link,
+# or one bad visitor of a CDN, must not get others blocked. Whoever pretends to be one of them only escapes this list.
+log_format bulwarkcp_probe '$remote_addr';
+map "$request_method$status$request_uri" $bcp_probe {
+    default 0;
+    "~*^(?:get|head)4(?:00|03|04|10|44)/(?:[^?]*/)?(?:\.env(?:\.[a-z]+)?|\.git/(?:config|head|index)|\.svn/entries|\.aws/credentials|\.ssh/id_[a-z0-9]+|wp-config\.(?:php[.~_][^/?]*|bak|old|txt)|phpinfo\.php|eval-stdin\.php|(?:phpmyadmin|pma|myadmin)/(?:index|setup|scripts/setup)\.php)(?:\?|$)" $bcp_probe_client;
+    "~*^(?:get|head)4(?:00|03|04|10|44)/(?:cgi-bin/(?:luci|\.|%)|boaform/|hnap1|_ignition/|solr/admin/|actuator/(?:env|gateway|heapdump)|geoserver/web|manager/html|remote/fgt_lang|\+cscoe\+|vendor/phpunit/)" $bcp_probe_client;
+}
+map $http_user_agent $bcp_probe_client {
+    default $bcp_probe_direct;
+    "~*(?:bot|crawl|spider|google|bing|yandex|slurp|preview|externalhit|whatsapp|monitor|uptime)" 0;
+}
+geo $bcp_private {
+    default 0;
+    10.0.0.0/8 1;
+    100.64.0.0/10 1;
+    172.16.0.0/12 1;
+    192.168.0.0/16 1;
+    fc00::/7 1;
+}
+map "$bcp_private$http_accept_language$http_sec_fetch_site$http_referer$http_x_forwarded_for$http_cf_connecting_ip$http_via" $bcp_probe_direct {
+    default 0;
+    "0" 1;
+}
 map $http_upgrade $bcp_connection {
     default upgrade;
     "" "";
@@ -35,7 +60,8 @@ server {
     server_name _;
     include /etc/bulwarkcp/nginx/server.conf;
     include /etc/bulwarkcp/nginx/acme.conf;
-    access_log off;
+    access_log /dev/null bulwarkcp if=0; # none, but "off" would also silence the next line
+    include /etc/bulwarkcp/nginx/probes[.]conf;
     location / {
         return 444;
     }
@@ -58,7 +84,8 @@ server {
     include /etc/bulwarkcp/nginx/server.conf;
     include /etc/bulwarkcp/nginx/tls.conf;
     include /etc/bulwarkcp/nginx/default-tls.conf;
-    access_log off;
+    access_log /dev/null bulwarkcp if=0; # none, but "off" would also silence the next line
+    include /etc/bulwarkcp/nginx/probes[.]conf;
     return 444;
 }
 

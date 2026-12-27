@@ -102,7 +102,7 @@ func (s *Server) findDatabases(ctx context.Context, q string) ([]apigen.SearchHi
 		return !who(ctx).AllSites() && (r.SiteID == nil || !who(ctx).CanSite(*r.SiteID))
 	})
 	return mapAll(rows, func(r db.SearchDatabasesRow) apigen.SearchHit {
-		return apigen.SearchHit{Type: "database", Title: r.Name, Detail: r.Engine, Href: "/databases"}
+		return apigen.SearchHit{Type: "database", Title: r.Name, Detail: r.Engine, Href: "/databases?tab=" + r.Engine}
 	}), err
 }
 

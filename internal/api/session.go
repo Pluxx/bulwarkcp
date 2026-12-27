@@ -53,7 +53,7 @@ func (s *Server) sessionInfo(ctx context.Context) (apigen.SessionInfo, error) {
 	if err != nil {
 		return info, err
 	}
-	info.User = &user
+	info.User, info.EmailMinutes = &user, new(int(p.User.EmailMinutes))
 	if p.Customer == nil {
 		info.Version = s.Version
 	}
@@ -132,6 +132,19 @@ func (s *Server) rememberBrowser(ctx context.Context, user db.User) error {
 		http.SetCookie(from(ctx).w, known)
 	}
 	return err
+}
+
+// refuseSignIn writes the line that fail2ban counts, see fail2banFiles. Browsers that somebody signed in with before never count, so that a
+// forgotten password doesn't lock its owner out.
+func (s *Server) refuseSignIn(ctx context.Context, err error) error {
+	req := from(ctx)
+	guessed := errors.Is(err, auth.ErrInvalid) || errors.Is(err, auth.ErrEnded) || errors.Is(err, auth.ErrLocked) || errors.Is(err, auth.ErrCodesLocked)
+	if ip, bad := netip.ParseAddr(req.client.IP); guessed && req.proxied && !req.shared && bad == nil && !ip.IsPrivate() {
+		if _, _, known := s.Auth.KnownDevice(ctx, req.client); !known {
+			s.Log.Info("sign-in failed", "address", ip.Unmap().WithZone("").String())
+		}
+	}
+	return signInError(err)
 }
 
 func signInError(err error) error {
@@ -275,7 +288,7 @@ func (s *Server) Login(ctx context.Context, in apigen.LoginRequestObject) (apige
 	}
 	user, err := s.Auth.Password(ctx, in.Body.Email, in.Body.Password, from(ctx).client)
 	if err != nil {
-		return nil, signInError(err)
+		return nil, s.refuseSignIn(ctx, err)
 	}
 	state, err := s.Auth.StateAfterPassword(ctx, user)
 	if err != nil {
@@ -304,7 +317,7 @@ func (s *Server) LoginTotp(ctx context.Context, in apigen.LoginTotpRequestObject
 	}
 	if err := s.Auth.TOTP(ctx, user, in.Body.Code, from(ctx).client); err != nil {
 		s.alertGuessing(ctx, user, err)
-		return nil, signInError(err)
+		return nil, s.refuseSignIn(ctx, err)
 	}
 	info, err := s.signIn(ctx, user, auth.StateFull)
 	return apigen.LoginTotp200JSONResponse(info), err
@@ -317,7 +330,7 @@ func (s *Server) LoginRecovery(ctx context.Context, in apigen.LoginRecoveryReque
 	}
 	if err := s.Auth.Recovery(ctx, user, in.Body.Code, from(ctx).client); err != nil {
 		s.alertGuessing(ctx, user, err)
-		return nil, signInError(err)
+		return nil, s.refuseSignIn(ctx, err)
 	}
 	info, err := s.signIn(ctx, user, auth.StateFull)
 	return apigen.LoginRecovery200JSONResponse(info), err
@@ -547,6 +560,17 @@ func (s *Server) ReauthPasskeyFinish(ctx context.Context, in apigen.ReauthPasske
 	}
 	info, err := s.confirmed(ctx, p)
 	return apigen.ReauthPasskeyFinish200JSONResponse(info), err
+}
+
+func (s *Server) SetDisplay(ctx context.Context, in apigen.SetDisplayRequestObject) (apigen.SetDisplayResponseObject, error) {
+	p, err := browser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if in.Body.EmailMinutes < 1 || in.Body.EmailMinutes > 10 {
+		return nil, badInput("email_minutes", "Choose 1 to 10 minutes.")
+	}
+	return apigen.SetDisplay204Response{}, s.Store.SetEmailMinutes(ctx, db.SetEmailMinutesParams{EmailMinutes: int64(in.Body.EmailMinutes), ID: p.User.ID})
 }
 
 func (s *Server) ChangePassword(ctx context.Context, in apigen.ChangePasswordRequestObject) (apigen.ChangePasswordResponseObject, error) {

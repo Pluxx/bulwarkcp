@@ -1,6 +1,6 @@
 import { QueryClient, type Query } from '@tanstack/svelte-query';
 import { ApiError, CancelledError } from './api/client.ts';
-import { emails } from './emails.svelte.ts';
+import { emails, hideLater } from './emails.svelte.ts';
 import { translateAnswer } from './i18n/sentences.ts';
 import { maskEmails } from './mask.ts';
 import { toasts } from './toast.svelte.ts';
@@ -18,9 +18,12 @@ export const queryClient = new QueryClient({
   },
 });
 
+let callOff = () => {};
 /** Answers are shortened as they arrive, so those with an address are loaded again. Not the ones that run a script or cost tokens: they hold no short address. */
 export function toggleEmails(): void {
+  callOff();
   emails.shown = !emails.shown;
+  callOff = emails.shown ? hideLater(toggleEmails) : () => {};
   const predicate = ({ queryKey, state }: Query) => queryKey[0] !== 'stack-modules' && queryKey[1] !== 'explain' && !!JSON.stringify(state.data)?.includes('@');
   if (!emails.shown) {
     // At once, even if loading them again fails.

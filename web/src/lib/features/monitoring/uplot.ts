@@ -121,7 +121,7 @@ export function createChart(host: HTMLElement, { lines, unit, max, warn, height,
         const { ctx, bbox } = u;
         const y = Math.round(u.valToPos(warn, 'y', true)) + 0.5;
         ctx.save();
-        ctx.strokeStyle = cssVar('--o-danger');
+        ctx.strokeStyle = cssVar('--o-warning');
         ctx.globalAlpha = 0.7;
         ctx.setLineDash([3, 5]);
         ctx.beginPath();

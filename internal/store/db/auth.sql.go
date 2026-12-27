@@ -303,7 +303,7 @@ func (q *Queries) CreateToken(ctx context.Context, arg CreateTokenParams) (int64
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until
+INSERT INTO users (email, name, role, password_hash, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until, email_minutes
 `
 
 type CreateUserParams struct {
@@ -338,6 +338,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 		&i.CodeFailures,
 		&i.CodesLockedUntil,
+		&i.EmailMinutes,
 	)
 	return i, err
 }
@@ -672,7 +673,7 @@ func (q *Queries) GetInvite(ctx context.Context, arg GetInviteParams) (Invite, e
 }
 
 const getSession = `-- name: GetSession :one
-SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ?
+SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until, users.email_minutes FROM sessions JOIN users ON users.id = sessions.user_id WHERE token_hash = ?
 `
 
 type GetSessionRow struct {
@@ -709,12 +710,13 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 		&i.User.CreatedAt,
 		&i.User.CodeFailures,
 		&i.User.CodesLockedUntil,
+		&i.User.EmailMinutes,
 	)
 	return i, err
 }
 
 const getSessionByID = `-- name: GetSessionByID :one
-SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id = ?
+SELECT sessions.id, sessions.token_hash, sessions.user_id, sessions.state, sessions.csrf, sessions.created_at, sessions.seen_at, sessions.reauth_at, sessions.failures, sessions.ip, sessions.user_agent, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until, users.email_minutes FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.id = ?
 `
 
 type GetSessionByIDRow struct {
@@ -751,12 +753,13 @@ func (q *Queries) GetSessionByID(ctx context.Context, id int64) (GetSessionByIDR
 		&i.User.CreatedAt,
 		&i.User.CodeFailures,
 		&i.User.CodesLockedUntil,
+		&i.User.EmailMinutes,
 	)
 	return i, err
 }
 
 const getToken = `-- name: GetToken :one
-SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM api_tokens JOIN users ON users.id = api_tokens.user_id
+SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until, users.email_minutes FROM api_tokens JOIN users ON users.id = api_tokens.user_id
 WHERE token_hash = ? AND expires_at > ?
 `
 
@@ -797,12 +800,13 @@ func (q *Queries) GetToken(ctx context.Context, arg GetTokenParams) (GetTokenRow
 		&i.User.CreatedAt,
 		&i.User.CodeFailures,
 		&i.User.CodesLockedUntil,
+		&i.User.EmailMinutes,
 	)
 	return i, err
 }
 
 const getTokenByID = `-- name: GetTokenByID :one
-SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until FROM api_tokens JOIN users ON users.id = api_tokens.user_id
+SELECT api_tokens.id, api_tokens.user_id, api_tokens.agent_id, api_tokens.name, api_tokens.token_hash, api_tokens.read_only, api_tokens.expires_at, api_tokens.created_at, api_tokens.last_used_at, users.id, users.email, users.name, users.role, users.password_hash, users.totp_enc, users.totp_enabled, users.totp_last_step, users.failed_logins, users.locked_until, users.disabled, users.created_at, users.code_failures, users.codes_locked_until, users.email_minutes FROM api_tokens JOIN users ON users.id = api_tokens.user_id
 WHERE api_tokens.id = ? AND expires_at > ?
 `
 
@@ -843,12 +847,13 @@ func (q *Queries) GetTokenByID(ctx context.Context, arg GetTokenByIDParams) (Get
 		&i.User.CreatedAt,
 		&i.User.CodeFailures,
 		&i.User.CodesLockedUntil,
+		&i.User.EmailMinutes,
 	)
 	return i, err
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until FROM users WHERE id = ?
+SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until, email_minutes FROM users WHERE id = ?
 `
 
 func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
@@ -869,12 +874,13 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.CreatedAt,
 		&i.CodeFailures,
 		&i.CodesLockedUntil,
+		&i.EmailMinutes,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until FROM users WHERE email = ?
+SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until, email_minutes FROM users WHERE email = ?
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -895,6 +901,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.CreatedAt,
 		&i.CodeFailures,
 		&i.CodesLockedUntil,
+		&i.EmailMinutes,
 	)
 	return i, err
 }
@@ -1154,7 +1161,7 @@ func (q *Queries) ListTokens(ctx context.Context, userID int64) ([]ApiToken, err
 }
 
 const listUsers = `-- name: ListUsers :many
-SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until FROM users ORDER BY email
+SELECT id, email, name, role, password_hash, totp_enc, totp_enabled, totp_last_step, failed_logins, locked_until, disabled, created_at, code_failures, codes_locked_until, email_minutes FROM users ORDER BY email
 `
 
 func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
@@ -1181,6 +1188,7 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 			&i.CreatedAt,
 			&i.CodeFailures,
 			&i.CodesLockedUntil,
+			&i.EmailMinutes,
 		); err != nil {
 			return nil, err
 		}
@@ -1260,6 +1268,20 @@ func (q *Queries) SetCustomer(ctx context.Context, arg SetCustomerParams) error 
 		arg.CpuPercent,
 		arg.Shell,
 	)
+	return err
+}
+
+const setEmailMinutes = `-- name: SetEmailMinutes :exec
+UPDATE users SET email_minutes = ? WHERE id = ?
+`
+
+type SetEmailMinutesParams struct {
+	EmailMinutes int64
+	ID           int64
+}
+
+func (q *Queries) SetEmailMinutes(ctx context.Context, arg SetEmailMinutesParams) error {
+	_, err := q.db.ExecContext(ctx, setEmailMinutes, arg.EmailMinutes, arg.ID)
 	return err
 }
 

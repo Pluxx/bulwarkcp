@@ -122,7 +122,7 @@ test('the memory of a database server changes after a warning', async ({ page, s
 
 test('a failed look at the database memory can be tried again', async ({ page, start }) => {
   await start();
-  await page.goto('/databases');
+  await page.goto('/databases?tab=postgresql');
   await page.route('**/api/database-memory', (route) => route.fulfill({ status: 500, json: { code: 'internal', message: 'The server did not answer.' } }));
   await page.getByRole('button', { name: 'Memory of PostgreSQL' }).click();
   await expect(dialog(page).getByText('The server did not answer.')).toBeVisible({ timeout: 15_000 });

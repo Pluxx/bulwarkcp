@@ -2776,6 +2776,9 @@ type BanReport struct {
 	// Bans The newest 1000
 	Bans []Ban `json:"bans"`
 
+	// Probes fail2ban also blocks who searches websites for holes
+	Probes bool `json:"probes"`
+
 	// Recent Blocked in the last 24 hours, also those that are over
 	Recent int `json:"recent"`
 
@@ -3369,6 +3372,12 @@ type DiskSpace struct {
 // DiskTest defines model for DiskTest.
 type DiskTest struct {
 	Name string `json:"name"`
+}
+
+// DisplayInput defines model for DisplayInput.
+type DisplayInput struct {
+	// EmailMinutes Minutes until whole email addresses are hidden again, 1 to 10
+	EmailMinutes int `json:"email_minutes"`
 }
 
 // DNSAccount defines model for DnsAccount.
@@ -4568,6 +4577,11 @@ type ProbeResult struct {
 // ProbeResultDiskProblem defines model for ProbeResult.DiskProblem.
 type ProbeResultDiskProblem string
 
+// ProbesInput defines model for ProbesInput.
+type ProbesInput struct {
+	Enabled bool `json:"enabled"`
+}
+
 // Process defines model for Process.
 type Process struct {
 	Command string  `json:"command"`
@@ -4879,10 +4893,13 @@ type Session struct {
 // SessionInfo defines model for SessionInfo.
 type SessionInfo struct {
 	// AutoCertificates New sites can get a certificate by themselves
-	AutoCertificates *bool          `json:"auto_certificates,omitempty"`
-	Csrf             string         `json:"csrf"`
-	Features         *[]FeatureName `json:"features,omitempty"`
-	Hostname         *string        `json:"hostname,omitempty"`
+	AutoCertificates *bool  `json:"auto_certificates,omitempty"`
+	Csrf             string `json:"csrf"`
+
+	// EmailMinutes Minutes until whole email addresses are hidden again
+	EmailMinutes *int           `json:"email_minutes,omitempty"`
+	Features     *[]FeatureName `json:"features,omitempty"`
+	Hostname     *string        `json:"hostname,omitempty"`
 
 	// Languages Language packs people can use besides English
 	Languages        *[]string        `json:"languages,omitempty"`
@@ -5897,6 +5914,9 @@ type ListUptimeParams struct {
 	SiteID *int64 `form:"site_id,omitempty" json:"site_id,omitempty"`
 }
 
+// SetDisplayJSONRequestBody defines body for SetDisplay for application/json ContentType.
+type SetDisplayJSONRequestBody = DisplayInput
+
 // PasskeyFinishJSONRequestBody defines body for PasskeyFinish for application/json ContentType.
 type PasskeyFinishJSONRequestBody = WebAuthnResponse
 
@@ -5983,6 +6003,9 @@ type CreateDNSAccountJSONRequestBody = DNSAccountInput
 
 // SetFeatureJSONRequestBody defines body for SetFeature for application/json ContentType.
 type SetFeatureJSONRequestBody = FeatureInput
+
+// SetBanProbesJSONRequestBody defines body for SetBanProbes for application/json ContentType.
+type SetBanProbesJSONRequestBody = ProbesInput
 
 // RemoveBanJSONRequestBody defines body for RemoveBan for application/json ContentType.
 type RemoveBanJSONRequestBody = BanInput
@@ -6223,6 +6246,9 @@ type UpdateUserJSONRequestBody = UserUpdate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// SetDisplay How the panel shows things to this account
+	// (PUT /account/display)
+	SetDisplay(w http.ResponseWriter, r *http.Request)
 	// ListPasskeys Own passkeys
 	// (GET /account/passkeys)
 	ListPasskeys(w http.ResponseWriter, r *http.Request)
@@ -6469,6 +6495,9 @@ type ServerInterface interface {
 	// ListBans Addresses that fail2ban and CrowdSec block
 	// (GET /firewall/bans)
 	ListBans(w http.ResponseWriter, r *http.Request)
+	// SetBanProbes Whether fail2ban also blocks who searches websites for holes
+	// (PUT /firewall/bans/probes)
+	SetBanProbes(w http.ResponseWriter, r *http.Request)
 	// RemoveBan Let an address in again
 	// (POST /firewall/bans/remove)
 	RemoveBan(w http.ResponseWriter, r *http.Request)
@@ -7085,6 +7114,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// SetDisplay operation middleware
+func (siw *ServerInterfaceWrapper) SetDisplay(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDisplay(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListPasskeys operation middleware
 func (siw *ServerInterfaceWrapper) ListPasskeys(w http.ResponseWriter, r *http.Request) {
@@ -8765,6 +8808,20 @@ func (siw *ServerInterfaceWrapper) ListBans(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListBans(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBanProbes operation middleware
+func (siw *ServerInterfaceWrapper) SetBanProbes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBanProbes(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13875,6 +13932,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reauth/passkey/begin", wrapper.ReauthPasskeyBegin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reauth/passkey/finish", wrapper.ReauthPasskeyFinish)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/account/password", wrapper.ChangePassword)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/account/display", wrapper.SetDisplay)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/account/totp/begin", wrapper.TotpBegin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/account/totp/confirm", wrapper.TotpConfirm)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/account/totp", wrapper.TotpDisable)
@@ -14019,6 +14077,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/firewall/blocks", wrapper.SetBlocks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/firewall/bans", wrapper.ListBans)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/firewall/bans/remove", wrapper.RemoveBan)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/firewall/bans/probes", wrapper.SetBanProbes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/firewall/rules", wrapper.CreateFirewallRule)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/firewall/rules/{id}", wrapper.DeleteFirewallRule)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/firewall/rules/{id}", wrapper.UpdateFirewallRule)
@@ -14152,6 +14211,39 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 }
 
 type ErrorJSONResponse Error
+
+type SetDisplayRequestObject struct {
+	Body *SetDisplayJSONRequestBody
+}
+
+type SetDisplayResponseObject interface {
+	VisitSetDisplayResponse(w http.ResponseWriter) error
+}
+
+type SetDisplay204Response struct {
+}
+
+func (response SetDisplay204Response) VisitSetDisplayResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetDisplaydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetDisplaydefaultJSONResponse) VisitSetDisplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListPasskeysRequestObject struct {
 }
@@ -17262,6 +17354,39 @@ type ListBansdefaultJSONResponse struct {
 }
 
 func (response ListBansdefaultJSONResponse) VisitListBansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBanProbesRequestObject struct {
+	Body *SetBanProbesJSONRequestBody
+}
+
+type SetBanProbesResponseObject interface {
+	VisitSetBanProbesResponse(w http.ResponseWriter) error
+}
+
+type SetBanProbes204Response struct {
+}
+
+func (response SetBanProbes204Response) VisitSetBanProbesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetBanProbesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetBanProbesdefaultJSONResponse) VisitSetBanProbesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -24969,6 +25094,9 @@ func (response ResetSecondFactordefaultJSONResponse) VisitResetSecondFactorRespo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// SetDisplay How the panel shows things to this account
+	// (PUT /account/display)
+	SetDisplay(ctx context.Context, request SetDisplayRequestObject) (SetDisplayResponseObject, error)
 	// ListPasskeys Own passkeys
 	// (GET /account/passkeys)
 	ListPasskeys(ctx context.Context, request ListPasskeysRequestObject) (ListPasskeysResponseObject, error)
@@ -25215,6 +25343,9 @@ type StrictServerInterface interface {
 	// ListBans Addresses that fail2ban and CrowdSec block
 	// (GET /firewall/bans)
 	ListBans(ctx context.Context, request ListBansRequestObject) (ListBansResponseObject, error)
+	// SetBanProbes Whether fail2ban also blocks who searches websites for holes
+	// (PUT /firewall/bans/probes)
+	SetBanProbes(ctx context.Context, request SetBanProbesRequestObject) (SetBanProbesResponseObject, error)
 	// RemoveBan Let an address in again
 	// (POST /firewall/bans/remove)
 	RemoveBan(ctx context.Context, request RemoveBanRequestObject) (RemoveBanResponseObject, error)
@@ -25863,6 +25994,37 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// SetDisplay operation middleware
+func (sh *strictHandler) SetDisplay(w http.ResponseWriter, r *http.Request) {
+	var request SetDisplayRequestObject
+
+	var body SetDisplayJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetDisplay(ctx, request.(SetDisplayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetDisplay")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetDisplayResponseObject); ok {
+		if err := validResponse.VisitSetDisplayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListPasskeys operation middleware
@@ -28103,6 +28265,37 @@ func (sh *strictHandler) ListBans(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListBansResponseObject); ok {
 		if err := validResponse.VisitListBansResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetBanProbes operation middleware
+func (sh *strictHandler) SetBanProbes(w http.ResponseWriter, r *http.Request) {
+	var request SetBanProbesRequestObject
+
+	var body SetBanProbesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetBanProbes(ctx, request.(SetBanProbesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetBanProbes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetBanProbesResponseObject); ok {
+		if err := validResponse.VisitSetBanProbesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

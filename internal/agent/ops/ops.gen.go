@@ -1069,6 +1069,7 @@ type BanListOut struct {
 	Bans   []Ban    `json:"bans"`
 	Total  int      `json:"total"`
 	Recent int      `json:"recent"`
+	Probes bool     `json:"probes"`
 }
 
 type BanRemoveIn struct {
@@ -1088,6 +1089,22 @@ func (v BanRemoveIn) Redact() BanRemoveIn {
 }
 
 type BanRemoveOut struct {
+}
+
+type BanProbesIn struct {
+	Enabled bool `json:"enabled"`
+}
+
+func (v BanProbesIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v BanProbesIn) Redact() BanProbesIn {
+	return v
+}
+
+type BanProbesOut struct {
 }
 
 type PHPCheckIn struct {
@@ -4555,6 +4572,8 @@ type Handler interface {
 	BanList(ctx context.Context, in BanListIn) (BanListOut, error)
 	// BanRemove: Let an address in again.
 	BanRemove(ctx context.Context, in BanRemoveIn) (BanRemoveOut, error)
+	// BanProbes: Whether fail2ban also blocks addresses that search websites for holes.
+	BanProbes(ctx context.Context, in BanProbesIn) (BanProbesOut, error)
 	// PHPCheck: Errors that the sites of a PHP version have had only since a moment, such as its last update.
 	PHPCheck(ctx context.Context, in PHPCheckIn) (PHPCheckOut, error)
 	// PHPRollback: Install the version of a PHP from before its last update, and skip the current one from now on.
@@ -4793,6 +4812,7 @@ func Table(h Handler) map[string]Op {
 		"package.upgrade":        define(true, 3600*time.Second, h.PackageUpgrade),
 		"ban.list":               define(false, 60*time.Second, h.BanList),
 		"ban.remove":             define(true, 60*time.Second, h.BanRemove),
+		"ban.probes":             define(true, 120*time.Second, h.BanProbes),
 		"php.check":              define(false, 300*time.Second, h.PHPCheck),
 		"php.rollback":           define(true, 1800*time.Second, h.PHPRollback),
 		"panel.release":          define(false, 300*time.Second, h.PanelRelease),
@@ -4987,6 +5007,11 @@ func (c *Client) BanList(ctx context.Context, in BanListIn) (BanListOut, error) 
 // BanRemove: Let an address in again.
 func (c *Client) BanRemove(ctx context.Context, in BanRemoveIn) (BanRemoveOut, error) {
 	return call[BanRemoveIn, BanRemoveOut](ctx, c, "ban.remove", 60*time.Second, in)
+}
+
+// BanProbes: Whether fail2ban also blocks addresses that search websites for holes.
+func (c *Client) BanProbes(ctx context.Context, in BanProbesIn) (BanProbesOut, error) {
+	return call[BanProbesIn, BanProbesOut](ctx, c, "ban.probes", 120*time.Second, in)
 }
 
 // PHPCheck: Errors that the sites of a PHP version have had only since a moment, such as its last update.

@@ -9,6 +9,7 @@ server {
     include /etc/bulwarkcp/nginx/acme.conf;
     access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
     error_log "/srv/sites/demo/logs/error.log" warn;
+    include /etc/bulwarkcp/nginx/probes[.]conf;
     limit_req zone=bcp_demo burst=20 nodelay;
     deny 10.1.0.0/16;
     allow 10.0.0.0/8;

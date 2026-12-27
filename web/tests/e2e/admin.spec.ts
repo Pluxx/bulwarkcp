@@ -312,6 +312,12 @@ test('firewall: blocked addresses, unblock one', async ({ page, start }) => {
   const bans = page.getByRole('region', { name: 'Blocked addresses' });
   await expect(bans.getByText('2 addresses blocked now, 14 in the last 24 hours.')).toBeVisible();
   await expect(bans.getByText('Too many failed sign-ins over SSH').first()).toBeVisible();
+  await expect(bans.getByText('Searched websites for security holes')).toBeVisible();
+  const probes = bans.getByRole('checkbox', { name: 'Also block who searches websites for security holes' });
+  await expect(probes).toBeChecked();
+  await probes.click();
+  await expect(page.getByText('Searches for holes no longer get blocked')).toBeVisible();
+  await expect(probes).not.toBeChecked();
   await bans.getByRole('button', { name: 'Unblock 203.0.113.77' }).click();
   await expect(page.getByText('203.0.113.77 may connect again')).toBeVisible();
   await expect(bans.getByRole('button', { name: /^Unblock/ })).toHaveCount(1);

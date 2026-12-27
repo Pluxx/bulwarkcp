@@ -29,7 +29,7 @@
 :root:lang(zh) { --o-font-east: "Noto Sans zh", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC"; }
 :root {
   --keyboard: 0px; /* height of the keyboard on the screen, see keyboard.ts */
-  --o-info-soft: #e7f0fb;
+  --o-info-soft: #e8ebf0;
   --o-warning-soft: #fdf0d9;
   --o-success-soft: #e8f5eb;
   --o-danger-soft: #fdeceb;
@@ -47,18 +47,19 @@
   --o-accent-fill: #1b1f27;
   --o-accent-fg: #ffffff;
   --o-accent-soft: #e9ebef;
-  --o-mark: #2468bd; /* the one accent: icons, what is chosen, bars, charts */
-  --o-mark-soft: #e9f0f9;
-  --o-bar: #2468bd; /* white text on it, as on the next */
+  --o-mark: var(--o-brand); /* the accent: icons, what is chosen, bars, charts */
+  --o-mark-light: #d4607a; /* its second tone: quieter icons, second lines */
+  --o-mark-soft: #f8ebee;
+  --o-bar: var(--o-brand); /* white text on it, as on the next */
   --o-bar-high: #8a4600;
   --o-danger: #c1121f;
   --o-danger-fg: #ffffff;
   --o-success: #17692f;
   --o-warning: #8a4600;
-  --o-info: #14559e;
+  --o-info: #3f4856;
   --o-focus: var(--o-fg);
-  --o-nav-mark: #5b9df0;
-  --o-selection: #cfdcf2;
+  --o-nav-mark: #f0627a;
+  --o-selection: #f3d3d9;
   --o-row-hover: #f6f7f9;
   --o-row-selected: var(--o-accent-soft);
   --o-shadow-sm: 0 1px 2px rgb(20 23 28 / 0.05), 0 6px 20px -8px rgb(20 23 28 / 0.12);
@@ -75,8 +76,8 @@
   --o-syn-op: #4a4a4a;
 
   /* chart series, each at least 3:1 on the surfaces of its theme */
-  --mon-1: #2468bd;
-  --mon-2: #6f7886;
+  --mon-1: #b3203a;
+  --mon-2: var(--o-mark-light);
   --mon-3: #12855a;
   --mon-4: #a86f00;
 
@@ -101,7 +102,7 @@
   /* Repeated, because the sidebar is dark inside a light page and variables that use others are resolved where they are set. */
   --o-focus: var(--o-fg);
   --o-row-selected: var(--o-accent-soft);
-  --o-info-soft: #18293f;
+  --o-info-soft: #272d37;
   --o-warning-soft: #38290f;
   --o-success-soft: #1a3020;
   --o-danger-soft: #3b1d20;
@@ -118,16 +119,17 @@
   --o-accent-fill: #eceef1;
   --o-accent-fg: #14171c;
   --o-accent-soft: #2a2f38;
-  --o-mark: #5b9df0;
-  --o-mark-soft: #1c2a3d;
-  --o-bar: #2f6fc0;
+  --o-mark: #f0627a;
+  --o-mark-light: #f7b6c1;
+  --o-mark-soft: #3a1f27;
+  --o-bar: #c2334c;
   --o-bar-high: #9a5a10;
   --o-danger: #ff9a9a;
   --o-danger-fg: #2a0606;
   --o-success: #86d98f;
   --o-warning: #f2b65c;
-  --o-info: #8fc1ff;
-  --o-selection: #33466a;
+  --o-info: #b9c3d1;
+  --o-selection: #6a3340;
   --o-row-hover: #1e2127;
   --o-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px -8px rgb(0 0 0 / 0.5);
   --o-shadow-up: 0 2px 4px rgb(0 0 0 / 0.35), 0 16px 32px -12px rgb(0 0 0 / 0.8);
@@ -142,8 +144,8 @@
   --o-syn-var: #e0a3dc;
   --o-syn-op: #b8b8b8;
 
-  --mon-1: #5b9df0;
-  --mon-2: #97a0ae;
+  --mon-1: #f0627a;
+  --mon-2: var(--o-mark-light);
   --mon-3: #35b888;
   --mon-4: #dba22e;
   color-scheme: dark;
@@ -171,6 +173,7 @@
   --color-accent-fill: var(--o-accent-fill);
   --color-brand: var(--o-brand);
   --color-mark: var(--o-mark);
+  --color-mark-light: var(--o-mark-light);
   --color-mark-soft: var(--o-mark-soft);
   --color-danger: var(--o-danger);
   --color-danger-soft: var(--o-danger-soft);
@@ -404,15 +407,9 @@
   .chip svg { width: 17px; height: 17px; }
   .chip-danger { background: var(--o-danger-soft); color: var(--o-danger); }
   .chip-warning { background: var(--o-warning-soft); color: var(--o-warning); }
+  .chip-info { background: var(--o-info-soft); color: var(--o-info); }
   .chip-success { background: var(--o-success-soft); color: var(--o-success); }
 
-  /* Digits that roll to their value (Rolling.svelte). They are drawn by the styles, so the page holds the number only once. */
-  .roll { position: relative; display: inline-flex; white-space: pre; line-height: round(up, 1.35em, 1px); /* whole pixels, else digits stand unevenly */ font-variant-numeric: tabular-nums; }
-  .roll > [data-char]::before { content: attr(data-char); }
-  .digit { height: 1lh; overflow: clip; }
-  .digit::before { content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9"; display: block; translate: 0 calc(var(--digit) * -1lh); transition: translate .9s var(--o-ease); }
-  .roll.is-still .digit::before { transition: none; }
-  @starting-style { .digit::before { translate: 0 0; } }
 
   .kbd {
     display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem;

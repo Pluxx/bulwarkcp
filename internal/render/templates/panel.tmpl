@@ -21,6 +21,7 @@ server {
     proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Host "";
     proxy_set_header Forwarded "";
+    proxy_set_header X-Bcp-Proxies "$http_x_forwarded_for$http_cf_connecting_ip";
     location / {
         proxy_pass http://unix:/run/bulwarkcp-api/api.sock;
     }

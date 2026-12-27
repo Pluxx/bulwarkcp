@@ -115,6 +115,7 @@ export function mockMiddleware() {
       });
       next.settings.confirm_actions = url.searchParams.get('confirm') !== 'off';
       next.care = url.searchParams.get('care') ?? '';
+      if (next.care.split(',').includes('nofactor')) Object.assign(next.user, { totp: false, passkeys: 0 });
       if (url.searchParams.get('backups') === 'two') twoPlaces(next);
       worlds.set(key, next);
       response.writeHead(303, { Location: '/' }).end();

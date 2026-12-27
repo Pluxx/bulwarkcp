@@ -112,7 +112,7 @@
   and `127.0.0.2`.
 - Never tried: arm64, FrankenPHP with Laravel, a real mail provider, real DNS providers, and Google Drive and OneDrive with a real account (only
   with stand-ins).
-- Scheduled commands that were missed while the server was off aren't made up. A site can't have daemons of its own, such as queue workers,
+- Scheduled commands that were missed while the server was off are made up only if they are set to. A site can't have daemons of its own, such as queue workers,
   except as a Node.js app or a Docker stack.
 - A PHP update that is set back reopens the holes it closed (ADR 013).
 - The history of settings knows that a password or variable changed, but not its value, so nobody can go back from such a change there. Values of a site's variables, its logins,

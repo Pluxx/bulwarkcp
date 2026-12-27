@@ -58,7 +58,7 @@ function sessionInfo(world: World): S['SessionInfo'] {
   return {
     state: session.state, csrf: session.csrf, version: '0.1.0', passkey_supported: true, features: session.state === 'full' ? [...features].filter((name) => name !== 'logcheck' || mayCheckLogs(world)) : [], hostname: settings.hostname, languages: settings.languages,
     ...(session.state !== 'anonymous' && session.state !== 'setup' && { user }),
-    ...(session.state === 'full' && { reauth_until: settings.confirm_actions === false ? world.now() + 365 * DAY : session.reauthUntil, ldb: features.has('databases'), auto_certificates: settings.auto_certificates !== false && !world.care.split(',').includes('nocertificates') }),
+    ...(session.state === 'full' && { email_minutes: world.emailMinutes, reauth_until: settings.confirm_actions === false ? world.now() + 365 * DAY : session.reauthUntil, ldb: features.has('databases'), auto_certificates: settings.auto_certificates !== false && !world.care.split(',').includes('nocertificates') }),
   };
 }
 
@@ -150,6 +150,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     if (body.current === 'wrong') throw new MockError(400, 'invalid', 'The current password is wrong.', 'current');
     if (body.delete_tokens !== false) world.tokens = [];
   },
+  setDisplay: ({ world, body }) => void (world.emailMinutes = body.email_minutes),
   totpBegin: () => ({ secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: 'otpauth://totp/BulwarkCP:owner@example.com?secret=JBSWY3DPEHPK3PXP&issuer=BulwarkCP', qr_svg: qrSvg() }),
   totpConfirm({ world, body }) {
     checkCode(body.code);
@@ -200,7 +201,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     return [
       ...world.sites.filter((s) => s.state !== 'trashed').map((s) => ({ type: 'site', title: s.config.domains[0]!, detail: 'Site', href: `/sites/${s.id}` })),
       ...(world.features.has('docker') ? world.stacks.map((s) => ({ type: 'stack', title: s.name, detail: 'Docker stack', href: `/docker/${s.id}` })) : []),
-      ...(world.features.has('databases') ? world.databases.map((d) => ({ type: 'database', title: d.name, detail: 'Database', href: '/databases' })) : []),
+      ...(world.features.has('databases') ? world.databases.map((d) => ({ type: 'database', title: d.name, detail: 'Database', href: `/databases?tab=${d.engine}` })) : []),
     ].filter((hit) => hit.title.includes(q)).slice(0, 20);
   },
   listJobs({ world, query }) {

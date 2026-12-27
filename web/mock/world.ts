@@ -87,9 +87,11 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
       { id: 2, name: 'uptimekuma', recipe: '', state: 'stopped', last_error: '', limits: { memory_mb: 512, cpu_percent: 50, tasks: 128 }, ports: [{ port: 3001, container_port: 3001, protocol: 'tcp', open: false, http: true }, { port: 0, container_port: 9100, protocol: 'tcp', open: false, http: false }], created_at: now - 12 * DAY, compose: 'services:\n  app:\n    image: louislam/uptime-kuma:2\n', containers: [], memory: 0, console: false, volumes: [], restart_needed: false },
     ] as S['Stack'][],
     blocks: { countries: ['KP'], networks: ['203.0.113.0/25'], allow: [], web: false, ranges: 9, applied_at: now - DAY } as S['Blocks'],
+    probes: true,
+    emailMinutes: 5,
     bans: [
       { address: '203.0.113.77', tool: 'fail2ban', reason: 'sshd', since: now - 600, until: now + 3000 },
-      { address: '2001:db8:bad::7', tool: 'fail2ban', reason: 'sshd', since: now - 5000, until: now + DAY },
+      { address: '2001:db8:bad::7', tool: 'fail2ban', reason: 'bulwarkcp-probes', since: now - 5000, until: now + DAY },
     ] as S['Ban'][],
     firewall: {
       active: true, pending: false, changed: false, ruleset: 'table inet bulwarkcp {\n\tchain input {\n\t\ttype filter hook input priority filter; policy drop;\n\t}\n}\n',

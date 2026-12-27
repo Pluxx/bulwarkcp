@@ -6,8 +6,9 @@ December 2026 it has its own.
 
 ## Rules
 
-1. **One accent, and colour means something.** Blue (`mark`) is for signs, bars, charts and what is chosen. Red, amber and green only show a state.
-   Buttons and links are near-black (near-white in the dark theme); the brand red is only in the logo.
+1. **One accent, and colour means something.** The dark red of the logo (`mark`) is for signs, bars, charts and what is chosen. Amber, green and the brighter `danger` red only show a state,
+   always with a sign or word.
+   Buttons and links are near-black (near-white in the dark theme); no button is filled with the accent.
 2. **Three levels:** page (`bg`), sheet (`.card`: white, thin edge, radius 5, soft shadow), control (radius 4; bars 2). A sheet that is a link lifts under the pointer;
    what floats has a strong shadow.
 3. **Size gives order:** page title 22, numbers 30 (24 in charts), section title 15, text 13 to 14, notes 12. No capitals, no extra label above headings.
@@ -33,11 +34,11 @@ December 2026 it has its own.
 | `border-strong` | `#7d8592` | `#7f8896` | edges of fields, 3:1 or more |
 | `fg`, `muted`, `subtle` | `#14171c`, `#474e5a`, `#59616e` | `#eceef1`, `#b6bcc6`, `#9da5b1` | text, all readable |
 | `accent-fill` | `#1b1f27` | `#eceef1` | filled: primary button, checked box |
-| `mark`, `mark-soft` | `#2468bd`, `#e9f0f9` | `#5b9df0`, `#1c2a3d` | the accent and its ground (`.chip`) |
-| `--o-bar`, `--o-bar-high` | `#2468bd`, `#8a4600` | `#2f6fc0`, `#9a5a10` | usage bars, with white text on them |
+| `mark`, `mark-light`, `mark-soft` | `#b3203a`, `#d4607a`, `#f8ebee` | `#f0627a`, `#f7b6c1`, `#3a1f27` | the accent, its lighter second tone and its ground (`.chip`) |
+| `--o-bar`, `--o-bar-high` | `#b3203a`, `#8a4600` | `#c2334c`, `#9a5a10` | usage bars, with white text on them |
 | `brand` | `#b3203a` | `#b3203a` | logo |
-| `danger`, `warning`, `success`, `info` | `#c1121f`, `#8a4600`, `#17692f`, `#14559e` | `#ff9a9a`, `#f2b65c`, `#86d98f`, `#8fc1ff` | states; each has a `-soft` tint as surface |
-| `--mon-1` to `--mon-4` | `#2468bd`, `#6f7886`, `#12855a`, `#a86f00` | `#5b9df0`, `#97a0ae`, `#35b888`, `#dba22e` | chart lines, always in this order |
+| `danger`, `warning`, `success`, `info` | `#c1121f`, `#8a4600`, `#17692f`, `#3f4856` | `#ff9a9a`, `#f2b65c`, `#86d98f`, `#b9c3d1` | states; each has a `-soft` tint as surface |
+| `--mon-1` to `--mon-4` | `#b3203a`, `#d4607a`, `#12855a`, `#a86f00` | `#f0627a`, `#f7b6c1`, `#35b888`, `#dba22e` | chart lines, always in this order |
 
 **Logo:** `ui/Logo.svelte` (and `web/static/favicon.svg`, the same drawing): a B with two blocks in its openings. LDB has the same square in dark blue.
 Use it at 28 or 56 px, never mirrored.
@@ -81,7 +82,7 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
 - **Tables:** thin rules, quiet header, room between the rows. Less important columns leave first on narrow screens (`from`).
 - **Usage** (`UsageBar.svelte`): how much of a limit is in use, with the percentage in the bar; from 90 % in the warning colour. The thin `.meter` is for progress.
 - **Charts:** one unit per chart, at most 4 lines, more become highest, average and lowest. Labels sit at the line ends, there
-  is no legend. The dashed red line is the warning level. Every chart can be shown as a table.
+  is no legend. The dashed amber line is the warning level. Every chart can be shown as a table.
 - **Slow work** is a job; the page stays usable. A toast says that it runs and how it ended, and links to the log. The jobs panel
   opens by itself only for long work whose log matters (`startJob(…, { log: true })`). A failure stays until closed and marks the
   Jobs button. **Destructive work** opens a dialog that names the
@@ -94,7 +95,7 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
   "Animations" in the account menu, which wins. Curves are in `app.css` (`--o-ease`, `--o-spring`, `--o-fade`): colours fade in 350 ms, moves take 600 ms
   and may overshoot a little, closing takes 280 ms. They start gently: a curve that is half over in the first frames looks like none.
   - Parts of a page rise one after the other (`.view`, `.stagger`). What comes or goes in a list makes and closes its room (`fold`).
-  - Numbers that change roll (`Rolling.svelte`). Charts glide on to new values, and a ring at the end of the line marks the arrival (`uplot.ts`).
+  - Numbers change at once. Charts glide on to new values, and a ring at the end of the line marks the arrival (`uplot.ts`).
   - What is chosen is marked by one marker that glides (`.segmented`, `.tabs`, `.nav-list`). A new theme spreads as a circle from its button.
   - Nothing waits for motion: focus and clicks work at once. Animate `translate`, `scale`, `opacity` and `clip-path`; nothing runs while nothing changes.
   - No blur or glow, and a gradient only under the first line of a chart.

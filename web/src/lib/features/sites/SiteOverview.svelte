@@ -156,7 +156,7 @@
         {/if}
         {#if databases.data?.length}
           <dt class="border-t border-border py-1.5 pe-6 text-muted">{databases.data.length > 1 ? t('databases') : t('database')}</dt>
-          <dd class="min-w-0 border-t border-border py-1.5 font-medium break-words"><a class="link" href="/databases">{databases.data.map(({ name }) => name).join(', ')}</a></dd>
+          <dd class="min-w-0 border-t border-border py-1.5 font-medium break-words">{#each databases.data as { id, engine, name }, at (id)}{at ? ', ' : ''}<a class="link" href="/databases?tab={engine}">{name}</a>{/each}</dd>
         {/if}
       </dl>
     </Section>

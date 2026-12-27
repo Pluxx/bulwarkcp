@@ -8,6 +8,8 @@ SELECT * FROM users WHERE id = ?;
 SELECT * FROM users WHERE email = ?;
 -- name: ListUsers :many
 SELECT * FROM users ORDER BY email;
+-- name: SetEmailMinutes :exec
+UPDATE users SET email_minutes = ? WHERE id = ?;
 -- name: UpdateUserAccess :exec
 UPDATE users SET role = ?, disabled = ? WHERE id = ?;
 -- name: CountActiveOwners :one

@@ -35,6 +35,7 @@ contents:
   - { src: packaging/mail/sendmail.ini, dst: /usr/lib/bulwarkcp/mail/php/sendmail.ini, file_info: { mode: 0644 } }
   - { src: "packaging/systemd/*.socket", dst: /usr/lib/systemd/system/, file_info: { mode: 0644 } }
   - { src: "packaging/systemd/*.service", dst: /usr/lib/systemd/system/, file_info: { mode: 0644 } }
+  - { src: "packaging/systemd/nginx-journal.conf", dst: /usr/lib/systemd/system/nginx.service.d/bulwarkcp.conf, file_info: { mode: 0644 } }
   # https://github.com/masonr/yet-another-bench-script, unchanged, commit d0f58f674d59
   - { src: packaging/yabs/yabs.sh, dst: /usr/share/bulwarkcp/yabs.sh, file_info: { mode: 0644 } }
   - { src: packaging/yabs/LICENSE, dst: /usr/share/doc/bulwarkcp/yabs-LICENSE, file_info: { mode: 0644 } }

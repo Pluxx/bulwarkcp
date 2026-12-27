@@ -27,6 +27,51 @@ test('database: password after confirming the identity, drop with the typed name
   await expectAccessible(page);
 });
 
+test('databases: every type has its tab', async ({ page, start }) => {
+  await start();
+  await page.goto('/databases');
+  await settled(page);
+  const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+  await expect(tab('MariaDB')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('table', { name: 'PostgreSQL databases' })).toHaveCount(0);
+  await tab('MariaDB').press('ArrowRight');
+  await expect(tab('PostgreSQL')).toBeFocused();
+  await expect(page).toHaveURL('/databases?tab=postgresql');
+  await expect(page.getByRole('table', { name: 'PostgreSQL databases' })).toContainText('metrics');
+  await expect(page.getByRole('table')).toHaveCount(1);
+  await page.reload();
+  await expect(tab('PostgreSQL')).toHaveAttribute('aria-selected', 'true');
+
+  // The dialog starts with the type of the tab, and the tab of the new database opens.
+  await page.getByRole('button', { name: 'Create database' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Database server')).toHaveValue('postgresql');
+  await dialog.getByLabel('Database server').selectOption('mariadb');
+  await dialog.getByLabel('Site', { exact: true }).selectOption({ index: 1 });
+  await dialog.getByLabel('Name', { exact: true }).fill('fresh');
+  await dialog.getByRole('button', { name: 'Create database' }).click();
+  await expect(tab('MariaDB')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('table', { name: 'MariaDB databases' })).toContainText('fresh');
+});
+
+test('databases: the first installed type opens, the other one can be installed', async ({ page, start }) => {
+  await start({ empty: '1' });
+  await page.route('**/api/system', async (route) => {
+    const response = await route.fetch();
+    const system = await response.json();
+    await route.fulfill({ response, json: { ...system, components: system.components.map((one: { id: string }) => (one.id === 'mariadb' ? { ...one, installed: false } : one)) } });
+  });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/databases');
+  await expect(page.getByRole('tab', { name: 'PostgreSQL' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('No PostgreSQL databases')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('tab', { name: 'MariaDB' }).click();
+  await expect(page.getByRole('button', { name: 'Install MariaDB' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Memory of MariaDB' })).toHaveCount(0);
+  await expectAccessible(page);
+});
+
 test('database: LDB is installed when it is missing, and its token never gets into an address', async ({ page, context, start }) => {
   await start();
   await page.goto('/databases');

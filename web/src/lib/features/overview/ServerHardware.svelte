@@ -79,7 +79,7 @@
 </script>
 
 {#snippet block(icon: IconName, label: string, headline: string)}
-  <h3 class="flex items-center gap-1.5 text-xs text-muted"><Icon name={icon} class="size-4 text-mark" />{label}</h3>
+  <h3 class="flex items-center gap-1.5 text-xs text-muted"><Icon name={icon} class="size-4 text-mark-light" />{label}</h3>
   <p class="mt-0.5 text-[15px] font-semibold break-words">{headline}</p>
 {/snippet}
 {#snippet drive(label: string, note: string, details: string)}<span class="min-w-0 truncate"><span>{label}</span>{#if note}<span class="ms-1.5 text-muted">{note}</span>{/if}{#if details}<span class="sr-only">, {details}</span>{/if}</span>{/snippet}

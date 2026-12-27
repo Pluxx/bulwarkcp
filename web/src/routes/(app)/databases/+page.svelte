@@ -14,13 +14,14 @@
   const t = messages('databases', { title: 'Databases', create: 'Create database' });
   const query = createQuery(() => ({ ...databasesOptions(), enabled: feature('databases') }));
   const reached = $derived(limitReached('databases'));
-  let creating = $state<Engine>();
+  let engine = $state<Engine>();
+  let creating = $state(false);
 </script>
 
 <PageHeader title={t('title')} count={feature('databases') ? query.data?.length : undefined}>
   {#snippet actions()}
-    {#if allowed('createDatabase') && reached}<p class="text-xs text-muted sm:max-w-sm">{reached}</p>{:else if allowed('createDatabase')}<button type="button" class="btn btn-sm btn-primary" onclick={() => (creating = 'mariadb')}><Icon name="plus" />{t('create')}</button>{/if}
+    {#if allowed('createDatabase') && reached}<p class="text-xs text-muted sm:max-w-sm">{reached}</p>{:else if allowed('createDatabase')}<button type="button" class="btn btn-sm btn-primary" onclick={() => (creating = true)}><Icon name="plus" />{t('create')}</button>{/if}
   {/snippet}
 </PageHeader>
-<Page><FeatureGate name="databases" icon="database"><Databases oncreate={(engine) => (creating = engine)} /></FeatureGate></Page>
-{#if creating}<CreateDatabase engine={creating} onclose={() => (creating = undefined)} />{/if}
+<Page><FeatureGate name="databases" icon="database"><Databases bind:engine oncreate={() => (creating = true)} /></FeatureGate></Page>
+{#if creating}<CreateDatabase {engine} oncreated={(created) => (engine = created)} onclose={() => (creating = false)} />{/if}

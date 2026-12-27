@@ -19,7 +19,8 @@ export const firewallHandlers = {
   setBlocks({ world, body }) {
     return startJob(world, 'firewall.block', 'Block countries and networks', { onDone: () => ((world.blocks = { ...body, ranges: body.countries.length * 100 + body.networks.length, applied_at: world.now() }), world.emit('firewall', {})) });
   },
-  listBans: ({ world }) => ({ tools: ['fail2ban'], bans: world.bans, total: world.bans.length, recent: 14 }),
+  listBans: ({ world }) => ({ tools: ['fail2ban'], bans: world.bans, total: world.bans.length, recent: 14, probes: world.probes }),
+  setBanProbes: ({ world, body }) => void (world.probes = body.enabled),
   removeBan({ world, body }) {
     world.bans = world.bans.filter((ban) => ban.address !== body.address);
   },

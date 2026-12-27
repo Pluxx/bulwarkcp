@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.6).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.7).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -84,16 +84,16 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 
 **You need** a fresh server with Ubuntu 24.04 or Debian 13 (Intel or AMD, 64-bit), SSH access with `sudo`, and no other hosting panel on it.
 
-1. Build the package, because there is no public download yet (see [Develop](#develop)). Copy it to the server with the installer:
+1. Get the package and `install.sh` from the [releases](https://github.com/Pluxx/bulwarkcp/releases), or build them (see [Develop](#develop)). Copy both to the server:
 
    ```sh
-   scp dist/bulwarkcp_0.1.6_amd64.deb packaging/install.sh user@server:
+   scp bulwarkcp_0.1.7_amd64.deb install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.6_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.7_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.
@@ -101,7 +101,7 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
    | On by default on a new server | Leave it out with |
    |---|---|
    | Firewall: only SSH, web (80, 443) and LDB (844) stay open. It stays off, and says so, if it could cut off your connection | `--firewall=false` |
-   | fail2ban: blocks addresses that keep failing to sign in over SSH | `--fail2ban=false` |
+   | fail2ban: blocks addresses that keep failing to sign in, over SSH or to the panel, or that search websites for security holes | `--fail2ban=false` |
    | Automatic security updates | `--auto-updates=false` |
    | Second factor for the panel | `--second-factor=false` |
    | Asking again before risky actions | `--confirm-actions=false` |

@@ -244,3 +244,15 @@ test('the overview counts failed sign-ins since the last visit and leads to them
   await page.getByRole('link', { name: '12 failed sign-ins since then' }).click();
   await expect(page.getByLabel('Person, action, object or IP')).toHaveValue('login');
 });
+
+test('the overview asks an owner without a second factor to set one up, and waits after "Not now"', async ({ page, start }) => {
+  await start({ care: 'nofactor' });
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Set up a second factor' })).toHaveAttribute('href', '/account');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.locator('#main')).toBeFocused();
+  await page.reload();
+  await settled(page);
+  await expect(page.getByRole('link', { name: 'Set up a second factor' })).toHaveCount(0);
+});

@@ -620,7 +620,11 @@ func TestBans(t *testing.T) {
 	for _, bad := range []string{"", "198.51.100.0/24", "fe80::1%eth0", "--all"} {
 		admin.want(422, "invalid", "POST", "/firewall/bans/remove", map[string]any{"address": bad})
 	}
-	a.as(auth.RoleDeveloper).want(403, "", "GET", "/firewall/bans", nil)
+	agent.set("ban.probes", map[string]any{})
+	admin.want(204, "", "PUT", "/firewall/bans/probes", map[string]any{"enabled": false})
+	developer := a.as(auth.RoleDeveloper)
+	developer.want(403, "", "PUT", "/firewall/bans/probes", map[string]any{"enabled": false})
+	developer.want(403, "", "GET", "/firewall/bans", nil)
 }
 
 func TestBlocks(t *testing.T) {

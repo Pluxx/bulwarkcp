@@ -10,6 +10,7 @@ const readable = (page: Page) => page.evaluate(() => {
 
 const PAGES = ['/', '/jobs', '/account', '/account/sessions', '/account/tokens', '/users', '/audit', '/settings', '/settings?tab=certificates', '/settings/access', '/system/mail', '/audit/history', '/monitoring/alerts', '/monitoring/channels', '/agents', '/agents/access', '/agents/activity', '/sites/1', '/sites/1/settings?tab=history', '/sites/new?kind=wordpress'];
 test('no page shows a whole email address', async ({ page, start }) => {
+  test.slow(); // 20 pages
   await start();
   for (const path of PAGES) {
     await page.goto(path);
@@ -54,4 +55,30 @@ test('the account menu shows whole addresses until the page is reloaded', async 
   await page.reload();
   await settled(page);
   expect(await readable(page)).toEqual([]);
+});
+
+test('whole addresses are hidden again after the time in the account', async ({ page, start }) => {
+  await start();
+  await page.clock.install();
+  await page.goto('/account');
+  await settled(page);
+  const minutes = page.getByLabel('Hide them again after');
+  await expect(minutes).toHaveValue('5');
+  await expect(minutes.getByRole('option')).toHaveCount(10);
+  await minutes.selectOption('2');
+  await expect(page.getByText('Saved')).toBeVisible();
+  await page.getByRole('link', { name: 'Users', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Show email addresses' }).click();
+  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await page.clock.fastForward('01:50');
+  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await page.clock.fastForward('00:15');
+  await expect(page.getByText('dev@example.com')).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Show the whole address: d***@e***e.com' }).click();
+  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await page.clock.fastForward('02:05');
+  await expect(page.getByText('dev@example.com')).toHaveCount(0);
 });

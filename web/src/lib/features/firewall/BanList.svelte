@@ -8,6 +8,7 @@
   import { queryClient } from '#lib/query.ts';
   import { allowed } from '#lib/session.svelte.ts';
   import { toast } from '#lib/toast.svelte.ts';
+  import Checkbox from '#lib/ui/Checkbox.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Load from '#lib/ui/Load.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
@@ -17,13 +18,14 @@
   const t = messages('firewall.bans', {
     title: 'Blocked addresses', label: 'List of blocked addresses', filter: 'Filter addresses', address: 'Address', reason: 'Reason', since: 'Since', until: 'Until', actions: 'Actions',
     summary: 'one address blocked now|{count} addresses blocked now', recent: 'one in the last 24 hours|{count} in the last 24 hours', more: 'The list shows the newest {count}.',
-    ssh: 'Too many failed sign-ins over SSH', by: 'by {tool}', remove: 'Unblock', removeLabel: 'Unblock {address}', removed: '{address} may connect again',
-    none: 'Nobody is blocked', noneText: 'Whoever fails to sign in over SSH five times in ten minutes shows up here.',
-    noTool: 'Nothing blocks attackers yet', noToolText: 'fail2ban blocks addresses that keep guessing passwords over SSH. CrowdSec also blocks known attackers, but needs more memory.', install: 'Open Components',
+    ssh: 'Too many failed sign-ins over SSH', panel: 'Too many failed sign-ins to the panel', probes: 'Searched websites for security holes', by: 'by {tool}', remove: 'Unblock', removeLabel: 'Unblock {address}', removed: '{address} may connect again',
+    none: 'Nobody is blocked', noneText: 'Whoever keeps failing to sign in shows up here.',
+    block: 'Also block who searches websites for security holes', blockHelp: 'After five requests in ten minutes for things such as /.env or /.git/config that a website doesn’t have. Browsers, search engines and visitors behind a proxy never count.', blockOn: 'Searches for holes get blocked from now on', blockOff: 'Searches for holes no longer get blocked',
+    noTool: 'Nothing blocks attackers yet', noToolText: 'fail2ban blocks addresses that keep guessing passwords over SSH or for the panel, or search websites for holes. CrowdSec watches only SSH, but also blocks known attackers and needs more memory.', install: 'Open Components',
   });
   const NAMES = { fail2ban: 'fail2ban', crowdsec: 'CrowdSec' };
   const query = createQuery(() => ({ queryKey: keys.bans, queryFn: () => ok(api.GET('/firewall/bans')) }));
-  const reasonOf = ({ reason }: Ban) => (reason === 'sshd' || reason.startsWith('crowdsecurity/ssh') ? t('ssh') : reason);
+  const reasonOf = ({ reason }: Ban) => (reason === 'sshd' || reason.startsWith('crowdsecurity/ssh') ? t('ssh') : reason === 'bulwarkcp-panel' ? t('panel') : reason === 'bulwarkcp-probes' ? t('probes') : reason);
 
   const remove = (address: string) =>
     attempt(async () => {
@@ -31,6 +33,13 @@
       toast(t('removed', { address }), { type: 'success' });
       await queryClient.invalidateQueries({ queryKey: keys.bans });
     });
+  let saving = $state(false);
+  async function block(enabled: boolean) {
+    saving = true;
+    if (await attempt(() => ok(api.PUT('/firewall/bans/probes', { body: { enabled } })))) toast(t(enabled ? 'blockOn' : 'blockOff'), { type: 'success' });
+    await queryClient.invalidateQueries({ queryKey: keys.bans });
+    saving = false;
+  }
   const columns = $derived<Column<Ban>[]>([
     { key: 'address', label: t('address'), value: (ban) => ban.address, cell: address },
     { key: 'reason', label: t('reason'), value: reasonOf, cell: reason, from: 'sm' },
@@ -56,6 +65,9 @@
         </EmptyState>
       {:else}
         <p class="text-[13px] text-muted">{t('summary', { count: report.total })}, {t('recent', { count: report.recent })}. {#if report.total > report.bans.length}{t('more', { count: report.bans.length })}{/if}</p>
+        {#if report.tools.includes('fail2ban') && allowed('setBanProbes')}
+          {#key report}<Checkbox label={t('block')} help={t('blockHelp')} checked={report.probes} disabled={saving} onchange={block} />{/key}
+        {/if}
         {#if report.bans.length}
           <Table label={t('label')} filter={t('filter')} rows={report.bans} {columns} key={(ban) => `${ban.tool} ${ban.address}`} />
         {:else}

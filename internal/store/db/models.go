@@ -639,6 +639,7 @@ type User struct {
 	CreatedAt        int64
 	CodeFailures     int64
 	CodesLockedUntil int64
+	EmailMinutes     int64
 }
 
 type Visit struct {

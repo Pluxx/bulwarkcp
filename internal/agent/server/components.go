@@ -179,7 +179,7 @@ func aptComponentFor(name string, release map[string]string) (aptComponent, erro
 			after: []string{"crowdsec-firewall-bouncer-nftables"},
 		}, nil
 	case "fail2ban":
-		return aptComponent{packages: []string{"fail2ban", "python3-systemd", "nftables"}, files: fail2banFiles(), reload: []string{"fail2ban.service"}, finish: finishFail2ban}, nil
+		return aptComponent{packages: []string{"fail2ban", "python3-systemd", "nftables"}, files: fail2banFiles(wantsProbes()), reload: []string{"fail2ban.service"}, finish: finishFail2ban}, nil
 	case "frankenphp" + frankenVersion:
 		return frankenComponent(), nil
 	case "docker":

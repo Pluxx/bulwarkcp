@@ -5,7 +5,6 @@
   import { messages } from '#lib/i18n/index.ts';
   import { allowed } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
-  import Rolling from '#lib/ui/Rolling.svelte';
   import UsageBar from '#lib/ui/UsageBar.svelte';
 
   const t = messages('overview.processor', {
@@ -27,6 +26,6 @@
 {/if}
 <p class="mt-2 flex items-center gap-1.5 text-xs">
   <Icon name="thermometer" class="size-3.5 text-muted" /><span class="text-muted">{t('temperature')}</span>
-  {#if temperature}<span class="font-medium"><Rolling text={metric(live['temp.cpu'] ?? temperature, 'celsius')} /></span>{:else}<span title={t('noSensor')}>{t('none')}<span class="sr-only">. {t('noSensor')}</span></span>{/if}
+  {#if temperature}<span class="font-medium tabular-nums">{metric(live['temp.cpu'] ?? temperature, 'celsius')}</span>{:else}<span title={t('noSensor')}>{t('none')}<span class="sr-only">. {t('noSensor')}</span></span>{/if}
 </p>
 {#if temperature && average !== null}<p class="ps-5 text-xs text-muted tabular-nums">{t('average', { value: metric(average, 'celsius') })}</p>{/if}

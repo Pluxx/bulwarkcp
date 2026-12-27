@@ -47,7 +47,7 @@ Kept, because sites and the firewall use it:
   /bulwarkcp.swap                         swap file, if you made one, with its service bulwarkcp.swap.swap
   /opt/bulwarkcp                          Node.js of the sites, and rclone
   settings for PHP, databases and blocked addresses: /etc/apt/{sources.list,preferences}.d/bulwarkcp-*, /etc/apt/keyrings/bulwarkcp-*,
-    /etc/mysql/mariadb.conf.d/90-bulwarkcp.cnf, /etc/fail2ban/jail.d/zz*bulwarkcp*, /etc/crowdsec/**/bulwarkcp*
+    /etc/mysql/mariadb.conf.d/90-bulwarkcp.cnf, /etc/fail2ban/{jail.d/zz*,filter.d/}bulwarkcp*, /etc/crowdsec/**/bulwarkcp*
   /usr/lib/bulwarkcp/bulwarkcp-agent      if there were sites or firewall rules
   the users s_<site> and c_<stack>, bulwarkcp, bulwarkcp-ldb and webspace
 Kept, but of no use without the panel:

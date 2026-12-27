@@ -21,7 +21,7 @@
     name: 'Name', nameHelp: 'Also the name of its own user. The password is generated.', nameBad: 'Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.',
     needSite: 'A database belongs to a site, and there is none yet.', createSite: 'Create a site first', cancel: 'Cancel',
   });
-  let { engine: first = 'mariadb', onclose }: { engine?: Engine; onclose: () => void } = $props();
+  let { engine: first = 'mariadb', oncreated, onclose }: { engine?: Engine; oncreated: (engine: Engine) => void; onclose: () => void } = $props();
   const system = createQuery(() => systemOptions());
   const sites = createQuery(() => sitesOptions());
   // svelte-ignore state_referenced_locally
@@ -42,6 +42,7 @@
       refused = engine;
       return;
     }
+    oncreated(engine);
     onclose();
   }, ['engine', 'name', 'site_id']);
 

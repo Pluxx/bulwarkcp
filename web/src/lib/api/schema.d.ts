@@ -208,6 +208,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account/display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** How the panel shows things to this account */
+        put: operations["setDisplay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account/totp/begin": {
         parameters: {
             query?: never;
@@ -2147,6 +2164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/firewall/bans/probes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Whether fail2ban also blocks who searches websites for holes */
+        put: operations["setBanProbes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/firewall/rules": {
         parameters: {
             query?: never;
@@ -3828,9 +3862,15 @@ export interface components {
             /** @description New sites can get a certificate by themselves */
             auto_certificates?: boolean;
             hostname?: string;
+            /** @description Minutes until whole email addresses are hidden again */
+            email_minutes?: number;
             /** @description Language packs people can use besides English */
             languages?: string[];
             features?: components["schemas"]["FeatureName"][];
+        };
+        DisplayInput: {
+            /** @description Minutes until whole email addresses are hidden again, 1 to 10 */
+            email_minutes: number;
         };
         SetupInput: {
             token: string;
@@ -5141,6 +5181,11 @@ export interface components {
             total: number;
             /** @description Blocked in the last 24 hours, also those that are over */
             recent: number;
+            /** @description fail2ban also blocks who searches websites for holes */
+            probes: boolean;
+        };
+        ProbesInput: {
+            enabled: boolean;
         };
         FirewallRuleInput: {
             port: number;
@@ -6742,6 +6787,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplayInput"];
             };
         };
         responses: {
@@ -10199,6 +10267,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BanInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setBanProbes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbesInput"];
             };
         };
         responses: {

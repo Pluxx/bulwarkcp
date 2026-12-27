@@ -28,12 +28,6 @@ test('the overview shows load and temperature, also as an average', async ({ pag
   await expect(hardware).toContainText(/[\d.]+ °C on average in 30 minutes/);
 });
 
-test('a number with rolling digits reads as plain text', async ({ page, start }) => {
-  await start();
-  await page.goto('/');
-  await expect(page.getByRole('link', { name: /^Updates\s*11\s*Restart needed/ })).toBeVisible();
-});
-
 test('a folded section closes softly and opens again', async ({ page, start }) => {
   await start();
   await page.goto('/firewall');
