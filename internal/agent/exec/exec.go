@@ -43,12 +43,10 @@ var (
 	Loginctl        = Bin{"/usr/bin/loginctl"}
 	Setfacl         = Bin{"/usr/bin/setfacl"}
 	Du              = Bin{"/usr/bin/du"}
-	Cp              = Bin{"/usr/bin/cp"}
 	Rmmod           = Bin{"/usr/sbin/rmmod"}
 	Modprobe        = Bin{"/usr/sbin/modprobe"}
 	Nft             = Bin{"/usr/sbin/nft"}
 	AptGet          = Bin{"/usr/bin/apt-get"}
-	Apt             = Bin{"/usr/bin/apt"}
 	AptMark         = Bin{"/usr/bin/apt-mark"}
 	Timedatectl     = Bin{"/usr/bin/timedatectl"}
 	Mkswap          = Bin{"/usr/sbin/mkswap"}
@@ -58,7 +56,6 @@ var (
 	Dpkg            = Bin{"/usr/bin/dpkg"}
 	DpkgQuery       = Bin{"/usr/bin/dpkg-query"}
 	DpkgDeb         = Bin{"/usr/bin/dpkg-deb"}
-	Gpg             = Bin{"/usr/bin/gpg"}
 	Gpgv            = Bin{"/usr/bin/gpgv"}
 	Curl            = Bin{"/usr/bin/curl"}
 	Tar             = Bin{"/usr/bin/tar"}
@@ -69,9 +66,7 @@ var (
 	Restic          = Bin{"/usr/bin/restic"}
 	Rclone          = Bin{"/opt/bulwarkcp/rclone/rclone"}
 	Git             = Bin{"/usr/bin/git"}
-	SSHKeygen       = Bin{"/usr/bin/ssh-keygen"}
 	Docker          = Bin{"/usr/bin/docker"}
-	DockerdRootless = Bin{"/usr/bin/dockerd-rootless-setuptool.sh"}
 	Rootlesskit     = Bin{"/usr/bin/rootlesskit"} // its AppArmor profile knows it by this path
 	Env             = Bin{"/usr/bin/env"}
 	Bash            = Bin{"/usr/bin/bash"} // only for the benchmark script of the package
@@ -237,8 +232,7 @@ func run(ctx context.Context, c Cmd, cancel func(*os.Process) error) (string, er
 			return text, failure
 		}
 	}
-	var exit *exec.ExitError
-	if errors.As(err, &exit) {
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
 		if c.OKExit[exit.ExitCode()] {
 			return text, nil
 		}

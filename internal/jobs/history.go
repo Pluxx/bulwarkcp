@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
@@ -205,7 +204,7 @@ func compareRules(a, b apigen.FirewallRuleInput) int {
 	}
 	first, _ := json.Marshal(a)
 	second, _ := json.Marshal(b)
-	return strings.Compare(string(first), string(second))
+	return bytes.Compare(first, second)
 }
 
 // ChangeFirewall records what change does to the rules and blocks.

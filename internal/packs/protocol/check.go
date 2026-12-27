@@ -8,7 +8,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"unicode/utf8"
 )
 
 const (
@@ -223,7 +222,7 @@ func isWebAddress(s string) bool {
 }
 
 func (a *Answer) check(req *Request) error {
-	if utf8.RuneCountInString(a.Text) > 0 && a.Type != TypeText && a.Type != TypeNote {
+	if a.Text != "" && a.Type != TypeText && a.Type != TypeNote {
 		return errors.New("text in the wrong place")
 	}
 	if (a.Type == TypeHello) != (a.Hello != nil) || (a.Type == TypeDone) != (a.Done != nil) || (a.Type == TypeFail) != (a.Fail != nil) {

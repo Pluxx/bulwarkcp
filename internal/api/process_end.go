@@ -26,7 +26,7 @@ func (s *Server) EndProcess(ctx context.Context, in apigen.EndProcessRequestObje
 		note(ctx, "command", metrics.PlainName(p.Name))
 		note(ctx, "user", metrics.UserName(p.UIDs[0]))
 	}
-	_, err := s.Agent.ProcessEnd(ops.WithActor(ctx, who(ctx).Name()), ops.ProcessEndIn{Pid: b.Pid, Started: b.Started, Force: b.Force})
+	_, err := s.Agent.ProcessEnd(agentCtx(ctx), ops.ProcessEndIn{Pid: b.Pid, Started: b.Started, Force: b.Force})
 	switch ops.ErrorCode(err) {
 	case "not_found":
 		return nil, problem(http.StatusNotFound, "ended", "This process has ended already.")

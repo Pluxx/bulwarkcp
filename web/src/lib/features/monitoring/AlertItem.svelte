@@ -3,16 +3,17 @@
   import { page } from '$app/state';
   import Icon from '#lib/ui/Icon.svelte';
   import { stateLook } from '#lib/ui/State.svelte';
+  import { fold } from '#lib/ui/motion.ts';
   import Time from '#lib/ui/Time.svelte';
   import { alertHref, alertPlace, markRead, type Alert } from './alerts.ts';
 
   /**
-   * One open alert, as a box in the colour of its severity. The whole box leads to where it can be solved; `children` are buttons beside it. A brief one has no detail and
-   * leads to the page with all alerts, or stays as it is for people who can't open that page.
+   * One open alert. It leads to where it can be solved; `children` are buttons beside it. A brief one is a box in the colour of its severity, has no detail and leads to the page with all alerts, or stays as it is for people who can't open that page.
    */
   let { alert, brief = false, heading = 'p', onopen, children }: { alert: Alert; brief?: boolean; heading?: 'p' | 'h3'; onopen?: () => void; children?: Snippet } = $props();
   const BOX: Record<string, string> = { danger: 'bg-danger-soft ring-danger', warning: 'bg-warning-soft ring-warning', info: 'bg-info-soft ring-info' };
   const INK: Record<string, string> = { danger: 'text-danger', warning: 'text-warning', info: 'text-info' };
+  const CHIP: Record<string, string> = { danger: 'chip-danger', warning: 'chip-warning' };
   const look = $derived(stateLook(alert.severity));
   const place = $derived(brief ? alertPlace(alert.id) : undefined);
   const href = $derived(place ?? alertHref(alert));
@@ -24,8 +25,8 @@
   };
 </script>
 
-<li {@attach show} id={brief ? undefined : `alert-${alert.id}`} class="relative flex flex-wrap items-start gap-x-3 gap-y-1.5 rounded-sm px-3 py-2 text-[13px] ring-inset {BOX[look.tone] ?? 'bg-surface-3'} {href ? 'hover:ring-1' : ''} {chosen ? 'ring-2' : ''}">
-  <Icon name={look.icon} class="mt-0.5 {INK[look.tone] ?? 'text-muted'}" />
+<li {@attach show} id={brief ? undefined : `alert-${alert.id}`} transition:fold class="relative flex flex-wrap items-start gap-x-3 gap-y-1.5 rounded-sm px-3 py-2 text-[13px] ring-inset transition-colors duration-300 {brief ? `${BOX[look.tone] ?? 'bg-surface-3'} ${href ? 'hover:ring-1' : ''}` : `ring-focus ${href ? 'hover:bg-surface-2' : ''}`} {chosen ? 'ring-2' : ''}">
+  {#if brief}<Icon name={look.icon} class="mt-0.5 {INK[look.tone] ?? 'text-muted'}" />{:else}<span class="chip mt-0.5 {CHIP[look.tone] ?? ''}"><Icon name={look.icon} /></span>{/if}
   <div class="min-w-0 flex-1">
     <span class="sr-only">{look.word}:</span>
     <svelte:element this={heading} class="font-medium {place ? 'line-clamp-2 break-words' : ''}">

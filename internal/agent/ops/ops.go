@@ -115,8 +115,7 @@ const ResticMissing = "restic_missing"
 
 // ErrorCode returns the agent's error code, or "" for other errors.
 func ErrorCode(err error) string {
-	var e *proto.Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*proto.Error](err); ok {
 		return e.Code
 	}
 	return ""

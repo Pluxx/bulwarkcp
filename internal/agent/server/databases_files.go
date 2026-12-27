@@ -202,12 +202,10 @@ func importHelper([]string) error {
 		if in.Engine == "mariadb" {
 			return stripDefiners(w, source)
 		}
-		key := ""
 		if !psqlRestricts(ctx) { // a dump of the site could otherwise run commands
 			return proto.Errorf("conflict", "the installed psql is too old to load dumps safely. Install the updates of the server first")
 		}
-		key = rand.Text()
-		return restrictDump(w, source, key)
+		return restrictDump(w, source, rand.Text())
 	}, func(r io.Reader) error {
 		client := importClient(in)
 		client.Stdin, client.Stdout = r, io.Discard

@@ -4,6 +4,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { api, ApiError, ok } from '#lib/api/client.ts';
+  import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
@@ -78,16 +79,14 @@
     const { name } = entry;
     const path = join(folder, name);
     if (!(await confirmAction({ title: t('removeTitle', { name }), body: t(entry.dir && !entry.link ? 'removeFolder' : 'removeFile'), action: t('remove'), danger: true }))) return;
-    try {
+    await attempt(async () => {
       await ok(api.POST('/sites/{site_id}/files/delete', { params: site, body: { path } }));
       toast(t('removed', { name }), { type: 'success' });
       const next = neighbour(name);
       await refresh(parentOf(path));
       await tick();
       focusEntry(next);
-    } catch (error) {
-      toastError(error);
-    }
+    });
   }
   /** From an unpacked backup to where it was. */
   async function putBack(entry: Entry, to: string) {

@@ -2,13 +2,14 @@ import type { Schemas } from '#lib/api/types.ts';
 import { api, ok } from '#lib/api/client.ts';
 import { confirmAction } from '#lib/confirm.svelte.ts';
 import { onEvent } from '#lib/events/index.svelte.ts';
+import { databasesOptions } from '#lib/features/databases/queries.ts';
 import { messages } from '#lib/i18n/index.ts';
 import { isOver, startJob } from '#lib/jobs.svelte.ts';
 import { keys } from '#lib/keys.ts';
 import { queryClient } from '#lib/query.ts';
 import { allowed } from '#lib/session.svelte.ts';
 import { attempt } from '#lib/attempt.ts';
-import { toast, toastError } from '#lib/toast.svelte.ts';
+import { toast } from '#lib/toast.svelte.ts';
 
 const t = messages('sites.actions', {
   suspendTitle: 'Suspend {domain}?', suspendBody: 'Visitors see a notice that the site is not available, and its processes and scheduled commands stop. SFTP is closed. Files, databases and settings stay as they are.', suspend: 'Suspend site',
@@ -18,15 +19,7 @@ const t = messages('sites.actions', {
 });
 
 /** Starts a job and reports a refusal as a toast. True when the job was accepted. */
-export async function run(call: Promise<Schemas['JobRef']>, options?: { log?: boolean }): Promise<boolean> {
-  try {
-    await startJob(call, options);
-    return true;
-  } catch (error) {
-    toastError(error);
-    return false;
-  }
-}
+export const run = (call: Promise<Schemas['JobRef']>, options?: { log?: boolean }): Promise<boolean> => attempt(() => startJob(call, options));
 
 type Target = { id: number; name: string; domain: string };
 const at = (id: number) => ({ params: { path: { site_id: id } } });
@@ -59,7 +52,7 @@ export async function moveToTrash({ id, domain }: Target): Promise<void> {
 async function databaseNames(site: number): Promise<string> {
   if (!allowed('listDatabases')) return '';
   try {
-    const rows = await queryClient.fetchQuery({ queryKey: keys.databases.list({ site }), queryFn: () => ok(api.GET('/databases', { params: { query: { site_id: site } } })) });
+    const rows = await queryClient.fetchQuery(databasesOptions(site));
     return rows.map((row) => row.name).join(', ');
   } catch {
     return '';

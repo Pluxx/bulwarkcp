@@ -11,7 +11,7 @@ import (
 )
 
 func (s *Server) ListBans(ctx context.Context, _ apigen.ListBansRequestObject) (apigen.ListBansResponseObject, error) {
-	res, err := s.Agent.BanList(ops.WithActor(ctx, who(ctx).Name()), ops.BanListIn{Since: time.Now().Add(-24 * time.Hour).Unix()})
+	res, err := s.Agent.BanList(agentCtx(ctx), ops.BanListIn{Since: time.Now().Add(-24 * time.Hour).Unix()})
 	if err != nil {
 		return nil, err
 	}
@@ -29,6 +29,6 @@ func (s *Server) RemoveBan(ctx context.Context, in apigen.RemoveBanRequestObject
 	}
 	address = address.Unmap()
 	note(ctx, "address", address.String())
-	_, err = s.Agent.BanRemove(ops.WithActor(ctx, who(ctx).Name()), ops.BanRemoveIn{Address: address.String()})
+	_, err = s.Agent.BanRemove(agentCtx(ctx), ops.BanRemoveIn{Address: address.String()})
 	return apigen.RemoveBan204Response{}, err
 }

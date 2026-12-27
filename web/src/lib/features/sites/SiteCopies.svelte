@@ -1,8 +1,7 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { api, ok } from '#lib/api/client.ts';
+  import { databasesOptions } from '#lib/features/databases/queries.ts';
   import { messages } from '#lib/i18n/index.ts';
-  import { keys } from '#lib/keys.ts';
   import { allowed, feature } from '#lib/session.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -18,13 +17,13 @@
   const t = messages('sites.copies', {
     staging: 'Staging copies', stagingText: 'Try changes on a copy, then bring its files to the live site', newStaging: 'Create staging copy', none: 'No staging copy yet', noneText: 'It gets its own domain, files and databases. Search engines are asked to stay away. The live site is not touched.',
     clone: 'Independent copy', cloneText: 'A new site with the same files and settings, for example as a starting point for another project. Scheduled commands and SFTP keys are not copied. It has no link to this one.', newClone: 'Copy as a new site',
-    isStaging: 'This is a staging copy', isStagingText: 'Try out changes here. When you are happy, bring the files to the live site.', live: 'Live site', push: 'Bring to live site', pushTitle: 'Bring to the live site', noLive: 'The live site is in the trash or was deleted, so there is nothing to push to.',
+    isStaging: 'This is a staging copy', isStagingText: 'Try out changes here. When you are happy, bring the files to the live site.', live: 'Live site', push: 'Bring to live site', noLive: 'The live site is in the trash or was deleted, so there is nothing to push to.',
     nested: 'A staging copy cannot have a staging copy of its own.', open: 'Open', certificate: 'Get a certificate',
   });
   const open = openSite();
   const site = $derived(open());
   const sites = createQuery(() => sitesOptions());
-  const databases = createQuery(() => ({ queryKey: keys.databases.list({ site: site.id }), queryFn: () => ok(api.GET('/databases', { params: { query: { site_id: site.id } } })), enabled: feature('databases') }));
+  const databases = createQuery(() => ({ ...databasesOptions(site.id), enabled: feature('databases') }));
   const live = $derived(sites.data?.find(({ id }) => id === site.parent_id));
   let dialog = $state<'staging' | 'clone' | 'push'>();
 </script>

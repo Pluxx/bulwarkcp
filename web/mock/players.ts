@@ -16,8 +16,8 @@ export function newPlayers(count: number) {
   };
 }
 
-const button = (label: string, action: string, args: Record<string, string> = {}, more: Partial<S['ModuleButton']> = {}): S['ModuleButton'] => ({ label, action, args, ...more });
-const buttons = (...list: S['ModuleButton'][]): S['ModuleBlock'] => ({ kind: 'buttons', buttons: list });
+export const button = (label: string, action: string, args: Record<string, string> = {}, more: Partial<S['ModuleButton']> = {}): S['ModuleButton'] => ({ label, action, args, ...more });
+export const buttons = (...list: S['ModuleButton'][]): S['ModuleBlock'] => ({ kind: 'buttons', buttons: list });
 const table = (caption: string, columns: string[], rows: S['ModuleRow'][], empty: string): S['ModuleBlock'] => ({ kind: 'table', caption, columns, ...(rows.length && { rows }), empty });
 const text = (value: string): S['ModuleBlock'] => ({ kind: 'text', text: value });
 const field = (name: string, label: string, value = ''): S['ModuleField'] => ({ name, label, type: 'text', value });

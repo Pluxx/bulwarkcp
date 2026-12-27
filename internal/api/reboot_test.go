@@ -1,6 +1,7 @@
 package api
 
 import (
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -19,9 +20,7 @@ func TestReboot(t *testing.T) {
 	owner := a.as(auth.RoleOwner)
 	body := func(changes map[string]any) map[string]any {
 		out := map[string]any{"hostname": "web1"}
-		for k, v := range changes {
-			out[k] = v
-		}
+		maps.Copy(out, changes)
 		return out
 	}
 

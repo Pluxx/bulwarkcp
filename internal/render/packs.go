@@ -51,15 +51,10 @@ func PackUnits(p Pack) ([]File, error) {
 			return nil, fmt.Errorf("not an address for a unit: %q", a)
 		}
 	}
-	files := make([]File, 0, 2)
-	for _, unit := range []struct{ name, template string }{{PackSocketUnit(p.Name), "pack-socket.tmpl"}, {PackServiceUnit(p.Name), "pack-service.tmpl"}} {
-		text, err := execute(unit.template, p)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, File{Path: UnitDir + unit.name, Content: text, Mode: 0o644})
-	}
-	return files, nil
+	return renderAll([]item{
+		{true, "pack-socket.tmpl", File{Path: UnitDir + PackSocketUnit(p.Name)}},
+		{true, "pack-service.tmpl", File{Path: UnitDir + PackServiceUnit(p.Name)}},
+	}, p)
 }
 
 // The methods below are used by the templates.

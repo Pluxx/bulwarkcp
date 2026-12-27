@@ -12,7 +12,6 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
-	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/packs/protocol"
 	"bulwarkcp/internal/store/db"
@@ -78,7 +77,7 @@ func (s *Server) GetAiSettings(ctx context.Context, _ apigen.GetAiSettingsReques
 	state, hello := s.look(ctx)
 	out := apigen.GetAiSettings200JSONResponse{
 		Enabled: c.Enabled, Ready: c.Ready() && state == apigen.PackStateReady, Module: state, Provider: c.Provider, ProviderName: cmp.Or(c.Providers[c.Provider].Name, c.Provider),
-		Model: c.Model, SmallModel: c.SmallModel, BudgetCents: c.Budget, UsedCents: ptr(float32(used.Cost) / 10_000), UsedTokens: ptr(used.Tokens),
+		Model: c.Model, SmallModel: c.SmallModel, BudgetCents: c.Budget, UsedCents: new(float32(used.Cost) / 10_000), UsedTokens: new(used.Tokens),
 		Files: c.Files, Summary: c.Summary, KeySet: c.Providers[c.Provider].HasKey(), Consent: c.Consent(jobs.ForAssistant, c.Provider),
 		Sends: assistantSends, Notices: []apigen.AiChoice{}, Providers: []apigen.AiProvider{},
 	}
@@ -156,11 +155,6 @@ func checkModel(field, name string) error {
 	return nil
 }
 
-// aiChanged tells open pages. Nothing in the event says what changed.
-func (s *Server) aiChanged(ctx context.Context) error {
-	return events.Publish(ctx, s.Store, events.Event{Type: "system", Data: map[string]any{}})
-}
-
 func (s *Server) UpdateAiSettings(ctx context.Context, in apigen.UpdateAiSettingsRequestObject) (apigen.UpdateAiSettingsResponseObject, error) {
 	old, err := jobs.LoadAIConfig(ctx, s.Store)
 	if err != nil {
@@ -201,7 +195,7 @@ func (s *Server) UpdateAiSettings(ctx context.Context, in apigen.UpdateAiSetting
 	if err != nil {
 		return nil, err
 	}
-	return apigen.UpdateAiSettings204Response{}, s.aiChanged(ctx)
+	return apigen.UpdateAiSettings204Response{}, s.tellPages(ctx)
 }
 
 func checkAiSettings(b *apigen.AiSettingsInput) error {
@@ -272,7 +266,7 @@ func (s *Server) UpdateAiProvider(ctx context.Context, in apigen.UpdateAiProvide
 	if err != nil {
 		return nil, err
 	}
-	return apigen.UpdateAiProvider204Response{}, s.aiChanged(ctx)
+	return apigen.UpdateAiProvider204Response{}, s.tellPages(ctx)
 }
 
 func (s *Server) updateProvider(ctx context.Context, p *protocol.Provider, b *apigen.AiProviderInput, key *string) error {
@@ -344,7 +338,7 @@ func (s *Server) updateOwnServer(ctx context.Context, p *protocol.Provider, b *a
 	}
 	err = jobs.ChangeAI(ctx, s.Store, s.Box, func(q *db.Queries, c jobs.AIConfig) error {
 		if address != c.BaseURL && key == nil {
-			key = ptr("") // a key never goes to another place than the one it was entered for
+			key = new("") // a key never goes to another place than the one it was entered for
 		}
 		if err := s.saveProvider(ctx, q, p, c.Providers[p.ID], key, ""); err != nil {
 			return err
@@ -383,5 +377,5 @@ func (s *Server) DeleteAiProvider(ctx context.Context, in apigen.DeleteAiProvide
 			return nil, err
 		}
 	}
-	return apigen.DeleteAiProvider204Response{}, s.aiChanged(ctx)
+	return apigen.DeleteAiProvider204Response{}, s.tellPages(ctx)
 }

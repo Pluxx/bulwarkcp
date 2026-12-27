@@ -8,6 +8,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"maps"
 	"math/big"
 	"net"
 	"net/http"
@@ -460,9 +461,7 @@ func TestSettings(t *testing.T) {
 	a.withDomains(a.site("shop"))
 	with := func(changes map[string]any) map[string]any {
 		body := map[string]any{"require_2fa": true, "acme_email": "", "acme_staging": false, "hostname": "", "panel_ips": []string{}, "auto_security_updates": true, "report": "off"}
-		for k, v := range changes {
-			body[k] = v
-		}
+		maps.Copy(body, changes)
 		return body
 	}
 	for name, changes := range map[string]map[string]any{
@@ -500,7 +499,7 @@ func TestSettings(t *testing.T) {
 	}
 	remote := func(body any) int {
 		raw, _ := json.Marshal(body)
-		r := httptest.NewRequest("PUT", "http://panel.test/api/settings", strings.NewReader(string(raw)))
+		r := httptest.NewRequest(http.MethodPut, "http://panel.test/api/settings", strings.NewReader(string(raw)))
 		r.Header = http.Header{"Content-Type": {"application/json"}, "X-Csrf-Token": {owner.csrf}, "X-Real-Ip": {"203.0.113.9"}}
 		r.AddCookie(owner.cookie)
 		w := httptest.NewRecorder()

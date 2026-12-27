@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,7 +18,7 @@ type PublishedPort struct {
 // ComposePorts lists the published ports of a project that passed ComposeFile. Docker picks the ports that the file leaves
 // open, so those are missing.
 func ComposePorts(s string) ([]PublishedPort, error) {
-	l := &composeLinter{count: map[bool]int{}}
+	l := &composeLinter{count: map[bool]int{}, maxSize: maxComposeSize}
 	root := l.parse(s)
 	if root == nil {
 		return nil, errors.Join(errors.New("not a Compose file"), ComposeFile(s))
@@ -46,12 +47,7 @@ func portsOf(root *yaml.Node) (out []PublishedPort, err error) {
 func publishedPorts(item *yaml.Node) ([]PublishedPort, error) {
 	host, protocol := "", ""
 	if item.Kind == yaml.MappingNode {
-		if n := child(item, "published"); n != nil {
-			host = n.Value
-		}
-		if n := child(item, "protocol"); n != nil {
-			protocol = n.Value
-		}
+		host, protocol = valueOf(item, "published"), valueOf(item, "protocol")
 	} else {
 		m := portMapping.FindStringSubmatch(item.Value)
 		if m == nil {
@@ -66,9 +62,7 @@ func publishedPorts(item *yaml.Node) ([]PublishedPort, error) {
 	if !ok || strings.HasPrefix(host, "0") { // YAML reads a leading zero as octal
 		return nil, fmt.Errorf("%q is not a port", host)
 	}
-	if protocol == "" {
-		protocol = "tcp"
-	}
+	protocol = cmp.Or(protocol, "tcp")
 	var out []PublishedPort
 	for port := first; port <= last; port++ {
 		out = append(out, PublishedPort{protocol, port})

@@ -48,8 +48,7 @@ func deliver(ctx context.Context, relay Relay, m letter, body io.Reader, roots *
 		return smtpError("message", err)
 	}
 	if _, err := io.Copy(w, io.MultiReader(strings.NewReader(m.header), body)); err != nil {
-		var refusal *Refusal
-		if errors.As(err, &refusal) { // from the side of the site
+		if _, ok := errors.AsType[*Refusal](err); ok { // from the side of the site
 			return err
 		}
 		return networkError(err)
@@ -144,8 +143,7 @@ func (a loginAuth) Next(question []byte, more bool) ([]byte, error) {
 
 // smtpError keeps the text of the provider out: it often quotes addresses.
 func smtpError(what string, err error) error {
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
+	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		return refuse(fmt.Sprintf("The mail provider refused the %s (%d).", what, reply.Code))
 	}
 	return networkError(err)

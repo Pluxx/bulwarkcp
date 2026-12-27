@@ -8,6 +8,21 @@ import (
 	"bulwarkcp/internal/store/db"
 )
 
+// newCron stores a command that is switched on, and reads it back.
+func newCron(t *testing.T, r *Run, p db.CreateCronJobParams) db.CronJob {
+	t.Helper()
+	p.Command, p.TimeoutS, p.Enabled = `["true"]`, 60, 1
+	id, err := r.Store.CreateCronJob(t.Context(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := r.Store.GetCronJob(t.Context(), db.GetCronJobParams{ID: id, SiteID: p.SiteID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
 func TestRefusedCommandIsUndone(t *testing.T) {
 	r, agent := newRun(t)
 	site := newSite(t, r, "shop")
@@ -19,15 +34,7 @@ func TestRefusedCommandIsUndone(t *testing.T) {
 	})
 	add := func(schedule string) db.CronJob {
 		t.Helper()
-		id, err := r.Store.CreateCronJob(t.Context(), db.CreateCronJobParams{SiteID: site.ID, Name: "queue", Schedule: schedule, Command: `["true"]`, TimeoutS: 60, Enabled: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
-		c, err := r.Store.GetCronJob(t.Context(), db.GetCronJobParams{ID: id, SiteID: site.ID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return c
+		return newCron(t, r, db.CreateCronJobParams{SiteID: site.ID, Name: "queue", Schedule: schedule})
 	}
 	change := func(c db.CronJob, schedule string) db.CronJob {
 		t.Helper()
@@ -76,15 +83,7 @@ func TestCommandOfAGoneSiteIsUndone(t *testing.T) {
 	site := newSite(t, r, "shop")
 	add := func(name string) db.CronJob {
 		t.Helper()
-		id, err := r.Store.CreateCronJob(t.Context(), db.CreateCronJobParams{SiteID: site.ID, Name: name, Schedule: "daily", Command: `["true"]`, TimeoutS: 60, Enabled: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
-		c, err := r.Store.GetCronJob(t.Context(), db.GetCronJobParams{ID: id, SiteID: site.ID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return c
+		return newCron(t, r, db.CreateCronJobParams{SiteID: site.ID, Name: name, Schedule: "daily"})
 	}
 	fresh, old := add("new"), add("old")
 	if _, err := r.Store.UpdateCronJob(t.Context(), db.UpdateCronJobParams{Name: old.Name, Schedule: "hourly", Command: old.Command, TimeoutS: 60, Enabled: 1, ID: old.ID, SiteID: site.ID}); err != nil {
@@ -117,15 +116,7 @@ func TestOneTimeCommands(t *testing.T) {
 	now := time.Now()
 	add := func(at time.Time) db.CronJob {
 		t.Helper()
-		id, err := r.Store.CreateCronJob(t.Context(), db.CreateCronJobParams{SiteID: site.ID, Name: "move", OnceAt: at.Unix(), CatchUp: 1, Command: `["true"]`, TimeoutS: 60, Enabled: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
-		c, err := r.Store.GetCronJob(t.Context(), db.GetCronJobParams{ID: id, SiteID: site.ID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		return c
+		return newCron(t, r, db.CreateCronJobParams{SiteID: site.ID, Name: "move", OnceAt: at.Unix(), CatchUp: 1})
 	}
 	late := add(now.Add(-time.Second)) // the job waited behind others
 	if err := applyOrUndoCron(t.Context(), r, site, late, CronArgs{SiteID: site.ID, ID: late.ID, New: true}); err == nil || agent.count("cron.apply") != 0 {

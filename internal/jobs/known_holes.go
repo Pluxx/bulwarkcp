@@ -249,11 +249,8 @@ func init() {
 	Handle(holesKind, lookForHoles)
 	Every("known holes", time.Hour, func(ctx context.Context, d *Deps) error {
 		on, err := d.Store.Setting(ctx, SettingKnownHoles)
-		if err != nil {
+		if err != nil || on != "1" {
 			return err
-		}
-		if on != "1" {
-			return nil
 		}
 		tried, err := d.Store.Setting(ctx, settingHolesTried)
 		if err != nil {

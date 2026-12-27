@@ -212,13 +212,6 @@ func (r *reader) diskOf(m mount) string {
 }
 
 func (r *reader) spaces() []Space {
-	types := map[string]string{} // by device number
-	r.lines("/proc/self/mountinfo", func(line []byte) {
-		before, after, ok := strings.Cut(string(line), " - ")
-		if f, g := strings.Fields(before), strings.Fields(after); ok && len(f) > 2 && len(g) > 0 {
-			types[f[2]] = g[0]
-		}
-	})
 	out := []Space{}
 	for _, m := range mounts(r) {
 		var st unix.Statfs_t
@@ -228,7 +221,7 @@ func (r *reader) spaces() []Space {
 		block := st.Frsize
 		// Without the blocks only root can fill, as df counts.
 		used := int64(st.Blocks-st.Bfree) * block
-		out = append(out, Space{Path: m.point, FileSystem: types[m.kernelName], Disk: r.diskOf(m), Total: used + int64(st.Bavail)*block, Used: used})
+		out = append(out, Space{Path: m.point, FileSystem: m.fileSystem, Disk: r.diskOf(m), Total: used + int64(st.Bavail)*block, Used: used})
 	}
 	return out
 }

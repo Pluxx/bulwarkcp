@@ -1,18 +1,12 @@
 import type { components } from '../src/lib/api/schema.d.ts';
 import { MockError, startJob, type Handler } from './handlers.ts';
-import type { World } from './world.ts';
+import { DAY, perWorld } from './shared.ts';
 
 type State = components['schemas']['PanelUpdate'];
-const states = new WeakMap<World, State>();
-
-function stateOf(world: World): State {
-  const state = states.get(world) ?? {
-    installed: '0.1.0', repository: true, offered: '0.2.0', security: false, checked_at: world.now() - 7200, running: false, step: '', plan: { automatic: true, hour: 4 },
-    last: { from: '0.1.0', to: '0.1.1', outcome: 'rolled_back', reason: "the web interface doesn't answer", finished_at: world.now() - 3 * 86_400 },
-  } satisfies State;
-  states.set(world, state);
-  return state;
-}
+const { get: stateOf } = perWorld((world): State => ({
+  installed: '0.1.0', repository: true, offered: '0.2.0', security: false, checked_at: world.now() - 7200, running: false, step: '', plan: { automatic: true, hour: 4 },
+  last: { from: '0.1.0', to: '0.1.1', outcome: 'rolled_back', reason: "the web interface doesn't answer", finished_at: world.now() - 3 * DAY },
+}));
 
 /** The panel's own update. The mock skips the restart and always succeeds. */
 export const panelUpdateHandlers = {

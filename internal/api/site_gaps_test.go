@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"net/http"
 	"net/http/httptest"
 	"slices"
 	"testing"
@@ -42,7 +43,7 @@ func TestUploadKeepsExistingFiles(t *testing.T) {
 	p := a.as(auth.RoleDeveloper, site.ID)
 	put := func(query, body string) int {
 		t.Helper()
-		r := httptest.NewRequest("PUT", "http://localhost/api"+sitePathOf(site, "/files/raw?path=a.txt&"+query), bytes.NewReader([]byte(body)))
+		r := httptest.NewRequest(http.MethodPut, "http://localhost/api"+sitePathOf(site, "/files/raw?path=a.txt&"+query), bytes.NewReader([]byte(body)))
 		r.AddCookie(p.cookie)
 		r.Header.Set("X-CSRF-Token", p.csrf)
 		w := httptest.NewRecorder()

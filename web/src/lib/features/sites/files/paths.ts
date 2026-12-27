@@ -6,7 +6,7 @@ export type Entry = Schemas['FileEntry'];
 /** The site's own folder. */
 export const ROOT = '.';
 /** Limit of the editor, set by the API. */
-export const MAX_EDIT = 2 * 1024 ** 2;
+const MAX_EDIT = 2 * 1024 ** 2;
 
 export const join = (folder: string, name: string) => (folder === ROOT ? name : `${folder}/${name}`);
 export const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ROOT);

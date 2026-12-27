@@ -2,13 +2,14 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
+  import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { date } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
-  import { toast, toastError } from '#lib/toast.svelte.ts';
+  import { toast } from '#lib/toast.svelte.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import Dialog from '#lib/ui/Dialog.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -49,13 +50,11 @@
   }
   async function remove(token: Token) {
     if (!(await confirmAction({ title: t('removeTitle', { name: token.name }), body: t('removeBody'), action: t('removeAction'), danger: true }))) return;
-    try {
+    await attempt(async () => {
       await ok(api.DELETE('/account/tokens/{id}', { params: { path: { id: token.id } } }));
       await refresh();
       toast(t('removed'), { type: 'success' });
-    } catch (error) {
-      toastError(error);
-    }
+    });
   }
   const columns: Column<Token>[] = [
     { key: 'name', label: t('name'), value: (x) => x.name },

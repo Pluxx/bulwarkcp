@@ -1,4 +1,5 @@
 import type { Schemas } from '#lib/api/types.ts';
+import { capitalize } from '#lib/format.ts';
 
 export type Metric = Schemas['Metric'];
 export type Columns = { at: number[]; series: Record<string, (number | null)[]> };
@@ -8,8 +9,6 @@ export type ChartSpec = { key: string; group: Metric['group']; title: string; un
 export const GROUPS: Metric['group'][] = ['cpu', 'memory', 'disk', 'network', 'temperature', 'power', 'system', 'services', 'sites', 'stacks'];
 /** More lines than this in one chart cannot be told apart. */
 export const MAX_LINES = 4;
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** "nvme0n1 read" and "nvme0n1 write" become the title "nvme0n1" with the lines "read" and "write". */
 export function splitTitles(titles: string[]): { title: string | undefined; labels: string[] } {
@@ -95,6 +94,13 @@ export function linesOf(spec: ChartSpec, data: Columns, names: { highest: string
 }
 
 export const last = (values: readonly (number | null)[] | undefined): number | null => values?.findLast((v) => v !== null) ?? null;
+
+/** Average of the last `seconds` of a line. */
+export function averageOf({ at, series }: Columns, id: string, seconds: number): number | null {
+  const since = (at.at(-1) ?? 0) - seconds;
+  const known = (series[id] ?? []).filter((value, i): value is number => value !== null && at[i]! > since);
+  return known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
+}
 
 export function summary(values: readonly (number | null)[]): { latest: number; min: number; average: number; max: number } | undefined {
   const known = values.filter((v): v is number => v !== null);

@@ -970,10 +970,7 @@ func panelCertificate(ctx context.Context, r *Run, hostname string) (db.Certific
 	if err != nil {
 		return own, err
 	}
-	if err := issueAndUse(ctx, r, own, 0); err != nil {
-		return own, err
-	}
-	return own, nil
+	return own, issueAndUse(ctx, r, own, 0)
 }
 
 func init() {

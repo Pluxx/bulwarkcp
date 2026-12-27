@@ -44,8 +44,7 @@ func Host(ctx context.Context, c Cmd, props ...string) (string, error) {
 	outer := c
 	outer.Bin, outer.Args, outer.User, outer.Dir = SystemdRun, append(mode, args...), "", ""
 	out, err := run(ctx, outer, func(p *os.Process) error { return stopUnit(unit, p) })
-	var e *Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*Error](err); ok {
 		e.Name = name(c.Bin)
 	}
 	if ctx.Err() != nil || killed(err) { // systemd-run can also end before its unit, for example when the agent is stopped

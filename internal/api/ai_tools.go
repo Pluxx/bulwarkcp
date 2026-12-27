@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"runtime/debug"
@@ -328,9 +329,7 @@ func (c toolCaller) audit(more map[string]any) map[string]any {
 	if c.agent == nil {
 		out["via"] = "assistant"
 	}
-	for k, v := range more {
-		out[k] = v
-	}
+	maps.Copy(out, more)
 	return out
 }
 
@@ -338,8 +337,7 @@ func (c toolCaller) audit(more map[string]any) map[string]any {
 func (s *Server) failed(ctx context.Context, c toolCaller, err error) toolResult {
 	const unknown = "Something went wrong on the server."
 	text := unknown
-	var problem *Problem
-	if errors.As(err, &problem) {
+	if problem, ok := errors.AsType[*Problem](err); ok {
 		if m, err := s.knownSecrets(ctx, c.who); err != nil {
 			s.Log.Error("secrets to hide", "error", err)
 		} else {

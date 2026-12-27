@@ -138,7 +138,12 @@ func Handle[T any](kind string, fn func(ctx context.Context, r *Run, args T) err
 	if handlers[kind] != nil {
 		panic("job kind registered twice: " + kind)
 	}
-	handlers[kind] = func(ctx context.Context, r *Run, raw []byte) error {
+	handlers[kind] = decoded(fn)
+}
+
+// decoded gives fn the arguments that are stored with the job.
+func decoded[T any](fn func(ctx context.Context, r *Run, args T) error) handler {
+	return func(ctx context.Context, r *Run, raw []byte) error {
 		var args T
 		if err := json.Unmarshal(raw, &args); err != nil {
 			return fmt.Errorf("job arguments: %w", err)

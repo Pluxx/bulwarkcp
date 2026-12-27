@@ -13,7 +13,7 @@ import (
 	"bulwarkcp/internal/store/db"
 )
 
-// wordPressSetup checks what a person entered. field is the prefix of the names in errors.
+// wordPressSetup checks what a person entered, also for other apps with an administrator. field is the prefix of the names in errors.
 func wordPressSetup(field string, in apigen.WordPressSetup) (jobs.WordPress, error) {
 	in.Title, in.AdminEmail = strings.TrimSpace(in.Title), strings.TrimSpace(in.AdminEmail)
 	for _, check := range []struct {

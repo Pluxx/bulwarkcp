@@ -596,7 +596,7 @@ func TestCost(t *testing.T) {
 		"unknown":     {Mistral, "codestral", tokens{input: 1000, output: 1000}, 1, 60_000},
 		"negative":    {OpenAI, "gpt-6-luna", tokens{input: -1000, output: 1000}, 1, 500},
 	} {
-		to := target{Target: protocol.Target{Provider: c.provider}, host: host{factor: c.factor}}
+		to := target{Provider: c.provider, host: host{factor: c.factor}}
 		if got := to.bill(c.model, c.n).Cost; got != c.want {
 			t.Errorf("%s: %d", name, got)
 		}

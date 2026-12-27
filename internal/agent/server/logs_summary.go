@@ -76,7 +76,7 @@ func (a *Agent) LogsSummary(ctx context.Context, in ops.LogsSummaryIn) (out ops.
 		return out, err
 	}
 	defer unlock()
-	answer := &boundedBuffer{max: proto.MaxFrame}
+	answer := &limitedBuffer{max: proto.MaxFrame}
 	if err := runService(ctx, "logs-summary", in, answer, logLines(ctx), logSandboxOf(in.Sites)); err != nil {
 		return out, fmt.Errorf("count in the logs: %w", err)
 	}

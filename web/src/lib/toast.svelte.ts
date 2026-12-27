@@ -3,7 +3,7 @@ import { messages } from './i18n/index.ts';
 
 const t = messages('toast', { failed: 'Something went wrong. Reload the page and try again.' });
 
-export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'progress';
+type ToastType = 'success' | 'error' | 'warning' | 'info' | 'progress';
 export type Toast = {
   id: number; type: ToastType; message: string; detail?: string;
   action?: { label: string; run: () => void };

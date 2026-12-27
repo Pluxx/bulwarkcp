@@ -104,10 +104,7 @@ func (s *Server) ListRevisions(ctx context.Context, in apigen.ListRevisionsReque
 		return nil, errNotFound
 	}
 	rows, err := s.revisions(ctx, db.ListRevisionsParams{Before: q.Before, Kind: q.Kind, ObjectID: q.ObjectID, SiteID: q.SiteID})
-	if err != nil {
-		return nil, err
-	}
-	return apigen.ListRevisions200JSONResponse(mapAll(rows, func(r db.ListRevisionsRow) apigen.Revision { return revisionOut(ctx, r) })), nil
+	return apigen.ListRevisions200JSONResponse(mapAll(rows, func(r db.ListRevisionsRow) apigen.Revision { return revisionOut(ctx, r) })), err
 }
 
 func revisionOut(ctx context.Context, r db.ListRevisionsRow) apigen.Revision {
@@ -116,10 +113,10 @@ func revisionOut(ctx context.Context, r db.ListRevisionsRow) apigen.Revision {
 		Fields: append([]string{}, shownFields(ctx, r.Kind, fromJSON[history.Head](r.Head).Fields)...), Undoable: undoProblem(who(ctx), r) == nil, Undone: r.UndoneBy != 0,
 	}
 	if r.Created {
-		out.Created = ptr(true)
+		out.Created = new(true)
 	}
 	if r.Deleted {
-		out.Deleted = ptr(true)
+		out.Deleted = new(true)
 	}
 	return out
 }
@@ -281,7 +278,7 @@ func (r revision) texts(field string) (before, after string, later *string, err 
 	}
 	before, after = show(r.before), show(r.after)
 	if r.changedSince(field) {
-		later = ptr(show(r.now))
+		later = new(show(r.now))
 	}
 	return before, after, later, err
 }

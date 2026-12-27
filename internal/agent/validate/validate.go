@@ -102,8 +102,8 @@ func Domain(s string) error {
 	return nil
 }
 
-// RelPath accepts a clean path below a site's folder; "." is the folder itself.
-// FilePath is for paths that only reach the file system, where every name people use must work.
+// FilePath accepts a clean path below a site's folder; "." is the folder itself. It is for paths that only reach the file system, where
+// every name people use must work.
 func FilePath(s string) error {
 	if s == "" || len(s) > 1024 || !utf8.ValidString(s) || hasControl(s) || path.IsAbs(s) || path.Clean(s) != s || s == ".." || strings.HasPrefix(s, "../") {
 		return errors.New("not a path inside the site")
@@ -147,16 +147,6 @@ func PHPWorkers(runtime, script string, workers, maxChildren int) error {
 		return Errorf("workers", "use 1 to %d, the number of requests at the same time", maxChildren)
 	}
 	return nil
-}
-
-func AbsPath(s string) error {
-	if !path.IsAbs(s) {
-		return errors.New("not an absolute path")
-	}
-	if s == "/" {
-		return errors.New("the root folder is not allowed")
-	}
-	return RelPath(s[1:])
 }
 
 func EnvValue(s string) error {

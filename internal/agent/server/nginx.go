@@ -17,8 +17,7 @@ const reloadTimeout = 10 * time.Second
 // testNginx takes the vhost that somebody changes, or "", see nginxError.
 func testNginx(ctx context.Context, own string) error {
 	_, err := exec.Host(ctx, exec.Cmd{Bin: exec.Nginx, Args: []string{"-t", "-q"}})
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		return proto.Errorf("failed", "nginx does not accept the config: %s", nginxError(failed.Output, own))
 	}
 	return err
@@ -62,10 +61,8 @@ func waitForReload(ctx context.Context, master string, old []string) error {
 		if time.Now().After(deadline) {
 			return errors.New("nginx did not load the new config; see its error log")
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(startPoll / 4):
+		if err := sleep(ctx, startPoll/4); err != nil {
+			return err
 		}
 	}
 }

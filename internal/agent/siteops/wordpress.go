@@ -203,12 +203,7 @@ func writeWordPressConfig(into *os.Root) error {
 	if err := wordPressConfigTemplate.Execute(&text, secrets); err != nil {
 		return err
 	}
-	f, err := into.OpenFile("wp-config.php", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(text.Bytes())
-	return errors.Join(err, f.Close())
+	return writeNew(into, "wp-config.php", text.String(), 0o600)
 }
 
 // WordPressIn goes to a service that runs as the site user.

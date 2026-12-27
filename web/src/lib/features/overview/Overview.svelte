@@ -16,6 +16,8 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import JobState from '#lib/features/jobs/JobState.svelte';
   import Time from '#lib/ui/Time.svelte';
+  import { fold } from '#lib/ui/motion.ts';
+  import Rolling from '#lib/ui/Rolling.svelte';
   import AlertAction from '#lib/features/monitoring/AlertAction.svelte';
   import AlertItem from '#lib/features/monitoring/AlertItem.svelte';
   import { channelsOptions } from '#lib/features/monitoring/channels.ts';
@@ -74,29 +76,31 @@
       {#if empty && allowed('createSite')}<FirstSteps {notifies} />
       {:else if empty}<div class="card"><EmptyState icon="globe" title={t('noAccess')} text={t('noAccessText')} /></div>
       {:else}
-        <ul class="flex flex-wrap gap-2 sm:gap-3">
+        <ul class="stagger flex flex-wrap gap-2 sm:gap-3.5">
           {#each tiles(dashboard) as tile (tile.label)}
             <li class="min-w-0 flex-1 basis-[calc(50%-.5rem)] sm:basis-[calc(33.3%-.75rem)] lg:basis-40">
-              <a href={tile.href} class="card block h-full px-4 py-3.5 transition-colors max-sm:px-3 max-sm:py-2.5 hover:border-border-strong">
-                <span class="flex items-center gap-2 text-[13px] text-muted"><Icon name={tile.icon} class="size-4" /><span class="truncate">{tile.label}</span></span>
-                <span class="block mt-1.5 text-[28px] leading-9 max-sm:mt-0.5 max-sm:text-[22px] max-sm:leading-7 font-semibold tracking-[-0.03em] tabular-nums">{tile.value}</span>
+              <a href={tile.href} class="card block h-full px-4 py-3.5 max-sm:px-3 max-sm:py-2.5">
+                <span class="flex items-center gap-2.5 text-[13px] text-muted"><span class="chip"><Icon name={tile.icon} /></span><span class="truncate">{tile.label}</span></span>
+                <span class="block mt-1.5 text-[30px] leading-9 max-sm:mt-1 max-sm:text-[24px] max-sm:leading-7 font-semibold tracking-[-0.03em]"><Rolling text={String(tile.value)} /></span>
                 {#if tile.note}<span class="flex items-center gap-1 text-xs {tile.bad ? 'text-warning' : 'text-subtle'}">{#if tile.bad}<Icon name="triangle-alert" class="size-3" />{/if}{tile.note}</span>{/if}
               </a>
             </li>
           {/each}
         </ul>
       {/if}
+      <div>
       {#if dashboard.alerts.length}
-        <Section title={t('alerts')}>
+        <div transition:fold><Section title={t('alerts')}>
           {#snippet actions()}{#if mayOpen('/monitoring/alerts')}<a class="link text-[13px]" href="/monitoring/alerts">{t('allAlerts')}</a>{/if}{/snippet}
-          <ul class="space-y-2 p-2">{#each dashboard.alerts.slice(0, 6) as alert (alert.id)}<AlertItem {alert}><AlertAction {alert} /></AlertItem>{/each}</ul>
-        </Section>
+          <ul class="px-1 pb-2">{#each dashboard.alerts.slice(0, 6) as alert (alert.id)}<AlertItem {alert}><AlertAction {alert} /></AlertItem>{/each}</ul>
+        </Section></div>
       {:else}
-        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+        <p in:fold class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
           <Icon name="circle-check" class="text-success" />{t('noAlerts')}
           {#if notifies === false && !empty}<span>· {t('panelOnly')} <a class="link" href="/monitoring/channels">{t('channels')}</a></span>{/if}
         </p>
       {/if}
+      </div>
       {#if dashboard.customer}<CustomerUsage account={dashboard.customer} />{/if}
       {#if allowed('getHardware')}<ServerHardware />{/if}
       {#if allowed('getMetrics')}<section aria-labelledby="overview-server">
@@ -107,10 +111,10 @@
         <Section title={t('jobs')}>
           {#snippet actions()}<a class="link text-[13px]" href="/jobs">{t('allJobs')}</a>{/snippet}
           {#if dashboard.jobs.length === 0}<EmptyState icon="layers" title={t('noJobs')} />{/if}
-          <ul class="divide-y divide-border">
+          <ul class="pb-2">
             {#each dashboard.jobs.slice(0, 8) as job (job.id)}
-              <li>
-                <button type="button" class="flex w-full items-center gap-3 px-4 py-2 text-start hover:bg-surface-3 focus-visible:-outline-offset-2" onclick={() => jobsPanel.show(job.id)}>
+              <li transition:fold>
+                <button type="button" class="flex w-full items-center gap-3 px-4 py-2 text-start transition-colors duration-300 hover:bg-surface-2 focus-visible:-outline-offset-2" onclick={() => jobsPanel.show(job.id)}>
                   <span class="min-w-0 flex-1"><span class="block truncate text-[13px] font-medium">{job.title}</span><span class="block text-xs text-muted"><Time at={job.created_at} /> · {job.actor}</span></span>
                   <JobState {job} />
                 </button>

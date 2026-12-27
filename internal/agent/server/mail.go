@@ -99,8 +99,7 @@ func (a *Agent) syncSiteMail(ctx context.Context, name string) error {
 	}
 	defer unlock()
 	site, err := readSite(name)
-	var gone *proto.Error
-	if errors.As(err, &gone) && gone.Code == "not_found" { // deleted meanwhile
+	if isNotFound(err) { // deleted meanwhile
 		return nil
 	}
 	if err != nil {
@@ -218,7 +217,7 @@ func (a *Agent) MailTest(ctx context.Context, in ops.MailTestIn) (out ops.MailTe
 	if err != nil {
 		return out, err
 	}
-	answer := cappedBuffer{limit: 8 << 10}
+	answer := limitedBuffer{max: 8 << 10}
 	props := append([]string{"LoadCredential=" + render.MailCredential, "RuntimeMaxSec=55"}, render.MailSandbox()...)
 	cmd := exec.Cmd{Bin: exec.SiteMail, Args: []string{"test"}, Stdin: bytes.NewReader(job), Stdout: &answer}
 	if _, err := exec.Host(ctx, cmd, props...); err != nil {

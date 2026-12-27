@@ -3,9 +3,7 @@ package api
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -125,8 +123,6 @@ func (s *Server) publishChange(ctx context.Context, id int64, siteID *int64) {
 	_ = events.Publish(ctx, s.Store, events.Event{Type: "change_set", SiteID: siteID, AdminOnly: siteID == nil, Data: map[string]any{"id": id}})
 }
 
-func (s *Server) alerts() *jobs.Deps { return &jobs.Deps{Store: s.Store, Box: s.Box} }
-
 // alertPendingChange says only that something waits: the arguments may be private, and alerts leave the server.
 // There is one alert for each person, so that many proposals don't become many messages.
 func (s *Server) alertPendingChange(ctx context.Context, c toolCaller, siteID *int64) {
@@ -134,10 +130,10 @@ func (s *Server) alertPendingChange(ctx context.Context, c toolCaller, siteID *i
 	ctx = context.WithoutCancel(ctx)
 	waiting, err := s.waitingChanges(ctx, userID)
 	if err == nil && waiting <= 1 { // an open alert is about an older one that has expired
-		err = jobs.ClearAlert(ctx, s.alerts(), jobs.ChangeAlertKey(userID))
+		err = jobs.ClearAlert(ctx, s.deps(), jobs.ChangeAlertKey(userID))
 	}
 	if err == nil {
-		err = jobs.RaiseAlert(ctx, s.alerts(), jobs.Alert{
+		err = jobs.RaiseAlert(ctx, s.deps(), jobs.Alert{
 			Key: jobs.ChangeAlertKey(userID), Severity: "info", SiteID: siteID, Title: "An AI change waits for approval",
 			Detail: fmt.Sprintf("Approve or reject it in the panel within %d minutes: %s Nothing has changed yet.", int(c.policy.Approval().Minutes()), s.panelLink(ctx, "/agents")),
 		})
@@ -206,8 +202,7 @@ func certificateKey(body map[string]any) string {
 		names = append(names, strings.ToLower(fmt.Sprint(name)))
 	}
 	slices.Sort(names)
-	sum := sha256.Sum256([]byte(toJSON([]any{slices.Compact(names), body["challenge"], body["dns_account_id"]})))
-	return hex.EncodeToString(sum[:])
+	return sha256Hex(toJSON([]any{slices.Compact(names), body["challenge"], body["dns_account_id"]}))
 }
 
 // agentGrant holds for the policy under which it was given.
@@ -247,7 +242,7 @@ func (s *Server) newGrant(ctx context.Context, p *auth.Principal, cs db.ChangeSe
 	if err != nil {
 		return grant, notFoundOr(err)
 	}
-	return agentGrant{policy: agent.Policy, GrantAgentParams: db.GrantAgentParams{AgentID: agent.ID, Tool: key, SiteID: siteID, GrantedBy: p.User.ID, ExpiresAt: time.Now().Add(similar).Unix()}}, nil
+	return agentGrant{policy: agent.Policy, AgentID: agent.ID, Tool: key, SiteID: siteID, GrantedBy: p.User.ID, ExpiresAt: time.Now().Add(similar).Unix()}, nil
 }
 
 // storeGrant does nothing if the agent was stopped or got another policy while the change ran.
@@ -295,7 +290,7 @@ func (s *Server) clearChangeAlert(ctx context.Context, userID int64) {
 	ctx = context.WithoutCancel(ctx)
 	waiting, err := s.waitingChanges(ctx, userID)
 	if err == nil && waiting == 0 {
-		err = jobs.ClearAlert(ctx, s.alerts(), jobs.ChangeAlertKey(userID))
+		err = jobs.ClearAlert(ctx, s.deps(), jobs.ChangeAlertKey(userID))
 	}
 	if err != nil {
 		s.Log.Error("alert about a change set", "user", userID, "error", err)
@@ -577,11 +572,8 @@ func (s *Server) changeOut(cs db.ChangeSet, agent, jobState, jobError string) (a
 	}
 	out := apigen.ChangeSet{
 		ID: cs.ID, Tool: cs.Tool, Tier: apigen.ChangeSetTier(cs.Tier), Summary: cs.Summary, Diff: string(diff), Reason: cs.Reason, State: apigen.ChangeSetState(cs.State),
-		CreatedAt: cs.CreatedAt, ExpiresAt: cs.ExpiresAt, Comment: cs.Comment, SiteID: cs.SiteID, JobID: cs.JobID,
+		CreatedAt: cs.CreatedAt, ExpiresAt: cs.ExpiresAt, Comment: cs.Comment, SiteID: cs.SiteID, JobID: cs.JobID, Agent: some(agent),
 		Digest: changeDigest(cs, string(diff)),
-	}
-	if agent != "" {
-		out.Agent = &agent
 	}
 	switch {
 	case cs.State == "pending" && cs.ExpiresAt <= time.Now().Unix():
@@ -595,8 +587,7 @@ func (s *Server) changeOut(cs db.ChangeSet, agent, jobState, jobError string) (a
 
 // changeDigest stands for what a person sees before the decision.
 func changeDigest(cs db.ChangeSet, diff string) string {
-	sum := sha256.Sum256([]byte(toJSON([]any{cs.ID, cs.AgentID, cs.UserID, cs.SiteID, cs.Tool, cs.Tier, cs.Summary, diff, cs.Reason, cs.CreatedAt, cs.Hash, cs.Base})))
-	return hex.EncodeToString(sum[:])
+	return sha256Hex(toJSON([]any{cs.ID, cs.AgentID, cs.UserID, cs.SiteID, cs.Tool, cs.Tier, cs.Summary, diff, cs.Reason, cs.CreatedAt, cs.Hash, cs.Base}))
 }
 
 // sameAsShown refuses a decision about something else than what was on the screen.
@@ -673,9 +664,9 @@ func (s *Server) requester(ctx context.Context, cs db.ChangeSet) (toolCaller, er
 }
 
 func (s *Server) DecideChangeSet(ctx context.Context, in apigen.DecideChangeSetRequestObject) (apigen.DecideChangeSetResponseObject, error) {
-	p := who(ctx)
-	if p.Session == nil { // a token may be in the hands of a program
-		return nil, problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
+	p, err := browser(ctx) // a token may be in the hands of a program
+	if err != nil {
+		return nil, err
 	}
 	row, err := s.visibleChange(ctx, in.ID)
 	if err != nil {
@@ -771,9 +762,9 @@ func (s *Server) confirmWord(ctx context.Context, cs db.ChangeSet) string {
 }
 
 func (s *Server) UndoChangeSet(ctx context.Context, in apigen.UndoChangeSetRequestObject) (apigen.UndoChangeSetResponseObject, error) {
-	p := who(ctx)
-	if p.Session == nil {
-		return nil, problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
+	p, err := browser(ctx)
+	if err != nil {
+		return nil, err
 	}
 	row, err := s.visibleChange(ctx, in.ID)
 	if err != nil {

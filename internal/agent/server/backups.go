@@ -279,7 +279,7 @@ func resticUnit(job resticJob) sealedUnit {
 	u.secrets = append(u.secrets, job.Password, job.NewPassword)
 	if job.readsSite() {
 		site := sitePath(job.Site)
-		u.site = []string{site + "/app", site + "/backups", "-" + siteState(job.Site)}
+		u.site = []string{site + "/app", site + "/backups", "-" + statePath(job.Site)}
 	}
 	if job.Action == "panel" {
 		u.readable = append(u.readable, panelStage)
@@ -293,5 +293,3 @@ func resticUnit(job resticJob) sealedUnit {
 	u.rclone = isCloud(job.Repository)
 	return u
 }
-
-func siteState(site string) string { return "/etc/bulwarkcp/sites/" + site + ".json" }

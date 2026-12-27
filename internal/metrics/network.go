@@ -28,23 +28,23 @@ const (
 )
 
 var linkMetrics = []def{
-	{Metric: Metric{ID: "in", Title: "received", Help: "Data received.", Unit: bytesPerSec}, calc: rate, slot: netInBytes},
-	{Metric: Metric{ID: "out", Title: "sent", Help: "Data sent.", Unit: bytesPerSec}, calc: rate, slot: netOutBytes},
-	{Metric: Metric{ID: "packets_in", Title: "packets received", Help: "Packets received per second.", Unit: perSecond, Chart: "packets"}, calc: rate, slot: netInPackets},
-	{Metric: Metric{ID: "packets_out", Title: "packets sent", Help: "Packets sent per second.", Unit: perSecond, Chart: "packets"}, calc: rate, slot: netOutPackets},
-	{Metric: Metric{ID: "multicast", Title: "multicast packets", Help: "Packets sent to many receivers at once.", Unit: perSecond, Chart: "packets"}, calc: rate, slot: netMulticast},
-	{Metric: Metric{ID: "errors_in", Title: "receive errors", Help: "Damaged packets. More than a few point to a bad cable or port.", Unit: perSecond, Chart: "errors", Warn: 1}, calc: rate, slot: netInErrors},
-	{Metric: Metric{ID: "errors_out", Title: "send errors", Help: "Packets that could not be sent.", Unit: perSecond, Chart: "errors", Warn: 1}, calc: rate, slot: netOutErrors},
-	{Metric: Metric{ID: "drops_in", Title: "received and dropped", Help: "Packets thrown away, because the server was too slow or nobody wanted them.", Unit: perSecond, Chart: "errors"}, calc: rate, slot: netInDrops},
-	{Metric: Metric{ID: "drops_out", Title: "dropped before sending", Help: "Packets thrown away because the queue was full.", Unit: perSecond, Chart: "errors"}, calc: rate, slot: netOutDrops},
-	{Metric: Metric{ID: "collisions", Title: "collisions", Help: "Two senders at the same time. It should be 0 on modern networks.", Unit: perSecond, Chart: "errors"}, calc: rate, slot: netCollisions},
+	{ID: "in", Title: "received", Help: "Data received.", Unit: bytesPerSec, calc: rate, slot: netInBytes},
+	{ID: "out", Title: "sent", Help: "Data sent.", Unit: bytesPerSec, calc: rate, slot: netOutBytes},
+	{ID: "packets_in", Title: "packets received", Help: "Packets received per second.", Unit: perSecond, Chart: "packets", calc: rate, slot: netInPackets},
+	{ID: "packets_out", Title: "packets sent", Help: "Packets sent per second.", Unit: perSecond, Chart: "packets", calc: rate, slot: netOutPackets},
+	{ID: "multicast", Title: "multicast packets", Help: "Packets sent to many receivers at once.", Unit: perSecond, Chart: "packets", calc: rate, slot: netMulticast},
+	{ID: "errors_in", Title: "receive errors", Help: "Damaged packets. More than a few point to a bad cable or port.", Unit: perSecond, Chart: "errors", Warn: 1, calc: rate, slot: netInErrors},
+	{ID: "errors_out", Title: "send errors", Help: "Packets that could not be sent.", Unit: perSecond, Chart: "errors", Warn: 1, calc: rate, slot: netOutErrors},
+	{ID: "drops_in", Title: "received and dropped", Help: "Packets thrown away, because the server was too slow or nobody wanted them.", Unit: perSecond, Chart: "errors", calc: rate, slot: netInDrops},
+	{ID: "drops_out", Title: "dropped before sending", Help: "Packets thrown away because the queue was full.", Unit: perSecond, Chart: "errors", calc: rate, slot: netOutDrops},
+	{ID: "collisions", Title: "collisions", Help: "Two senders at the same time. It should be 0 on modern networks.", Unit: perSecond, Chart: "errors", calc: rate, slot: netCollisions},
 }
 
 var allLinksMetrics = []def{
-	{Metric: Metric{ID: "net.in", Title: "Network: received", Help: "Data received from the network.", Unit: bytesPerSec, Chart: "net", Default: true}, calc: rate, slot: netInBytes},
-	{Metric: Metric{ID: "net.out", Title: "Network: sent", Help: "Data sent to the network.", Unit: bytesPerSec, Chart: "net", Default: true}, calc: rate, slot: netOutBytes},
-	{Metric: Metric{ID: "net.packets_in", Title: "Network: packets received", Help: "Packets received per second.", Unit: perSecond, Chart: "net.packets"}, calc: rate, slot: netInPackets},
-	{Metric: Metric{ID: "net.packets_out", Title: "Network: packets sent", Help: "Packets sent per second.", Unit: perSecond, Chart: "net.packets"}, calc: rate, slot: netOutPackets},
+	{ID: "net.in", Title: "Network: received", Help: "Data received from the network.", Unit: bytesPerSec, Chart: "net", Default: true, calc: rate, slot: netInBytes},
+	{ID: "net.out", Title: "Network: sent", Help: "Data sent to the network.", Unit: bytesPerSec, Chart: "net", Default: true, calc: rate, slot: netOutBytes},
+	{ID: "net.packets_in", Title: "Network: packets received", Help: "Packets received per second.", Unit: perSecond, Chart: "net.packets", calc: rate, slot: netInPackets},
+	{ID: "net.packets_out", Title: "Network: packets sent", Help: "Packets sent per second.", Unit: perSecond, Chart: "net.packets", calc: rate, slot: netOutPackets},
 }
 
 // linkKind is 2 for a network card, 1 for a link built on one, and 0 for the rest: loopback, containers and bridges.
@@ -138,12 +138,12 @@ func networkSources(r *reader) (out []*source) {
 	}
 	if r.exists("/proc/net/sockstat") {
 		out = append(out, &source{name: "sockstat", size: 6, read: readSockstat, defs: grouped("network", []def{
-			{Metric: Metric{ID: "sockets.used", Title: "Sockets", Help: "All network and local sockets.", Unit: count, Chart: "sockets"}, slot: 0},
-			{Metric: Metric{ID: "tcp.sockets", Title: "TCP sockets", Help: "TCP sockets in use, IPv4.", Unit: count, Chart: "sockets"}, slot: 1},
-			{Metric: Metric{ID: "tcp.orphans", Title: "Orphaned connections", Help: "Connections no program owns any more.", Unit: count, Chart: "tcp.states"}, slot: 2},
-			{Metric: Metric{ID: "tcp.time_wait", Title: "Recently closed", Help: "Closed connections kept for a minute in case late packets arrive.", Unit: count, Chart: "tcp.states"}, slot: 3},
-			{Metric: Metric{ID: "tcp.memory", Title: "Memory for TCP", Help: "Memory of all TCP buffers.", Unit: bytesUnit}, slot: 4, scale: 4096},
-			{Metric: Metric{ID: "udp.sockets", Title: "UDP sockets", Help: "UDP sockets in use, IPv4.", Unit: count, Chart: "sockets"}, slot: 5},
+			{ID: "sockets.used", Title: "Sockets", Help: "All network and local sockets.", Unit: count, Chart: "sockets", slot: 0},
+			{ID: "tcp.sockets", Title: "TCP sockets", Help: "TCP sockets in use, IPv4.", Unit: count, Chart: "sockets", slot: 1},
+			{ID: "tcp.orphans", Title: "Orphaned connections", Help: "Connections no program owns any more.", Unit: count, Chart: "tcp.states", slot: 2},
+			{ID: "tcp.time_wait", Title: "Recently closed", Help: "Closed connections kept for a minute in case late packets arrive.", Unit: count, Chart: "tcp.states", slot: 3},
+			{ID: "tcp.memory", Title: "Memory for TCP", Help: "Memory of all TCP buffers.", Unit: bytesUnit, slot: 4, scale: 4096},
+			{ID: "udp.sockets", Title: "UDP sockets", Help: "UDP sockets in use, IPv4.", Unit: count, Chart: "sockets", slot: 5},
 		})})
 	}
 	if r.exists("/proc/net/tcp") {
@@ -151,15 +151,15 @@ func networkSources(r *reader) (out []*source) {
 	}
 	if r.exists("/proc/net/softnet_stat") {
 		out = append(out, &source{name: "softnet", size: 2, read: readSoftnet, defs: grouped("network", []def{
-			{Metric: Metric{ID: "net.backlog_drops", Title: "Packets lost to a busy processor", Help: "Packets dropped because no core had time for them.", Unit: perSecond, Chart: "net.backlog", Warn: 1}, calc: rate, slot: 0},
-			{Metric: Metric{ID: "net.backlog_squeezed", Title: "Network work put off", Help: "How often a core had to stop handling packets because its time was up.", Unit: perSecond, Chart: "net.backlog"}, calc: rate, slot: 1},
+			{ID: "net.backlog_drops", Title: "Packets lost to a busy processor", Help: "Packets dropped because no core had time for them.", Unit: perSecond, Chart: "net.backlog", Warn: 1, calc: rate, slot: 0},
+			{ID: "net.backlog_squeezed", Title: "Network work put off", Help: "How often a core had to stop handling packets because its time was up.", Unit: perSecond, Chart: "net.backlog", calc: rate, slot: 1},
 		})})
 	}
 	const tracked = "/proc/sys/net/netfilter/nf_conntrack_count"
 	if r.readable(tracked) {
 		out = append(out, &source{name: tracked, size: 2, defs: grouped("network", []def{
-			{Metric: Metric{ID: "conntrack.used", Title: "Firewall table", Help: "Share of the connections the firewall can remember. When it is full, new connections fail.", Unit: percent, Chart: "conntrack", Max: 100, Warn: 80, Default: true, Virtual: true}, calc: part, slot: 0, per: 1, scale: 100},
-			{Metric: Metric{ID: "conntrack.count", Title: "Connections in the firewall table", Help: "Connections the firewall remembers.", Unit: count}, slot: 0},
+			{ID: "conntrack.used", Title: "Firewall table", Help: "Share of the connections the firewall can remember. When it is full, new connections fail.", Unit: percent, Chart: "conntrack", Max: 100, Warn: 80, Default: true, Virtual: true, calc: part, slot: 0, per: 1, scale: 100},
+			{ID: "conntrack.count", Title: "Connections in the firewall table", Help: "Connections the firewall remembers.", Unit: count, slot: 0},
 		}), read: func(r *reader, now []float64) {
 			now[0], now[1] = r.number(tracked), r.number("/proc/sys/net/netfilter/nf_conntrack_max")
 		}})
@@ -225,7 +225,7 @@ const connectionCost = " Looks at each connection, so it costs a little more on 
 // tcpStates counts connections one by one, for the states no counter exists for.
 func tcpStates() *source {
 	state := func(slot int, id, title, help string) def {
-		return def{Metric: Metric{ID: "tcp." + id, Group: "network", Title: title, Help: help + connectionCost, Unit: count, Chart: "tcp.states"}, slot: slot}
+		return def{ID: "tcp." + id, Group: "network", Title: title, Help: help + connectionCost, Unit: count, Chart: "tcp.states", slot: slot}
 	}
 	return &source{name: "tcp", size: 12, defs: []def{
 		state(0x3, "syn_received", "Half-open", "Visitors who began to connect but didn't finish. Many mean an attack."),

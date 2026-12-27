@@ -55,9 +55,9 @@ type treeLimits struct {
 
 var commitHash = lazyre.New(`\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z`)
 
-// FetchGroup marks services whose addresses strangers choose, for local-ports.tmpl: of this server itself they reach only what is public
+// fetchGroup marks services whose addresses strangers choose, for local-ports.tmpl: of this server itself they reach only what is public
 // anyway, although systemd can't filter ports. The group owns nothing.
-const FetchGroup = "nogroup"
+const fetchGroup = "nogroup"
 
 // closedNetworks is for IPAddressDeny.
 func closedNetworks() string {
@@ -74,7 +74,7 @@ func closedNetworks() string {
 func FetchSandbox(resolvers []string) []string {
 	return append([]string{
 		"DynamicUser=yes",
-		"Group=" + FetchGroup,
+		"Group=" + fetchGroup,
 		"TemporaryFileSystem=/srv:ro",
 		"IPAddressDeny=" + closedNetworks(),
 		"IPAddressAllow=" + strings.Join(resolvers, " "),

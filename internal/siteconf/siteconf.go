@@ -87,15 +87,7 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 		return ops.Site{}, &FieldError{"page_cache.seconds", errors.New("keep pages for at least one second")}
 	}
 	php := ops.PHPSettings{MemoryMB: c.Php.MemoryMb, UploadMB: c.Php.UploadMb, MaxExecutionS: c.Php.MaxExecutionS, MaxChildren: c.Php.MaxChildren, DisplayErrors: c.Php.DisplayErrors}
-	if c.Php.Runtime != nil {
-		php.Runtime = string(*c.Php.Runtime)
-	}
-	if c.Php.WorkerScript != nil {
-		php.WorkerScript = *c.Php.WorkerScript
-	}
-	if c.Php.Workers != nil {
-		php.Workers = *c.Php.Workers
-	}
+	php.Runtime, php.WorkerScript, php.Workers = string(value(c.Php.Runtime)), value(c.Php.WorkerScript), value(c.Php.Workers)
 	php.Timezone, php.MaxInputVars, php.SessionMinutes = value(c.Php.Timezone), value(c.Php.MaxInputVars), value(c.Php.SessionMinutes)
 	if c.Php.Opcache != nil && !*c.Php.Opcache {
 		php.Opcache = "off"

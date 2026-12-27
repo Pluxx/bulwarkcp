@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,9 +40,7 @@ func TestSSHDValues(t *testing.T) {
 		"root stays outside":       {"permitrootlogin no", "no", true, true},
 	} {
 		v := parseSSHD(usualSSHD)
-		for key, values := range parseSSHD(c.change) {
-			v[key] = values
-		}
+		maps.Copy(v, parseSSHD(c.change))
 		if v.rootLogin() != c.root || v.password() != c.password || v.key() != c.key {
 			t.Errorf("%s: %s %v %v", name, v.rootLogin(), v.password(), v.key())
 		}
@@ -210,8 +209,8 @@ func TestConditionalSSH(t *testing.T) {
 }
 
 func TestCheckSSHLogin(t *testing.T) {
-	root := adminLogin{account: account{name: "root"}, byKey: true}
-	bob := adminLogin{account: account{name: "bob", uid: 1000}, byKey: true}
+	root := adminLogin{name: "root", byKey: true}
+	bob := adminLogin{name: "bob", uid: 1000, byKey: true}
 	look := func(root string, password bool, admins ...adminLogin) sshLook {
 		return sshLook{config: parseSSHD(usualSSHD), root: root, password: password, admins: admins}
 	}

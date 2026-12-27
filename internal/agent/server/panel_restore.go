@@ -281,8 +281,7 @@ func PanelStep(ctx context.Context, name string, in any, args ...string) (string
 	defer cancel()
 	var out strings.Builder
 	_, err = exec.Run(ctx, exec.Cmd{Bin: exec.Panel, Args: append([]string{"restore-step", name}, args...), Stdin: strings.NewReader(string(raw)), Stdout: &out})
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		return "", errors.New(strings.TrimPrefix(strings.TrimSpace(failed.Output), "bulwarkcp: "))
 	}
 	return out.String(), err
@@ -364,10 +363,7 @@ func DropPanelRestore() error {
 	if err := errors.Join(os.RemoveAll(returnFolder(panelrestore.Fresh)), removeRestoreDatabase(panelrestore.NewDatabase())); err != nil {
 		return err
 	}
-	if err := os.Lchown(returnFolder(panelrestore.Databases), 0, 0); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
+	return ignoreMissing(os.Lchown(returnFolder(panelrestore.Databases), 0, 0))
 }
 
 // removeRestoreDatabase stays inside the folder: its owner could put a link there.
@@ -592,10 +588,8 @@ func (p *panelReturn) rollback(ctx context.Context) (outcome string, err error) 
 			return "", err
 		}
 		progress(ctx, "Going back failed: %v", err)
-		select {
-		case <-ctx.Done():
-			return "", ctx.Err()
-		case <-time.After(5 * time.Second):
+		if err := sleep(ctx, 5*time.Second); err != nil {
+			return "", err
 		}
 	}
 	p.plan.Reason += "\nGoing back failed: " + reason(err)
@@ -635,8 +629,5 @@ func removeAdded(name string) error {
 	if !strings.HasPrefix(name, "ssh/") || restorableFile(copiedEtc+"/"+name) == 0 {
 		return proto.Errorf("invalid", "%s was not added by a restore", name)
 	}
-	if err := os.Remove(filepath.Join(panelEtc, name)); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
+	return ignoreMissing(os.Remove(filepath.Join(panelEtc, name)))
 }

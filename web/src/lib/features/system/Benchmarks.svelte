@@ -2,6 +2,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
+  import { jobsOptions } from '#lib/features/jobs/queries.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { bitRate, byteRate, dateTime, metric, number } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
@@ -34,7 +35,7 @@
   });
 
   const results = createQuery(() => ({ queryKey: keys.system.benchmarks, queryFn: () => ok(api.GET('/system/benchmarks')) }));
-  const jobs = createQuery(() => ({ queryKey: keys.jobs.list({}), queryFn: () => ok(api.GET('/jobs')) }));
+  const jobs = createQuery(() => jobsOptions());
   const active = $derived(jobs.data?.find((job) => job.kind === 'system.benchmark' && !isOver(job.state)));
 
   let input = $state<Schemas['BenchmarkInput']>({ disk: true, network: true, processor: false });

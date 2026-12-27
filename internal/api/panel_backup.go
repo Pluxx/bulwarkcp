@@ -135,25 +135,19 @@ func (s *Server) SetPanelBackup(ctx context.Context, in apigen.SetPanelBackupReq
 
 // enqueueOnce refuses a second job of the kind while one waits or runs.
 func (s *Server) enqueueOnce(ctx context.Context, spec jobs.Spec, running error, before func(q *db.Queries) error) (apigen.JobRef, error) {
-	var ref apigen.JobRef
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	return s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		open, err := q.CountOpenJobsOfKind(ctx, spec.Kind)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if open > 0 {
-			return running
+			return 0, running
 		}
 		if err := before(q); err != nil {
-			return err
+			return 0, err
 		}
-		ref.JobID, err = s.enqueueIn(ctx, q, spec)
-		return err
+		return s.enqueueIn(ctx, q, spec)
 	})
-	if err == nil {
-		s.announce(ctx, ref.JobID)
-	}
-	return ref, err
 }
 
 func (s *Server) RunPanelBackup(ctx context.Context, _ apigen.RunPanelBackupRequestObject) (apigen.RunPanelBackupResponseObject, error) {

@@ -3,6 +3,7 @@ package features
 
 import (
 	"context"
+	"slices"
 
 	"bulwarkcp/internal/costs"
 	"bulwarkcp/internal/store"
@@ -34,12 +35,7 @@ var All = []Feature{
 func key(name string) string { return "feature." + name }
 
 func Known(name string) bool {
-	for _, f := range All {
-		if f.Name == name {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(All, func(f Feature) bool { return f.Name == name })
 }
 
 // Enabled is false for unknown features and on errors.

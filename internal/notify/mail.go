@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"encoding/base64"
@@ -21,10 +22,7 @@ type dialer = func(ctx context.Context, network, address string) (net.Conn, erro
 
 // mail always encrypts: port 465 from the start, all others with STARTTLS.
 func (s Sender) mail(ctx context.Context, c Config, m Message) error {
-	port := c["port"]
-	if port == "" {
-		port = "587"
-	}
+	port := cmp.Or(c["port"], "587")
 	conn, err := s.dialer()(ctx, "tcp", net.JoinHostPort(c["host"], port))
 	if err != nil {
 		return errors.New(netguard.Explain(err))
@@ -108,8 +106,7 @@ func mailText(from *mail.Address, to []*mail.Address, m Message) []byte {
 }
 
 func mailError(step string, err error) error {
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
+	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		return fmt.Errorf("The mail server refused the %s (%d).", step, reply.Code) //nolint:staticcheck,revive // shown to the user
 	}
 	return errors.New(netguard.Explain(err))

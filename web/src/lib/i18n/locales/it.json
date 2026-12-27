@@ -1083,7 +1083,6 @@
    "unfixed": "Chiusa a Internet, Docker sceglie la porta",
    "closed": "Chiusa a Internet",
    "cores": "un core del processore|{count} core del processore",
-   "tasks": "un processo|{count} processi",
    "running": "In esecuzione",
    "deleting": "In eliminazione"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "Le modifiche si provano qui. Quando sono pronte, i file vanno portati sul sito live.",
    "live": "Sito live",
    "push": "Porta sul sito live",
-   "pushTitle": "Porta sul sito live",
    "noLive": "Il sito live è nel cestino o è stato eliminato: non c'è nulla su cui pubblicare.",
    "nested": "Una copia di staging non può avere a sua volta una copia di staging.",
    "open": "Apri",
@@ -3256,12 +3254,6 @@
    "retry": "Riprova",
    "forbidden": "Non hai accesso a questo"
   },
-  "feature.off": {
-   "title": "Questa funzionalità è disattivata",
-   "owner": "Attivala per usare questa pagina. Fino ad allora non occupa memoria.",
-   "others": "Un proprietario può attivarla in Impostazioni, Funzionalità.",
-   "open": "Apri funzionalità"
-  },
   "ui.forbidden": {
    "title": "Non hai accesso a questa pagina",
    "text": "Se ti serve, chiedi a un amministratore di questo server."
@@ -3571,9 +3563,6 @@
    "threads": "un thread|{count} thread",
    "sockets": "un socket|{count} socket",
    "upTo": "fino a {speed} GHz",
-   "temperature": "Temperatura",
-   "none": "N/D",
-   "noSensor": "Questo server non comunica alcuna temperatura, cosa normale per i server virtuali.",
    "memory": "Memoria",
    "slots": "{used} slot su {total}",
    "used": "{used} di {total} in uso",
@@ -3597,6 +3586,13 @@
    "unknown": "Sconosciuto",
    "uptime": "Attivo da {time}, avviato il {date}",
    "health": "Stato dei dischi"
+  },
+  "overview.processor": {
+   "load": "Carico",
+   "temperature": "Temperatura",
+   "none": "N/D",
+   "noSensor": "Questo server non comunica alcuna temperatura, cosa normale per i server virtuali.",
+   "average": "{value} in media in 30 minuti"
   },
   "overview.software": {
    "title": "Versioni",
@@ -4716,11 +4712,11 @@
    "stuck": "Le impostazioni SSH precedenti non sono ancora tornate. Il pannello continua a provare."
   },
   "system.held": {
-   "title": "Pacchetti che restano alla loro versione",
-   "text": "Non ricevono aggiornamenti, nemmeno di sicurezza.",
    "held": "Bloccato",
    "hold": "Blocca",
    "holdOf": "Blocca {name} alla sua versione",
+   "title": "Pacchetti che restano alla loro versione",
+   "text": "Non ricevono aggiornamenti, nemmeno di sicurezza.",
    "release": "Consenti aggiornamenti",
    "releaseOf": "Consenti aggiornamenti di {name}",
    "confirm": "Bloccare {name} alla sua versione?",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "Non tutti i container si sono arrestati: {0}",
   "Not an IP address or network such as 203.0.113.0/24.": "Non è un indirizzo IP o una rete come 203.0.113.0/24.",
   "Not an IP address.": "Non è un indirizzo IP.",
-  "Not an absolute path.": "Non è un percorso assoluto.",
   "Not an email address.": "Non è un indirizzo email.",
   "Not an etag.": "Non è un etag.",
   "Not closed by the program": "Non chiuso dal programma",
@@ -6219,7 +6214,6 @@
   "The restore failed": "Ripristino non riuscito",
   "The result could not be reported: {0}": "Impossibile segnalare il risultato: {0}",
   "The result is too large. Ask for a smaller part.": "Il risultato è troppo grande. Richiedi una parte più piccola.",
-  "The root folder is not allowed.": "La cartella root non è consentita.",
   "The second backup of {0} failed": "Il secondo backup di {0} non è riuscito",
   "The server didn't answer. Try again in a minute.": "Il server non ha risposto. Riprova tra un minuto.",
   "The server has to restart to finish an update": "Il server deve riavviarsi per completare un aggiornamento",

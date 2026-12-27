@@ -93,12 +93,7 @@ func stopParents(ctx context.Context, home string, paths []string) error {
 }
 
 func holdsOne(folder, home string, paths []string) bool {
-	for _, p := range paths {
-		if strings.HasPrefix(home+"/"+p, strings.TrimSuffix(folder, "/")+"/") {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(paths, func(p string) bool { return strings.HasPrefix(home+"/"+p, strings.TrimSuffix(folder, "/")+"/") })
 }
 
 // freePorts names who already listens on a port. Docker would start anyway, but nobody could reach the app.

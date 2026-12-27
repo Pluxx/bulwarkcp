@@ -53,7 +53,7 @@ func normalize(c *apigen.SiteConfig) error {
 	return nil
 }
 
-func siteTLS(site db.Site, cert *db.Certificate) apigen.SiteSummaryTLS {
+func siteTLS(cert *db.Certificate) apigen.SiteSummaryTLS {
 	now := time.Now().Unix()
 	switch {
 	case cert == nil:
@@ -107,7 +107,7 @@ func (s *Server) ListSites(ctx context.Context, in apigen.ListSitesRequestObject
 			row.PhpVersion = &c.PhpVersion
 		}
 		if site.CertificateID != nil {
-			row.TLS = siteTLS(site, byID[*site.CertificateID])
+			row.TLS = siteTLS(byID[*site.CertificateID])
 		}
 		out = append(out, row)
 	}
@@ -132,23 +132,20 @@ func (s *Server) GetSite(ctx context.Context, in apigen.GetSiteRequestObject) (a
 		ID: site.ID, Name: site.Name, Config: c, State: apigen.SiteState(site.State), LastError: site.LastError, DiskBytes: site.DiskBytes,
 		CreatedAt: site.CreatedAt, TrashedAt: site.TrashedAt, ParentID: site.ParentID, App: site.App,
 	}
-	if state := siteconf.PageCacheState(site, c); state != "" {
-		out.PageCacheState = ptr(apigen.SitePageCacheState(state))
-	}
+	out.PageCacheState = some(apigen.SitePageCacheState(siteconf.PageCacheState(site, c)))
 	if site.CertificateID != nil {
 		cert, err := s.Store.GetCertificate(ctx, *site.CertificateID)
 		if err != nil {
 			return nil, err
 		}
-		out.Certificate = ptr(certificateOut(cert, nil))
+		out.Certificate = new(certificateOut(cert, nil))
 	}
 	return out, nil
 }
 
 // configError puts a refused config at its field. Other failures stay internal.
 func configError(err error) error {
-	var wrong *siteconf.FieldError
-	if errors.As(err, &wrong) {
+	if wrong, ok := errors.AsType[*siteconf.FieldError](err); ok {
 		return badInput(wrong.Field, "%s", sentence(err))
 	}
 	return err
@@ -166,7 +163,7 @@ func claimDomains(ctx context.Context, q *db.Queries, siteID int64, c apigen.Sit
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	for _, name := range append(append([]string{}, c.Domains...), c.RedirectDomains...) {
+	for _, name := range slices.Concat(c.Domains, c.RedirectDomains) {
 		if panel != "" && validate.DomainsOverlap(name, panel) {
 			return badInput("domains", "%s is the address of the panel.", name)
 		}
@@ -305,59 +302,53 @@ func (s *Server) CreateSite(ctx context.Context, in apigen.CreateSiteRequestObje
 	if err != nil {
 		return nil, err
 	}
-	var jobID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		if err := checkForeignDomains(ctx, q, nil, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := roomForPageCache(ctx, q, siteconf.Default(), c); err != nil {
-			return err
+			return 0, err
 		}
 		site, err := jobs.AddSite(ctx, q, s.Box, db.CreateSiteParams{Name: in.Body.Name, Config: toJSON(c), CreatedAt: time.Now().Unix()})
 		if store.IsUnique(err) {
-			return badInput("name", "A site with this name exists already.")
+			return 0, badInput("name", "A site with this name exists already.")
 		}
 		if err != nil {
-			return err
+			return 0, err
 		}
 		from(ctx).siteID = &site.ID
 		if customer := who(ctx).Customer; customer != nil {
 			if in.Body.Certificate {
 				err := jobs.RoomForCertificate(ctx, q, &customer.UserID)
 				if errors.Is(err, jobs.ErrCertificateLimit) {
-					return badInput("certificate", "You requested many certificates today. Untick the certificate, create the site, then request it tomorrow under Certificates.")
+					return 0, badInput("certificate", "You requested many certificates today. Untick the certificate, create the site, then request it tomorrow under Certificates.")
 				}
 				if err != nil {
-					return err
+					return 0, err
 				}
 			}
 			if err := giveSite(ctx, q, *customer, site.ID, in.Body.Database != nil); err != nil {
-				return err
+				return 0, err
 			}
 		}
 		if err := claimDomains(ctx, q, site.ID, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := checkSitePort(ctx, q, site.ID, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := s.addAppEnv(ctx, q, site.ID, setup); err != nil {
-			return err
+			return 0, err
 		}
 		if _, err := siteconf.Build(ctx, q, s.Box, site); err != nil {
-			return configError(err)
+			return 0, configError(err)
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{
+		return s.enqueueIn(ctx, q, jobs.Spec{
 			Kind: "site.create", Title: "Create " + c.Domains[0], Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
 			Args: jobs.SiteCreateArgs{SiteID: site.ID, Certificate: in.Body.Certificate, Database: string(deref(in.Body.Database)), WordPress: wordPress, Setup: setup},
 		})
-		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.CreateSite202JSONResponse{JobID: jobID}, nil
+	return apigen.CreateSite202JSONResponse(ref), err
 }
 
 // applySite enqueues the job that brings the server to the stored state of a site.
@@ -388,65 +379,56 @@ func (s *Server) UpdateSite(ctx context.Context, in apigen.UpdateSiteRequestObje
 	if err := normalize(&c); err != nil {
 		return nil, err
 	}
-	jobID, err := s.changeConfig(ctx, in.SiteID, func(db.Site) (apigen.SiteConfig, error) { return c, nil })
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.UpdateSite202JSONResponse{JobID: jobID}, nil
+	ref, err := s.changeConfig(ctx, in.SiteID, func(db.Site) (apigen.SiteConfig, error) { return c, nil })
+	return apigen.UpdateSite202JSONResponse(ref), err
 }
 
 // changeConfig checks and stores the config that next returns, and enqueues the job that applies it.
-func (s *Server) changeConfig(ctx context.Context, siteID int64, next func(db.Site) (apigen.SiteConfig, error)) (jobID int64, err error) {
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
-		site, err := q.GetSite(ctx, siteID)
-		if err != nil || site.State == "trashed" {
-			return errNotFound
-		}
+func (s *Server) changeConfig(ctx context.Context, siteID int64, next func(db.Site) (apigen.SiteConfig, error)) (apigen.JobRef, error) {
+	return s.withSite(ctx, siteID, func(q *db.Queries, site db.Site) (int64, error) {
 		if err := stillBase(ctx, site.Config); err != nil {
-			return err
+			return 0, err
 		}
 		c, err := next(site)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		old, err := siteconf.Parse(site)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if err := checkCustomerConfig(ctx, old, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := roomForPageCache(ctx, q, old, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := checkForeignDomains(ctx, q, slices.Concat(old.Domains, old.RedirectDomains), c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := claimDomains(ctx, q, site.ID, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := checkSitePort(ctx, q, site.ID, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := checkProxyTarget(ctx, site, c); err != nil {
-			return err
+			return 0, err
 		}
 		if err := checkLimits(ctx, site, c); err != nil {
-			return err
+			return 0, err
 		}
 		if _, err := siteconf.BuildWith(ctx, q, s.Box, site, c); err != nil {
-			return configError(err)
+			return 0, configError(err)
 		}
 		// The job stores the previous config back when the server refuses the new one.
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "site.apply", Title: "Change " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
+		jobID, err := s.enqueueIn(ctx, q, jobs.Spec{Kind: "site.apply", Title: "Change " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
 			Args: jobs.SiteArgs{SiteID: site.ID, Previous: site.Config, Applied: toJSON(c)}})
 		if err != nil {
-			return err
+			return 0, err
 		}
-		return jobs.StoreSiteConfig(ctx, q, s.Box, site.ID, toJSON(c))
+		return jobID, jobs.StoreSiteConfig(ctx, q, s.Box, site.ID, toJSON(c))
 	})
-	return jobID, err
 }
 
 func (s *Server) PreviewSite(ctx context.Context, in apigen.PreviewSiteRequestObject) (apigen.PreviewSiteResponseObject, error) {
@@ -522,19 +504,14 @@ func (s *Server) PurgeSite(ctx context.Context, in apigen.PurgeSiteRequestObject
 
 // SuspendSite also takes a site in the trash: it then comes back suspended. ResumeSite takes that back.
 func (s *Server) SuspendSite(ctx context.Context, in apigen.SuspendSiteRequestObject) (apigen.SuspendSiteResponseObject, error) {
-	var jobID int64
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		site, err := q.GetSite(ctx, in.SiteID)
 		if err != nil {
-			return notFoundOr(err)
+			return 0, notFoundOr(err)
 		}
-		jobID, err = s.suspend(ctx, q, site)
-		return err
+		return s.suspend(ctx, q, site)
 	})
-	if err == nil {
-		s.announce(ctx, jobID)
-	}
-	return apigen.SuspendSite202JSONResponse{JobID: jobID}, err
+	return apigen.SuspendSite202JSONResponse(ref), err
 }
 
 func (s *Server) ResumeSite(ctx context.Context, in apigen.ResumeSiteRequestObject) (apigen.ResumeSiteResponseObject, error) {

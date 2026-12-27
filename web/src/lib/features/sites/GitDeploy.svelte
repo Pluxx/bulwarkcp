@@ -2,14 +2,16 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
+  import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
+  import { jobsOptions } from '#lib/features/jobs/queries.ts';
   import { dateTime } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { jobsPanel } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { allowed } from '#lib/session.svelte.ts';
-  import { toast, toastError } from '#lib/toast.svelte.ts';
+  import { toast } from '#lib/toast.svelte.ts';
   import CopyButton from '#lib/ui/CopyButton.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -38,7 +40,7 @@
   const { id } = open();
   const params = { path: { site_id: id } };
   const query = createQuery(() => ({ queryKey: keys.sites.sub(id, 'git'), queryFn: () => ok(api.GET('/sites/{site_id}/git', { params })), enabled: site.config.kind !== 'proxy' }));
-  const jobs = createQuery(() => ({ queryKey: keys.jobs.list({ site: id }), queryFn: () => ok(api.GET('/jobs', { params: { query: { site_id: id } } })) }));
+  const jobs = createQuery(() => jobsOptions(id));
   const failed = $derived(failedDeploy(jobs.data));
   let editing = $state(false);
   let secret = $state('');
@@ -47,14 +49,11 @@
   async function newSecret() {
     if (query.data?.webhook_secret_set && !(await confirmAction({ title: t('secretTitle'), body: t('secretBody'), action: t('newSecret') }))) return;
     busy = true;
-    try {
+    await attempt(async () => {
       ({ secret } = await ok(api.POST('/sites/{site_id}/git/secret', { params })));
       await queryClient.invalidateQueries({ queryKey: keys.sites.sub(id, 'git') });
-    } catch (error) {
-      toastError(error);
-    } finally {
-      busy = false;
-    }
+    });
+    busy = false;
   }
   async function rollBack(release: string) {
     if (!(await confirmAction({ title: t('rollbackTitle', { date: dateTime(releaseTime(release)) }), body: t('rollbackBody'), action: t('rollbackAction'), danger: true }))) return;
@@ -62,14 +61,12 @@
   }
   async function removeDeploy() {
     if (!(await confirmAction({ title: t('removeTitle'), body: t('removeBody'), action: t('remove'), danger: true }))) return;
-    try {
+    await attempt(async () => {
       await ok(api.DELETE('/sites/{site_id}/git', { params }));
       secret = '';
       toast(t('removed'), { type: 'success' });
       await queryClient.invalidateQueries({ queryKey: keys.sites.sub(id, 'git') });
-    } catch (error) {
-      toastError(error);
-    }
+    });
   }
   const docroot = $derived(site.config.docroot.replace(/^current\/?/, '').replace(/^\.$/, ''));
 </script>

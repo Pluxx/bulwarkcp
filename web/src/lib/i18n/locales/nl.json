@@ -1083,7 +1083,6 @@
    "unfixed": "Gesloten voor internet, Docker kiest de poort",
    "closed": "Gesloten voor internet",
    "cores": "één processorkern|{count} processorkernen",
-   "tasks": "één proces|{count} processen",
    "running": "Actief",
    "deleting": "Wordt verwijderd"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "Hier wijzigingen uitproberen. Als alles naar wens is, de bestanden naar de live site brengen.",
    "live": "Live site",
    "push": "Naar live site brengen",
-   "pushTitle": "Naar de live site brengen",
    "noLive": "De live site staat in de prullenbak of is verwijderd; er is niets om naartoe te publiceren.",
    "nested": "Een stagingkopie kan geen eigen stagingkopie hebben.",
    "open": "Openen",
@@ -3256,12 +3254,6 @@
    "retry": "Opnieuw proberen",
    "forbidden": "U hebt hier geen toegang toe"
   },
-  "feature.off": {
-   "title": "Deze functie is uitgeschakeld",
-   "owner": "Schakel de functie in om deze pagina te gebruiken. Tot dan gebruikt hij geen geheugen.",
-   "others": "Een eigenaar kan de functie inschakelen onder Instellingen, Functies.",
-   "open": "Functies openen"
-  },
   "ui.forbidden": {
    "title": "U hebt geen toegang tot deze pagina",
    "text": "Vraag het een beheerder van deze server als u toegang nodig hebt."
@@ -3571,9 +3563,6 @@
    "threads": "één thread|{count} threads",
    "sockets": "één socket|{count} sockets",
    "upTo": "tot {speed} GHz",
-   "temperature": "Temperatuur",
-   "none": "n.v.t.",
-   "noSensor": "Deze server meldt geen temperatuur. Bij virtuele servers is dat normaal.",
    "memory": "Geheugen",
    "slots": "{used} van {total} sleuven",
    "used": "{used} van {total} gebruikt",
@@ -3597,6 +3586,13 @@
    "unknown": "Onbekend",
    "uptime": "Actief: {time}, gestart op {date}",
    "health": "Toestand van de schijven"
+  },
+  "overview.processor": {
+   "load": "Belasting",
+   "temperature": "Temperatuur",
+   "none": "n.v.t.",
+   "noSensor": "Deze server meldt geen temperatuur. Bij virtuele servers is dat normaal.",
+   "average": "gemiddeld {value} in 30 minuten"
   },
   "overview.software": {
    "title": "Versies",
@@ -4716,11 +4712,11 @@
    "stuck": "De vorige SSH-instellingen zijn nog niet terug. Het paneel blijft het proberen."
   },
   "system.held": {
-   "title": "Pakketten die op hun versie blijven",
-   "text": "Ze krijgen geen updates, ook geen beveiligingsupdates.",
    "held": "Vastgehouden",
    "hold": "Vasthouden",
    "holdOf": "Vasthouden: {name}",
+   "title": "Pakketten die op hun versie blijven",
+   "text": "Ze krijgen geen updates, ook geen beveiligingsupdates.",
    "release": "Updates toestaan",
    "releaseOf": "Updates toestaan: {name}",
    "confirm": "{name} op deze versie houden?",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "Niet alle containers zijn gestopt: {0}",
   "Not an IP address or network such as 203.0.113.0/24.": "Geen IP-adres of netwerk zoals 203.0.113.0/24.",
   "Not an IP address.": "Geen IP-adres.",
-  "Not an absolute path.": "Geen absoluut pad.",
   "Not an email address.": "Geen e-mailadres.",
   "Not an etag.": "Geen etag.",
   "Not closed by the program": "Niet door het programma gesloten",
@@ -6219,7 +6214,6 @@
   "The restore failed": "Het herstel is mislukt",
   "The result could not be reported: {0}": "Het resultaat kon niet worden gemeld: {0}",
   "The result is too large. Ask for a smaller part.": "Het resultaat is te groot. Vraag om een kleiner deel.",
-  "The root folder is not allowed.": "De hoofdmap is niet toegestaan.",
   "The second backup of {0} failed": "De tweede back-up van {0} is mislukt",
   "The server didn't answer. Try again in a minute.": "De server antwoordde niet. Probeer het over een minuut opnieuw.",
   "The server has to restart to finish an update": "De server moet opnieuw starten om een update af te ronden",

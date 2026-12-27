@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/apps"
 	"bulwarkcp/internal/jobs"
@@ -22,21 +21,11 @@ func appSetup(field string, app apps.App, in apigen.AppSetup) (jobs.AppSetup, er
 	if !app.Admin {
 		return out, nil
 	}
-	out.Title, out.User = strings.TrimSpace(deref(in.Title)), deref(in.AdminUser)
-	out.Email, out.Password = strings.TrimSpace(deref(in.AdminEmail)), deref(in.AdminPassword)
-	for _, check := range []struct {
-		name string
-		err  error
-	}{
-		{"title", validate.SiteTitle(out.Title)},
-		{"admin_user", validate.WordPressUser(out.User)},
-		{"admin_email", validate.Email(out.Email)},
-		{"admin_password", validate.WordPressPassword(out.Password)},
-	} {
-		if check.err != nil {
-			return out, badInput(field+check.name, "%s", sentence(check.err))
-		}
+	admin, err := wordPressSetup(field, apigen.WordPressSetup{Title: deref(in.Title), AdminUser: deref(in.AdminUser), AdminEmail: deref(in.AdminEmail), AdminPassword: deref(in.AdminPassword)})
+	if err != nil {
+		return out, err
 	}
+	out.Title, out.User, out.Email, out.Password = admin.Title, admin.User, admin.Email, admin.Password
 	if name, err := apps.CheckAdmin(app.ID, out.User, out.Password); err != nil {
 		return out, badInput(field+name, "%s", sentence(err))
 	}

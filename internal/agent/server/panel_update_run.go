@@ -66,9 +66,7 @@ func RunPanelUpdate(ctx context.Context) error {
 	}
 	_, err = u.step(ctx, "report")
 	for try := 1; err != nil && ctx.Err() == nil && try < reportTries; try++ { // without it nobody hears of a failure
-		select {
-		case <-ctx.Done():
-		case <-time.After(reportPause):
+		if sleep(ctx, reportPause) == nil {
 			_, err = u.step(ctx, "report")
 		}
 	}
@@ -401,10 +399,8 @@ func (u *panelUpdate) rollback(ctx context.Context) (outcome string, err error) 
 			return "", err
 		}
 		progress(ctx, "Going back failed: %v", err)
-		select {
-		case <-ctx.Done():
-			return "", ctx.Err()
-		case <-time.After(5 * time.Second):
+		if err := sleep(ctx, 5*time.Second); err != nil {
+			return "", err
 		}
 	}
 	u.plan.Reason += "\nGoing back failed: " + reason(err)
@@ -417,7 +413,7 @@ func (u *panelUpdate) goBack(ctx context.Context) error {
 	if err := repairPackages(ctx); err != nil {
 		return err
 	}
-	if err := systemctl(ctx, "stop", "--", "bulwarkcp-api.service", "bulwarkcp-worker.service"); err != nil {
+	if err := stopPanel(ctx); err != nil {
 		return err
 	}
 	services := []string{"--", "bulwarkcp-agent.service", "bulwarkcp-api.service", "bulwarkcp-worker.service"}
@@ -474,8 +470,7 @@ func (u *panelUpdate) step(ctx context.Context, name string, args ...string) (in
 	defer cancel()
 	var out strings.Builder
 	_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Updater, Args: append([]string{"update-step", name}, args...), Stdout: &out})
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		return 0, errors.New(strings.TrimPrefix(strings.TrimSpace(failed.Output), "bulwarkcp: "))
 	}
 	if err != nil || out.Len() == 0 {
@@ -498,12 +493,7 @@ func repairPackages(ctx context.Context) error {
 // installKept uses dpkg, because apt would download a version that the repository has, too, and refuses all work after a kill
 // in the middle of unpacking. What the old version depends on is still installed.
 func (u *panelUpdate) installKept(ctx context.Context) error {
-	args := append(slices.Clone(dpkgOptions), "--install", keptPackage(u.plan.From))
-	err := patiently(ctx, func() error {
-		_, err := exec.HostToEnd(ctx, exec.PackageUnit, exec.Cmd{Bin: exec.Dpkg, Args: args, Log: logLines(ctx), Env: aptEnv})
-		return err
-	})
-	if err != nil {
+	if err := dpkgInstall(ctx, keptPackage(u.plan.From)); err != nil {
 		return err
 	}
 	return repairPackages(ctx) // for other packages that the new version has brought along
@@ -520,10 +510,8 @@ func patiently(ctx context.Context, work func() error) (err error) {
 		if err = work(); !otherWasFaster(err) {
 			return err
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(packagePause):
+		if err := sleep(ctx, packagePause); err != nil {
+			return err
 		}
 	}
 	return err

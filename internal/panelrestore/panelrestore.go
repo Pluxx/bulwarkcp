@@ -2,12 +2,9 @@
 package panelrestore
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io/fs"
-	"os"
 	"path/filepath"
+
+	"bulwarkcp/internal/panelupdate"
 )
 
 // Dir is closed to everybody but root, except for the folder with the databases. Tests replace it.
@@ -89,22 +86,7 @@ type Result struct {
 }
 
 // Current returns nil while nothing is under way.
-func Current() (*Plan, error) { return load[Plan](PlanFile) }
+func Current() (*Plan, error) { return panelupdate.Load[Plan](Dir, PlanFile) }
 
 // Last returns nil before the first one.
-func Last() (*Result, error) { return load[Result](ResultFile) }
-
-func load[T any](name string) (*T, error) {
-	raw, err := os.ReadFile(filepath.Join(Dir, name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var v T
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	return &v, nil
-}
+func Last() (*Result, error) { return panelupdate.Load[Result](Dir, ResultFile) }

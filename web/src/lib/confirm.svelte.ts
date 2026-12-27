@@ -38,5 +38,3 @@ class Confirm {
 export const confirm = new Confirm();
 /** `if (await confirmAction({ title, body, action: 'Delete site', danger: true, typed: site.name })) …` */
 export const confirmAction = async (question: Confirmation) => (await confirm.ask(question)) === 'action';
-/** With `other`: which of the two it is. Undefined when cancelled. */
-export const confirmChoice = (question: Confirmation & { other: string }) => confirm.ask(question);

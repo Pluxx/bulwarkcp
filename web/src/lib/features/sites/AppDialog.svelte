@@ -12,7 +12,7 @@
   import Select from '#lib/ui/Select.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import InstallNotice from '../databases/InstallNotice.svelte';
-  import { systemOptions } from '../databases/queries.ts';
+  import { systemOptions } from '../system/queries.ts';
   import AdminFields from './AdminFields.svelte';
   import { APP_IDS, appProblems, APPS, appSetup, missingFor, phpFor, type AppId } from './apps.ts';
   import type { Site } from './site.ts';

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -14,7 +13,6 @@ import (
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/panelrestore"
 	"bulwarkcp/internal/secrets"
-	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -194,18 +192,7 @@ func TestRebuildLeavesForeignDatabasesAlone(t *testing.T) {
 
 func newMove(t *testing.T, r *Run, facts panelrestore.Facts) *Move {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "here.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { st.Close() })
-	if err := st.Migrate(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	box, err := secrets.New(bytes.Repeat([]byte{9}, 32))
-	if err != nil {
-		t.Fatal(err)
-	}
+	st, box := openPanel(t, "here.db", 9)
 	return &Move{From: PanelCopy{r.Store, r.Box}, Here: PanelCopy{st, box}, Facts: facts}
 }
 

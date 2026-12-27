@@ -1,5 +1,6 @@
 <script lang="ts">
   import { messages } from '#lib/i18n/index.ts';
+  import { saveText } from '#lib/save.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import CopyButton from '#lib/ui/CopyButton.svelte';
   import Dialog from '#lib/ui/Dialog.svelte';
@@ -16,11 +17,10 @@
   const label = $derived(own ?? (repository ? t('password', { name }) : t('zipPassword', { name })));
   let stored = $state(false);
 
-  function download() {
-    const url = URL.createObjectURL(new Blob([passwordFile({ title: repository ? t('fileTitle') : t('zipTitle'), warning: t('fileWarning') }, repository ? `${name}: ${repository}` : name, password)], { type: 'text/plain' }));
-    Object.assign(document.createElement('a'), { href: url, download: `backup-password-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  }
+  const download = () => saveText(
+    `backup-password-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`,
+    passwordFile({ title: repository ? t('fileTitle') : t('zipTitle'), warning: t('fileWarning') }, repository ? `${name}: ${repository}` : name, password),
+  );
 </script>
 
 <!-- Leaving the page would lose the password for good. -->

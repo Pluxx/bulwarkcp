@@ -14,7 +14,4 @@
   let { ssh }: { ssh: Ssh } = $props();
 </script>
 
-<Countdown {trial} texts={{
-  title: t('title'), text: t('text'), keep: t('keep'), keeping: t('keeping'), back: t('back'), offline: t('offline'), banner: t('banner'), bannerBack: t('bannerBack'), other: t('other'),
-  left: (count) => t('left', { count }), read: (count) => t('read', { count }), readOther: (count) => t('readOther', { count }),
-}}><Command value={command('ssh', ssh.port, testUser(ssh.admins, inputOf(ssh)))} /></Countdown>
+<Countdown {trial} {t}><Command value={command('ssh', ssh.port, testUser(ssh.admins, inputOf(ssh)))} /></Countdown>

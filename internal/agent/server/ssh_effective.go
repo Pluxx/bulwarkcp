@@ -144,7 +144,7 @@ func (c *conditional) read(file string, inMatch bool, depth int) {
 		case "match":
 			inMatch = !strings.EqualFold(value, "all")
 		case "include":
-			for _, pattern := range strings.Fields(value) {
+			for pattern := range strings.FieldsSeq(value) {
 				c.include(strings.Trim(pattern, `"`), inMatch, depth)
 			}
 		default:

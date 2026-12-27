@@ -26,7 +26,7 @@ import (
 )
 
 func (s *Server) sessionInfo(ctx context.Context) (apigen.SessionInfo, error) {
-	info := apigen.SessionInfo{State: "anonymous", Features: &[]apigen.FeatureName{}, Languages: ptr(languages.Enabled(ctx, s.Store)), PasskeySupported: ptr(!acme.IsAddress(from(ctx).host))}
+	info := apigen.SessionInfo{State: "anonymous", Features: &[]apigen.FeatureName{}, Languages: new(languages.Enabled(ctx, s.Store)), PasskeySupported: new(!acme.IsAddress(from(ctx).host))}
 	p := who(ctx)
 	if p == nil {
 		n, err := s.Store.CountUsers(ctx)
@@ -37,9 +37,9 @@ func (s *Server) sessionInfo(ctx context.Context) (apigen.SessionInfo, error) {
 	}
 	if p.Session != nil {
 		info.State, info.Csrf = apigen.SessionInfoState(p.Session.State), p.Session.Csrf
-		info.ReauthUntil = ptr(s.Auth.ReauthUntil(p.Session))
+		info.ReauthUntil = new(s.Auth.ReauthUntil(p.Session))
 		if s.asksNoConfirmation(ctx) {
-			info.ReauthUntil = ptr(time.Now().AddDate(1, 0, 0).Unix())
+			info.ReauthUntil = new(time.Now().AddDate(1, 0, 0).Unix())
 		}
 	} else {
 		info.State = "full"
@@ -68,7 +68,7 @@ func (s *Server) sessionInfo(ctx context.Context) (apigen.SessionInfo, error) {
 	}
 	info.Hostname = &name
 	off, err := s.Store.Setting(ctx, jobs.SettingCertificatesOff)
-	info.AutoCertificates = ptr(off != "1")
+	info.AutoCertificates = new(off != "1")
 	return info, err
 }
 
@@ -150,8 +150,7 @@ func signInError(err error) error {
 
 // explain passes on what is written for people. Anything else, such as a database error, only reaches the log.
 func explain(err error, status int, code string) error {
-	var m auth.Message
-	if errors.As(err, &m) {
+	if m, ok := errors.AsType[auth.Message](err); ok {
 		return problem(status, code, "%s", sentence(m))
 	}
 	return err
@@ -364,7 +363,7 @@ func (s *Server) tellGuessing(ctx context.Context, a jobs.Alert) error {
 		return s.showAlert(ctx, a)
 	}
 	a.Cause = strconv.FormatInt(now.Unix(), 10)
-	return jobs.RaiseAlert(ctx, s.alerts(), a)
+	return jobs.RaiseAlert(ctx, s.deps(), a)
 }
 
 // showAlert opens an alert without a message to the channels.
@@ -385,7 +384,7 @@ func (s *Server) showAlert(ctx context.Context, a jobs.Alert) error {
 }
 
 func (s *Server) clearGuessing(ctx context.Context, userID int64) {
-	if err := jobs.ClearAlert(context.WithoutCancel(ctx), s.alerts(), auth.GuessAlertKey(userID)); err != nil {
+	if err := jobs.ClearAlert(context.WithoutCancel(ctx), s.deps(), auth.GuessAlertKey(userID)); err != nil {
 		s.Log.Error("alert about wrong codes", "user", userID, "error", err)
 	}
 }
@@ -476,7 +475,7 @@ func (s *Server) Logout(ctx context.Context, _ apigen.LogoutRequestObject) (apig
 func browser(ctx context.Context) (*auth.Principal, error) {
 	p := who(ctx)
 	if p.Session == nil {
-		return nil, problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
+		return nil, errBrowserOnly
 	}
 	return p, nil
 }
@@ -746,12 +745,8 @@ func (s *Server) PasskeyFinish(ctx context.Context, in apigen.PasskeyFinishReque
 func (s *Server) DeletePasskey(ctx context.Context, in apigen.DeletePasskeyRequestObject) (apigen.DeletePasskeyResponseObject, error) {
 	id := who(ctx).User.ID
 	return apigen.DeletePasskey204Response{}, s.Store.Tx(ctx, func(q *db.Queries) error {
-		n, err := q.DeletePasskey(ctx, db.DeletePasskeyParams{ID: in.ID, UserID: id})
-		if err != nil {
+		if err := found(q.DeletePasskey(ctx, db.DeletePasskeyParams{ID: in.ID, UserID: id})); err != nil {
 			return err
-		}
-		if n == 0 {
-			return errNotFound
 		}
 		return keepOneFactor(ctx, q, id, "Add another passkey or an authenticator app first. This server requires a second factor.")
 	})
@@ -766,11 +761,7 @@ func (s *Server) ListSessions(ctx context.Context, _ apigen.ListSessionsRequestO
 }
 
 func (s *Server) DeleteSession(ctx context.Context, in apigen.DeleteSessionRequestObject) (apigen.DeleteSessionResponseObject, error) {
-	n, err := s.Store.DeleteSession(ctx, db.DeleteSessionParams{ID: in.ID, UserID: who(ctx).User.ID})
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	return apigen.DeleteSession204Response{}, err
+	return apigen.DeleteSession204Response{}, found(s.Store.DeleteSession(ctx, db.DeleteSessionParams{ID: in.ID, UserID: who(ctx).User.ID}))
 }
 
 func (s *Server) ListTokens(ctx context.Context, _ apigen.ListTokensRequestObject) (apigen.ListTokensResponseObject, error) {
@@ -792,11 +783,7 @@ func (s *Server) CreateToken(ctx context.Context, in apigen.CreateTokenRequestOb
 }
 
 func (s *Server) DeleteToken(ctx context.Context, in apigen.DeleteTokenRequestObject) (apigen.DeleteTokenResponseObject, error) {
-	n, err := s.Store.DeleteToken(ctx, db.DeleteTokenParams{ID: in.ID, UserID: who(ctx).User.ID})
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	return apigen.DeleteToken204Response{}, err
+	return apigen.DeleteToken204Response{}, found(s.Store.DeleteToken(ctx, db.DeleteTokenParams{ID: in.ID, UserID: who(ctx).User.ID}))
 }
 
 // qrSVG draws the code as one path, without styles, so the strict CSP allows it.

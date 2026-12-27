@@ -1,6 +1,7 @@
 package redact
 
 import (
+	"slices"
 	"strings"
 
 	"bulwarkcp/internal/lazyre"
@@ -14,10 +15,7 @@ type line struct{ from, to int } // without the line break
 func linesWith(s string, words ...string) []line {
 	out := []line{}
 	for from := 0; from <= len(s); {
-		to := len(s)
-		if i := strings.IndexByte(s[from:], '\n'); i >= 0 {
-			to = from + i
-		}
+		to := from + lineLength(s[from:])
 		if containsAny(strings.ToLower(s[from:to]), words) {
 			out = append(out, line{from, to})
 		}
@@ -27,12 +25,7 @@ func linesWith(s string, words ...string) []line {
 }
 
 func containsAny(s string, words []string) bool {
-	for _, w := range words {
-		if strings.Contains(s, w) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(s, w) })
 }
 
 // only keeps the lines for which ok says so.
@@ -91,11 +84,7 @@ func matches(find *lazyre.Regexp, s string, lines []line, ahead int) [][]int {
 			if end >= len(s) {
 				break
 			}
-			if i := strings.IndexByte(s[end+1:], '\n'); i >= 0 {
-				end += i + 1
-			} else {
-				end = len(s)
-			}
+			end += 1 + lineLength(s[end+1:])
 		}
 		end = min(end+1, len(s)) // with the line break, which some patterns ask for
 		for _, m := range find.FindAllStringSubmatchIndex(s[l.from:end], -1) {

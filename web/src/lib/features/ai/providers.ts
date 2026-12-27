@@ -31,7 +31,7 @@ export function noticesOf(provider: AiProvider, models: readonly string[]): { na
 }
 
 /** Keys and consents count for the assistant and the log check. */
-export const refreshAi = () => Promise.all([keys.ai.settings, keys.logCheck].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+const refreshAi = () => Promise.all([keys.ai.settings, keys.logCheck].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
 export async function saveProvider(provider: string, body: Schemas['AiProviderInput']): Promise<void> {
   await ok(api.PUT('/ai/providers/{provider}', { params: { path: { provider } }, body }));

@@ -186,14 +186,6 @@ func uptimeOptionsOut(c db.UptimeCheck) *apigen.UptimeOptions {
 	return nil
 }
 
-// some leaves out what isn't set.
-func some[T int | int64](n T) *T {
-	if n == 0 {
-		return nil
-	}
-	return &n
-}
-
 // uptimeRoom refuses one check too many. except is the check that is being changed, or 0.
 func uptimeRoom(ctx context.Context, q *db.Queries, except int64, siteID *int64) error {
 	rows, err := q.ListUptimeChecks(ctx)

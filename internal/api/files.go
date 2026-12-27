@@ -68,10 +68,7 @@ func (s *Server) SearchFiles(ctx context.Context, in apigen.SearchFilesRequestOb
 		return nil, err
 	}
 	res, err := s.Agent.FileSearch(agentCtx(ctx), ops.FileSearchIn{Site: site, Path: in.Params.Path, Text: in.Params.Text})
-	if err != nil {
-		return nil, err
-	}
-	return apigen.SearchFiles200JSONResponse{Matches: append([]string{}, res.Matches...), Truncated: res.Truncated}, nil
+	return apigen.SearchFiles200JSONResponse{Matches: append([]string{}, res.Matches...), Truncated: res.Truncated}, err
 }
 
 func (s *Server) ReadFile(ctx context.Context, in apigen.ReadFileRequestObject) (apigen.ReadFileResponseObject, error) {
@@ -207,8 +204,7 @@ func (s *Server) newFile(ctx context.Context, site, p string) error {
 }
 
 func uploadError(err error) error {
-	var tooBig *http.MaxBytesError
-	if errors.As(err, &tooBig) {
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 		return problem(http.StatusRequestEntityTooLarge, "too_large", "Send the file in smaller pieces.")
 	}
 	return problem(http.StatusBadRequest, "invalid", "The upload was interrupted. Try again.")
@@ -301,10 +297,8 @@ func (s *Server) MakeFolder(ctx context.Context, in apigen.MakeFolderRequestObje
 		return nil, err
 	}
 	note(ctx, "path", in.Body.Path)
-	if _, err := s.Agent.FileMkdir(agentCtx(ctx), ops.FileMkdirIn{Site: site, Path: in.Body.Path}); err != nil {
-		return nil, err
-	}
-	return apigen.MakeFolder204Response{}, nil
+	_, err = s.Agent.FileMkdir(agentCtx(ctx), ops.FileMkdirIn{Site: site, Path: in.Body.Path})
+	return apigen.MakeFolder204Response{}, err
 }
 
 func (s *Server) RenameFile(ctx context.Context, in apigen.RenameFileRequestObject) (apigen.RenameFileResponseObject, error) {
@@ -317,10 +311,8 @@ func (s *Server) RenameFile(ctx context.Context, in apigen.RenameFileRequestObje
 	}
 	note(ctx, "from", in.Body.From)
 	note(ctx, "to", in.Body.To)
-	if _, err := s.Agent.FileRename(agentCtx(ctx), ops.FileRenameIn{Site: site, From: in.Body.From, To: in.Body.To, Overwrite: deref(in.Body.Overwrite)}); err != nil {
-		return nil, err
-	}
-	return apigen.RenameFile204Response{}, nil
+	_, err = s.Agent.FileRename(agentCtx(ctx), ops.FileRenameIn{Site: site, From: in.Body.From, To: in.Body.To, Overwrite: deref(in.Body.Overwrite)})
+	return apigen.RenameFile204Response{}, err
 }
 
 func (s *Server) DeleteFile(ctx context.Context, in apigen.DeleteFileRequestObject) (apigen.DeleteFileResponseObject, error) {
@@ -332,10 +324,8 @@ func (s *Server) DeleteFile(ctx context.Context, in apigen.DeleteFileRequestObje
 		return nil, err
 	}
 	note(ctx, "path", in.Body.Path)
-	if _, err := s.Agent.FileDelete(agentCtx(ctx), ops.FileDeleteIn{Site: site, Path: in.Body.Path}); err != nil {
-		return nil, err
-	}
-	return apigen.DeleteFile204Response{}, nil
+	_, err = s.Agent.FileDelete(agentCtx(ctx), ops.FileDeleteIn{Site: site, Path: in.Body.Path})
+	return apigen.DeleteFile204Response{}, err
 }
 
 func (s *Server) ChmodFile(ctx context.Context, in apigen.ChmodFileRequestObject) (apigen.ChmodFileResponseObject, error) {
@@ -351,10 +341,8 @@ func (s *Server) ChmodFile(ctx context.Context, in apigen.ChmodFileRequestObject
 	}
 	note(ctx, "path", in.Body.Path)
 	note(ctx, "mode", in.Body.Mode)
-	if _, err := s.Agent.FileChmod(agentCtx(ctx), ops.FileChmodIn{Site: site, Path: in.Body.Path, Mode: in.Body.Mode}); err != nil {
-		return nil, err
-	}
-	return apigen.ChmodFile204Response{}, nil
+	_, err = s.Agent.FileChmod(agentCtx(ctx), ops.FileChmodIn{Site: site, Path: in.Body.Path, Mode: in.Body.Mode})
+	return apigen.ChmodFile204Response{}, err
 }
 
 // fileJob enqueues work on a file or folder that may take long.
@@ -373,16 +361,10 @@ func (s *Server) fileJob(ctx context.Context, siteID int64, kind, title, p strin
 
 func (s *Server) ArchiveFiles(ctx context.Context, in apigen.ArchiveFilesRequestObject) (apigen.ArchiveFilesResponseObject, error) {
 	ref, err := s.fileJob(ctx, in.SiteID, "file.archive", "Pack files in", in.Body.Path)
-	if err != nil {
-		return nil, err
-	}
-	return apigen.ArchiveFiles202JSONResponse(ref), nil
+	return apigen.ArchiveFiles202JSONResponse(ref), err
 }
 
 func (s *Server) ExtractFile(ctx context.Context, in apigen.ExtractFileRequestObject) (apigen.ExtractFileResponseObject, error) {
 	ref, err := s.fileJob(ctx, in.SiteID, "file.extract", "Unpack a zip in", in.Body.Path)
-	if err != nil {
-		return nil, err
-	}
-	return apigen.ExtractFile202JSONResponse(ref), nil
+	return apigen.ExtractFile202JSONResponse(ref), err
 }

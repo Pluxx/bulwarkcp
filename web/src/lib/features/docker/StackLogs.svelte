@@ -7,6 +7,8 @@
   import Icon from '#lib/ui/Icon.svelte';
   import Load from '#lib/ui/Load.svelte';
   import LogView from '#lib/ui/LogView.svelte';
+  import SearchField from '#lib/ui/SearchField.svelte';
+  import { afterTyping } from '#lib/ui/typed.svelte.ts';
   import type { Stack } from './stack.ts';
 
   const t = messages('docker.logs', { log: 'Log of {name}', lines: 'Last {count} lines', amount: 'Number of lines', refresh: 'Load again', search: 'Search the log', none: 'No line of the log contains “{text}”' });
@@ -17,19 +19,12 @@
   let lines = $state(200);
   let input = $state('');
   let q = $state('');
-  $effect(() => {
-    const text = input.trim();
-    const timer = setTimeout(() => (q = text), 300);
-    return () => clearTimeout(timer);
-  });
+  afterTyping(() => input, (text) => (q = text), 300);
   const query = createQuery(() => ({ queryKey: [...keys.stacks.logs(stack.id), lines, q], placeholderData: keepPreviousData, queryFn: ({ signal }) => ok(api.GET('/stacks/{id}/logs', { params: { path: { id: stack.id }, query: { lines, ...(q && { q }) } }, signal })), staleTime: 0, gcTime: 0 }));
 </script>
 
 <div class="flex flex-wrap items-center gap-2">
-  <div class="relative w-full min-w-0 sm:max-w-72">
-    <Icon name="search" class="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-    <input type="search" class="input input-sm ps-8" placeholder={t('search')} aria-label={t('search')} maxlength="200" bind:value={input} />
-  </div>
+  <SearchField class="w-full sm:max-w-72" label={t('search')} maxlength={200} bind:value={input} />
   <select class="select input-sm w-44" aria-label={t('amount')} bind:value={lines}>{#each [200, 1000, 2000] as count (count)}<option value={count}>{t('lines', { count })}</option>{/each}</select>
   <button type="button" class="btn btn-sm" disabled={query.isFetching} onclick={() => query.refetch()}><Icon name="refresh" class={query.isFetching ? 'spin' : ''} />{t('refresh')}</button>
 </div>

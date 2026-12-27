@@ -79,10 +79,8 @@ func endProcesses(ctx context.Context, name string, uid int) error {
 		if err != nil || len(left) == 0 {
 			return err
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(startPoll):
+		if err := sleep(ctx, startPoll); err != nil {
+			return err
 		}
 	}
 	progress(ctx, "Warning: some processes of the site could not be ended yet")

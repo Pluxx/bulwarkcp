@@ -8,9 +8,9 @@ import { refreshSession } from '#lib/session.svelte.ts';
 import { errorText } from '#lib/toast.svelte.ts';
 
 const t = messages('assistant.chat', { cut: 'The connection broke off before the answer was complete.' });
-export type Message = { role: 'user' | 'assistant'; text: string; tools: string[]; changes: number[]; stopped?: boolean; /** What it is doing before it answers. */ note?: string };
+type Message = { role: 'user' | 'assistant'; text: string; tools: string[]; changes: number[]; stopped?: boolean; /** What it is doing before it answers. */ note?: string };
 /** `code` as in the API, also for errors in the middle of an answer. */
-export type Failure = { code: string; message: string };
+type Failure = { code: string; message: string };
 
 const fromServer = ({ role, text, tools, change_set_id, change_set_ids }: Schemas['AiMessage']): Message => ({ role, text, tools: tools ?? [], changes: [...new Set(change_set_ids ?? (change_set_id ? [change_set_id] : []))] });
 const aborted = (error: unknown) => error instanceof DOMException && error.name === 'AbortError';

@@ -13,7 +13,7 @@ export function number(value: number, digits = 0): string {
 }
 
 /** Three significant digits: 1.42, 14.2, 142. */
-export function short(value: number): string {
+function short(value: number): string {
   const size = Math.abs(value);
   return number(value, size >= 100 || Number.isInteger(value) ? 0 : size >= 10 ? 1 : 2);
 }
@@ -96,3 +96,5 @@ export function period(seconds: number): string {
   const [size, unit] = ([[86_400, 'day'], [3600, 'hour'], [60, 'minute']] as const).find(([size]) => seconds >= size && seconds % size === 0) ?? [];
   return unit ? new Intl.NumberFormat(currentLocale(), { style: 'unit', unit, unitDisplay: 'long' }).format(seconds / size) : duration(seconds);
 }
+
+export const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

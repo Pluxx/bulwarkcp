@@ -19,11 +19,10 @@ var ubuntu = Server{User: "www-data", Group: "www-data", IPv6: true}
 var nginxOrg = Server{User: "nginx", Group: "nginx", IPv6: true, HTTP2Directive: true, HTTP3: true}
 
 func site(kind string, change func(*SiteInput)) SiteInput {
-	s := SiteInput{Server: ubuntu, Path: "/usr/local/bin:/usr/bin:/bin", Site: ops.Site{
+	s := SiteInput{Server: ubuntu, Path: "/usr/local/bin:/usr/bin:/bin",
 		Name: "demo", Kind: kind, Domains: []string{"example.com", "www.example.com"}, Docroot: "public",
 		PHP:    ops.PHPSettings{MemoryMB: 256, UploadMB: 64, MaxExecutionS: 60, MaxChildren: 5},
-		Limits: ops.Limits{MemoryMB: 512, CPUPercent: 100, Tasks: 128},
-	}}
+		Limits: ops.Limits{MemoryMB: 512, CPUPercent: 100, Tasks: 128}}
 	if change != nil {
 		change(&s)
 	}

@@ -120,8 +120,7 @@ func answer(out any, err error) error {
 }
 
 func helperError(err error) *proto.Error {
-	var coded *proto.Error
-	if errors.As(err, &coded) {
+	if coded, ok := errors.AsType[*proto.Error](err); ok {
 		return coded
 	}
 	if strings.Contains(err.Error(), "path escapes from parent") { // os.Root has no exported error for this
@@ -168,7 +167,7 @@ func asSite[O any](ctx context.Context, site, op string, in any) (out O, err err
 		ctx, cancel = context.WithTimeout(ctx, cmp.Or(limit.time, quickHelper))
 		defer cancel()
 	}
-	reply := &boundedBuffer{max: 2 * proto.MaxFrame}
+	reply := &limitedBuffer{max: 2 * proto.MaxFrame}
 	_, err = exec.Run(ctx, exec.Cmd{
 		Bin: exec.Self, Args: []string{"fileop", site, op}, User: username,
 		Stdin: bytes.NewReader(input), Stdout: reply, Log: helperNotes(ctx),
@@ -237,15 +236,19 @@ func siteUserOf(site string) (string, error) {
 	return name, nil
 }
 
-// boundedBuffer fails instead of growing past max.
-type boundedBuffer struct {
-	bytes.Buffer
-	max int
+// limitedBuffer fails instead of growing past max. The buffer isn't embedded: io.Copy would find its ReadFrom, which knows no limit.
+type limitedBuffer struct {
+	buffer bytes.Buffer
+	max    int
 }
 
-func (b *boundedBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.max {
-		return 0, errors.New("output is too large")
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.buffer.Len()+len(p) > b.max {
+		return 0, errors.New("the output is too long")
 	}
-	return b.Buffer.Write(p)
+	return b.buffer.Write(p)
 }
+
+func (b *limitedBuffer) Bytes() []byte { return b.buffer.Bytes() }
+
+func (b *limitedBuffer) String() string { return b.buffer.String() }

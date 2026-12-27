@@ -50,7 +50,7 @@ func cleanDomains(names []string) ([]string, error) {
 // siteNames are the domains a site answers to, redirects included.
 func siteNames(site db.Site) ([]string, error) {
 	c, err := siteconf.Parse(site)
-	return append(slices.Clone(c.Domains), c.RedirectDomains...), err
+	return slices.Concat(c.Domains, c.RedirectDomains), err
 }
 
 // canCertificate: a certificate is visible through a site that uses it, or when all its names belong to own sites.
@@ -125,7 +125,7 @@ func (s *Server) ListCertificates(ctx context.Context, _ apigen.ListCertificates
 			}
 		}
 		row := certificateOut(c, names)
-		row.Unused = ptr(!inUse[c.ID] && panel.Certificate != c.Name)
+		row.Unused = new(!inUse[c.ID] && panel.Certificate != c.Name)
 		out = append(out, row)
 	}
 	return out, nil
@@ -207,16 +207,10 @@ func (s *Server) RequestCertificate(ctx context.Context, in apigen.RequestCertif
 	if err != nil {
 		return nil, err
 	}
-	var jobID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
-		jobID, err = s.requestIn(ctx, q, domains, *in.Body, site)
-		return err
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
+		return s.requestIn(ctx, q, domains, *in.Body, site)
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.RequestCertificate202JSONResponse{JobID: jobID}, nil
+	return apigen.RequestCertificate202JSONResponse(ref), err
 }
 
 // requestIn reuses a certificate for the same names, because the CA limits duplicates.
@@ -359,21 +353,15 @@ func (s *Server) RenewCertificate(ctx context.Context, in apigen.RenewCertificat
 		}
 	}
 	from(ctx).siteID = siteID
-	var jobID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		if err := claimCertificate(ctx, q, cert); err != nil {
-			return err
+			return 0, err
 		}
 		spec := jobs.IssueSpec(cert, siteID)
 		spec.Args = args
-		jobID, err = s.enqueueIn(ctx, q, spec)
-		return err
+		return s.enqueueIn(ctx, q, spec)
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.RenewCertificate202JSONResponse{JobID: jobID}, nil
+	return apigen.RenewCertificate202JSONResponse(ref), err
 }
 
 func (s *Server) UploadCertificate(ctx context.Context, in apigen.UploadCertificateRequestObject) (apigen.UploadCertificateResponseObject, error) {
@@ -393,18 +381,17 @@ func (s *Server) UploadCertificate(ctx context.Context, in apigen.UploadCertific
 	if err != nil {
 		return nil, err
 	}
-	var jobID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		owner := isOwner(ctx)
 		if err := checkPanelUpload(ctx, q, name, pair, owner); err != nil {
-			return err
+			return 0, err
 		}
 		cert, err := s.storeUpload(ctx, q, name, pair)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if err := jobs.MarkUpload(ctx, q, name, owner); err != nil {
-			return err
+			return 0, err
 		}
 		spec := jobs.IssueSpec(cert, nil)
 		spec.Title = "Install the certificate " + name
@@ -413,14 +400,9 @@ func (s *Server) UploadCertificate(ctx context.Context, in apigen.UploadCertific
 			spec.SiteID, args.SiteID = &site.ID, site.ID
 		}
 		spec.Args = args
-		jobID, err = s.enqueueIn(ctx, q, spec)
-		return err
+		return s.enqueueIn(ctx, q, spec)
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.UploadCertificate202JSONResponse{JobID: jobID}, nil
+	return apigen.UploadCertificate202JSONResponse(ref), err
 }
 
 // checkPanelUpload protects the certificate that the panel itself uses: whoever replaces it could read everybody's sign-in.
@@ -569,11 +551,7 @@ func (s *Server) DeleteDNSAccount(ctx context.Context, in apigen.DeleteDNSAccoun
 	if uses > 0 {
 		return nil, problem(http.StatusConflict, "in_use", "Certificates renew through this account. Request them with another one or delete them first.")
 	}
-	n, err := s.Store.DeleteDNSAccount(ctx, in.ID)
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	return apigen.DeleteDNSAccount204Response{}, err
+	return apigen.DeleteDNSAccount204Response{}, found(s.Store.DeleteDNSAccount(ctx, in.ID))
 }
 
 func (s *Server) CheckDNS(ctx context.Context, in apigen.CheckDNSRequestObject) (apigen.CheckDNSResponseObject, error) {

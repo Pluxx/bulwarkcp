@@ -168,7 +168,7 @@ func (a *Agent) restartPHP(ctx context.Context, php string) (failed []string) {
 		if err != nil || site.Kind != "php" || site.PHPVersion != php || site.Suspended || render.UsesFrankenPHP(site) {
 			continue
 		}
-		pids, _ := os.ReadFile(cgroupRoot + "bulwarkcpsite.slice/" + render.SliceUnit(name) + "/" + render.MainUnit(name) + "/cgroup.procs")
+		pids, _ := os.ReadFile(siteCgroup(name, render.MainUnit(name)) + "/cgroup.procs")
 		if len(pids) == 0 {
 			continue
 		}

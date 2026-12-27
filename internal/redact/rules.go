@@ -180,7 +180,7 @@ func named(s string, list bool) []span {
 		}
 		// "pass: 10" counts tests; a real secret has more than three digits.
 		if secretParts.MatchString(plainName(name)) || !fewDigits.MatchString(s[m[1]:min(m[1]+4, len(s))]) {
-			out = append(out, span{at: m[0], next: m[1], name: name})
+			out = append(out, span{next: m[1], name: name})
 		}
 	}
 	for _, m := range matches(directive, s, linesWith(s, "define", "_param", "proxy_set_header", "setenv", "requestheader"), 2) {
@@ -189,17 +189,17 @@ func named(s string, list bool) []span {
 			group = 4
 		}
 		if SecretKey(s[m[group]:m[group+1]]) {
-			out = append(out, span{at: m[0], next: m[1]})
+			out = append(out, span{next: m[1]})
 		}
 	}
 	for _, m := range matches(longFlag, s, only(s, hinted, hasFlag), 1) {
 		apart := m[0] == 0 || strings.IndexByte(" \t\n\"'", s[m[0]-1]) >= 0 // not "forgot-password page"
 		if apart && SecretKey(s[m[2]:m[3]]) && m[1] < len(s) && s[m[1]] != '-' {
-			out = append(out, span{at: m[0], next: m[1], name: s[m[2]:m[3]], flag: true})
+			out = append(out, span{next: m[1], name: s[m[2]:m[3]], flag: true})
 		}
 	}
 	for _, m := range matches(prompt, s, only(s, hinted, hasPrompt), 0) {
-		out = append(out, span{at: m[0], next: m[1]})
+		out = append(out, span{next: m[1]})
 	}
 	slices.SortStableFunc(out, func(a, b span) int { return a.next - b.next })
 	return out

@@ -25,6 +25,14 @@ func notFoundOr(err error) error {
 	return err
 }
 
+// found turns a change that met no row into errNotFound.
+func found(rows int64, err error) error {
+	if err == nil && rows == 0 {
+		return errNotFound
+	}
+	return err
+}
+
 const maxName = 60
 
 // checkName refuses names that are too long for the lists they are shown in, or that hide or forge text there and in
@@ -58,13 +66,19 @@ func checkAccount(name, email string) error {
 
 func itoa(n int) string { return strconv.Itoa(n) }
 
-func ptr[T any](v T) *T { return &v }
-
 func deref[T any](p *T) (v T) {
 	if p != nil {
 		v = *p
 	}
 	return v
+}
+
+// some leaves out what isn't set.
+func some[T comparable](v T) *T {
+	if v == *new(T) {
+		return nil
+	}
+	return &v
 }
 
 func flag(b bool) int64 {

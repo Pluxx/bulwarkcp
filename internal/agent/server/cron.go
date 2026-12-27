@@ -95,8 +95,7 @@ func checkTime(ctx context.Context, in ops.CronApplyIn, now time.Time) error {
 // checkSchedule asks systemd, which knows the whole syntax. A schedule in the past never runs and is refused.
 func checkSchedule(ctx context.Context, schedule string) error {
 	text, err := exec.Run(ctx, exec.Cmd{Bin: exec.SystemdAnalyze, Args: []string{"calendar", "--", schedule}})
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if _, ok := errors.AsType[*exec.Error](err); ok {
 		return proto.Errorf("invalid", "not a schedule that systemd understands: %s", schedule)
 	}
 	if err != nil {
@@ -393,13 +392,17 @@ func unitProperties(ctx context.Context, unit string, names ...string) (map[stri
 	if err != nil {
 		return nil, err
 	}
+	return parseProperties(text), nil
+}
+
+func parseProperties(text string) map[string]string {
 	out := map[string]string{}
 	for line := range strings.Lines(text) {
 		if key, value, ok := strings.Cut(strings.TrimSpace(line), "="); ok {
 			out[key] = value
 		}
 	}
-	return out, nil
+	return out
 }
 
 // unixTime turns "@1735000000" into RFC 3339, anything else into "".

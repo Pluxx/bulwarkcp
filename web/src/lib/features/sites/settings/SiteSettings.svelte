@@ -2,12 +2,12 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, untrack } from 'svelte';
   import { api, ApiError, ok } from '#lib/api/client.ts';
+  import { systemOptions } from '#lib/features/system/queries.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
   import { allowed, can, feature, isCustomer } from '#lib/session.svelte.ts';
-  import { keys } from '#lib/keys.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import DraftBox from '#lib/features/assistant/DraftBox.svelte';
   import CodeEditor from '#lib/ui/CodeEditor.svelte';
@@ -71,7 +71,7 @@
     draft = toDraft(site.config);
   }
 
-  const system = createQuery(() => ({ queryKey: keys.system.info, queryFn: () => ok(api.GET('/system')), enabled: kind === 'php' || (kind === 'app' && !locked) }));
+  const system = createQuery(() => ({ ...systemOptions(), enabled: kind === 'php' || (kind === 'app' && !locked) }));
   const versions = $derived([...new Set([...(system.data?.php_versions ?? []), ...(base.php.runtime === 'frankenphp' ? [] : [base.php_version])])].filter(Boolean).sort((a, b) => b.localeCompare(a, undefined, { numeric: true })));
   const config = $derived(toConfig(draft, site.config.basic_auth_users));
   const missing = $derived(site.certificate?.not_after ? uncovered([...config.domains, ...config.redirect_domains], site.certificate.domains) : []);
@@ -264,10 +264,10 @@
       {#if dirty || form.message || site.state === 'failed'}
         <div data-bar class="sticky bottom-0 z-10 -mb-3.5 grid gap-2 rounded-lg border border-border-strong bg-surface p-3 shadow-modal">
           {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
-          {#if elsewhere}<Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { reset(); form.message = undefined; form.check({}); }}>{t('reload')}</button></Notice>{/if}
+          {#if elsewhere}<Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { reset(); form.clear(); }}>{t('reload')}</button></Notice>{/if}
           <div class="flex flex-wrap items-center gap-2">
             <p class="me-auto flex items-center gap-1.5 text-[13px] font-medium" role="status"><Icon name={dirty ? 'pencil' : 'rotate-ccw'} class="text-muted" />{dirty ? t('unsaved') : t('again')}</p>
-            {#if dirty}<button type="button" class="btn btn-ghost" onclick={() => { reset(); form.message = undefined; form.check({}); void backToField(); }}>{t('discard')}</button>{/if}
+            {#if dirty}<button type="button" class="btn btn-ghost" onclick={() => { reset(); form.clear(); void backToField(); }}>{t('discard')}</button>{/if}
             {#if allowed('previewSite')}<button type="button" class="btn" onclick={preview}>{t('preview')}</button>{/if}
             <SubmitButton label={dirty ? t('save') : t('apply')} busy={form.busy} />
           </div>

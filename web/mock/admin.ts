@@ -1,9 +1,9 @@
 import type { components } from '../src/lib/api/schema.d.ts';
+import { MIB } from './shared.ts';
 import type { World } from './world.ts';
-import { find, MockError, startJob, type Handler } from './handlers.ts';
+import { drop, find, MockError, startJob, type Handler } from './handlers.ts';
 
 type S = components['schemas'];
-const MIB = 1024 ** 2;
 const unit = (name: string, memory: number, active = 'active') => ({ name, active, sub: active === 'active' ? 'running' : 'dead', installed: true, memory: memory * MIB });
 export const mockServices = [unit('nginx', 58), unit('mariadb', 640), unit('docker', 0, 'inactive'), unit('ssh', 6), unit('php8.4-fpm', 0, 'inactive'), { ...unit('crowdsec', 0, 'inactive'), installed: false }];
 
@@ -69,7 +69,7 @@ export const adminHandlers = {
     return { url: 'http://localhost:4174/setup#invite-3f9c0a77', expires_at };
   },
   listInvites: ({ world }) => world.invites,
-  revokeInvite: ({ world, params }) => void world.invites.splice(world.invites.indexOf(find(world.invites, params.id)), 1),
+  revokeInvite: ({ world, params }) => drop(world.invites, params.id),
   resetSecondFactor: ({ world, params }) => void Object.assign(find(world.users, params.id), { totp: false, passkeys: 0 }),
   testChannel({ world, params }) {
     const channel = find(world.channels, params.id);

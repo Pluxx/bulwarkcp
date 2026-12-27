@@ -3,6 +3,7 @@ package advisories
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -152,14 +153,11 @@ func (c Client) Ask(ctx context.Context, names []string) (map[string][]Advisory,
 }
 
 func (c Client) ask(ctx context.Context, names []string, out map[string][]Advisory) error {
-	target, client := c.Address, c.HTTP
-	if target == "" {
-		target = address
-	}
+	client := c.HTTP
 	if client == nil {
 		client = &http.Client{Timeout: time.Minute}
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, target, strings.NewReader(url.Values{"packages[]": names}.Encode()))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, cmp.Or(c.Address, address), strings.NewReader(url.Values{"packages[]": names}.Encode()))
 	if err != nil {
 		return err
 	}

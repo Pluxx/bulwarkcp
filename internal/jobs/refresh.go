@@ -77,14 +77,10 @@ func refreshNext(ctx context.Context, d *Deps, agent string) error {
 	if queued, err := refreshQueued(ctx, d, site.ID); err != nil || queued {
 		return err
 	}
-	_, err = Enqueue(ctx, d.Store.Queries, d.Box, Spec{
+	return enqueueAndWake(ctx, d, Spec{
 		Kind: refreshKind, Title: "Bring to the new version of the panel: " + site.Name, Lock: SiteLock(site.ID), Actor: "system",
 		SiteID: &site.ID, Args: SiteArgs{SiteID: site.ID},
 	})
-	if err == nil {
-		Wake()
-	}
-	return err
 }
 
 func loadRefresh(ctx context.Context, d *Deps) (p refreshProgress, err error) {

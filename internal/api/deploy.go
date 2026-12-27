@@ -164,14 +164,15 @@ func (s *Server) DeployHook(ctx context.Context, in apigen.DeployHookRequestObje
 			return nil, err
 		}
 	}
-	if _, _, err := s.queueDeploy(ctx, site.ID, "webhook"); err != nil {
+	if _, err := s.queueDeploy(ctx, site.ID, "webhook"); err != nil {
 		return nil, err
 	}
 	return apigen.DeployHook204Response{}, nil
 }
 
 // queueDeploy enqueues a deploy unless one is waiting already, which will fetch the newest code anyway.
-func (s *Server) queueDeploy(ctx context.Context, siteID int64, actor string) (ref apigen.JobRef, created bool, err error) {
+func (s *Server) queueDeploy(ctx context.Context, siteID int64, actor string) (ref apigen.JobRef, err error) {
+	created := false
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		site, err := q.GetSite(ctx, siteID)
 		if err != nil || site.State == "trashed" {
@@ -201,7 +202,7 @@ func (s *Server) queueDeploy(ctx context.Context, siteID int64, actor string) (r
 	if err == nil && created {
 		s.announce(ctx, ref.JobID)
 	}
-	return ref, created, err
+	return ref, err
 }
 
 // gitOut collects the settings and what the server knows about the releases.
@@ -328,12 +329,8 @@ func (s *Server) DeleteGitDeploy(ctx context.Context, in apigen.DeleteGitDeployR
 	if _, err := s.Agent.SiteDeployKeyDelete(agentCtx(ctx), ops.SiteDeployKeyDeleteIn{Name: site.Name}); err != nil {
 		return nil, err
 	}
-	n, err := s.Store.DeleteGitDeploy(ctx, site.ID)
-	if err != nil {
+	if err := found(s.Store.DeleteGitDeploy(ctx, site.ID)); err != nil {
 		return nil, err
-	}
-	if n == 0 {
-		return nil, errNotFound
 	}
 	return apigen.DeleteGitDeploy204Response{}, jobs.ClearAlert(ctx, s.deps(), jobs.DeployAlertKey(site.ID))
 }
@@ -359,11 +356,8 @@ func (s *Server) DeploySite(ctx context.Context, in apigen.DeploySiteRequestObje
 	if _, err := s.codeSite(ctx, in.SiteID); err != nil {
 		return nil, err
 	}
-	ref, _, err := s.queueDeploy(ctx, in.SiteID, "")
-	if err != nil {
-		return nil, err
-	}
-	return apigen.DeploySite202JSONResponse(ref), nil
+	ref, err := s.queueDeploy(ctx, in.SiteID, "")
+	return apigen.DeploySite202JSONResponse(ref), err
 }
 
 func (s *Server) RollbackSite(ctx context.Context, in apigen.RollbackSiteRequestObject) (apigen.RollbackSiteResponseObject, error) {
@@ -378,8 +372,5 @@ func (s *Server) RollbackSite(ctx context.Context, in apigen.RollbackSiteRequest
 	note(ctx, "release", release)
 	ref, err := s.enqueue(ctx, jobs.Spec{Kind: "site.rollback", Title: "Roll back " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
 		Args: jobs.RollbackArgs{SiteID: site.ID, Release: release}})
-	if err != nil {
-		return nil, err
-	}
-	return apigen.RollbackSite202JSONResponse(ref), nil
+	return apigen.RollbackSite202JSONResponse(ref), err
 }

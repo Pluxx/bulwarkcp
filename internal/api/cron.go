@@ -16,13 +16,6 @@ import (
 
 const maxCronJobs = 50
 
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
 func checkCron(in apigen.CronInput) error {
 	switch {
 	case strings.TrimSpace(in.Name) == "":
@@ -87,12 +80,10 @@ func (s *Server) cronWithStatus(ctx context.Context, site string, row db.CronJob
 	if row.OnceAt > 0 {
 		job.OnceAt = &row.OnceAt
 	}
-	if row.CatchUp != 0 {
-		job.CatchUp = ptr(true)
-	}
+	job.CatchUp = some(row.CatchUp != 0)
 	// Run times are extra: a command that is not installed yet is still listed.
 	if st, err := s.Agent.CronStatus(agentCtx(ctx), ops.CronStatusIn{Site: site, ID: row.ID}); err == nil {
-		job.LastRun, job.NextRun, job.Result = optional(st.LastRun), optional(st.NextRun), optional(st.Result)
+		job.LastRun, job.NextRun, job.Result = some(st.LastRun), some(st.NextRun), some(st.Result)
 		if st.LastRun != "" {
 			job.ExitCode = &st.ExitCode
 		}
@@ -139,22 +130,15 @@ func (s *Server) cronJob(ctx context.Context, q *db.Queries, site db.Site, kind,
 	return s.enqueueIn(ctx, q, jobs.Spec{Kind: kind, Title: title + " " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID, Args: args})
 }
 
-// withSite runs change in a transaction and announces the job it returns.
+// withSite is enqueueTx for a change of a site that isn't in the trash.
 func (s *Server) withSite(ctx context.Context, siteID int64, change func(q *db.Queries, site db.Site) (int64, error)) (apigen.JobRef, error) {
-	var jobID int64
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	return s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		site, err := q.GetSite(ctx, siteID)
 		if err != nil || site.State == "trashed" {
-			return errNotFound
+			return 0, errNotFound
 		}
-		jobID, err = change(q, site)
-		return err
+		return change(q, site)
 	})
-	if err != nil {
-		return apigen.JobRef{}, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.JobRef{JobID: jobID}, nil
 }
 
 func (s *Server) CreateCron(ctx context.Context, in apigen.CreateCronRequestObject) (apigen.CreateCronResponseObject, error) {
@@ -180,10 +164,7 @@ func (s *Server) CreateCron(ctx context.Context, in apigen.CreateCronRequestObje
 		}
 		return s.cronJob(ctx, q, site, "cron.apply", "Add a scheduled command of", jobs.CronArgs{ID: row.ID, New: true})
 	})
-	if err != nil {
-		return nil, err
-	}
-	return apigen.CreateCron202JSONResponse(ref), nil
+	return apigen.CreateCron202JSONResponse(ref), err
 }
 
 func (s *Server) UpdateCron(ctx context.Context, in apigen.UpdateCronRequestObject) (apigen.UpdateCronResponseObject, error) {
@@ -209,10 +190,7 @@ func (s *Server) UpdateCron(ctx context.Context, in apigen.UpdateCronRequestObje
 		}
 		return s.cronJob(ctx, q, site, "cron.apply", "Change a scheduled command of", jobs.CronArgs{ID: in.ID, Previous: &previous})
 	})
-	if err != nil {
-		return nil, err
-	}
-	return apigen.UpdateCron202JSONResponse(ref), nil
+	return apigen.UpdateCron202JSONResponse(ref), err
 }
 
 // existingCron enqueues work for a command that must belong to the site of the path.
@@ -234,16 +212,10 @@ func (s *Server) existingCron(ctx context.Context, siteID, id int64, kind, title
 
 func (s *Server) DeleteCron(ctx context.Context, in apigen.DeleteCronRequestObject) (apigen.DeleteCronResponseObject, error) {
 	ref, err := s.existingCron(ctx, in.SiteID, in.ID, "cron.delete", "Remove a scheduled command of")
-	if err != nil {
-		return nil, err
-	}
-	return apigen.DeleteCron202JSONResponse(ref), nil
+	return apigen.DeleteCron202JSONResponse(ref), err
 }
 
 func (s *Server) RunCron(ctx context.Context, in apigen.RunCronRequestObject) (apigen.RunCronResponseObject, error) {
 	ref, err := s.existingCron(ctx, in.SiteID, in.ID, "cron.run", "Run a command of")
-	if err != nil {
-		return nil, err
-	}
-	return apigen.RunCron202JSONResponse(ref), nil
+	return apigen.RunCron202JSONResponse(ref), err
 }

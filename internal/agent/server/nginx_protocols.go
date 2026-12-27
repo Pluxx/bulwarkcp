@@ -48,10 +48,8 @@ func (a *Agent) NginxProtocols(ctx context.Context, in ops.NginxProtocolsIn) (ou
 	if err != nil {
 		return out, err
 	}
-	for _, f := range files {
-		if _, err := tx.Write(f.Path, []byte(f.Content), f.Mode, 0); err != nil {
-			return out, err
-		}
+	if err := writeRendered(&tx, files...); err != nil {
+		return out, err
 	}
 	// A restart, because old workers would serve open connections for a long time.
 	if err := testNginx(ctx, ""); err != nil {

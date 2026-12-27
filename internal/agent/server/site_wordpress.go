@@ -2,7 +2,6 @@ package server
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -93,12 +92,8 @@ func (a *Agent) SiteWordpress(ctx context.Context, in ops.SiteWordpressIn) (out 
 		return out, fmt.Errorf("fetch WordPress: %w", err)
 	}
 	progress(ctx, "Installing WordPress")
-	reply := &boundedBuffer{max: proto.MaxFrame}
 	props := append(siteops.Sandbox(in.Name), "RuntimeMaxSec=300", "IPAddressDeny=any", "IPAddressAllow=localhost")
-	if err := runService(ctx, "wordpress-install", job, reply, nil, props); err != nil {
-		return out, err
-	}
-	if err := readAnswer(bytes.TrimSpace(reply.Bytes()), new(struct{})); err != nil {
+	if err := askService(ctx, "wordpress-install", job, new(struct{}), nil, props); err != nil {
 		return out, err
 	}
 	return out, filesChanged(ctx, in.Name)
@@ -150,7 +145,7 @@ func databaseOf(site ops.Site) (map[string]string, error) {
 // fetchWordPress connects a service with network but without access to any site to a process of the site user without
 // network.
 func fetchWordPress(ctx context.Context, site ops.Site, username string) error {
-	resolv, err := os.ReadFile("/etc/resolv.conf")
+	resolvers, err := nameServers()
 	if err != nil {
 		return err
 	}
@@ -165,7 +160,7 @@ func fetchWordPress(ctx context.Context, site ops.Site, username string) error {
 	}
 	var received error
 	err = pipe(func(w io.Writer) error {
-		return runService(ctx, "wordpress-fetch", struct{}{}, w, log, siteops.FetchSandbox(siteops.Resolvers(string(resolv))))
+		return runService(ctx, "wordpress-fetch", struct{}{}, w, log, siteops.FetchSandbox(resolvers))
 	}, func(r io.Reader) error {
 		if received = receiveWordPress(ctx, site, username, r); received != nil {
 			cancel() // the service would wait for a reader

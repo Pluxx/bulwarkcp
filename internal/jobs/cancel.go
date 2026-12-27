@@ -3,7 +3,6 @@ package jobs
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -21,17 +20,17 @@ var (
 	// These take back what was stored for them if they are canceled before they run. It happens when it is their turn,
 	// so that the work before them is done.
 	wayBack = map[string]handler{
-		"cron.apply":  goBack(takeBackCron),
-		"stack.apply": goBack(takeBackStack),
-		"stack.delete": goBack(func(ctx context.Context, r *Run, a StackArgs) error {
+		"cron.apply":  decoded(takeBackCron),
+		"stack.apply": decoded(takeBackStack),
+		"stack.delete": decoded(func(ctx context.Context, r *Run, a StackArgs) error {
 			return SetStackState(ctx, r.Deps, a.StackID, StackFailed, "It was not deleted. Save its settings to go on with it, or delete it again.")
 		}),
-		"database.create": goBack(takeBackDatabase),
-		"site.clone":      goBack(takeBackClone),
-		"site.app": goBack(func(ctx context.Context, r *Run, a AppArgs) error {
+		"database.create": decoded(takeBackDatabase),
+		"site.clone":      decoded(takeBackClone),
+		"site.app": decoded(func(ctx context.Context, r *Run, a AppArgs) error {
 			return restoreConfig(ctx, r, a.SiteID, a.Applied, a.Previous)
 		}),
-		"site.wordpress": goBack(func(ctx context.Context, r *Run, a WordPressArgs) error {
+		"site.wordpress": decoded(func(ctx context.Context, r *Run, a WordPressArgs) error {
 			return restoreConfig(ctx, r, a.SiteID, a.Applied, a.Previous)
 		}),
 	}
@@ -72,16 +71,6 @@ func CancelJobsOfSite(ctx context.Context, q *db.Queries, siteID int64) error {
 		return err
 	}
 	return cancelAll(ctx, q, slices.DeleteFunc(open, func(j db.Job) bool { return j.Kind == "site.cleanup" }))
-}
-
-func goBack[T any](fn func(ctx context.Context, r *Run, args T) error) handler {
-	return func(ctx context.Context, r *Run, raw []byte) error {
-		var args T
-		if err := json.Unmarshal(raw, &args); err != nil {
-			return fmt.Errorf("job arguments: %w", err)
-		}
-		return fn(ctx, r, args)
-	}
 }
 
 // takeBack runs in place of a job that was canceled before it started. The end of the worker doesn't stop it halfway.

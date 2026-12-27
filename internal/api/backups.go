@@ -125,26 +125,20 @@ func (s *Server) addTarget(ctx context.Context, t newTarget) (id int64, err erro
 		}
 	}
 	note(ctx, "name", t.name)
-	var jobID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+	_, err = s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		if err := s.newPlace(ctx, q, t); err != nil {
-			return err
+			return 0, err
 		}
 		id, err = q.CreateBackupTarget(ctx, in)
 		if store.IsUnique(err) {
-			return badInput("name", "A target with this name exists already.")
+			return 0, badInput("name", "A target with this name exists already.")
 		}
 		if err != nil {
-			return err
+			return 0, err
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "backup.setup", Title: "Prepare backups", Lock: "system", Args: struct{}{}})
-		return err
+		return s.enqueueIn(ctx, q, jobs.Spec{Kind: "backup.setup", Title: "Prepare backups", Lock: "system", Args: struct{}{}})
 	})
-	if err != nil {
-		return 0, err
-	}
-	s.announce(ctx, jobID)
-	return id, nil
+	return id, err
 }
 
 // newPlace refuses a second target at the same place. Folders of the same name in two accounts are two places.
@@ -200,11 +194,7 @@ func (s *Server) DeleteBackupTarget(ctx context.Context, in apigen.DeleteBackupT
 		if n > 0 {
 			return problem(http.StatusConflict, "in_use", "The plan for the backup of the panel itself has this target. Choose another one there first.")
 		}
-		n, err = q.DeleteBackupTarget(ctx, in.ID)
-		if err == nil && n == 0 {
-			return errNotFound
-		}
-		return err
+		return found(q.DeleteBackupTarget(ctx, in.ID))
 	})
 	if err != nil {
 		return nil, err
@@ -502,11 +492,7 @@ func (s *Server) SetBackupPlan(ctx context.Context, in apigen.SetBackupPlanReque
 	if err != nil {
 		return nil, err
 	}
-	out := apigen.SetBackupPlan200JSONResponse{}
-	if made != "" {
-		out.ZipPassword = &made
-	}
-	return out, nil
+	return apigen.SetBackupPlan200JSONResponse{ZipPassword: some(made)}, nil
 }
 
 // sitesWithoutPlan lists only those that the caller may see.

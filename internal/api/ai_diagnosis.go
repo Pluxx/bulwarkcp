@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -53,7 +54,7 @@ func (s *Server) DiagnoseSite(ctx context.Context, in apigen.DiagnoseSiteRequest
 	usage, err := s.Agent.SiteUsage(agentCtx(ctx), ops.SiteUsageIn{Name: site.Name})
 	if !missing("state of the services", err) {
 		for _, u := range usage.Units {
-			out.Units = append(out.Units, apigen.Unit{Name: u.Name, Active: u.Active, Sub: u.Sub, Installed: u.Installed, Memory: u.Memory})
+			out.Units = append(out.Units, unitOut(u))
 			if u.Installed && (u.Active == "failed" || u.Sub == "auto-restart") {
 				hint("%s keeps failing: see app_log.", u.Name)
 			}
@@ -106,10 +107,10 @@ func (s *Server) diagnoseRecords(ctx context.Context, site db.Site, out *apigen.
 		}
 		out.CertificateUntil = &cert.NotAfter
 		if left := time.Until(time.Unix(cert.NotAfter, 0)); cert.NotAfter > 0 && left < soonExpired {
-			hint("The certificate %s ends on %s. Last problem with renewing it: %s", cert.Name, time.Unix(cert.NotAfter, 0).UTC().Format(time.DateOnly), orNone(cert.LastError))
+			hint("The certificate %s ends on %s. Last problem with renewing it: %s", cert.Name, time.Unix(cert.NotAfter, 0).UTC().Format(time.DateOnly), cmp.Or(cert.LastError, "none"))
 		}
 	}
-	rows, err := s.Store.ListJobs(ctx, db.ListJobsParams{SiteID: &site.ID, State: ptr("failed")})
+	rows, err := s.Store.ListJobs(ctx, db.ListJobsParams{SiteID: &site.ID, State: new("failed")})
 	if err != nil {
 		return err
 	}
@@ -119,17 +120,10 @@ func (s *Server) diagnoseRecords(ctx context.Context, site db.Site, out *apigen.
 	return nil
 }
 
-func orNone(s string) string {
-	if s == "" {
-		return "none"
-	}
-	return s
-}
-
 func uptimeOut(c db.UptimeCheck) apigen.UptimeCheck {
 	return apigen.UptimeCheck{
 		ID: c.ID, SiteID: c.SiteID, URL: c.Url, Keyword: c.Keyword, IntervalS: int(c.IntervalS), Enabled: c.Enabled != 0,
-		Kind: ptr(apigen.UptimeCheckKind(c.Kind)), AlertAfter: ptr(int(c.AlertAfter)), Options: uptimeOptionsOut(c),
+		Kind: new(apigen.UptimeCheckKind(c.Kind)), AlertAfter: new(int(c.AlertAfter)), Options: uptimeOptionsOut(c),
 		State: apigen.UptimeCheckState(c.State), LastMs: int(c.LastMs), LastError: c.LastError, CheckedAt: c.CheckedAt,
 	}
 }

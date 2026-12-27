@@ -250,7 +250,7 @@ func cleanUp(ctx context.Context, site, op string, in any) error {
 
 // lastPHPVersion reads what site.apply stored. "" means the system's default version.
 func lastPHPVersion(site string) string {
-	data, err := os.ReadFile(configDir + "/sites/" + site + ".json")
+	data, err := os.ReadFile(statePath(site))
 	if err != nil {
 		return ""
 	}

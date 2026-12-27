@@ -26,7 +26,7 @@ func memorySources(r *reader) []*source {
 	extra := len(meminfoKeys)
 	total, swap := r.meminfo("MemTotal"), r.meminfo("SwapTotal")
 	kb := func(id, key, title, help string) def {
-		return def{Metric: Metric{ID: "memory." + id, Title: title, Help: help, Unit: bytesUnit, Chart: "memory.parts", Max: total}, slot: at(key), scale: 1024}
+		return def{ID: "memory." + id, Title: title, Help: help, Unit: bytesUnit, Chart: "memory.parts", Max: total, slot: at(key), scale: 1024}
 	}
 	small := func(id, key, title, help string) def {
 		d := kb(id, key, title, help)
@@ -34,8 +34,8 @@ func memorySources(r *reader) []*source {
 		return d
 	}
 	defs := []def{
-		{Metric: Metric{ID: "memory.used", Title: "Memory", Help: "Memory that programs hold. File cache doesn't count, because it is given back on demand.", Unit: percent, Chart: "memory", Max: 100, Warn: 90, Default: true}, calc: part, slot: extra + memUsed, per: at("MemTotal"), scale: 100},
-		{Metric: Metric{ID: "memory.used_bytes", Title: "Memory used", Help: "Memory that programs hold.", Unit: bytesUnit, Chart: "memory.parts", Max: total}, slot: extra + memUsed, scale: 1024},
+		{ID: "memory.used", Title: "Memory", Help: "Memory that programs hold. File cache doesn't count, because it is given back on demand.", Unit: percent, Chart: "memory", Max: 100, Warn: 90, Default: true, calc: part, slot: extra + memUsed, per: at("MemTotal"), scale: 100},
+		{ID: "memory.used_bytes", Title: "Memory used", Help: "Memory that programs hold.", Unit: bytesUnit, Chart: "memory.parts", Max: total, slot: extra + memUsed, scale: 1024},
 		kb("available", "MemAvailable", "Memory available", "Memory new programs could get without swapping."),
 		kb("free", "MemFree", "Memory unused", "Memory nobody uses, not even as cache. A low value is normal."),
 		kb("cached", "Cached", "File cache", "Files kept in memory so that they don't have to be read again."),
@@ -55,17 +55,17 @@ func memorySources(r *reader) []*source {
 		small("page_tables", "PageTables", "Page tables", "Lists of which program owns which memory."),
 		small("percpu", "Percpu", "Per-core data", "Kernel memory kept once for each core."),
 		small("locked", "Mlocked", "Memory locked in place", "Memory that may not be swapped out."),
-		{Metric: Metric{ID: "memory.corrupted", Title: "Defective memory", Help: "Memory the kernel stopped using after hardware errors. It should be 0.", Unit: bytesUnit, Warn: 1}, slot: at("HardwareCorrupted"), scale: 1024},
+		{ID: "memory.corrupted", Title: "Defective memory", Help: "Memory the kernel stopped using after hardware errors. It should be 0.", Unit: bytesUnit, Warn: 1, slot: at("HardwareCorrupted"), scale: 1024},
 	}
 	if r.meminfo("HugePages_Total") > 0 {
-		defs = append(defs, def{Metric: Metric{ID: "memory.huge_reserved", Title: "Reserved large pages", Help: "Share of the reserved large pages in use.", Unit: percent, Max: 100}, calc: part, slot: extra + hugeUsed, per: at("HugePages_Total"), scale: 100})
+		defs = append(defs, def{ID: "memory.huge_reserved", Title: "Reserved large pages", Help: "Share of the reserved large pages in use.", Unit: percent, Max: 100, calc: part, slot: extra + hugeUsed, per: at("HugePages_Total"), scale: 100})
 	}
 	if swap > 0 {
 		defs = append(defs,
-			def{Metric: Metric{ID: "swap.used", Title: "Swap", Help: "Memory moved to disk. Constantly high values mean the server needs more memory.", Unit: percent, Chart: "memory", Max: 100, Warn: 80, Default: true}, calc: part, slot: extra + swapUsed, per: at("SwapTotal"), scale: 100},
-			def{Metric: Metric{ID: "swap.used_bytes", Title: "Swap used", Help: "Memory moved to disk.", Unit: bytesUnit, Chart: "swap", Max: swap}, slot: extra + swapUsed, scale: 1024},
-			def{Metric: Metric{ID: "swap.cached", Title: "Swap also in memory", Help: "Swapped memory that was read back but still has its copy on disk.", Unit: bytesUnit, Chart: "swap", Max: swap}, slot: at("SwapCached"), scale: 1024},
-			def{Metric: Metric{ID: "swap.zswap", Title: "Compressed swap", Help: "Memory the compressed copy of swapped data needs.", Unit: bytesUnit, Chart: "swap"}, slot: at("Zswap"), scale: 1024},
+			def{ID: "swap.used", Title: "Swap", Help: "Memory moved to disk. Constantly high values mean the server needs more memory.", Unit: percent, Chart: "memory", Max: 100, Warn: 80, Default: true, calc: part, slot: extra + swapUsed, per: at("SwapTotal"), scale: 100},
+			def{ID: "swap.used_bytes", Title: "Swap used", Help: "Memory moved to disk.", Unit: bytesUnit, Chart: "swap", Max: swap, slot: extra + swapUsed, scale: 1024},
+			def{ID: "swap.cached", Title: "Swap also in memory", Help: "Swapped memory that was read back but still has its copy on disk.", Unit: bytesUnit, Chart: "swap", Max: swap, slot: at("SwapCached"), scale: 1024},
+			def{ID: "swap.zswap", Title: "Compressed swap", Help: "Memory the compressed copy of swapped data needs.", Unit: bytesUnit, Chart: "swap", slot: at("Zswap"), scale: 1024},
 		)
 	}
 	read := keyed("/proc/meminfo", meminfoKeys...)
@@ -110,7 +110,7 @@ func (r *reader) meminfo(key string) float64 {
 func vmstat() *source {
 	const pageKB = 1024 // pgpgin and pgpgout count kilobytes
 	event := func(slot int, id, chart, title, help string) def {
-		return def{Metric: Metric{ID: id, Group: "memory", Title: title, Help: help, Unit: perSecond, Chart: chart}, calc: rate, slot: slot}
+		return def{ID: id, Group: "memory", Title: title, Help: help, Unit: perSecond, Chart: chart, calc: rate, slot: slot}
 	}
 	page := func(slot int, id, chart, title, help string, scale float64) def {
 		d := event(slot, id, chart, title, help)
@@ -141,9 +141,9 @@ func zram(r *reader) (out []*source) {
 		}
 		dev := path.Base(path.Dir(file))
 		out = append(out, &source{name: file, size: 3, defs: instance([]def{
-			{Metric: Metric{ID: "stored", Title: "stored data", Help: "Swapped data before compression.", Unit: bytesUnit, ChartTitle: "before and after compression"}, slot: 0},
-			{Metric: Metric{ID: "used", Title: "memory needed", Help: "Memory the compressed data takes.", Unit: bytesUnit, ChartTitle: "before and after compression"}, slot: 2},
-			{Metric: Metric{ID: "ratio", Title: "compressed to", Help: "Size after compression in relation to before.", Unit: percent, Chart: "ratio", Max: 100}, calc: part, slot: 2, per: 0, scale: 100},
+			{ID: "stored", Title: "stored data", Help: "Swapped data before compression.", Unit: bytesUnit, ChartTitle: "before and after compression", slot: 0},
+			{ID: "used", Title: "memory needed", Help: "Memory the compressed data takes.", Unit: bytesUnit, ChartTitle: "before and after compression", slot: 2},
+			{ID: "ratio", Title: "compressed to", Help: "Size after compression in relation to before.", Unit: percent, Chart: "ratio", Max: 100, calc: part, slot: 2, per: 0, scale: 100},
 		}, "memory", "swap."+slug(dev), "Compressed swap "+dev, 0), read: func(r *reader, now []float64) {
 			r.lines(file, func(line []byte) { numbers(line, now) })
 		}})
@@ -161,7 +161,7 @@ func eccSources(r *reader) (out []*source) {
 		} {
 			if file := dir + "/" + k.file; r.readable(file) {
 				out = append(out, &source{name: file, size: 1, read: single(file), defs: instance([]def{
-					{Metric: Metric{ID: k.id, Title: k.title, Help: k.help, Unit: count, ChartTitle: "errors", Warn: 1}},
+					{ID: k.id, Title: k.title, Help: k.help, Unit: count, ChartTitle: "errors", Warn: 1},
 				}, "memory", "memory."+mc, "Memory controller "+mc[2:], 0)})
 			}
 		}
@@ -198,10 +198,10 @@ func pressureSources(r *reader) (out []*source) {
 		}
 		s := &source{name: file, size: 2, read: readPressure(file)}
 		if p.some != "" {
-			s.defs = append(s.defs, def{Metric: Metric{ID: "pressure." + p.id, Group: p.group, Title: "Waiting for " + p.what, Help: p.some, Unit: percent, Chart: "pressure", Max: 100, Warn: 40}, calc: rate, scale: 1e-4})
+			s.defs = append(s.defs, def{ID: "pressure." + p.id, Group: p.group, Title: "Waiting for " + p.what, Help: p.some, Unit: percent, Chart: "pressure", Max: 100, Warn: 40, calc: rate, scale: 1e-4})
 		}
 		if p.full != "" {
-			s.defs = append(s.defs, def{Metric: Metric{ID: "pressure." + p.id + ".full", Group: p.group, Title: "Everything waits for " + p.what, Help: p.full, Unit: percent, Chart: "pressure", Max: 100, Warn: 20, Default: p.id != "irq", Virtual: p.id != "irq"}, calc: rate, slot: 1, scale: 1e-4})
+			s.defs = append(s.defs, def{ID: "pressure." + p.id + ".full", Group: p.group, Title: "Everything waits for " + p.what, Help: p.full, Unit: percent, Chart: "pressure", Max: 100, Warn: 20, Default: p.id != "irq", Virtual: p.id != "irq", calc: rate, slot: 1, scale: 1e-4})
 		}
 		out = append(out, s)
 	}

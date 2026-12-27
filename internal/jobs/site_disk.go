@@ -148,10 +148,6 @@ func init() {
 		if err != nil || len(sites) == 0 {
 			return err
 		}
-		_, err = Enqueue(ctx, d.Store.Queries, d.Box, Spec{Kind: "site.sizes", Title: "Measure the disk space of all sites", Lock: "site-sizes", Actor: "system", Args: struct{}{}})
-		if err == nil {
-			Wake()
-		}
-		return err
+		return enqueueAndWake(ctx, d, Spec{Kind: "site.sizes", Title: "Measure the disk space of all sites", Lock: "site-sizes", Actor: "system", Args: struct{}{}})
 	})
 }

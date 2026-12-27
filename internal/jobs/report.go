@@ -104,8 +104,7 @@ func reportAlerts(ctx context.Context, d *Deps, since int64) ([]string, error) {
 
 // reportFailedJobs counts by kind: titles may hold what people typed.
 func reportFailedJobs(ctx context.Context, d *Deps, since int64) ([]string, error) {
-	state := "failed"
-	rows, err := d.Store.ListJobs(ctx, db.ListJobsParams{State: &state})
+	rows, err := d.Store.ListJobs(ctx, db.ListJobsParams{State: new("failed")})
 	counts := map[string]int{}
 	for _, j := range rows {
 		if j.FinishedAt >= since {

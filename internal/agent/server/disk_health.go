@@ -75,7 +75,7 @@ func smartctl(ctx context.Context, disk string, args ...string) (report smartRep
 	ctx, cancel := context.WithTimeout(ctx, diskPatience)
 	defer cancel()
 	device := "/dev/" + disk
-	answer := &cappedBuffer{limit: maxDiskTalk}
+	answer := &limitedBuffer{max: maxDiskTalk}
 	args = append([]string{"--json=c", "--quietmode=noserial", "--nocheck=standby," + strconv.Itoa(diskAsleep)}, args...)
 	_, err = exec.Host(ctx, exec.Cmd{Bin: exec.Smartctl, Args: append(args, device), Stdout: answer},
 		"DevicePolicy=closed", "DeviceAllow="+device+" rw", "CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN", "NoNewPrivileges=yes",
@@ -94,7 +94,7 @@ func smartctl(ctx context.Context, disk string, args ...string) (report smartRep
 	if code == diskAsleep {
 		return report, code, nil
 	}
-	if answer.Len() == 0 {
+	if len(answer.Bytes()) == 0 {
 		return report, code, errors.Join(errNotAsked, err)
 	}
 	// The code is a set of bits, most of which describe the disk and not the call. What counts is whether there is an answer.

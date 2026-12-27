@@ -2,7 +2,6 @@ package siteops
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -49,11 +48,7 @@ func Build(ctx context.Context, in BuildIn, log func(string)) error {
 		if _, err := exec.Run(ctx, exec.Cmd{
 			Bin: exec.Env, Args: command, Env: env, Log: log, Dir: path.Join(AppDir(in.Site), ReleaseDir(in.Release)),
 		}); err != nil {
-			var failed *exec.Error
-			if errors.As(err, &failed) {
-				failed.Name = step
-			}
-			return fmt.Errorf("build: %w", err)
+			return fmt.Errorf("build: %w", namedError(step, err))
 		}
 	}
 	return nil

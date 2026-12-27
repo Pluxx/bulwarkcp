@@ -1,5 +1,6 @@
 <script lang="ts">
   import { messages } from '#lib/i18n/index.ts';
+  import { saveText } from '#lib/save.ts';
   import CopyButton from './CopyButton.svelte';
   import Icon from './Icon.svelte';
 
@@ -11,9 +12,7 @@
 
   function download() {
     taken = true;
-    const url = URL.createObjectURL(new Blob([`${label} · ${location.host}\n\n${text}\n`], { type: 'text/plain' }));
-    Object.assign(document.createElement('a'), { href: url, download: file }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveText(file!, `${label} · ${location.host}\n\n${text}\n`);
   }
 </script>
 

@@ -2,13 +2,14 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
+  import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { allowed, passkeysUsable, refreshSession, session } from '#lib/session.svelte.ts';
-  import { toast, toastError } from '#lib/toast.svelte.ts';
+  import { toast } from '#lib/toast.svelte.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import Dialog from '#lib/ui/Dialog.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -69,32 +70,26 @@
 
   async function turnOff() {
     if (!(await confirmAction({ title: t('offTitle'), body: t('offBody'), action: t('turnOff'), danger: true }))) return;
-    try {
+    await attempt(async () => {
       await ok(api.DELETE('/account/totp'));
       await changed();
       toast(t('offDone'), { type: 'success' });
-    } catch (error) {
-      toastError(error);
-    }
+    });
   }
   async function newCodes() {
     if (!(await confirmAction({ title: t('recoveryTitle'), body: t('recoveryBody'), action: t('recovery') }))) return;
-    try {
+    await attempt(async () => {
       codes = (await ok(api.POST('/account/recovery-codes'))).codes;
       dialog = 'codes';
-    } catch (error) {
-      toastError(error);
-    }
+    });
   }
   async function remove(passkey: Schemas['Passkey']) {
     if (!(await confirmAction({ title: t('removeTitle', { name: passkey.name }), body: t('removeBody'), action: t('removeAction'), danger: true }))) return;
-    try {
+    await attempt(async () => {
       await ok(api.DELETE('/account/passkeys/{id}', { params: { path: { id: passkey.id } } }));
       await changed();
       toast(t('removed'), { type: 'success' });
-    } catch (error) {
-      toastError(error);
-    }
+    });
   }
 </script>
 

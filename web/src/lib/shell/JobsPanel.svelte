@@ -1,19 +1,18 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { api, ok } from '#lib/api/client.ts';
   import JobView from '#lib/features/jobs/JobView.svelte';
+  import { jobsOptions } from '#lib/features/jobs/queries.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { jobsPanel } from '#lib/jobs.svelte.ts';
-  import { keys } from '#lib/keys.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import Load from '#lib/ui/Load.svelte';
-  import { leave } from '#lib/ui/motion.ts';
+  import { fold, leave } from '#lib/ui/motion.ts';
   import JobState from '#lib/features/jobs/JobState.svelte';
   import Time from '#lib/ui/Time.svelte';
 
   const t = messages('jobs.panel', { title: 'Jobs', close: 'Close jobs', back: 'All jobs', history: 'Job history', none: 'No jobs yet', noneText: 'Slow work such as creating a site shows up here with its log.' });
-  const jobs = createQuery(() => ({ queryKey: keys.jobs.list(), queryFn: () => ok(api.GET('/jobs')) }));
+  const jobs = createQuery(() => jobsOptions());
   const RECENT = 12; // fits most windows without a scrollbar of its own; the history has the rest
 
   function focusPanel(panel: HTMLElement) {
@@ -47,8 +46,8 @@
           {#if list.length === 0}<EmptyState icon="layers" title={t('none')} text={t('noneText')} />{/if}
           <ul class="divide-y divide-border">
             {#each list.slice(0, RECENT) as job (job.id)}
-              <li>
-                <button type="button" class="flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-surface-3 focus-visible:-outline-offset-2" onclick={() => jobsPanel.show(job.id)}>
+              <li transition:fold>
+                <button type="button" class="flex w-full items-center gap-3 px-3 py-2 text-start transition-colors duration-300 hover:bg-surface-3 focus-visible:-outline-offset-2" onclick={() => jobsPanel.show(job.id)}>
                   <span class="min-w-0 flex-1"><span class="block truncate text-[13px] font-medium">{job.title}</span><span class="text-xs text-subtle"><Time at={job.created_at} /> · {job.actor}</span></span>
                   <JobState {job} />
                 </button>

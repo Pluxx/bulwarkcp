@@ -3,8 +3,10 @@ package server
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -52,25 +54,12 @@ func (a *Agent) SiteDisk(ctx context.Context, in ops.SiteDiskIn) (out ops.SiteDi
 	if _, err := siteUserOf(in.Name); err != nil {
 		return out, err
 	}
-	out.Bytes, err = folderSize(ctx, render.SitesDir+in.Name)
+	folder := render.SitesDir + in.Name
+	out.Bytes, err = diskUsage(ctx, folder)
+	if errors.As(err, new(*strconv.NumError)) { // du has printed no size
+		return out, proto.Errorf("not_found", "there is no folder %s", folder)
+	}
 	return out, err
-}
-
-func folderSize(ctx context.Context, folder string) (int64, error) {
-	var total bytes.Buffer
-	_, err := exec.Run(ctx, exec.Cmd{
-		Bin: exec.Du, Args: []string{"--summarize", "--one-file-system", "--no-dereference", "--block-size=1", "--", folder},
-		Stdout: &total, OKExit: map[int]bool{1: true}, // files that vanish while it counts
-	})
-	if err != nil {
-		return 0, err
-	}
-	size, _, _ := strings.Cut(total.String(), "\t")
-	bytes, err := strconv.ParseInt(size, 10, 64)
-	if err != nil {
-		return 0, proto.Errorf("not_found", "there is no folder %s", folder)
-	}
-	return bytes, nil
 }
 
 const (
@@ -141,8 +130,7 @@ func siteLogLines(text string, count int) []string {
 		lines = lines[len(lines)-count:]
 	}
 	out, budget := []string{}, siteLogBytes/4
-	for i := len(lines) - 1; i >= 0; i-- {
-		line := lines[i]
+	for _, line := range slices.Backward(lines) {
 		if len(line) > siteLogLine {
 			line = line[:siteLogLine] + "…"
 		}
@@ -151,8 +139,6 @@ func siteLogLines(text string, count int) []string {
 		}
 		out = append(out, strings.ToValidUTF8(line, "?"))
 	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
-	}
+	slices.Reverse(out)
 	return out
 }

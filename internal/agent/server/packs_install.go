@@ -284,10 +284,8 @@ func startPack(ctx context.Context, name, version string) (err error) {
 		if err = askPack(ctx, name, version); err == nil || try == packHelloTries {
 			return err
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(packHelloPause):
+		if err := sleep(ctx, packHelloPause); err != nil {
+			return err
 		}
 	}
 }

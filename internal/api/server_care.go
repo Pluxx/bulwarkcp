@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"net/http"
-	"time"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
@@ -42,9 +41,12 @@ func (s *Server) SetTime(ctx context.Context, in apigen.SetTimeRequestObject) (a
 
 // systemChanged makes the next security report ask the server again, and open pages, too.
 func (s *Server) systemChanged(ctx context.Context) error {
-	s.facts.mu.Lock()
-	s.facts.at = time.Time{}
-	s.facts.mu.Unlock()
+	s.forgetFacts()
+	return s.tellPages(ctx)
+}
+
+// tellPages makes open pages load the state of the server again. Nothing in the event says what changed.
+func (s *Server) tellPages(ctx context.Context) error {
 	return events.Publish(ctx, s.Store, events.Event{Type: "system", Data: map[string]any{}})
 }
 

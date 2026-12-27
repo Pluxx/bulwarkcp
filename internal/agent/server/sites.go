@@ -336,11 +336,7 @@ type siteChange struct {
 }
 
 func beginChange(ctx context.Context, site render.SiteInput, account siteAccount) (*siteChange, error) {
-	group, err := user.LookupGroup(site.Server.Group)
-	if err != nil {
-		return nil, err
-	}
-	webGID, err := strconv.Atoi(group.Gid)
+	webGID, err := groupID(site.Server.Group)
 	if err != nil {
 		return nil, err
 	}

@@ -24,6 +24,7 @@
   import { messages } from '#lib/i18n/index.ts';
   import EmptyState from './EmptyState.svelte';
   import Icon from './Icon.svelte';
+  import SearchField from './SearchField.svelte';
   import { filterRows, sortRows, visibleRange, type SortOrder } from './rows.ts';
 
   const t = messages('ui.table', { noMatch: 'Nothing matches the filter', shown: '{shown} of {total}', choose: 'Choose', all: 'Choose all shown', one: 'Choose {name}', details: 'Details', detailsOf: 'Details of {name}', more: 'Show one more|Show {count} more' });
@@ -124,10 +125,7 @@
   {#if filter || toolbar}
     <div class="flex flex-wrap items-center gap-2 border-b border-border p-2">
       {#if filter}
-        <div class="relative w-full min-w-0 sm:max-w-64">
-          <Icon name="search" class="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-          <input type="search" class="input input-sm ps-8" placeholder={filter} aria-label={filter} bind:value={query} />
-        </div>
+        <SearchField class="w-full sm:max-w-64" label={filter} bind:value={query} />
         <span class="text-xs text-subtle" role="status">{query ? t('shown', { shown: shown.length, total: rows.length }) : ''}</span>
       {/if}
       {#if toolbar}<div class="ms-auto flex flex-wrap items-center gap-2">{@render toolbar()}</div>{/if}
@@ -168,7 +166,7 @@
           {#if range.from > 0}<tr class="spacer plain" aria-hidden="true"><td colspan={width} style:height="{range.from * rowHeight + foldedAbove}px"></td></tr>{/if}
           {#each shown.slice(range.from, range.to) as row, i (key(row))}
             {const open = $derived(opened === key(row))}
-            <tr class={virtual ? ((range.from + i) % 2 ? 'band' : 'plain') : ''} aria-rowindex={virtual ? range.from + i + 2 : undefined}>
+            <tr aria-rowindex={virtual ? range.from + i + 2 : undefined}>
               {#if choosing}<td class="w-8"><input type="checkbox" class="checkbox align-middle" aria-label={t('one', { name: nameOf!(row) })} checked={picked.has(key(row))} onchange={(event) => pick(row, event.currentTarget.checked)} /></td>{/if}
               {#each columns as column (column.key)}
                 <td class={classOf(column)}>{@render content(column, row)}</td>

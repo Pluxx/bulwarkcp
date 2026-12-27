@@ -8,7 +8,6 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"time"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
@@ -218,10 +217,8 @@ func waitForSSH(ctx context.Context, ports []uint16, tries int) error {
 		if holder = ""; found && uid != 0 {
 			holder = "; " + portHolder(uid) + " holds it"
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(startPoll):
+		if err := sleep(ctx, startPoll); err != nil {
+			return err
 		}
 	}
 	return fmt.Errorf("no SSH server answers on port %s%s", joinPorts(ports), holder)
@@ -282,7 +279,7 @@ func syncSSHGuard(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
-	if err := syncLocalPorts(ctx, ""); err != nil {
+	if err := syncLocalPorts(ctx); err != nil {
 		return fmt.Errorf("keep sites and stacks off the SSH port: %w", err)
 	}
 	return nil

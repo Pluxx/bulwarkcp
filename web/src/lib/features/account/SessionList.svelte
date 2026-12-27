@@ -2,10 +2,11 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
+  import { attempt } from '#lib/attempt.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
-  import { toast, toastError } from '#lib/toast.svelte.ts';
+  import { toast } from '#lib/toast.svelte.ts';
   import Load from '#lib/ui/Load.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import Time from '#lib/ui/Time.svelte';
@@ -16,13 +17,11 @@
   const query = createQuery(() => ({ queryKey: keys.account.sessions, queryFn: () => ok(api.GET('/account/sessions')) }));
 
   async function end(session: Session) {
-    try {
+    await attempt(async () => {
       await ok(api.DELETE('/account/sessions/{id}', { params: { path: { id: session.id } } }));
       await queryClient.invalidateQueries({ queryKey: keys.account.sessions });
       toast(t('ended'), { type: 'success' });
-    } catch (error) {
-      toastError(error);
-    }
+    });
   }
   const columns: Column<Session>[] = [
     { key: 'device', label: t('device'), value: (s) => browserName(s.user_agent), cell: device },

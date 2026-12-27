@@ -102,12 +102,7 @@ func (a *Agent) BackupZip(ctx context.Context, in ops.BackupZipIn) (out ops.Back
 // the lock of the site, get different ones.
 func nextSecond(ctx context.Context) (time.Time, error) {
 	next := time.Now().Truncate(time.Second).Add(time.Second)
-	select {
-	case <-ctx.Done():
-		return next, ctx.Err()
-	case <-time.After(time.Until(next)):
-		return next, nil
-	}
+	return next, sleep(ctx, time.Until(next))
 }
 
 func (a *Agent) BackupZipDrop(ctx context.Context, in ops.BackupZipDropIn) (out ops.BackupZipDropOut, err error) {

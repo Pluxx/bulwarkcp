@@ -87,7 +87,7 @@ func resticHelper([]string) error {
 }
 
 // restic gets its secrets in the environment. Without /proc a backup can't pick them up there, see sealedUnit.
-func (j resticJob) restic(ctx context.Context, stdout io.Writer, log func(string), args ...string) (string, error) {
+func (j resticJob) restic(ctx context.Context, stdout io.Writer, log func(string), args ...string) error {
 	repository := j.Repository
 	if name, ok := localRepository(repository); ok {
 		repository = name
@@ -100,17 +100,18 @@ func (j resticJob) restic(ctx context.Context, stdout io.Writer, log func(string
 	}
 	env, err := j.rcloneEnv()
 	if err != nil {
-		return "", err
+		return err
 	}
 	env = append(env, "RESTIC_REPOSITORY="+repository, "RESTIC_PASSWORD="+j.Password, "RESTIC_PROGRESS_FPS=0.3")
 	for _, e := range j.Env {
 		env = append(env, e.Name+"="+e.Value)
 	}
-	return exec.Run(ctx, exec.Cmd{
+	_, err = exec.Run(ctx, exec.Cmd{
 		Bin: exec.Restic, Args: args,
 		Env: env, Stdin: j.stdin, Stdout: stdout, Log: log,
 		OKExit: map[int]bool{3: slices.Contains(args, "backup") && j.stdin == nil && !j.Panel}, // some files vanished or could not be read
 	})
+	return err
 }
 
 func (j resticJob) rcloneEnv() ([]string, error) {
@@ -133,11 +134,11 @@ func (j resticJob) backup(ctx context.Context) error {
 		args = append(args, "--exclude", filepath.Join(site, folder))
 	}
 	args = append(args, "--", site+"/app", site+"/backups")
-	if exists(siteState(j.Site)) {
-		args = append(args, siteState(j.Site))
+	if exists(statePath(j.Site)) {
+		args = append(args, statePath(j.Site))
 	}
 	var result backupLog
-	if _, err := j.restic(ctx, nil, result.line, args...); err != nil {
+	if err := j.restic(ctx, nil, result.line, args...); err != nil {
 		return err
 	}
 	if err := j.saved(ctx, result); err != nil {
@@ -166,7 +167,7 @@ func (j resticJob) saved(ctx context.Context, result backupLog) error {
 // a failure doesn't spoil the backup.
 func (j resticJob) stored(ctx context.Context) int64 {
 	var stdout bytes.Buffer
-	if _, err := j.restic(ctx, &stdout, nil, "stats", "--json", "--no-lock", "--mode", "raw-data", "--tag", j.tag()); err != nil {
+	if err := j.restic(ctx, &stdout, nil, "stats", "--json", "--no-lock", "--mode", "raw-data", "--tag", j.tag()); err != nil {
 		note("The size of the backups could not be measured: %v", err)
 		return -1
 	}
@@ -195,11 +196,10 @@ func (j resticJob) tag() string {
 
 // prepare creates a missing repository and removes locks that a crash left.
 func (j resticJob) prepare(ctx context.Context) error {
-	_, err := j.restic(ctx, nil, nil, "cat", "config")
+	err := j.restic(ctx, nil, nil, "cat", "config")
 	if missingRepository(err) {
 		note("Creating the repository")
-		_, err = j.restic(ctx, nil, nil, "init")
-		return err
+		return j.restic(ctx, nil, nil, "init")
 	}
 	if err != nil {
 		return err
@@ -223,7 +223,7 @@ func (l resticLock) held(name string, now time.Time) bool {
 // same name may hold it, and without it one of the two deletes what the other is just writing.
 func (j resticJob) unlock(ctx context.Context) error {
 	var list helperAnswer
-	if _, err := j.restic(ctx, &list, nil, "list", "locks", "--no-lock"); err != nil {
+	if err := j.restic(ctx, &list, nil, "list", "locks", "--no-lock"); err != nil {
 		return err
 	}
 	ids := strings.Fields(string(list.Bytes()))
@@ -238,14 +238,13 @@ func (j resticJob) unlock(ctx context.Context) error {
 		note("Another process uses the repository")
 		return nil // the next step waits for it
 	}
-	_, err = j.restic(ctx, nil, nil, "unlock")
-	return err
+	return j.restic(ctx, nil, nil, "unlock")
 }
 
 // lock returns an empty one if it was released meanwhile.
 func (j resticJob) lock(ctx context.Context, id string) (lock resticLock) {
 	var out helperAnswer
-	if _, err := j.restic(ctx, &out, nil, "cat", "lock", id, "--no-lock"); err == nil {
+	if err := j.restic(ctx, &out, nil, "cat", "lock", id, "--no-lock"); err == nil {
 		_ = json.Unmarshal(out.Bytes(), &lock)
 	}
 	return lock
@@ -255,7 +254,7 @@ func (j resticJob) lock(ctx context.Context, id string) (lock resticLock) {
 func (j resticJob) changePassword(ctx context.Context) error {
 	next := j
 	next.Password = j.NewPassword
-	_, err := next.restic(ctx, nil, nil, "cat", "config")
+	err := next.restic(ctx, nil, nil, "cat", "config")
 	switch {
 	case err == nil:
 		return j.dropOldKey(ctx, next)
@@ -268,8 +267,7 @@ func (j resticJob) changePassword(ctx context.Context) error {
 		return err
 	}
 	j.stdin = strings.NewReader(j.NewPassword + "\n")
-	_, err = j.restic(ctx, nil, nil, "key", "passwd")
-	return err
+	return j.restic(ctx, nil, nil, "key", "passwd")
 }
 
 // dropOldKey ends a change that was interrupted: restic adds the new key before it removes the old one.
@@ -278,7 +276,7 @@ func (j resticJob) dropOldKey(ctx context.Context, next resticJob) error {
 		return nil
 	}
 	var list helperAnswer
-	if _, err := j.restic(ctx, &list, nil, "key", "list", "--json", "--no-lock"); err != nil {
+	if err := j.restic(ctx, &list, nil, "key", "list", "--json", "--no-lock"); err != nil {
 		if wrongPassword(err) {
 			return nil
 		}
@@ -288,8 +286,7 @@ func (j resticJob) dropOldKey(ctx context.Context, next resticJob) error {
 	if err != nil {
 		return err
 	}
-	_, err = next.restic(ctx, nil, nil, "key", "remove", id)
-	return err
+	return next.restic(ctx, nil, nil, "key", "remove", id)
 }
 
 func currentKey(list []byte) (string, error) {
@@ -336,8 +333,7 @@ func (j resticJob) forget(ctx context.Context) error {
 	if j.KeepMonthly > 0 {
 		args = append(args, "--keep-monthly", strconv.Itoa(j.KeepMonthly))
 	}
-	_, err := j.restic(ctx, nil, nil, args...)
-	return err
+	return j.restic(ctx, nil, nil, args...)
 }
 
 // backupLog reads the JSON lines of "restic backup".
@@ -387,7 +383,7 @@ type resticSnapshot struct {
 func (j resticJob) snapshots(ctx context.Context) ([]ops.Snapshot, error) {
 	list := []ops.Snapshot{}
 	var stdout helperAnswer
-	_, err := j.restic(ctx, &stdout, nil, "snapshots", "--json", "--no-lock", "--tag", j.tag())
+	err := j.restic(ctx, &stdout, nil, "snapshots", "--json", "--no-lock", "--tag", j.tag())
 	if neverUsed(err) {
 		return list, nil
 	}
@@ -438,8 +434,7 @@ func (j resticJob) dump(ctx context.Context) error {
 	}
 	dropped := 0
 	err = pipe(func(w io.Writer) error {
-		_, err := j.restic(ctx, w, nil, "dump", "--archive", "tar", id+":"+j.Folder, "/")
-		return err
+		return j.restic(ctx, w, nil, "dump", "--archive", "tar", id+":"+j.Folder, "/")
 	}, func(r io.Reader) (err error) {
 		dropped, err = withoutBrokenLinks(os.Stdout, r)
 		return err

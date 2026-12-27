@@ -28,10 +28,8 @@ func (s *Server) ClearPageCache(ctx context.Context, in apigen.ClearPageCacheReq
 	if c.PageCache == nil || !c.PageCache.Enabled {
 		return nil, problem(http.StatusConflict, "conflict", "This site has no page cache.")
 	}
-	if _, err := s.Agent.SitePageCacheClear(agentCtx(ctx), ops.SitePageCacheClearIn{Name: site.Name}); err != nil {
-		return nil, err
-	}
-	return apigen.ClearPageCache204Response{}, nil
+	_, err = s.Agent.SitePageCacheClear(agentCtx(ctx), ops.SitePageCacheClearIn{Name: site.Name})
+	return apigen.ClearPageCache204Response{}, err
 }
 
 // roomForPageCache: the limits of all page caches count as used storage of the account. Call it before the change is stored.
@@ -141,5 +139,5 @@ func (s *Server) suggested() *apigen.SuggestedLimits {
 		s.Log.Warn("suggest limits", "error", err) // the rest of the page works without them
 		return nil
 	}
-	return ptr(suggestedLimits(total, runtime.NumCPU()))
+	return new(suggestedLimits(total, runtime.NumCPU()))
 }

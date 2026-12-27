@@ -14,6 +14,7 @@
   import Icon from '#lib/ui/Icon.svelte';
   import type { IconName } from '#lib/ui/icons.ts';
   import { fadeCopy } from '#lib/ui/motion.ts';
+  import { afterTyping } from '#lib/ui/typed.svelte.ts';
   import { navigation } from './nav.ts';
   import { places, siteParts, wordsOf } from './places.ts';
 
@@ -31,11 +32,7 @@
   let settled = $state('');
   let selected = $state(0);
 
-  $effect(() => {
-    const text = query.trim();
-    const timer = setTimeout(() => (settled = text), 120);
-    return () => clearTimeout(timer);
-  });
+  afterTyping(() => query, (text) => (settled = text), 120);
   const hits = createQuery(() => ({
     queryKey: keys.search(settled), queryFn: ({ signal }) => ok(api.GET('/search', { params: { query: { q: settled } }, signal })),
     enabled: settled.length > 1, placeholderData: keepPreviousData, gcTime: 30_000,

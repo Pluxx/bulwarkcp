@@ -34,6 +34,6 @@ func (s *Server) ReadSystemLog(ctx context.Context, in apigen.ReadSystemLogReque
 	case ask.Search != "" && validate.SearchText(ask.Search) != nil:
 		return nil, badInput("q", "Search for up to 200 characters.")
 	}
-	out, err := s.Agent.JournalRead(ops.WithActor(ctx, who(ctx).Name()), ask)
+	out, err := s.Agent.JournalRead(agentCtx(ctx), ask)
 	return apigen.ReadSystemLog200JSONResponse{Lines: append([]string{}, out.Lines...), Truncated: out.Truncated}, err
 }

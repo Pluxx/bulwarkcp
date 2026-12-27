@@ -73,28 +73,22 @@ func (s *Server) SetMail(ctx context.Context, in apigen.SetMailRequestObject) (a
 	note(ctx, "port", body.Port)
 	note(ctx, "hourly_limit", body.HourlyLimit)
 	note(ctx, "new_password", body.Password != nil)
-	var jobID int64
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		old, err := q.GetMailRelay(ctx)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
+			return 0, err
 		}
 		password, err := s.mailPassword(old, body)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if err := q.SetMailRelay(ctx, db.SetMailRelayParams{Host: body.Host, Port: int64(body.Port), Security: string(body.Security), Username: body.Username,
 			PasswordEnc: password, Sender: body.Sender, HourlyLimit: int64(body.HourlyLimit)}); err != nil {
-			return err
+			return 0, err
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.MailApplySpec())
-		return err
+		return s.enqueueIn(ctx, q, jobs.MailApplySpec())
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.SetMail202JSONResponse{JobID: jobID}, nil
+	return apigen.SetMail202JSONResponse(ref), err
 }
 
 func checkMailInput(in apigen.MailInput) error {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
@@ -72,10 +71,8 @@ func startScriptRunner(ctx context.Context) error {
 		if try == packHelloTries {
 			return fmt.Errorf("the runner for modules doesn't work: %w", err)
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(packHelloPause):
+		if err := sleep(ctx, packHelloPause); err != nil {
+			return err
 		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -103,9 +104,7 @@ func (p *person) do(method, path string, body any) *httptest.ResponseRecorder {
 	if p.csrf != "" {
 		r.Header.Set("X-CSRF-Token", p.csrf)
 	}
-	for k, v := range p.header {
-		r.Header[k] = v
-	}
+	maps.Copy(r.Header, p.header)
 	w := httptest.NewRecorder()
 	p.api.h.ServeHTTP(w, r)
 	for _, c := range w.Result().Cookies() {
@@ -203,7 +202,7 @@ func TestPlantedCookiesSignNobodyIn(t *testing.T) {
 	a := newTestAPI(t)
 	owner, attacker := a.as(auth.RoleOwner), a.as(auth.RoleViewer)
 	get := func(cookies ...*http.Cookie) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("GET", "http://localhost:8443/api/sites/1/files", nil)
+		r := httptest.NewRequest(http.MethodGet, "http://localhost:8443/api/sites/1/files", nil)
 		for _, c := range cookies {
 			r.AddCookie(c)
 		}
@@ -235,7 +234,7 @@ func TestPlantedCookiesSignNobodyIn(t *testing.T) {
 
 	// The next sign-in works, also while a planted cookie of a known browser is still there.
 	raw, _ := json.Marshal(map[string]string{"email": owner.user.Email, "password": testPassword})
-	r := httptest.NewRequest("POST", "http://localhost:8443/api/login", bytes.NewReader(raw))
+	r := httptest.NewRequest(http.MethodPost, "http://localhost:8443/api/login", bytes.NewReader(raw))
 	r.Header.Set("Content-Type", "application/json")
 	for _, value := range []string{"x", "y"} {
 		r.AddCookie(&http.Cookie{Name: auth.CookieName(false), Value: value})
@@ -265,7 +264,7 @@ func TestHostAndProxyHeaders(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		r := httptest.NewRequest("GET", "/api/session", nil)
+		r := httptest.NewRequest(http.MethodGet, "/api/session", nil)
 		r.Host = host
 		w := httptest.NewRecorder()
 		a.h.ServeHTTP(w, r)
@@ -277,7 +276,7 @@ func TestHostAndProxyHeaders(t *testing.T) {
 	owner := a.user(auth.RoleOwner)
 	login := func(trusted bool) {
 		raw, _ := json.Marshal(map[string]string{"email": owner.Email, "password": testPassword})
-		r := httptest.NewRequest("POST", "/api/login", bytes.NewReader(raw))
+		r := httptest.NewRequest(http.MethodPost, "/api/login", bytes.NewReader(raw))
 		r.Host = "localhost"
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Real-IP", "203.0.113.9")

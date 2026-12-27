@@ -162,7 +162,7 @@ func hideable(s string, from, to int) (int, int) {
 }
 
 func inWord(s string, i int) bool {
-	return i >= 0 && i < len(s) && (s[i] == '_' || s[i] >= '0' && s[i] <= '9' || s[i] >= 'A' && s[i] <= 'Z' || s[i] >= 'a' && s[i] <= 'z')
+	return i >= 0 && i < len(s) && (s[i] == '_' || alnum(s[i]))
 }
 
 // Addresses returns the email and IP addresses behind the labels. Other hidden values stay hidden.
@@ -205,9 +205,6 @@ func Clean(s string) string {
 
 // JSON redacts every string of a document, and whole values whose name says they are secret.
 // The result has <, > and & escaped, so it cannot close a tag around it.
-func JSON(raw []byte) ([]byte, error) { return new(Masker).JSON(raw) }
-
-// JSON is like the function of that name, and hides the known values as well.
 func (m *Masker) JSON(raw []byte) ([]byte, error) {
 	d := json.NewDecoder(bytes.NewReader(raw))
 	d.UseNumber()
@@ -228,10 +225,7 @@ func (m *Masker) value(v any) any {
 		out := make(map[string]any, len(v))
 		named := namedValues(v)
 		for key, item := range v {
-			if slices.Contains(named, key) && !harmless(item) {
-				item = hidden
-			}
-			if SecretKey(key) && !harmless(item) {
+			if (slices.Contains(named, key) || SecretKey(key)) && !harmless(item) {
 				item = hidden
 			}
 			out[m.Text(key)] = m.value(item)

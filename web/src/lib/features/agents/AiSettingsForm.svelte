@@ -126,6 +126,6 @@
       {#if chosen?.own}<p class="text-[13px] text-muted">{t('freeOwn')}</p>{/if}
     </div>
   </Section>
-  {#if draft.elsewhere}<Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { draft.restart(settings.providers); form.message = undefined; form.check({}); }}>{t('reload')}</button></Notice>{/if}
+  {#if draft.elsewhere}<Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { draft.restart(settings.providers); form.clear(); }}>{t('reload')}</button></Notice>{/if}
   {#if !disabled}<div><SubmitButton label={t('save')} busy={form.busy} /></div>{/if}
 </form>

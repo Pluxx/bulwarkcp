@@ -27,7 +27,7 @@ const (
 )
 
 func (a *testAPI) token(form url.Values) (int, map[string]any) {
-	r := httptest.NewRequest("POST", "http://localhost:8443"+tokenPath, strings.NewReader(form.Encode()))
+	r := httptest.NewRequest(http.MethodPost, "http://localhost:8443"+tokenPath, strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()
 	a.h.ServeHTTP(w, r)
@@ -41,7 +41,7 @@ func TestConnectApp(t *testing.T) {
 	a.enable("agents")
 	description := `{"client_id":"` + appID + `","client_name":"My\u202e App","redirect_uris":["http://localhost/callback","https://app.example/cb"],"token_endpoint_auth_method":"none"}`
 	a.ai.fetch = &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(description)), Header: http.Header{}, Request: r}, nil
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(description)), Header: http.Header{}, Request: r}, nil
 	})}
 	owner := a.as(auth.RoleOwner)
 	a.site("mine")
@@ -145,7 +145,7 @@ func TestConnectMetadata(t *testing.T) {
 	a := newTestAPI(t)
 	get := func(path string) (int, string) {
 		w := httptest.NewRecorder()
-		a.h.ServeHTTP(w, httptest.NewRequest("GET", "http://localhost:8443"+path, nil))
+		a.h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://localhost:8443"+path, nil))
 		return w.Code, w.Body.String()
 	}
 	if code, _ := get(serverMetadata); code != 404 {

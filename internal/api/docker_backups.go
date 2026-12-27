@@ -97,11 +97,7 @@ func (s *Server) SetStackBackupPlan(ctx context.Context, in apigen.SetStackBacku
 }
 
 func (s *Server) DeleteStackBackupPlan(ctx context.Context, in apigen.DeleteStackBackupPlanRequestObject) (apigen.DeleteStackBackupPlanResponseObject, error) {
-	n, err := s.Store.DeleteStackBackupPlan(ctx, in.ID)
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	if err != nil {
+	if err := found(s.Store.DeleteStackBackupPlan(ctx, in.ID)); err != nil {
 		return nil, err
 	}
 	return apigen.DeleteStackBackupPlan204Response{}, jobs.ForgetStackBackupAlert(ctx, s.deps(), in.ID)
@@ -157,23 +153,17 @@ func (s *Server) readyForBackup(ctx context.Context, q *db.Queries, id int64) (d
 }
 
 func (s *Server) RunStackBackup(ctx context.Context, in apigen.RunStackBackupRequestObject) (apigen.RunStackBackupResponseObject, error) {
-	var jobID int64
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		stack, _, err := s.readyForBackup(ctx, q, in.ID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if half, err := jobs.HalfSetUpStack(ctx, q, stack.Name); err != nil || half {
-			return errors.Join(err, errHalfSetUp)
+			return 0, errors.Join(err, errHalfSetUp)
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.StackBackupSpec(stack))
-		return err
+		return s.enqueueIn(ctx, q, jobs.StackBackupSpec(stack))
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.RunStackBackup202JSONResponse{JobID: jobID}, nil
+	return apigen.RunStackBackup202JSONResponse(ref), err
 }
 
 func (s *Server) RestoreStackBackup(ctx context.Context, in apigen.RestoreStackBackupRequestObject) (apigen.RestoreStackBackupResponseObject, error) {
@@ -182,25 +172,19 @@ func (s *Server) RestoreStackBackup(ctx context.Context, in apigen.RestoreStackB
 	}
 	note(ctx, "snapshot", in.Body.Snapshot)
 	note(ctx, "settings", in.Body.Settings)
-	var jobID int64
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		stack, plan, err := s.readyForBackup(ctx, q, in.ID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if in.Body.Settings {
 			if err := checkDay(ctx, q, stack, plan.TargetID, in.Body.Snapshot); err != nil {
-				return err
+				return 0, err
 			}
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.StackRestoreSpec(stack, in.Body.Snapshot, in.Body.Settings))
-		return err
+		return s.enqueueIn(ctx, q, jobs.StackRestoreSpec(stack, in.Body.Snapshot, in.Body.Settings))
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.RestoreStackBackup202JSONResponse{JobID: jobID}, nil
+	return apigen.RestoreStackBackup202JSONResponse(ref), err
 }
 
 // checkDay tells people at once what the job would find out, too.

@@ -5,14 +5,11 @@ import { keys } from '#lib/keys.ts';
 
 /** Everything a module sends is text by somebody else: shown as plain text, and nothing of it is trusted. */
 export type Module = Schemas['Module'];
-export type Header = Schemas['ModuleHeader'];
 export type Block = Schemas['ModuleBlock'];
 export type Row = Schemas['ModuleRow'];
-export type Cell = Schemas['ModuleCell'];
 export type Field = Schemas['ModuleField'];
 export type Button = Schemas['ModuleButton'];
 export type Change = Schemas['ModuleChange'];
-export type Answer = Schemas['ModuleAnswer'];
 /** A button with the values of its form. Empty for the first page. */
 export type Call = Pick<Schemas['ModuleCall'], 'action' | 'args'>;
 

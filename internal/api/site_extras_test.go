@@ -125,9 +125,9 @@ func queued(t *testing.T, a *testAPI, kind string) (n int) {
 // The permission table is keyed by the generated method names; a mismatch locks everyone out.
 func TestPermissionNames(t *testing.T) {
 	iface := reflect.TypeFor[apigen.StrictServerInterface]()
-	for i := range iface.NumMethod() {
-		if _, ok := permissions[iface.Method(i).Name]; !ok {
-			t.Errorf("%s has no permission", iface.Method(i).Name)
+	for method := range iface.Methods() {
+		if _, ok := permissions[method.Name]; !ok {
+			t.Errorf("%s has no permission", method.Name)
 		}
 	}
 }
@@ -247,7 +247,7 @@ func TestFileTransfer(t *testing.T) {
 	p := a.as(auth.RoleDeveloper, site.ID)
 
 	content := bytes.Repeat([]byte("<script>alert(1)</script>"), 50000) // more than two pieces
-	r := httptest.NewRequest("PUT", "http://localhost/api"+sitePathOf(site, "/files/raw?path=evil.html&offset=0&final=true"), bytes.NewReader(content))
+	r := httptest.NewRequest(http.MethodPut, "http://localhost/api"+sitePathOf(site, "/files/raw?path=evil.html&offset=0&final=true"), bytes.NewReader(content))
 	r.AddCookie(p.cookie)
 	r.Header.Set("X-CSRF-Token", p.csrf)
 	w := httptest.NewRecorder()
@@ -288,7 +288,7 @@ func TestDeployHook(t *testing.T) {
 	hook := func(id int64, key, body string) *httptest.ResponseRecorder {
 		mac := hmac.New(sha256.New, []byte(key))
 		mac.Write([]byte(body))
-		r := httptest.NewRequest("POST", "http://localhost/api/hooks/"+itoa(int(id)), strings.NewReader(body))
+		r := httptest.NewRequest(http.MethodPost, "http://localhost/api/hooks/"+itoa(int(id)), strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		w := httptest.NewRecorder()
@@ -321,7 +321,7 @@ func TestDeployHook(t *testing.T) {
 		t.Fatalf("%d deploys queued", n)
 	}
 	send := func(id int64, body string, header map[string]string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("POST", "http://localhost/api/hooks/"+itoa(int(id)), strings.NewReader(body))
+		r := httptest.NewRequest(http.MethodPost, "http://localhost/api/hooks/"+itoa(int(id)), strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		for name, value := range header {
 			r.Header.Set(name, value)

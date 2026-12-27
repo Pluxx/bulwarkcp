@@ -314,10 +314,9 @@ func (s *Server) auditSSH(ctx context.Context, shell *sshShell, fingerprint, ip 
 			detail["error"] = p.Code
 		}
 	}
-	raw, _ := json.Marshal(detail)
 	err := s.Store.AddAudit(context.WithoutCancel(ctx), db.AddAuditParams{
 		At: time.Now().Unix(), ActorType: "system", Actor: shell.actor(), Action: "OpenSSHShell", Target: shell.key.Site,
-		SiteID: &shell.key.SiteID, Ip: ip, Detail: string(raw), Ok: flag(failure == nil),
+		SiteID: &shell.key.SiteID, Ip: ip, Detail: toJSON(detail), Ok: flag(failure == nil),
 	})
 	if err != nil {
 		s.Log.Error("audit", "action", "OpenSSHShell", "error", err)

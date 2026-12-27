@@ -140,10 +140,8 @@ func (p pausedStack) start(ctx context.Context) (failed error) {
 		if failed == nil || ctx.Err() == nil { // that the time is up says nothing about the reason
 			failed = err
 		}
-		select {
-		case <-ctx.Done():
+		if sleep(ctx, pause) != nil {
 			return failed
-		case <-time.After(pause):
 		}
 	}
 }
@@ -365,9 +363,6 @@ func waitUntilHealthy(ctx context.Context, id string) {
 		if err := dockerJSON(ctx, "GET", "/containers/"+id+"/json", nil, &c); err != nil || !c.State.Running || c.State.Health == nil || c.State.Health.Status == "healthy" {
 			return
 		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(time.Second):
-		}
+		_ = sleep(ctx, time.Second)
 	}
 }

@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	SitesDir = "/srv/sites"
+	sitesDir = "/srv/sites"
 	// maxReply keeps lists well below proto.MaxFrame.
 	maxReply  = 900 << 10
 	maxDepth  = 128
@@ -29,8 +29,8 @@ const (
 	fileMode  = 0o644
 )
 
-func SiteDir(site string) string { return SitesDir + "/" + site }
-func AppDir(site string) string  { return SiteDir(site) + "/app" }
+func siteDir(site string) string { return sitesDir + "/" + site }
+func AppDir(site string) string  { return siteDir(site) + "/app" }
 
 // resolve returns the path without links. Links to an absolute path work when they stay inside the app folder.
 // The part after the first missing component is kept as it is. The result is only a name: os.Root still guards its use.

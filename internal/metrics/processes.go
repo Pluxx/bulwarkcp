@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"net/netip"
@@ -50,10 +51,7 @@ func TopProcesses(ctx context.Context, root string, interval time.Duration) ([]P
 		all = append(all, p)
 	})
 	slices.SortFunc(all, func(a, b Process) int {
-		if a.CPU != b.CPU {
-			return int(max(-1, min(1, (b.CPU-a.CPU)*1e6)))
-		}
-		return int(max(-1, min(1, b.Memory-a.Memory)))
+		return cmp.Or(cmp.Compare(b.CPU, a.CPU), cmp.Compare(b.Memory, a.Memory))
 	})
 	all = all[:min(len(all), topProcesses)]
 	for i := range all {
@@ -155,7 +153,7 @@ func Listeners(root string) []Listener {
 		out = append(out, l)
 	}
 	slices.SortFunc(out, func(a, b Listener) int {
-		return slices.Compare([]string{strconv.Itoa(a.Port + 1e5), a.Protocol, a.Address}, []string{strconv.Itoa(b.Port + 1e5), b.Protocol, b.Address})
+		return cmp.Or(a.Port-b.Port, strings.Compare(a.Protocol, b.Protocol), strings.Compare(a.Address, b.Address))
 	})
 	return out
 }

@@ -3,7 +3,7 @@
   import { messages } from '#lib/i18n/index.ts';
   import { can } from '#lib/session.svelte.ts';
   import CopyButton from '#lib/ui/CopyButton.svelte';
-  import { systemOptions } from '../databases/queries.ts';
+  import { systemOptions } from '../system/queries.ts';
 
   const t = messages('sites.dnsRecords', {
     text: 'Create this where you manage the domain:', label: 'DNS records', copy: 'Copy {address}', unknown: 'Create an A record for {names} with the public address of this server, where you manage the domain.', enter: 'Tell the panel this address',

@@ -11,11 +11,12 @@
   import Dialog from '#lib/ui/Dialog.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import ErrorState from '#lib/ui/ErrorState.svelte';
-  import Icon from '#lib/ui/Icon.svelte';
+  import SearchField from '#lib/ui/SearchField.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import State from '#lib/ui/State.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import Time from '#lib/ui/Time.svelte';
+  import { afterTyping } from '#lib/ui/typed.svelte.ts';
   import { readable } from './action.ts';
 
   type Entry = Schemas['AuditEntry'];
@@ -31,11 +32,7 @@
   let site = $state(0);
   let open = $state.raw<Entry>();
 
-  $effect(() => {
-    const text = input.trim();
-    const timer = setTimeout(() => (q = text), 250);
-    return () => clearTimeout(timer);
-  });
+  afterTyping(() => input, (text) => (q = text), 250);
   const sites = createQuery(() => sitesOptions());
   const query = createInfiniteQuery(() => ({
     queryKey: keys.audit({ q, site }), staleTime: 0, placeholderData: keepPreviousData,
@@ -71,10 +68,7 @@
 {#snippet result(entry: Entry)}<State state={entry.ok ? 'done' : 'failed'} label={entry.ok ? t('done') : t('refused')} />{/snippet}
 
 <div class="flex flex-wrap items-center gap-2">
-  <div class="relative min-w-0 flex-1 basis-56 sm:max-w-80">
-    <Icon name="search" class="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-    <input type="search" class="input input-sm ps-8" placeholder={t('search')} aria-label={t('search')} maxlength="100" bind:value={input} />
-  </div>
+  <SearchField class="flex-1 basis-56 sm:max-w-80" label={t('search')} maxlength={100} bind:value={input} />
   <select class="select input-sm w-44" aria-label={t('site')} bind:value={site}>
     <option value={0}>{t('allSites')}</option>
     {#each sites.data ?? [] as { id, name } (id)}<option value={id}>{name}</option>{/each}

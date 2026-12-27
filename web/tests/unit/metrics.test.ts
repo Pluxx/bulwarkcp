@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { alone, appendSample, bridged, chartsByGroup, curve, explained, linesOf, spans, splitTitles, summary, type Metric } from '#lib/features/monitoring/series.ts';
+import { alone, appendSample, averageOf, bridged, chartsByGroup, curve, explained, linesOf, spans, splitTitles, summary, type Metric } from '#lib/features/monitoring/series.ts';
 
 const metric = (id: string, title: string, more: Partial<Metric> = {}): Metric => ({ id, title, group: 'disk', unit: 'bytes', kind: 'gauge', enabled: true, default: true, ...more });
 const names = { highest: 'max', average: 'avg', lowest: 'min' };
@@ -80,4 +80,12 @@ test('a curve goes through every value and never beyond them', () => {
     }
   }
   expect(curve([], 1)).toBe('');
+});
+
+test('the average covers only the last part of a line and skips gaps', () => {
+  const data = { at: [0, 600, 1200, 1800, 2400], series: { t: [90, 50, null, 54, 58] } };
+  expect(averageOf(data, 't', 1800)).toBe(56); // the reading exactly 30 minutes ago is outside
+  expect(averageOf(data, 't', 2400)).toBe(54);
+  expect(averageOf(data, 'none', 1800)).toBeNull();
+  expect(averageOf({ at: [], series: {} }, 't', 1800)).toBeNull();
 });

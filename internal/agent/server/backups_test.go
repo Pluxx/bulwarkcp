@@ -72,7 +72,7 @@ func TestSealedUnitsHoldOneSite(t *testing.T) {
 				continue
 			}
 			_, bound, _ := strings.Cut(p, "Paths=")
-			for _, path := range strings.Fields(bound) {
+			for path := range strings.FieldsSeq(bound) {
 				path, _, _ = strings.Cut(strings.TrimPrefix(path, "-"), ":")
 				if !slices.ContainsFunc(test.paths, func(a string) bool { return path == a || strings.HasSuffix(a, "/") && strings.HasPrefix(path, a) }) {
 					t.Errorf("%s: %s is reachable", name, path)

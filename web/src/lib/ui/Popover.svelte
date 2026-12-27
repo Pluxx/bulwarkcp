@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { flushSync, onDestroy, type Snippet } from 'svelte';
-  import { afterClosing } from './motion.ts';
-  import { keepPlaced } from './place.ts';
+  import type { Snippet } from 'svelte';
+  import { Floating } from './floating.svelte.ts';
 
   type Props = {
     /** Name of the button, if its content is only an icon. */
@@ -14,33 +13,19 @@
   /** A button that opens a small panel. Escape and a click elsewhere close it. */
   let { label, class: classes = 'btn', align = 'end', trigger, children }: Props = $props();
   const id = $props.id();
-  let button: HTMLButtonElement;
-  let panel: HTMLElement;
-  let open = $state(false);
-  /** Stays true until the panel has faded out. */
-  let filled = $state(false);
-  let stop: (() => void) | undefined;
-  onDestroy(() => stop?.());
+  const floating = new Floating(() => align);
 </script>
 
-<button bind:this={button} type="button" class={classes} popovertarget={id} aria-expanded={open} aria-controls={id} aria-label={label} title={label}>{@render trigger()}</button>
+<button bind:this={floating.button} type="button" class={classes} popovertarget={id} aria-expanded={floating.open} aria-controls={id} aria-label={label} title={label}>{@render trigger()}</button>
 <div
   {id}
-  bind:this={panel}
-  aria-hidden={filled && !open ? 'true' : undefined}
+  bind:this={floating.panel}
+  aria-hidden={floating.filled && !floating.open ? 'true' : undefined}
   popover="auto"
   role="dialog"
   aria-label={label}
   class="popover menu overflow-auto"
-  ontoggle={(event) => {
-    open = event.newState === 'open';
-    stop?.();
-    stop = undefined;
-    if (!open) return afterClosing(panel, () => (filled = false));
-    filled = true;
-    flushSync(); // the content decides the size
-    stop = keepPlaced(panel, button, align);
-  }}
+  ontoggle={floating.toggle}
 >
-  {#if filled}{@render children(() => panel.hidePopover())}{/if}
+  {#if floating.filled}{@render children(() => floating.panel.hidePopover())}{/if}
 </div>

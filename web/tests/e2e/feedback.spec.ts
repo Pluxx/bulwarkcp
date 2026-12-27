@@ -231,7 +231,7 @@ test('alerts leave the bell once they are read, and stay open under Monitoring',
   await expect(page).toHaveURL(/\/monitoring\/alerts#alert-4$/);
   await expect(page.getByRole('main').getByRole('link', { name: 'BulwarkCP 0.2.0 is available' })).toBeVisible();
   await page.getByRole('button', { name: '1 new alert' }).click();
-  await page.getByRole('button', { name: 'Mark all as read' }).first().click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark all as read' }).click();
   await expect(page.getByText('Nothing new. 3 alerts are still open.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'No new alerts' })).toBeVisible();

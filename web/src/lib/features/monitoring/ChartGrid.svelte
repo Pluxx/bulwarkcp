@@ -7,7 +7,7 @@
   let { charts, columns, chart }: { charts: ChartSpec[]; columns: number; chart: Snippet<[ChartSpec]> } = $props();
   let width = $state(0);
   const measure = widthOf((now) => (width = now));
-  const layout = $derived(spans([charts.length], Math.min(columns, Math.max(1, Math.floor(width / 300))))[0]!);
+  const layout = $derived(spans([charts.length], Math.min(columns, Math.max(1, Math.floor(width / 285))))[0]!);
 </script>
 
 <div class="grid grid-cols-12 gap-3" {@attach measure}>

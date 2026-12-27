@@ -1083,7 +1083,6 @@
    "unfixed": "Fermé à Internet, Docker choisit le port",
    "closed": "Fermé à Internet",
    "cores": "un cœur de processeur|{count} cœurs de processeur",
-   "tasks": "un processus|{count} processus",
    "running": "En cours",
    "deleting": "Suppression"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "Testez vos modifications ici. Une fois satisfait, transférez les fichiers vers le site en ligne.",
    "live": "Site en ligne",
    "push": "Transférer vers le site en ligne",
-   "pushTitle": "Transférer vers le site en ligne",
    "noLive": "Le site en ligne est dans la corbeille ou a été supprimé : rien ne peut être transféré.",
    "nested": "Une copie de préproduction ne peut pas avoir sa propre copie de préproduction.",
    "open": "Ouvrir",
@@ -3256,12 +3254,6 @@
    "retry": "Réessayer",
    "forbidden": "Vous n’avez pas accès à ceci"
   },
-  "feature.off": {
-   "title": "Cette fonctionnalité est désactivée",
-   "owner": "Activez-la pour utiliser cette page. D’ici là, elle n’utilise pas de mémoire.",
-   "others": "Un propriétaire peut l’activer dans Paramètres, Fonctionnalités.",
-   "open": "Ouvrir les fonctionnalités"
-  },
   "ui.forbidden": {
    "title": "Vous n’avez pas accès à cette page",
    "text": "Demandez-le à un administrateur de ce serveur si nécessaire."
@@ -3571,9 +3563,6 @@
    "threads": "un thread|{count} threads",
    "sockets": "un socket|{count} sockets",
    "upTo": "jusqu’à {speed} GHz",
-   "temperature": "Température",
-   "none": "N/D",
-   "noSensor": "Ce serveur n’indique aucune température, ce qui est normal pour un serveur virtuel.",
    "memory": "Mémoire",
    "slots": "{used} emplacements sur {total}",
    "used": "{used} utilisés sur {total}",
@@ -3597,6 +3586,13 @@
    "unknown": "Inconnu",
    "uptime": "En marche depuis {time}, démarré le {date}",
    "health": "État des disques"
+  },
+  "overview.processor": {
+   "load": "Charge",
+   "temperature": "Température",
+   "none": "N/D",
+   "noSensor": "Ce serveur n’indique aucune température, ce qui est normal pour un serveur virtuel.",
+   "average": "{value} en moyenne sur 30 minutes"
   },
   "overview.software": {
    "title": "Versions",
@@ -4716,11 +4712,11 @@
    "stuck": "Les paramètres SSH précédents ne sont pas encore rétablis. Le panneau continue d’essayer."
   },
   "system.held": {
-   "title": "Paquets qui restent à leur version",
-   "text": "Ils ne reçoivent aucune mise à jour, même de sécurité.",
    "held": "Bloqué",
    "hold": "Bloquer",
    "holdOf": "Bloquer {name} à sa version",
+   "title": "Paquets qui restent à leur version",
+   "text": "Ils ne reçoivent aucune mise à jour, même de sécurité.",
    "release": "Autoriser les mises à jour",
    "releaseOf": "Autoriser les mises à jour de {name}",
    "confirm": "Bloquer {name} à sa version ?",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "Tous les conteneurs ne se sont pas arrêtés : {0}",
   "Not an IP address or network such as 203.0.113.0/24.": "Ce n’est pas une adresse IP ou un réseau comme 203.0.113.0/24.",
   "Not an IP address.": "Ce n’est pas une adresse IP.",
-  "Not an absolute path.": "Ce n’est pas un chemin absolu.",
   "Not an email address.": "Ce n’est pas une adresse e-mail.",
   "Not an etag.": "Ce n’est pas un etag.",
   "Not closed by the program": "Non fermé par le programme",
@@ -6219,7 +6214,6 @@
   "The restore failed": "La restauration a échoué",
   "The result could not be reported: {0}": "Le résultat n’a pas pu être transmis : {0}",
   "The result is too large. Ask for a smaller part.": "Le résultat est trop volumineux. Demandez une partie plus petite.",
-  "The root folder is not allowed.": "Le dossier racine n’est pas autorisé.",
   "The second backup of {0} failed": "La deuxième sauvegarde de {0} a échoué",
   "The server didn't answer. Try again in a minute.": "Le serveur n’a pas répondu. Réessayez dans une minute.",
   "The server has to restart to finish an update": "Le serveur doit redémarrer pour terminer une mise à jour",

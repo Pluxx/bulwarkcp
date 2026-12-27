@@ -213,10 +213,8 @@ func lockPackFile(ctx context.Context) (unlock func(), err error) {
 		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR) {
 			return nil, errors.Join(err, f.Close())
 		}
-		select {
-		case <-ctx.Done():
-			return nil, errors.Join(fmt.Errorf("another change of a pack is still running: %w", ctx.Err()), f.Close())
-		case <-time.After(500 * time.Millisecond):
+		if err := sleep(ctx, 500*time.Millisecond); err != nil {
+			return nil, errors.Join(fmt.Errorf("another change of a pack is still running: %w", err), f.Close())
 		}
 	}
 }

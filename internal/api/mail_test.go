@@ -119,9 +119,9 @@ func TestOnlyAdminsLetSitesSend(t *testing.T) {
 	admin := a.as(auth.RoleAdmin)
 	admin.want(202, "", "PUT", sitePathOf(site, ""), body)
 	// Nobody but administrators and customers creates sites. An administrator's agent isn't one.
-	agent := toolCaller{who: &auth.Principal{User: admin.user, Token: &db.ApiToken{AgentID: ptr(int64(1))}}, base: &request{}}.as(t.Context())
+	agent := toolCaller{who: &auth.Principal{User: admin.user, Token: &db.ApiToken{AgentID: new(int64(1))}}, base: &request{}}.as(t.Context())
 	for name, change := range map[string]func(*apigen.SiteConfig){
-		"mail": func(c *apigen.SiteConfig) { c.Mail = ptr(true) }, "limits": func(c *apigen.SiteConfig) { c.Limits.MemoryMb = 9999 },
+		"mail": func(c *apigen.SiteConfig) { c.Mail = new(true) }, "limits": func(c *apigen.SiteConfig) { c.Limits.MemoryMb = 9999 },
 		"cache": func(c *apigen.SiteConfig) { c.RedisMb = 64 },
 	} {
 		next := siteconf.Default()
@@ -134,7 +134,7 @@ func TestOnlyAdminsLetSitesSend(t *testing.T) {
 		}
 	}
 	config := siteconf.Default()
-	config.Mail = ptr(true)
+	config.Mail = new(true)
 	withoutPerformance(&config)
 	if config.Mail != nil {
 		t.Error("a copy sends mail, too")

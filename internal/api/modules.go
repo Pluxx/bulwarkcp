@@ -85,7 +85,7 @@ func (s *Server) CheckModule(ctx context.Context, in apigen.CheckModuleRequestOb
 		installed := s.storedHeader(rows[i])
 		out.InstalledVersion = &installed.Version
 		out.NewHosts, out.NewRecipes = without(header.Hosts, installed.Hosts), without(header.Recipes, installed.Recipes)
-		out.NewBackground = ptr(header.Background && !installed.Background)
+		out.NewBackground = new(header.Background && !installed.Background)
 	}
 	return out, nil
 }

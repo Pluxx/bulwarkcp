@@ -61,10 +61,7 @@ func (s *Server) CheckCompose(_ context.Context, in apigen.CheckComposeRequestOb
 
 func (s *Server) ListRecipes(context.Context, apigen.ListRecipesRequestObject) (apigen.ListRecipesResponseObject, error) {
 	list, err := catalog()
-	if err != nil {
-		return nil, err
-	}
-	return apigen.ListRecipes200JSONResponse(mapAll(list, recipeOut)), nil
+	return apigen.ListRecipes200JSONResponse(mapAll(list, recipeOut)), err
 }
 
 func recipeOut(r recipes.Recipe) apigen.Recipe {
@@ -73,12 +70,9 @@ func recipeOut(r recipes.Recipe) apigen.Recipe {
 		if f.Internal {
 			continue
 		}
-		field := apigen.RecipeField{Name: f.Name, Label: f.Label, Type: apigen.RecipeFieldType(f.Type), Default: f.Default, Min: f.Min, Max: f.Max, Required: ptr(f.Required)}
-		if f.Help != "" {
-			field.Help = ptr(f.Help)
-		}
+		field := apigen.RecipeField{Name: f.Name, Label: f.Label, Type: apigen.RecipeFieldType(f.Type), Default: f.Default, Min: f.Min, Max: f.Max, Required: new(f.Required), Help: some(f.Help)}
 		if len(f.Options) > 0 {
-			field.Options = ptr(f.Options)
+			field.Options = new(f.Options)
 		}
 		fields = append(fields, field)
 	}
@@ -87,7 +81,7 @@ func recipeOut(r recipes.Recipe) apigen.Recipe {
 		Console: r.Console != nil, Notes: append([]string{}, r.Notes...), FirstLogin: apigen.RecipeFirstLogin(r.FirstLogin),
 		Limits: apigen.Limits{MemoryMb: r.Resources.MemoryMB, CPUPercent: r.Resources.CPUPercent, Tasks: r.Resources.Tasks},
 		Ports: mapAll(r.Ports, func(p recipes.Port) apigen.StackPort {
-			return apigen.StackPort{Port: p.Host, ContainerPort: p.Container, Protocol: apigen.StackPortProtocol(p.Protocol), HTTP: p.HTTP, Open: !p.HTTP, Label: ptr(p.Label)}
+			return apigen.StackPort{Port: p.Host, ContainerPort: p.Container, Protocol: apigen.StackPortProtocol(p.Protocol), HTTP: p.HTTP, Open: !p.HTTP, Label: new(p.Label)}
 		}),
 	}
 }
@@ -100,7 +94,7 @@ func stackOut(row db.Stack) apigen.Stack {
 		Ports: mapAll(jobs.StackPorts(row.Ports), func(p jobs.StackPort) apigen.StackPort {
 			out := apigen.StackPort{Port: p.Port, ContainerPort: p.ContainerPort, Protocol: apigen.StackPortProtocol(p.Protocol), Open: p.Open, HTTP: p.HTTP}
 			if len(p.Sources) > 0 {
-				out.Sources = ptr(p.Sources)
+				out.Sources = new(p.Sources)
 			}
 			return out
 		}),
@@ -109,10 +103,7 @@ func stackOut(row db.Stack) apigen.Stack {
 
 func (s *Server) ListStacks(ctx context.Context, _ apigen.ListStacksRequestObject) (apigen.ListStacksResponseObject, error) {
 	rows, err := s.Store.ListStacks(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return apigen.ListStacks200JSONResponse(mapAll(rows, stackOut)), nil
+	return apigen.ListStacks200JSONResponse(mapAll(rows, stackOut)), err
 }
 
 func (s *Server) stack(ctx context.Context, q *db.Queries, id int64) (db.Stack, error) {
@@ -140,8 +131,8 @@ func (s *Server) GetStack(ctx context.Context, in apigen.GetStackRequestObject) 
 		return nil, err
 	}
 	out := stackOut(row)
-	out.Console = ptr(row.Recipe == "" || known && recipe.Console != nil)
-	out.Volumes = ptr(composeVolumes(row.Compose))
+	out.Console = new(row.Recipe == "" || known && recipe.Console != nil)
+	out.Volumes = new(composeVolumes(row.Compose))
 	if out.Modules, err = s.modulesFor(ctx, row.Recipe); err != nil {
 		return nil, err
 	}
@@ -151,8 +142,8 @@ func (s *Server) GetStack(ctx context.Context, in apigen.GetStackRequestObject) 
 		if err != nil {
 			return nil, err
 		}
-		out.Compose = ptr(row.Compose)
-		out.Env = ptr(mapAll(userEnv(env, recipe), func(e ops.Env) apigen.EnvVar { return apigen.EnvVar{Name: e.Name} }))
+		out.Compose = new(row.Compose)
+		out.Env = new(mapAll(userEnv(env, recipe), func(e ops.Env) apigen.EnvVar { return apigen.EnvVar{Name: e.Name} }))
 		if known {
 			fields, err := s.stackFields(row, recipe)
 			if err != nil {
@@ -167,19 +158,19 @@ func (s *Server) GetStack(ctx context.Context, in apigen.GetStackRequestObject) 
 		if info, err := s.Agent.SystemInfo(limited, ops.SystemInfoIn{}); err != nil {
 			s.Log.Warn("system info", "error", err)
 		} else {
-			out.RestartNeeded = ptr(slices.Contains(info.StacksToRestart, row.Name))
+			out.RestartNeeded = new(slices.Contains(info.StacksToRestart, row.Name))
 		}
 		if shown, err := s.Agent.FirewallShow(limited, ops.FirewallShowIn{}); err != nil {
 			s.Log.Warn("firewall state", "error", err)
 		} else {
-			out.FirewallActive = ptr(shown.Ruleset != "")
+			out.FirewallActive = new(shown.Ruleset != "")
 		}
 		// The stored facts are still worth showing when the server can't tell the state of the containers.
 		if status, err := s.Agent.StackStatus(limited, ops.StackStatusIn{Name: row.Name}); err != nil {
 			s.Log.Warn("stack status", "stack", row.Name, "error", err)
 		} else {
-			out.Memory = ptr(status.Memory)
-			out.Containers = ptr(mapAll(status.Containers, func(c ops.Container) apigen.Container {
+			out.Memory = new(status.Memory)
+			out.Containers = new(mapAll(status.Containers, func(c ops.Container) apigen.Container {
 				return apigen.Container{ID: c.ID, Name: c.Name, Image: c.Image, State: c.State, Status: c.Status}
 			}))
 		}
@@ -201,7 +192,7 @@ func (s *Server) stackFields(row db.Stack, recipe recipes.Recipe) ([]apigen.Stac
 		}
 		field := apigen.StackField{Name: f.Name, Set: v != ""}
 		if f.Type != "password" {
-			field.Value = ptr(v)
+			field.Value = new(v)
 		}
 		out = append(out, field)
 	}
@@ -455,33 +446,28 @@ func (s *Server) CreateStack(ctx context.Context, in apigen.CreateStackRequestOb
 	}
 	note(ctx, "name", name)
 	note(ctx, "recipe", spec.recipe)
-	var jobID, stackID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+	var stackID int64
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		if err := dockerSteady(ctx, q); err != nil {
-			return err
+			return 0, err
 		}
 		if err := reservePorts(ctx, q, 0, spec.ports); err != nil {
-			return err
+			return 0, err
 		}
 		row, err := jobs.AddStack(ctx, q, s.Box, db.CreateStackParams{
 			Name: name, Recipe: spec.recipe, Compose: spec.compose, FieldsEnc: fields, EnvEnc: env, Limits: toJSON(spec.limits),
 			Ports: toJSON(spec.ports), CreatedAt: time.Now().Unix(),
 		})
 		if store.IsUnique(err) {
-			return badInput("name", "A stack with this name exists already.")
+			return 0, badInput("name", "A stack with this name exists already.")
 		}
 		if err != nil {
-			return err
+			return 0, err
 		}
 		stackID = row.ID
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "stack.apply", Title: "Create stack " + name, Lock: jobs.StackLock(row.ID), StackID: &row.ID, Args: jobs.StackArgs{StackID: row.ID}})
-		return err
+		return s.enqueueIn(ctx, q, jobs.Spec{Kind: "stack.apply", Title: "Create stack " + name, Lock: jobs.StackLock(row.ID), StackID: &row.ID, Args: jobs.StackArgs{StackID: row.ID}})
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.CreateStack202JSONResponse{JobID: jobID, StackID: &stackID}, nil
+	return apigen.CreateStack202JSONResponse{JobID: ref.JobID, StackID: &stackID}, err
 }
 
 // dockerSteady keeps a stack from starting while or after Docker is switched off. Run it in the transaction that adds the job.
@@ -515,36 +501,35 @@ func (s *Server) idleStack(ctx context.Context, q *db.Queries, id int64) (db.Sta
 }
 
 func (s *Server) UpdateStack(ctx context.Context, in apigen.UpdateStackRequestObject) (apigen.UpdateStackResponseObject, error) {
-	var jobID int64
 	unconfirmed := s.recentlyConfirmed(ctx, who(ctx)) // reads the database, so not within the transaction
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		row, err := s.idleStack(ctx, q, in.ID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if err := stillBase(ctx, stackState(row)); err != nil {
-			return err
+			return 0, err
 		}
 		if in.Body.Name != row.Name {
-			return badInput("name", "The name of a stack can't be changed.")
+			return 0, badInput("name", "The name of a stack can't be changed.")
 		}
 		note(ctx, "name", row.Name)
 		spec, err := s.buildStack(*in.Body, &row)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if unconfirmed != nil && spec.asksForPerson(row) && !approverConfirmed(ctx) {
-			return unconfirmed
+			return 0, unconfirmed
 		}
 		if err := spec.check(row.Name); err != nil {
-			return err
+			return 0, err
 		}
 		fields, env, err := s.sealStack(row.Name, spec)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if err := reservePorts(ctx, q, row.ID, spec.ports); err != nil {
-			return err
+			return 0, err
 		}
 		args := jobs.StackArgs{StackID: row.ID}
 		next := spec.stored(row, fields, env)
@@ -557,16 +542,11 @@ func (s *Server) UpdateStack(ctx context.Context, in apigen.UpdateStackRequestOb
 			next.Ports = toJSON(jobs.WithReleasing(spec.ports, jobs.StackPorts(row.Ports)))
 		}
 		if err := jobs.StoreStack(ctx, q, s.Box, next); err != nil {
-			return err
+			return 0, err
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "stack.apply", Title: "Update stack " + row.Name, Lock: jobs.StackLock(row.ID), StackID: &row.ID, Args: args})
-		return err
+		return s.enqueueIn(ctx, q, jobs.Spec{Kind: "stack.apply", Title: "Update stack " + row.Name, Lock: jobs.StackLock(row.ID), StackID: &row.ID, Args: args})
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.UpdateStack202JSONResponse{JobID: jobID}, nil
+	return apigen.UpdateStack202JSONResponse(ref), err
 }
 
 func (s *Server) ControlStack(ctx context.Context, in apigen.ControlStackRequestObject) (apigen.ControlStackResponseObject, error) {
@@ -576,11 +556,10 @@ func (s *Server) ControlStack(ctx context.Context, in apigen.ControlStackRequest
 		return nil, badInput("action", "Choose start, stop, restart or update.")
 	}
 	note(ctx, "action", action)
-	var jobID int64
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		row, err := s.idleStack(ctx, q, in.ID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		note(ctx, "name", row.Name)
 		spec := jobs.Spec{
@@ -590,43 +569,32 @@ func (s *Server) ControlStack(ctx context.Context, in apigen.ControlStackRequest
 		// A stack that was never set up has nothing to control; starting it tries the setup again.
 		if (row.State == jobs.StackPending || row.State == jobs.StackFailed) && action != "stop" {
 			if action == "update" {
-				return errStackNotStarted
+				return 0, errStackNotStarted
 			}
 			spec.Kind, spec.Args = "stack.apply", jobs.StackArgs{StackID: row.ID}
 		}
-		jobID, err = s.enqueueIn(ctx, q, spec)
-		return err
+		return s.enqueueIn(ctx, q, spec)
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.ControlStack202JSONResponse{JobID: jobID}, nil
+	return apigen.ControlStack202JSONResponse(ref), err
 }
 
 // DeleteStack is allowed while other jobs wait, so that a stack can never get stuck.
 func (s *Server) DeleteStack(ctx context.Context, in apigen.DeleteStackRequestObject) (apigen.DeleteStackResponseObject, error) {
-	var jobID int64
-	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		row, err := s.stack(ctx, q, in.ID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		note(ctx, "name", row.Name)
 		if err := q.SetStackState(ctx, db.SetStackStateParams{State: jobs.StackDeleting, ID: row.ID}); err != nil {
-			return err
+			return 0, err
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{
+		return s.enqueueIn(ctx, q, jobs.Spec{
 			Kind: "stack.delete", Title: "Delete stack " + row.Name + " and its volumes", Lock: jobs.StackLock(row.ID), StackID: &row.ID,
 			Args: jobs.StackArgs{StackID: row.ID},
 		})
-		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.DeleteStack202JSONResponse{JobID: jobID}, nil
+	return apigen.DeleteStack202JSONResponse(ref), err
 }
 
 func (s *Server) GetStackLogs(ctx context.Context, in apigen.GetStackLogsRequestObject) (apigen.GetStackLogsResponseObject, error) {
@@ -723,7 +691,7 @@ func (s *Server) StackConsole(ctx context.Context, in apigen.StackConsoleRequest
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Agent.StackExec(ops.WithActor(ctx, who(ctx).Name()), cmd)
+	out, err := s.Agent.StackExec(agentCtx(ctx), cmd)
 	if code := ops.ErrorCode(err); code != "" {
 		return nil, proto.Errorf(code, "%s", scrub(err.Error()))
 	}

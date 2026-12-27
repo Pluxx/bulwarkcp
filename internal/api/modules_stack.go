@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/languages"
@@ -48,15 +47,15 @@ func (c *scriptCalls) enter(user int64) (leave func(), err error) {
 	}, nil
 }
 
-// modulesFor lists the modules that have a page for an app.
-func (s *Server) modulesFor(ctx context.Context, recipe string) (*[]struct {
+// moduleLink is the unnamed type of the generated code.
+type moduleLink = struct {
 	Name  string `json:"name"`
 	Title string `json:"title"`
-}, error) {
-	out := []struct {
-		Name  string `json:"name"`
-		Title string `json:"title"`
-	}{}
+}
+
+// modulesFor lists the modules that have a page for an app.
+func (s *Server) modulesFor(ctx context.Context, recipe string) (*[]moduleLink, error) {
+	out := []moduleLink{}
 	if recipe == "" {
 		return &out, nil
 	}
@@ -66,10 +65,7 @@ func (s *Server) modulesFor(ctx context.Context, recipe string) (*[]struct {
 	}
 	for _, row := range rows {
 		if header := s.storedHeader(row); slices.Contains(header.Recipes, recipe) {
-			out = append(out, struct {
-				Name  string `json:"name"`
-				Title string `json:"title"`
-			}{row.Name, header.Title})
+			out = append(out, moduleLink{row.Name, header.Title})
 		}
 	}
 	return &out, nil
@@ -118,7 +114,7 @@ func (s *Server) askModule(ctx context.Context, stackID int64, name string, in a
 		return c, err
 	}
 	c.module, c.sha256, c.header = row.Name, row.Sha256, header
-	known := false
+	var known bool
 	if c.recipe, known, err = findRecipe(c.stack.Recipe); err != nil {
 		return c, err
 	}
@@ -142,7 +138,7 @@ func (s *Server) askModule(ctx context.Context, stackID int64, name string, in a
 	if err != nil {
 		return c, err
 	}
-	limited, cancel := context.WithTimeout(ops.WithActor(ctx, who(ctx).Name()), scriptLimit)
+	limited, cancel := context.WithTimeout(agentCtx(ctx), scriptLimit)
 	defer cancel()
 	c.answer, _, err = jobs.AskModule(limited, jobs.Scripts(s.Scripts), console, req)
 	if err != nil {
@@ -234,7 +230,7 @@ func (s *Server) ShowStackModule(ctx context.Context, in apigen.ShowStackModuleR
 	}
 	change := c.answer.Change
 	if change == nil {
-		return apigen.ShowStackModule200JSONResponse{Blocks: ptr(mapAll(c.answer.Blocks, blockOut))}, nil
+		return apigen.ShowStackModule200JSONResponse{Blocks: new(mapAll(c.answer.Blocks, blockOut))}, nil
 	}
 	sets, err := s.settingsOf(ctx, c)
 	if err != nil {
@@ -355,34 +351,28 @@ func (s *Server) ApplyStackModule(ctx context.Context, in apigen.ApplyStackModul
 	if err != nil {
 		return nil, err
 	}
-	var jobID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		row, err := s.idleStack(ctx, q, c.stack.ID)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		if toJSON(row) != toJSON(c.stack) {
-			return errModuleChanged
+			return 0, errModuleChanged
 		}
 		args := jobs.StackModuleArgs{Module: c.module, Sha256: c.sha256, Next: next, Light: true, Commands: c.answer.Change.Commands}
 		if c.answer.Change.Sets() {
 			args.Light = false
 			if args.Backup, err = wantsBackup(ctx, q, c, in.Body.WithoutBackup); err != nil {
-				return err
+				return 0, err
 			}
 			if err := reservePorts(ctx, q, row.ID, ports); err != nil {
-				return err
+				return 0, err
 			}
 			note(ctx, "backup", args.Backup)
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.StackModuleSpec(c.header.Title, args))
-		return err
+		return s.enqueueIn(ctx, q, jobs.StackModuleSpec(c.header.Title, args))
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.ApplyStackModule202JSONResponse{JobID: jobID}, nil
+	return apigen.ApplyStackModule202JSONResponse(ref), err
 }
 
 // wantsBackup: a plan that works is used even if the person would do without.

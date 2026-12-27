@@ -39,8 +39,7 @@ func aptGet(ctx context.Context, args ...string) error {
 		options = append(options, "-o", "Dpkg::Options::="+o)
 	}
 	_, err := exec.HostToEnd(ctx, exec.PackageUnit, exec.Cmd{Bin: exec.AptGet, Args: append(options, args...), Log: logLines(ctx), Env: aptEnv})
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		if m := expiredSource.FindStringSubmatch(failed.Output); m != nil {
 			return expiredKey(m[1])
 		}
@@ -61,8 +60,7 @@ func packagesReady(ctx context.Context) error {
 	progress(ctx, "An earlier package installation was interrupted. Finishing it with dpkg --configure -a")
 	args := append(slices.Clone(dpkgOptions), "--configure", "-a")
 	_, err = exec.HostToEnd(ctx, exec.PackageUnit, exec.Cmd{Bin: exec.Dpkg, Args: args, Log: logLines(ctx), Env: aptEnv})
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if _, ok := errors.AsType[*exec.Error](err); ok {
 		progress(ctx, "dpkg could not finish it alone")
 	} else if err != nil {
 		return err

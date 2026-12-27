@@ -6,10 +6,11 @@ December 2026 it has its own.
 
 ## Rules
 
-1. **Colour means something.** What is fine is grey with a small green tick. Red, amber and blue tints are for what a person should see.
-   Buttons and links are near-black (near-white in the dark theme); the brand red is only in the logo and the mark of the current section.
-2. **Three levels:** page (`bg`), sheet (`.card`: white, thin edge, radius 10), control (radius 7). Only what floats has a real shadow.
-3. **Size gives order:** page title 22, numbers 28, section title 15, text 13 to 14, notes 12. No capitals, no extra label above headings.
+1. **One accent, and colour means something.** Blue (`mark`) is for signs, bars, charts and what is chosen. Red, amber and green only show a state.
+   Buttons and links are near-black (near-white in the dark theme); the brand red is only in the logo.
+2. **Three levels:** page (`bg`), sheet (`.card`: white, thin edge, radius 5, soft shadow), control (radius 4; bars 2). A sheet that is a link lifts under the pointer;
+   what floats has a strong shadow.
+3. **Size gives order:** page title 22, numbers 30 (24 in charts), section title 15, text 13 to 14, notes 12. No capitals, no extra label above headings.
 4. **WCAG 2.2 AA in both themes.** Text at least 4.5:1 on every surface it can sit on, edges of fields and chart colours at least 3:1.
    Targets are at least 24px, with a finger (`pointer: coarse`) 40 to 44px. Usable at 360px and with the keyboard alone.
 5. **Never colour alone.** States also have a word and a sign. Links in text are underlined.
@@ -25,16 +26,18 @@ December 2026 it has its own.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `bg` | `#f4f5f7` | `#101216` | page behind the sheets; the sidebar is always dark |
+| `bg` | `#eff1f4` | `#0e1013` | page behind the sheets; the sidebar is always dark |
 | `surface` | `#ffffff` | `#181b20` | sheets, inputs, dialogs, top bar |
 | `surface-2`, `surface-3` | `#f6f7f9`, `#eaecef` | `#1e2127`, `#292d35` | headers, hover, current item |
 | `border` | `#e0e3e8` | `#2c3038` | edges of sheets, rules (decorative) |
 | `border-strong` | `#7d8592` | `#7f8896` | edges of fields, 3:1 or more |
 | `fg`, `muted`, `subtle` | `#14171c`, `#474e5a`, `#59616e` | `#eceef1`, `#b6bcc6`, `#9da5b1` | text, all readable |
 | `accent-fill` | `#1b1f27` | `#eceef1` | filled: primary button, checked box |
+| `mark`, `mark-soft` | `#2468bd`, `#e9f0f9` | `#5b9df0`, `#1c2a3d` | the accent and its ground (`.chip`) |
+| `--o-bar`, `--o-bar-high` | `#2468bd`, `#8a4600` | `#2f6fc0`, `#9a5a10` | usage bars, with white text on them |
 | `brand` | `#b3203a` | `#b3203a` | logo |
 | `danger`, `warning`, `success`, `info` | `#c1121f`, `#8a4600`, `#17692f`, `#14559e` | `#ff9a9a`, `#f2b65c`, `#86d98f`, `#8fc1ff` | states; each has a `-soft` tint as surface |
-| `--mon-1` to `--mon-4` | `#2468bd`, `#c8511f`, `#12855a`, `#a86f00` | `#5b9df0`, `#ea7a4a`, `#35b888`, `#dba22e` | chart lines, always in this order |
+| `--mon-1` to `--mon-4` | `#2468bd`, `#6f7886`, `#12855a`, `#a86f00` | `#5b9df0`, `#97a0ae`, `#35b888`, `#dba22e` | chart lines, always in this order |
 
 **Logo:** `ui/Logo.svelte` (and `web/static/favicon.svg`, the same drawing): a B with two blocks in its openings. LDB has the same square in dark blue.
 Use it at 28 or 56 px, never mirrored.
@@ -71,7 +74,7 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
 ## Components
 
 - **Buttons:** white with a thin edge; one filled `btn-primary` per area; `btn-danger` is outlined; `btn-ghost` for toolbars.
-- **Alerts** (`AlertItem.svelte`): a box in the tint of the severity, with its sign and a word for screen readers. The box at the top shows only title and time.
+- **Alerts** (`AlertItem.svelte`): a row with its sign on a tinted ground (`.chip`) and a word for screen readers. In the menu at the top, a tinted box with only title and time.
 - **States** (`State.svelte`): sign and word; tinted only when it needs attention. An unknown state shows as neutral text, never as success.
 - **Subtabs:** a page with several parts of its own (`SubTabs`) shows one at a time and keeps the open one in the address (`?tab=`). A field with an
   error opens its part. Not for parts that people compare.
@@ -87,11 +90,14 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
   countdown runs with one button to keep the change. Nothing done means the old settings return. A reload doesn't end the trial.
 - **Features that are off** are not shown at all: no greyed-out navigation, no advertising. Only their switch explains them. The one exception is Terminal, which people who can switch it on always see.
 - **Sidebar:** its switch sits at the top left and stays there; below the name is the version. Narrow shows only icons, at the same height as before.
-- **Motion:** soft, only for a change of state, and off with "reduce motion" of the system (only the theme still fades) or "Animations" in the account menu, which wins. Curves of Material 3 (`--o-ease`, `--o-spring`, `--o-fade`):
-  colours fade in 300 ms, moves take 500 ms and may overshoot a little, closing takes 220 ms. Fades start slowly: a curve that is half over in
-  the first frames looks like none. What is chosen is marked by one
-  marker that glides (`.segmented`, `.tabs`, `.nav-list`). A new theme fades the whole page in 600 ms. Nothing waits for motion: focus and
-  clicks work at once. Exits are in `lib/ui/motion.ts`. No blur, gradients or glow.
+- **Motion:** soft and slow enough to be seen, only for a change of state, and off with "reduce motion" of the system (only the theme still fades) or
+  "Animations" in the account menu, which wins. Curves are in `app.css` (`--o-ease`, `--o-spring`, `--o-fade`): colours fade in 350 ms, moves take 600 ms
+  and may overshoot a little, closing takes 280 ms. They start gently: a curve that is half over in the first frames looks like none.
+  - Parts of a page rise one after the other (`.view`, `.stagger`). What comes or goes in a list makes and closes its room (`fold`).
+  - Numbers that change roll (`Rolling.svelte`). Charts glide on to new values, and a ring at the end of the line marks the arrival (`uplot.ts`).
+  - What is chosen is marked by one marker that glides (`.segmented`, `.tabs`, `.nav-list`). A new theme spreads as a circle from its button.
+  - Nothing waits for motion: focus and clicks work at once. Animate `translate`, `scale`, `opacity` and `clip-path`; nothing runs while nothing changes.
+  - No blur or glow, and a gradient only under the first line of a chart.
 
 `web/tests/e2e` checks contrast, names, targets and reflow on every finished screen.
 

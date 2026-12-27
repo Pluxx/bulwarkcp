@@ -2,7 +2,7 @@ import type { Schemas } from '#lib/api/types.ts';
 import { APPS, appSetup, isApp } from './apps.ts';
 import { newSetup, type AdminSetup } from './wordpress.ts';
 
-export type SiteConfig = Schemas['SiteConfig'];
+type SiteConfig = Schemas['SiteConfig'];
 /** What a new site can be: the kinds of the API plus the apps that the panel installs. */
 export type Kind = SiteConfig['kind'] | keyof typeof APPS;
 

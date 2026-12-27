@@ -228,13 +228,7 @@ func (l *composeLinter) longPort(where string, n *yaml.Node) int {
 	if l.count[true] > before {
 		return 0
 	}
-	value := func(key string) string {
-		if c := child(n, key); c != nil {
-			return c.Value
-		}
-		return ""
-	}
-	return l.publish(value("target"), value("host_ip"), value("published"), value("target"))
+	return l.publish(valueOf(n, "target"), valueOf(n, "host_ip"), valueOf(n, "published"), valueOf(n, "target"))
 }
 
 // publish checks one mapping and returns the number of ports.
@@ -309,7 +303,7 @@ func (l *composeLinter) shortVolume(where, value string) {
 	l.volumeSource(where, parts[0])
 	l.containerPath(where, parts[1])
 	if len(parts) == 3 {
-		for _, option := range strings.Split(parts[2], ",") {
+		for option := range strings.SplitSeq(parts[2], ",") {
 			if !slices.Contains([]string{"ro", "rw", "z", "Z", "nocopy", "cached", "delegated", "consistent"}, option) {
 				l.block("volume-option", "%s: the option %q is not allowed", where, option)
 			}
@@ -326,10 +320,7 @@ func (l *composeLinter) volumeSource(where, source string) {
 }
 
 func (l *composeLinter) longVolume(where string, n *yaml.Node) {
-	kind := ""
-	if c := child(n, "type"); c != nil {
-		kind = c.Value
-	}
+	kind := valueOf(n, "type")
 	l.fields(where, n, map[string]func(string, *yaml.Node){
 		"type": func(at string, n *yaml.Node) { l.oneOf("volume-type", at, n, "volume", "bind", "tmpfs") },
 		"source": func(at string, n *yaml.Node) {

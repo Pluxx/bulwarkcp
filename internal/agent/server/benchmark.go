@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"errors"
-	"os"
 	"strings"
 
 	"golang.org/x/sys/unix"
@@ -39,7 +38,7 @@ func (a *Agent) SystemBenchmark(ctx context.Context, in ops.SystemBenchmarkIn) (
 		return out, err
 	}
 	defer unlock()
-	resolv, err := os.ReadFile("/etc/resolv.conf")
+	resolvers, err := nameServers()
 	if err != nil {
 		return out, err
 	}
@@ -50,7 +49,7 @@ func (a *Agent) SystemBenchmark(ctx context.Context, in ops.SystemBenchmarkIn) (
 				progress(ctx, "%s", line)
 			}
 		},
-	}, siteops.BenchmarkSandbox(siteops.Resolvers(string(resolv)))...)
+	}, siteops.BenchmarkSandbox(resolvers)...)
 	if err != nil {
 		return out, err
 	}

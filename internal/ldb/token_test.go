@@ -17,7 +17,7 @@ var testSecret = []byte(strings.Repeat("0123456789abcdef", 4))
 func TestSealMatchesLDB(t *testing.T) {
 	const want = "AQABAgMEBQYHCAkKC6n2hmXEYUQcxSM0imZQfyOIJi5D5u5AypfN7uf06DMklScIbhWtvP30ABhTZvhXV4dsF5udxeAPOnOmwu4hiUkL9XfjwsoPbxNmAH80GTlQO36D4LpX5-wmqg_5x11pVYDe7a5BA6ptfE3t6uAfjlRTxr2nYbkGp1y39ChNIPwSBLGdZlHweSmPO85yWpVMBfn-XnYBrBgE-hD7GfCeltVVoeFcert0GA"
 	plain, err := json.Marshal(claims{
-		Login: Login{Preset: "mariadb", User: "shop", Password: "p4ss-W0rd_p4ss-W0rd", Database: "shop"}, IssuedAt: 1700000000, Expires: 1700000060, Nonce: "AAECAwQFBgcICQoLDA0ODw",
+		Preset: "mariadb", User: "shop", Password: "p4ss-W0rd_p4ss-W0rd", Database: "shop", IssuedAt: 1700000000, Expires: 1700000060, Nonce: "AAECAwQFBgcICQoLDA0ODw",
 	})
 	if err != nil {
 		t.Fatal(err)

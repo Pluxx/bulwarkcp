@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func TestBatchIsRefused(t *testing.T) {
 	a.site("mine")
 	r := a.as(auth.RoleOwner).robot("bot", askingPolicy)
 	const call = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_sites","arguments":{}}}`
-	req := httptest.NewRequest("POST", "http://localhost:8443/api/mcp", strings.NewReader("["+call+","+call+"]"))
+	req := httptest.NewRequest(http.MethodPost, "http://localhost:8443/api/mcp", strings.NewReader("["+call+","+call+"]"))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("Authorization", "Bearer "+r.token)
@@ -61,7 +62,7 @@ func TestEveryCallChecksThePause(t *testing.T) {
 		a.enable("agents")
 		a.site("mine")
 		r := a.as(auth.RoleOwner).robot("bot", askingPolicy)
-		req := httptest.NewRequest("POST", "http://localhost:8443/api/mcp", nil)
+		req := httptest.NewRequest(http.MethodPost, "http://localhost:8443/api/mcp", nil)
 		req.Header.Set("Authorization", "Bearer "+r.token)
 		c, err := a.mcpCaller(httptest.NewRecorder(), req)
 		if err != nil {
@@ -252,7 +253,7 @@ func TestGrantsEndWithTheirRules(t *testing.T) {
 	r := owner.robot("bot", askingPolicy)
 	grant := func(policy string) int {
 		t.Helper()
-		err := a.storeGrant(t.Context(), agentGrant{policy: policy, GrantAgentParams: db.GrantAgentParams{AgentID: r.id, Tool: "x", SiteID: mine.ID, GrantedBy: owner.user.ID, ExpiresAt: time.Now().Add(similar).Unix()}})
+		err := a.storeGrant(t.Context(), agentGrant{policy: policy, AgentID: r.id, Tool: "x", SiteID: mine.ID, GrantedBy: owner.user.ID, ExpiresAt: time.Now().Add(similar).Unix()})
 		if err != nil {
 			t.Fatal(err)
 		}

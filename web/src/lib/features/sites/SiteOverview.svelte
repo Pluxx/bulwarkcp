@@ -11,7 +11,9 @@
   import Section from '#lib/ui/Section.svelte';
   import State from '#lib/ui/State.svelte';
   import { offLabel, switchOffHttps } from '#lib/features/certificates/https.ts';
+  import { databasesOptions } from '#lib/features/databases/queries.ts';
   import JobState from '#lib/features/jobs/JobState.svelte';
+  import { jobsOptions } from '#lib/features/jobs/queries.ts';
   import Time from '#lib/ui/Time.svelte';
   import { kindOf, uptimeOptions } from '#lib/features/monitoring/uptime.ts';
   import { failedDeploy } from './builds.ts';
@@ -43,7 +45,7 @@
   const units = createQuery(() => ({ queryKey: keys.sites.sub(site.id, 'units'), queryFn: () => ok(api.GET('/sites/{site_id}/units', params)), enabled: hasProcess(site.config.kind) && site.state !== 'pending' }));
   const git = createQuery(() => ({ queryKey: keys.sites.sub(site.id, 'git'), queryFn: () => ok(api.GET('/sites/{site_id}/git', params)), enabled: allowed('getGitDeploy') && site.config.kind !== 'proxy' && site.state !== 'pending' }));
   const backup = createQuery(() => ({ queryKey: keys.sites.sub(site.id, 'backup-status'), queryFn: () => ok(api.GET('/sites/{site_id}/backup-status', params)), enabled: allowed('getBackupStatus') }));
-  const jobs = createQuery(() => ({ queryKey: keys.jobs.list({ site: site.id }), queryFn: () => ok(api.GET('/jobs', { params: { query: { site_id: site.id } } })) }));
+  const jobs = createQuery(() => jobsOptions(site.id));
 
   const checks = createQuery(() => ({ ...uptimeOptions(), enabled: allowed('listUptime') }));
   const ORDER = ['down', 'unknown', 'up'];
@@ -57,7 +59,7 @@
   const memory = $derived(units.data?.find(({ name }) => name.endsWith('.slice'))?.memory || (units.data ?? []).reduce((sum, unit) => sum + unit.memory, 0));
   /** 0 until the server has filled in its default. */
   const limit = $derived(site.config.limits.memory_mb * 1024 ** 2);
-  const databases = createQuery(() => ({ queryKey: keys.databases.list({ site: site.id }), queryFn: () => ok(api.GET('/databases', { params: { query: { site_id: site.id } } })), enabled: allowed('listDatabases') }));
+  const databases = createQuery(() => ({ ...databasesOptions(site.id), enabled: allowed('listDatabases') }));
   const tls = $derived(tlsState(site));
   const app = $derived(isApp(site.app) ? APPS[site.app] : undefined);
   const facts = $derived<[string, string][]>([

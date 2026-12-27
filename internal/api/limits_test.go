@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ func (d *deadlines) SetReadDeadline(t time.Time) error { d.read = t; return nil 
 
 // visit is a request from the internet, or from this server when ip is empty.
 func (a *testAPI) visit(ip, path, body string) *deadlines {
-	r := httptest.NewRequest("POST", "http://localhost:8443/api"+path, strings.NewReader(body))
+	r := httptest.NewRequest(http.MethodPost, "http://localhost:8443/api"+path, strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	if ip != "" {
 		r = r.WithContext(context.WithValue(r.Context(), trustKey{}, true))

@@ -3,7 +3,6 @@ package api
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"errors"
 	"net/http"
 	"strings"
@@ -78,9 +77,9 @@ func (c *cloudSignIns) take(state string, session *db.Session, now time.Time) (c
 }
 
 func (s *Server) StartCloudSignIn(ctx context.Context, in apigen.StartCloudSignInRequestObject) (apigen.StartCloudSignInResponseObject, error) {
-	p := who(ctx)
-	if p.Session == nil {
-		return nil, problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
+	p, err := browser(ctx)
+	if err != nil {
+		return nil, err
 	}
 	wait, err := s.cloudTarget(ctx, *in.Body)
 	if err != nil {
@@ -152,11 +151,8 @@ func googleProject(clientID string) string {
 
 func (s *Server) cloudPlace(ctx context.Context, q *db.Queries, id int64) (*jobs.BackupPlace, error) {
 	target, err := q.GetBackupTarget(ctx, id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, errNotFound
-	}
 	if err != nil {
-		return nil, err
+		return nil, notFoundOr(err)
 	}
 	place, err := jobs.OpenTarget(s.Box, target)
 	if err != nil {
@@ -209,8 +205,7 @@ func (s *Server) FinishCloudSignIn(ctx context.Context, in apigen.FinishCloudSig
 }
 
 func signInProblem(err error) error {
-	var m cloudauth.Message
-	if errors.As(err, &m) {
+	if m, ok := errors.AsType[cloudauth.Message](err); ok {
 		return badInput("address", "%s", m)
 	}
 	return err

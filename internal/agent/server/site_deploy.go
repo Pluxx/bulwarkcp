@@ -14,9 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
-	"os/user"
 	"path"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -112,16 +110,21 @@ func runService(ctx context.Context, helper string, in any, stdout io.Writer, lo
 	return err
 }
 
+// askService is runService for one that answers.
+func askService(ctx context.Context, helper string, in, out any, log func(string), props []string) error {
+	reply := &limitedBuffer{max: proto.MaxFrame}
+	if err := runService(ctx, helper, in, reply, log, props); err != nil {
+		return err
+	}
+	return readAnswer(bytes.TrimSpace(reply.Bytes()), out)
+}
+
 func buildRelease(ctx context.Context, in siteops.BuildIn) error {
 	if err := ensureJobHome(in.Site); err != nil {
 		return err
 	}
-	reply := &boundedBuffer{max: proto.MaxFrame}
 	props := append(siteops.JobSandbox(in.Site), "RuntimeMaxSec=1800", siteops.EnvironmentFile(in.Site))
-	if err := runService(ctx, "deploy-build", in, reply, logLines(ctx), props); err != nil {
-		return err
-	}
-	return readAnswer(bytes.TrimSpace(reply.Bytes()), new(struct{}))
+	return askService(ctx, "deploy-build", in, new(struct{}), logLines(ctx), props)
 }
 
 func (a *Agent) SiteDeploy(ctx context.Context, in ops.SiteDeployIn) (out ops.SiteDeployOut, err error) {
@@ -220,15 +223,7 @@ func letNginxRead(ctx context.Context, name, release string) error {
 	if !deployed || site.Suspended || publicFolderOf(site) == "" {
 		return nil
 	}
-	server, err := nginxServer(ctx)
-	if err != nil {
-		return err
-	}
-	web, err := user.Lookup(server.User)
-	if err != nil {
-		return err
-	}
-	uid, err := strconv.Atoi(web.Uid)
+	uid, err := webUID(ctx)
 	if err != nil {
 		return err
 	}

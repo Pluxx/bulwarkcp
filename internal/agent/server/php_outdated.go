@@ -16,6 +16,10 @@ import (
 
 const cgroupRoot = "/sys/fs/cgroup/"
 
+func siteCgroup(site, unit string) string {
+	return cgroupRoot + "bulwarkcpsite.slice/" + render.SliceUnit(site) + "/" + unit
+}
+
 // outdatedSites lists the sites whose running PHP or app, or a library it uses, was replaced on disk. Packages only restart the
 // services they bring themselves, so without a restart a busy site keeps the hole that an update closed.
 func outdatedSites() []string {
@@ -26,7 +30,7 @@ func outdatedSites() []string {
 		files, _ := filepath.Glob(pattern) // fails only on a bad pattern
 		for _, file := range files {
 			name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
-			if runsReplacedPHP(cgroupRoot + "bulwarkcpsite.slice/" + render.SliceUnit(name) + "/" + unit(name)) {
+			if runsReplacedPHP(siteCgroup(name, unit(name))) {
 				names = append(names, name)
 			}
 		}
@@ -35,7 +39,7 @@ func outdatedSites() []string {
 	for _, file := range files {
 		name := strings.TrimSuffix(filepath.Base(file), ".json")
 		site, err := readSite(name)
-		if err == nil && site.Kind == "app" && runsReplaced(cgroupRoot+"bulwarkcpsite.slice/"+render.SliceUnit(name)+"/"+render.MainUnit(name), false) {
+		if err == nil && site.Kind == "app" && runsReplaced(siteCgroup(name, render.MainUnit(name)), false) {
 			names = append(names, name)
 		}
 	}

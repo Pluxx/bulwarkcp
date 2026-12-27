@@ -55,27 +55,29 @@ type model struct {
 	payer  jobs.AISpender
 }
 
-// askModel returns the chosen model when everything needed is in place and the person isn't asking too fast.
-func (s *Server) askModel(ctx context.Context, small bool) (m model, err error) {
+// askModel returns the chosen model, and what hides secrets from it, when everything needed is in place and the person isn't asking
+// too fast. The limit comes first, because it also covers how often secrets are opened.
+func (s *Server) askModel(ctx context.Context, small bool) (m model, masker *redact.Masker, err error) {
 	c, err := jobs.LoadAIConfig(ctx, s.Store)
 	if err != nil {
-		return m, err
+		return m, nil, err
 	}
 	if !c.Ready() {
-		return m, problem(http.StatusConflict, "not_set_up", "The assistant isn't set up yet. An owner can do this in the settings.")
+		return m, nil, problem(http.StatusConflict, "not_set_up", "The assistant isn't set up yet. An owner can do this in the settings.")
 	}
 	person := who(ctx)
 	if !s.ai.limit.allow("ask:"+strconv.FormatInt(person.User.ID, 10), questionsPerMin) {
-		return m, problem(http.StatusTooManyRequests, "rate_limited", "That was a lot of questions. Wait a minute.")
+		return m, nil, problem(http.StatusTooManyRequests, "rate_limited", "That was a lot of questions. Wait a minute.")
 	}
 	m.payer = jobs.AISpender{Store: s.Store, Purpose: jobs.ForAssistant, Pin: c.Pin(c.Provider, c.ModelFor(small)), UserID: person.User.ID, Share: budgetShare}
 	if person.Role().Has(auth.RoleOwner) {
 		m.payer.Share = 1
 	}
 	if m.client, err = s.module().Client(ctx, s.Store, s.Agent, s.Box, c, m.payer.Pin); err != nil {
-		return m, moduleProblem(err)
+		return m, nil, moduleProblem(err)
 	}
-	return m, nil
+	masker, err = s.knownSecrets(ctx, person)
+	return m, masker, err
 }
 
 func strictObject(properties map[string]any, required ...string) map[string]any {
@@ -142,11 +144,7 @@ func (s *Server) ExplainText(ctx context.Context, in apigen.ExplainTextRequestOb
 		Risk  string `json:"risk"`
 		Next  string `json:"next_step"`
 	}
-	m, err := s.askModel(ctx, true) // first, since it also limits how often secrets are opened
-	if err != nil {
-		return nil, err
-	}
-	masker, err := s.knownSecrets(ctx, who(ctx))
+	m, masker, err := s.askModel(ctx, true)
 	if err != nil {
 		return nil, err
 	}
@@ -260,11 +258,7 @@ func (s *Server) DraftConfig(ctx context.Context, in apigen.DraftConfigRequestOb
 		Value       string `json:"value"`
 		Explanation string `json:"explanation"`
 	}
-	m, err := s.askModel(ctx, true) // first, since it also limits how often secrets are opened
-	if err != nil {
-		return nil, err
-	}
-	masker, err := s.knownSecrets(ctx, who(ctx)) // the rule needs the real address, the model doesn't
+	m, masker, err := s.askModel(ctx, true) // the rule needs the real address, the model doesn't
 	if err != nil {
 		return nil, err
 	}

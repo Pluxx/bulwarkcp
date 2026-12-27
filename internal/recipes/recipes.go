@@ -169,17 +169,10 @@ func (r *Recipe) check() error {
 	case r.Resources.MinMemoryMB < 256 || r.Resources.MemoryMB < r.Resources.MinMemoryMB || r.Resources.CPUPercent < 5 || r.Resources.Tasks < 64:
 		return errors.New("resources are missing or too small")
 	}
-	if err := r.checkFields(); err != nil {
-		return err
-	}
-	if err := r.checkPorts(); err != nil {
-		return err
-	}
-	if err := r.checkLogin(); err != nil {
-		return err
-	}
-	if err := r.checkModule(); err != nil {
-		return err
+	for _, check := range []func() error{r.checkFields, r.checkPorts, r.checkLogin, r.checkModule} {
+		if err := check(); err != nil {
+			return err
+		}
 	}
 	for name := range r.Env {
 		if !envPattern.MatchString(name) || strings.HasPrefix(name, "DOCKER_") || strings.HasPrefix(name, "COMPOSE_") {

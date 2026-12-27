@@ -84,10 +84,7 @@ func guardSSHPorts(ports []int, released []string) error {
 // got one: nothing can stay behind that nobody finds again.
 func replaceGuard(top int, pin string, kind uint32, ports []int, network uint64) error {
 	if len(ports) == 0 {
-		if err := os.Remove(pin); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
+		return ignoreMissing(os.Remove(pin))
 	}
 	program, err := loadGuard(kind, bindGuard(ports, network))
 	if err != nil {

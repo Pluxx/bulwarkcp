@@ -11,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -146,7 +147,7 @@ func sendTest(ctx context.Context, in io.Reader) error {
 	if err := onlyTo(relay.Port); err != nil {
 		return err
 	}
-	return deliver(ctx, relay, testLetter(relay, job.To, time.Now()), &emptyReader{}, nil)
+	return deliver(ctx, relay, testLetter(relay, job.To, time.Now()), strings.NewReader(""), nil)
 }
 
 func testLetter(relay Relay, to string, now time.Time) letter {
@@ -155,7 +156,3 @@ func testLetter(relay Relay, to string, now time.Time) letter {
 	m.header += "This server can send messages through your mail provider.\n"
 	return m
 }
-
-type emptyReader struct{}
-
-func (emptyReader) Read([]byte) (int, error) { return 0, io.EOF }

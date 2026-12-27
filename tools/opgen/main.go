@@ -31,16 +31,23 @@ type field struct {
 type fields []field
 
 func (f *fields) UnmarshalYAML(n *yaml.Node) error {
+	return decodeEntries(n, field{}, func(name string, x field) {
+		x.Name = name
+		*f = append(*f, x)
+	})
+}
+
+// decodeEntries reads the values of a mapping in their order. Each starts as a copy of preset.
+func decodeEntries[T any](n *yaml.Node, preset T, add func(name string, x T)) error {
 	for i := 0; i < len(n.Content); i += 2 {
-		var x field
+		x := preset
 		if err := onlyKeys(n.Content[i+1], x); err != nil {
 			return fmt.Errorf("%s: %w", n.Content[i].Value, err)
 		}
 		if err := n.Content[i+1].Decode(&x); err != nil {
 			return err
 		}
-		x.Name = n.Content[i].Value
-		*f = append(*f, x)
+		add(n.Content[i].Value, x)
 	}
 	return nil
 }
@@ -49,8 +56,8 @@ func (f *fields) UnmarshalYAML(n *yaml.Node) error {
 func onlyKeys(n *yaml.Node, into any) error {
 	known := map[string]bool{}
 	t := reflect.TypeOf(into)
-	for i := range t.NumField() {
-		known[t.Field(i).Tag.Get("yaml")] = true
+	for field := range t.Fields() {
+		known[field.Tag.Get("yaml")] = true
 	}
 	for i := 0; n.Kind == yaml.MappingNode && i < len(n.Content); i += 2 {
 		if key := n.Content[i].Value; key == "" || !known[key] {
@@ -96,18 +103,10 @@ func (o *orderedTypes) UnmarshalYAML(n *yaml.Node) error {
 type orderedOps []op
 
 func (o *orderedOps) UnmarshalYAML(n *yaml.Node) error {
-	for i := 0; i < len(n.Content); i += 2 {
-		x := op{Timeout: 30}
-		if err := onlyKeys(n.Content[i+1], x); err != nil {
-			return fmt.Errorf("%s: %w", n.Content[i].Value, err)
-		}
-		if err := n.Content[i+1].Decode(&x); err != nil {
-			return err
-		}
-		x.Name = n.Content[i].Value
+	return decodeEntries(n, op{Timeout: 30}, func(name string, x op) {
+		x.Name = name
 		*o = append(*o, x)
-	}
-	return nil
+	})
 }
 
 var initialisms = map[string]string{

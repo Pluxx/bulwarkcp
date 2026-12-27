@@ -5,13 +5,12 @@ import { newLogCheck, type LogState } from './logcheck.ts';
 import { newCatalog } from './metrics.ts';
 import { newRevisions } from './history.ts';
 import { newModules, type ModuleState } from './modules.ts';
+import { DAY, MIB } from './shared.ts';
 
 type S = components['schemas'];
 export type Listener = (event: { type: string; site_id: number | null; data: unknown }) => void;
 
 export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck', 'diskhealth', 'mail', 'quota'];
-const MIB = 1024 ** 2;
-const DAY = 86_400;
 
 export const siteConfig = (domain: string, more: Partial<S['SiteConfig']> = {}): S['SiteConfig'] => ({
   kind: 'php', domains: [domain], redirect_domains: [`www.${domain}`], docroot: 'public', php_version: '8.4',

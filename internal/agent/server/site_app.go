@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -137,7 +136,7 @@ func (a *Agent) SiteAppInstall(ctx context.Context, in ops.SiteAppInstallIn) (ou
 
 	if job.app.Admin {
 		clear := siteops.ClearDatabaseIn{Site: in.Name, PHP: job.setup.PHP, Database: job.setup.Database, Ours: found.Ours}
-		if err := appService(ctx, "app-database", clear, new(struct{}), nil, siteops.AppSetupSandbox(in.Name)); err != nil {
+		if err := askService(ctx, "app-database", clear, new(struct{}), nil, siteops.AppSetupSandbox(in.Name)); err != nil {
 			return out, err
 		}
 	}
@@ -152,7 +151,7 @@ func (a *Agent) SiteAppInstall(ctx context.Context, in ops.SiteAppInstallIn) (ou
 			return out, err
 		}
 	}
-	if err := appService(ctx, "app-setup", job.setup, new(struct{}), nil, siteops.AppSetupSandbox(in.Name)); err != nil {
+	if err := askService(ctx, "app-setup", job.setup, new(struct{}), nil, siteops.AppSetupSandbox(in.Name)); err != nil {
 		return out, err
 	}
 	if _, err := asSite[struct{}](ctx, in.Name, "app-activate", job.activate); err != nil {
@@ -235,24 +234,16 @@ func discardApp(ctx context.Context, site string) error {
 	return inParent(dir, func(parent *os.Root, name string) error { return parent.Remove(name) })
 }
 
-func appService(ctx context.Context, helper string, in, out any, log func(string), props []string) error {
-	reply := &boundedBuffer{max: proto.MaxFrame}
-	if err := runService(ctx, helper, in, reply, log, props); err != nil {
-		return err
-	}
-	return readAnswer(bytes.TrimSpace(reply.Bytes()), out)
-}
-
 var plainVersion = lazyre.New(`^[0-9A-Za-z.+-]{1,40}$`)
 
 func fetchApp(ctx context.Context, job appJob) (string, error) {
-	resolv, err := os.ReadFile("/etc/resolv.conf")
+	resolvers, err := nameServers()
 	if err != nil {
 		return "", err
 	}
 	var v siteops.AppVersion
-	props := siteops.AppFetchSandbox(job.setup.Site, siteops.Resolvers(string(resolv)))
-	if err := appService(ctx, "app-fetch", job.fetch, &v, logLines(ctx), props); err != nil {
+	props := siteops.AppFetchSandbox(job.setup.Site, resolvers)
+	if err := askService(ctx, "app-fetch", job.fetch, &v, logLines(ctx), props); err != nil {
 		return "", err
 	}
 	if !plainVersion.MatchString(v.Version) {

@@ -91,19 +91,14 @@ func (s *Server) showLogCheck(ctx context.Context, check db.LogCheck) (*apigen.L
 	out.Ai = &apigen.LogAi{Provider: ai.Provider, Model: ai.Model, Message: ai.Message, Tries: ai.Tries, Findings: mapAll(ai.Findings, func(f jobs.LogFinding) apigen.LogAiFinding {
 		return apigen.LogAiFinding{Note: f.Note, Counts: mapAll(f.Rows, count)}
 	})}
-	if ai.Verdict != "" {
-		out.Ai.Verdict = ptr(apigen.LogVerdict(ai.Verdict))
-	}
-	if ai.NextAt != 0 {
-		out.Ai.NextAt = &ai.NextAt
-	}
+	out.Ai.Verdict, out.Ai.NextAt = some(apigen.LogVerdict(ai.Verdict)), some(ai.NextAt)
 	return out, nil
 }
 
 func logCount(r jobs.LogRow, names map[int64]string) apigen.LogCount {
 	out := apigen.LogCount{What: r.What, Title: jobs.LogTitle(r.What), Now: r.Now, Usual: r.Usual, Percent: jobs.LogPercent(r.What), Verdict: apigen.LogVerdict(cmp.Or(r.Rule, protocol.VerdictOK))}
 	if r.SiteID != 0 {
-		out.SiteID, out.Site = &r.SiteID, ptr(names[r.SiteID])
+		out.SiteID, out.Site = &r.SiteID, new(names[r.SiteID])
 	}
 	return out
 }
@@ -165,7 +160,7 @@ func (s *Server) UpdateLogCheck(ctx context.Context, in apigen.UpdateLogCheckReq
 	if err != nil {
 		return nil, err
 	}
-	return apigen.UpdateLogCheck204Response{}, s.aiChanged(ctx)
+	return apigen.UpdateLogCheck204Response{}, s.tellPages(ctx)
 }
 
 func checkLogCheckAI(b *apigen.LogCheckSettings) error {

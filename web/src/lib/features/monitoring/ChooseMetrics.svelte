@@ -8,9 +8,9 @@
   import { toast } from '#lib/toast.svelte.ts';
   import Dialog from '#lib/ui/Dialog.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
-  import Icon from '#lib/ui/Icon.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import { filterRows } from '#lib/ui/rows.ts';
+  import SearchField from '#lib/ui/SearchField.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import { groupName, unitName } from './texts.ts';
   import { GROUPS, type Metric } from './series.ts';
@@ -46,10 +46,7 @@
   <p class="mb-3 text-[13px] text-muted">{t('why')}</p>
   {#if form.message}<div class="mb-3"><Notice type="error">{form.message}</Notice></div>{/if}
   <div class="mb-3 flex flex-wrap items-center gap-2">
-    <div class="relative min-w-0 flex-1 basis-56">
-      <Icon name="search" class="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
-      <input type="search" class="input ps-8" placeholder={t('search')} aria-label={t('search')} bind:value={query} />
-    </div>
+    <SearchField class="flex-1 basis-56" label={t('search')} small={false} bind:value={query} />
     <span class="text-xs text-subtle" role="status">{t('count', { shown: chosen.size, total: catalog.length })}</span>
   </div>
   {#each groups as { group, metrics } (group)}

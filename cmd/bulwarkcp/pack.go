@@ -30,8 +30,7 @@ func installPack(file string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), packTimeout)
 	defer cancel()
 	_, err = exec.Run(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"pack-install", path}, Log: func(line string) { fmt.Println(line) }})
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if _, ok := errors.AsType[*exec.Error](err); ok {
 		return errors.New("the pack was not installed") // the reason is on the screen
 	}
 	return err

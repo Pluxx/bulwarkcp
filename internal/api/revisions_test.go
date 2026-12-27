@@ -161,7 +161,7 @@ func TestUndoKeepsTheWayIn(t *testing.T) {
 	id := owner.history("?kind=settings")[0].ID
 	a.exec("INSERT INTO settings (key, value) VALUES (?, 'panel.test') ON CONFLICT (key) DO UPDATE SET value = excluded.value", jobs.SettingHostname)
 
-	r := httptest.NewRequest("POST", "https://panel.test/api"+undoPath(id), nil)
+	r := httptest.NewRequest(http.MethodPost, "https://panel.test/api"+undoPath(id), nil)
 	r = r.WithContext(context.WithValue(r.Context(), trustKey{}, true))
 	for k, v := range map[string]string{"X-Real-IP": "203.0.113.9", "X-Forwarded-Proto": "https", "X-CSRF-Token": owner.csrf} {
 		r.Header.Set(k, v)

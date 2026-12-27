@@ -130,8 +130,7 @@ func (s stack) checkReading(ctx context.Context, project string) error {
 		"ProtectProc=invisible", "RestrictNamespaces=yes", "CapabilityBoundingSet=", "TemporaryFileSystem=/srv:ro /run:ro",
 		"InaccessiblePaths=-/etc/bulwarkcp -/var/lib/docker", "MemoryMax=512M", "TasksMax=128", "RuntimeMaxSec=60", "Slice="+s.slice(),
 	)
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		failed.Name = "docker compose"
 		return proto.Errorf("invalid", "compose: %v", err)
 	}
@@ -270,8 +269,7 @@ func (s stack) runHelper(ctx context.Context, name string, input any, out io.Wri
 	}
 	props := append(s.confinement(ctx), "NoNewPrivileges=yes", "ReadWritePaths="+s.home, "PrivateDevices=yes")
 	text, err := exec.Host(ctx, c, props...)
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		failed.Name = map[string]string{"stack-compose": "docker compose", "stack-exec": "the command", "stack-containers": "Docker"}[name]
 	}
 	return text, err
@@ -320,8 +318,7 @@ func stackComposeHelper([]string) error {
 		last = line
 	}
 	_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Docker, Args: call.Args, Env: env, Dir: os.Getenv("HOME"), Stdin: strings.NewReader(call.Project), Stdout: os.Stdout, Log: log})
-	var failed *exec.Error
-	if errors.As(err, &failed) { // its output is already on stderr
+	if failed, ok := errors.AsType[*exec.Error](err); ok { // its output is already on stderr
 		os.Exit(max(failed.Code, 1))
 	}
 	return err
@@ -415,8 +412,8 @@ func byTime(lines []string) []string {
 func lastLines(lines []string, count int) []string {
 	lines = lines[max(0, len(lines)-count):]
 	size := 0
-	for i := len(lines) - 1; i >= 0; i-- {
-		quoted, _ := json.Marshal(lines[i])
+	for i, line := range slices.Backward(lines) {
+		quoted, _ := json.Marshal(line)
 		if size += len(quoted) + 1; size > maxLogBytes {
 			return lines[i+1:]
 		}

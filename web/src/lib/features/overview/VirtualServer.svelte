@@ -3,6 +3,7 @@
   import { metric as amount, number } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  import Rolling from '#lib/ui/Rolling.svelte';
 
   const t = messages('overview.virtual', {
     title: 'Signs of a shared or overloaded host', steal: 'Taken by the host', memory: 'Everything waits for memory', disks: 'Everything waits for disks', killed: 'Ended for lack of memory', swap: 'Swap traffic', latency: 'Time per disk access', firewall: 'Firewall table used', repeated: 'Repeated packets', hour: 'in the last hour',
@@ -46,7 +47,7 @@
     <div class="min-w-0" title={help}>
       <dt class="text-xs break-words hyphens-auto text-muted">{label}</dt>
       <dd class="mt-0.5 flex flex-wrap items-center gap-x-1.5 {bad ? 'text-warning' : ''}">
-        {#if bad}<Icon name="triangle-alert" class="size-3.5" />{/if}<span class="text-[15px] font-semibold whitespace-nowrap tabular-nums">{text}</span>
+        {#if bad}<Icon name="triangle-alert" class="size-3.5" />{/if}<span class="text-[15px] font-semibold whitespace-nowrap"><Rolling {text} /></span>
         {#if note}<span class="text-xs text-muted">{note}</span>{/if}
         {#if help}<span class="sr-only">. {help}</span>{/if}
       </dd>

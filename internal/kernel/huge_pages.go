@@ -14,8 +14,8 @@ const (
 	hugePagesHeader = "# Managed by BulwarkCP."
 )
 
-// HugePagesMode is what the kernel gets. Debian's default is "always"; MariaDB then holds tens of MB that it never fills.
-func HugePagesMode(saveMemory bool) string {
+// hugePagesMode is what the kernel gets. Debian's default is "always"; MariaDB then holds tens of MB that it never fills.
+func hugePagesMode(saveMemory bool) string {
 	if saveMemory {
 		return "madvise"
 	}
@@ -24,7 +24,7 @@ func HugePagesMode(saveMemory bool) string {
 
 func HugePagesConfig(saveMemory bool) string {
 	return hugePagesHeader + ` Change it in the panel under Settings, or delete this line: BulwarkCP then leaves the file alone.
-w ` + HugePagesSwitch + " - - - - " + HugePagesMode(saveMemory) + "\n"
+w ` + HugePagesSwitch + " - - - - " + hugePagesMode(saveMemory) + "\n"
 }
 
 // SavesMemory reads the setting. It is nil on servers where BulwarkCP doesn't manage it.

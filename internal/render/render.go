@@ -25,10 +25,6 @@ const (
 	RunDir    = "/run/bulwarkcp-site/"
 	// FrankenDir is also the working folder of FrankenPHP: PHP reads a php.ini there, so only root may write to it.
 	FrankenDir = ConfigDir + "frankenphp"
-
-	// PanelPort and LDBPort are the loopback ports of the panel itself.
-	PanelPort = validate.PanelPort
-	LDBPort   = validate.LDBPort
 )
 
 // Group says who besides root may read a file.
@@ -38,7 +34,6 @@ const (
 	GroupRoot Group = iota
 	GroupSite
 	GroupWeb // nginx's group
-	GroupLDB
 )
 
 type File struct {
@@ -382,11 +377,8 @@ func SiteFiles(s SiteInput) ([]File, error) {
 
 // Vhost renders only the nginx config of a site.
 func Vhost(s SiteInput) (File, error) {
-	files, err := renderAll([]item{{true, "vhost.tmpl", File{Path: VhostPath(s.Name), Mode: 0o600}}}, s)
-	if err != nil {
-		return File{}, err
-	}
-	return files[0], nil
+	content, err := execute("vhost.tmpl", s)
+	return File{Path: VhostPath(s.Name), Content: content, Mode: 0o600}, err
 }
 
 // Redact hides the values of a secret file and keeps its names.

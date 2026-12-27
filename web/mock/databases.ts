@@ -1,21 +1,19 @@
 import { customerOf, find, MockError, startJob, type Handler } from './handlers.ts';
 import type { components } from '../src/lib/api/schema.d.ts';
+import { MIB, perWorld } from './shared.ts';
 import type { World } from './world.ts';
 
 type S = components['schemas'];
 
-const MIB = 1024 ** 2;
 const TITLES = { mariadb: 'MariaDB', postgresql: 'PostgreSQL', ldb: 'LDB' } as Record<string, string>;
 /** Installed per world: PostgreSQL is there, LDB has to be installed first. */
-const installed = new WeakMap<World, Set<string>>();
-const componentsOf = (world: World) => installed.get(world) ?? installed.set(world, new Set(['mariadb', 'postgresql', 'docker', 'php8.4', 'nginx', 'ssh', 'git', 'wp-cli'])).get(world)!;
+const { get: componentsOf } = perWorld(() => new Set(['mariadb', 'postgresql', 'docker', 'php8.4', 'nginx', 'ssh', 'git', 'wp-cli']));
 const SOURCES = [['mariadb', 'MariaDB', 'Ubuntu'], ['postgresql', 'PostgreSQL', 'Ubuntu'], ['ldb', 'LDB', 'Part of BulwarkCP'], ['docker', 'Docker', 'Docker'], ['php8.4', 'PHP 8.4', 'ondrej/php'], ['frankenphp8.5', 'FrankenPHP (PHP 8.5)', 'pkg.henderkes.com'], ['redis', 'Redis', 'Ubuntu'], ['nginx', 'nginx', 'nginx.org'], ['ssh', 'OpenSSH', 'Ubuntu'], ['git', 'Git', 'Ubuntu'], ['composer', 'Composer', 'getcomposer.org'], ['wp-cli', 'WP-CLI', 'wp-cli.org']] as const;
 export const mockComponents = (world: World) => SOURCES.map(([id, name, source]) => ({ id, name, source, cost: 'About 200 MB of disk space.', installed: componentsOf(world).has(id) }));
 
 export const frankenVersion = (world: World) => (componentsOf(world).has('frankenphp8.5') ? '8.5' : undefined);
 
-const memory = new WeakMap<World, Map<string, S['DatabaseMemoryServer']['profile']>>();
-const memoryOf = (world: World) => memory.get(world) ?? memory.set(world, new Map()).get(world)!;
+const { get: memoryOf } = perWorld(() => new Map<string, S['DatabaseMemoryServer']['profile']>());
 
 export const databaseHandlers = {
   getDatabaseMemory: ({ world }): S['DatabaseMemory'] => ({

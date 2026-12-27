@@ -118,11 +118,7 @@ func (s *Server) UpdateChannel(ctx context.Context, in apigen.UpdateChannelReque
 }
 
 func (s *Server) DeleteChannel(ctx context.Context, in apigen.DeleteChannelRequestObject) (apigen.DeleteChannelResponseObject, error) {
-	n, err := s.Store.DeleteChannel(ctx, in.ID)
-	if err == nil && n == 0 {
-		return nil, errNotFound
-	}
-	return apigen.DeleteChannel204Response{}, err
+	return apigen.DeleteChannel204Response{}, found(s.Store.DeleteChannel(ctx, in.ID))
 }
 
 // sendMessage is replaced in tests.

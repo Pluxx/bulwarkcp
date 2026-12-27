@@ -21,7 +21,7 @@ const maxOwnAddresses = 256
 
 // ownAddresses lists the addresses of this server that others can reach. The agent has no network of its own and so can't see them.
 func ownAddresses(ctx context.Context, props ...string) (out []netip.Addr, err error) {
-	stdout := cappedBuffer{limit: 64 << 10}
+	stdout := limitedBuffer{max: 64 << 10}
 	props = append([]string{"DynamicUser=yes", "ProtectSystem=strict", "ProtectHome=yes", "NoNewPrivileges=yes", "CapabilityBoundingSet=",
 		"RestrictAddressFamilies=AF_NETLINK"}, props...)
 	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"own-addresses"}, Stdout: &stdout}, props...); err != nil {
@@ -74,14 +74,19 @@ func reachableAddresses(found []net.Addr) []netip.Addr {
 	return out[:min(len(out), maxOwnAddresses)]
 }
 
-// resolverAddresses are the DNS servers in resolv.conf.
-func resolverAddresses() ([]netip.Addr, error) {
+// nameServers are the DNS servers in resolv.conf.
+func nameServers() ([]string, error) {
 	text, err := os.ReadFile("/etc/resolv.conf")
+	return siteops.Resolvers(string(text)), err
+}
+
+func resolverAddresses() ([]netip.Addr, error) {
+	servers, err := nameServers()
 	if err != nil {
 		return nil, err
 	}
 	var out []netip.Addr
-	for _, r := range siteops.Resolvers(string(text)) {
+	for _, r := range servers {
 		if a, err := netip.ParseAddr(r); err == nil && !a.IsUnspecified() {
 			out = append(out, a)
 		}

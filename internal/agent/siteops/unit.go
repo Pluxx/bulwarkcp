@@ -62,8 +62,8 @@ func Sandbox(site string) []string {
 		"User=s_" + site,
 		"Slice=bulwarkcpsite-" + site + ".slice",
 		"TemporaryFileSystem=/srv/sites:ro", // other sites do not exist for this one
-		"BindReadOnlyPaths=" + SiteDir(site),
-		"ReadWritePaths=" + AppDir(site) + " " + SiteDir(site) + "/tmp",
+		"BindReadOnlyPaths=" + siteDir(site),
+		"ReadWritePaths=" + AppDir(site) + " " + siteDir(site) + "/tmp",
 		hiddenSettings,
 	}, isolation...)
 }
@@ -78,7 +78,7 @@ func ReadingSandbox(site string) []string {
 
 // HomeDir is the home of scheduled commands and builds. The website can't write to it, only to the site's tmp: programs read their
 // settings here, and these may name code to run.
-func HomeDir(site string) string { return SiteDir(site) + "/home" }
+func HomeDir(site string) string { return siteDir(site) + "/home" }
 
 // JobSandbox is the Sandbox for commands that use HomeDir.
 func JobSandbox(site string) []string { return append(Sandbox(site), "ReadWritePaths=-"+HomeDir(site)) }
@@ -88,8 +88,8 @@ func EnvironmentFile(site string) string {
 	return "EnvironmentFile=-/etc/bulwarkcp/env/" + site + ".env"
 }
 
-// NodeBin returns the folder of the newest installed Node.js, or "".
-func NodeBin() string {
+// nodeBin returns the folder of the newest installed Node.js, or "".
+func nodeBin() string {
 	found, _ := filepath.Glob(nodeRuntimes + "/*/bin")
 	major := func(dir string) int {
 		n, _ := strconv.Atoi(path.Base(path.Dir(dir)))
@@ -104,7 +104,7 @@ func NodeBin() string {
 
 // SearchPath is the PATH of a site's commands. first comes before everything else.
 func SearchPath(first ...string) string {
-	return strings.Join(slices.DeleteFunc(append(first, NodeBin(), systemPath), func(s string) bool { return s == "" }), ":")
+	return strings.Join(slices.DeleteFunc(append(first, nodeBin(), systemPath), func(s string) bool { return s == "" }), ":")
 }
 
 // ThreadSafePHP stands for the PHP that belongs to FrankenPHP, where PHPBinary takes a version.
@@ -148,7 +148,7 @@ func ResolveCommand(site, phpVersion string, command []string) (resolved []strin
 }
 
 func lookup(name string) string {
-	for _, dir := range strings.Split(SearchPath(), ":") {
+	for dir := range strings.SplitSeq(SearchPath(), ":") {
 		if file := dir + "/" + name; executable(file) == nil {
 			return file
 		}

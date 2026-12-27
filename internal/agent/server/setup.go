@@ -18,7 +18,6 @@ import (
 	"os"
 	"os/user"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -148,13 +147,11 @@ func inGroup(username, group string) (bool, error) {
 
 // prepareACME works as the panel's user, who owns the folder and could place links in it.
 func prepareACME(ctx context.Context, server render.Server) error {
-	u, err := user.Lookup(panelUser)
+	id, err := panelIdentity()
 	if err != nil {
 		return err
 	}
-	uid, err1 := strconv.Atoi(u.Uid)
-	gid, err2 := strconv.Atoi(u.Gid)
-	if err := errors.Join(err1, err2, ensureFolder(panelHome, 0o750, uid, gid)); err != nil {
+	if err := ensureFolder(panelHome, 0o750, id.uid, id.gid); err != nil {
 		return err
 	}
 	_, err = exec.Run(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"setup-acme", server.User}, User: panelUser})
@@ -262,10 +259,8 @@ func setupNginx(ctx context.Context, server render.Server, ldb, openLDB bool) (e
 			return err
 		}
 	}
-	for _, f := range files {
-		if _, err := tx.Write(f.Path, []byte(f.Content), f.Mode, 0); err != nil {
-			return err
-		}
+	if err := writeRendered(&tx, files...); err != nil {
+		return err
 	}
 	if restoreDefault, err = removeDefaultSite(ctx, &tx); err != nil {
 		return err
@@ -377,6 +372,16 @@ func unmodified(ctx context.Context, path string) (bool, error) {
 	return strings.Contains(list, " "+path+" "+hex.EncodeToString(sum[:])), err
 }
 
+// writeRendered writes files that belong to root alone. The caller ends tx.
+func writeRendered(tx *fsx.Txn, files ...render.File) error {
+	for _, f := range files {
+		if _, err := tx.Write(f.Path, []byte(f.Content), f.Mode, 0); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // nginxListens catches what "nginx -t" can't see: another program on port 80 or 443.
 func nginxListens(ctx context.Context) error {
 	for range 25 {
@@ -385,10 +390,8 @@ func nginxListens(ctx context.Context) error {
 		if http && https {
 			return nil
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(startPoll):
+		if err := sleep(ctx, startPoll); err != nil {
+			return err
 		}
 	}
 	return errors.New("nginx does not listen on port 80 and 443; is another web server running?")

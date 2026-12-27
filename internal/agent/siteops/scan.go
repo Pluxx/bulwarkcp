@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -175,10 +176,8 @@ func changedRecently(st fs.FileInfo) bool {
 }
 
 func suspiciousCode(php phpSource) (reasons []string) {
-	seen := map[string]bool{}
 	add := func(reason string) {
-		if !seen[reason] {
-			seen[reason] = true
+		if !slices.Contains(reasons, reason) {
 			reasons = append(reasons, reason)
 		}
 	}

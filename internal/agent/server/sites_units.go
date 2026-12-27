@@ -53,11 +53,7 @@ func unitTable(ctx context.Context, units []string, names ...string) (map[string
 	}
 	out := map[string]map[string]string{}
 	for block := range strings.SplitSeq(strings.TrimSpace(text), "\n\n") {
-		values := map[string]string{}
-		for line := range strings.Lines(block) {
-			key, value, _ := strings.Cut(strings.TrimSpace(line), "=")
-			values[key] = value
-		}
+		values := parseProperties(block)
 		out[values["Id"]] = values
 	}
 	return out, nil
@@ -321,11 +317,19 @@ func waitFor(ctx context.Context, unit string, limit time.Duration, ready func()
 		if time.Now().After(deadline) {
 			return unitError(ctx, unit, unit+" runs, but does not listen on its port or socket")
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(startPoll):
+		if err := sleep(ctx, startPoll); err != nil {
+			return err
 		}
+	}
+}
+
+// sleep ends early with an error when ctx does.
+func sleep(ctx context.Context, pause time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(pause):
+		return nil
 	}
 }
 

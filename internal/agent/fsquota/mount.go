@@ -69,8 +69,8 @@ func hasModule() bool {
 		return false
 	}
 	folder := "/lib/modules/" + unix.ByteSliceToString(name.Release[:])
-	for file, want := range map[string]string{"/proc/modules": "quota_v2 ", folder + "/modules.builtin": "/quota_v2.ko", folder + "/modules.dep": "/quota_v2.ko"} {
-		if text, err := os.ReadFile(file); err == nil && strings.Contains("\n"+string(text), map[bool]string{true: "\n", false: ""}[file == "/proc/modules"]+want) {
+	for file, want := range map[string]string{"/proc/modules": "\nquota_v2 ", folder + "/modules.builtin": "/quota_v2.ko", folder + "/modules.dep": "/quota_v2.ko"} {
+		if text, err := os.ReadFile(file); err == nil && strings.Contains("\n"+string(text), want) {
 			return true
 		}
 	}

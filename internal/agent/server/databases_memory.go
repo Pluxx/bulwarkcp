@@ -174,10 +174,8 @@ func (c memoryChange) restart(ctx context.Context, e dbEngine, mb int) error {
 		if time.Now().After(deadline) {
 			return errors.Join(unitError(ctx, c.unit, "The database server does not answer"), err)
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(startPoll):
+		if err := sleep(ctx, startPoll); err != nil {
+			return err
 		}
 	}
 	if mb > 0 && size>>20 != mb {

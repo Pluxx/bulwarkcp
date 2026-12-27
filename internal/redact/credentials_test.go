@@ -30,11 +30,11 @@ func TestCredentialsAtFixedPlaces(t *testing.T) {
 		`{"env":[{"key":"DB_PASSWORD","val":"Zq7hunter"}]}`, `{"option_name":"mailserver_pass","option_value":"Zq7hunter"}`, `{"meta_key":"api_token","meta_value":["Zq7hunter"]}`,
 		`["sendmail","-ap","Zq7hunter"]`, `["openssl","enc","-k","Zq7hunter"]`,
 	} {
-		if got, err := JSON([]byte(in)); err != nil || strings.Contains(string(got), "hunter") {
+		if got, err := new(Masker).JSON([]byte(in)); err != nil || strings.Contains(string(got), "hunter") {
 			t.Errorf("%s became %s, %v", in, got, err)
 		}
 	}
-	if got, _ := JSON([]byte(`{"option_name":"blogname","option_value":"My shop"}`)); !strings.Contains(string(got), "My shop") {
+	if got, _ := new(Masker).JSON([]byte(`{"option_name":"blogname","option_value":"My shop"}`)); !strings.Contains(string(got), "My shop") {
 		t.Errorf("a harmless option: %s", got)
 	}
 }

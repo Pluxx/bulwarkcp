@@ -6,7 +6,7 @@ const CODES =
 
 const names = new Intl.DisplayNames([currentLocale()], { type: 'region' });
 export const countryName = (code: string) => names.of(code) ?? code;
-export const COUNTRIES = CODES.map((code) => ({ code, name: countryName(code) })).toSorted((a, b) => a.name.localeCompare(b.name, currentLocale()));
+const COUNTRIES = CODES.map((code) => ({ code, name: countryName(code) })).toSorted((a, b) => a.name.localeCompare(b.name, currentLocale()));
 /** By name or by code. */
 export const findCountries = (text: string) => {
   const wanted = text.trim().toLowerCase();

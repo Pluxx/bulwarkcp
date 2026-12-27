@@ -137,7 +137,7 @@ func (s *Server) firewall(ctx context.Context) (apigen.Firewall, error) {
 	}
 	want := jobs.EnabledRules(rows)
 	out.Changed = !out.Active || loaded == nil || loaded.Outdated || !sameRules(want, loaded.Rules)
-	out.Warnings = ptr(firewallWarnings(want, jobs.SSHPorts(shown.Ruleset), from(ctx).client.IP))
+	out.Warnings = new(firewallWarnings(want, jobs.SSHPorts(shown.Ruleset), from(ctx).client.IP))
 	if !out.Active {
 		*out.Warnings = append(*out.Warnings, "The firewall is off. Once switched on, it closes every port except SSH, web (80, 443), LDB (844) and the ports of these rules.")
 	}
@@ -163,7 +163,7 @@ func (s *Server) ApplyFirewall(ctx context.Context, _ apigen.ApplyFirewallReques
 	if waits {
 		return nil, problem(http.StatusConflict, "conflict", "A change of the SSH port waits for its confirmation. Confirm it or let it go back first, then apply the firewall rules.")
 	}
-	token, err := jobs.LoadFirewall(ops.WithActor(ctx, who(ctx).Name()), s.Store, s.Agent, s.Box, jobs.WantedRules)
+	token, err := jobs.LoadFirewall(agentCtx(ctx), s.Store, s.Agent, s.Box, jobs.WantedRules)
 	if err != nil {
 		return nil, err
 	}
@@ -179,12 +179,12 @@ func (s *Server) ConfirmFirewall(ctx context.Context, in apigen.ConfirmFirewallR
 	if validate.Token(in.Body.Token) != nil {
 		return nil, badInput("token", "This isn't the token of a firewall change.")
 	}
-	err := jobs.ConfirmFirewall(ops.WithActor(ctx, who(ctx).Name()), s.Store, s.Agent, in.Body.Token)
+	err := jobs.ConfirmFirewall(agentCtx(ctx), s.Store, s.Agent, in.Body.Token)
 	if ops.ErrorCode(err) == "not_found" {
 		return nil, problem(http.StatusConflict, "reverted", "The minute is over: the previous firewall rules are back. Apply the change again to keep it.")
 	}
 	if err == nil {
-		err = jobs.ClearAlert(ctx, s.alerts(), jobs.StackRulesAlert) // the whole rule set was written, with the ports of the stacks
+		err = jobs.ClearAlert(ctx, s.deps(), jobs.StackRulesAlert) // the whole rule set was written, with the ports of the stacks
 	}
 	return apigen.ConfirmFirewall204Response{}, err
 }

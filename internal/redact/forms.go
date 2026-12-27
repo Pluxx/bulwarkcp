@@ -40,7 +40,7 @@ const longestTuple = 4096
 // formSpans finds the values of the forms above.
 func formSpans(s string, hinted []line, list bool) []span {
 	out := []span{}
-	value := func(m []int) { out = append(out, span{at: m[0], next: m[1]}) }
+	value := func(m []int) { out = append(out, span{next: m[1]}) }
 	quoted := func(m []int) {
 		if m[1] < len(s) && (s[m[1]] == '\'' || s[m[1]] == '"') {
 			value(m)
@@ -55,7 +55,7 @@ func formSpans(s string, hinted []line, list bool) []span {
 	}
 
 	named(varDump, linesWith(s, "]=>"), 2, func(m []int) {
-		at := span{at: m[0], next: m[1]}
+		at := span{next: m[1]}
 		if m[4] >= 0 { // the length says where the string ends, whatever quotes it holds
 			n, _ := strconv.Atoi(s[m[4]:m[5]])
 			if end := m[1] + n + 2; end <= len(s) && s[m[1]] == '"' && s[end-1] == '"' {
@@ -82,10 +82,10 @@ func formSpans(s string, hinted []line, list bool) []span {
 	}
 	for _, m := range matches(element, s, linesWith(s, "</"), 0) {
 		if SecretKey(s[m[2]:m[3]]) {
-			out = append(out, span{at: m[0], next: m[4], end: m[5]})
+			out = append(out, span{next: m[4], end: m[5]})
 		}
 	}
-	named(tabbed, linesWith(s, "\t"), 0, func(m []int) { out = append(out, span{at: m[0], next: m[4], end: m[5]}) })
+	named(tabbed, linesWith(s, "\t"), 0, func(m []int) { out = append(out, span{next: m[4], end: m[5]}) })
 	for _, m := range matches(nextLine, s, only(s, hinted, endsWith(":|>+-0123456789")), 1) {
 		if SecretKey(s[m[4]:m[5]]) {
 			if at, ok := below(s, m); ok {
@@ -106,10 +106,7 @@ func below(s string, m []int) (span, bool) {
 	end := 0
 	start := -1
 	for at := from; at < len(s); {
-		to := len(s)
-		if i := strings.IndexByte(s[at:], '\n'); i >= 0 {
-			to = at + i
-		}
+		to := at + lineLength(s[at:])
 		text := strings.TrimLeft(s[at:to], " \t")
 		depth := to - at - len(text)
 		if strings.TrimSpace(text) != "" {
@@ -120,7 +117,7 @@ func below(s string, m []int) (span, bool) {
 				if strings.HasPrefix(text, "- ") || !scalar.MatchString(text) {
 					break
 				}
-				return span{at: m[0], next: at + depth, end: at + depth + len(strings.TrimRight(text, " \t\r,"))}, true
+				return span{next: at + depth, end: at + depth + len(strings.TrimRight(text, " \t\r,"))}, true
 			}
 			if start < 0 {
 				start = at + depth
@@ -129,7 +126,7 @@ func below(s string, m []int) (span, bool) {
 		}
 		at = to + 1
 	}
-	return span{at: m[0], next: start, end: end, block: true}, start >= 0
+	return span{next: start, end: end, block: true}, start >= 0
 }
 
 // insertSpans finds the values of secret columns in INSERT statements.
@@ -157,7 +154,7 @@ func insertSpans(s string, list bool) []span {
 			items, end := tuple(s[:limit], at+1)
 			for i, item := range items {
 				if secret[i] && item[1] > item[0] {
-					out = append(out, span{at: m[0], next: item[0], end: item[1]})
+					out = append(out, span{next: item[0], end: item[1]})
 				}
 			}
 			scanned = end
@@ -220,7 +217,7 @@ func htpasswdSpans(s string) []span {
 		for range skip {
 			at += len(word.FindString(s[at:min(len(s), at+1024)]))
 		}
-		out = append(out, span{at: m[0], next: at})
+		out = append(out, span{next: at})
 	}
 	return out
 }

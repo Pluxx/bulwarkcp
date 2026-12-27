@@ -264,7 +264,7 @@ func runsReplacedFile(cgroup, proc string) bool {
 	groups, _ := filepath.Glob(cgroup + "/*/cgroup.procs") // fails only on a bad pattern
 	for _, group := range append(groups, cgroup+"/cgroup.procs") {
 		pids, _ := os.ReadFile(group) // missing: nothing runs
-		for _, pid := range strings.Fields(string(pids)) {
+		for pid := range strings.FieldsSeq(string(pids)) {
 			var st syscall.Stat_t
 			if syscall.Stat(proc+"/"+pid+"/exe", &st) == nil && st.Nlink == 0 {
 				return true
@@ -384,10 +384,8 @@ func (s stack) killAll(ctx context.Context) error {
 		for _, pid := range pids {
 			_ = syscall.Kill(pid, syscall.SIGKILL)
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(100 * time.Millisecond):
+		if err := sleep(ctx, 100*time.Millisecond); err != nil {
+			return err
 		}
 	}
 	return errors.New("some processes of the stack could not be ended")
@@ -410,7 +408,7 @@ func processesOf(match func(uid int) bool) ([]int, error) {
 		}
 		if _, rest, ok := strings.Cut(string(status), "\nUid:"); ok {
 			line, _, _ := strings.Cut(rest, "\n")
-			for _, field := range strings.Fields(line) {
+			for field := range strings.FieldsSeq(line) {
 				if uid, err := strconv.Atoi(field); err == nil && match(uid) {
 					pids = append(pids, pid)
 					break

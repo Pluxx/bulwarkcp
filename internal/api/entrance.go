@@ -97,9 +97,9 @@ func (s *Server) entranceNow(ctx context.Context, secret string) (out apigen.Ent
 	if err != nil || secret == "" {
 		return out, err
 	}
-	out.Enabled, out.Path = true, ptr("/"+secret)
+	out.Enabled, out.Path = true, new("/"+secret)
 	if name != "" {
-		out.URL = ptr(entrance.Address(jobs.PanelURL(name), secret))
+		out.URL = new(entrance.Address(jobs.PanelURL(name), secret))
 	}
 	return out, nil
 }

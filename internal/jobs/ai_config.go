@@ -137,14 +137,10 @@ func LoadAIConfig(ctx context.Context, st *store.Store) (AIConfig, error) {
 	return loadAIConfig(ctx, st.Queries)
 }
 
-func settingIn(ctx context.Context, q *db.Queries, key string) (string, error) {
-	return (&store.Store{Queries: q}).Setting(ctx, key)
-}
-
 func loadAIConfig(ctx context.Context, q *db.Queries) (c AIConfig, err error) {
 	v := map[string]string{}
 	for _, name := range []string{"version", "enabled", "consent", "provider", "base_url", "format", "model", "small_model", "budget_cents", "files", "summary", "key"} {
-		if v[name], err = settingIn(ctx, q, "ai."+name); err != nil {
+		if v[name], err = readSetting(ctx, q, "ai."+name); err != nil {
 			return c, fmt.Errorf("read the AI settings: %w", err)
 		}
 	}

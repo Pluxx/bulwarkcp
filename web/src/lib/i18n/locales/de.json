@@ -1083,7 +1083,6 @@
    "unfixed": "Für das Internet geschlossen, Docker wählt den Port",
    "closed": "Für das Internet geschlossen",
    "cores": "ein Prozessorkern|{count} Prozessorkerne",
-   "tasks": "ein Prozess|{count} Prozesse",
    "running": "Läuft",
    "deleting": "Wird gelöscht"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "Änderungen hier ausprobieren. Wenn alles passt, die Dateien auf die Live-Website übernehmen.",
    "live": "Live-Website",
    "push": "Auf die Live-Website übernehmen",
-   "pushTitle": "Auf die Live-Website übernehmen",
    "noLive": "Die Live-Website ist im Papierkorb oder wurde gelöscht, es gibt nichts zu übernehmen.",
    "nested": "Eine Staging-Kopie kann keine eigene Staging-Kopie haben.",
    "open": "Öffnen",
@@ -3256,12 +3254,6 @@
    "retry": "Erneut versuchen",
    "forbidden": "Sie haben keinen Zugriff darauf"
   },
-  "feature.off": {
-   "title": "Diese Funktion ist ausgeschaltet",
-   "owner": "Schalten Sie sie ein, um diese Seite zu nutzen. Bis dahin belegt sie keinen Arbeitsspeicher.",
-   "others": "Ein Inhaber kann sie unter Einstellungen, Funktionen einschalten.",
-   "open": "Funktionen öffnen"
-  },
   "ui.forbidden": {
    "title": "Sie haben keinen Zugriff auf diese Seite",
    "text": "Fragen Sie einen Administrator dieses Servers, wenn Sie sie benötigen."
@@ -3571,9 +3563,6 @@
    "threads": "ein Thread|{count} Threads",
    "sockets": "ein Sockel|{count} Sockel",
    "upTo": "bis {speed} GHz",
-   "temperature": "Temperatur",
-   "none": "k. A.",
-   "noSensor": "Dieser Server meldet keine Temperatur. Bei virtuellen Servern ist das normal.",
    "memory": "Arbeitsspeicher",
    "slots": "{used} von {total} Steckplätzen",
    "used": "{used} von {total} belegt",
@@ -3597,6 +3586,13 @@
    "unknown": "Unbekannt",
    "uptime": "Laufzeit {time}, gestartet am {date}",
    "health": "Zustand der Festplatten"
+  },
+  "overview.processor": {
+   "load": "Auslastung",
+   "temperature": "Temperatur",
+   "none": "k. A.",
+   "noSensor": "Dieser Server meldet keine Temperatur. Bei virtuellen Servern ist das normal.",
+   "average": "im Schnitt {value} in 30 Minuten"
   },
   "overview.software": {
    "title": "Versionen",
@@ -4716,11 +4712,11 @@
    "stuck": "Die vorherigen SSH-Einstellungen sind noch nicht zurück. Das Panel versucht es weiter."
   },
   "system.held": {
-   "title": "Pakete, die auf ihrer Version bleiben",
-   "text": "Sie erhalten keine Updates, auch keine Sicherheitsupdates.",
    "held": "Zurückgehalten",
    "hold": "Zurückhalten",
    "holdOf": "Zurückhalten: {name}",
+   "title": "Pakete, die auf ihrer Version bleiben",
+   "text": "Sie erhalten keine Updates, auch keine Sicherheitsupdates.",
    "release": "Updates erlauben",
    "releaseOf": "Updates erlauben: {name}",
    "confirm": "{name} auf dieser Version halten?",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "Nicht alle Container wurden beendet: {0}",
   "Not an IP address or network such as 203.0.113.0/24.": "Weder eine IP-Adresse noch ein Netzwerk wie 203.0.113.0/24.",
   "Not an IP address.": "Keine IP-Adresse.",
-  "Not an absolute path.": "Kein absoluter Pfad.",
   "Not an email address.": "Keine E-Mail-Adresse.",
   "Not an etag.": "Kein ETag.",
   "Not closed by the program": "Vom Programm nicht geschlossen",
@@ -6219,7 +6214,6 @@
   "The restore failed": "Die Wiederherstellung ist fehlgeschlagen",
   "The result could not be reported: {0}": "Das Ergebnis konnte nicht übermittelt werden: {0}",
   "The result is too large. Ask for a smaller part.": "Das Ergebnis ist zu groß. Fragen Sie einen kleineren Teil an.",
-  "The root folder is not allowed.": "Der Stammordner ist nicht zulässig.",
   "The second backup of {0} failed": "Das zweite Backup von {0} ist fehlgeschlagen",
   "The server didn't answer. Try again in a minute.": "Der Server hat nicht geantwortet. Versuchen Sie es in einer Minute erneut.",
   "The server has to restart to finish an update": "Der Server muss neu starten, um ein Update abzuschließen",

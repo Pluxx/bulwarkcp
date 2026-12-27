@@ -76,7 +76,7 @@ func countKeys(ctx context.Context, ask keyQuestion) (map[string]int, error) {
 	if len(ask.Accounts) == 0 {
 		return nil, nil
 	}
-	answer := &boundedBuffer{max: proto.MaxFrame}
+	answer := &limitedBuffer{max: proto.MaxFrame}
 	if err := runService(ctx, "ssh-count-keys", ask, answer, nil, keySandbox); err != nil {
 		return nil, fmt.Errorf("count the SSH keys of the administrators: %w", err)
 	}
@@ -131,7 +131,7 @@ func (a keyAccount) read(file string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !st.Mode().IsRegular() || !a.mayRead(st) {
+	if !st.Mode().IsRegular() || !a.may(st, 4) { // sshd opens the file with the rights of the account
 		return nil, errUntrusted
 	}
 	for _, way := range []string{file, real} {
@@ -146,9 +146,6 @@ func (a keyAccount) read(file string) ([]byte, error) {
 	}
 	return io.ReadAll(io.LimitReader(f, maxKeyFile))
 }
-
-// mayRead: sshd opens the file with the rights of the account.
-func (a keyAccount) mayRead(st fs.FileInfo) bool { return a.may(st, 4) }
 
 // may leaves out other groups of the account and access lists: then a key is missing here at worst.
 func (a keyAccount) may(st fs.FileInfo, right fs.FileMode) bool {

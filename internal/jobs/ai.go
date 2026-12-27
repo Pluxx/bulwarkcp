@@ -46,10 +46,7 @@ func StopAgents(ctx context.Context, q *db.Queries, agentID *int64, reason strin
 	if err != nil {
 		return fmt.Errorf("list jobs of agents: %w", err)
 	}
-	if err := cancelAll(ctx, q, open); err != nil {
-		return err
-	}
-	return nil
+	return cancelAll(ctx, q, open)
 }
 
 // forgetSiteInPolicies runs when a site is deleted. Policies go by name, so a new site of that name would be open to agents.

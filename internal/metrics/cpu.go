@@ -21,29 +21,29 @@ const (
 )
 
 var cpuMetrics = []def{
-	{Metric: Metric{ID: "cpu.used", Title: "Processor", Help: "How busy all processor cores are together.", Unit: percent, Chart: "cpu", Max: 100, Warn: 90, Default: true}, calc: share, slot: cpuBusy, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.user", Title: "Programs", Help: "Time spent in programs such as PHP or the database.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuUser, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.nice", Title: "Low-priority programs", Help: "Time spent in programs that give way to others.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuNice, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.system", Title: "Kernel", Help: "Time the operating system needs for itself.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuSystem, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.iowait", Title: "Waiting for disks", Help: "Idle time while something waits for a disk. High values point to a slow disk.", Unit: percent, Chart: "cpu.states", Max: 100, Warn: 30}, calc: share, slot: cpuIOWait, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.irq", Title: "Interrupts", Help: "Time spent answering hardware, mostly the network card.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuIRQ, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.steal", Title: "Taken by the host", Help: "Time a virtual server wanted to work but had to wait for its host. High values mean the host is overbooked.", Unit: percent, Chart: "cpu.states", Max: 100, Warn: 10, Virtual: true}, calc: share, slot: cpuSteal, per: cpuTotal, scale: 100},
-	{Metric: Metric{ID: "cpu.guest", Title: "Virtual machines", Help: "Time given to virtual machines on this server.", Unit: percent, Chart: "cpu.states", Max: 100}, calc: share, slot: cpuGuest, per: cpuTotal, scale: 100},
+	{ID: "cpu.used", Title: "Processor", Help: "How busy all processor cores are together.", Unit: percent, Chart: "cpu", Max: 100, Warn: 90, Default: true, calc: share, slot: cpuBusy, per: cpuTotal, scale: 100},
+	{ID: "cpu.user", Title: "Programs", Help: "Time spent in programs such as PHP or the database.", Unit: percent, Chart: "cpu.states", Max: 100, calc: share, slot: cpuUser, per: cpuTotal, scale: 100},
+	{ID: "cpu.nice", Title: "Low-priority programs", Help: "Time spent in programs that give way to others.", Unit: percent, Chart: "cpu.states", Max: 100, calc: share, slot: cpuNice, per: cpuTotal, scale: 100},
+	{ID: "cpu.system", Title: "Kernel", Help: "Time the operating system needs for itself.", Unit: percent, Chart: "cpu.states", Max: 100, calc: share, slot: cpuSystem, per: cpuTotal, scale: 100},
+	{ID: "cpu.iowait", Title: "Waiting for disks", Help: "Idle time while something waits for a disk. High values point to a slow disk.", Unit: percent, Chart: "cpu.states", Max: 100, Warn: 30, calc: share, slot: cpuIOWait, per: cpuTotal, scale: 100},
+	{ID: "cpu.irq", Title: "Interrupts", Help: "Time spent answering hardware, mostly the network card.", Unit: percent, Chart: "cpu.states", Max: 100, calc: share, slot: cpuIRQ, per: cpuTotal, scale: 100},
+	{ID: "cpu.steal", Title: "Taken by the host", Help: "Time a virtual server wanted to work but had to wait for its host. High values mean the host is overbooked.", Unit: percent, Chart: "cpu.states", Max: 100, Warn: 10, Virtual: true, calc: share, slot: cpuSteal, per: cpuTotal, scale: 100},
+	{ID: "cpu.guest", Title: "Virtual machines", Help: "Time given to virtual machines on this server.", Unit: percent, Chart: "cpu.states", Max: 100, calc: share, slot: cpuGuest, per: cpuTotal, scale: 100},
 }
 
 var coreMetrics = []def{
-	{Metric: Metric{ID: "used", Title: "used", Help: "How busy this core is.", Unit: percent, Max: 100}, calc: share, slot: cpuBusy, per: cpuTotal, scale: 100},
+	{ID: "used", Title: "used", Help: "How busy this core is.", Unit: percent, Max: 100, calc: share, slot: cpuBusy, per: cpuTotal, scale: 100},
 }
 
 var statKeys = []string{"ctxt", "intr", "softirq", "processes", "procs_running", "procs_blocked"}
 
 var statMetrics = []def{
-	{Metric: Metric{ID: "system.context_switches", Title: "Context switches", Help: "How often the processor changes between programs.", Unit: perSecond, Chart: "system.switches"}, calc: rate, slot: 0},
-	{Metric: Metric{ID: "system.interrupts", Title: "Interrupts", Help: "How often hardware asks for attention.", Unit: perSecond, Chart: "system.switches"}, calc: rate, slot: 1},
-	{Metric: Metric{ID: "system.softirqs", Title: "Software interrupts", Help: "Work the kernel puts off for a moment, mostly for the network.", Unit: perSecond, Chart: "system.switches"}, calc: rate, slot: 2},
-	{Metric: Metric{ID: "system.forks", Title: "New processes", Help: "Programs and threads started per second.", Unit: perSecond}, calc: rate, slot: 3},
-	{Metric: Metric{ID: "system.running", Title: "Running now", Help: "Threads that work or wait for a free core.", Unit: count, Chart: "system.queue"}, slot: 4},
-	{Metric: Metric{ID: "system.blocked", Title: "Blocked by disks", Help: "Threads that wait for a disk.", Unit: count, Chart: "system.queue"}, slot: 5},
+	{ID: "system.context_switches", Title: "Context switches", Help: "How often the processor changes between programs.", Unit: perSecond, Chart: "system.switches", calc: rate, slot: 0},
+	{ID: "system.interrupts", Title: "Interrupts", Help: "How often hardware asks for attention.", Unit: perSecond, Chart: "system.switches", calc: rate, slot: 1},
+	{ID: "system.softirqs", Title: "Software interrupts", Help: "Work the kernel puts off for a moment, mostly for the network.", Unit: perSecond, Chart: "system.switches", calc: rate, slot: 2},
+	{ID: "system.forks", Title: "New processes", Help: "Programs and threads started per second.", Unit: perSecond, calc: rate, slot: 3},
+	{ID: "system.running", Title: "Running now", Help: "Threads that work or wait for a free core.", Unit: count, Chart: "system.queue", slot: 4},
+	{ID: "system.blocked", Title: "Blocked by disks", Help: "Threads that wait for a disk.", Unit: count, Chart: "system.queue", slot: 5},
 }
 
 func cpuSources(r *reader) []*source {
@@ -89,7 +89,7 @@ func cpuSources(r *reader) []*source {
 	const throttle = "/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count"
 	if r.readable(throttle) {
 		out = append(out, &source{name: throttle, size: 1, read: single(throttle), defs: []def{
-			{Metric: Metric{ID: "cpu.throttled", Group: "cpu", Title: "Slowed down by heat", Help: "How often the processor slows down because it is too hot. It should stay at 0.", Unit: perSecond, Warn: 0.01}, calc: rate},
+			{ID: "cpu.throttled", Group: "cpu", Title: "Slowed down by heat", Help: "How often the processor slows down because it is too hot. It should stay at 0.", Unit: perSecond, Warn: 0.01, calc: rate},
 		}})
 	}
 	return out
@@ -118,14 +118,14 @@ func cpuTimes(line []byte, out []float64) {
 }
 
 func loadMetrics(cores int) []def {
-	one := def{Metric: Metric{Group: "cpu", Unit: count, Chart: "load", Warn: float64(2 * cores), Default: true}}
+	one := def{Group: "cpu", Unit: count, Chart: "load", Warn: float64(2 * cores), Default: true}
 	one.Help = "Threads that work or wait, on average. Above " + strconv.Itoa(cores) + ", the number of cores, work has to queue."
 	five, fifteen := one, one
 	one.ID, one.Title = "load.1", "Load, 1 minute"
 	five.ID, five.Title, five.slot = "load.5", "Load, 5 minutes", 1
 	fifteen.ID, fifteen.Title, fifteen.slot = "load.15", "Load, 15 minutes", 2
 	return []def{one, five, fifteen,
-		{Metric: Metric{ID: "system.threads", Group: "system", Title: "Threads", Help: "All threads of all programs.", Unit: count}, slot: 4},
+		{ID: "system.threads", Group: "system", Title: "Threads", Help: "All threads of all programs.", Unit: count, slot: 4},
 	}
 }
 
@@ -144,7 +144,7 @@ func readLoad(r *reader, now []float64) {
 
 func frequencySource(r *reader, cores int) *source {
 	var files []string
-	defs := []def{{Metric: Metric{ID: "cpu.frequency", Group: "cpu", Title: "Clock speed", Help: "Average clock speed of all cores.", Unit: megahertz, Chart: "cpu.frequency"}, scale: 1e-3}}
+	defs := []def{{ID: "cpu.frequency", Group: "cpu", Title: "Clock speed", Help: "Average clock speed of all cores.", Unit: megahertz, Chart: "cpu.frequency", scale: 1e-3}}
 	for core := range cores {
 		n := strconv.Itoa(core)
 		path := "/sys/devices/system/cpu/cpu" + n + "/cpufreq/scaling_cur_freq"
@@ -152,7 +152,7 @@ func frequencySource(r *reader, cores int) *source {
 			continue
 		}
 		files = append(files, path)
-		defs = append(defs, def{Metric: Metric{ID: "cpu.core" + n + ".frequency", Group: "cpu", Title: "Core " + n + ": clock speed", Help: "Current clock speed of this core.", Unit: megahertz, Chart: "cpu.frequencies"}, slot: len(files), scale: 1e-3})
+		defs = append(defs, def{ID: "cpu.core" + n + ".frequency", Group: "cpu", Title: "Core " + n + ": clock speed", Help: "Current clock speed of this core.", Unit: megahertz, Chart: "cpu.frequencies", slot: len(files), scale: 1e-3})
 	}
 	if files == nil {
 		return nil

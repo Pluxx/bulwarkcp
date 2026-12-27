@@ -126,7 +126,7 @@ func runQuota(ctx context.Context, limit time.Duration, action string, job quota
 	if err != nil {
 		return out, err
 	}
-	stdout := cappedBuffer{limit: maxAnswer}
+	stdout := limitedBuffer{max: maxAnswer}
 	_, err = exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"quota", action}, Stdin: bytes.NewReader(input), Stdout: &stdout},
 		"NoNewPrivileges=yes", "PrivateNetwork=yes", "MemoryMax=256M", "IOSchedulingClass=idle", "Nice=10",
 		"CapabilityBoundingSet=CAP_SYS_ADMIN CAP_SYS_RESOURCE CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_LINUX_IMMUTABLE CAP_FOWNER CAP_CHOWN")
@@ -261,9 +261,8 @@ func (a *Agent) QuotaSwitch(ctx context.Context, in ops.QuotaSwitchIn) (out ops.
 	if !found.Active {
 		progress(ctx, "Counting the files of %d sites", len(sites))
 	}
-	deadline, ok := ctx.Deadline()
 	limit := 25 * time.Minute
-	if ok {
+	if deadline, ok := ctx.Deadline(); ok {
 		limit = min(limit, time.Until(deadline)-time.Minute)
 	}
 	done, err := runQuota(ctx, limit, "on", quotaJob{Mode: mode, Sites: sites})
@@ -296,7 +295,7 @@ func quotaRemember(ctx context.Context, mode string) error {
 		if mode == fsquota.Given {
 			return nil
 		}
-		if _, err := tx.Write(unit.Path, []byte(unit.Content), unit.Mode, 0); err != nil {
+		if err := writeRendered(tx, unit); err != nil {
 			return err
 		}
 		return errors.Join(systemctl(ctx, "daemon-reload"), systemctl(ctx, "enable", render.QuotaUnit))

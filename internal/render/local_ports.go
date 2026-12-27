@@ -59,27 +59,24 @@ func ofFamily(networks []netip.Prefix, v4 bool) string {
 
 // ServicePorts can't be owned by a tenant.
 func (p LocalPorts) ServicePorts() []int {
-	ports := slices.Concat(servicePorts(false), p.SSH)
-	slices.Sort(ports)
-	return slices.Compact(ports)
+	return p.withServices(false)
 }
 
 // ClosedPorts can't even be reached by one. SSH is among them because bans leave out the server itself, so a site could guess
 // passwords there without end.
 func (p LocalPorts) ClosedPorts() []int {
-	ports := slices.Concat(servicePorts(true), p.SSH)
-	slices.Sort(ports)
-	return slices.Compact(ports)
+	return p.withServices(true)
 }
 
-func servicePorts(closedOnly bool) []int {
-	var out []int
+func (p LocalPorts) withServices(closedOnly bool) []int {
+	out := slices.Clone(p.SSH)
 	for _, s := range validate.ServicePorts {
 		if s.Closed || !closedOnly {
 			out = append(out, s.Port)
 		}
 	}
-	return out
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // LocalPortsFile renders the nftables table that keeps sites and stacks off each other's ports.

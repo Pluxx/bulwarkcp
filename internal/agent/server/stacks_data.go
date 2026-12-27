@@ -50,8 +50,7 @@ func (s stack) runData(ctx context.Context, step string, stdin io.Reader, stdout
 		Bin: exec.Rootlesskit, Args: []string{"--state-dir=/tmp/rootlesskit", exec.Self.String(), "stack-data", step},
 		User: s.user, Dir: s.home, Stdin: stdin, Stdout: stdout, Log: logLines(ctx),
 	}, props...)
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		failed.Name = "the copy of the stack's files"
 	}
 	return err

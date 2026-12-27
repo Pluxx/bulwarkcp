@@ -69,11 +69,11 @@ type Site struct {
 }
 
 func (s Site) owns(address string) bool {
-	at := strings.LastIndexByte(address, '@')
-	if at < 0 {
+	_, after, ok := strings.CutLast(address, "@")
+	if !ok {
 		return false
 	}
-	domain := strings.ToLower(address[at+1:])
+	domain := strings.ToLower(after)
 	return slices.ContainsFunc(s.Domains, func(d string) bool {
 		if parent, ok := strings.CutPrefix(d, "*."); ok {
 			return strings.HasSuffix(domain, "."+strings.ToLower(parent))
@@ -97,8 +97,7 @@ func refuse(text string) error { return &Refusal{Text: text} }
 
 // textOf keeps everything out of sight that isn't a Refusal: such an error may hold parts of the message.
 func textOf(err error) (text string, signIn bool) {
-	var r *Refusal
-	if errors.As(err, &r) {
+	if r, ok := errors.AsType[*Refusal](err); ok {
 		return r.Text, r.SignIn
 	}
 	return "The message could not be sent.", false

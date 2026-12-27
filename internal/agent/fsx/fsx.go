@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 )
 
@@ -128,8 +129,7 @@ func (t *Txn) Commit() { t.saved = nil }
 // Rollback restores everything written since the start. Safe to defer: after Commit it does nothing.
 func (t *Txn) Rollback() error {
 	var errs []error
-	for i := len(t.saved) - 1; i >= 0; i-- {
-		s := t.saved[i]
+	for _, s := range slices.Backward(t.saved) {
 		if s.exists {
 			errs = append(errs, WriteFile(s.path, s.data, s.mode, s.gid))
 		} else if err := os.Remove(s.path); err != nil && !errors.Is(err, fs.ErrNotExist) {

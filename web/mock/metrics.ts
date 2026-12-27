@@ -1,11 +1,11 @@
 import type { components } from '../src/lib/api/schema.d.ts';
+import { MIB } from './shared.ts';
 
 type Metric = components['schemas']['Metric'];
 type Shape = { base: number; swing: number; noise: number; floor?: number };
 type Entry = Metric & { shape: Shape };
 
 const GIB = 1024 ** 3;
-const MIB = 1024 ** 2;
 
 function metric(id: string, group: Metric['group'], title: string, unit: Metric['unit'], shape: Shape, more: Partial<Metric> = {}): Entry {
   return { id, group, title, unit, kind: 'gauge', enabled: false, default: false, ...more, shape };

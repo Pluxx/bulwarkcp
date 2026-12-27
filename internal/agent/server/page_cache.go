@@ -89,10 +89,7 @@ func deletePages(dir string) error {
 		if err == nil && !entry.IsDir() {
 			err = root.Remove(path)
 		}
-		if errors.Is(err, fs.ErrNotExist) { // nginx was faster
-			return nil
-		}
-		return err
+		return ignoreMissing(err) // nginx was faster
 	})
 }
 

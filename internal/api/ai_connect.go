@@ -11,7 +11,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
@@ -141,7 +140,7 @@ func checkRedirect(d clientDescription, wanted string) error {
 	if u.Scheme == "https" && slices.Contains(d.RedirectURIs, wanted) {
 		return nil
 	}
-	if u.Scheme != "http" || !loopback(u.Hostname()) {
+	if u.Scheme != "http" || !isLocal(u.Hostname()) {
 		return errClient
 	}
 	for _, known := range d.RedirectURIs {
@@ -151,11 +150,6 @@ func checkRedirect(d clientDescription, wanted string) error {
 		}
 	}
 	return errClient
-}
-
-func loopback(host string) bool {
-	ip, err := netip.ParseAddr(host)
-	return host == "localhost" || err == nil && ip.IsLoopback()
 }
 
 var challengeForm = regexp.MustCompile(`\A[A-Za-z0-9_-]{43}\z`)
@@ -185,13 +179,13 @@ func (s *Server) CheckConnect(ctx context.Context, in apigen.CheckConnectRequest
 	}
 	id, _ := url.Parse(in.Body.ClientID)
 	back, _ := url.Parse(in.Body.RedirectURI)
-	return apigen.CheckConnect200JSONResponse{Name: d.Name, Host: id.Hostname(), ReturnsTo: back.Hostname(), Local: loopback(back.Hostname())}, nil
+	return apigen.CheckConnect200JSONResponse{Name: d.Name, Host: id.Hostname(), ReturnsTo: back.Hostname(), Local: isLocal(back.Hostname())}, nil
 }
 
 // ConnectAgent lets the app in and says where the browser has to go. It replaces every earlier way into the agent.
 func (s *Server) ConnectAgent(ctx context.Context, in apigen.ConnectAgentRequestObject) (apigen.ConnectAgentResponseObject, error) {
-	if who(ctx).Session == nil {
-		return nil, problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
+	if _, err := browser(ctx); err != nil {
+		return nil, err
 	}
 	agent, _, err := s.agentReady(ctx, in.ID)
 	if err != nil {
@@ -302,8 +296,7 @@ func (s *Server) redeemCode(ctx context.Context, form url.Values) (db.AgentConne
 	if err != nil {
 		return row, grantOr(err)
 	}
-	sum := sha256.Sum256([]byte(verifier))
-	proof := base64.RawURLEncoding.EncodeToString(sum[:])
+	proof := base64.RawURLEncoding.EncodeToString(hashOf(verifier))
 	resource := strings.TrimSuffix(form.Get("resource"), "/")
 	if row.CodeExpiresAt <= time.Now().Unix() || subtle.ConstantTimeCompare([]byte(proof), []byte(row.Challenge)) != 1 ||
 		form.Get("client_id") != row.ClientID || form.Get("redirect_uri") != row.RedirectUri || resource != "" && resource != row.Resource {

@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -58,7 +59,7 @@ func (a authenticator) sign(t *testing.T, challenge string, flags byte) []byte {
 	client, _ := json.Marshal(map[string]any{"type": "webauthn.get", "challenge": challenge, "origin": panelOrigin, "crossOrigin": false})
 	rp, hash := sha256.Sum256([]byte(panelHost)), sha256.Sum256(client)
 	data := append(rp[:], flags, 0, 0, 0, 0)
-	digest := sha256.Sum256(append(data[:len(data):len(data)], hash[:]...))
+	digest := sha256.Sum256(append(slices.Clip(data), hash[:]...))
 	signature, err := ecdsa.SignASN1(rand.Reader, a.key, digest[:])
 	if err != nil {
 		t.Fatal(err)

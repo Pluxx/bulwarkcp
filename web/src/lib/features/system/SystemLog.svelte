@@ -39,9 +39,7 @@
   }));
   const phone = new MediaQuery('width < 40rem');
 
-  // svelte-ignore state_referenced_locally
-  let typed = $state(q);
-  $effect.pre(() => void (typed = q));
+  let typed = $derived(q);
   function show(change: Record<string, string>) {
     const next = new URLSearchParams(page.url.search);
     for (const [name, value] of Object.entries(change)) if (value && value !== 'any' && value !== 'all') next.set(name, value); else next.delete(name);

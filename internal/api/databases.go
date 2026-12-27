@@ -113,30 +113,24 @@ func (s *Server) CreateDatabase(ctx context.Context, in apigen.CreateDatabaseReq
 	if err := s.engineInstalled(ctx, engine); err != nil {
 		return nil, err
 	}
-	var jobID int64
-	err = s.Store.Tx(ctx, func(q *db.Queries) error {
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
 		if customer := who(ctx).Customer; customer != nil {
 			if err := roomForDatabase(ctx, q, *customer); err != nil {
-				return err
+				return 0, err
 			}
 		}
 		d, err := jobs.AddDatabase(ctx, q, s.Box, site.ID, engine, name)
 		if errors.Is(err, jobs.ErrDatabaseName) {
-			return badInput("name", "A database with this name exists already.")
+			return 0, badInput("name", "A database with this name exists already.")
 		}
 		if err != nil {
-			return err
+			return 0, err
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{
+		return s.enqueueIn(ctx, q, jobs.Spec{
 			Kind: "database.create", Title: "Create database " + name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID, Args: jobs.DatabaseArgs{DatabaseID: d.ID},
 		})
-		return err
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.announce(ctx, jobID)
-	return apigen.CreateDatabase202JSONResponse{JobID: jobID}, nil
+	return apigen.CreateDatabase202JSONResponse(ref), err
 }
 
 func (s *Server) DropDatabase(ctx context.Context, in apigen.DropDatabaseRequestObject) (apigen.DropDatabaseResponseObject, error) {

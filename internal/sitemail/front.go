@@ -63,9 +63,7 @@ func parseArgs(args []string) (e Envelope, err error) {
 			return ""
 		}
 		switch {
-		case arg == "-t":
-			e.FromHeader = true
-		case arg == "-ti", arg == "-it":
+		case arg == "-t", arg == "-ti", arg == "-it":
 			e.FromHeader = true
 		case arg == "-i", arg == "-bm", arg == "-v", arg == "-n", arg == "-U", arg == "-G", strings.HasPrefix(arg, "-o"):
 		case arg[1] == 'f' || arg[1] == 'r':
@@ -139,7 +137,7 @@ func hand(conn io.ReadWriter, e Envelope, message io.Reader) error {
 	if len(raw) > maxEnvelope {
 		return errors.New("too many recipients")
 	}
-	if err := errors.Join(writePiece(conn, raw)); err != nil {
+	if writePiece(conn, raw) != nil {
 		return readReply(conn)
 	}
 	buffer := make([]byte, 32<<10)

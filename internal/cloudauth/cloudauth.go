@@ -3,6 +3,7 @@
 package cloudauth
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -60,11 +61,7 @@ func (a App) endpoint(name string) string {
 	if a.Kind == Google {
 		return map[string]string{"authorize": "https://accounts.google.com/o/oauth2/v2/auth", "token": "https://oauth2.googleapis.com/token"}[name] //nolint:gosec // addresses
 	}
-	tenant := a.Tenant
-	if tenant == "" {
-		tenant = "common"
-	}
-	return "https://login.microsoftonline.com/" + url.PathEscape(tenant) + "/oauth2/v2.0/" + name
+	return "https://login.microsoftonline.com/" + url.PathEscape(cmp.Or(a.Tenant, "common")) + "/oauth2/v2.0/" + name
 }
 
 // AuthURL is where the person signs in.

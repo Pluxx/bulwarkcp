@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"math/big"
 	"net/netip"
 	"os"
@@ -120,10 +119,7 @@ func removeBlocks(ctx context.Context) error {
 	if _, err := hostNft(ctx, removeBlock, "-f", "-"); err != nil {
 		return installed("nftables", err)
 	}
-	if err := os.Remove(blocksFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
+	return ignoreMissing(os.Remove(blocksFile))
 }
 
 func renderBlocks(blocked, allowed []addressRange, web bool) (string, error) {

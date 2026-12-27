@@ -38,11 +38,7 @@ func startDiskCheck(ctx context.Context, d *Deps, a diskCheckArgs, after time.Ti
 	if err != nil || waiting > 0 {
 		return err
 	}
-	_, err = Enqueue(ctx, d.Store.Queries, d.Box, Spec{Kind: diskCheckJob, Title: "Ask the disks about their health", Lock: diskFeature, Actor: "system", Args: a, After: after})
-	if err == nil {
-		Wake()
-	}
-	return err
+	return enqueueAndWake(ctx, d, Spec{Kind: diskCheckJob, Title: "Ask the disks about their health", Lock: diskFeature, Actor: "system", Args: a, After: after})
 }
 
 func planDiskCheck(ctx context.Context, d *Deps, now time.Time) error {

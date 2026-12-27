@@ -22,7 +22,8 @@
   import { refusal, targetsOptions } from '../backups/backup.ts';
   import { limitReached } from '../customer/limits.ts';
   import InstallNotice from '../databases/InstallNotice.svelte';
-  import { ENGINES, systemOptions } from '../databases/queries.ts';
+  import { ENGINES } from '../databases/queries.ts';
+  import { systemOptions } from '../system/queries.ts';
   import FeatureGate from '../settings/FeatureGate.svelte';
   import AdminFields from './AdminFields.svelte';
   import { appProblems, isApp, missingFor, phpFor } from './apps.ts';

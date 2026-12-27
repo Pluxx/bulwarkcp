@@ -194,11 +194,7 @@ func autoPanelUpdate(ctx context.Context, d *Deps, now time.Time) error {
 	}
 	spec := PanelUpdateSpec(release.Offered)
 	spec.Actor = "system"
-	if _, err := Enqueue(ctx, d.Store.Queries, d.Box, spec); err != nil {
-		return err
-	}
-	Wake()
-	return nil
+	return enqueueAndWake(ctx, d, spec)
 }
 
 // overdue: a security release has waited too long.

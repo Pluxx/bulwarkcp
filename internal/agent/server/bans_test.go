@@ -2,6 +2,8 @@ package server
 
 import (
 	"encoding/json"
+	"io"
+	"os"
 	"testing"
 	"time"
 )
@@ -41,12 +43,25 @@ func TestBansOf(t *testing.T) {
 	}
 }
 
-func TestCappedBuffer(t *testing.T) {
-	b := cappedBuffer{limit: 4}
+func TestLimitedBuffer(t *testing.T) {
+	b := limitedBuffer{max: 4}
 	if _, err := b.Write([]byte("1234")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := b.Write([]byte("5")); err == nil || b.String() != "1234" {
+		t.Fatal(b.String(), err)
+	}
+	// os/exec copies through io.Copy, which looks for a way around Write.
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		_, _ = w.WriteString("12345")
+		_ = w.Close()
+	}()
+	b = limitedBuffer{max: 4}
+	if _, err := io.Copy(&b, r); err == nil || b.String() != "" {
 		t.Fatal(b.String(), err)
 	}
 }

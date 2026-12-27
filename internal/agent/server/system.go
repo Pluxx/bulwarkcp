@@ -167,11 +167,7 @@ func showUnits(ctx context.Context, names []string) ([]ops.ServiceState, error) 
 func parseUnits(text string) []ops.ServiceState {
 	units := []ops.ServiceState{}
 	for block := range strings.SplitSeq(strings.TrimSpace(text), "\n\n") {
-		values := map[string]string{}
-		for line := range strings.SplitSeq(block, "\n") {
-			key, value, _ := strings.Cut(line, "=")
-			values[key] = value
-		}
+		values := parseProperties(block)
 		if values["Id"] == "" {
 			continue
 		}

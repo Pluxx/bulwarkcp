@@ -1083,7 +1083,6 @@
    "unfixed": "インターネットに非公開、Docker がポートを選択",
    "closed": "インターネットに非公開",
    "cores": "{count} コア",
-   "tasks": "{count} プロセス",
    "running": "実行中",
    "deleting": "削除中"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "ここで変更を試せます。問題なければ、ファイルを本番サイトへ反映します。",
    "live": "本番サイト",
    "push": "本番サイトへ反映",
-   "pushTitle": "本番サイトへ反映",
    "noLive": "本番サイトがゴミ箱にあるか削除済みのため、反映先がありません。",
    "nested": "ステージングコピーはそれ自体のステージングコピーを持てません。",
    "open": "開く",
@@ -3256,12 +3254,6 @@
    "retry": "再試行",
    "forbidden": "これにアクセスする権限がありません"
   },
-  "feature.off": {
-   "title": "この機能はオフ",
-   "owner": "このページを使用するにはオンにしてください。オフの間はメモリを使用しません。",
-   "others": "所有者が「設定」の「機能」でオンにできます。",
-   "open": "機能を開く"
-  },
   "ui.forbidden": {
    "title": "このページにアクセスする権限がありません",
    "text": "必要な場合は、このサーバーの管理者に依頼してください。"
@@ -3571,9 +3563,6 @@
    "threads": "{count} スレッド",
    "sockets": "{count} ソケット",
    "upTo": "最大 {speed} GHz",
-   "temperature": "温度",
-   "none": "N/A",
-   "noSensor": "このサーバーは温度を報告しません。仮想サーバーでは正常です。",
    "memory": "メモリ",
    "slots": "{total} スロット中 {used} 使用",
    "used": "{total} 中 {used} 使用",
@@ -3597,6 +3586,13 @@
    "unknown": "不明",
    "uptime": "稼働時間 {time}、{date} に起動",
    "health": "ディスクの状態"
+  },
+  "overview.processor": {
+   "load": "負荷",
+   "temperature": "温度",
+   "none": "N/A",
+   "noSensor": "このサーバーは温度を報告しません。仮想サーバーでは正常です。",
+   "average": "30 分間の平均 {value}"
   },
   "overview.software": {
    "title": "バージョン",
@@ -4716,11 +4712,11 @@
    "stuck": "以前の SSH 設定にまだ戻っていません。パネルは再試行を続けています。"
   },
   "system.held": {
-   "title": "バージョンを固定したパッケージ",
-   "text": "セキュリティ更新を含め、更新されません。",
    "held": "固定中",
    "hold": "固定",
    "holdOf": "{name} のバージョンを固定",
+   "title": "バージョンを固定したパッケージ",
+   "text": "セキュリティ更新を含め、更新されません。",
    "release": "更新を許可",
    "releaseOf": "{name} の更新を許可",
    "confirm": "{name} のバージョンを固定しますか？",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "停止していないコンテナーがあります：{0}",
   "Not an IP address or network such as 203.0.113.0/24.": "203.0.113.0/24 のような IP アドレスまたはネットワークではありません。",
   "Not an IP address.": "IP アドレスではありません。",
-  "Not an absolute path.": "絶対パスではありません。",
   "Not an email address.": "メールアドレスではありません。",
   "Not an etag.": "etag ではありません。",
   "Not closed by the program": "プログラムによって閉じられていない",
@@ -6219,7 +6214,6 @@
   "The restore failed": "復元に失敗しました",
   "The result could not be reported: {0}": "結果を報告できませんでした：{0}",
   "The result is too large. Ask for a smaller part.": "結果が大きすぎます。より小さな範囲を要求してください。",
-  "The root folder is not allowed.": "ルートフォルダーは使用できません。",
   "The second backup of {0} failed": "{0} の 2 つ目のバックアップに失敗しました",
   "The server didn't answer. Try again in a minute.": "サーバーから応答がありません。1 分後に再試行してください。",
   "The server has to restart to finish an update": "更新を完了するにはサーバーの再起動が必要です",

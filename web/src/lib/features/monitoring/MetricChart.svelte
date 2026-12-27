@@ -5,6 +5,7 @@
   import { theme } from '#lib/theme.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import Popover from '#lib/ui/Popover.svelte';
+  import Rolling from '#lib/ui/Rolling.svelte';
   import { amount } from './causes.ts';
   import { explained, last, linesOf, MAX_LINES, summary, type ChartSpec, type Columns } from './series.ts';
   import { unitName } from './texts.ts';
@@ -93,12 +94,12 @@
   <div class="mb-2 flex h-9 items-end gap-4">
     {#if single}
       {const value = $derived(valueAt(lines[0]!.values))}
-      <span class="text-[19px] font-semibold tracking-tight whitespace-nowrap tabular-nums">{value === null ? '–' : hovered === null ? amount(value, spec) : show(value)}</span>
+      <span class="text-[24px] leading-8 font-semibold tracking-tight whitespace-nowrap"><Rolling text={value === null ? '–' : hovered === null ? amount(value, spec) : show(value)} still={hovered !== null} /></span>
     {:else}
       {#each lines as line, i (i)}
         <p class="min-w-0 text-xs leading-4.5">
-          <span class="flex items-center gap-1 text-muted"><span class="size-1.5 shrink-0 {COLORS[i]}"></span><span class="truncate" title={line.label}>{line.label}</span></span>
-          <span class="block truncate text-[13px] font-semibold tabular-nums">{show(valueAt(line.values))}</span>
+          <span class="flex items-center gap-1 text-muted"><span class="h-0.5 w-2.5 shrink-0 {COLORS[i]}"></span><span class="truncate" title={line.label}>{line.label}</span></span>
+          <span class="block truncate text-[13px] font-semibold"><Rolling text={show(valueAt(line.values))} still={hovered !== null} /></span>
         </p>
       {/each}
     {/if}
@@ -130,6 +131,7 @@
 </div>
 
 <style>
+  .metric :global(canvas) { animation: o-wipe 1.2s var(--o-ease-both); }
   .metric :global(.u-hz .u-cursor-x) { border-right: 1px solid var(--o-muted); }
   .metric :global(.u-hz .u-cursor-y) { display: none; }
 </style>

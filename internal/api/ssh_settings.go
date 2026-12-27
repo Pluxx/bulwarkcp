@@ -14,7 +14,7 @@ import (
 )
 
 func (s *Server) GetSSH(ctx context.Context, _ apigen.GetSSHRequestObject) (apigen.GetSSHResponseObject, error) {
-	l, err := s.Agent.SSHShow(ops.WithActor(ctx, who(ctx).Name()), ops.SSHShowIn{})
+	l, err := s.Agent.SSHShow(agentCtx(ctx), ops.SSHShowIn{})
 	if err != nil {
 		return nil, err
 	}
@@ -42,7 +42,7 @@ func (s *Server) ChangeSSH(ctx context.Context, in apigen.ChangeSSHRequestObject
 		return nil, badInput("root_login", "Choose how root may sign in.")
 	}
 	note(ctx, "settings", b)
-	ctx = ops.WithActor(ctx, who(ctx).Name())
+	ctx = agentCtx(ctx)
 	if err := jobs.SettleSSHMove(ctx, s.Store, s.Agent, s.Box); err != nil { // else the plan of this change would replace it
 		return nil, sshRefusal(err)
 	}
@@ -86,7 +86,7 @@ func (s *Server) ConfirmSSH(ctx context.Context, in apigen.ConfirmSSHRequestObje
 	if validate.Token(in.Body.ConfirmToken) != nil {
 		return nil, badInput("confirm_token", "This isn't the token of an SSH change.")
 	}
-	ctx = ops.WithActor(ctx, who(ctx).Name())
+	ctx = agentCtx(ctx)
 	defer s.forgetFacts()
 	_, err := s.Agent.SSHConfirm(ctx, ops.SSHConfirmIn{ConfirmToken: in.Body.ConfirmToken})
 	switch ops.ErrorCode(err) {

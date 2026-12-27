@@ -97,6 +97,6 @@
       {/if}
     </div>
   </Section>
-  {#if draft.elsewhere}<Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { draft.restart(ai.providers); form.message = undefined; form.check({}); }}>{t('reload')}</button></Notice>{/if}
+  {#if draft.elsewhere}<Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { draft.restart(ai.providers); form.clear(); }}>{t('reload')}</button></Notice>{/if}
   <div><SubmitButton label={t('save')} busy={form.busy} /></div>
 </form>

@@ -16,6 +16,7 @@ import { logCheckHandlers } from './logcheck.ts';
 import { moduleHandlers, modulesOf } from './modules.ts';
 import { panelUpdateHandlers } from './panel-update.ts';
 import { siteHandlers } from './sites.ts';
+import { DAY, MIB } from './shared.ts';
 import { mustFinish, type World } from './world.ts';
 
 type S = components['schemas'];
@@ -32,9 +33,6 @@ export class MockError extends Error {
 }
 export type Call = { world: World; params: Record<string, string>; query: URLSearchParams; body: any };
 export type Handler = (call: Call) => unknown;
-
-const DAY = 86_400;
-const MIB = 1024 ** 2;
 
 export function find<T extends { id: number }>(list: T[], id: string | number | undefined): T {
   const item = list.find((x) => x.id === Number(id));
@@ -54,7 +52,7 @@ const refuse = (text: string) => new MockError(403, 'customer_limit', `${text} A
 /** Everybody else doesn't even learn whether it is on. */
 const mayCheckLogs = ({ user }: World) => user.role === 'owner' || user.role === 'admin';
 
-export function sessionInfo(world: World): S['SessionInfo'] {
+function sessionInfo(world: World): S['SessionInfo'] {
   const { session, features, settings } = world;
   const user = { ...world.user, ...customerOf(world), ...(session.state === 'second_factor' && { id: 0, email: '', name: '' }) }; // like the server
   return {

@@ -125,10 +125,7 @@ func reapplyMail(ctx context.Context, d *Deps, sites []db.Site) error {
 	}
 	spec := MailApplySpec()
 	spec.Actor = "system"
-	if _, err = Enqueue(ctx, d.Store.Queries, d.Box, spec); err == nil {
-		Wake()
-	}
-	return err
+	return enqueueAndWake(ctx, d, spec)
 }
 
 // mailNote is what a site was last told to send as, and the last try to tell it something else.

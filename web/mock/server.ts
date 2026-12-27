@@ -18,7 +18,7 @@ import { valueAt } from './metrics.ts';
 import { FEATURES, newWorld, type World } from './world.ts';
 
 type Schema = { $ref?: string; type?: string; enum?: unknown[]; properties?: Record<string, Schema>; items?: Schema };
-export type Operation = { operationId: string; 'x-role': string; 'x-reauth'?: boolean; 'x-feature'?: string; 'x-customer'?: boolean; responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
+type Operation = { operationId: string; 'x-role': string; 'x-reauth'?: boolean; 'x-feature'?: string; 'x-customer'?: boolean; responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
 type Route = { method: string; pattern: RegExp; operation: Operation };
 
 const spec = parse(readFileSync(new URL('../../spec/api/openapi.yaml', import.meta.url), 'utf8')) as { paths: Record<string, Record<string, Operation>>; components: { schemas: Record<string, Schema> } };

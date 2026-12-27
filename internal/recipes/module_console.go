@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -53,12 +54,7 @@ func (c *ModuleConsole) allows(use ConsoleUse, command string) bool {
 		redact.Clean(command) != command { // some letters look like nothing
 		return false
 	}
-	for _, p := range c.patterns[use] {
-		if p.MatchString(command) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(c.patterns[use], func(p *regexp.Regexp) bool { return p.MatchString(command) })
 }
 
 func (r *Recipe) checkModuleConsole() error {

@@ -1,11 +1,10 @@
 import type { components } from '../src/lib/api/schema.d.ts';
 import { find, MockError, startJob, type Call, type Handler } from './handlers.ts';
+import { DAY, MIB } from './shared.ts';
 import type { World } from './world.ts';
 
 type S = components['schemas'];
 type Node = { dir: boolean; link: boolean; text: string; size: number; mode: string; modified: number };
-const DAY = 86_400;
-const MIB = 1024 ** 2;
 /** 48 × 32 pixels; every photo but the second, which is broken. */
 const PHOTO = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAAAgCAIAAADbtmxLAAAAOklEQVR42u3OMQ0AIAwAsAnj5kYT9zShbRr4tqRJBTT2fa2EkJCQkJCQkJCQ0LDQytOKkJCQkJDQpwLvgSz5b41mvQAAAABJRU5ErkJggg==', 'base64');
 const BUILD_STEPS = ['artisan-migrate', 'artisan-optimize', 'asset-map-compile', 'composer-install', 'django-migrate', 'django-static', 'doctrine-migrate', 'npm-build', 'npm-ci', 'symfony-cache', 'typo3-setup'];

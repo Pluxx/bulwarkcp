@@ -69,7 +69,7 @@
       </div>
     {/if}
   </div>
-  {#if input.elsewhere}<div class="px-4 pb-4 sm:px-5"><Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { input.reset(); form.message = undefined; form.check({}); }}>{t('reload')}</button></Notice></div>{/if}
+  {#if input.elsewhere}<div class="px-4 pb-4 sm:px-5"><Notice type="warning">{t('elsewhere')} <button type="button" class="link" onclick={() => { input.reset(); form.clear(); }}>{t('reload')}</button></Notice></div>{/if}
   <footer class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-surface-2 px-4 py-3">
     <p class="min-w-0 flex-1 basis-60 text-xs text-muted">{t('effect')}</p>
     <SubmitButton label={t('save')} busy={form.busy} />

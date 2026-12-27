@@ -9,7 +9,6 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/clock"
-	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/jobs"
 )
 
@@ -59,26 +58,17 @@ func (s *Server) ScheduleReboot(ctx context.Context, in apigen.ScheduleRebootReq
 	if len(work) > 0 && !force {
 		return nil, problem(http.StatusConflict, "busy", "This runs right now, and a restart would cut it off: %s. Wait for it, or restart anyway.", strings.Join(work, ", "))
 	}
-	at, err := jobs.PlanReboot(ctx, s.worker(), who(ctx).Name(), delay, force)
+	at, err := jobs.PlanReboot(ctx, s.deps(), who(ctx).Name(), delay, force)
 	if err != nil {
 		return nil, err
 	}
 	note(ctx, "at", at.Format(time.RFC3339))
-	return apigen.ScheduleReboot200JSONResponse{At: at.Unix()}, s.rebootChanged(ctx)
+	return apigen.ScheduleReboot200JSONResponse{At: at.Unix()}, s.tellPages(ctx)
 }
 
 func (s *Server) CancelReboot(ctx context.Context, _ apigen.CancelRebootRequestObject) (apigen.CancelRebootResponseObject, error) {
 	if _, err := s.Agent.SystemRebootCancel(agentCtx(ctx), ops.SystemRebootCancelIn{}); err != nil {
 		return nil, err
 	}
-	return apigen.CancelReboot204Response{}, s.rebootChanged(ctx)
-}
-
-// worker is what shared code of the jobs needs, with the agent.
-func (s *Server) worker() *jobs.Deps {
-	return &jobs.Deps{Store: s.Store, Box: s.Box, Agent: s.Agent, Log: s.Log}
-}
-
-func (s *Server) rebootChanged(ctx context.Context) error {
-	return events.Publish(ctx, s.Store, events.Event{Type: "system", Data: map[string]any{}})
+	return apigen.CancelReboot204Response{}, s.tellPages(ctx)
 }

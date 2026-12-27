@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"path"
 	"path/filepath"
@@ -70,9 +71,7 @@ func (f *fakeSites) answer(req proto.Request) (any, *proto.Error) {
 	case "site.clone_files":
 		old := f.files[in.To]
 		f.files[in.To] = map[string]string{}
-		for p, c := range f.files[in.From] {
-			f.files[in.To][p] = c
-		}
+		maps.Copy(f.files[in.To], f.files[in.From])
 		for p, c := range old {
 			f.files[in.To][".before-clone-20260101000000/"+p] = c
 		}

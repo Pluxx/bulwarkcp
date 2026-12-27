@@ -100,8 +100,7 @@ func checkBody(r *http.Request, s *shape) error {
 		body.Grow(int(r.ContentLength) + bytes.MinRead) // no copies while it grows
 	}
 	if _, err := io.Copy(&body, r.Body); err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
+		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return errTooBig
 		}
 		return problem(http.StatusBadRequest, "invalid", "The request could not be read.")
@@ -154,7 +153,7 @@ type bodyWalk struct {
 }
 
 func (b *bodyWalk) space() {
-	for bytes.IndexByte([]byte(" \t\r\n"), b.json[b.at]) >= 0 {
+	for strings.IndexByte(" \t\r\n", b.json[b.at]) >= 0 {
 		b.at++
 	}
 }
@@ -182,7 +181,7 @@ func (b *bodyWalk) value(s *shape) *bodyError {
 		return s.checkText(b.text())
 	}
 	start := b.at
-	for b.at < len(b.json) && bytes.IndexByte([]byte(",]} \t\r\n"), b.json[b.at]) < 0 {
+	for b.at < len(b.json) && strings.IndexByte(",]} \t\r\n", b.json[b.at]) < 0 {
 		b.at++
 	}
 	return s.checkNumber(b.json[start:b.at])

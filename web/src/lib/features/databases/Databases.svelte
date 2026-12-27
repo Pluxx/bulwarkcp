@@ -5,6 +5,7 @@
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { limitReached } from '#lib/features/customer/limits.ts';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
+  import { systemOptions } from '#lib/features/system/queries.ts';
   import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
@@ -18,7 +19,7 @@
   import ImportDump from './ImportDump.svelte';
   import InstallNotice from './InstallNotice.svelte';
   import { openInLdb } from './ldb.ts';
-  import { databasesOptions, DB_HOST, DB_PORT, ENGINES, isInstalled, systemOptions, type Database, type Engine } from './queries.ts';
+  import { databasesOptions, DB_HOST, DB_PORT, ENGINES, isInstalled, type Database, type Engine } from './queries.ts';
 
   const t = messages('databases.list', {
     summary: 'one database, {size}|{count} databases, {size}', table: '{engine} databases', none: 'No {engine} databases', noneText: 'A database belongs to a site and gets its own user and password.', create: 'Create database', optional: 'Install it only if a site needs it: it uses memory all the time.',

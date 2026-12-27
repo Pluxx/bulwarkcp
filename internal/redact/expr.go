@@ -30,9 +30,9 @@ const longestCall = 500
 // span is a place where a value starts. end is set when the form says where it ends, name when a name stands before it. A block
 // has indented lines of its own.
 type span struct {
-	at, next, end int
-	name          string
-	flag, block   bool
+	next, end   int
+	name        string
+	flag, block bool
 }
 
 // hiding returns the parts of a value to hide, and up to where the value is dealt with.
@@ -96,15 +96,9 @@ func isPath(name, value string) bool {
 
 // restOfLine returns where a value with spaces ends: "DB_PASSWORD=three short words", or a command given to a flag.
 func restOfLine(s string, v span, from, to int) int {
-	eol := func() int {
-		if i := strings.IndexByte(s[to:], '\n'); i >= 0 {
-			return to + i
-		}
-		return len(s)
-	}
 	if v.flag {
 		if strings.HasSuffix(plainName(v.name), "command") && strings.IndexByte(`"'\`, s[from]) < 0 {
-			return from + len(strings.TrimRight(s[from:eol()], " \t\r"))
+			return from + len(strings.TrimRight(s[from:to+lineLength(s[to:])], " \t\r"))
 		}
 		return to
 	}
@@ -120,7 +114,7 @@ func restOfLine(s string, v span, from, to int) int {
 	if !envName.MatchString(before) {
 		return to
 	}
-	rest := s[to:eol()]
+	rest := s[to : to+lineLength(s[to:])]
 	if i := strings.Index(rest, " #"); i >= 0 {
 		rest = rest[:i]
 	}

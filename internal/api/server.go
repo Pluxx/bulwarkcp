@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -100,11 +99,12 @@ func badInput(field, format string, args ...any) error {
 }
 
 var (
-	errNotFound  = &Problem{Status: http.StatusNotFound, Code: "not_found", Message: "This doesn't exist, or you have no access to it."}
-	errDenied    = &Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Your role doesn't allow this."}
-	errSignIn    = &Problem{Status: http.StatusUnauthorized, Code: "signed_out", Message: "Sign in to continue."}
-	errReauth    = &Problem{Status: http.StatusForbidden, Code: "reauth_required", Message: "Confirm your identity to continue."}
-	errElsewhere = &Problem{Status: http.StatusForbidden, Code: "cross_site", Message: "This request came from another website. Open the panel itself."}
+	errNotFound    = &Problem{Status: http.StatusNotFound, Code: "not_found", Message: "This doesn't exist, or you have no access to it."}
+	errDenied      = &Problem{Status: http.StatusForbidden, Code: "forbidden", Message: "Your role doesn't allow this."}
+	errSignIn      = &Problem{Status: http.StatusUnauthorized, Code: "signed_out", Message: "Sign in to continue."}
+	errReauth      = &Problem{Status: http.StatusForbidden, Code: "reauth_required", Message: "Confirm your identity to continue."}
+	errBrowserOnly = &Problem{Status: http.StatusForbidden, Code: "browser_only", Message: "This action needs a person signed in to the panel."}
+	errElsewhere   = &Problem{Status: http.StatusForbidden, Code: "cross_site", Message: "This request came from another website. Open the panel itself."}
 )
 
 type ctxKey struct{}
@@ -190,15 +190,11 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 // knownHost refuses other names, which stops DNS rebinding.
 func (s *Server) knownHost(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := hostOnly(r.Host)
-		if host != "localhost" {
-			ip, err := netip.ParseAddr(host)
-			if err != nil || !ip.IsLoopback() {
-				name, err := s.Store.Setting(r.Context(), "hostname")
-				if err != nil || name == "" || !strings.EqualFold(name, host) {
-					http.Error(w, "unknown host name", http.StatusMisdirectedRequest)
-					return
-				}
+		if host := hostOnly(r.Host); !isLocal(host) {
+			name, err := s.Store.Setting(r.Context(), "hostname")
+			if err != nil || name == "" || !strings.EqualFold(name, host) {
+				http.Error(w, "unknown host name", http.StatusMisdirectedRequest)
+				return
 			}
 		}
 		next.ServeHTTP(w, r)
@@ -433,7 +429,7 @@ func (s *Server) surelyConfirmed(p *auth.Principal) error {
 	case s.Auth.RecentlyConfirmed(p.Session):
 		return nil
 	case p.Token != nil:
-		return problem(http.StatusForbidden, "browser_only", "This action needs a person signed in to the panel.")
+		return errBrowserOnly
 	}
 	return errReauth
 }
@@ -516,13 +512,11 @@ func (s *Server) audit(ctx context.Context, req *request, operation string, fail
 	}
 	if failure != nil {
 		e.Ok = 0
-		var p *Problem
-		if errors.As(failure, &p) {
+		if p, ok := errors.AsType[*Problem](failure); ok {
 			req.detail["error"] = p.Code
 		}
 	}
-	detail, _ := json.Marshal(req.detail)
-	e.Detail = string(detail)
+	e.Detail = toJSON(req.detail)
 	if err := s.Store.AddAudit(context.WithoutCancel(ctx), e); err != nil {
 		s.Log.Error("audit", "action", operation, "error", err)
 	}
@@ -548,10 +542,7 @@ func (s *Server) writeError(w http.ResponseWriter, err error) {
 			p = &Problem{Status: http.StatusBadGateway, Code: code, Message: err.Error()}
 		}
 	}
-	body := apigen.Error{Code: p.Code, Message: p.Message}
-	if p.Field != "" {
-		body.Field = &p.Field
-	}
+	body := apigen.Error{Code: p.Code, Message: p.Message, Field: some(p.Field)}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(p.Status)
 	_ = json.NewEncoder(w).Encode(body)
@@ -580,6 +571,20 @@ func (s *Server) enqueueIn(ctx context.Context, q *db.Queries, spec jobs.Spec) (
 		spec.Actor = "system"
 	}
 	return jobs.Enqueue(ctx, q, s.Box, spec)
+}
+
+// enqueueTx runs change in a transaction and announces the job it returns.
+func (s *Server) enqueueTx(ctx context.Context, change func(q *db.Queries) (int64, error)) (apigen.JobRef, error) {
+	var id int64
+	err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
+		id, err = change(q)
+		return err
+	})
+	if err != nil {
+		return apigen.JobRef{}, err
+	}
+	s.announce(ctx, id)
+	return apigen.JobRef{JobID: id}, nil
 }
 
 func (s *Server) announce(ctx context.Context, id int64) {

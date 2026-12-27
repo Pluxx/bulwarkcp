@@ -8,8 +8,10 @@ const t = messages('sites.builds', {
 type Step = Parameters<typeof t>[0];
 
 /** The order steps make sense in: packages, assets, database, caches. Which ones the server runs comes with the Git settings. */
-export const STEPS = ['composer-install', 'npm-ci', 'npm-build', 'asset-map-compile', 'artisan-migrate', 'doctrine-migrate', 'typo3-setup', 'django-migrate', 'django-static', 'artisan-optimize', 'symfony-cache'] as const satisfies Step[];
+const STEPS = ['composer-install', 'npm-ci', 'npm-build', 'asset-map-compile', 'artisan-migrate', 'doctrine-migrate', 'typo3-setup', 'django-migrate', 'django-static', 'artisan-optimize', 'symfony-cache'] as const satisfies Step[];
 export const stepLabel = (step: string) => ((STEPS as readonly string[]).includes(step) ? t(step as Step) : step);
+
+const byRank = (a: string, b: string) => (STEPS as readonly string[]).indexOf(a) - (STEPS as readonly string[]).indexOf(b);
 
 /** Steps that make sense for a kind of site; the dialog offers the others apart from them. */
 export function stepsFor(kind: string, step: string): boolean {
@@ -19,15 +21,13 @@ export function stepsFor(kind: string, step: string): boolean {
 
 /** The steps to offer: the server's in their sensible order, after chosen ones it does not list. */
 export function offeredSteps(available: readonly string[], chosen: readonly string[]): string[] {
-  const rank = (one: string) => (STEPS as readonly string[]).indexOf(one);
-  return [...chosen.filter((step) => !available.includes(step)), ...available.toSorted((a, b) => rank(a) - rank(b))];
+  return [...chosen.filter((step) => !available.includes(step)), ...available.toSorted(byRank)];
 }
 
 /** Adds or removes a step and keeps the sensible order; steps this version does not know stay in front. */
 export function toggleStep(steps: readonly string[], step: string): string[] {
   const next = steps.includes(step) ? steps.filter((one) => one !== step) : [...steps, step];
-  const rank = (one: string) => (STEPS as readonly string[]).indexOf(one);
-  return next.sort((a, b) => rank(a) - rank(b));
+  return next.sort(byRank);
 }
 
 /** The newest deploy, if it failed. `jobs`: newest first, as the API lists them. */

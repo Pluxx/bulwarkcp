@@ -320,7 +320,7 @@ func TestPlainEntryInAnEncryptedZip(t *testing.T) {
 }
 
 func TestExcludedPaths(t *testing.T) {
-	p := &packing{Packer: Packer{Exclude: []string{"app/**/node_modules/.cache", "app/.restore-*"}}}
+	p := &packing{Exclude: []string{"app/**/node_modules/.cache", "app/.restore-*"}}
 	for name, want := range map[string]bool{
 		"app/node_modules/.cache": true, "app/a/b/node_modules/.cache": true, "app/node_modules": false, "node_modules/.cache": false,
 		"app/.restore-12345678": true, "app/a/.restore-12345678": false, "app": false,

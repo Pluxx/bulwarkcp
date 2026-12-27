@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"runtime"
@@ -50,9 +51,7 @@ func (p *person) send(method, path string, body io.Reader) *httptest.ResponseRec
 	if p.cookie != nil {
 		r.AddCookie(p.cookie)
 	}
-	for k, v := range p.header {
-		r.Header[k] = v
-	}
+	maps.Copy(r.Header, p.header)
 	r.Header.Set("X-CSRF-Token", p.csrf)
 	w := httptest.NewRecorder()
 	p.api.h.ServeHTTP(w, r)
@@ -129,7 +128,7 @@ func TestBodyShape(t *testing.T) {
 		"not an object":     {shapeStackInput, `7`, ""},
 		"escaped backslash": {shapeCodeInput, `{"code":"\\"}`, ""},
 	} {
-		err := checkBody(httptest.NewRequest("POST", "/", strings.NewReader(c.body)), c.shape)
+		err := checkBody(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(c.body)), c.shape)
 		var p *Problem
 		if errors.As(err, &p); (err == nil) != (c.field == "") || (err != nil && (p == nil || p.Status != 422 || p.Field != c.field)) {
 			t.Errorf("%s: %v (%+v), want field %q", name, err, p, c.field)
@@ -137,7 +136,7 @@ func TestBodyShape(t *testing.T) {
 	}
 	for _, body := range []string{"", "{", `{"a":}`, `{} {}`, strings.Repeat("[", 20000) + strings.Repeat("]", 20000)} {
 		var p *Problem
-		if err := checkBody(httptest.NewRequest("POST", "/", strings.NewReader(body)), shapeStackInput); !errors.As(err, &p) || p.Status != 400 {
+		if err := checkBody(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), shapeStackInput); !errors.As(err, &p) || p.Status != 400 {
 			t.Errorf("%.10q: %v", body, err)
 		}
 	}
@@ -169,7 +168,7 @@ func TestBodyMemory(t *testing.T) {
 
 func TestDeepBodyIsRefused(t *testing.T) {
 	body := `{"x":` + strings.Repeat("[", 9000) + strings.Repeat("]", 9000) + `}`
-	if err := checkBody(httptest.NewRequest("POST", "/", strings.NewReader(body)), shapeStackInput); err == nil {
+	if err := checkBody(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), shapeStackInput); err == nil {
 		t.Error("9000 levels pass")
 	}
 }

@@ -114,7 +114,7 @@ func (s *Server) ListConversations(ctx context.Context, _ apigen.ListConversatio
 	return apigen.ListConversations200JSONResponse(mapAll(rows, func(r db.ListConversationsRow) apigen.AiConversation {
 		out := apigen.AiConversation{ID: r.ID, Title: s.ai.labels.restore(scope, r.Title), UpdatedAt: r.UpdatedAt, Provider: &r.Provider}
 		if r.Provider != now.Provider {
-			out.Closed = ptr(apigen.AiConversationClosedProvider)
+			out.Closed = new(apigen.AiConversationClosedProvider)
 		}
 		return out
 	})), err
@@ -130,19 +130,13 @@ func (s *Server) GetConversation(ctx context.Context, in apigen.GetConversationR
 		return nil, err
 	}
 	title := s.ai.labels.restore(toolCaller{who: who(ctx)}.scope(), row.Title)
-	out := apigen.GetConversation200JSONResponse{ID: row.ID, Title: title, UpdatedAt: row.UpdatedAt, Provider: &row.Provider, Messages: &c.Messages}
-	if closed := c.closed(row.Provider, now); closed != "" {
-		out.Closed = &closed
-	}
-	return out, nil
+	return apigen.GetConversation200JSONResponse{
+		ID: row.ID, Title: title, UpdatedAt: row.UpdatedAt, Provider: &row.Provider, Messages: &c.Messages, Closed: some(c.closed(row.Provider, now)),
+	}, nil
 }
 
 func (s *Server) DeleteConversation(ctx context.Context, in apigen.DeleteConversationRequestObject) (apigen.DeleteConversationResponseObject, error) {
-	n, err := s.Store.DeleteConversation(ctx, db.DeleteConversationParams{ID: in.ID, UserID: who(ctx).User.ID})
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	return apigen.DeleteConversation204Response{}, err
+	return apigen.DeleteConversation204Response{}, found(s.Store.DeleteConversation(ctx, db.DeleteConversationParams{ID: in.ID, UserID: who(ctx).User.ID}))
 }
 
 // aiProblem turns a reason to stop into an answer of the API.
@@ -199,11 +193,7 @@ func (s *Server) AskAssistant(ctx context.Context, in apigen.AskAssistantRequest
 	if err := errors.Join(checkLength("text", in.Body.Text, maxQuestion), checkLength("context", deref(in.Body.Context), maxContext)); err != nil {
 		return nil, err
 	}
-	m, err := s.askModel(ctx, false) // first, since it also limits how often secrets are opened
-	if err != nil {
-		return nil, err
-	}
-	masker, err := s.knownSecrets(ctx, who(ctx))
+	m, masker, err := s.askModel(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -404,7 +394,7 @@ func (a *answer) call(ctx context.Context, name string, input json.RawMessage) a
 	res := a.s.callTool(ctx, c, name, input)
 	if res.ChangeSet != 0 {
 		a.reply.ChangeSetID = &res.ChangeSet // the last one, for older versions of the panel
-		a.reply.ChangeSetIds = ptr(append(deref(a.reply.ChangeSetIds), res.ChangeSet))
+		a.reply.ChangeSetIds = new(append(deref(a.reply.ChangeSetIds), res.ChangeSet))
 		a.send("change_set", map[string]any{"id": res.ChangeSet})
 	}
 	return assistant.Result{Text: res.Text, Error: res.Error}

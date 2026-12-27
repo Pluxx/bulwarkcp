@@ -33,8 +33,7 @@
     when = NOW;
     typed = '';
     force = blocked = false;
-    form.check({});
-    form.message = undefined;
+    form.clear();
     open = true;
   }
   const form = new Form(async () => {

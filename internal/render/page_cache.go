@@ -3,6 +3,7 @@ package render
 import (
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"bulwarkcp/internal/pagecache"
@@ -62,7 +63,7 @@ var neverCached = []string{
 // PageCacheExcluded returns one pattern for each path, as nginx sees the path: decoded.
 func (s SiteInput) PageCacheExcluded() ([]string, error) {
 	var out []string
-	for _, p := range append(append([]string{}, neverCached...), s.PageCacheExclude...) {
+	for _, p := range slices.Concat(neverCached, s.PageCacheExclude) {
 		decoded, err := url.PathUnescape(p)
 		if err != nil {
 			return nil, err

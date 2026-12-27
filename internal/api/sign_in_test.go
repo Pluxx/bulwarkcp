@@ -16,7 +16,7 @@ import (
 
 // from sends a request through nginx from a browser that may have signed in before.
 func (a *testAPI) from(ip, path, body string, device *http.Cookie) *httptest.ResponseRecorder {
-	r := httptest.NewRequest("POST", "http://localhost/api"+path, strings.NewReader(body))
+	r := httptest.NewRequest(http.MethodPost, "http://localhost/api"+path, strings.NewReader(body))
 	r = r.WithContext(context.WithValue(r.Context(), trustKey{}, true))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-Real-IP", ip)
@@ -171,7 +171,7 @@ func TestWrongCodesReachTheOwner(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &info); err != nil || w.Code != 200 {
 			t.Fatalf("%d %s", w.Code, w.Body)
 		}
-		r := httptest.NewRequest("POST", "http://localhost/api/login/totp", strings.NewReader(`{"code":"000000"}`))
+		r := httptest.NewRequest(http.MethodPost, "http://localhost/api/login/totp", strings.NewReader(`{"code":"000000"}`))
 		r = r.WithContext(context.WithValue(r.Context(), trustKey{}, true))
 		for k, v := range map[string]string{"Content-Type": "application/json", "X-Real-IP": "203.0.113.1", "X-Forwarded-Proto": "https", "X-CSRF-Token": info.Csrf} {
 			r.Header.Set(k, v)

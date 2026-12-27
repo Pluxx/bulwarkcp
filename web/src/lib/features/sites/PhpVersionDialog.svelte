@@ -2,7 +2,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
-  import { systemOptions } from '#lib/features/databases/queries.ts';
+  import { systemOptions } from '#lib/features/system/queries.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { jobsPanel, watchJobs } from '#lib/jobs.svelte.ts';

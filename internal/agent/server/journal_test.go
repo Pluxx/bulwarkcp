@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,9 +15,7 @@ import (
 func journalJSON(t *testing.T, fields map[string]any) []byte {
 	t.Helper()
 	all := map[string]any{"__REALTIME_TIMESTAMP": "1766700000000000", "SYSLOG_IDENTIFIER": "app", "_PID": "7", "_UID": "0"}
-	for name, value := range fields {
-		all[name] = value
-	}
+	maps.Copy(all, fields)
 	line, err := json.Marshal(all)
 	if err != nil {
 		t.Fatal(err)

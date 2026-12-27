@@ -86,12 +86,7 @@ func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32
 // auditMax keeps one entry small: some inputs hold a whole snippet or thousands of networks.
 const auditMax = 4096
 
-func clipText(s string) string {
-	if len(s) <= auditMax {
-		return s
-	}
-	return strings.ToValidUTF8(s[:auditMax], "") + "…"
-}
+func clipText(s string) string { return cutText(s, auditMax) }
 
 // auditInput takes an input whose secrets are already hidden. The hash stands for what is cut off. Commands stay whole, so that a long
 // argument can't push out what follows it; their number and length have limits of their own.

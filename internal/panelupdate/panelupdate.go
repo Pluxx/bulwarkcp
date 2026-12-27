@@ -71,13 +71,14 @@ type Result struct {
 }
 
 // Current returns nil while no update is under way.
-func Current() (*Plan, error) { return load[Plan](PlanFile) }
+func Current() (*Plan, error) { return Load[Plan](Dir, PlanFile) }
 
 // Last returns nil before the first update.
-func Last() (*Result, error) { return load[Result](ResultFile) }
+func Last() (*Result, error) { return Load[Result](Dir, ResultFile) }
 
-func load[T any](name string) (*T, error) {
-	raw, err := os.ReadFile(filepath.Join(Dir, name))
+// Load reads one of the JSON files, or returns nil if it is not there. Package panelrestore has the same kind of files.
+func Load[T any](dir, name string) (*T, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, name))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}

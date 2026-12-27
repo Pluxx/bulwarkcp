@@ -121,21 +121,12 @@ func socketInUse(table, socket string) bool {
 	return lines != 1
 }
 
-// frankenPreferences let the repository supply FrankenPHP and its own PHP builds, and nothing else. They name the host: what a
-// repository says about itself can change.
-const frankenPreferences = `# Managed by BulwarkCP
-Package: frankenphp php-zts php-zts-*
-Pin: origin pkg.henderkes.com
-Pin-Priority: 500
-
-Package: *
-Pin: origin pkg.henderkes.com
-Pin-Priority: -1
-`
-
 func frankenComponent() aptComponent {
 	c := aptComponent{
-		repo:     &aptRepo{Name: "frankenphp", URI: frankenRepo, Suite: "php-zts", Component: "main", Preferences: frankenPreferences},
+		repo: &aptRepo{
+			Name: "frankenphp", URI: frankenRepo, Suite: "php-zts", Component: "main",
+			Preferences: onlyPackages("pkg.henderkes.com", "frankenphp", "php-zts", "php-zts-*"),
+		},
 		packages: []string{"frankenphp"},
 		mask:     []string{"frankenphp.service"}, // every site gets a process of its own
 	}

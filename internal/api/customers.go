@@ -163,7 +163,7 @@ func checkCustomerConfig(ctx context.Context, old, next apigen.SiteConfig) error
 	names := slices.Concat(next.Domains, next.RedirectDomains)
 	had := slices.Concat(old.Domains, old.RedirectDomains)
 	program := next.Kind != "php" && next.Kind != "static"
-	wrong := ""
+	var wrong string
 	switch {
 	case program && (next.Kind != old.Kind || next.Port != old.Port || !slices.Equal(next.Command, old.Command)):
 		wrong = "kind"

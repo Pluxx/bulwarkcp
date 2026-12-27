@@ -89,11 +89,11 @@ func TestSecretsHaveManyForms(t *testing.T) {
 }
 
 func TestCommandHidesNoLess(t *testing.T) {
-	got, err := JSON([]byte(`["env","DB_PASSWORD=three short \"words\""]`))
+	got, err := new(Masker).JSON([]byte(`["env","DB_PASSWORD=three short \"words\""]`))
 	if err != nil || strings.Contains(string(got), "words") {
 		t.Errorf("%s %v", got, err)
 	}
-	got, err = JSON([]byte(`["htpasswd","-b","/etc/x","bob","hun\\u200dter2"]`))
+	got, err = new(Masker).JSON([]byte(`["htpasswd","-b","/etc/x","bob","hun\\u200dter2"]`))
 	if err != nil || strings.Contains(string(got), "hunter2") {
 		t.Errorf("%s %v", got, err)
 	}
@@ -178,7 +178,7 @@ func TestSpeed(t *testing.T) {
 }
 
 func TestJSON(t *testing.T) {
-	got, err := JSON([]byte(`{"id":9007199254740993,"api_key":"plain","used_tokens":5,"env":[{"name":"DB_PASSWORD","value":"x"},{"name":"MODE","value":"x"}],"nested":{"client_secret":{"a":"b"}},
+	got, err := new(Masker).JSON([]byte(`{"id":9007199254740993,"api_key":"plain","used_tokens":5,"env":[{"name":"DB_PASSWORD","value":"x"},{"name":"MODE","value":"x"}],"nested":{"client_secret":{"a":"b"}},
 		"lines":["-----BEGIN PRIVATE KEY-----","MIIEabc","-----END PRIVATE KEY-----","</data> hi"],"command":["mysql","--password","hunter2"],"args":["htpasswd","-b","/etc/x","my admin","hunter2"]}`))
 	if err != nil {
 		t.Fatal(err)
@@ -187,7 +187,7 @@ func TestJSON(t *testing.T) {
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
-	if _, err := JSON([]byte(`{"cut":`)); err == nil {
+	if _, err := new(Masker).JSON([]byte(`{"cut":`)); err == nil {
 		t.Error("a cut document must not pass")
 	}
 }
@@ -201,7 +201,7 @@ func TestRestore(t *testing.T) {
 }
 
 func TestListWithLineBreaks(t *testing.T) {
-	got, err := JSON([]byte(`["x\ny\nz","-----BEGIN PRIVATE KEY-----","QUFB\u0001","-----END PRIVATE KEY-----"]`))
+	got, err := new(Masker).JSON([]byte(`["x\ny\nz","-----BEGIN PRIVATE KEY-----","QUFB\u0001","-----END PRIVATE KEY-----"]`))
 	if err != nil || strings.Contains(string(got), "QUFB") {
 		t.Errorf("%s %v", got, err)
 	}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
+  import { attempt } from '#lib/attempt.ts';
   import { metricHistory } from '#lib/features/monitoring/history.svelte.ts';
   import ChartGrid from '#lib/features/monitoring/ChartGrid.svelte';
   import MetricChart from '#lib/features/monitoring/MetricChart.svelte';
@@ -9,7 +10,6 @@
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { allowed } from '#lib/session.svelte.ts';
-  import { toastError } from '#lib/toast.svelte.ts';
   import ErrorState from '#lib/ui/ErrorState.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { basicMetrics, chartsOf } from './metrics.ts';
@@ -31,15 +31,12 @@
 
   async function record() {
     saving = true;
-    try {
+    await attempt(async () => {
       const enabled = catalog.data!.filter((metric) => metric.enabled).map(({ id }) => id);
       await ok(api.PUT('/metrics/catalog', { body: { enabled: [...enabled, ...offered] } }));
       await queryClient.invalidateQueries({ queryKey: keys.metrics.all });
-    } catch (error) {
-      toastError(error);
-    } finally {
-      saving = false;
-    }
+    });
+    saving = false;
   }
 </script>
 

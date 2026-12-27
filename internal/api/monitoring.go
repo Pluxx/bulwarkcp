@@ -20,6 +20,7 @@ import (
 	"bulwarkcp/internal/traffic"
 )
 
+// deps is what shared code of the jobs needs.
 func (s *Server) deps() *jobs.Deps {
 	return &jobs.Deps{Store: s.Store, Box: s.Box, Agent: s.Agent, Log: s.Log}
 }
@@ -77,7 +78,7 @@ func positive(v float64) *float32 {
 	if v <= 0 {
 		return nil
 	}
-	return ptr(float32(v))
+	return new(float32(v))
 }
 
 func (s *Server) ListMetrics(ctx context.Context, in apigen.ListMetricsRequestObject) (apigen.ListMetricsResponseObject, error) {
@@ -87,17 +88,9 @@ func (s *Server) ListMetrics(ctx context.Context, in apigen.ListMetricsRequestOb
 	})
 	return apigen.ListMetrics200JSONResponse(mapAll(all, func(m metrics.Metric) apigen.Metric {
 		out := apigen.Metric{ID: m.ID, Group: apigen.MetricGroup(m.Group), Title: m.Title, Help: &m.Help, Unit: apigen.MetricUnit(m.Unit), Kind: "gauge", Max: positive(m.Max), Warn: positive(m.Warn), Enabled: m.Enabled, Default: m.Default}
-		if m.Virtual {
-			out.Virtual = &m.Virtual
-		}
+		out.Virtual, out.Chart, out.ChartTitle = some(m.Virtual), some(m.Chart), some(m.ChartTitle)
 		if m.Rate() {
 			out.Kind = "rate"
-		}
-		if m.Chart != "" {
-			out.Chart = &m.Chart
-		}
-		if m.ChartTitle != "" {
-			out.ChartTitle = &m.ChartTitle
 		}
 		return out
 	})), err
@@ -562,11 +555,11 @@ func (s *Server) visibleAlerts(ctx context.Context, open bool) ([]apigen.Alert, 
 	for _, a := range rows {
 		alert := alertOut(a)
 		alert.Read = slices.Contains(read, a.ID)
-		if page, err := pages.of(ctx, a); err != nil {
+		page, err := pages.of(ctx, a)
+		if err != nil {
 			return nil, err
-		} else if page != "" {
-			alert.Page = &page
 		}
+		alert.Page = some(page)
 		out = append(out, alert)
 	}
 	return out, nil

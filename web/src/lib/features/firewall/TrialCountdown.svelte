@@ -11,7 +11,4 @@
   });
 </script>
 
-<Countdown {trial} texts={{
-  title: t('title'), text: t('text'), keep: t('keep'), keeping: t('keeping'), back: t('back'), offline: t('offline'), banner: t('banner'), bannerBack: t('bannerBack'), other: t('other'),
-  left: (count) => t('left', { count }), read: (count) => t('read', { count }), readOther: (count) => t('readOther', { count }),
-}} />
+<Countdown {trial} {t} />

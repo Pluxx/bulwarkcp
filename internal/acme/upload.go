@@ -29,7 +29,6 @@ func badKey(message string) error { return &InputError{"key_pem", message} }
 // KeyPair is a checked certificate with its chain in the right order.
 type KeyPair struct {
 	ChainPEM, KeyPEM string
-	Leaf             *x509.Certificate
 	Domains          []string
 	// Warning is set when browsers won't trust the certificate by themselves.
 	Warning string
@@ -67,7 +66,7 @@ func ParseUpload(certificates, key string, now time.Time) (KeyPair, error) {
 	if k, ok := leaf.PublicKey.(*rsa.PublicKey); ok && k.N.BitLen() < 2048 {
 		return KeyPair{}, badCertificate("The RSA key has only %d bits; nginx needs at least 2048.", k.N.BitLen())
 	}
-	pair := KeyPair{ChainPEM: string(encode(chain...)), KeyPEM: string(keyPEM), Leaf: leaf, Domains: Domains(leaf)}
+	pair := KeyPair{ChainPEM: string(encode(chain...)), KeyPEM: string(keyPEM), Domains: Domains(leaf)}
 	if len(pair.Domains) == 0 {
 		return KeyPair{}, badCertificate("This certificate names no domain.")
 	}

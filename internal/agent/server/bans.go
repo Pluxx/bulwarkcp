@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -143,7 +142,7 @@ func (a *Agent) BanRemove(ctx context.Context, in ops.BanRemoveIn) (out ops.BanR
 }
 
 func fail2banBans(ctx context.Context) ([]ops.Ban, error) {
-	stdout := cappedBuffer{limit: maxAnswer}
+	stdout := limitedBuffer{max: maxAnswer}
 	_, err := exec.Host(ctx, exec.Cmd{Bin: exec.Fail2banClient, Args: []string{"get", fail2banJail, "banip", "--with-time"}, Stdout: &stdout})
 	return parseFail2ban(stdout.String()), err
 }
@@ -205,20 +204,8 @@ const (
 	maxAnswer = 32 << 20
 )
 
-type cappedBuffer struct {
-	bytes.Buffer
-	limit int
-}
-
-func (b *cappedBuffer) Write(p []byte) (int, error) {
-	if b.Len()+len(p) > b.limit {
-		return 0, errors.New("the answer is too long")
-	}
-	return b.Buffer.Write(p)
-}
-
 func crowdsecAlerts(ctx context.Context, args ...string) (alerts []crowdsecAlert, err error) {
-	stdout := cappedBuffer{limit: maxAnswer}
+	stdout := limitedBuffer{max: maxAnswer}
 	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Cscli, Args: append(args, "--limit", strconv.Itoa(maxAlerts), "--output", "json"), Stdout: &stdout}); err != nil {
 		return nil, err
 	}

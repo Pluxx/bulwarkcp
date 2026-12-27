@@ -205,8 +205,7 @@ func mistralEffort(model string, fill bool) string {
 }
 
 func (c chat) path() string {
-	switch {
-	case c.Provider == DeepSeek, strings.HasSuffix(c.host.url, "/v1"): // people enter own servers both ways
+	if c.Provider == DeepSeek || strings.HasSuffix(c.host.url, "/v1") { // people enter own servers both ways
 		return "/chat/completions"
 	}
 	return "/v1/chat/completions"

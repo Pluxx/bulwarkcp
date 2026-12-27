@@ -48,10 +48,10 @@ func TestPerformanceOptions(t *testing.T) {
 	put(422, "page_cache.disk_mb", func(c *apigen.SiteConfig) { c.PageCache = cache(60, 1) })
 	put(422, "page_cache.exclude", func(c *apigen.SiteConfig) { c.PageCache = cache(60, 100, "/a\"; }") })
 	put(422, "page_cache", func(c *apigen.SiteConfig) { c.Kind, c.PageCache = "static", cache(60, 100) })
-	put(422, "performance", func(c *apigen.SiteConfig) { c.Kind, c.Performance = "static", ptr(apigen.Fast) })
+	put(422, "performance", func(c *apigen.SiteConfig) { c.Kind, c.Performance = "static", new(apigen.Fast) })
 
 	put(202, "", func(c *apigen.SiteConfig) {
-		c.Performance, c.PageCache = ptr(apigen.Fast), cache(60, 100, "/shop")
+		c.Performance, c.PageCache = new(apigen.Fast), cache(60, 100, "/shop")
 	})
 	if got := p.want(200, "", "GET", path, nil)["page_cache_state"]; got != "on" {
 		t.Errorf("state %v", got)

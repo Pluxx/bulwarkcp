@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -18,9 +19,7 @@ func TestPanelBackupPlan(t *testing.T) {
 	target := a.target("vault", "rest:https://backup.example.com/panel")
 	body := func(change map[string]any) map[string]any {
 		b := map[string]any{"target_id": target, "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "enabled": true}
-		for k, v := range change {
-			b[k] = v
-		}
+		maps.Copy(b, change)
 		return b
 	}
 	for _, o := range [][2]string{{"GET", "/panel-backup"}, {"PUT", "/panel-backup"}, {"POST", "/panel-backup/run"}, {"GET", "/panel-backup/snapshots"}, {"GET", "/panel-rebuild"}, {"POST", "/panel-rebuild"}, {"DELETE", "/panel-rebuild"}} {

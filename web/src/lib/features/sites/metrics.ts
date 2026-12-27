@@ -1,9 +1,8 @@
 import { chartsByGroup, type ChartSpec, type Metric } from '#lib/features/monitoring/series.ts';
-
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+import { capitalize } from '#lib/format.ts';
 
 /** Metrics of one site, recorded or not. Their ids start with "site.<name>.". */
-export const metricsOf = (site: string, catalog: readonly Metric[]) => catalog.filter(({ id }) => id.startsWith(`site.${site}.`));
+const metricsOf = (site: string, catalog: readonly Metric[]) => catalog.filter(({ id }) => id.startsWith(`site.${site}.`));
 
 /** Charts for the page of a site, where repeating the name of the site in every title only takes space. */
 export function chartsOf(site: string, catalog: readonly Metric[]): ChartSpec[] {

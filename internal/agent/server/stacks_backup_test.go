@@ -331,7 +331,7 @@ func TestBrokenArchiveLeavesNoSnapshot(t *testing.T) {
 	folder := t.TempDir()
 	job := resticJob{Stack: "demo", Repository: folder, Password: "secret"}
 	ctx := context.Background()
-	if _, err := job.restic(ctx, nil, nil, "init"); err != nil {
+	if err := job.restic(ctx, nil, nil, "init"); err != nil {
 		t.Fatal(err)
 	}
 	stream := blocksOf(t, bytes.Repeat([]byte("x"), 3<<20))

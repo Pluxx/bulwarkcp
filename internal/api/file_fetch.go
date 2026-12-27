@@ -48,8 +48,5 @@ func (s *Server) FetchFile(ctx context.Context, in apigen.FetchFileRequestObject
 		Kind: jobs.FetchKind, Title: "Load a file from " + u.Hostname() + " into " + site.Name, Lock: jobs.FetchLock(who(ctx).User.ID), SiteID: &site.ID,
 		Args: jobs.FetchArgs{SiteID: site.ID, URL: u.String(), Folder: folder, Name: b.Name, Overwrite: b.Overwrite},
 	})
-	if err != nil {
-		return nil, err
-	}
-	return apigen.FetchFile202JSONResponse(ref), nil
+	return apigen.FetchFile202JSONResponse(ref), err
 }

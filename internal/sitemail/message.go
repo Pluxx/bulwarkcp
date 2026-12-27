@@ -7,6 +7,7 @@ import (
 	"io"
 	"mime"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -123,12 +124,7 @@ func compose(fields []field, e Envelope, site Site, relay Relay, now time.Time) 
 		out.from = e.From
 	}
 	has := func(name string) bool {
-		for _, f := range fields {
-			if f.is(name) {
-				return true
-			}
-		}
-		return false
+		return slices.ContainsFunc(fields, func(f field) bool { return f.is(name) })
 	}
 	var b strings.Builder
 	b.WriteString("From: " + from.String() + "\n")
@@ -220,11 +216,10 @@ func identity(fields []field, e Envelope, site Site, relay Relay) (from mail.Add
 		if !f.is("From") {
 			continue
 		}
+		wanted = mail.Address{}
 		if named++; named > 1 {
-			wanted = mail.Address{}
 			break
 		}
-		wanted = mail.Address{}
 		if a, err := names.Parse(f.value()); err == nil {
 			wanted = *a
 		}

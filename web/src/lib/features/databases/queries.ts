@@ -11,8 +11,8 @@ export const DB_HOST = '127.0.0.1';
 export const DB_PORT: Record<Engine, string> = { mariadb: '3306', postgresql: '5432' };
 export const ENGINES: Record<Engine, string> = { mariadb: 'MariaDB', postgresql: 'PostgreSQL' };
 
-export const databasesOptions = () => ({ queryKey: keys.databases.list(), queryFn: () => ok(api.GET('/databases')) });
-export const systemOptions = () => ({ queryKey: keys.system.info, queryFn: () => ok(api.GET('/system')) });
+/** All databases, or those of one site. */
+export const databasesOptions = (site?: number) => ({ queryKey: keys.databases.list(site ? { site } : {}), queryFn: () => ok(api.GET('/databases', { params: { query: site ? { site_id: site } : {} } })) });
 
 /** False only when the server says so: while that is unknown, nothing is blocked. */
 export const isInstalled = (system: Schemas['System'] | undefined, id: string) => system?.components.find((component) => component.id === id)?.installed ?? true;

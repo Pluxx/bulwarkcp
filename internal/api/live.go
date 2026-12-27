@@ -165,15 +165,11 @@ func (s *Server) StreamEvents(ctx context.Context, in apigen.StreamEventsRequest
 }
 
 func (s *Server) jobOut(j db.Job) apigen.Job {
-	out := apigen.Job{
-		ID: j.ID, Kind: j.Kind, Title: j.Title, State: apigen.JobState(j.State), Actor: j.Actor, Error: j.Error, Result: ptr(j.Result), RunAfter: j.RunAfter,
+	return apigen.Job{
+		ID: j.ID, Kind: j.Kind, Title: j.Title, State: apigen.JobState(j.State), Actor: j.Actor, Error: j.Error, Result: new(j.Result), RunAfter: j.RunAfter,
 		CreatedAt: j.CreatedAt, StartedAt: j.StartedAt, FinishedAt: j.FinishedAt, SiteID: j.SiteID, StackID: j.StackID,
-		Cancelable: j.FinishedAt == 0 && j.Cancel == 0 && jobs.MayCancel(j),
+		Cancelable: j.FinishedAt == 0 && j.Cancel == 0 && jobs.MayCancel(j), Folder: some(jobs.RestoredFolder(j, time.Now())),
 	}
-	if folder := jobs.RestoredFolder(j, time.Now()); folder != "" {
-		out.Folder = &folder
-	}
-	return out
 }
 
 // maySeeJob: jobs of a site follow access to the site, all others are for admins and whoever started them. An agent acts
@@ -256,11 +252,7 @@ func (s *Server) CancelJob(ctx context.Context, in apigen.CancelJobRequestObject
 func (s *Server) ListFeatures(ctx context.Context, _ apigen.ListFeaturesRequestObject) (apigen.ListFeaturesResponseObject, error) {
 	list := slices.DeleteFunc(slices.Clone(features.All), func(f features.Feature) bool { return !hearsOf(who(ctx), f.Name) })
 	return apigen.ListFeatures200JSONResponse(mapAll(list, func(f features.Feature) apigen.Feature {
-		needs := f.Needs
-		if needs == nil {
-			needs = []string{}
-		}
-		return apigen.Feature{Name: apigen.FeatureName(f.Name), Title: f.Title, Summary: f.Summary, Cost: f.Cost, Needs: needs, Enabled: features.Enabled(ctx, s.Store, f.Name)}
+		return apigen.Feature{Name: apigen.FeatureName(f.Name), Title: f.Title, Summary: f.Summary, Cost: f.Cost, Needs: append([]string{}, f.Needs...), Enabled: features.Enabled(ctx, s.Store, f.Name)}
 	})), nil
 }
 

@@ -21,7 +21,6 @@ import (
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/costs"
 	"bulwarkcp/internal/distro"
-	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/kernel"
@@ -171,7 +170,7 @@ func (s *Server) settings(ctx context.Context) (out apigen.PanelSettings, err er
 		return out, fmt.Errorf("read the settings: %w", failed)
 	}
 	out.ServerIps = &entered
-	out.Languages = ptr(languages.Enabled(ctx, s.Store))
+	out.Languages = new(languages.Enabled(ctx, s.Store))
 	if !out.Report.Valid() {
 		out.Report = "off"
 	}
@@ -353,33 +352,16 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 	if err != nil {
 		return nil, err
 	}
-	if next.ServerIps == nil { // a client that doesn't know them yet
-		next.ServerIps = old.ServerIps
-	}
-	if next.Languages == nil {
-		next.Languages = old.Languages
-	}
-	if next.ConfirmActions == nil {
-		next.ConfirmActions = old.ConfirmActions
-	}
-	if next.PhpWayBack == nil {
-		next.PhpWayBack = old.PhpWayBack
-	}
-	if next.SignInAlerts == nil {
-		next.SignInAlerts = old.SignInAlerts
-	}
-	if next.AutoRestartHour == nil {
-		next.AutoRestartHour = old.AutoRestartHour
-	}
-	if next.AutoCertificates == nil {
-		next.AutoCertificates = old.AutoCertificates
-	}
-	if next.Http2 == nil {
-		next.Http2 = old.Http2
-	}
-	if next.Http3 == nil {
-		next.Http3 = old.Http3
-	}
+	// A client that doesn't know them yet leaves them out.
+	next.ServerIps = cmp.Or(next.ServerIps, old.ServerIps)
+	next.Languages = cmp.Or(next.Languages, old.Languages)
+	next.ConfirmActions = cmp.Or(next.ConfirmActions, old.ConfirmActions)
+	next.PhpWayBack = cmp.Or(next.PhpWayBack, old.PhpWayBack)
+	next.SignInAlerts = cmp.Or(next.SignInAlerts, old.SignInAlerts)
+	next.AutoRestartHour = cmp.Or(next.AutoRestartHour, old.AutoRestartHour)
+	next.AutoCertificates = cmp.Or(next.AutoCertificates, old.AutoCertificates)
+	next.Http2 = cmp.Or(next.Http2, old.Http2)
+	next.Http3 = cmp.Or(next.Http3, old.Http3)
 	if next.SaveMemory == nil || old.SaveMemory == nil {
 		next.SaveMemory = old.SaveMemory
 	}
@@ -401,7 +383,7 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 		if err := languages.Save(ctx, q, *next.Languages); err != nil {
 			return err
 		}
-		next.Languages = ptr(languages.Enabled(ctx, &store.Store{Queries: q}))
+		next.Languages = new(languages.Enabled(ctx, &store.Store{Queries: q}))
 		if err := jobs.RecordSettings(ctx, q, s.Box, old, next); err != nil {
 			return err
 		}
@@ -440,7 +422,7 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 		return nil, err
 	}
 	// The change is stored already, so a lost event is no reason to report a failure.
-	_ = events.Publish(ctx, s.Store, events.Event{Type: "system", Data: map[string]any{}})
+	_ = s.tellPages(ctx)
 	if protocols != 0 {
 		s.announce(ctx, protocols)
 	}
@@ -532,14 +514,6 @@ func (s *Server) GetSystem(ctx context.Context, _ apigen.GetSystemRequestObject)
 	if !who(ctx).AllSites() {
 		info.StacksToRestart = nil
 	}
-	var franken *string
-	if info.Frankenphp != "" {
-		franken = &info.Frankenphp
-	}
-	var rebootAt *int64
-	if info.RebootAt != 0 {
-		rebootAt = &info.RebootAt
-	}
 	addresses, source, err := s.serverAddresses(ctx)
 	if err != nil {
 		return nil, err
@@ -548,11 +522,9 @@ func (s *Server) GetSystem(ctx context.Context, _ apigen.GetSystemRequestObject)
 		Hostname: info.Hostname, Os: info.OS, Kernel: info.Kernel, PanelVersion: s.Version, AgentVersion: info.AgentVersion, NginxVersion: info.NginxVersion,
 		Http3: info.HTTP3, Docker: info.Docker, RebootRequired: info.RebootRequired,
 		PhpVersions: append([]string{}, info.PHPVersions...), NodeVersions: append([]string{}, info.NodeVersions...),
-		Services: mapAll(list.Services, func(u ops.ServiceState) apigen.Unit {
-			return apigen.Unit{Name: u.Name, Active: u.Active, Sub: u.Sub, Installed: u.Installed, Memory: u.Memory}
-		}),
-		Components: componentInfo(info, list.Services), StacksToRestart: ptr(append([]string{}, info.StacksToRestart...)),
-		SitesToRestart: &stale, Frankenphp: franken, RebootAt: rebootAt, Addresses: &addresses, AddressesSource: &source,
+		Services:   mapAll(list.Services, unitOut),
+		Components: componentInfo(info, list.Services), StacksToRestart: new(append([]string{}, info.StacksToRestart...)),
+		SitesToRestart: &stale, Frankenphp: some(info.Frankenphp), RebootAt: some(info.RebootAt), Addresses: &addresses, AddressesSource: &source,
 		SuggestedLimits: s.suggested(),
 	}, nil
 }
@@ -675,10 +647,7 @@ func (s *Server) GetProbe(ctx context.Context, _ apigen.GetProbeRequestObject) (
 }
 
 func probeOut(r jobs.ProbeResult) apigen.ProbeResult {
-	out := apigen.ProbeResult{At: r.At, Busy: r.Busy, Steal: r.Steal}
-	if r.DiskProblem != "" {
-		out.DiskProblem = ptr(apigen.ProbeResultDiskProblem(r.DiskProblem))
-	}
+	out := apigen.ProbeResult{At: r.At, Busy: r.Busy, Steal: r.Steal, DiskProblem: some(apigen.ProbeResultDiskProblem(r.DiskProblem))}
 	if d := r.Disk; d != nil {
 		out.Disk = &apigen.ProbeDisk{ReadMs: d.ReadMS, WriteMs: d.WriteMS, SlowReadMs: d.SlowReadMS, SlowWriteMs: d.SlowWriteMS, ReadSpeed: d.ReadSpeed, WriteSpeed: d.WriteSpeed}
 	}

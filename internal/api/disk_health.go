@@ -2,8 +2,6 @@ package api
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
@@ -38,9 +36,7 @@ func diskOut(row db.DiskHealth) apigen.DiskHealth {
 	if d.WearPercent >= 0 {
 		out.WearPercent = &d.WearPercent
 	}
-	if d.Test != "" {
-		out.Test = ptr(apigen.DiskHealthTest(d.Test))
-	}
+	out.Test = some(apigen.DiskHealthTest(d.Test))
 	return out
 }
 
@@ -50,10 +46,8 @@ func (s *Server) TestDisk(ctx context.Context, in apigen.TestDiskRequestObject) 
 		return nil, badInput("name", "This is not the name of a disk.")
 	}
 	note(ctx, "disk", name)
-	if err := jobs.StartDiskTest(agentCtx(ctx), s.worker(), name); errors.Is(err, sql.ErrNoRows) {
-		return nil, errNotFound
-	} else if err != nil {
-		return nil, err
+	if err := jobs.StartDiskTest(agentCtx(ctx), s.deps(), name); err != nil {
+		return nil, notFoundOr(err)
 	}
 	return apigen.TestDisk204Response{}, s.systemChanged(ctx)
 }

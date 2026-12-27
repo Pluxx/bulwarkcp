@@ -126,11 +126,7 @@ func (a *Agent) PanelExpose(ctx context.Context, in ops.PanelExposeIn) (out ops.
 		if _, err := tx.Write(panelStatePath, state, 0o600, 0); err != nil {
 			return err
 		}
-		if _, err := tx.Write(unnamed.Path, []byte(unnamed.Content), unnamed.Mode, 0); err != nil {
-			return err
-		}
-		_, err := tx.Write(file.Path, []byte(file.Content), file.Mode, 0)
-		return err
+		return writeRendered(tx, unnamed, file)
 	})
 }
 
@@ -147,7 +143,7 @@ func (a *Agent) PanelUnexpose(ctx context.Context, _ ops.PanelUnexposeIn) (out o
 	return out, switchPanel(ctx, func(tx *fsx.Txn) error {
 		_, err1 := tx.Remove(render.PanelPath)
 		_, err2 := tx.Remove(panelStatePath)
-		_, err3 := tx.Write(unnamed.Path, []byte(unnamed.Content), unnamed.Mode, 0)
+		err3 := writeRendered(tx, unnamed)
 		return errors.Join(err1, err2, err3)
 	})
 }

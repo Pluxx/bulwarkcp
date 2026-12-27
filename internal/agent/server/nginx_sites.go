@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"syscall"
-	"time"
 
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/render"
@@ -41,10 +40,8 @@ func lockNginxFile(ctx context.Context) (unlock func(), err error) {
 		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EINTR) {
 			return nil, errors.Join(fmt.Errorf("lock nginx's config: %w", err), f.Close())
 		}
-		select {
-		case <-ctx.Done():
-			return nil, errors.Join(fmt.Errorf("nginx's config is still being changed: %w", ctx.Err()), f.Close())
-		case <-time.After(startPoll):
+		if err := sleep(ctx, startPoll); err != nil {
+			return nil, errors.Join(fmt.Errorf("nginx's config is still being changed: %w", err), f.Close())
 		}
 	}
 }
@@ -66,7 +63,7 @@ func refreshVhosts(ctx context.Context, server render.Server) (*fsx.Txn, error) 
 			fmt.Printf("The site %s keeps its nginx config: %v\n", site.Name, err)
 			continue
 		}
-		if _, err := tx.Write(f.Path, []byte(f.Content), f.Mode, 0); err != nil {
+		if err := writeRendered(tx, f); err != nil {
 			return tx, errors.Join(err, tx.Rollback())
 		}
 	}

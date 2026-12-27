@@ -190,7 +190,7 @@ func (s *Server) ListAgents(ctx context.Context, _ apigen.ListAgentsRequestObjec
 	return apigen.ListAgents200JSONResponse(mapAll(rows, func(r db.ListAgentsRow) apigen.Agent {
 		out := apigen.Agent{
 			ID: r.AiAgent.ID, Name: r.AiAgent.Name, Owner: r.Email, Policy: r.AiAgent.Policy, Paused: r.AiAgent.Paused != 0, PausedReason: r.AiAgent.PausedReason,
-			Calls24H: int(r.Calls), CreatedAt: r.AiAgent.CreatedAt, App: ptr(r.App), HasToken: ptr(r.Tokens > 0),
+			Calls24H: int(r.Calls), CreatedAt: r.AiAgent.CreatedAt, App: new(r.App), HasToken: new(r.Tokens > 0),
 		}
 		if all && !out.Paused {
 			out.Paused, out.PausedReason = true, "All agents are paused."
@@ -225,12 +225,8 @@ func (s *Server) UpdateAgent(ctx context.Context, in apigen.UpdateAgentRequestOb
 		return nil, err
 	}
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
-		n, err := q.UpdateAgent(ctx, db.UpdateAgentParams{Name: name, Policy: in.Body.Policy, ID: in.ID})
-		if err != nil {
+		if err := found(q.UpdateAgent(ctx, db.UpdateAgentParams{Name: name, Policy: in.Body.Policy, ID: in.ID})); err != nil {
 			return err
-		}
-		if n == 0 {
-			return errNotFound
 		}
 		return q.DeleteAgentGrants(ctx, &in.ID) // allowed under the old rules
 	})
@@ -246,11 +242,7 @@ func (s *Server) DeleteAgent(ctx context.Context, in apigen.DeleteAgentRequestOb
 		if err := jobs.StopAgents(ctx, q, &in.ID, "The agent was deleted."); err != nil { // finds its jobs through its change sets
 			return err
 		}
-		n, err := q.DeleteAgent(ctx, in.ID)
-		if err == nil && n == 0 {
-			err = errNotFound
-		}
-		return err
+		return found(q.DeleteAgent(ctx, in.ID))
 	})
 	jobs.Wake()
 	return apigen.DeleteAgent204Response{}, err
@@ -294,11 +286,7 @@ func (s *Server) ResumeAgent(ctx context.Context, in apigen.ResumeAgentRequestOb
 		if err := q.DeleteAgentGrants(ctx, &in.ID); err != nil { // what was allowed before the pause doesn't come back
 			return err
 		}
-		n, err := q.SetAgentPaused(ctx, db.SetAgentPausedParams{ID: in.ID})
-		if err == nil && n == 0 {
-			return errNotFound
-		}
-		return err
+		return found(q.SetAgentPaused(ctx, db.SetAgentPausedParams{ID: in.ID}))
 	})
 	return apigen.ResumeAgent204Response{}, err
 }

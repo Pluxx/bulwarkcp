@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Icon from './Icon.svelte';
+  import { fold } from './motion.ts';
 
   type Props = {
     title: string; text?: string; actions?: Snippet; children: Snippet;
@@ -13,19 +14,21 @@
   const id = $props.id();
   let opened = $state(false);
   const shown = $derived(opened || reveal);
+  /** The content folds first; the browser would hide it at once. */
+  let folding = $state(false);
   /** With an error inside it cannot be closed. */
-  function ontoggle({ currentTarget: details }: ToggleEvent & { currentTarget: HTMLDetailsElement }) {
-    if (reveal) details.open = true;
-    opened = details.open;
+  function toggle(event: MouseEvent) {
+    event.preventDefault();
+    opened = reveal || !shown;
   }
 </script>
 
 {#snippet head()}<div class="min-w-0 flex-1 basis-32"><h2 {id} class="text-[15px] font-semibold">{title}</h2>{#if text}<p class="text-xs text-muted">{text}</p>{/if}</div>{/snippet}
 
 {#if folded}
-  <details class="card" open={shown} {ontoggle}>
-    <summary class="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-surface-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">{@render head()}<Icon name={shown ? 'chevron-up' : 'chevron-down'} class="text-muted" /></summary>
-    {#if shown}<div class="border-t border-border">{@render children()}</div>{/if}
+  <details class="card" open={shown || folding}>
+    <summary onclick={toggle} class="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-surface-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">{@render head()}<Icon name="chevron-down" class="text-muted transition-[rotate] duration-500 {shown ? 'rotate-180' : ''}" /></summary>
+    {#if shown}<div class="border-t border-border" transition:fold onoutrostart={() => (folding = true)} onoutroend={() => (folding = false)} onintrostart={() => (folding = false)}>{@render children()}</div>{/if}
   </details>
 {:else}
   <section class="card" aria-labelledby={id}>

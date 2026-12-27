@@ -262,9 +262,8 @@ func copyPanelDatabase(ctx context.Context, id owner) error {
 	return root.Lchown(copiedDatabase, 0, 0)
 }
 
-// copyTree copies the files of a folder that only root can write to. Links and unfinished files stay out.
-// copyPanelFiles takes only what a restore reads, see restorableFile. Certificates, passwords of mail and the like stay here: the database
-// has them, encrypted.
+// copyPanelFiles takes only what a restore reads, see restorableFile, and no links. Certificates, passwords of mail and the like stay
+// here: the database has them, encrypted.
 func copyPanelFiles(etc, stage string) error {
 	return filepath.WalkDir(etc, func(path string, entry fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) { // a site was deleted meanwhile
@@ -345,7 +344,7 @@ func extraExtensions(version string, installed phpSet) (extra []string) {
 // panel runs in the unit, where only the copy is in reach.
 func (j resticJob) panel(ctx context.Context) error {
 	var result backupLog
-	if _, err := j.restic(ctx, nil, result.line, "backup", "--json", "--one-file-system", "--host", j.host(), "--tag", j.tag(), "--", panelStage); err != nil {
+	if err := j.restic(ctx, nil, result.line, "backup", "--json", "--one-file-system", "--host", j.host(), "--tag", j.tag(), "--", panelStage); err != nil {
 		return err
 	}
 	if err := j.saved(ctx, result); err != nil {

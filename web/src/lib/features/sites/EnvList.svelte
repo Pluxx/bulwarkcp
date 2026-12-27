@@ -52,8 +52,7 @@
     await queryClient.invalidateQueries({ queryKey: key });
   }, ['variables']);
   function addMany() {
-    batch.check({});
-    batch.message = undefined;
+    batch.clear();
     many = true;
   }
   function closeMany() {

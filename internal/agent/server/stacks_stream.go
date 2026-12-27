@@ -194,7 +194,7 @@ func (j resticJob) saveArchive(ctx context.Context, archive io.Reader) (result b
 		}
 	}()
 	j.stdin = read
-	_, err = j.restic(ctx, nil, result.line, "backup", "--json", "--host", j.host(), "--tag", j.tag(), "--stdin", "--stdin-filename", stackArchive)
+	err = j.restic(ctx, nil, result.line, "backup", "--json", "--host", j.host(), "--tag", j.tag(), "--stdin", "--stdin-filename", stackArchive)
 	read.Close()
 	if err == nil {
 		return result, <-copied
@@ -213,7 +213,7 @@ func (j resticJob) saveArchive(ctx context.Context, archive io.Reader) (result b
 func (j resticJob) discard(ctx context.Context, snapshot string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
 	defer cancel()
-	if _, err := j.restic(ctx, nil, nil, "forget", snapshot); err != nil {
+	if err := j.restic(ctx, nil, nil, "forget", snapshot); err != nil {
 		return fmt.Errorf("the incomplete snapshot %.8s could not be removed: %w", snapshot, err)
 	}
 	return nil
@@ -230,7 +230,7 @@ func (j resticJob) load(ctx context.Context) error {
 		return err
 	}
 	out := blockWriter{os.Stdout}
-	if _, err := j.restic(ctx, out, nil, "dump", id, "/"+stackArchive); err != nil {
+	if err := j.restic(ctx, out, nil, "dump", id, "/"+stackArchive); err != nil {
 		return err
 	}
 	return out.end()

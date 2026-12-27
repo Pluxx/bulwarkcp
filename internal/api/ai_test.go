@@ -63,7 +63,7 @@ func (p *person) robot(name, policyText string) *robot {
 
 func (r *robot) send(method string, params any, edit func(*http.Request)) *httptest.ResponseRecorder {
 	raw, _ := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-	req := httptest.NewRequest("POST", "http://localhost:8443/api/mcp", bytes.NewReader(raw))
+	req := httptest.NewRequest(http.MethodPost, "http://localhost:8443/api/mcp", bytes.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	req.Header.Set("MCP-Protocol-Version", "2025-06-18")
@@ -133,10 +133,10 @@ func TestToolsAreSafeToOffer(t *testing.T) {
 			t.Errorf("%s must not be offered", tool.Name)
 		}
 		seen[tool.Name] = true
-		if p.Site != strings.Contains(tool.Path, "{site_id}") || (tool.Method != "GET") != p.Write {
+		if p.Site != strings.Contains(tool.Path, "{site_id}") || (tool.Method != http.MethodGet) != p.Write {
 			t.Errorf("%s doesn't fit its permission", tool.Name)
 		}
-		if tool.Method != "GET" && tool.tier() == policy.Observe && tool.Name != "preview_site" {
+		if tool.Method != http.MethodGet && tool.tier() == policy.Observe && tool.Name != "preview_site" {
 			t.Errorf("%s writes but only claims to observe", tool.Name)
 		}
 		if _, err := parseInput(tool.Schema, json.RawMessage(`{"unknown":1}`)); err == nil {

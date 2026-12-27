@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -42,7 +43,7 @@ const (
 )
 
 // InstallDir is where a new app is built. It is next to the app folder and its parent belongs to root, so nobody can swap it.
-func InstallDir(site string) string { return SiteDir(site) + "/" + installDir }
+func InstallDir(site string) string { return siteDir(site) + "/" + installDir }
 
 // installSandbox shows InstallDir as the app folder: every path that a tool writes down is the final one, and the
 // installation sees nothing else of the site, neither its files nor its environment.
@@ -199,8 +200,7 @@ func FetchApp(ctx context.Context, in AppFetchIn, log func(string)) (v AppVersio
 }
 
 func namedError(name string, err error) error {
-	var failed *exec.Error
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*exec.Error](err); ok {
 		failed.Name = name
 	}
 	return err
@@ -453,10 +453,7 @@ func PrepareApp(ctx context.Context, root *os.Root, database string) (clear bool
 		return false, err
 	}
 	var mark appMark
-	if err := readJSON(root, setupMark, &mark); err == nil && mark.Database == database {
-		return true, nil
-	}
-	return false, nil
+	return readJSON(root, setupMark, &mark) == nil && mark.Database == database, nil
 }
 
 // MarkApp says that tables in the database are ours from now on. Call it once the database was found empty.
@@ -552,8 +549,7 @@ func (m *mover) move(name string) error {
 }
 
 func (m *mover) undo() (err error) {
-	for i := len(m.done) - 1; i >= 0; i-- {
-		name := m.done[i]
+	for _, name := range slices.Backward(m.done) {
 		if dir := path.Dir(name); dir != "." {
 			_ = m.root.Chmod("app/"+dir, 0o755)
 		}

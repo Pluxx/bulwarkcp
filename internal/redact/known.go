@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
@@ -101,12 +102,8 @@ func (m *Masker) hideKnown(s string, list bool) string {
 		return s
 	}
 	if m.replacers[0] == nil {
-		forms := make([]string, 0, len(m.known))
-		for form := range m.known {
-			forms = append(forms, form)
-		}
 		// The longest first, so that no part of a longer value stays behind.
-		slices.SortFunc(forms, func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+		forms := slices.SortedFunc(maps.Keys(m.known), func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
 		for i := range m.replacers {
 			pairs := make([]string, 0, 2*len(forms))
 			for _, form := range forms {

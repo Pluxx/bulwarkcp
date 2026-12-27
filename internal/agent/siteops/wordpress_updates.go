@@ -70,11 +70,11 @@ func WordPressUpdates(ctx context.Context, root *os.Root, in WordPressUpdatesIn)
 }
 
 func readWordPressReply(out string, failure error) (reply WordPressReply, err error) {
-	at := strings.LastIndex(out, "\nbcp:")
-	if failure != nil || at < 0 {
+	_, after, ok := strings.CutLast(out, "\nbcp:")
+	if failure != nil || !ok {
 		return reply, proto.Errorf("failed", "WordPress or one of its plugins stopped with an error. The PHP log of the site may say more")
 	}
-	line, _, _ := strings.Cut(out[at+len("\nbcp:"):], "\n")
+	line, _, _ := strings.Cut(after, "\n")
 	if err := json.Unmarshal([]byte(line), &reply); err != nil {
 		return WordPressReply{}, proto.Errorf("failed", "WordPress gave no valid answer")
 	}

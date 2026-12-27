@@ -34,7 +34,7 @@ func TestOnlyAdminsChangeLimits(t *testing.T) {
 	put(admin, 202, "", "limits", map[string]any{"memory_mb": 1024, "cpu_percent": 100, "tasks": 128})
 
 	// An admin's agent, also one whose change was approved, doesn't count as the admin.
-	agent := &auth.Principal{User: admin.user, Token: &db.ApiToken{AgentID: ptr(int64(1))}}
+	agent := &auth.Principal{User: admin.user, Token: &db.ApiToken{AgentID: new(int64(1))}}
 	ctx := toolCaller{who: agent, base: &request{}}.as(t.Context())
 	next := siteconf.Default()
 	next.RedisMb = 1

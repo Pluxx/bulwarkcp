@@ -132,11 +132,11 @@ var sshFiles sync.Mutex
 
 // fetchProperties hands the deploy key only to a fetch over SSH. The caller holds the site's lock.
 func fetchProperties(site, repository string) (props []string, err error) {
-	resolv, err := os.ReadFile("/etc/resolv.conf")
+	resolvers, err := nameServers()
 	if err != nil {
 		return nil, err
 	}
-	props = siteops.FetchSandbox(siteops.Resolvers(string(resolv)))
+	props = siteops.FetchSandbox(resolvers)
 	if _, overSSH := siteops.RepositoryHost(repository); !overSSH {
 		return props, nil
 	}

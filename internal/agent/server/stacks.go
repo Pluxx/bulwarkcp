@@ -218,8 +218,7 @@ func findStack(name string) (stack, error) {
 	s := stack{name: name, user: "c_" + name, home: stacksDir + "/" + name}
 	u, err := user.Lookup(s.user)
 	if err != nil {
-		var unknown user.UnknownUserError
-		if errors.As(err, &unknown) {
+		if _, ok := errors.AsType[user.UnknownUserError](err); ok {
 			return s, proto.Errorf("not_found", "there is no stack %s", name)
 		}
 		return s, err

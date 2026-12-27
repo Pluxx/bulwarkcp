@@ -1083,7 +1083,6 @@
    "unfixed": "인터넷에 닫힘, Docker가 포트 선택",
    "closed": "인터넷에 닫힘",
    "cores": "{count}개 프로세서 코어",
-   "tasks": "프로세스 {count}개",
    "running": "실행 중",
    "deleting": "삭제 중"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "여기서 변경 사항을 시험해 보고, 준비가 되면 파일을 운영 사이트로 가져옵니다.",
    "live": "운영 사이트",
    "push": "운영 사이트로 가져오기",
-   "pushTitle": "운영 사이트로 가져오기",
    "noLive": "운영 사이트가 휴지통에 있거나 삭제되어 가져올 대상이 없습니다.",
    "nested": "스테이징 사본은 자체 스테이징 사본을 만들 수 없습니다.",
    "open": "열기",
@@ -3256,12 +3254,6 @@
    "retry": "다시 시도",
    "forbidden": "이 항목에 접근할 수 없습니다"
   },
-  "feature.off": {
-   "title": "이 기능은 꺼져 있습니다",
-   "owner": "이 페이지를 사용하려면 기능을 켜십시오. 그전까지는 메모리를 사용하지 않습니다.",
-   "others": "소유자가 설정 > 기능에서 켤 수 있습니다.",
-   "open": "기능 열기"
-  },
   "ui.forbidden": {
    "title": "이 페이지에 접근할 수 없습니다",
    "text": "필요하면 이 서버의 관리자에게 요청하십시오."
@@ -3571,9 +3563,6 @@
    "threads": "스레드 {count}개",
    "sockets": "소켓 {count}개",
    "upTo": "최대 {speed} GHz",
-   "temperature": "온도",
-   "none": "해당 없음",
-   "noSensor": "이 서버는 온도를 보고하지 않습니다. 가상 서버에서는 정상입니다.",
    "memory": "메모리",
    "slots": "슬롯 {total}개 중 {used}개",
    "used": "{total} 중 {used} 사용",
@@ -3597,6 +3586,13 @@
    "unknown": "알 수 없음",
    "uptime": "가동 시간 {time}, {date}에 시작",
    "health": "디스크 상태"
+  },
+  "overview.processor": {
+   "load": "부하",
+   "temperature": "온도",
+   "none": "해당 없음",
+   "noSensor": "이 서버는 온도를 보고하지 않습니다. 가상 서버에서는 정상입니다.",
+   "average": "30분 평균 {value}"
   },
   "overview.software": {
    "title": "버전",
@@ -4716,11 +4712,11 @@
    "stuck": "아직 이전 SSH 설정으로 돌아가지 않았습니다. 패널은 계속 시도합니다."
   },
   "system.held": {
-   "title": "버전을 고정한 패키지",
-   "text": "보안 업데이트를 포함해 업데이트되지 않습니다.",
    "held": "고정됨",
    "hold": "고정",
    "holdOf": "{name} 버전 고정",
+   "title": "버전을 고정한 패키지",
+   "text": "보안 업데이트를 포함해 업데이트되지 않습니다.",
    "release": "업데이트 허용",
    "releaseOf": "{name} 업데이트 허용",
    "confirm": "{name} 버전을 고정할까요?",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "일부 컨테이너가 중지되지 않았습니다: {0}",
   "Not an IP address or network such as 203.0.113.0/24.": "203.0.113.0/24 같은 IP 주소 또는 네트워크가 아닙니다.",
   "Not an IP address.": "IP 주소가 아닙니다.",
-  "Not an absolute path.": "절대 경로가 아닙니다.",
   "Not an email address.": "이메일 주소가 아닙니다.",
   "Not an etag.": "ETag가 아닙니다.",
   "Not closed by the program": "프로그램이 닫지 않음",
@@ -6219,7 +6214,6 @@
   "The restore failed": "복원에 실패했습니다",
   "The result could not be reported: {0}": "결과를 보고하지 못했습니다: {0}",
   "The result is too large. Ask for a smaller part.": "결과가 너무 큽니다. 더 작은 부분을 요청하십시오.",
-  "The root folder is not allowed.": "루트 폴더는 허용되지 않습니다.",
   "The second backup of {0} failed": "{0}의 두 번째 백업이 실패했습니다",
   "The server didn't answer. Try again in a minute.": "서버가 응답하지 않았습니다. 1분 후 다시 시도하십시오.",
   "The server has to restart to finish an update": "업데이트를 완료하려면 서버를 다시 시작해야 합니다",

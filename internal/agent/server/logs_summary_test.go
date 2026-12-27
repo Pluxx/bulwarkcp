@@ -187,7 +187,7 @@ func TestLogSandboxHoldsNoSecrets(t *testing.T) {
 		"/etc/crontab", "/etc/anacrontab", "/etc/cron.d", "/etc/cron.hourly", "/etc/cron.daily", "/etc/cron.weekly", "/etc/cron.monthly", "/var/spool/cron/crontabs", "/srv/sites/shop/logs"}
 	for _, p := range props {
 		_, paths, _ := strings.Cut(p, "Paths=")
-		for _, path := range strings.Fields(paths) {
+		for path := range strings.FieldsSeq(paths) {
 			if !slices.Contains(allowed, strings.TrimPrefix(path, "-")) {
 				t.Errorf("%s is reachable", path)
 			}

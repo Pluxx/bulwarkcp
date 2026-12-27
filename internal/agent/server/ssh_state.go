@@ -72,10 +72,8 @@ func lockSSH(ctx context.Context) (unlock func(), err error) {
 		if unlock, err = tryLockSSH(); err != nil || unlock != nil {
 			return unlock, err
 		}
-		select {
-		case <-ctx.Done():
-			return nil, fmt.Errorf("the SSH settings are still being changed: %w", ctx.Err())
-		case <-time.After(startPoll):
+		if err := sleep(ctx, startPoll); err != nil {
+			return nil, fmt.Errorf("the SSH settings are still being changed: %w", err)
 		}
 	}
 }
@@ -154,10 +152,7 @@ func writePendingLogin(p *pendingLogin) error {
 }
 
 func removePendingLogin() error {
-	if err := os.Remove(sshPending); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
+	return ignoreMissing(os.Remove(sshPending))
 }
 
 func scheduleSSHRevert(ctx context.Context, id string) error {
@@ -251,10 +246,7 @@ func restoreSSHFile(previous *string) error {
 	if previous != nil {
 		return fsx.WriteFile(render.SSHLoginPath, []byte(*previous), 0o644, 0)
 	}
-	if err := os.Remove(render.SSHLoginPath); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
+	return ignoreMissing(os.Remove(render.SSHLoginPath))
 }
 
 // loadSSH makes a running SSH server read its settings. Connections stay: they are processes of their own, which systemd leaves alone.
@@ -285,10 +277,8 @@ func setupSSHRevert(ctx context.Context) error {
 		return err
 	}
 	var tx fsx.Txn
-	for _, f := range files {
-		if _, err := tx.Write(f.Path, []byte(f.Content), f.Mode, 0); err != nil {
-			return errors.Join(err, tx.Rollback())
-		}
+	if err := writeRendered(&tx, files...); err != nil {
+		return errors.Join(err, tx.Rollback())
 	}
 	if !tx.Dirty {
 		return nil

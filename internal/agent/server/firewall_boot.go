@@ -16,10 +16,8 @@ func setupFirewallBoot(ctx context.Context) error {
 		return err
 	}
 	var tx fsx.Txn
-	for _, f := range files {
-		if _, err := tx.Write(f.Path, []byte(f.Content), f.Mode, 0); err != nil {
-			return errors.Join(err, tx.Rollback())
-		}
+	if err := writeRendered(&tx, files...); err != nil {
+		return errors.Join(err, tx.Rollback())
 	}
 	if err := errors.Join(systemctl(ctx, "daemon-reload"), systemctl(ctx, "reenable", render.FirewallUnit, render.BlocksUnit)); err != nil {
 		return errors.Join(err, tx.Rollback())

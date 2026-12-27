@@ -10,7 +10,7 @@ export const sshOptions = () => ({ queryKey: keys.ssh, queryFn: ({ signal }: { s
 export const inputOf = ({ port, root_login, password_login }: Ssh): SshInput => ({ port, root_login, password_login });
 
 /** Whether an account gets in with these settings. A password is assumed, because nobody can tell from here whether one is set. */
-export function canEnter({ user, keys: count }: Admin, { root_login, password_login }: SshInput): boolean {
+function canEnter({ user, keys: count }: Admin, { root_login, password_login }: SshInput): boolean {
   if (user === 'root' && root_login !== 'yes') return root_login === 'keys' && count > 0;
   return count > 0 || password_login;
 }
@@ -18,7 +18,7 @@ export function canEnter({ user, keys: count }: Admin, { root_login, password_lo
 /** Any program may listen on a port from here on, also one of a site. A server that has such a port already may keep it. */
 export const portTooHigh = (port: number, now: number) => port >= 1024 && port !== now;
 
-export type Effect = 'port' | 'passwordOff' | 'passwordOn' | 'rootNo' | 'rootKeys' | 'rootYes';
+type Effect = 'port' | 'passwordOff' | 'passwordOn' | 'rootNo' | 'rootKeys' | 'rootYes';
 /** What a change means, and which accounts it shuts out. Without `someone` nobody who can become root gets in any more. */
 export function effectsOf(before: SshInput, after: SshInput, admins: readonly Admin[]) {
   const effects: Effect[] = [];

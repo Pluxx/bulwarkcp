@@ -70,7 +70,7 @@ func uids(status string) ([]int, error) {
 			continue
 		}
 		var out []int
-		for _, text := range strings.Fields(list) {
+		for text := range strings.FieldsSeq(list) {
 			uid, err := strconv.Atoi(text)
 			if err != nil {
 				return nil, err
@@ -138,7 +138,7 @@ func LooksMain(root string, pid int, p Process) bool {
 	if err != nil {
 		return true
 	}
-	for _, field := range strings.Fields(string(list)) {
+	for field := range strings.FieldsSeq(string(list)) {
 		other, err := strconv.Atoi(field)
 		if err != nil || other == pid {
 			continue

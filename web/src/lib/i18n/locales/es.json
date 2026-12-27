@@ -1083,7 +1083,6 @@
    "unfixed": "Cerrado a internet, Docker elige el puerto",
    "closed": "Cerrado a internet",
    "cores": "un núcleo del procesador|{count} núcleos del procesador",
-   "tasks": "un proceso|{count} procesos",
    "running": "En ejecución",
    "deleting": "Eliminando"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "Pruebe cambios aquí. Cuando esté satisfecho, pase los archivos al sitio en producción.",
    "live": "Sitio en producción",
    "push": "Pasar al sitio en producción",
-   "pushTitle": "Pasar al sitio en producción",
    "noLive": "El sitio en producción está en la papelera o se eliminó, así que no hay destino al que pasar los archivos.",
    "nested": "Una copia de preproducción no puede tener su propia copia de preproducción.",
    "open": "Abrir",
@@ -3256,12 +3254,6 @@
    "retry": "Reintentar",
    "forbidden": "No tiene acceso a esto"
   },
-  "feature.off": {
-   "title": "Esta función está desactivada",
-   "owner": "Actívela para usar esta página. Hasta entonces no consume memoria.",
-   "others": "Un propietario puede activarla en Ajustes, Funciones.",
-   "open": "Abrir funciones"
-  },
   "ui.forbidden": {
    "title": "No tiene acceso a esta página",
    "text": "Consulte a un administrador de este servidor si lo necesita."
@@ -3571,9 +3563,6 @@
    "threads": "un hilo|{count} hilos",
    "sockets": "un zócalo|{count} zócalos",
    "upTo": "hasta {speed} GHz",
-   "temperature": "Temperatura",
-   "none": "N/D",
-   "noSensor": "Este servidor no informa de ninguna temperatura, algo normal en los servidores virtuales.",
    "memory": "Memoria",
    "slots": "{used} de {total} ranuras",
    "used": "{used} de {total} en uso",
@@ -3597,6 +3586,13 @@
    "unknown": "Desconocido",
    "uptime": "En marcha desde hace {time}, iniciado el {date}",
    "health": "Estado de los discos"
+  },
+  "overview.processor": {
+   "load": "Carga",
+   "temperature": "Temperatura",
+   "none": "N/D",
+   "noSensor": "Este servidor no informa de ninguna temperatura, algo normal en los servidores virtuales.",
+   "average": "{value} de media en 30 minutos"
   },
   "overview.software": {
    "title": "Versiones",
@@ -4716,11 +4712,11 @@
    "stuck": "La configuración SSH anterior aún no ha vuelto. El panel sigue intentándolo."
   },
   "system.held": {
-   "title": "Paquetes que se quedan en su versión",
-   "text": "No reciben actualizaciones, tampoco las de seguridad.",
    "held": "Retenido",
    "hold": "Retener",
    "holdOf": "Retener {name} en su versión",
+   "title": "Paquetes que se quedan en su versión",
+   "text": "No reciben actualizaciones, tampoco las de seguridad.",
    "release": "Permitir actualizaciones",
    "releaseOf": "Permitir actualizaciones de {name}",
    "confirm": "¿Retener {name} en su versión?",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "No se detuvieron todos los contenedores: {0}",
   "Not an IP address or network such as 203.0.113.0/24.": "No es una dirección IP ni una red como 203.0.113.0/24.",
   "Not an IP address.": "No es una dirección IP.",
-  "Not an absolute path.": "No es una ruta absoluta.",
   "Not an email address.": "No es una dirección de correo electrónico.",
   "Not an etag.": "No es un etag.",
   "Not closed by the program": "No cerrado por el programa",
@@ -6219,7 +6214,6 @@
   "The restore failed": "La restauración ha fallado",
   "The result could not be reported: {0}": "No se pudo informar del resultado: {0}",
   "The result is too large. Ask for a smaller part.": "El resultado es demasiado grande. Solicite una parte más pequeña.",
-  "The root folder is not allowed.": "No se permite la carpeta raíz.",
   "The second backup of {0} failed": "Falló la segunda copia de seguridad de {0}",
   "The server didn't answer. Try again in a minute.": "El servidor no respondió. Inténtelo de nuevo en un minuto.",
   "The server has to restart to finish an update": "El servidor debe reiniciarse para completar una actualización",

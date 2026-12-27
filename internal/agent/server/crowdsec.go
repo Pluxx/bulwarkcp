@@ -117,7 +117,7 @@ func (a *Agent) reserveCrowdSecPort(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
-	if err := syncLocalPorts(ctx, ""); err != nil {
+	if err := syncLocalPorts(ctx); err != nil {
 		return err
 	}
 	return portTaken("crowdsec")

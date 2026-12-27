@@ -28,7 +28,8 @@ class Theme {
   }
 
   set(choice: ThemeChoice): void {
-    this.#change(() => (this.choice = choice));
+    const button = document.activeElement;
+    this.#change(() => (this.choice = choice), button && button !== document.body ? button.getBoundingClientRect() : undefined);
     try {
       if (choice === 'system') localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, choice);
@@ -37,8 +38,8 @@ class Theme {
     }
   }
 
-  /** The old page fades into the new one as a whole, charts included. A fade moves nothing, so "reduce motion" of the system keeps it. */
-  #change(update: () => void): void {
+  /** The new page spreads from the button that was used, charts included. With "reduce motion" of the system it fades, which moves nothing. */
+  #change(update: () => void, from?: DOMRect): void {
     const root = document.documentElement;
     const apply = () => {
       update();
@@ -46,9 +47,17 @@ class Theme {
       return tick();
     };
     if (!document.startViewTransition || motion.choice === 'off') return void apply();
-    root.dataset.switching = '';
+    const spread = motion.on && from !== undefined;
+    root.dataset.switching = spread ? 'spread' : '';
     const { ready, finished } = document.startViewTransition(apply);
-    ready.catch(() => {}); // skipped, for example in a hidden tab: the theme has changed all the same
+    const show = () => {
+      if (!spread) return;
+      const x = from.x + from.width / 2;
+      const y = from.y + from.height / 2;
+      const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      root.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] }, { duration: 900, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' });
+    };
+    ready.then(show, () => {}); // skipped, for example in a hidden tab: the theme has changed all the same
     void finished.catch(() => {}).then(() => delete root.dataset.switching);
   }
 }

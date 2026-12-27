@@ -83,7 +83,7 @@ type securityCheck struct {
 }
 
 func newCheck(id, title, why string) securityCheck {
-	return securityCheck{SecurityCheck: apigen.SecurityCheck{ID: id, Title: title, Why: why, State: stateUnknown, Detail: "The server didn't answer. Try again in a minute."}}
+	return securityCheck{ID: id, Title: title, Why: why, State: stateUnknown, Detail: "The server didn't answer. Try again in a minute."}
 }
 
 func (c securityCheck) is(state apigen.SecurityCheckState, format string, args ...any) securityCheck {
@@ -228,7 +228,7 @@ func (s *Server) siteChecks(ctx context.Context) ([]securityCheck, error) {
 		if site.CertificateID != nil {
 			cert = byID[*site.CertificateID]
 		}
-		switch siteTLS(site, cert) {
+		switch siteTLS(cert) {
 		case "none", "pending":
 			open = append(open, site.Name)
 		case "failed", "expired", "expiring":
@@ -400,8 +400,6 @@ func (s *Server) FixSecurityCheck(ctx context.Context, in apigen.FixSecurityChec
 		return nil, problem(http.StatusConflict, "no_fix", "There is nothing the panel can repair by itself here. %s", checks[i].Detail)
 	}
 	ref, err := s.enqueue(ctx, *checks[i].repair)
-	s.facts.mu.Lock()
-	s.facts.at = time.Time{} // the next report asks the server again
-	s.facts.mu.Unlock()
+	s.forgetFacts()
 	return apigen.FixSecurityCheck202JSONResponse(ref), err
 }

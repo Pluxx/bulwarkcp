@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -84,7 +85,7 @@ func (a *Agent) freePorts(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
-	return syncLocalPorts(ctx, "")
+	return syncLocalPorts(ctx)
 }
 
 // bringBack puts a site online again that could not move to the trash. The caller has restored its files, except the vhost.
@@ -288,15 +289,7 @@ func siteFolders(name, except string) (bool, error) {
 		return true, nil
 	}
 	copies, err := filepath.Glob(trashDir + "????????-????????-" + name)
-	if err != nil {
-		return false, err
-	}
-	for _, c := range copies {
-		if c != except {
-			return true, nil
-		}
-	}
-	return false, nil
+	return slices.ContainsFunc(copies, func(c string) bool { return c != except }), err
 }
 
 func deleteSiteUser(ctx context.Context, name string) error {

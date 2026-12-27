@@ -44,5 +44,5 @@ func measured(degrees float64) *float32 {
 	if degrees == 0 {
 		return nil
 	}
-	return ptr(float32(degrees))
+	return new(float32(degrees))
 }

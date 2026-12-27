@@ -1083,7 +1083,6 @@
    "unfixed": "不向互联网开放，端口由 Docker 选择",
    "closed": "不向互联网开放",
    "cores": "{count} 个处理器核心",
-   "tasks": "{count} 个进程",
    "running": "运行中",
    "deleting": "删除中"
   },
@@ -2034,7 +2033,6 @@
    "isStagingText": "在此尝试更改。确认无误后，将文件同步到正式网站。",
    "live": "正式网站",
    "push": "同步到正式网站",
-   "pushTitle": "同步到正式网站",
    "noLive": "正式网站已在回收站中或已被删除，无法同步。",
    "nested": "暂存副本不能再创建暂存副本。",
    "open": "打开",
@@ -3256,12 +3254,6 @@
    "retry": "重试",
    "forbidden": "您无权访问此内容"
   },
-  "feature.off": {
-   "title": "此功能已关闭",
-   "owner": "开启后即可使用此页面。开启前不占用内存。",
-   "others": "所有者可在“设置 > 功能”中开启。",
-   "open": "打开功能"
-  },
   "ui.forbidden": {
    "title": "您无权访问此页面",
    "text": "如需访问，请联系本服务器的管理员。"
@@ -3571,9 +3563,6 @@
    "threads": "{count} 个线程",
    "sockets": "{count} 个插槽",
    "upTo": "最高 {speed} GHz",
-   "temperature": "温度",
-   "none": "无数据",
-   "noSensor": "此服务器不提供温度信息，这对虚拟服务器来说是正常的。",
    "memory": "内存",
    "slots": "已用 {used} 个插槽，共 {total} 个",
    "used": "已用 {used}，共 {total}",
@@ -3597,6 +3586,13 @@
    "unknown": "未知",
    "uptime": "已运行 {time}，启动于 {date}",
    "health": "磁盘健康"
+  },
+  "overview.processor": {
+   "load": "负载",
+   "temperature": "温度",
+   "none": "无数据",
+   "noSensor": "此服务器不提供温度信息，这对虚拟服务器来说是正常的。",
+   "average": "30 分钟平均 {value}"
   },
   "overview.software": {
    "title": "版本",
@@ -4716,11 +4712,11 @@
    "stuck": "之前的 SSH 设置尚未恢复。面板会继续尝试。"
   },
   "system.held": {
-   "title": "保持当前版本的软件包",
-   "text": "它们不会收到任何更新，包括安全更新。",
    "held": "已锁定",
    "hold": "锁定",
    "holdOf": "锁定 {name} 的版本",
+   "title": "保持当前版本的软件包",
+   "text": "它们不会收到任何更新，包括安全更新。",
    "release": "允许更新",
    "releaseOf": "允许更新 {name}",
    "confirm": "锁定 {name} 的版本？",
@@ -5654,7 +5650,6 @@
   "Not all containers stopped: {0}": "并非所有容器都已停止：{0}",
   "Not an IP address or network such as 203.0.113.0/24.": "不是 IP 地址或网段（如 203.0.113.0/24）。",
   "Not an IP address.": "不是 IP 地址。",
-  "Not an absolute path.": "不是绝对路径。",
   "Not an email address.": "不是电子邮件地址。",
   "Not an etag.": "不是 etag。",
   "Not closed by the program": "未由程序关闭",
@@ -6219,7 +6214,6 @@
   "The restore failed": "恢复失败",
   "The result could not be reported: {0}": "无法报告结果：{0}",
   "The result is too large. Ask for a smaller part.": "结果过大。请请求更小的部分。",
-  "The root folder is not allowed.": "不允许使用根文件夹。",
   "The second backup of {0} failed": "{0} 的第二份备份失败",
   "The server didn't answer. Try again in a minute.": "服务器未响应。请在一分钟后重试。",
   "The server has to restart to finish an update": "服务器需要重启才能完成更新",

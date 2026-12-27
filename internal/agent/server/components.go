@@ -325,7 +325,8 @@ Pin: origin packages.sury.org
 Pin-Priority: -1
 `
 
-// onlyPackages lets a repository supply these packages, at the normal priority, and nothing else.
+// onlyPackages lets a repository supply these packages, at the normal priority, and nothing else. It names the host: what a repository
+// says about itself can change.
 func onlyPackages(host string, names ...string) string {
 	return fmt.Sprintf(`# Managed by BulwarkCP
 Package: %s

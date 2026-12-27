@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -140,7 +141,7 @@ func (m *Module) Step(ctx context.Context, s *protocol.Step, out protocol.Stream
 	if err != nil {
 		return protocol.Done{}, err
 	}
-	messages := append(s.History[:len(s.History):len(s.History)], asked...)
+	messages := append(slices.Clip(s.History), asked...)
 	r, err := a.call(ctx, exchange{system: s.System, tools: s.Tools, messages: messages, text: out.Text, note: out.Note})
 	if err != nil {
 		return protocol.Done{Usage: r.usage}, to.explain(ctx, err)

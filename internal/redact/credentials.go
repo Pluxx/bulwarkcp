@@ -43,32 +43,32 @@ const (
 
 func credentialSpans(s string, list bool) []span {
 	out := []span{}
-	add := func(at, next, end int) { out = append(out, span{at: at, next: next, end: end}) }
+	add := func(next, end int) { out = append(out, span{next: next, end: end}) }
 	for _, m := range matches(netrc, s, linesWith(s, "machine", "default"), 4) {
-		add(m[0], m[2], m[3])
+		add(m[2], m[3])
 	}
 	for _, m := range matches(pgpass, s, linesWith(s, ":54", ":643", ":*:"), 0) {
 		end := m[3]
 		if (m[0] == 0 || s[m[0]-1] == '\n') && strings.IndexByte(" \t\"'=", s[m[0]]) < 0 { // a line of the file, where the rest is the password
 			end = lineEnd(s, end)
 		}
-		add(m[0], m[2], end)
+		add(m[2], end)
 	}
 	for find, words := range map[*lazyre.Regexp][]string{mailFlag: {"sendmail", "ssmtp", "msmtp", "swaks"}, opensslFlag: {"openssl"}} {
 		for _, m := range matches(find, s, linesWith(s, words...), 0) {
 			if m[1] < len(s) && s[m[1]] != '-' && s[m[1]] != '\n' {
-				add(m[0], m[1], 0)
+				add(m[1], 0)
 			}
 		}
 	}
 	for _, m := range matches(signInAt, s, linesWith(s, "@"), 0) {
 		if end := passwordEnd(s[m[2]:m[3]], s[m[4]:m[5]]); end > 0 {
-			add(m[0], m[4], m[4]+end)
+			add(m[4], m[4]+end)
 		}
 	}
 	for _, m := range matches(namedPair, s, linesWith(s, "name", "key"), 2) {
 		if name := s[m[2]:m[3]]; SecretKey(name) && !inInput(s, m[0]) {
-			out = append(out, span{at: m[0], next: m[1], name: name})
+			out = append(out, span{next: m[1], name: name})
 		}
 	}
 	out = append(out, inputSpans(s)...)
@@ -143,7 +143,7 @@ func inputSpans(s string) []span {
 			secret = secret || SecretKey(name[1]) && !isButton.MatchString(tag)
 		}
 		if at := inputVal.FindStringIndex(tag); secret && at != nil {
-			out = append(out, span{at: m[0], next: m[0] + at[1]})
+			out = append(out, span{next: m[0] + at[1]})
 		}
 	}
 	return out
@@ -161,7 +161,7 @@ func heredocSpans(s string) []span {
 			text := strings.TrimLeft(s[at:], " \t")
 			if rest, ok := strings.CutPrefix(text, word); ok && !inWord(rest, 0) {
 				if at > from {
-					out = append(out, span{at: m[0], next: from, end: at - 1})
+					out = append(out, span{next: from, end: at - 1})
 				}
 				break
 			}

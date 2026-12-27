@@ -61,8 +61,8 @@ func TestHistoryKnowsEverySetting(t *testing.T) {
 			t.Fatal(err)
 		}
 		kind := reflect.TypeOf(form)
-		for i := range kind.NumField() {
-			name, _, _ := strings.Cut(kind.Field(i).Tag.Get("json"), ",")
+		for field := range kind.Fields() {
+			name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 			if fields[name] == nil {
 				t.Errorf("%s: %s is missing", kind.Name(), name)
 			}

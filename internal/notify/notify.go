@@ -3,6 +3,7 @@ package notify
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -173,9 +174,7 @@ func (s Sender) Send(ctx context.Context, kind string, c Config, m Message) erro
 		target = c["url"]
 		payload = map[string]any{"title": m.Title, "text": m.Text, "severity": m.Severity, "resolved": m.Resolved, "server": m.Server, "at": m.At.Unix()}
 	case "ntfy":
-		if target = c["url"]; target == "" {
-			target = "https://ntfy.sh"
-		}
+		target = cmp.Or(c["url"], "https://ntfy.sh")
 		priority := map[string]int{"critical": 5, "warning": 4}[m.Severity]
 		if m.Resolved || priority == 0 {
 			priority = 3

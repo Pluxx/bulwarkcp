@@ -282,7 +282,7 @@ func writeSSHLogin(ctx context.Context, tx *fsx.Txn, in ops.SSHApplyIn, before s
 		if err != nil {
 			return after, err
 		}
-		if _, err := tx.Write(file.Path, []byte(file.Content), file.Mode, 0); err != nil {
+		if err := writeRendered(tx, file); err != nil {
 			return after, err
 		}
 		if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Sshd, Args: []string{"-t"}}); err != nil {

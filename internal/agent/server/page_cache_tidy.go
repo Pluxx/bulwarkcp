@@ -60,7 +60,7 @@ func endAnswers(ctx context.Context, site ops.Site) error {
 	return errors.Join(systemctl(ctx, "try-restart", render.ProcessUnit(site)), deletePages(render.PageCacheDir(site.Name)))
 }
 
-// dropStalePages returns the size of what is left.
+// dropStalePages returns the size of what is left. nginx deletes files at the same time.
 func dropStalePages(dir string, now time.Time, keep time.Duration) (size int64, err error) {
 	root, err := os.OpenRoot(dir) // nginx's user can change everything below it
 	if err != nil {
@@ -91,7 +91,7 @@ func dropStalePages(dir string, now time.Time, keep time.Duration) (size int64, 
 }
 
 func ignoreMissing(err error) error {
-	if errors.Is(err, fs.ErrNotExist) { // nginx was faster
+	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	return err

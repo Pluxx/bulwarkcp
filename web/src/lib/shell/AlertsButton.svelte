@@ -20,7 +20,7 @@
   /** The button that was pressed is gone. */
   async function keepFocus() {
     await tick();
-    box?.querySelector<HTMLElement>('button, a')?.focus();
+    [...(box?.querySelectorAll<HTMLElement>('button, a') ?? [])].find((one) => !one.closest('[inert]'))?.focus(); // what fades out is inert
   }
   /** Not knowing is not the same as nothing being wrong. */
   const label = $derived(count ? t('fresh', { count }) : alerts.data ? t('none') : alerts.isError ? t('failed') : t('loading'));

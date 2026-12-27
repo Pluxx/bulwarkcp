@@ -128,11 +128,7 @@ func createShared(root *os.Root, name string) error {
 	if path.Ext(name) == "" {
 		return root.Mkdir(name, dirMode)
 	}
-	f, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	return f.Close()
+	return writeNew(root, name, "", 0o600)
 }
 
 // Activate marks a built release as complete and switches to it.
@@ -141,12 +137,7 @@ func Activate(root *os.Root, id, commit string) error {
 	if err := removeTree(root, dir+"/"+revisionFile); err != nil {
 		return err
 	}
-	f, err := root.OpenFile(dir+"/"+revisionFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
-	if err != nil {
-		return err
-	}
-	_, err = f.WriteString(commit + "\n")
-	if err := errors.Join(err, f.Close()); err != nil {
+	if err := writeNew(root, dir+"/"+revisionFile, commit+"\n", fileMode); err != nil {
 		return err
 	}
 	return SwitchTo(root, id)

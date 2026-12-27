@@ -68,10 +68,7 @@ func (r Runner) newFetcher(ctx context.Context, hosts []string) *fetcher {
 // publicOnly is a second lock behind the unit.
 func publicOnly(_, address string, _ syscall.RawConn) error {
 	at, err := netip.ParseAddrPort(address)
-	if err != nil {
-		return errClosed
-	}
-	if !netguard.Public(at.Addr()) {
+	if err != nil || !netguard.Public(at.Addr()) {
 		return errClosed
 	}
 	return nil

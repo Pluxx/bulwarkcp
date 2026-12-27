@@ -26,7 +26,7 @@ func (s *Server) tellNewBrowser(ctx context.Context, user db.User) {
 		if !req.proxied {
 			place = "through an SSH tunnel"
 		}
-		err = jobs.TellNewBrowser(ctx, s.alerts(), user, jobs.BrowserSignIn{At: time.Now().Unix(), Browser: browserName(req.client.UserAgent), Place: place, Source: req.source()})
+		err = jobs.TellNewBrowser(ctx, s.deps(), user, jobs.BrowserSignIn{At: time.Now().Unix(), Browser: browserName(req.client.UserAgent), Place: place, Source: req.source()})
 	}
 	if err != nil {
 		s.Log.Error("alert about an unknown browser", "user", user.ID, "error", err)

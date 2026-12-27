@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -105,9 +106,7 @@ func TestPanelAtAnAddress(t *testing.T) {
 	save := func(changes map[string]any) (int, string) {
 		t.Helper()
 		body := map[string]any{"require_2fa": true, "acme_email": "", "acme_staging": false, "hostname": "", "panel_ips": []string{"0.0.0.0/0"}, "auto_security_updates": true, "report": "off", "server_ips": []string{"203.0.113.5", "2001:db8::5"}}
-		for k, v := range changes {
-			body[k] = v
-		}
+		maps.Copy(body, changes)
 		w := owner.do("PUT", "/settings", body)
 		var out map[string]any
 		_ = json.Unmarshal(w.Body.Bytes(), &out)
@@ -150,7 +149,7 @@ func TestPanelAtAnAddress(t *testing.T) {
 
 	a.exec("INSERT OR REPLACE INTO settings (key, value) VALUES ('hostname', '2001:db8::5')")
 	at := func(host, path string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest("POST", "http://localhost/api"+path, strings.NewReader("{}"))
+		r := httptest.NewRequest(http.MethodPost, "http://localhost/api"+path, strings.NewReader("{}"))
 		r.Host = host
 		r.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()

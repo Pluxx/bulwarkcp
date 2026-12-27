@@ -163,7 +163,7 @@ func (s *Server) OpenTerminal(ctx context.Context, in apigen.OpenTerminalRequest
 	}
 	err = resize(device, *in.Body)
 	if err == nil {
-		_, err = s.Agent.SiteTerminal(ops.WithActor(context.WithoutCancel(ctx), who(ctx).Name()), ops.SiteTerminalIn{Name: site.Name, Terminal: number})
+		_, err = s.Agent.SiteTerminal(agentCtx(context.WithoutCancel(ctx)), ops.SiteTerminalIn{Name: site.Name, Terminal: number})
 	}
 	if err != nil {
 		s.closeTerminal(t)

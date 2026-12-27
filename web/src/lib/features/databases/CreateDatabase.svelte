@@ -2,6 +2,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ApiError, ok } from '#lib/api/client.ts';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
+  import { systemOptions } from '#lib/features/system/queries.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
@@ -13,7 +14,7 @@
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextField from '#lib/ui/TextField.svelte';
   import InstallNotice from './InstallNotice.svelte';
-  import { ENGINES, isInstalled, systemOptions, type Engine } from './queries.ts';
+  import { ENGINES, isInstalled, type Engine } from './queries.ts';
 
   const t = messages('databases.create', {
     title: 'Create database', engine: 'Database server', site: 'Site', siteHelp: 'Its dumps and backups are stored with this site.', choose: 'Choose a site', noSite: 'Choose the site that uses the database.',

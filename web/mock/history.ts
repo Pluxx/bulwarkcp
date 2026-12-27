@@ -1,11 +1,11 @@
 import type { components } from '../src/lib/api/schema.d.ts';
 import { find, MockError, startJob, type Handler } from './handlers.ts';
+import { DAY } from './shared.ts';
 import type { World } from './world.ts';
 
 type S = components['schemas'];
 type Change = S['RevisionDetail']['changes'][number];
 type Entry = Omit<S['Revision'], 'fields' | 'undoable' | 'undone'> & { changes: Change[]; undone?: boolean };
-const DAY = 86_400;
 const RULE = '{"comment":"","enabled":true,"port":2222,"protocol":"tcp","sources":["198.51.100.0/24"]}';
 
 export function newRevisions(now: number): Entry[] {

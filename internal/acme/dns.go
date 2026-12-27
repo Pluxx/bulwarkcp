@@ -44,12 +44,10 @@ type DNSResult struct {
 
 var carrierNAT = netip.MustParsePrefix("100.64.0.0/10")
 
-func public(a netip.Addr) bool {
+// Public reports whether an address can be reached from the internet.
+func Public(a netip.Addr) bool {
 	return a.IsGlobalUnicast() && !a.IsPrivate() && !carrierNAT.Contains(a)
 }
-
-// Public reports whether an address can be reached from the internet.
-func Public(a netip.Addr) bool { return public(a) }
 
 // Addresses are those a domain has to point to. None means unknown.
 func (c Checker) Addresses() ([]netip.Addr, error) {
@@ -60,7 +58,7 @@ func (c Checker) Addresses() ([]netip.Addr, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the addresses of this server: %w", err)
 	}
-	return slices.DeleteFunc(slices.Clone(local), func(a netip.Addr) bool { return !public(a) }), nil
+	return slices.DeleteFunc(slices.Clone(local), func(a netip.Addr) bool { return !Public(a) }), nil
 }
 
 func (c Checker) Check(ctx context.Context, domain string) DNSResult {
@@ -90,7 +88,7 @@ func (c Checker) Check(ctx context.Context, domain string) DNSResult {
 		return result
 	}
 	for _, a := range found {
-		if !public(a) && !slices.Contains(local, a) {
+		if !Public(a) && !slices.Contains(local, a) {
 			result.Message = fmt.Sprintf("%s points to %s, which can't be reached from the internet. Change it to %s.", domain, a, records(mine))
 			return result
 		}

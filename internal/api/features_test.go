@@ -78,7 +78,7 @@ func TestSuspendedSiteRefusesDeployAndCron(t *testing.T) {
 	}
 	p.want(409, "suspended", "POST", sitePathOf(site, "/git/deploy"), nil)
 	p.want(409, "suspended", "POST", sitePathOf(site, "/cron/"+itoa(int(cron))+"/run"), nil)
-	if _, _, err := a.queueDeploy(t.Context(), site.ID, "webhook"); err == nil { // what the webhook calls
+	if _, err := a.queueDeploy(t.Context(), site.ID, "webhook"); err == nil { // what the webhook calls
 		t.Fatal("a push deploys to a suspended site")
 	}
 	if n := a.countRows("SELECT count(*) FROM jobs"); n != 0 {

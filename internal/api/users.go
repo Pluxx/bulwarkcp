@@ -63,11 +63,7 @@ func (s *Server) ListInvites(ctx context.Context, _ apigen.ListInvitesRequestObj
 }
 
 func (s *Server) RevokeInvite(ctx context.Context, in apigen.RevokeInviteRequestObject) (apigen.RevokeInviteResponseObject, error) {
-	n, err := s.Store.RevokeInvite(ctx, in.ID)
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	return apigen.RevokeInvite204Response{}, err
+	return apigen.RevokeInvite204Response{}, found(s.Store.RevokeInvite(ctx, in.ID))
 }
 
 func (s *Server) UpdateUser(ctx context.Context, in apigen.UpdateUserRequestObject) (apigen.UpdateUserResponseObject, error) {
@@ -151,7 +147,7 @@ func (s *Server) DeleteUser(ctx context.Context, in apigen.DeleteUserRequestObje
 			s.announce(ctx, id)
 		}
 		s.clearGuessing(ctx, in.ID)
-		err = jobs.EndBrowserAlert(ctx, s.alerts(), jobs.NewBrowserKey(in.ID))
+		err = jobs.EndBrowserAlert(ctx, s.deps(), jobs.NewBrowserKey(in.ID))
 	}
 	return apigen.DeleteUser204Response{}, err
 }

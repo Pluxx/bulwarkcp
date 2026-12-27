@@ -37,7 +37,7 @@ func (f *fakeCloud) RoundTrip(r *http.Request) (*http.Response, error) {
 	case "oauth2.googleapis.com/token":
 		raw, _ := io.ReadAll(r.Body)
 		if form, _ := url.ParseQuery(string(raw)); form.Get("code") != "good" || len(form.Get("code_verifier")) < 43 {
-			w.WriteHeader(400)
+			w.WriteHeader(http.StatusBadRequest)
 			fmt.Fprint(w, `{"error":"invalid_grant"}`)
 			break
 		}
@@ -49,7 +49,7 @@ func (f *fakeCloud) RoundTrip(r *http.Request) (*http.Response, error) {
 	case "graph.microsoft.com/v1.0/me/drive":
 		fmt.Fprintf(w, `{"id":%q,"driveType":"personal"}`, f.account)
 	default:
-		w.WriteHeader(404)
+		w.WriteHeader(http.StatusNotFound)
 	}
 	return w.Result(), nil
 }

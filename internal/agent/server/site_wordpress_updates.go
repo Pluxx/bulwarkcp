@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"os"
 
@@ -76,11 +75,7 @@ func (a *Agent) SiteWordpressUpdates(ctx context.Context, in ops.SiteWordpressUp
 }
 
 func runWordPressUpdates(ctx context.Context, job siteops.WordPressUpdatesIn) (reply siteops.WordPressReply, err error) {
-	out := &boundedBuffer{max: proto.MaxFrame}
 	props := append(siteops.Sandbox(job.Site), "RuntimeMaxSec=900", siteops.EnvironmentFile(job.Site))
-	if err := runService(ctx, "wordpress-updates", job, out, nil, props); err != nil {
-		return reply, err
-	}
-	err = readAnswer(bytes.TrimSpace(out.Bytes()), &reply)
+	err = askService(ctx, "wordpress-updates", job, &reply, nil, props)
 	return reply.Clean(), err
 }

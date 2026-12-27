@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -130,9 +129,8 @@ func parseTenants(passwd, subuid string) ([]tenant, error) {
 // subUIDs lists the ranges of a user, who may be named by name or by number. Ranges of real accounts are left out.
 func subUIDs(subuid, name, uid string) []render.UIDRange {
 	var out []render.UIDRange
-	lines := bufio.NewScanner(strings.NewReader(subuid))
-	for lines.Scan() {
-		f := strings.Split(strings.TrimSpace(lines.Text()), ":")
+	for line := range strings.Lines(subuid) {
+		f := strings.Split(strings.TrimSpace(line), ":")
 		if len(f) != 3 || f[0] != name && f[0] != uid {
 			continue
 		}
@@ -269,7 +267,7 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 	if err != nil {
 		return err
 	}
-	if _, err := tx.Write(file.Path, []byte(file.Content), file.Mode, 0); err != nil {
+	if err := writeRendered(tx, file); err != nil {
 		return err
 	}
 	before := sshports.Read()
@@ -281,11 +279,8 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 
 // storageGroup marks the connections of storageNetwork for nftables. No other process of root has this group.
 func storageGroup() (int, error) {
-	panel, err := user.Lookup(panelUser)
-	if err != nil {
-		return 0, err
-	}
-	return strconv.Atoi(panel.Gid)
+	panel, err := panelIdentity()
+	return panel.gid, err
 }
 
 // loadLocalPorts brings the kernel in line with the file. released are ports that SSH has given up.
@@ -316,12 +311,12 @@ func updateLocalPorts(ctx context.Context, tx *fsx.Txn, claims portClaims, witho
 }
 
 // syncLocalPorts renders the table from the saved states. The caller holds the lock.
-func syncLocalPorts(ctx context.Context, without string) error {
+func syncLocalPorts(ctx context.Context) error {
 	claims, err := savedClaims()
 	if err != nil {
 		return err
 	}
-	return updateLocalPorts(ctx, new(fsx.Txn), claims, without)
+	return updateLocalPorts(ctx, new(fsx.Txn), claims, "")
 }
 
 // claimStackPorts gives the published ports of a Compose project to a stack, before anything of it starts. The ports of its
@@ -406,7 +401,7 @@ func releaseLocked(ctx context.Context, username string, remove func() error) er
 	if err := remove(); err != nil {
 		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoTimeout)
 		defer cancel()
-		return errors.Join(err, syncLocalPorts(undo, ""))
+		return errors.Join(err, syncLocalPorts(undo))
 	}
 	return nil
 }
@@ -455,7 +450,7 @@ func setupLocalPorts(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
-	if err := syncLocalPorts(ctx, ""); err != nil {
+	if err := syncLocalPorts(ctx); err != nil {
 		return err
 	}
 	return systemctl(ctx, "enable", "--now", render.LocalPortsUnit)

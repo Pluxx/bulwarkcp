@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { find, MockError, startJob, type Call, type Handler } from './handlers.ts';
-import { newPlayers, playersAnswer, playersDone } from './players.ts';
+import { button, buttons, newPlayers, playersAnswer, playersDone } from './players.ts';
+import { MIB } from './shared.ts';
 import type { World } from './world.ts';
 
 type S = components['schemas'];
@@ -21,7 +22,6 @@ const CATALOG: Mod[] = [
 const RELEASES = ['1.21.10', '1.21.9', '1.21.8', '1.21.4', '1.20.6'];
 const script = (version: string, hosts: string) => `# bulwarkcp-module: 1\n# name: minecraft-mods\n# title: Mods and plugins\n# summary: Finds mods, plugins and data packs on Modrinth that fit your Minecraft server, installs them with what they need, and keeps them up to date.\n# version: ${version}\n# author: BulwarkCP\n# recipes: minecraft-java\n# hosts: ${hosts}\n# background: yes\n\ndef page(ctx):\n    return [text("Hello")]\n`;
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
-const MIB = 1024 ** 2;
 
 /** `players`: how many each list of the module for players has. Without it that module isn't there. */
 export function newModules(state: ModuleState, now: number, players?: number) {
@@ -47,11 +47,9 @@ function header(text: string): S['ModuleHeader'] {
   return { name: found.name ?? '', title: found.title ?? '', summary: found.summary ?? '', version: found.version ?? '', author: found.author ?? '', recipes: list(found.recipes), hosts: list(found.hosts), ...(found.background === 'yes' && { background: true }), sha256: sha(text) };
 }
 
-const button = (label: string, action: string, args: Record<string, string> = {}, more: Partial<S['ModuleButton']> = {}): S['ModuleButton'] => ({ label, action, args, ...more });
 const name = ({ id, title }: Mod, note?: string): S['ModuleCell'] => ({ text: title, url: `https://modrinth.com/project/${id}`, ...(note && { note }) });
 /** Without rows the API leaves the list out. */
 const table = (caption: string, columns: string[], rows: S['ModuleRow'][], empty?: string): S['ModuleBlock'] => ({ kind: 'table', caption, columns, ...(rows.length && { rows }), ...(empty && { empty }) });
-const buttons = (...list: S['ModuleButton'][]): S['ModuleBlock'] => ({ kind: 'buttons', buttons: list });
 const BACK = button('Back', 'home');
 const searchForm = (value = '', kind = 'mod'): S['ModuleBlock'] => ({
   kind: 'form', buttons: [button('Search', 'search', {}, { primary: true })],

@@ -28,6 +28,11 @@ export class Form {
     return Object.keys(this.#fields).length === 0;
   }
 
+  clear(): void {
+    this.message = undefined;
+    this.#fields = {};
+  }
+
   /** Shows an error of the server at its field or above the form. */
   fail(error: unknown): void {
     const text = errorText(error);
@@ -41,8 +46,7 @@ export class Form {
     if (this.busy) return;
     const element = event?.currentTarget instanceof HTMLFormElement ? event.currentTarget : undefined;
     this.busy = true;
-    this.message = undefined;
-    this.#fields = {};
+    this.clear();
     try {
       await this.#run();
     } catch (error) {

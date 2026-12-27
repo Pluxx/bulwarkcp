@@ -11,7 +11,7 @@ const KNOWN: Record<string, { group: Group; needs?: FeatureName }> = {
 };
 const GROUPS: Group[] = ['php', 'node', 'databases', 'caches', 'tools', 'other'];
 
-export function describe(id: string): { group: Group; needs?: FeatureName } {
+function describe(id: string): { group: Group; needs?: FeatureName } {
   if (/^(?:franken)?php\d/.test(id)) return { group: 'php' };
   if (/^node\d/.test(id)) return { group: 'node' };
   return KNOWN[id] ?? { group: 'other' };

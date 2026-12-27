@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"cmp"
 	"path"
 	"slices"
 	"strconv"
@@ -41,7 +42,7 @@ func sensorSources(r *reader) (out []*source) {
 		}
 		used[s.id] = true
 		out = append(out, &source{name: s.file, size: 1, read: single(s.file), defs: []def{
-			{Metric: Metric{ID: s.id, Group: k.group, Title: s.title, Help: k.help, Unit: k.unit, Chart: k.id, Warn: s.warn}, scale: k.scale},
+			{ID: s.id, Group: k.group, Title: s.title, Help: k.help, Unit: k.unit, Chart: k.id, Warn: s.warn, scale: k.scale},
 		}})
 		if k.id == "temp" {
 			temps = append(temps, s)
@@ -57,10 +58,7 @@ func sensorSources(r *reader) (out []*source) {
 	for _, dir := range chips {
 		name := r.text(dir + "/name")
 		zones[name] = true
-		id, title := slug(name), chipNames[name]
-		if title == "" {
-			title = name
-		}
+		id, title := slug(name), cmp.Or(chipNames[name], name)
 		if names[name] > 1 { // the number of hwmonN changes between starts, the device behind it doesn't
 			device := r.link(dir + "/device")
 			id, title = id+"-"+slug(device), title+" "+device
@@ -94,10 +92,7 @@ func sensorSources(r *reader) (out []*source) {
 		if name == "" || zones[name] || !r.readable(file) {
 			continue
 		}
-		title := chipNames[name]
-		if title == "" {
-			title = name
-		}
+		title := cmp.Or(chipNames[name], name)
 		add(0, sensor{id: "temp." + slug(name), title: title + " temperature", file: file, chip: name})
 	}
 	if s := processorSensor(temps); s != nil {
@@ -140,7 +135,7 @@ func processorSensor(temps []sensor) *source {
 		best.warn = 85
 	}
 	return &source{name: "temp.cpu", size: 1, read: single(best.file), defs: []def{
-		{Metric: Metric{ID: "temp.cpu", Group: "temperature", Title: "Processor temperature", Help: "Above the limit the processor slows itself down.", Unit: celsius, Chart: "temp", Warn: best.warn, Default: true}, scale: 1e-3},
+		{ID: "temp.cpu", Group: "temperature", Title: "Processor temperature", Help: "Above the limit the processor slows itself down.", Unit: celsius, Chart: "temp", Warn: best.warn, Default: true, scale: 1e-3},
 	}}
 }
 
@@ -154,7 +149,7 @@ func raplSources(r *reader) (out []*source) {
 		zone := strings.TrimPrefix(path.Base(dir), "intel-rapl:")
 		name := r.text(dir + "/name")
 		out = append(out, &source{name: file, size: 1, read: single(file), defs: []def{
-			{Metric: Metric{ID: "power.rapl-" + slug(zone), Group: "power", Title: "Processor power: " + name, Help: "Power this part of the processor draws.", Unit: watts, Chart: "power"}, calc: rate, scale: 1e-6},
+			{ID: "power.rapl-" + slug(zone), Group: "power", Title: "Processor power: " + name, Help: "Power this part of the processor draws.", Unit: watts, Chart: "power", calc: rate, scale: 1e-6},
 		}})
 	}
 	return out

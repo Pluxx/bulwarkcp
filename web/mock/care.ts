@@ -2,11 +2,10 @@ import type { components } from '../src/lib/api/schema.d.ts';
 import { MockError, startJob, type Handler } from './handlers.ts';
 import { probe } from './benchmark.ts';
 import { virtualMetrics } from './metrics.ts';
+import { DAY, MIB, perWorld } from './shared.ts';
 import type { World } from './world.ts';
 
 type S = components['schemas'];
-const MIB = 1024 ** 2;
-const DAY = 86_400;
 const TOKEN = 'mock-ssh-token';
 
 /** `care=` in /api/__mock, several with commas: rebuild, unsaved, nokeys, foreign, noquota, noswap, noclock, nodisks, nomail, stuck, virtual, traffic, nocertificates, probe. */
@@ -44,12 +43,7 @@ function newCare(world: World) {
     } as S['Quota'],
   };
 }
-const states = new WeakMap<World, ReturnType<typeof newCare>>();
-export function careOf(world: World) {
-  const state = states.get(world) ?? newCare(world);
-  states.set(world, state);
-  return state;
-}
+const { get: careOf } = perWorld(newCare);
 
 /** Like the agent: without a confirmation the settings of before come back. */
 function sshOf(world: World) {
@@ -69,38 +63,29 @@ function newTraffic(world: World): S['ServerTraffic'] {
   const months = [[90, 921], [140, 660], [118, 702]].map(([received, sent], back) => ({ start: start(back), since: start(back) + (back === 2 ? 11 * 86_400 : 0), received: received! * GB, sent: sent! * GB }));
   return { plan: { enabled: true, limit_gb: 1000, received: false, start_day: 1 }, used: months[0]!.sent, months };
 }
-const traffic = new WeakMap<World, S['ServerTraffic']>();
-const virtual = new WeakMap<World, ReturnType<typeof virtualMetrics>>();
+const traffic = perWorld(newTraffic);
+const virtual = perWorld(virtualMetrics);
 /** The catalog of the server; a virtual one has more in it. */
 export function catalogOf(world: World) {
-  if (!world.care.split(',').includes('virtual')) return world.catalog;
-  if (!virtual.has(world)) virtual.set(world, virtualMetrics());
-  return [...world.catalog, ...virtual.get(world)!];
+  return world.care.split(',').includes('virtual') ? [...world.catalog, ...virtual.get(world)] : world.catalog;
 }
 
-const probes = new WeakMap<World, S['Probe']>();
-function probeOf(world: World): S['Probe'] {
-  if (!probes.has(world)) probes.set(world, world.care.split(',').includes('probe') ? probe(world.now(), 72) : { results: [] });
-  return probes.get(world)!;
-}
+const probes = perWorld((world): S['Probe'] => (world.care.split(',').includes('probe') ? probe(world.now(), 72) : { results: [] }));
 
 export const careHandlers = {
-  getProbe: ({ world }) => probeOf(world),
+  getProbe: ({ world }) => probes.get(world),
   startProbe({ world, body }) {
     const now = world.now();
     probes.set(world, { plan: { ...body, started_at: now, ends_at: now + body.days * 86_400, next_at: now }, results: [] });
   },
   stopProbe({ world }) {
-    const { plan, results } = probeOf(world);
+    const { plan, results } = probes.get(world);
     if (plan) probes.set(world, { plan: { ...plan, next_at: 0, ends_at: world.now() }, results });
   },
-  getServerTraffic({ world }) {
-    if (!traffic.has(world)) traffic.set(world, newTraffic(world));
-    return traffic.get(world)!;
-  },
+  getServerTraffic: ({ world }) => traffic.get(world),
   setServerTraffic({ world, body }) {
     if (body.start_day > 28) throw new MockError(422, 'invalid', 'Choose a day from 1 to 28.', 'start_day');
-    traffic.set(world, { ...newTraffic(world), ...traffic.get(world), plan: body });
+    traffic.set(world, { ...traffic.get(world), plan: body });
   },
   getPanelBackup: ({ world }) => careOf(world).backup,
   setPanelBackup({ world, body: { password, ...plan } }) {

@@ -29,7 +29,7 @@ func Format(ports []int) string {
 func Read() []int {
 	text, _ := os.ReadFile(File)
 	var ports []int
-	for _, field := range strings.Fields(string(text)) {
+	for field := range strings.FieldsSeq(string(text)) {
 		if p, err := strconv.Atoi(field); err == nil && p > 0 && p <= 65535 {
 			ports = append(ports, p)
 		}

@@ -29,7 +29,7 @@ func (s *Server) ChangePhpVersion(ctx context.Context, in apigen.ChangePhpVersio
 	note(ctx, "version", version)
 	out := apigen.ChangePhpVersion200JSONResponse{Jobs: []apigen.JobRef{}, Skipped: []apigen.SkippedSite{}}
 	for _, id := range ids {
-		jobID, err := s.changeConfig(ctx, id, func(site db.Site) (apigen.SiteConfig, error) { return withPHP(site, version) })
+		ref, err := s.changeConfig(ctx, id, func(site db.Site) (apigen.SiteConfig, error) { return withPHP(site, version) })
 		var reason *Problem
 		switch {
 		case errors.As(err, &reason):
@@ -37,8 +37,7 @@ func (s *Server) ChangePhpVersion(ctx context.Context, in apigen.ChangePhpVersio
 		case err != nil:
 			return nil, err
 		default:
-			s.announce(ctx, jobID)
-			out.Jobs = append(out.Jobs, apigen.JobRef{JobID: jobID})
+			out.Jobs = append(out.Jobs, ref)
 		}
 	}
 	return out, nil

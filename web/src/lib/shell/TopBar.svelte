@@ -1,13 +1,12 @@
 <script lang="ts">
   import { maskEmails } from '#lib/mask.ts';
   import { createQuery } from '@tanstack/svelte-query';
-  import { api, ok } from '#lib/api/client.ts';
   import type { Job } from '#lib/api/types.ts';
   import { emails } from '#lib/emails.svelte.ts';
   import { stream } from '#lib/events/index.svelte.ts';
+  import { jobsOptions } from '#lib/features/jobs/queries.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { isOver, isPlanned, jobsPanel } from '#lib/jobs.svelte.ts';
-  import { keys } from '#lib/keys.ts';
   import { toggleEmails } from '#lib/query.ts';
   import { allowed, logout, session } from '#lib/session.svelte.ts';
   import { motion } from '#lib/motion.svelte.ts';
@@ -29,7 +28,7 @@
   type Props = { menuOpen: boolean; onmenu: () => void; onsearch: () => void; assistantOpen: boolean; onassistant: () => void };
   let { menuOpen, onmenu, onsearch, assistantOpen, onassistant }: Props = $props();
 
-  const jobs = createQuery(() => ({ queryKey: keys.jobs.list(), queryFn: () => ok(api.GET('/jobs')) }));
+  const jobs = createQuery(() => jobsOptions());
   const running = $derived((jobs.data ?? []).filter((job: Job) => !isOver(job.state) && !isPlanned(job)).length);
   const mac = navigator.platform.startsWith('Mac');
   const THEME_ICONS: Record<ThemeChoice, IconName> = { light: 'sun', dark: 'moon', system: 'monitor' };

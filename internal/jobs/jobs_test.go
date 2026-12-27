@@ -20,7 +20,14 @@ type testArgs struct{ Secret string }
 
 func newDeps(t *testing.T) *Deps {
 	t.Helper()
-	st, err := store.Open(filepath.Join(t.TempDir(), "panel.db"))
+	st, box := openPanel(t, "panel.db", 7)
+	return &Deps{Store: st, Box: box, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+}
+
+// openPanel makes an empty database of a panel, and a key of 32 times the byte.
+func openPanel(t *testing.T, file string, key byte) (*store.Store, *secrets.Box) {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), file))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,11 +35,11 @@ func newDeps(t *testing.T) *Deps {
 	if err := st.Migrate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	box, err := secrets.New(bytes.Repeat([]byte{7}, 32))
+	box, err := secrets.New(bytes.Repeat([]byte{key}, 32))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Deps{Store: st, Box: box, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	return st, box
 }
 
 func TestWorker(t *testing.T) {
