@@ -6,6 +6,7 @@
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { toast } from '#lib/toast.svelte.ts';
+  import Checkbox from '#lib/ui/Checkbox.svelte';
   import Dialog from '#lib/ui/Dialog.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
@@ -13,12 +14,12 @@
   import { run } from './actions.ts';
   import { isRepository, offeredSteps, stepLabel, stepsFor, toggleStep } from './builds.ts';
   import LinesField from './settings/LinesField.svelte';
-  import { linesOf } from './settings/form.ts';
+  import { isPagePath, linesOf } from './settings/form.ts';
   import { openSite } from './site.ts';
 
   const t = messages('sites.gitDialog', {
     title: 'Git deploy', repository: 'Repository', repositoryHelp: 'E.g. git@github.com:you/shop.git, or https://… for a public one', badRepository: 'Enter an address such as git@github.com:you/shop.git.', ref: 'Branch or tag', noRef: 'Enter a branch or tag.', steps: 'Build steps', otherSteps: 'Other steps', stepsHelp: 'They run in this order after the files were fetched. If one fails, the old version stays online.',
-    shared: 'Kept between deploys', sharedHelp: 'Files and folders that are not in the repository, one per line, e.g. .env or public/uploads. All versions use the same ones.', badPath: '“{name}” has to be a path inside the project.', overlap: '“{name}” lies inside another entry.', keep: 'Old versions to keep', keepHelp: 'For going back. Each one needs disk space.', badKeep: 'Enter 1 to 20.', save: 'Save', deploy: 'Save and deploy', switch: 'The first deploy switches the site over to the files from the repository. Files that are there now stay on the server but are no longer used. Put what has to survive, such as uploads, under “Kept between deploys”.', cancel: 'Cancel', saved: 'Git deploy saved',
+    shared: 'Kept between deploys', sharedHelp: 'Files and folders that are not in the repository, one per line, e.g. .env or public/uploads. All versions use the same ones.', badPath: '“{name}” has to be a path inside the project.', overlap: '“{name}” lies inside another entry.', keep: 'Old versions to keep', keepHelp: 'For going back. Each one needs disk space.', badKeep: 'Enter 1 to 20.', check: 'Check the site after each deploy', checkHelp: 'Opens a page of the site. If it fails, the version from before comes back.', checkPath: 'Page to open', badCheck: 'Enter a path such as / or /status.', save: 'Save', deploy: 'Save and deploy', switch: 'The first deploy switches the site over to the files from the repository. Files that are there now stay on the server but are no longer used. Put what has to survive, such as uploads, under “Kept between deploys”.', cancel: 'Cancel', saved: 'Git deploy saved',
   });
   let { git, onclose }: { git: Schemas['GitDeploy']; onclose: () => void } = $props();
   const { id, config } = openSite()();
@@ -30,6 +31,9 @@
   let build = $state.raw(start.build);
   let shared = $state(start.shared.join('\n'));
   let keep = $state<number | null>(start.keep || 5);
+  /** On for a new setup, and as it is stored for one from before. */
+  let checkPath = $state((start.repository ? start.check_path : '') || '/');
+  let checking = $state(!start.repository || Boolean(start.check_path));
   const steps = $derived(offeredSteps(start.available_steps, build));
   /** Chosen when the dialog opened or right for this kind of site; ticking a box moves nothing. */
   const usual = (step: string) => start.build.includes(step) || stepsFor(config.kind, step);
@@ -46,13 +50,13 @@
   let andDeploy = false;
   const form = new Form(async () => {
     const list = linesOf(shared).map((path) => path.replace(/\/+$/, ''));
-    if (!form.check({ repository: !isRepository(repository.trim()) && t('badRepository'), ref: !ref.trim() && t('noRef'), shared: badShared(list), keep: !(Number.isInteger(keep) && keep! >= 1 && keep! <= 20) && t('badKeep') })) return;
-    const saved = await ok(api.PUT('/sites/{site_id}/git', { params: { path: { site_id: id } }, body: { repository: repository.trim(), ref: ref.trim(), build, shared: list, keep: keep! } }));
+    if (!form.check({ repository: !isRepository(repository.trim()) && t('badRepository'), ref: !ref.trim() && t('noRef'), shared: badShared(list), keep: !(Number.isInteger(keep) && keep! >= 1 && keep! <= 20) && t('badKeep'), check_path: checking && !isPagePath(checkPath.trim()) && t('badCheck') })) return;
+    const saved = await ok(api.PUT('/sites/{site_id}/git', { params: { path: { site_id: id } }, body: { repository: repository.trim(), ref: ref.trim(), build, shared: list, keep: keep!, check_path: checking ? checkPath.trim() : '' } }));
     queryClient.setQueryData(keys.sites.sub(id, 'git'), saved);
     if (andDeploy) await run(ok(api.POST('/sites/{site_id}/git/deploy', { params: { path: { site_id: id } } })), { log: true });
     else toast(t('saved'), { type: 'success' });
     onclose();
-  }, ['repository', 'ref', 'shared', 'keep']);
+  }, ['repository', 'ref', 'shared', 'keep', 'check_path']);
 </script>
 
 {#snippet boxes(list: string[])}
@@ -80,6 +84,8 @@
     </fieldset>
     <LinesField label={t('shared')} help={t('sharedHelp')} bind:value={shared} placeholder={'.env\npublic/uploads'} error={form.field('shared')} />
     <TextField label={t('keep')} help={t('keepHelp')} type="number" min={1} max={20} step="1" bind:value={keep} class="max-w-56" error={form.field('keep')} />
+    <Checkbox label={t('check')} help={t('checkHelp')} bind:checked={checking} />
+    {#if checking}<TextField label={t('checkPath')} bind:value={checkPath} mono maxlength={500} autocomplete="off" autocapitalize="off" spellcheck={false} class="ms-6 max-w-sm" required error={form.field('check_path')} />{/if}
   </div>
   {#snippet footer()}
     <button type="button" class="btn" onclick={onclose}>{t('cancel')}</button>

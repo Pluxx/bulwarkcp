@@ -285,7 +285,7 @@ func (s *Server) SetFeature(ctx context.Context, in apigen.SetFeatureRequestObje
 			return nil, err
 		}
 	}
-	if !in.Body.Enabled && (name == "agents" || name == "assistant" || name == "ssh" || name == "logcheck" || name == "diskhealth") { // must not wait for a long job
+	if !in.Body.Enabled && (name == "agents" || name == "assistant" || name == "ssh" || name == "logcheck" || name == "errors" || name == "diskhealth") { // must not wait for a long job
 		if err := jobs.SwitchOff(ctx, s.Store, name); err != nil {
 			return nil, err
 		}

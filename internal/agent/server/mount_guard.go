@@ -20,14 +20,19 @@ func mountGuard(args []string) error {
 	if end < 1 || end == len(args)-1 {
 		return errors.New("usage: mount-guard <folder>... -- <command>")
 	}
+	if err := onlyWritable(args[:end]); err != nil {
+		return err
+	}
+	return exec.Become(args[end+1:])
+}
+
+// onlyWritable is also for other units that systemd confines to these folders.
+func onlyWritable(folders []string) error {
 	table, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
 		return err
 	}
-	if err := checkWritable(string(table), args[:end]); err != nil {
-		return err
-	}
-	return exec.Become(args[end+1:])
+	return checkWritable(string(table), folders)
 }
 
 // checkWritable expects a writable mount at each folder. The kernel lists real paths: had one of them been a link, its mount

@@ -176,9 +176,16 @@ func TestCloneGetsItsOwnDatabaseBeforeItGoesLive(t *testing.T) {
 	f.files["shop"] = map[string]string{".env": config, "public/index.php": "x", "wp-config.php": config}
 	f.files["stage"] = map[string]string{}
 
+	withWorker := strings.Replace(copied.Config, "{", `{"workers":[{"name":"queue","command":["php"],"count":1,"memory_mb":64}],`, 1)
+	if err := d.Store.SetSiteConfig(t.Context(), db.SetSiteConfigParams{Config: withWorker, ID: copied.ID}); err != nil {
+		t.Fatal(err)
+	}
 	r := &Run{Deps: d}
 	if err := cloneSite(t.Context(), r, CloneArgs{SiteID: copied.ID, FromID: live.ID, Databases: []DatabaseCopy{{From: old.ID, To: next.ID}}}); err != nil {
 		t.Fatal(err)
+	}
+	if now, err := d.Store.GetSite(t.Context(), copied.ID); err != nil || strings.Contains(now.Config, "workers") {
+		t.Errorf("the copy keeps the workers: %v %s", err, now.Config)
 	}
 	for _, name := range []string{".env", "wp-config.php"} {
 		got := f.files["stage"][name]

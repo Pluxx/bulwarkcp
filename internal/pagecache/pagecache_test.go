@@ -23,6 +23,10 @@ func TestState(t *testing.T) {
 		{with(func(s *ops.Site) { s.Maintenance = true }), Offline},
 		{with(func(s *ops.Site) { s.Suspended = true }), Offline},
 		{with(func(s *ops.Site) { s.BasicAuth = []ops.BasicAuth{{User: "a"}} }), Password},
+		{with(func(s *ops.Site) { s.BasicAuth, s.ProtectedPaths = []ops.BasicAuth{{User: "a"}}, []string{"/admin"} }), On},
+		{with(func(s *ops.Site) {
+			s.BasicAuth, s.ProtectedPaths = []ops.BasicAuth{{User: "a"}}, []string{"/admin", "/"}
+		}), Password},
 		{with(func(s *ops.Site) { s.AllowIPs = []string{"10.0.0.0/8"} }), IPList},
 		{with(func(s *ops.Site) { s.DenyIPs = []string{"10.0.0.0/8"} }), IPList},
 		{snippet("add_header X-Robots-Tag \"noindex\" always;\nrewrite ^/old/(.*)$ /new/$1a last;\nif ($arg_page = 2) { return 301 $scheme://$host$uri; }"), On},

@@ -95,7 +95,7 @@ func (q *Queries) CountStackJobs(ctx context.Context, stackID *int64) (int64, er
 }
 
 const createStack = `-- name: CreateStack :one
-INSERT INTO stacks (id, name, recipe, compose, fields_enc, env_enc, limits, ports, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'stacks'), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background
+INSERT INTO stacks (id, name, recipe, compose, fields_enc, env_enc, limits, ports, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'stacks'), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at
 `
 
 type CreateStackParams struct {
@@ -136,6 +136,8 @@ func (q *Queries) CreateStack(ctx context.Context, arg CreateStackParams) (Stack
 		&i.CreatedAt,
 		&i.Modules,
 		&i.Background,
+		&i.Images,
+		&i.ImagesAt,
 	)
 	return i, err
 }
@@ -199,7 +201,7 @@ func (q *Queries) EnableStackRules(ctx context.Context, arg EnableStackRulesPara
 }
 
 const getStack = `-- name: GetStack :one
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background FROM stacks WHERE id = ?
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at FROM stacks WHERE id = ?
 `
 
 func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
@@ -219,6 +221,8 @@ func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
 		&i.CreatedAt,
 		&i.Modules,
 		&i.Background,
+		&i.Images,
+		&i.ImagesAt,
 	)
 	return i, err
 }
@@ -348,7 +352,7 @@ func (q *Queries) ListActiveStackPlanTargets(ctx context.Context) ([]string, err
 }
 
 const listBackgroundStacks = `-- name: ListBackgroundStacks :many
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background FROM stacks WHERE background = 1 ORDER BY id
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at FROM stacks WHERE background = 1 ORDER BY id
 `
 
 // Stacks that a module looks after, whatever their state.
@@ -375,6 +379,8 @@ func (q *Queries) ListBackgroundStacks(ctx context.Context) ([]Stack, error) {
 			&i.CreatedAt,
 			&i.Modules,
 			&i.Background,
+			&i.Images,
+			&i.ImagesAt,
 		); err != nil {
 			return nil, err
 		}
@@ -435,7 +441,7 @@ func (q *Queries) ListStackBackups(ctx context.Context, arg ListStackBackupsPara
 }
 
 const listStacks = `-- name: ListStacks :many
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background FROM stacks ORDER BY name
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at FROM stacks ORDER BY name
 `
 
 func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
@@ -461,6 +467,8 @@ func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
 			&i.CreatedAt,
 			&i.Modules,
 			&i.Background,
+			&i.Images,
+			&i.ImagesAt,
 		); err != nil {
 			return nil, err
 		}
@@ -546,6 +554,21 @@ type SetStackBackupStartedParams struct {
 
 func (q *Queries) SetStackBackupStarted(ctx context.Context, arg SetStackBackupStartedParams) error {
 	_, err := q.db.ExecContext(ctx, setStackBackupStarted, arg.LastRunAt, arg.StackID)
+	return err
+}
+
+const setStackImages = `-- name: SetStackImages :exec
+UPDATE stacks SET images = ?, images_at = ? WHERE id = ?
+`
+
+type SetStackImagesParams struct {
+	Images   string
+	ImagesAt int64
+	ID       int64
+}
+
+func (q *Queries) SetStackImages(ctx context.Context, arg SetStackImagesParams) error {
+	_, err := q.db.ExecContext(ctx, setStackImages, arg.Images, arg.ImagesAt, arg.ID)
 	return err
 }
 

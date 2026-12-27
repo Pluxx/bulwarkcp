@@ -220,6 +220,129 @@ func (v PHPSettings) Redact() PHPSettings {
 	return v
 }
 
+type ErrorPage struct {
+	Code int    `json:"code"`
+	Path string `json:"path"`
+}
+
+func (v ErrorPage) Validate() error {
+	switch v.Code {
+	case 403, 404, 500, 502, 503, 504:
+	default:
+		return validate.Errorf("code", "not an allowed value")
+	}
+	if err := validate.URLPath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v ErrorPage) Redact() ErrorPage {
+	return v
+}
+
+type Worker struct {
+	Name     string   `json:"name"`
+	Command  []string `json:"command"`
+	Count    int      `json:"count"`
+	MemoryMB int      `json:"memory_mb"`
+	MaxHours int      `json:"max_hours,omitempty"`
+}
+
+func (v Worker) Validate() error {
+	if err := validate.WorkerName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if n := len(v.Command); n < 1 || n > 32 {
+		return validate.Errorf("command", "wrong number of entries")
+	}
+	for _, x := range v.Command {
+		if err := validate.CommandArg(x); err != nil {
+			return validate.Wrap("command", err)
+		}
+	}
+	if v.Count < 1 {
+		return validate.Errorf("count", "too small")
+	}
+	if v.Count > 10 {
+		return validate.Errorf("count", "too large")
+	}
+	if v.MemoryMB < 32 {
+		return validate.Errorf("memory_mb", "too small")
+	}
+	if v.MemoryMB > 8192 {
+		return validate.Errorf("memory_mb", "too large")
+	}
+	if v.MaxHours < 0 {
+		return validate.Errorf("max_hours", "too small")
+	}
+	if v.MaxHours > 168 {
+		return validate.Errorf("max_hours", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v Worker) Redact() Worker {
+	return v
+}
+
+type Finding struct {
+	Area    string `json:"area"`
+	Name    string `json:"name"`
+	Problem string `json:"problem"`
+	Fixable bool   `json:"fixable"`
+}
+
+type SlowPage struct {
+	Path  string `json:"path"`
+	Count int64  `json:"count"`
+	AvgMs int64  `json:"avg_ms"`
+	MaxMs int64  `json:"max_ms"`
+}
+
+type SlowQuery struct {
+	Database string `json:"database"`
+	Query    string `json:"query"`
+	Count    int64  `json:"count"`
+	TotalMs  int64  `json:"total_ms"`
+	MaxMs    int64  `json:"max_ms"`
+}
+
+type SiteError struct {
+	Kind    string `json:"kind"`
+	Level   string `json:"level"`
+	Message string `json:"message"`
+	Place   string `json:"place"`
+	Count   int64  `json:"count"`
+	First   int64  `json:"first"`
+	Last    int64  `json:"last"`
+}
+
+type ComposerPackage struct {
+	Name    string `json:"name"`
+	Current string `json:"current"`
+	Newest  string `json:"newest"`
+	Latest  string `json:"latest"`
+}
+
+type WordPressExtension struct {
+	Kind    string `json:"kind"`
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Active  bool   `json:"active"`
+	Update  string `json:"update"`
+}
+
+type ImageState struct {
+	Image   string `json:"image"`
+	Running string `json:"running"`
+	Newest  string `json:"newest"`
+	State   string `json:"state"`
+}
+
 type Limits struct {
 	MemoryMB   int `json:"memory_mb"`
 	CPUPercent int `json:"cpu_percent"`
@@ -274,6 +397,9 @@ type Site struct {
 	LockCode          bool        `json:"lock_code"`
 	WritablePaths     []string    `json:"writable_paths,omitempty"`
 	BasicAuth         []BasicAuth `json:"basic_auth,omitempty"`
+	ProtectedPaths    []string    `json:"protected_paths,omitempty"`
+	ErrorPages        []ErrorPage `json:"error_pages,omitempty"`
+	Workers           []Worker    `json:"workers,omitempty"`
 	AllowIPs          []string    `json:"allow_ips,omitempty"`
 	DenyIPs           []string    `json:"deny_ips,omitempty"`
 	RateLimitRPS      int         `json:"rate_limit_rps"`
@@ -373,6 +499,30 @@ func (v Site) Validate() error {
 	for _, x := range v.BasicAuth {
 		if err := x.Validate(); err != nil {
 			return validate.Wrap("basic_auth", err)
+		}
+	}
+	if n := len(v.ProtectedPaths); n < 0 || n > 50 {
+		return validate.Errorf("protected_paths", "wrong number of entries")
+	}
+	for _, x := range v.ProtectedPaths {
+		if err := validate.URLPath(x); err != nil {
+			return validate.Wrap("protected_paths", err)
+		}
+	}
+	if n := len(v.ErrorPages); n < 0 || n > 6 {
+		return validate.Errorf("error_pages", "wrong number of entries")
+	}
+	for _, x := range v.ErrorPages {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("error_pages", err)
+		}
+	}
+	if n := len(v.Workers); n < 0 || n > 20 {
+		return validate.Errorf("workers", "wrong number of entries")
+	}
+	for _, x := range v.Workers {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("workers", err)
 		}
 	}
 	if n := len(v.AllowIPs); n < 0 || n > 200 {
@@ -888,6 +1038,39 @@ func (v ServiceListIn) Redact() ServiceListIn {
 
 type ServiceListOut struct {
 	Services []ServiceState `json:"services"`
+}
+
+type SystemCheckIn struct {
+}
+
+func (v SystemCheckIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SystemCheckIn) Redact() SystemCheckIn {
+	return v
+}
+
+type SystemCheckOut struct {
+	Findings []Finding `json:"findings"`
+}
+
+type SystemRepairIn struct {
+}
+
+func (v SystemRepairIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SystemRepairIn) Redact() SystemRepairIn {
+	return v
+}
+
+type SystemRepairOut struct {
+	Fixed []Finding `json:"fixed"`
+	Left  []Finding `json:"left"`
 }
 
 type ServiceControlIn struct {
@@ -1572,10 +1755,13 @@ type SiteDiskOut struct {
 }
 
 type SiteLogsIn struct {
-	Name  string `json:"name"`
-	Log   string `json:"log"`
-	Lines int    `json:"lines"`
-	Since int64  `json:"since"`
+	Name   string `json:"name"`
+	Log    string `json:"log"`
+	Lines  int    `json:"lines"`
+	Since  int64  `json:"since"`
+	Until  int64  `json:"until,omitempty"`
+	Search string `json:"search,omitempty"`
+	Status string `json:"status,omitempty"`
 }
 
 func (v SiteLogsIn) Validate() error {
@@ -1596,6 +1782,19 @@ func (v SiteLogsIn) Validate() error {
 	if v.Since < 0 {
 		return validate.Errorf("since", "too small")
 	}
+	if v.Until < 0 {
+		return validate.Errorf("until", "too small")
+	}
+	if v.Search != "" {
+		if err := validate.SearchText(v.Search); err != nil {
+			return validate.Wrap("search", err)
+		}
+	}
+	switch v.Status {
+	case "", "2xx", "3xx", "4xx", "5xx":
+	default:
+		return validate.Errorf("status", "not an allowed value")
+	}
 	return nil
 }
 
@@ -1606,6 +1805,212 @@ func (v SiteLogsIn) Redact() SiteLogsIn {
 
 type SiteLogsOut struct {
 	Lines []string `json:"lines"`
+	Cut   bool     `json:"cut"`
+}
+
+type SiteSlowPagesIn struct {
+	Name  string `json:"name"`
+	Since int64  `json:"since"`
+}
+
+func (v SiteSlowPagesIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if v.Since < 0 {
+		return validate.Errorf("since", "too small")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteSlowPagesIn) Redact() SiteSlowPagesIn {
+	return v
+}
+
+type SiteSlowPagesOut struct {
+	Pages []SlowPage `json:"pages"`
+	Cut   bool       `json:"cut"`
+}
+
+type SiteErrorsIn struct {
+	Name  string `json:"name"`
+	Since int64  `json:"since"`
+}
+
+func (v SiteErrorsIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if v.Since < 0 {
+		return validate.Errorf("since", "too small")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteErrorsIn) Redact() SiteErrorsIn {
+	return v
+}
+
+type SiteErrorsOut struct {
+	Errors []SiteError `json:"errors"`
+	Until  int64       `json:"until"`
+	Cut    bool        `json:"cut"`
+}
+
+type SiteCheckIn struct {
+	Site Site `json:"site"`
+}
+
+func (v SiteCheckIn) Validate() error {
+	if err := v.Site.Validate(); err != nil {
+		return validate.Wrap("site", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteCheckIn) Redact() SiteCheckIn {
+	v.Site = v.Site.Redact()
+	return v
+}
+
+type SiteCheckOut struct {
+	Findings []Finding `json:"findings"`
+}
+
+type SiteComposerOutdatedIn struct {
+	Name   string `json:"name"`
+	Folder string `json:"folder"`
+}
+
+func (v SiteComposerOutdatedIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteComposerOutdatedIn) Redact() SiteComposerOutdatedIn {
+	return v
+}
+
+type SiteComposerOutdatedOut struct {
+	Packages []ComposerPackage `json:"packages"`
+}
+
+type SiteComposerUpdateIn struct {
+	Name   string `json:"name"`
+	Folder string `json:"folder"`
+}
+
+func (v SiteComposerUpdateIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteComposerUpdateIn) Redact() SiteComposerUpdateIn {
+	return v
+}
+
+type SiteComposerUpdateOut struct {
+	Changed []ComposerPackage `json:"changed"`
+	Backup  string            `json:"backup"`
+}
+
+type SiteComposerFinishIn struct {
+	Name   string `json:"name"`
+	Folder string `json:"folder"`
+	Backup string `json:"backup"`
+	Undo   bool   `json:"undo"`
+}
+
+func (v SiteComposerFinishIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if err := validate.ReleaseID(v.Backup); err != nil {
+		return validate.Wrap("backup", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteComposerFinishIn) Redact() SiteComposerFinishIn {
+	return v
+}
+
+type SiteComposerFinishOut struct {
+}
+
+type SiteWordpressExtensionsIn struct {
+	Name string `json:"name"`
+}
+
+func (v SiteWordpressExtensionsIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteWordpressExtensionsIn) Redact() SiteWordpressExtensionsIn {
+	return v
+}
+
+type SiteWordpressExtensionsOut struct {
+	Version    string               `json:"version"`
+	Extensions []WordPressExtension `json:"extensions"`
+}
+
+type SiteWordpressExtensionIn struct {
+	Name   string `json:"name"`
+	Kind   string `json:"kind"`
+	Slug   string `json:"slug"`
+	Action string `json:"action"`
+}
+
+func (v SiteWordpressExtensionIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	switch v.Kind {
+	case "plugin", "theme":
+	default:
+		return validate.Errorf("kind", "not an allowed value")
+	}
+	if err := validate.WordPressSlug(v.Slug); err != nil {
+		return validate.Wrap("slug", err)
+	}
+	switch v.Action {
+	case "activate", "deactivate", "delete":
+	default:
+		return validate.Errorf("action", "not an allowed value")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteWordpressExtensionIn) Redact() SiteWordpressExtensionIn {
+	return v
+}
+
+type SiteWordpressExtensionOut struct {
 }
 
 type SiteAccessLogIn struct {
@@ -1742,6 +2147,7 @@ type SiteDeployIn struct {
 	Build      []string `json:"build,omitempty"`
 	Shared     []string `json:"shared,omitempty"`
 	Keep       int      `json:"keep"`
+	KeyOf      string   `json:"key_of,omitempty"`
 }
 
 func (v SiteDeployIn) Validate() error {
@@ -1778,6 +2184,11 @@ func (v SiteDeployIn) Validate() error {
 	}
 	if v.Keep > 20 {
 		return validate.Errorf("keep", "too large")
+	}
+	if v.KeyOf != "" {
+		if err := validate.SiteName(v.KeyOf); err != nil {
+			return validate.Wrap("key_of", err)
+		}
 	}
 	return nil
 }
@@ -2109,6 +2520,88 @@ func (v DBMemoryIn) Redact() DBMemoryIn {
 
 type DBMemoryOut struct {
 	MB int `json:"mb"`
+}
+
+type DBSlowStartIn struct {
+	Engine   string `json:"engine"`
+	Minutes  int    `json:"minutes"`
+	SlowerMs int    `json:"slower_ms"`
+	Restart  bool   `json:"restart"`
+}
+
+func (v DBSlowStartIn) Validate() error {
+	switch v.Engine {
+	case "mariadb", "postgresql":
+	default:
+		return validate.Errorf("engine", "not an allowed value")
+	}
+	if v.Minutes < 1 {
+		return validate.Errorf("minutes", "too small")
+	}
+	if v.Minutes > 240 {
+		return validate.Errorf("minutes", "too large")
+	}
+	if v.SlowerMs < 10 {
+		return validate.Errorf("slower_ms", "too small")
+	}
+	if v.SlowerMs > 60000 {
+		return validate.Errorf("slower_ms", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DBSlowStartIn) Redact() DBSlowStartIn {
+	return v
+}
+
+type DBSlowStartOut struct {
+}
+
+type DBSlowStopIn struct {
+	Engine string `json:"engine"`
+}
+
+func (v DBSlowStopIn) Validate() error {
+	switch v.Engine {
+	case "mariadb", "postgresql":
+	default:
+		return validate.Errorf("engine", "not an allowed value")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DBSlowStopIn) Redact() DBSlowStopIn {
+	return v
+}
+
+type DBSlowStopOut struct {
+}
+
+type DBSlowReportIn struct {
+	Engine string `json:"engine"`
+}
+
+func (v DBSlowReportIn) Validate() error {
+	switch v.Engine {
+	case "mariadb", "postgresql":
+	default:
+		return validate.Errorf("engine", "not an allowed value")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DBSlowReportIn) Redact() DBSlowReportIn {
+	return v
+}
+
+type DBSlowReportOut struct {
+	Queries      []SlowQuery `json:"queries"`
+	Until        int64       `json:"until"`
+	Started      int64       `json:"started"`
+	NeedsRestart bool        `json:"needs_restart"`
 }
 
 type DBCreateIn struct {
@@ -3570,6 +4063,47 @@ type StackLogsOut struct {
 	Lines []string `json:"lines"`
 }
 
+type StackImagesIn struct {
+	Name string `json:"name"`
+}
+
+func (v StackImagesIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackImagesIn) Redact() StackImagesIn {
+	return v
+}
+
+type StackImagesOut struct {
+	Images []ImageState `json:"images"`
+}
+
+type StackUpdateIn struct {
+	Name string `json:"name"`
+}
+
+func (v StackUpdateIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackUpdateIn) Redact() StackUpdateIn {
+	return v
+}
+
+type StackUpdateOut struct {
+	Changed  []string `json:"changed"`
+	WentBack bool     `json:"went_back"`
+}
+
 type StackBackupIn struct {
 	Name        string         `json:"name"`
 	Repository  string         `json:"repository"`
@@ -4552,6 +5086,10 @@ type Handler interface {
 	SystemBenchmark(ctx context.Context, in SystemBenchmarkIn) (SystemBenchmarkOut, error)
 	// ServiceList: State of the managed services.
 	ServiceList(ctx context.Context, in ServiceListIn) (ServiceListOut, error)
+	// SystemCheck: Compare the panel's own services, files and rights with what they should be. Changes nothing.
+	SystemCheck(ctx context.Context, in SystemCheckIn) (SystemCheckOut, error)
+	// SystemRepair: Put right what system.check finds fixable.
+	SystemRepair(ctx context.Context, in SystemRepairIn) (SystemRepairOut, error)
 	// ServiceControl: Restart, reload, start or stop one managed service.
 	ServiceControl(ctx context.Context, in ServiceControlIn) (ServiceControlOut, error)
 	// NginxProtocols: Switch HTTP/2 and HTTP/3 on or off for all sites and restart nginx. HTTP/3 needs an nginx that has it.
@@ -4618,6 +5156,22 @@ type Handler interface {
 	SiteDisk(ctx context.Context, in SiteDiskIn) (SiteDiskOut, error)
 	// SiteLogs: Last lines of a site log.
 	SiteLogs(ctx context.Context, in SiteLogsIn) (SiteLogsOut, error)
+	// SiteSlowPages: The paths of a site that took longest, from its access log.
+	SiteSlowPages(ctx context.Context, in SiteSlowPagesIn) (SiteSlowPagesOut, error)
+	// SiteErrors: Errors of PHP, nginx and the app since a moment, equal ones counted together. Values, addresses and names are masked.
+	SiteErrors(ctx context.Context, in SiteErrorsIn) (SiteErrorsOut, error)
+	// SiteCheck: Compare the files, units and rights of a site with its settings. Changes nothing.
+	SiteCheck(ctx context.Context, in SiteCheckIn) (SiteCheckOut, error)
+	// SiteComposerOutdated: Composer packages of a site with newer versions. Runs as the site.
+	SiteComposerOutdated(ctx context.Context, in SiteComposerOutdatedIn) (SiteComposerOutdatedOut, error)
+	// SiteComposerUpdate: Update the Composer packages of a site in a copy, then swap in the new vendor folder and lock file. The old ones are kept until site.composer_finish.
+	SiteComposerUpdate(ctx context.Context, in SiteComposerUpdateIn) (SiteComposerUpdateOut, error)
+	// SiteComposerFinish: Delete what site.composer_update kept, or put it back.
+	SiteComposerFinish(ctx context.Context, in SiteComposerFinishIn) (SiteComposerFinishOut, error)
+	// SiteWordpressExtensions: Plugins and themes of the WordPress of a site.
+	SiteWordpressExtensions(ctx context.Context, in SiteWordpressExtensionsIn) (SiteWordpressExtensionsOut, error)
+	// SiteWordpressExtension: Switch a plugin on or off, or delete a plugin or theme that is not in use.
+	SiteWordpressExtension(ctx context.Context, in SiteWordpressExtensionIn) (SiteWordpressExtensionOut, error)
 	// SiteAccessLog: The part of a site's access log after a position, in whole lines. The rest of a rotated file comes first.
 	SiteAccessLog(ctx context.Context, in SiteAccessLogIn) (SiteAccessLogOut, error)
 	// SiteSSHKeys: Replace the SFTP keys of a site.
@@ -4654,6 +5208,12 @@ type Handler interface {
 	DBPower(ctx context.Context, in DBPowerIn) (DBPowerOut, error)
 	// DBMemory: Give a database server more memory for its data, as a share of the server's memory, and restart it. Goes back if it does not start.
 	DBMemory(ctx context.Context, in DBMemoryIn) (DBMemoryOut, error)
+	// DBSlowStart: Write down slow queries for a while. It ends on its own, also after a restart of the agent or the server.
+	DBSlowStart(ctx context.Context, in DBSlowStartIn) (DBSlowStartOut, error)
+	// DBSlowStop: Stop writing down slow queries. What was found stays until the next start.
+	DBSlowStop(ctx context.Context, in DBSlowStopIn) (DBSlowStopOut, error)
+	// DBSlowReport: Slow queries of the current or last recording, equal ones counted together and without their values.
+	DBSlowReport(ctx context.Context, in DBSlowReportIn) (DBSlowReportOut, error)
 	// DBCreate: Create a database and a user that can use only it.
 	DBCreate(ctx context.Context, in DBCreateIn) (DBCreateOut, error)
 	// DBPassword: Set a new password.
@@ -4734,6 +5294,10 @@ type Handler interface {
 	StackStatus(ctx context.Context, in StackStatusIn) (StackStatusOut, error)
 	// StackLogs: Last log lines of a stack.
 	StackLogs(ctx context.Context, in StackLogsIn) (StackLogsOut, error)
+	// StackImages: Ask the registries whether the images of a stack have newer versions under the same tag.
+	StackImages(ctx context.Context, in StackImagesIn) (StackImagesOut, error)
+	// StackUpdate: Pull newer images, start the stack with them and go back to the old ones if it does not run.
+	StackUpdate(ctx context.Context, in StackUpdateIn) (StackUpdateOut, error)
 	// StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
 	StackBackup(ctx context.Context, in StackBackupIn) (StackBackupOut, error)
 	// StackBackupList: Snapshots of a stack.
@@ -4795,132 +5359,147 @@ type Handler interface {
 // Table maps operation names to handlers.
 func Table(h Handler) map[string]Op {
 	return map[string]Op{
-		"system.info":            define(false, 30*time.Second, h.SystemInfo),
-		"system.memory":          define(false, 30*time.Second, h.SystemMemory),
-		"system.reboot":          define(true, 30*time.Second, h.SystemReboot),
-		"system.reboot_cancel":   define(true, 30*time.Second, h.SystemRebootCancel),
-		"system.huge_pages":      define(true, 30*time.Second, h.SystemHugePages),
-		"system.benchmark":       define(true, 3600*time.Second, h.SystemBenchmark),
-		"service.list":           define(false, 30*time.Second, h.ServiceList),
-		"service.control":        define(true, 90*time.Second, h.ServiceControl),
-		"nginx.protocols":        define(true, 120*time.Second, h.NginxProtocols),
-		"php.extensions":         define(false, 60*time.Second, h.PHPExtensions),
-		"php.extension":          define(true, 1800*time.Second, h.PHPExtension),
-		"component.install":      define(true, 1800*time.Second, h.ComponentInstall),
-		"package.list":           define(false, 300*time.Second, h.PackageList),
-		"software.versions":      define(false, 120*time.Second, h.SoftwareVersions),
-		"package.upgrade":        define(true, 3600*time.Second, h.PackageUpgrade),
-		"ban.list":               define(false, 60*time.Second, h.BanList),
-		"ban.remove":             define(true, 60*time.Second, h.BanRemove),
-		"ban.probes":             define(true, 120*time.Second, h.BanProbes),
-		"php.check":              define(false, 300*time.Second, h.PHPCheck),
-		"php.rollback":           define(true, 1800*time.Second, h.PHPRollback),
-		"panel.release":          define(false, 300*time.Second, h.PanelRelease),
-		"panel.update":           define(true, 60*time.Second, h.PanelUpdate),
-		"pack.list":              define(false, 30*time.Second, h.PackList),
-		"pack.install":           define(true, 900*time.Second, h.PackInstall),
-		"pack.remove":            define(true, 300*time.Second, h.PackRemove),
-		"pack.script_runner":     define(true, 120*time.Second, h.PackScriptRunner),
-		"pack.configure":         define(true, 60*time.Second, h.PackConfigure),
-		"logs.summary":           define(false, 600*time.Second, h.LogsSummary),
-		"site.apply":             define(true, 180*time.Second, h.SiteApply),
-		"site.preview":           define(false, 30*time.Second, h.SitePreview),
-		"site.trash":             define(true, 180*time.Second, h.SiteTrash),
-		"site.restore":           define(true, 30*time.Second, h.SiteRestore),
-		"site.purge":             define(true, 600*time.Second, h.SitePurge),
-		"site.restart":           define(true, 90*time.Second, h.SiteRestart),
-		"site.page_cache_clear":  define(true, 60*time.Second, h.SitePageCacheClear),
-		"site.terminal":          define(true, 30*time.Second, h.SiteTerminal),
-		"site.terminal_end":      define(true, 30*time.Second, h.SiteTerminalEnd),
-		"site.usage":             define(false, 30*time.Second, h.SiteUsage),
-		"site.disk":              define(false, 120*time.Second, h.SiteDisk),
-		"site.logs":              define(false, 30*time.Second, h.SiteLogs),
-		"site.access_log":        define(false, 30*time.Second, h.SiteAccessLog),
-		"site.ssh_keys":          define(true, 30*time.Second, h.SiteSSHKeys),
-		"site.shell_keys":        define(true, 30*time.Second, h.SiteShellKeys),
-		"site.scan":              define(false, 900*time.Second, h.SiteScan),
-		"site.clone_files":       define(true, 3600*time.Second, h.SiteCloneFiles),
-		"site.deploy":            define(true, 1800*time.Second, h.SiteDeploy),
-		"site.releases":          define(false, 30*time.Second, h.SiteReleases),
-		"site.rollback":          define(true, 30*time.Second, h.SiteRollback),
-		"site.deploy_key":        define(true, 30*time.Second, h.SiteDeployKey),
-		"site.deploy_key_delete": define(true, 30*time.Second, h.SiteDeployKeyDelete),
-		"site.wordpress":         define(true, 1200*time.Second, h.SiteWordpress),
-		"site.wordpress_updates": define(true, 3000*time.Second, h.SiteWordpressUpdates),
-		"site.app_install":       define(true, 2400*time.Second, h.SiteAppInstall),
-		"cert.install":           define(true, 30*time.Second, h.CertInstall),
-		"cert.delete":            define(true, 30*time.Second, h.CertDelete),
-		"db.list":                define(false, 30*time.Second, h.DBList),
-		"db.power":               define(true, 300*time.Second, h.DBPower),
-		"db.memory":              define(true, 900*time.Second, h.DBMemory),
-		"db.create":              define(true, 30*time.Second, h.DBCreate),
-		"db.password":            define(true, 30*time.Second, h.DBPassword),
-		"db.drop":                define(true, 30*time.Second, h.DBDrop),
-		"db.dump":                define(true, 3600*time.Second, h.DBDump),
-		"db.dumps":               define(false, 30*time.Second, h.DBDumps),
-		"db.dump_read":           define(false, 30*time.Second, h.DBDumpRead),
-		"db.import":              define(true, 3600*time.Second, h.DBImport),
-		"file.list":              define(false, 30*time.Second, h.FileList),
-		"file.read":              define(false, 30*time.Second, h.FileRead),
-		"file.write":             define(true, 30*time.Second, h.FileWrite),
-		"file.mkdir":             define(true, 30*time.Second, h.FileMkdir),
-		"file.rename":            define(true, 30*time.Second, h.FileRename),
-		"file.delete":            define(true, 300*time.Second, h.FileDelete),
-		"file.chmod":             define(true, 30*time.Second, h.FileChmod),
-		"file.search":            define(false, 60*time.Second, h.FileSearch),
-		"file.archive":           define(true, 900*time.Second, h.FileArchive),
-		"file.extract":           define(true, 900*time.Second, h.FileExtract),
-		"cron.apply":             define(true, 30*time.Second, h.CronApply),
-		"cron.delete":            define(true, 30*time.Second, h.CronDelete),
-		"cron.run":               define(true, 30*time.Second, h.CronRun),
-		"cron.status":            define(false, 30*time.Second, h.CronStatus),
-		"firewall.apply":         define(true, 30*time.Second, h.FirewallApply),
-		"firewall.confirm":       define(true, 30*time.Second, h.FirewallConfirm),
-		"firewall.block":         define(true, 700*time.Second, h.FirewallBlock),
-		"firewall.show":          define(false, 30*time.Second, h.FirewallShow),
-		"backup.run":             define(true, 14400*time.Second, h.BackupRun),
-		"backup.clean":           define(true, 300*time.Second, h.BackupClean),
-		"backup.list":            define(false, 120*time.Second, h.BackupList),
-		"backup.restore":         define(true, 14400*time.Second, h.BackupRestore),
-		"backup.zip":             define(true, 14400*time.Second, h.BackupZip),
-		"backup.zip_store":       define(true, 14400*time.Second, h.BackupZipStore),
-		"backup.zip_list":        define(false, 120*time.Second, h.BackupZipList),
-		"backup.zip_delete":      define(true, 1800*time.Second, h.BackupZipDelete),
-		"backup.zip_restore":     define(true, 14400*time.Second, h.BackupZipRestore),
-		"backup.zip_read":        define(false, 30*time.Second, h.BackupZipRead),
-		"backup.zip_drop":        define(true, 30*time.Second, h.BackupZipDrop),
-		"stack.apply":            define(true, 1800*time.Second, h.StackApply),
-		"stack.control":          define(true, 1800*time.Second, h.StackControl),
-		"stack.status":           define(false, 30*time.Second, h.StackStatus),
-		"stack.logs":             define(false, 30*time.Second, h.StackLogs),
-		"stack.backup":           define(true, 14400*time.Second, h.StackBackup),
-		"stack.backup_list":      define(false, 120*time.Second, h.StackBackupList),
-		"stack.restore":          define(true, 14400*time.Second, h.StackRestore),
-		"stack.exec":             define(true, 60*time.Second, h.StackExec),
-		"stack.delete":           define(true, 600*time.Second, h.StackDelete),
-		"panel.expose":           define(true, 30*time.Second, h.PanelExpose),
-		"panel.unexpose":         define(true, 30*time.Second, h.PanelUnexpose),
-		"panel.backup":           define(true, 3600*time.Second, h.PanelBackup),
-		"panel.backup_list":      define(false, 120*time.Second, h.PanelBackupList),
-		"panel.backup_password":  define(true, 120*time.Second, h.PanelBackupPassword),
-		"ssh.show":               define(false, 60*time.Second, h.SSHShow),
-		"ssh.apply":              define(true, 120*time.Second, h.SSHApply),
-		"ssh.confirm":            define(true, 60*time.Second, h.SSHConfirm),
-		"time.show":              define(false, 30*time.Second, h.TimeShow),
-		"time.set":               define(true, 300*time.Second, h.TimeSet),
-		"swap.show":              define(false, 30*time.Second, h.SwapShow),
-		"swap.set":               define(true, 900*time.Second, h.SwapSet),
-		"package.hold":           define(true, 60*time.Second, h.PackageHold),
-		"process.end":            define(true, 30*time.Second, h.ProcessEnd),
-		"journal.read":           define(false, 60*time.Second, h.JournalRead),
-		"disk.health":            define(false, 900*time.Second, h.DiskHealth),
-		"disk.test":              define(true, 30*time.Second, h.DiskTest),
-		"mail.apply":             define(true, 30*time.Second, h.MailApply),
-		"mail.test":              define(true, 60*time.Second, h.MailTest),
-		"mail.status":            define(false, 30*time.Second, h.MailStatus),
-		"quota.status":           define(false, 30*time.Second, h.QuotaStatus),
-		"quota.switch":           define(true, 1800*time.Second, h.QuotaSwitch),
-		"quota.set":              define(true, 30*time.Second, h.QuotaSet),
+		"system.info":               define(false, 30*time.Second, h.SystemInfo),
+		"system.memory":             define(false, 30*time.Second, h.SystemMemory),
+		"system.reboot":             define(true, 30*time.Second, h.SystemReboot),
+		"system.reboot_cancel":      define(true, 30*time.Second, h.SystemRebootCancel),
+		"system.huge_pages":         define(true, 30*time.Second, h.SystemHugePages),
+		"system.benchmark":          define(true, 3600*time.Second, h.SystemBenchmark),
+		"service.list":              define(false, 30*time.Second, h.ServiceList),
+		"system.check":              define(false, 120*time.Second, h.SystemCheck),
+		"system.repair":             define(true, 600*time.Second, h.SystemRepair),
+		"service.control":           define(true, 90*time.Second, h.ServiceControl),
+		"nginx.protocols":           define(true, 120*time.Second, h.NginxProtocols),
+		"php.extensions":            define(false, 60*time.Second, h.PHPExtensions),
+		"php.extension":             define(true, 1800*time.Second, h.PHPExtension),
+		"component.install":         define(true, 1800*time.Second, h.ComponentInstall),
+		"package.list":              define(false, 300*time.Second, h.PackageList),
+		"software.versions":         define(false, 120*time.Second, h.SoftwareVersions),
+		"package.upgrade":           define(true, 3600*time.Second, h.PackageUpgrade),
+		"ban.list":                  define(false, 60*time.Second, h.BanList),
+		"ban.remove":                define(true, 60*time.Second, h.BanRemove),
+		"ban.probes":                define(true, 120*time.Second, h.BanProbes),
+		"php.check":                 define(false, 300*time.Second, h.PHPCheck),
+		"php.rollback":              define(true, 1800*time.Second, h.PHPRollback),
+		"panel.release":             define(false, 300*time.Second, h.PanelRelease),
+		"panel.update":              define(true, 60*time.Second, h.PanelUpdate),
+		"pack.list":                 define(false, 30*time.Second, h.PackList),
+		"pack.install":              define(true, 900*time.Second, h.PackInstall),
+		"pack.remove":               define(true, 300*time.Second, h.PackRemove),
+		"pack.script_runner":        define(true, 120*time.Second, h.PackScriptRunner),
+		"pack.configure":            define(true, 60*time.Second, h.PackConfigure),
+		"logs.summary":              define(false, 600*time.Second, h.LogsSummary),
+		"site.apply":                define(true, 180*time.Second, h.SiteApply),
+		"site.preview":              define(false, 30*time.Second, h.SitePreview),
+		"site.trash":                define(true, 180*time.Second, h.SiteTrash),
+		"site.restore":              define(true, 30*time.Second, h.SiteRestore),
+		"site.purge":                define(true, 600*time.Second, h.SitePurge),
+		"site.restart":              define(true, 90*time.Second, h.SiteRestart),
+		"site.page_cache_clear":     define(true, 60*time.Second, h.SitePageCacheClear),
+		"site.terminal":             define(true, 30*time.Second, h.SiteTerminal),
+		"site.terminal_end":         define(true, 30*time.Second, h.SiteTerminalEnd),
+		"site.usage":                define(false, 30*time.Second, h.SiteUsage),
+		"site.disk":                 define(false, 120*time.Second, h.SiteDisk),
+		"site.logs":                 define(false, 30*time.Second, h.SiteLogs),
+		"site.slow_pages":           define(false, 60*time.Second, h.SiteSlowPages),
+		"site.errors":               define(false, 60*time.Second, h.SiteErrors),
+		"site.check":                define(false, 120*time.Second, h.SiteCheck),
+		"site.composer_outdated":    define(false, 600*time.Second, h.SiteComposerOutdated),
+		"site.composer_update":      define(true, 2400*time.Second, h.SiteComposerUpdate),
+		"site.composer_finish":      define(true, 600*time.Second, h.SiteComposerFinish),
+		"site.wordpress_extensions": define(false, 300*time.Second, h.SiteWordpressExtensions),
+		"site.wordpress_extension":  define(true, 300*time.Second, h.SiteWordpressExtension),
+		"site.access_log":           define(false, 30*time.Second, h.SiteAccessLog),
+		"site.ssh_keys":             define(true, 30*time.Second, h.SiteSSHKeys),
+		"site.shell_keys":           define(true, 30*time.Second, h.SiteShellKeys),
+		"site.scan":                 define(false, 900*time.Second, h.SiteScan),
+		"site.clone_files":          define(true, 3600*time.Second, h.SiteCloneFiles),
+		"site.deploy":               define(true, 1800*time.Second, h.SiteDeploy),
+		"site.releases":             define(false, 30*time.Second, h.SiteReleases),
+		"site.rollback":             define(true, 30*time.Second, h.SiteRollback),
+		"site.deploy_key":           define(true, 30*time.Second, h.SiteDeployKey),
+		"site.deploy_key_delete":    define(true, 30*time.Second, h.SiteDeployKeyDelete),
+		"site.wordpress":            define(true, 1200*time.Second, h.SiteWordpress),
+		"site.wordpress_updates":    define(true, 3000*time.Second, h.SiteWordpressUpdates),
+		"site.app_install":          define(true, 2400*time.Second, h.SiteAppInstall),
+		"cert.install":              define(true, 30*time.Second, h.CertInstall),
+		"cert.delete":               define(true, 30*time.Second, h.CertDelete),
+		"db.list":                   define(false, 30*time.Second, h.DBList),
+		"db.power":                  define(true, 300*time.Second, h.DBPower),
+		"db.memory":                 define(true, 900*time.Second, h.DBMemory),
+		"db.slow_start":             define(true, 180*time.Second, h.DBSlowStart),
+		"db.slow_stop":              define(true, 30*time.Second, h.DBSlowStop),
+		"db.slow_report":            define(false, 60*time.Second, h.DBSlowReport),
+		"db.create":                 define(true, 30*time.Second, h.DBCreate),
+		"db.password":               define(true, 30*time.Second, h.DBPassword),
+		"db.drop":                   define(true, 30*time.Second, h.DBDrop),
+		"db.dump":                   define(true, 3600*time.Second, h.DBDump),
+		"db.dumps":                  define(false, 30*time.Second, h.DBDumps),
+		"db.dump_read":              define(false, 30*time.Second, h.DBDumpRead),
+		"db.import":                 define(true, 3600*time.Second, h.DBImport),
+		"file.list":                 define(false, 30*time.Second, h.FileList),
+		"file.read":                 define(false, 30*time.Second, h.FileRead),
+		"file.write":                define(true, 30*time.Second, h.FileWrite),
+		"file.mkdir":                define(true, 30*time.Second, h.FileMkdir),
+		"file.rename":               define(true, 30*time.Second, h.FileRename),
+		"file.delete":               define(true, 300*time.Second, h.FileDelete),
+		"file.chmod":                define(true, 30*time.Second, h.FileChmod),
+		"file.search":               define(false, 60*time.Second, h.FileSearch),
+		"file.archive":              define(true, 900*time.Second, h.FileArchive),
+		"file.extract":              define(true, 900*time.Second, h.FileExtract),
+		"cron.apply":                define(true, 30*time.Second, h.CronApply),
+		"cron.delete":               define(true, 30*time.Second, h.CronDelete),
+		"cron.run":                  define(true, 30*time.Second, h.CronRun),
+		"cron.status":               define(false, 30*time.Second, h.CronStatus),
+		"firewall.apply":            define(true, 30*time.Second, h.FirewallApply),
+		"firewall.confirm":          define(true, 30*time.Second, h.FirewallConfirm),
+		"firewall.block":            define(true, 700*time.Second, h.FirewallBlock),
+		"firewall.show":             define(false, 30*time.Second, h.FirewallShow),
+		"backup.run":                define(true, 14400*time.Second, h.BackupRun),
+		"backup.clean":              define(true, 300*time.Second, h.BackupClean),
+		"backup.list":               define(false, 120*time.Second, h.BackupList),
+		"backup.restore":            define(true, 14400*time.Second, h.BackupRestore),
+		"backup.zip":                define(true, 14400*time.Second, h.BackupZip),
+		"backup.zip_store":          define(true, 14400*time.Second, h.BackupZipStore),
+		"backup.zip_list":           define(false, 120*time.Second, h.BackupZipList),
+		"backup.zip_delete":         define(true, 1800*time.Second, h.BackupZipDelete),
+		"backup.zip_restore":        define(true, 14400*time.Second, h.BackupZipRestore),
+		"backup.zip_read":           define(false, 30*time.Second, h.BackupZipRead),
+		"backup.zip_drop":           define(true, 30*time.Second, h.BackupZipDrop),
+		"stack.apply":               define(true, 1800*time.Second, h.StackApply),
+		"stack.control":             define(true, 1800*time.Second, h.StackControl),
+		"stack.status":              define(false, 30*time.Second, h.StackStatus),
+		"stack.logs":                define(false, 30*time.Second, h.StackLogs),
+		"stack.images":              define(false, 300*time.Second, h.StackImages),
+		"stack.update":              define(true, 3000*time.Second, h.StackUpdate),
+		"stack.backup":              define(true, 14400*time.Second, h.StackBackup),
+		"stack.backup_list":         define(false, 120*time.Second, h.StackBackupList),
+		"stack.restore":             define(true, 14400*time.Second, h.StackRestore),
+		"stack.exec":                define(true, 60*time.Second, h.StackExec),
+		"stack.delete":              define(true, 600*time.Second, h.StackDelete),
+		"panel.expose":              define(true, 30*time.Second, h.PanelExpose),
+		"panel.unexpose":            define(true, 30*time.Second, h.PanelUnexpose),
+		"panel.backup":              define(true, 3600*time.Second, h.PanelBackup),
+		"panel.backup_list":         define(false, 120*time.Second, h.PanelBackupList),
+		"panel.backup_password":     define(true, 120*time.Second, h.PanelBackupPassword),
+		"ssh.show":                  define(false, 60*time.Second, h.SSHShow),
+		"ssh.apply":                 define(true, 120*time.Second, h.SSHApply),
+		"ssh.confirm":               define(true, 60*time.Second, h.SSHConfirm),
+		"time.show":                 define(false, 30*time.Second, h.TimeShow),
+		"time.set":                  define(true, 300*time.Second, h.TimeSet),
+		"swap.show":                 define(false, 30*time.Second, h.SwapShow),
+		"swap.set":                  define(true, 900*time.Second, h.SwapSet),
+		"package.hold":              define(true, 60*time.Second, h.PackageHold),
+		"process.end":               define(true, 30*time.Second, h.ProcessEnd),
+		"journal.read":              define(false, 60*time.Second, h.JournalRead),
+		"disk.health":               define(false, 900*time.Second, h.DiskHealth),
+		"disk.test":                 define(true, 30*time.Second, h.DiskTest),
+		"mail.apply":                define(true, 30*time.Second, h.MailApply),
+		"mail.test":                 define(true, 60*time.Second, h.MailTest),
+		"mail.status":               define(false, 30*time.Second, h.MailStatus),
+		"quota.status":              define(false, 30*time.Second, h.QuotaStatus),
+		"quota.switch":              define(true, 1800*time.Second, h.QuotaSwitch),
+		"quota.set":                 define(true, 30*time.Second, h.QuotaSet),
 	}
 }
 
@@ -4957,6 +5536,16 @@ func (c *Client) SystemBenchmark(ctx context.Context, in SystemBenchmarkIn) (Sys
 // ServiceList: State of the managed services.
 func (c *Client) ServiceList(ctx context.Context, in ServiceListIn) (ServiceListOut, error) {
 	return call[ServiceListIn, ServiceListOut](ctx, c, "service.list", 30*time.Second, in)
+}
+
+// SystemCheck: Compare the panel's own services, files and rights with what they should be. Changes nothing.
+func (c *Client) SystemCheck(ctx context.Context, in SystemCheckIn) (SystemCheckOut, error) {
+	return call[SystemCheckIn, SystemCheckOut](ctx, c, "system.check", 120*time.Second, in)
+}
+
+// SystemRepair: Put right what system.check finds fixable.
+func (c *Client) SystemRepair(ctx context.Context, in SystemRepairIn) (SystemRepairOut, error) {
+	return call[SystemRepairIn, SystemRepairOut](ctx, c, "system.repair", 600*time.Second, in)
 }
 
 // ServiceControl: Restart, reload, start or stop one managed service.
@@ -5124,6 +5713,46 @@ func (c *Client) SiteLogs(ctx context.Context, in SiteLogsIn) (SiteLogsOut, erro
 	return call[SiteLogsIn, SiteLogsOut](ctx, c, "site.logs", 30*time.Second, in)
 }
 
+// SiteSlowPages: The paths of a site that took longest, from its access log.
+func (c *Client) SiteSlowPages(ctx context.Context, in SiteSlowPagesIn) (SiteSlowPagesOut, error) {
+	return call[SiteSlowPagesIn, SiteSlowPagesOut](ctx, c, "site.slow_pages", 60*time.Second, in)
+}
+
+// SiteErrors: Errors of PHP, nginx and the app since a moment, equal ones counted together. Values, addresses and names are masked.
+func (c *Client) SiteErrors(ctx context.Context, in SiteErrorsIn) (SiteErrorsOut, error) {
+	return call[SiteErrorsIn, SiteErrorsOut](ctx, c, "site.errors", 60*time.Second, in)
+}
+
+// SiteCheck: Compare the files, units and rights of a site with its settings. Changes nothing.
+func (c *Client) SiteCheck(ctx context.Context, in SiteCheckIn) (SiteCheckOut, error) {
+	return call[SiteCheckIn, SiteCheckOut](ctx, c, "site.check", 120*time.Second, in)
+}
+
+// SiteComposerOutdated: Composer packages of a site with newer versions. Runs as the site.
+func (c *Client) SiteComposerOutdated(ctx context.Context, in SiteComposerOutdatedIn) (SiteComposerOutdatedOut, error) {
+	return call[SiteComposerOutdatedIn, SiteComposerOutdatedOut](ctx, c, "site.composer_outdated", 600*time.Second, in)
+}
+
+// SiteComposerUpdate: Update the Composer packages of a site in a copy, then swap in the new vendor folder and lock file. The old ones are kept until site.composer_finish.
+func (c *Client) SiteComposerUpdate(ctx context.Context, in SiteComposerUpdateIn) (SiteComposerUpdateOut, error) {
+	return call[SiteComposerUpdateIn, SiteComposerUpdateOut](ctx, c, "site.composer_update", 2400*time.Second, in)
+}
+
+// SiteComposerFinish: Delete what site.composer_update kept, or put it back.
+func (c *Client) SiteComposerFinish(ctx context.Context, in SiteComposerFinishIn) (SiteComposerFinishOut, error) {
+	return call[SiteComposerFinishIn, SiteComposerFinishOut](ctx, c, "site.composer_finish", 600*time.Second, in)
+}
+
+// SiteWordpressExtensions: Plugins and themes of the WordPress of a site.
+func (c *Client) SiteWordpressExtensions(ctx context.Context, in SiteWordpressExtensionsIn) (SiteWordpressExtensionsOut, error) {
+	return call[SiteWordpressExtensionsIn, SiteWordpressExtensionsOut](ctx, c, "site.wordpress_extensions", 300*time.Second, in)
+}
+
+// SiteWordpressExtension: Switch a plugin on or off, or delete a plugin or theme that is not in use.
+func (c *Client) SiteWordpressExtension(ctx context.Context, in SiteWordpressExtensionIn) (SiteWordpressExtensionOut, error) {
+	return call[SiteWordpressExtensionIn, SiteWordpressExtensionOut](ctx, c, "site.wordpress_extension", 300*time.Second, in)
+}
+
 // SiteAccessLog: The part of a site's access log after a position, in whole lines. The rest of a rotated file comes first.
 func (c *Client) SiteAccessLog(ctx context.Context, in SiteAccessLogIn) (SiteAccessLogOut, error) {
 	return call[SiteAccessLogIn, SiteAccessLogOut](ctx, c, "site.access_log", 30*time.Second, in)
@@ -5212,6 +5841,21 @@ func (c *Client) DBPower(ctx context.Context, in DBPowerIn) (DBPowerOut, error) 
 // DBMemory: Give a database server more memory for its data, as a share of the server's memory, and restart it. Goes back if it does not start.
 func (c *Client) DBMemory(ctx context.Context, in DBMemoryIn) (DBMemoryOut, error) {
 	return call[DBMemoryIn, DBMemoryOut](ctx, c, "db.memory", 900*time.Second, in)
+}
+
+// DBSlowStart: Write down slow queries for a while. It ends on its own, also after a restart of the agent or the server.
+func (c *Client) DBSlowStart(ctx context.Context, in DBSlowStartIn) (DBSlowStartOut, error) {
+	return call[DBSlowStartIn, DBSlowStartOut](ctx, c, "db.slow_start", 180*time.Second, in)
+}
+
+// DBSlowStop: Stop writing down slow queries. What was found stays until the next start.
+func (c *Client) DBSlowStop(ctx context.Context, in DBSlowStopIn) (DBSlowStopOut, error) {
+	return call[DBSlowStopIn, DBSlowStopOut](ctx, c, "db.slow_stop", 30*time.Second, in)
+}
+
+// DBSlowReport: Slow queries of the current or last recording, equal ones counted together and without their values.
+func (c *Client) DBSlowReport(ctx context.Context, in DBSlowReportIn) (DBSlowReportOut, error) {
+	return call[DBSlowReportIn, DBSlowReportOut](ctx, c, "db.slow_report", 60*time.Second, in)
 }
 
 // DBCreate: Create a database and a user that can use only it.
@@ -5412,6 +6056,16 @@ func (c *Client) StackStatus(ctx context.Context, in StackStatusIn) (StackStatus
 // StackLogs: Last log lines of a stack.
 func (c *Client) StackLogs(ctx context.Context, in StackLogsIn) (StackLogsOut, error) {
 	return call[StackLogsIn, StackLogsOut](ctx, c, "stack.logs", 30*time.Second, in)
+}
+
+// StackImages: Ask the registries whether the images of a stack have newer versions under the same tag.
+func (c *Client) StackImages(ctx context.Context, in StackImagesIn) (StackImagesOut, error) {
+	return call[StackImagesIn, StackImagesOut](ctx, c, "stack.images", 300*time.Second, in)
+}
+
+// StackUpdate: Pull newer images, start the stack with them and go back to the old ones if it does not run.
+func (c *Client) StackUpdate(ctx context.Context, in StackUpdateIn) (StackUpdateOut, error) {
+	return call[StackUpdateIn, StackUpdateOut](ctx, c, "stack.update", 3000*time.Second, in)
 }
 
 // StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.

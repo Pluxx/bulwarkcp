@@ -20,6 +20,7 @@
   import DatabaseTable, { type DatabaseAction } from './DatabaseTable.svelte';
   import ImportDump from './ImportDump.svelte';
   import InstallNotice from './InstallNotice.svelte';
+  import SlowQueries from './SlowQueries.svelte';
   import { openInLdb } from './ldb.ts';
   import { databasesOptions, DB_HOST, DB_PORT, ENGINES, isInstalled, type Database, type Engine } from './queries.ts';
 
@@ -100,6 +101,7 @@
                   {/snippet}
                 </DatabaseTable>
               </div>
+              {#if allowed('getSlowQueries')}<SlowQueries {engine} />{/if}
             {/if}
           {/key}
         {/snippet}

@@ -22,6 +22,7 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import State from '#lib/ui/State.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
+  import { updateImages } from './images.ts';
   import { recipesOptions, stackOptions, type Stack } from './stack.ts';
   import StackBackups from './StackBackups.svelte';
   import StackConsole from './StackConsole.svelte';
@@ -32,7 +33,7 @@
 
   const t = messages('docker.stack', {
     docker: 'Docker', stack: 'Stack', tabs: 'Parts of the stack', overview: 'Overview', logs: 'Logs', console: 'Console', backups: 'Backups', settings: 'Settings', start: 'Start', stop: 'Stop', restart: 'Restart', restartHelp: 'Restarts the containers, and the Docker service of the stack after an update of Docker', more: 'More actions', update: 'Update images', passwords: 'Show passwords', docs: 'Documentation', history: 'History of settings', remove: 'Delete stack', outdated: 'Docker was updated, but this stack still runs the old version. Restart it to switch over.',
-    stopTitle: 'Stop {name}?', stopBody: 'Its containers stop and nobody can use it until you start it again. Data stays.', stopAction: 'Stop stack', updateTitle: 'Update the images of {name}?', updateBody: 'Newer images of the same versions are downloaded and the containers start again. That interrupts the service for a moment.', updateAction: 'Update images',
+    stopTitle: 'Stop {name}?', stopBody: 'Its containers stop and nobody can use it until you start it again. Data stays.', stopAction: 'Stop stack',
     removeTitle: 'Delete the stack {name}?', removeOne: 'Its containers and the volume {volumes} are deleted with all data. Backups of it stay at their target, but the panel can no longer restore them.', removeMany: 'Its containers and the volumes {volumes} are deleted with all data. Backups of them stay at their target, but the panel can no longer restore them.', removeAll: 'Its containers and all its volumes are deleted with all data. Backups of them stay at their target, but the panel can no longer restore them.', removeAction: 'Delete stack and data',
     secrets: 'Passwords and variables of {name}', noSecrets: 'This stack has no variables.', copy: 'Copy {name}', close: 'Close',
   });
@@ -45,12 +46,9 @@
   const module = $derived(stack?.modules?.find(({ name }) => tab === moduleTab(name)));
   let secrets = $state.raw<Schemas['EnvInput'][]>();
 
-  const control = (action: Schemas['StackAction']['action']) => attempt(() => startJob(ok(api.POST('/stacks/{id}/action', { params: { path: { id } }, body: { action } })), { log: action === 'update' }));
+  const control = (action: Schemas['StackAction']['action']) => attempt(() => startJob(ok(api.POST('/stacks/{id}/action', { params: { path: { id } }, body: { action } }))));
   async function stop({ name }: Stack) {
     if (await confirmAction({ title: t('stopTitle', { name }), body: t('stopBody'), action: t('stopAction') })) await control('stop');
-  }
-  async function update({ name }: Stack) {
-    if (await confirmAction({ title: t('updateTitle', { name }), body: t('updateBody'), action: t('updateAction') })) await control('update');
   }
   const showSecrets = () => attempt(async () => (secrets = await ok(api.POST('/stacks/{id}/secrets', { params: { path: { id } } }))));
   async function remove({ name, volumes = [] }: Stack) {
@@ -79,7 +77,7 @@
         <button type="button" class="btn btn-sm btn-primary" onclick={() => control('start')}><Icon name="play" />{t('start')}</button>
       {/if}
       <Menu label={t('more')} class="btn btn-sm btn-icon" items={[
-        ...(stack.state === 'active' || stack.state === 'stopped' ? [{ label: t('update'), icon: 'download' as const, run: () => void update(stack) }] : []),
+        ...((stack.state === 'active' || stack.state === 'stopped') && allowed('updateStackImages') ? [{ label: t('update'), icon: 'download' as const, run: () => void updateImages(stack) }] : []),
         { label: t('passwords'), icon: 'eye', run: () => void showSecrets() },
         ...(allowed('listRevisions') ? [{ label: t('history'), icon: 'history' as const, href: historyOf('stack', id) }] : []),
         { label: t('remove'), icon: 'trash', danger: true, separated: true, run: () => void remove(stack) },

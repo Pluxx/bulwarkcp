@@ -205,6 +205,13 @@ type Channel struct {
 	LastError   string
 }
 
+type ComposerProject struct {
+	SiteID    int64
+	Folder    string
+	Packages  string
+	CheckedAt int64
+}
+
 type CronJob struct {
 	ID        int64
 	SiteID    int64
@@ -291,6 +298,8 @@ type GitDeploy struct {
 	WebhookEnc   []byte
 	LastCommit   string
 	LastDeployAt int64
+	CheckPath    string
+	Previews     string
 }
 
 type Invite struct {
@@ -413,6 +422,14 @@ type Passkey struct {
 	LastUsedAt   int64
 }
 
+type Preview struct {
+	SiteID      int64
+	ParentID    int64
+	Branch      string
+	PasswordEnc []byte
+	PushedAt    int64
+}
+
 type RebuildItem struct {
 	ID    int64
 	Kind  string
@@ -490,6 +507,25 @@ type SiteEnv struct {
 	ValueEnc []byte
 }
 
+type SiteError struct {
+	ID          int64
+	SiteID      int64
+	Fingerprint string
+	Kind        string
+	Level       string
+	Message     string
+	Place       string
+	Count       int64
+	FirstAt     int64
+	LastAt      int64
+	State       string
+}
+
+type SiteErrorRead struct {
+	SiteID    int64
+	ReadUntil int64
+}
+
 type SiteGrant struct {
 	UserID int64
 	SiteID int64
@@ -559,6 +595,8 @@ type Stack struct {
 	CreatedAt  int64
 	Modules    string
 	Background int64
+	Images     string
+	ImagesAt   int64
 }
 
 type StackBackup struct {
@@ -649,10 +687,14 @@ type Visit struct {
 }
 
 type Wordpress struct {
-	SiteID     int64
-	Version    string
-	Updates    string
-	AutoUpdate int64
-	TriedAt    int64
-	CheckedAt  int64
+	SiteID       int64
+	Version      string
+	Updates      string
+	AutoUpdate   int64
+	TriedAt      int64
+	CheckedAt    int64
+	Extensions   string
+	ExtensionsAt int64
+	Holes        string
+	HolesAt      int64
 }

@@ -12,6 +12,8 @@ func TestRules(t *testing.T) {
 		ok   []string
 		bad  []string
 	}{
+		{"WorkerName", WorkerName, []string{"a", "queue1"}, []string{"", "1a", "a-b", "a@b", "a.service", "a\n", "../a"}},
+		{"WordPressSlug", WordPressSlug, []string{"akismet", "a.b_c-d"}, []string{"", ".", "..", ".git", "-rf", "a/b", "a\n", "a b"}},
 		{"SiteName", SiteName, []string{"a", "shop1"}, []string{"", "1a", "A", "a-b", "a\n", "root ", "aaaaaaaaaaaaaaaaaaaaaaaaa"}},
 		{"Domain", Domain, []string{"example.com", "*.example.com", "xn--mller-kva.de"}, []string{"", "localhost", "a..b", "1.2.3.4", "a.com;", "-a.com", "a.com\n", "*.*.com", "exa mple.com"}},
 		{"RelPath", RelPath, []string{".", "public", "a/b c.txt", "..foo"}, []string{"", "/", "..", "../a", "a/../b", "a//b", "a/", "a\nb", "a;b", "a$b", "a%n", "a\x00"}},

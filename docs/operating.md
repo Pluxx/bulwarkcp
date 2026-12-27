@@ -69,7 +69,7 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
 
 ## Privacy
 - The panel sets no tracking cookies and loads nothing from third parties. Traffic statistics don't store addresses.
-- The panel shows email addresses shortened, such as `ar***z@g***l.com`, so that screenshots don’t give them away. The account menu shows whole ones until the page is reloaded, the users page a single one. Files, site logs, the terminal, messages that are sent out and the API hold them in full.
+- The panel shows email addresses shortened, such as `ar***z@g***l.com`, so that screenshots don’t give them away. The account menu shows whole ones for some minutes, the users page a single one. Files, site logs, the terminal, messages that are sent out and the API hold them in full.
 - Backups on Google Drive or OneDrive hold the personal data of your sites. Snapshots and ZIPs with a password are encrypted before they leave the server.
 - Nothing goes to an AI provider until you install the LLM Module, enter a key and agree, for each provider and for the assistant and the log check separately.
   The panel shows before that what is sent and what the provider says about storage and training. Check whether you may send that data.

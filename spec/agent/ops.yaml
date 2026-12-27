@@ -33,6 +33,56 @@ types:
     max_input_vars: {type: int, min: 0, max: 100000, optional: true} # 0 means PHP's default, as below
     session_minutes: {type: int, min: 0, max: 525600, optional: true}
     opcache: {type: string, enum: ["", "off"], optional: true} # empty means on
+  ErrorPage:
+    code: {type: int, enum: [403, 404, 500, 502, 503, 504]}
+    path: {type: string, rule: URLPath} # a file below the document root
+  Worker: # a command that runs all the time, such as the consumer of a queue
+    name: {type: string, rule: WorkerName}
+    command: {type: "[]string", rule: CommandArg, min_items: 1, max_items: 32}
+    count: {type: int, min: 1, max: 10}
+    memory_mb: {type: int, min: 32, max: 8192}
+    max_hours: {type: int, min: 0, max: 168, optional: true} # started anew after so long; 0: never
+  Finding: # something that is not as the panel left it
+    area: {type: string, enum: [service, file, unit, rights, user, database]}
+    name: {type: string}
+    problem: {type: string, enum: [missing, changed, stopped, failed, wrong_rights]}
+    fixable: {type: bool}
+  SlowPage:
+    path: {type: string} # without its query
+    count: {type: int64}
+    avg_ms: {type: int64}
+    max_ms: {type: int64}
+  SlowQuery:
+    database: {type: string}
+    query: {type: string} # values replaced by ?
+    count: {type: int64}
+    total_ms: {type: int64}
+    max_ms: {type: int64}
+  SiteError: # equal ones counted together
+    kind: {type: string, enum: [php, web, app]}
+    level: {type: string, enum: [fatal, error, warning]}
+    message: {type: string} # values, addresses and names masked
+    place: {type: string} # file and line, or empty
+    count: {type: int64}
+    first: {type: int64}
+    last: {type: int64}
+  ComposerPackage:
+    name: {type: string}
+    current: {type: string}
+    newest: {type: string} # within what composer.json allows
+    latest: {type: string} # of all
+  WordPressExtension:
+    kind: {type: string, enum: [plugin, theme]}
+    slug: {type: string}
+    name: {type: string}
+    version: {type: string}
+    active: {type: bool}
+    update: {type: string} # the newer version, or empty
+  ImageState:
+    image: {type: string}
+    running: {type: string} # digest, or empty
+    newest: {type: string} # digest of the same tag at the registry, or empty
+    state: {type: string, enum: [current, newer, pinned, built, unknown]}
   Limits:
     memory_mb: {type: int, min: 64, max: 262144}
     cpu_percent: {type: int, min: 5, max: 6400}
@@ -58,6 +108,9 @@ types:
     lock_code: {type: bool}
     writable_paths: {type: "[]string", rule: RelPath, max_items: 32, optional: true}
     basic_auth: {type: "[]BasicAuth", max_items: 50, optional: true}
+    protected_paths: {type: "[]string", rule: URLPath, max_items: 50, optional: true} # basic_auth only asks below these; empty: everywhere
+    error_pages: {type: "[]ErrorPage", max_items: 6, optional: true}
+    workers: {type: "[]Worker", max_items: 20, optional: true}
     allow_ips: {type: "[]string", rule: CIDR, max_items: 200, optional: true}
     deny_ips: {type: "[]string", rule: CIDR, max_items: 1000, optional: true}
     rate_limit_rps: {type: int, min: 0, max: 10000}
@@ -266,6 +319,18 @@ ops:
     doc: State of the managed services.
     output:
       services: {type: "[]ServiceState"}
+  system.check:
+    doc: Compare the panel's own services, files and rights with what they should be. Changes nothing.
+    timeout: 120
+    output:
+      findings: {type: "[]Finding"}
+  system.repair:
+    doc: Put right what system.check finds fixable.
+    mutates: true
+    timeout: 600
+    output:
+      fixed: {type: "[]Finding"}
+      left: {type: "[]Finding"}
   service.control:
     doc: Restart, reload, start or stop one managed service.
     mutates: true
@@ -506,8 +571,82 @@ ops:
       log: {type: string, enum: [access, error, app, cron]}
       lines: {type: int, min: 1, max: 2000}
       since: {type: int64, min: 0, doc: Nothing older. A deleted site may have had the same name.}
+      until: {type: int64, min: 0, optional: true} # 0: now
+      search: {type: string, rule: SearchText, optional: true} # only lines with this text, any case
+      status: {type: string, enum: ["", 2xx, 3xx, 4xx, 5xx], optional: true} # only of the access log
     output:
       lines: {type: "[]string"}
+      cut: {type: bool} # the log is longer than what was searched
+  site.slow_pages:
+    doc: The paths of a site that took longest, from its access log.
+    timeout: 60
+    input:
+      name: {type: string, rule: SiteName}
+      since: {type: int64, min: 0}
+    output:
+      pages: {type: "[]SlowPage"} # at most 50
+      cut: {type: bool}
+  site.errors:
+    doc: Errors of PHP, nginx and the app since a moment, equal ones counted together. Values, addresses and names are masked.
+    timeout: 60
+    input:
+      name: {type: string, rule: SiteName}
+      since: {type: int64, min: 0}
+    output:
+      errors: {type: "[]SiteError"} # at most 200
+      until: {type: int64} # where the next look goes on
+      cut: {type: bool}
+  site.check:
+    doc: Compare the files, units and rights of a site with its settings. Changes nothing.
+    timeout: 120
+    input:
+      site: {type: Site}
+    output:
+      findings: {type: "[]Finding"}
+  site.composer_outdated:
+    doc: Composer packages of a site with newer versions. Runs as the site.
+    timeout: 600
+    input:
+      name: {type: string, rule: SiteName}
+      folder: {type: string, rule: RelPath} # with composer.json
+    output:
+      packages: {type: "[]ComposerPackage"}
+  site.composer_update:
+    doc: Update the Composer packages of a site in a copy, then swap in the new vendor folder and lock file. The old ones are kept until site.composer_finish.
+    mutates: true
+    timeout: 2400
+    input:
+      name: {type: string, rule: SiteName}
+      folder: {type: string, rule: RelPath}
+    output:
+      changed: {type: "[]ComposerPackage"} # current: before, newest: now
+      backup: {type: string} # empty when nothing changed
+  site.composer_finish:
+    doc: Delete what site.composer_update kept, or put it back.
+    mutates: true
+    timeout: 600
+    input:
+      name: {type: string, rule: SiteName}
+      folder: {type: string, rule: RelPath}
+      backup: {type: string, rule: ReleaseID}
+      undo: {type: bool}
+  site.wordpress_extensions:
+    doc: Plugins and themes of the WordPress of a site.
+    timeout: 300
+    input:
+      name: {type: string, rule: SiteName}
+    output:
+      version: {type: string}
+      extensions: {type: "[]WordPressExtension"}
+  site.wordpress_extension:
+    doc: Switch a plugin on or off, or delete a plugin or theme that is not in use.
+    mutates: true
+    timeout: 300
+    input:
+      name: {type: string, rule: SiteName}
+      kind: {type: string, enum: [plugin, theme]}
+      slug: {type: string, rule: WordPressSlug}
+      action: {type: string, enum: [activate, deactivate, delete]}
   site.access_log:
     doc: The part of a site's access log after a position, in whole lines. The rest of a rotated file comes first.
     input:
@@ -556,6 +695,7 @@ ops:
       build: {type: "[]string", rule: BuildStep, max_items: 10, optional: true}
       shared: {type: "[]string", rule: RelPath, max_items: 32, optional: true}
       keep: {type: int, min: 1, max: 20}
+      key_of: {type: string, rule: SiteName, optional: true} # fetch with the deploy key of this site; the key itself is never copied
     output:
       commit: {type: string}
   site.releases:
@@ -657,6 +797,30 @@ ops:
       profile: {type: string, enum: [small, medium, large]}
     output:
       mb: {type: int}
+  db.slow_start:
+    doc: Write down slow queries for a while. It ends on its own, also after a restart of the agent or the server.
+    mutates: true
+    timeout: 180 # with a restart of PostgreSQL and the way back
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+      minutes: {type: int, min: 1, max: 240}
+      slower_ms: {type: int, min: 10, max: 60000}
+      restart: {type: bool} # may restart PostgreSQL once, if its statistics aren't loaded yet
+  db.slow_stop:
+    doc: Stop writing down slow queries. What was found stays until the next start.
+    mutates: true
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+  db.slow_report:
+    doc: Slow queries of the current or last recording, equal ones counted together and without their values.
+    timeout: 60
+    input:
+      engine: {type: string, enum: [mariadb, postgresql]}
+    output:
+      queries: {type: "[]SlowQuery"} # at most 100
+      until: {type: int64} # 0: not recording
+      started: {type: int64} # 0: never
+      needs_restart: {type: bool} # the first recording has to restart the database server once
   db.create:
     doc: Create a database and a user that can use only it.
     mutates: true
@@ -1031,6 +1195,22 @@ ops:
       search: {type: string, rule: SearchText, optional: true} # only lines with this text, looked for in the last 100,000
     output:
       lines: {type: "[]string"}
+  stack.images:
+    doc: Ask the registries whether the images of a stack have newer versions under the same tag.
+    timeout: 300
+    input:
+      name: {type: string, rule: StackName}
+    output:
+      images: {type: "[]ImageState"}
+  stack.update:
+    doc: Pull newer images, start the stack with them and go back to the old ones if it does not run.
+    mutates: true
+    timeout: 3000
+    input:
+      name: {type: string, rule: StackName}
+    output:
+      changed: {type: "[]string"} # images
+      went_back: {type: bool}
   stack.backup:
     doc: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
     mutates: true

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -186,5 +187,30 @@ func TestSuspendingKeepsCleanupAndBackup(t *testing.T) {
 	}
 	if left := jobsIn(t, r.Deps, "queued"); len(left) != 2 || left[0].Kind != "backup.run" {
 		t.Errorf("no backup tonight: %+v", left)
+	}
+}
+
+func TestPreviewsUseTheStorageOfTheOriginalsCustomer(t *testing.T) {
+	r, _ := newRun(t)
+	site, preview := newSite(t, r, "shop"), newSite(t, r, "shop-new")
+	user := customerWith(t, r, "k@example.com", site)
+	if err := r.Store.SetCustomer(t.Context(), db.SetCustomerParams{UserID: user.ID, MaxSites: 9, DiskMb: 100, MemoryMb: 64, CpuPercent: 5}); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []string{
+		fmt.Sprintf("INSERT INTO previews (site_id, parent_id, branch, password_enc, pushed_at) VALUES (%d, %d, 'new', x'00', 1)", preview.ID, site.ID),
+		"UPDATE sites SET disk_bytes = 30 << 20",
+	} {
+		if _, err := r.Store.DB.ExecContext(t.Context(), change); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []int64{site.ID, preview.ID} {
+		if room, err := roomOfCustomer(t.Context(), r.Store.Queries, id); err != nil || room != 40<<20 {
+			t.Errorf("site %d: %d left, %v", id, room, err)
+		}
+	}
+	if used, err := r.Store.CustomerUsage(t.Context(), user.ID); err != nil || used.Sites != 1 {
+		t.Errorf("%d sites, %v: a preview is not one of the customer's sites", used.Sites, err)
 	}
 }

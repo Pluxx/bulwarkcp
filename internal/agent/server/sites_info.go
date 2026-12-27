@@ -31,6 +31,7 @@ func (a *Agent) SiteUsage(ctx context.Context, in ops.SiteUsageIn) (out ops.Site
 	if site.RedisMB > 0 {
 		units = append(units, render.RedisUnit(site.Name))
 	}
+	units = append(units, workerUnits(site)...)
 	args := append([]string{"show", "--property=Id,LoadState,ActiveState,SubState,MemoryCurrent", "--"}, units...)
 	text, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: args})
 	if err != nil {
@@ -71,12 +72,15 @@ func (a *Agent) SiteLogs(ctx context.Context, in ops.SiteLogsIn) (out ops.SiteLo
 	if _, err := siteUserOf(in.Name); err != nil {
 		return out, err
 	}
+	if in.Search != "" || in.Status != "" || in.Until > 0 {
+		return a.searchSiteLogs(ctx, in)
+	}
 	var text string
 	switch in.Log {
 	case "access", "error":
 		text, err = tail(render.SitesDir+in.Name+"/logs", in.Log+".log")
 	case "app":
-		text, err = journal(ctx, in, siteUnits(in.Name)...)
+		text, err = journal(ctx, in, logUnits(in.Name)...)
 	case "cron":
 		text, err = journal(ctx, in, "bulwarkcp-cron-"+in.Name+"-*")
 	}

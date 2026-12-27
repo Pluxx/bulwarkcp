@@ -16,6 +16,7 @@ import (
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/pagecache"
 	"bulwarkcp/internal/secrets"
+	"bulwarkcp/internal/siterules"
 	"bulwarkcp/internal/store/db"
 )
 
@@ -48,15 +49,16 @@ func Build(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Site) (
 	if err != nil {
 		return ops.Site{}, err
 	}
-	if site.State == "suspended" { // nginx doesn't get it then, and a snippet that is refused by now must not keep the site online
+	if site.State == "suspended" { // the server doesn't get these then, and what is refused by now must not keep the site online
 		c.Snippet = ""
+		c.ProtectedPaths, c.ErrorPages, c.Workers = nil, nil, nil
 	}
 	return BuildWith(ctx, q, box, site, c)
 }
 
 // PageCacheState says whether the page cache of a config is in use, or why not. It is empty without one.
 func PageCacheState(site db.Site, c apigen.SiteConfig) string {
-	s := ops.Site{Kind: string(c.Kind), Suspended: site.State == "suspended", Maintenance: c.Maintenance, AllowIPs: c.AllowIps, DenyIPs: c.DenyIps, Snippet: c.Snippet}
+	s := ops.Site{Kind: string(c.Kind), Suspended: site.State == "suspended", Maintenance: c.Maintenance, AllowIPs: c.AllowIps, DenyIPs: c.DenyIps, Snippet: c.Snippet, ProtectedPaths: value(c.ProtectedPaths)}
 	for _, name := range c.BasicAuthUsers {
 		s.BasicAuth = append(s.BasicAuth, ops.BasicAuth{User: name})
 	}
@@ -100,7 +102,13 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 		HTTPSRedirect: c.HTTPSRedirect, HSTS: c.Hsts, Maintenance: c.Maintenance, Suspended: site.State == "suspended", LockCode: c.LockCode, WritablePaths: c.WritablePaths,
 		AllowIPs: c.AllowIps, DenyIPs: c.DenyIps, RateLimitRPS: c.RateLimitRps, HotlinkProtection: c.HotlinkProtection, Snippet: c.Snippet,
 		LoginLimit: value(c.LoginLimit), LoginPaths: value(c.LoginPaths), PHPPerVisitor: value(c.PhpPerVisitor),
-		MemcachedMB: c.MemcachedMb, RedisMB: c.RedisMb, Mail: value(c.Mail),
+		MemcachedMB: c.MemcachedMb, RedisMB: c.RedisMb, Mail: value(c.Mail), ProtectedPaths: value(c.ProtectedPaths),
+	}
+	for _, p := range value(c.ErrorPages) {
+		s.ErrorPages = append(s.ErrorPages, ops.ErrorPage{Code: int(p.Code), Path: p.Path})
+	}
+	for _, w := range value(c.Workers) {
+		s.Workers = append(s.Workers, ops.Worker{Name: w.Name, Command: w.Command, Count: w.Count, MemoryMB: w.MemoryMb, MaxHours: value(w.MaxHours)})
 	}
 	var err error
 	if s.MailDomains, err = MailDomains(ctx, q, site, c, time.Now()); err != nil {
@@ -199,6 +207,9 @@ func check(s ops.Site) error {
 	if err := s.Validate(); err != nil {
 		return &FieldError{fieldOf(s, err), err}
 	}
+	if err := siterules.Check(s); err != nil {
+		return &FieldError{fieldOf(s, err), err}
+	}
 	if err := pagecache.Check(s); err != nil {
 		return &FieldError{fieldOf(s, err), err}
 	}
@@ -223,12 +234,22 @@ func fieldOf(s ops.Site, err error) string {
 	case "php", "limits":
 		nested, _, _ := strings.Cut(rest, ": ")
 		return field + "." + nested
-	case "redirects": // the agent's error does not say which one
-		for i, r := range s.Redirects {
-			if wrong := r.Validate(); wrong != nil {
-				nested, _, _ := strings.Cut(wrong.Error(), ": ")
-				return fmt.Sprintf("redirects.%d.%s", i, nested)
-			}
+	case "redirects":
+		return fieldIn(field, s.Redirects)
+	case "error_pages":
+		return fieldIn(field, s.ErrorPages)
+	case "workers":
+		return fieldIn(field, s.Workers)
+	}
+	return field
+}
+
+// fieldIn finds the wrong entry of a list, which the agent's error does not name.
+func fieldIn[T interface{ Validate() error }](field string, list []T) string {
+	for i, entry := range list {
+		if err := entry.Validate(); err != nil {
+			nested, _, _ := strings.Cut(err.Error(), ": ")
+			return fmt.Sprintf("%s.%d.%s", field, i, nested)
 		}
 	}
 	return field

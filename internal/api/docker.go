@@ -89,7 +89,7 @@ func recipeOut(r recipes.Recipe) apigen.Recipe {
 func stackOut(row db.Stack) apigen.Stack {
 	limits := fromJSON[ops.Limits](row.Limits)
 	return apigen.Stack{
-		ID: row.ID, Name: row.Name, Recipe: row.Recipe, State: row.State, LastError: row.LastError, CreatedAt: row.CreatedAt,
+		ID: row.ID, Name: row.Name, Recipe: row.Recipe, State: row.State, LastError: row.LastError, CreatedAt: row.CreatedAt, NewerImages: newerImages(row),
 		Limits: apigen.Limits{MemoryMb: limits.MemoryMB, CPUPercent: limits.CPUPercent, Tasks: limits.Tasks},
 		Ports: mapAll(jobs.StackPorts(row.Ports), func(p jobs.StackPort) apigen.StackPort {
 			out := apigen.StackPort{Port: p.Port, ContainerPort: p.ContainerPort, Protocol: apigen.StackPortProtocol(p.Protocol), Open: p.Open, HTTP: p.HTTP}

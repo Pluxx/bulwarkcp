@@ -11,6 +11,7 @@
   import UsageBar from '#lib/ui/UsageBar.svelte';
   import State from '#lib/ui/State.svelte';
   import RecipeNotes from './RecipeNotes.svelte';
+  import StackImages from './StackImages.svelte';
   import type { Recipe, Stack } from './stack.ts';
   import { coresText, memoryText, portName, reach } from './words.ts';
 
@@ -27,20 +28,23 @@
 {#if stack.last_error}<Notice type="error"><span class="break-words">{stack.last_error}</span></Notice>{/if}
 {#if recipe}<RecipeNotes {recipe} ports={stack.ports} stackId={stack.id} {onpasswords} />{/if}
 <div class="grid items-start gap-4 lg:grid-cols-2">
-  <Section title={t('containers')}>
-    {#if stack.containers?.length}
-      <ul class="divide-y divide-border">
-        {#each stack.containers as container (container.id)}
-          <li class="flex items-start gap-3 px-4 py-2.5 text-[13px]">
-            <div class="min-w-0 flex-1"><p class="font-medium break-all">{container.name}</p><p class="font-mono text-xs break-all text-muted">{container.image}</p><p class="text-xs text-muted">{container.status}</p></div>
-            <State state={container.state} good />
-          </li>
-        {/each}
-      </ul>
-    {:else}
-      <p class="px-4 py-3 text-[13px] text-muted">{stack.containers || stack.state !== 'active' ? t('noContainers') : t('unknown')}</p>
-    {/if}
-  </Section>
+  <div class="grid gap-4">
+    <Section title={t('containers')}>
+      {#if stack.containers?.length}
+        <ul class="divide-y divide-border">
+          {#each stack.containers as container (container.id)}
+            <li class="flex items-start gap-3 px-4 py-2.5 text-[13px]">
+              <div class="min-w-0 flex-1"><p class="font-medium break-all">{container.name}</p><p class="font-mono text-xs break-all text-muted">{container.image}</p><p class="text-xs text-muted">{container.status}</p></div>
+              <State state={container.state} good />
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="px-4 py-3 text-[13px] text-muted">{stack.containers || stack.state !== 'active' ? t('noContainers') : t('unknown')}</p>
+      {/if}
+    </Section>
+    {#if allowed('getStackImages')}<StackImages {stack} />{/if}
+  </div>
   <div class="grid gap-4">
     <Section title={t('ports')}>
       {#if firewall.data && !firewall.data.active && stack.ports.some((port) => !port.http && !port.open)}

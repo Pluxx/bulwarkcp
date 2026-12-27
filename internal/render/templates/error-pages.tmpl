@@ -1,0 +1,26 @@
+{{- define "error-pages"}}
+{{- range .ErrorPages}}
+    error_page {{.Code}} /.bulwarkcp-error-{{.Code}};
+    location = /.bulwarkcp-error-{{.Code}} {
+        internal;
+        # Also for those who may see nothing else here.
+        allow all;
+        auth_basic off;
+        # Without the file nginx sends its own page. The code stays.
+        try_files {{nginx .Path}} ={{.Code}};
+    }
+{{- end}}
+{{- if ne .MissingPHP "=404"}}
+    location = /.bulwarkcp-missing {
+        internal;
+        return 404;
+    }
+{{- end}}
+{{- end}}
+{{- define "take-errors"}}
+        # Only these replace what PHP answers. Its own 403 and 404 stay.
+        {{.PageCacheModule}}_intercept_errors on;
+{{- range .ErrorPages}}{{if ge .Code 500}}
+        error_page {{.Code}} /.bulwarkcp-error-{{.Code}};
+{{- end}}{{end}}
+{{- end}}

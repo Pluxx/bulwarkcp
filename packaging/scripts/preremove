@@ -4,6 +4,8 @@ set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
     systemctl disable --quiet --now bulwarkcp-worker bulwarkcp-api bulwarkcp-api.socket bulwarkcp-agent || true
     systemctl disable --quiet bulwarkcp-update bulwarkcp-restore || true
+    # Nobody else would end a recording of slow queries and put the settings of the database servers back.
+    /usr/lib/bulwarkcp/bulwarkcp-agent slow-end || true
     # Packs need the panel, so apt has removed them already. Only their sockets are left.
     for unit in /etc/systemd/system/bulwarkcp-pack-*.socket; do
         [ ! -e "$unit" ] || systemctl disable --quiet --now "${unit##*/}" || true

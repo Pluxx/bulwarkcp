@@ -10,7 +10,7 @@
   import Tabs from '#lib/ui/Tabs.svelte';
   import type { LayoutProps } from './$types';
 
-  const t = messages('system', { title: 'System', services: 'Services', updates: 'Updates', components: 'Components', processes: 'Processes', ports: 'Ports', benchmark: 'Benchmark', cron: 'Cron', time: 'Time and swap', log: 'Log', mail: 'Mail', quota: 'Storage limits' });
+  const t = messages('system', { title: 'System', services: 'Services', updates: 'Updates', components: 'Components', processes: 'Processes', ports: 'Ports', benchmark: 'Benchmark', cron: 'Cron', time: 'Time and swap', log: 'Log', repair: 'Repair', mail: 'Mail', quota: 'Storage limits' });
   let { children }: LayoutProps = $props();
 </script>
 
@@ -21,6 +21,7 @@
     { id: '/system/components', href: '/system/components', label: t('components'), icon: 'box' as const },
     ...(allowed('setTime') ? [{ id: '/system/time', href: '/system/time', label: t('time'), icon: 'timer' as const }] : []),
     ...(allowed('readSystemLog') ? [{ id: '/system/log', href: '/system/log', label: t('log'), icon: 'logs' as const }] : []),
+    ...(allowed('getRepair') ? [{ id: '/system/repair', href: '/system/repair', label: t('repair'), icon: 'wrench' as const }] : []),
     ...(allowed('getMail') ? [{ id: '/system/mail', href: '/system/mail', label: t('mail'), icon: 'message' as const }] : []),
     ...(allowed('getQuota') ? [{ id: '/system/storage-limits', href: '/system/storage-limits', label: t('quota'), icon: 'hard-drive' as const }] : []),
     { id: '/system/cron', href: '/system/cron', label: t('cron'), icon: 'clock' as const },

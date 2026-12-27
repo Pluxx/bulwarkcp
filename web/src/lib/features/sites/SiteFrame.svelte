@@ -22,7 +22,7 @@
   import SiteActions from './SiteActions.svelte';
 
   const t = messages('sites.one', {
-    sites: 'Sites', site: 'Site', tabs: 'Parts of the site', overview: 'Overview', files: 'Files', settings: 'Settings', env: 'Variables', deploy: 'Git deploy', cron: 'Cron', sftp: 'SFTP keys', ssh: 'SFTP & SSH', logs: 'Logs', traffic: 'Traffic', terminal: 'Terminal', copies: 'Copies',
+    sites: 'Sites', site: 'Site', tabs: 'Parts of the site', overview: 'Overview', files: 'Files', settings: 'Settings', env: 'Variables', deploy: 'Git deploy', packages: 'Packages', plugins: 'Plugins', cron: 'Cron', sftp: 'SFTP keys', ssh: 'SFTP & SSH', logs: 'Logs', traffic: 'Traffic', terminal: 'Terminal', copies: 'Copies',
     noTls: 'No certificate', tls: 'Certificate: {state}', valid: 'valid', expiring: 'expires soon', expired: 'expired', failed: 'failed', pending: 'pending', staging: 'Staging copy', gone: 'This site does not exist', goneText: 'It was deleted, or you have no access to it.', all: 'All sites',
     trashed: 'This site is in the trash', trashedText: 'It is offline. After 7 days its files and databases are deleted for good. Restore it to use it again.', since: 'Moved to the trash', trash: 'Open trash',
   });
@@ -33,14 +33,14 @@
   const missing = $derived(query.error instanceof ApiError && query.error.status === 404);
 
   const base = $derived(`/sites/${id}`);
-  type Tab = { id: 'overview' | 'files' | 'settings' | 'env' | 'deploy' | 'cron' | 'sftp' | 'logs' | 'traffic' | 'terminal' | 'copies'; icon: IconName; needs?: OperationId };
+  type Tab = { id: 'overview' | 'files' | 'settings' | 'env' | 'deploy' | 'packages' | 'cron' | 'sftp' | 'logs' | 'traffic' | 'terminal' | 'copies'; icon: IconName; needs?: OperationId };
   const TABS: Tab[] = [
     { id: 'overview', icon: 'gauge' }, { id: 'files', icon: 'folder', needs: 'listFiles' }, { id: 'settings', icon: 'sliders', needs: 'updateSite' }, { id: 'env', icon: 'list-checks', needs: 'listEnv' },
-    { id: 'deploy', icon: 'git-branch', needs: 'getGitDeploy' }, { id: 'cron', icon: 'clock', needs: 'listCron' }, { id: 'sftp', icon: 'key', needs: 'listSshKeys' }, { id: 'logs', icon: 'logs', needs: 'getSiteLogs' }, { id: 'traffic', icon: 'chart', needs: 'getSiteRequests' }, { id: 'terminal', icon: 'terminal', needs: 'openTerminal' }, { id: 'copies', icon: 'copy', needs: 'cloneSite' },
+    { id: 'deploy', icon: 'git-branch', needs: 'getGitDeploy' }, { id: 'packages', icon: 'box', needs: 'getComposer' }, { id: 'cron', icon: 'clock', needs: 'listCron' }, { id: 'sftp', icon: 'key', needs: 'listSshKeys' }, { id: 'logs', icon: 'logs', needs: 'getSiteLogs' }, { id: 'traffic', icon: 'chart', needs: 'getSiteRequests' }, { id: 'terminal', icon: 'terminal', needs: 'openTerminal' }, { id: 'copies', icon: 'copy', needs: 'cloneSite' },
   ];
   const current = $derived(page.url.pathname.slice(base.length + 1).split('/')[0] || 'overview');
   const tabItems = (open: Site) =>
-    TABS.filter(({ id: tab, needs }) => (!needs || allowed(needs)) && !(tab === 'deploy' && open.config.kind === 'proxy')).map(({ id: tab, icon }) => ({ id: tab as string, icon, label: t(tab === 'sftp' && mayUseShell() ? 'ssh' : tab), href: tab === 'overview' ? base : `${base}/${tab}` }));
+    TABS.filter(({ id: tab, needs }) => (!needs || allowed(needs)) && !(tab === 'deploy' && open.config.kind === 'proxy') && !(tab === 'packages' && open.config.kind !== 'php')).map(({ id: tab, icon }) => ({ id: tab as string, icon, label: t(tab === 'sftp' && mayUseShell() ? 'ssh' : tab === 'packages' && open.app === 'wordpress' ? 'plugins' : tab), href: tab === 'overview' ? base : `${base}/${tab}` }));
 
   $effect(() => refreshAfterJobs(id));
 </script>

@@ -85,6 +85,9 @@ func (c *siteChange) units(ctx context.Context, noCode bool) error {
 			}
 		}
 	}
+	if err := c.stopWorkers(ctx); err != nil {
+		return err
+	}
 	for _, path := range c.obsolete {
 		if slices.Contains(later, path) {
 			continue
@@ -409,5 +412,10 @@ func (a *Agent) SiteRestart(ctx context.Context, in ops.SiteRestartIn) (out ops.
 	if render.UsesFrankenPHP(site) || site.LockCode { // the code may have changed over SFTP: a script or writable folder is gone
 		return out, releaseChanged(ctx, in.Name)
 	}
-	return out, restartMain(ctx, site)
+	if site.Kind != "static" || len(site.Workers) == 0 {
+		if err := restartMain(ctx, site); err != nil {
+			return out, err
+		}
+	}
+	return out, restartWorkers(ctx, site)
 }

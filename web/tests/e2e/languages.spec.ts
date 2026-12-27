@@ -1,7 +1,7 @@
 import { expect, expectAccessible, settled, test } from './fixtures.ts';
 import { LANGUAGES } from '../../src/lib/i18n/languages.ts';
 
-const PAGES = ['/', '/sites', '/sites/new', '/sites/1', '/sites/1/settings', '/databases', '/backups', '/firewall', '/security', '/monitoring', '/system', '/system/components', '/agents/access', '/settings'];
+const PAGES = ['/', '/sites', '/sites/new', '/sites/1', '/sites/1/settings', '/databases', '/backups', '/firewall', '/security', '/monitoring', '/system', '/system/components', '/system/repair', '/docker/1', '/sites/1/deploy', '/sites/1/packages', '/sites/1/logs?tab=errors', '/agents/access', '/settings'];
 for (const language of Object.keys(LANGUAGES).filter((code) => code !== 'en')) {
   test(`${language}: fits on a small screen`, async ({ page, start }) => {
     test.slow();

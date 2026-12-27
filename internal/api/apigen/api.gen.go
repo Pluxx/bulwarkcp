@@ -775,6 +775,159 @@ func (e DNSAccountInputProvider) Valid() bool {
 	}
 }
 
+// Defines values for DomainRecordHint.
+const (
+	DomainRecordHintCaaBlocks    DomainRecordHint = "caa_blocks"
+	DomainRecordHintDkimUnknown  DomainRecordHint = "dkim_unknown"
+	DomainRecordHintDmarcNone    DomainRecordHint = "dmarc_none"
+	DomainRecordHintEmpty        DomainRecordHint = ""
+	DomainRecordHintLookupFailed DomainRecordHint = "lookup_failed"
+	DomainRecordHintManySpf      DomainRecordHint = "many_spf"
+	DomainRecordHintNoDmarc      DomainRecordHint = "no_dmarc"
+	DomainRecordHintNoMx         DomainRecordHint = "no_mx"
+	DomainRecordHintNoSpf        DomainRecordHint = "no_spf"
+	DomainRecordHintSpfLookups   DomainRecordHint = "spf_lookups"
+	DomainRecordHintSpfOpen      DomainRecordHint = "spf_open"
+)
+
+// Valid indicates whether the value is a known member of the DomainRecordHint enum.
+func (e DomainRecordHint) Valid() bool {
+	switch e {
+	case DomainRecordHintCaaBlocks:
+		return true
+	case DomainRecordHintDkimUnknown:
+		return true
+	case DomainRecordHintDmarcNone:
+		return true
+	case DomainRecordHintEmpty:
+		return true
+	case DomainRecordHintLookupFailed:
+		return true
+	case DomainRecordHintManySpf:
+		return true
+	case DomainRecordHintNoDmarc:
+		return true
+	case DomainRecordHintNoMx:
+		return true
+	case DomainRecordHintNoSpf:
+		return true
+	case DomainRecordHintSpfLookups:
+		return true
+	case DomainRecordHintSpfOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DomainRecordKind.
+const (
+	Caa   DomainRecordKind = "caa"
+	Dkim  DomainRecordKind = "dkim"
+	Dmarc DomainRecordKind = "dmarc"
+	Mx    DomainRecordKind = "mx"
+	Spf   DomainRecordKind = "spf"
+)
+
+// Valid indicates whether the value is a known member of the DomainRecordKind enum.
+func (e DomainRecordKind) Valid() bool {
+	switch e {
+	case Caa:
+		return true
+	case Dkim:
+		return true
+	case Dmarc:
+		return true
+	case Mx:
+		return true
+	case Spf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DomainRecordState.
+const (
+	DomainRecordStateMissing DomainRecordState = "missing"
+	DomainRecordStateOk      DomainRecordState = "ok"
+	DomainRecordStateUnknown DomainRecordState = "unknown"
+	DomainRecordStateWarning DomainRecordState = "warning"
+)
+
+// Valid indicates whether the value is a known member of the DomainRecordState enum.
+func (e DomainRecordState) Valid() bool {
+	switch e {
+	case DomainRecordStateMissing:
+		return true
+	case DomainRecordStateOk:
+		return true
+	case DomainRecordStateUnknown:
+		return true
+	case DomainRecordStateWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DomainReportCertificate.
+const (
+	DomainReportCertificateExpired  DomainReportCertificate = "expired"
+	DomainReportCertificateExpiring DomainReportCertificate = "expiring"
+	DomainReportCertificateMismatch DomainReportCertificate = "mismatch"
+	DomainReportCertificateNone     DomainReportCertificate = "none"
+	DomainReportCertificateValid    DomainReportCertificate = "valid"
+)
+
+// Valid indicates whether the value is a known member of the DomainReportCertificate enum.
+func (e DomainReportCertificate) Valid() bool {
+	switch e {
+	case DomainReportCertificateExpired:
+		return true
+	case DomainReportCertificateExpiring:
+		return true
+	case DomainReportCertificateMismatch:
+		return true
+	case DomainReportCertificateNone:
+		return true
+	case DomainReportCertificateValid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ErrorPageCode.
+const (
+	N403 ErrorPageCode = 403
+	N404 ErrorPageCode = 404
+	N500 ErrorPageCode = 500
+	N502 ErrorPageCode = 502
+	N503 ErrorPageCode = 503
+	N504 ErrorPageCode = 504
+)
+
+// Valid indicates whether the value is a known member of the ErrorPageCode enum.
+func (e ErrorPageCode) Valid() bool {
+	switch e {
+	case N403:
+		return true
+	case N404:
+		return true
+	case N500:
+		return true
+	case N502:
+		return true
+	case N503:
+		return true
+	case N504:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FeatureName.
 const (
 	FeatureNameAgents     FeatureName = "agents"
@@ -783,6 +936,7 @@ const (
 	FeatureNameDatabases  FeatureName = "databases"
 	FeatureNameDiskhealth FeatureName = "diskhealth"
 	FeatureNameDocker     FeatureName = "docker"
+	FeatureNameErrors     FeatureName = "errors"
 	FeatureNameLogcheck   FeatureName = "logcheck"
 	FeatureNameMail       FeatureName = "mail"
 	FeatureNameQuota      FeatureName = "quota"
@@ -806,6 +960,8 @@ func (e FeatureName) Valid() bool {
 	case FeatureNameDiskhealth:
 		return true
 	case FeatureNameDocker:
+		return true
+	case FeatureNameErrors:
 		return true
 	case FeatureNameLogcheck:
 		return true
@@ -1485,19 +1641,19 @@ func (e RebuildItemState) Valid() bool {
 
 // Defines values for RecipeCategory.
 const (
-	Game RecipeCategory = "game"
-	Tool RecipeCategory = "tool"
-	Web  RecipeCategory = "web"
+	RecipeCategoryGame RecipeCategory = "game"
+	RecipeCategoryTool RecipeCategory = "tool"
+	RecipeCategoryWeb  RecipeCategory = "web"
 )
 
 // Valid indicates whether the value is a known member of the RecipeCategory enum.
 func (e RecipeCategory) Valid() bool {
 	switch e {
-	case Game:
+	case RecipeCategoryGame:
 		return true
-	case Tool:
+	case RecipeCategoryTool:
 		return true
-	case Web:
+	case RecipeCategoryWeb:
 		return true
 	default:
 		return false
@@ -1546,6 +1702,90 @@ func (e RecipeFieldType) Valid() bool {
 	case RecipeFieldTypeSelect:
 		return true
 	case RecipeFieldTypeText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepairFindingArea.
+const (
+	RepairFindingAreaDatabase RepairFindingArea = "database"
+	RepairFindingAreaFile     RepairFindingArea = "file"
+	RepairFindingAreaRights   RepairFindingArea = "rights"
+	RepairFindingAreaService  RepairFindingArea = "service"
+	RepairFindingAreaSite     RepairFindingArea = "site"
+	RepairFindingAreaUnit     RepairFindingArea = "unit"
+	RepairFindingAreaUser     RepairFindingArea = "user"
+)
+
+// Valid indicates whether the value is a known member of the RepairFindingArea enum.
+func (e RepairFindingArea) Valid() bool {
+	switch e {
+	case RepairFindingAreaDatabase:
+		return true
+	case RepairFindingAreaFile:
+		return true
+	case RepairFindingAreaRights:
+		return true
+	case RepairFindingAreaService:
+		return true
+	case RepairFindingAreaSite:
+		return true
+	case RepairFindingAreaUnit:
+		return true
+	case RepairFindingAreaUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepairFindingProblem.
+const (
+	RepairFindingProblemChanged     RepairFindingProblem = "changed"
+	RepairFindingProblemFailed      RepairFindingProblem = "failed"
+	RepairFindingProblemMissing     RepairFindingProblem = "missing"
+	RepairFindingProblemStopped     RepairFindingProblem = "stopped"
+	RepairFindingProblemUnreadable  RepairFindingProblem = "unreadable"
+	RepairFindingProblemWrongRights RepairFindingProblem = "wrong_rights"
+)
+
+// Valid indicates whether the value is a known member of the RepairFindingProblem enum.
+func (e RepairFindingProblem) Valid() bool {
+	switch e {
+	case RepairFindingProblemChanged:
+		return true
+	case RepairFindingProblemFailed:
+		return true
+	case RepairFindingProblemMissing:
+		return true
+	case RepairFindingProblemStopped:
+		return true
+	case RepairFindingProblemUnreadable:
+		return true
+	case RepairFindingProblemWrongRights:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepairFindingState.
+const (
+	RepairFindingStateByHand RepairFindingState = "by_hand"
+	RepairFindingStateFixed  RepairFindingState = "fixed"
+	RepairFindingStateOpen   RepairFindingState = "open"
+)
+
+// Valid indicates whether the value is a known member of the RepairFindingState enum.
+func (e RepairFindingState) Valid() bool {
+	switch e {
+	case RepairFindingStateByHand:
+		return true
+	case RepairFindingStateFixed:
+		return true
+	case RepairFindingStateOpen:
 		return true
 	default:
 		return false
@@ -1813,6 +2053,90 @@ func (e SiteCreateDatabase) Valid() bool {
 	}
 }
 
+// Defines values for SiteErrorKind.
+const (
+	SiteErrorKindApp SiteErrorKind = "app"
+	SiteErrorKindPhp SiteErrorKind = "php"
+	SiteErrorKindWeb SiteErrorKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the SiteErrorKind enum.
+func (e SiteErrorKind) Valid() bool {
+	switch e {
+	case SiteErrorKindApp:
+		return true
+	case SiteErrorKindPhp:
+		return true
+	case SiteErrorKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SiteErrorLevel.
+const (
+	SiteErrorLevelError   SiteErrorLevel = "error"
+	SiteErrorLevelFatal   SiteErrorLevel = "fatal"
+	SiteErrorLevelWarning SiteErrorLevel = "warning"
+)
+
+// Valid indicates whether the value is a known member of the SiteErrorLevel enum.
+func (e SiteErrorLevel) Valid() bool {
+	switch e {
+	case SiteErrorLevelError:
+		return true
+	case SiteErrorLevelFatal:
+		return true
+	case SiteErrorLevelWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SiteErrorState.
+const (
+	SiteErrorStateDone    SiteErrorState = "done"
+	SiteErrorStateIgnored SiteErrorState = "ignored"
+	SiteErrorStateOpen    SiteErrorState = "open"
+)
+
+// Valid indicates whether the value is a known member of the SiteErrorState enum.
+func (e SiteErrorState) Valid() bool {
+	switch e {
+	case SiteErrorStateDone:
+		return true
+	case SiteErrorStateIgnored:
+		return true
+	case SiteErrorStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SiteErrorInputState.
+const (
+	SiteErrorInputStateDone    SiteErrorInputState = "done"
+	SiteErrorInputStateIgnored SiteErrorInputState = "ignored"
+	SiteErrorInputStateOpen    SiteErrorInputState = "open"
+)
+
+// Valid indicates whether the value is a known member of the SiteErrorInputState enum.
+func (e SiteErrorInputState) Valid() bool {
+	switch e {
+	case SiteErrorInputStateDone:
+		return true
+	case SiteErrorInputStateIgnored:
+		return true
+	case SiteErrorInputStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SiteSummaryTLS.
 const (
 	SiteSummaryTLSExpired  SiteSummaryTLS = "expired"
@@ -1837,6 +2161,24 @@ func (e SiteSummaryTLS) Valid() bool {
 	case SiteSummaryTLSPending:
 		return true
 	case SiteSummaryTLSValid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SlowQueriesInputEngine.
+const (
+	SlowQueriesInputEngineMariadb    SlowQueriesInputEngine = "mariadb"
+	SlowQueriesInputEnginePostgresql SlowQueriesInputEngine = "postgresql"
+)
+
+// Valid indicates whether the value is a known member of the SlowQueriesInputEngine enum.
+func (e SlowQueriesInputEngine) Valid() bool {
+	switch e {
+	case SlowQueriesInputEngineMariadb:
+		return true
+	case SlowQueriesInputEnginePostgresql:
 		return true
 	default:
 		return false
@@ -1927,6 +2269,33 @@ func (e StackBackupReason) Valid() bool {
 	case StackBackupReasonRestore:
 		return true
 	case StackBackupReasonUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StackImageState.
+const (
+	StackImageStateBuilt   StackImageState = "built"
+	StackImageStateCurrent StackImageState = "current"
+	StackImageStateNewer   StackImageState = "newer"
+	StackImageStatePinned  StackImageState = "pinned"
+	StackImageStateUnknown StackImageState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the StackImageState enum.
+func (e StackImageState) Valid() bool {
+	switch e {
+	case StackImageStateBuilt:
+		return true
+	case StackImageStateCurrent:
+		return true
+	case StackImageStateNewer:
+		return true
+	case StackImageStatePinned:
+		return true
+	case StackImageStateUnknown:
 		return true
 	default:
 		return false
@@ -2116,6 +2485,66 @@ func (e UserUpdateRole) Valid() bool {
 	}
 }
 
+// Defines values for WordPressExtensionKind.
+const (
+	WordPressExtensionKindPlugin WordPressExtensionKind = "plugin"
+	WordPressExtensionKindTheme  WordPressExtensionKind = "theme"
+)
+
+// Valid indicates whether the value is a known member of the WordPressExtensionKind enum.
+func (e WordPressExtensionKind) Valid() bool {
+	switch e {
+	case WordPressExtensionKindPlugin:
+		return true
+	case WordPressExtensionKindTheme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WordPressExtensionChangeAction.
+const (
+	Activate   WordPressExtensionChangeAction = "activate"
+	Deactivate WordPressExtensionChangeAction = "deactivate"
+	Delete     WordPressExtensionChangeAction = "delete"
+	Look       WordPressExtensionChangeAction = "look"
+)
+
+// Valid indicates whether the value is a known member of the WordPressExtensionChangeAction enum.
+func (e WordPressExtensionChangeAction) Valid() bool {
+	switch e {
+	case Activate:
+		return true
+	case Deactivate:
+		return true
+	case Delete:
+		return true
+	case Look:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WordPressExtensionChangeKind.
+const (
+	WordPressExtensionChangeKindPlugin WordPressExtensionChangeKind = "plugin"
+	WordPressExtensionChangeKindTheme  WordPressExtensionChangeKind = "theme"
+)
+
+// Valid indicates whether the value is a known member of the WordPressExtensionChangeKind enum.
+func (e WordPressExtensionChangeKind) Valid() bool {
+	switch e {
+	case WordPressExtensionChangeKindPlugin:
+		return true
+	case WordPressExtensionChangeKindTheme:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WordPressInstallInstall.
 const (
 	WordPressInstallInstallAll   WordPressInstallInstall = "all"
@@ -2139,19 +2568,19 @@ func (e WordPressInstallInstall) Valid() bool {
 
 // Defines values for WordPressUpdateKind.
 const (
-	Core   WordPressUpdateKind = "core"
-	Plugin WordPressUpdateKind = "plugin"
-	Theme  WordPressUpdateKind = "theme"
+	WordPressUpdateKindCore   WordPressUpdateKind = "core"
+	WordPressUpdateKindPlugin WordPressUpdateKind = "plugin"
+	WordPressUpdateKindTheme  WordPressUpdateKind = "theme"
 )
 
 // Valid indicates whether the value is a known member of the WordPressUpdateKind enum.
 func (e WordPressUpdateKind) Valid() bool {
 	switch e {
-	case Core:
+	case WordPressUpdateKindCore:
 		return true
-	case Plugin:
+	case WordPressUpdateKindPlugin:
 		return true
-	case Theme:
+	case WordPressUpdateKindTheme:
 		return true
 	default:
 		return false
@@ -2167,6 +2596,24 @@ const (
 func (e PackName) Valid() bool {
 	switch e {
 	case PackNameLlm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetSlowQueriesParamsEngine.
+const (
+	GetSlowQueriesParamsEngineMariadb    GetSlowQueriesParamsEngine = "mariadb"
+	GetSlowQueriesParamsEnginePostgresql GetSlowQueriesParamsEngine = "postgresql"
+)
+
+// Valid indicates whether the value is a known member of the GetSlowQueriesParamsEngine enum.
+func (e GetSlowQueriesParamsEngine) Valid() bool {
+	switch e {
+	case GetSlowQueriesParamsEngineMariadb:
+		return true
+	case GetSlowQueriesParamsEnginePostgresql:
 		return true
 	default:
 		return false
@@ -2326,6 +2773,30 @@ func (e GetSiteLogsParamsLog) Valid() bool {
 	case GetSiteLogsParamsLogCron:
 		return true
 	case GetSiteLogsParamsLogError:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetSiteLogsParamsStatus.
+const (
+	N2Xx GetSiteLogsParamsStatus = "2xx"
+	N3Xx GetSiteLogsParamsStatus = "3xx"
+	N4Xx GetSiteLogsParamsStatus = "4xx"
+	N5Xx GetSiteLogsParamsStatus = "5xx"
+)
+
+// Valid indicates whether the value is a known member of the GetSiteLogsParamsStatus enum.
+func (e GetSiteLogsParamsStatus) Valid() bool {
+	switch e {
+	case N2Xx:
+		return true
+	case N3Xx:
+		return true
+	case N4Xx:
+		return true
+	case N5Xx:
 		return true
 	default:
 		return false
@@ -3085,6 +3556,38 @@ type ComposeFinding struct {
 	Service  string `json:"service"`
 }
 
+// ComposerInput defines model for ComposerInput.
+type ComposerInput struct {
+	// CheckPath The page to open afterwards. Missing = /
+	CheckPath *string `json:"check_path,omitempty"`
+
+	// Install false: only look
+	Install bool `json:"install"`
+}
+
+// ComposerPackage defines model for ComposerPackage.
+type ComposerPackage struct {
+	Current string `json:"current"`
+	Latest  string `json:"latest"`
+	Name    string `json:"name"`
+
+	// Newest Within what composer.json allows
+	Newest string `json:"newest"`
+}
+
+// ComposerState defines model for ComposerState.
+type ComposerState struct {
+	// CheckedAt 0: not yet
+	CheckedAt int64 `json:"checked_at"`
+
+	// Found The site is a Composer project
+	Found bool `json:"found"`
+
+	// Git Deployed from Git, so updates belong in the repository
+	Git      bool              `json:"git"`
+	Packages []ComposerPackage `json:"packages"`
+}
+
 // ConfigDiff defines model for ConfigDiff.
 type ConfigDiff struct {
 	Current string `json:"current"`
@@ -3406,6 +3909,36 @@ type DNSCheck struct {
 	PointsHere bool     `json:"points_here"`
 }
 
+// DomainRecord defines model for DomainRecord.
+type DomainRecord struct {
+	Found string            `json:"found"`
+	Hint  DomainRecordHint  `json:"hint"`
+	Kind  DomainRecordKind  `json:"kind"`
+	State DomainRecordState `json:"state"`
+}
+
+// DomainRecordHint defines model for DomainRecord.Hint.
+type DomainRecordHint string
+
+// DomainRecordKind defines model for DomainRecord.Kind.
+type DomainRecordKind string
+
+// DomainRecordState defines model for DomainRecord.State.
+type DomainRecordState string
+
+// DomainReport defines model for DomainReport.
+type DomainReport struct {
+	Addresses   []string                `json:"addresses"`
+	Certificate DomainReportCertificate `json:"certificate"`
+	Domain      string                  `json:"domain"`
+	ExpiresAt   *int64                  `json:"expires_at,omitempty"`
+	Mail        []DomainRecord          `json:"mail"`
+	PointsHere  bool                    `json:"points_here"`
+}
+
+// DomainReportCertificate defines model for DomainReport.Certificate.
+type DomainReportCertificate string
+
 // DomainRequests defines model for DomainRequests.
 type DomainRequests struct {
 	AvgMs int   `json:"avg_ms"`
@@ -3474,6 +4007,17 @@ type Error struct {
 	Field   *string `json:"field,omitempty"`
 	Message string  `json:"message"`
 }
+
+// ErrorPage defines model for ErrorPage.
+type ErrorPage struct {
+	Code ErrorPageCode `json:"code"`
+
+	// Path Such as /404.html
+	Path string `json:"path"`
+}
+
+// ErrorPageCode defines model for ErrorPage.Code.
+type ErrorPageCode int
 
 // Etag defines model for Etag.
 type Etag struct {
@@ -3597,15 +4141,19 @@ type GitDeploy struct {
 	// AvailableSteps Build steps the server runs
 	AvailableSteps []string `json:"available_steps"`
 	Build          []string `json:"build"`
-	Current        string   `json:"current"`
-	DeployKey      string   `json:"deploy_key"`
-	Keep           int      `json:"keep"`
-	LastCommit     string   `json:"last_commit"`
-	LastDeployAt   int64    `json:"last_deploy_at"`
-	Ref            string   `json:"ref"`
-	Releases       []string `json:"releases"`
-	Repository     string   `json:"repository"`
-	Shared         []string `json:"shared"`
+
+	// CheckPath Empty = no check
+	CheckPath    *string          `json:"check_path,omitempty"`
+	Current      string           `json:"current"`
+	DeployKey    string           `json:"deploy_key"`
+	Keep         int              `json:"keep"`
+	LastCommit   string           `json:"last_commit"`
+	LastDeployAt int64            `json:"last_deploy_at"`
+	Previews     *PreviewSettings `json:"previews,omitempty"`
+	Ref          string           `json:"ref"`
+	Releases     []string         `json:"releases"`
+	Repository   string           `json:"repository"`
+	Shared       []string         `json:"shared"`
 
 	// WebhookSecretSet A secret was created, so a webhook may be using it
 	WebhookSecretSet bool   `json:"webhook_secret_set"`
@@ -3614,11 +4162,15 @@ type GitDeploy struct {
 
 // GitDeployInput defines model for GitDeployInput.
 type GitDeployInput struct {
-	Build      []string `json:"build"`
-	Keep       int      `json:"keep"`
-	Ref        string   `json:"ref"`
-	Repository string   `json:"repository"`
-	Shared     []string `json:"shared"`
+	Build []string `json:"build"`
+
+	// CheckPath Opened after a deploy; if it fails, the release from before comes back. Empty = no check; missing = as stored
+	CheckPath  *string          `json:"check_path,omitempty"`
+	Keep       int              `json:"keep"`
+	Previews   *PreviewSettings `json:"previews,omitempty"`
+	Ref        string           `json:"ref"`
+	Repository string           `json:"repository"`
+	Shared     []string         `json:"shared"`
 }
 
 // Hardware Unknown values are empty or 0
@@ -3915,6 +4467,8 @@ type LogCount struct {
 
 // LogLines defines model for LogLines.
 type LogLines struct {
+	// Cut The log is longer than what was searched
+	Cut   *bool    `json:"cut,omitempty"`
 	Lines []string `json:"lines"`
 }
 
@@ -4503,6 +5057,46 @@ type PhpVersionInput struct {
 	Version string  `json:"version"`
 }
 
+// Preview defines model for Preview.
+type Preview struct {
+	Branch string `json:"branch"`
+
+	// DeletedAt When the panel will delete it
+	DeletedAt int64  `json:"deleted_at"`
+	Domain    string `json:"domain"`
+
+	// HTTPS It has a certificate
+	HTTPS *bool  `json:"https,omitempty"`
+	Name  string `json:"name"`
+
+	// Password Only for whoever may change the site. The user is preview
+	Password *string `json:"password,omitempty"`
+	PushedAt int64   `json:"pushed_at"`
+	SiteID   int64   `json:"site_id"`
+	State    string  `json:"state"`
+}
+
+// PreviewCreate defines model for PreviewCreate.
+type PreviewCreate struct {
+	Branch string `json:"branch"`
+}
+
+// PreviewSettings defines model for PreviewSettings.
+type PreviewSettings struct {
+	// Databases Copy the databases of the site
+	Databases bool `json:"databases"`
+
+	// Domain Previews get names below it, such as fix-menu.preview.example.com
+	Domain string `json:"domain"`
+
+	// Enabled A push to another branch deploys it to a site of its own
+	Enabled bool `json:"enabled"`
+
+	// KeepDays Deleted so long after the last push
+	KeepDays int `json:"keep_days"`
+	Max      int `json:"max"`
+}
+
 // Probe defines model for Probe.
 type Probe struct {
 	Plan    *ProbePlan    `json:"plan,omitempty"`
@@ -4742,6 +5336,43 @@ type RenameInput struct {
 	To        string `json:"to"`
 }
 
+// RepairFinding defines model for RepairFinding.
+type RepairFinding struct {
+	Area    RepairFindingArea    `json:"area"`
+	Name    string               `json:"name"`
+	Problem RepairFindingProblem `json:"problem"`
+	Site    string               `json:"site"`
+
+	// SiteID 0: the server itself
+	SiteID int64              `json:"site_id"`
+	State  RepairFindingState `json:"state"`
+}
+
+// RepairFindingArea defines model for RepairFinding.Area.
+type RepairFindingArea string
+
+// RepairFindingProblem defines model for RepairFinding.Problem.
+type RepairFindingProblem string
+
+// RepairFindingState defines model for RepairFinding.State.
+type RepairFindingState string
+
+// RepairInput defines model for RepairInput.
+type RepairInput struct {
+	// Fix false: only look
+	Fix bool `json:"fix"`
+}
+
+// RepairReport defines model for RepairReport.
+type RepairReport struct {
+	// CheckedAt 0: never
+	CheckedAt int64           `json:"checked_at"`
+	Findings  []RepairFinding `json:"findings"`
+
+	// Fixed The last run also put things right
+	Fixed bool `json:"fixed"`
+}
+
 // RequestPoint defines model for RequestPoint.
 type RequestPoint struct {
 	At       int64 `json:"at"`
@@ -4962,12 +5593,15 @@ type SiteBackupPlan struct {
 
 // SiteConfig defines model for SiteConfig.
 type SiteConfig struct {
-	AllowIps          []string       `json:"allow_ips"`
-	BasicAuthUsers    []string       `json:"basic_auth_users"`
-	Command           []string       `json:"command"`
-	DenyIps           []string       `json:"deny_ips"`
-	Docroot           string         `json:"docroot"`
-	Domains           []string       `json:"domains"`
+	AllowIps       []string `json:"allow_ips"`
+	BasicAuthUsers []string `json:"basic_auth_users"`
+	Command        []string `json:"command"`
+	DenyIps        []string `json:"deny_ips"`
+	Docroot        string   `json:"docroot"`
+	Domains        []string `json:"domains"`
+
+	// ErrorPages Files of the site to show for an error. Not for apps and proxies
+	ErrorPages        *[]ErrorPage   `json:"error_pages,omitempty"`
 	FrontController   bool           `json:"front_controller"`
 	HotlinkProtection bool           `json:"hotlink_protection"`
 	Hsts              bool           `json:"hsts"`
@@ -4995,14 +5629,18 @@ type SiteConfig struct {
 	Php         PhpSettings            `json:"php"`
 
 	// PhpPerVisitor How many PHP requests of one visitor run or wait at the same time. 0, the default: 100, or twice php.max_children if that is more
-	PhpPerVisitor   *int       `json:"php_per_visitor,omitempty"`
-	PhpVersion      string     `json:"php_version"`
-	Port            int        `json:"port"`
+	PhpPerVisitor *int   `json:"php_per_visitor,omitempty"`
+	PhpVersion    string `json:"php_version"`
+	Port          int    `json:"port"`
+
+	// ProtectedPaths The password only asks below these paths. Empty or missing = everywhere
+	ProtectedPaths  *[]string  `json:"protected_paths,omitempty"`
 	RateLimitRps    int        `json:"rate_limit_rps"`
 	RedirectDomains []string   `json:"redirect_domains"`
 	Redirects       []Redirect `json:"redirects"`
 	RedisMb         int        `json:"redis_mb"`
 	Snippet         string     `json:"snippet"`
+	Workers         *[]Worker  `json:"workers,omitempty"`
 	WritablePaths   []string   `json:"writable_paths"`
 }
 
@@ -5056,6 +5694,45 @@ type SiteDiagnosis struct {
 	State    string        `json:"state"`
 	Units    []Unit        `json:"units"`
 	Uptime   []UptimeCheck `json:"uptime"`
+}
+
+// SiteError defines model for SiteError.
+type SiteError struct {
+	Count   int64          `json:"count"`
+	FirstAt int64          `json:"first_at"`
+	ID      int64          `json:"id"`
+	Kind    SiteErrorKind  `json:"kind"`
+	LastAt  int64          `json:"last_at"`
+	Level   SiteErrorLevel `json:"level"`
+	Message string         `json:"message"`
+	Place   string         `json:"place"`
+
+	// SinceDeploy First seen after the last deploy
+	SinceDeploy bool           `json:"since_deploy"`
+	State       SiteErrorState `json:"state"`
+}
+
+// SiteErrorKind defines model for SiteError.Kind.
+type SiteErrorKind string
+
+// SiteErrorLevel defines model for SiteError.Level.
+type SiteErrorLevel string
+
+// SiteErrorState defines model for SiteError.State.
+type SiteErrorState string
+
+// SiteErrorInput defines model for SiteErrorInput.
+type SiteErrorInput struct {
+	State SiteErrorInputState `json:"state"`
+}
+
+// SiteErrorInputState defines model for SiteErrorInput.State.
+type SiteErrorInputState string
+
+// SiteErrors defines model for SiteErrors.
+type SiteErrors struct {
+	CheckedAt int64       `json:"checked_at"`
+	Errors    []SiteError `json:"errors"`
 }
 
 // SiteHoles defines model for SiteHoles.
@@ -5116,6 +5793,60 @@ type SkippedSite struct {
 	SiteID int64  `json:"site_id"`
 }
 
+// SlowPage defines model for SlowPage.
+type SlowPage struct {
+	AvgMs int64  `json:"avg_ms"`
+	Count int64  `json:"count"`
+	MaxMs int64  `json:"max_ms"`
+	Path  string `json:"path"`
+}
+
+// SlowPages defines model for SlowPages.
+type SlowPages struct {
+	// Cut The log is longer than what was read
+	Cut   bool       `json:"cut"`
+	Pages []SlowPage `json:"pages"`
+}
+
+// SlowQueries defines model for SlowQueries.
+type SlowQueries struct {
+	// NeedsRestart The first recording has to restart PostgreSQL once
+	NeedsRestart *bool       `json:"needs_restart,omitempty"`
+	Queries      []SlowQuery `json:"queries"`
+
+	// Started 0: never
+	Started int64 `json:"started"`
+
+	// Until 0: not recording
+	Until int64 `json:"until"`
+}
+
+// SlowQueriesInput defines model for SlowQueriesInput.
+type SlowQueriesInput struct {
+	Engine SlowQueriesInputEngine `json:"engine"`
+
+	// Minutes 0: stop
+	Minutes int `json:"minutes"`
+
+	// Restart PostgreSQL may restart once, if needs_restart
+	Restart  *bool `json:"restart,omitempty"`
+	SlowerMs int   `json:"slower_ms"`
+}
+
+// SlowQueriesInputEngine defines model for SlowQueriesInput.Engine.
+type SlowQueriesInputEngine string
+
+// SlowQuery defines model for SlowQuery.
+type SlowQuery struct {
+	Count    int64  `json:"count"`
+	Database string `json:"database"`
+	MaxMs    int64  `json:"max_ms"`
+
+	// Query Without its values
+	Query   string `json:"query"`
+	TotalMs int64  `json:"total_ms"`
+}
+
 // Snapshot defines model for Snapshot.
 type Snapshot struct {
 	// Download Whether downloadBackup works, which needs a ZIP on this server
@@ -5139,6 +5870,15 @@ type Software struct {
 	// CheckedAt Last look at the package servers. 0: not yet
 	CheckedAt int64     `json:"checked_at"`
 	Programs  []Program `json:"programs"`
+}
+
+// SourceNotice Copyright notice as the data source sends it
+type SourceNotice struct {
+	License string `json:"license"`
+
+	// Link An https address, or empty
+	Link   string `json:"link"`
+	Notice string `json:"notice"`
 }
 
 // SSHConfirm defines model for SshConfirm.
@@ -5229,9 +5969,12 @@ type Stack struct {
 		Name  string `json:"name"`
 		Title string `json:"title"`
 	} `json:"modules,omitempty"`
-	Name   string      `json:"name"`
-	Ports  []StackPort `json:"ports"`
-	Recipe string      `json:"recipe"`
+	Name string `json:"name"`
+
+	// NewerImages The last look found newer images. Missing: none known
+	NewerImages *bool       `json:"newer_images,omitempty"`
+	Ports       []StackPort `json:"ports"`
+	Recipe      string      `json:"recipe"`
 
 	// RestartNeeded The stack's Docker daemon still runs a version that an update replaced. Missing when the agent can't say
 	RestartNeeded *bool  `json:"restart_needed,omitempty"`
@@ -5288,6 +6031,22 @@ type StackField struct {
 	Name  string  `json:"name"`
 	Set   bool    `json:"set"`
 	Value *string `json:"value,omitempty"`
+}
+
+// StackImage defines model for StackImage.
+type StackImage struct {
+	Image string          `json:"image"`
+	State StackImageState `json:"state"`
+}
+
+// StackImageState defines model for StackImage.State.
+type StackImageState string
+
+// StackImages defines model for StackImages.
+type StackImages struct {
+	// CheckedAt 0: not yet
+	CheckedAt int64        `json:"checked_at"`
+	Images    []StackImage `json:"images"`
 }
 
 // StackInput defines model for StackInput.
@@ -5633,6 +6392,62 @@ type WordPressAuto struct {
 	AutoUpdate bool `json:"auto_update"`
 }
 
+// WordPressExtension defines model for WordPressExtension.
+type WordPressExtension struct {
+	Active bool `json:"active"`
+
+	// Holes Known holes in this version
+	Holes   int                    `json:"holes"`
+	Kind    WordPressExtensionKind `json:"kind"`
+	Name    string                 `json:"name"`
+	Slug    string                 `json:"slug"`
+	Update  string                 `json:"update"`
+	Version string                 `json:"version"`
+}
+
+// WordPressExtensionKind defines model for WordPressExtension.Kind.
+type WordPressExtensionKind string
+
+// WordPressExtensionChange defines model for WordPressExtensionChange.
+type WordPressExtensionChange struct {
+	Action WordPressExtensionChangeAction `json:"action"`
+	Kind   *WordPressExtensionChangeKind  `json:"kind,omitempty"`
+	Slug   *string                        `json:"slug,omitempty"`
+}
+
+// WordPressExtensionChangeAction defines model for WordPressExtensionChange.Action.
+type WordPressExtensionChangeAction string
+
+// WordPressExtensionChangeKind defines model for WordPressExtensionChange.Kind.
+type WordPressExtensionChangeKind string
+
+// WordPressExtensions defines model for WordPressExtensions.
+type WordPressExtensions struct {
+	// CheckedAt 0: not yet
+	CheckedAt  int64                `json:"checked_at"`
+	Extensions []WordPressExtension `json:"extensions"`
+	Version    string               `json:"version"`
+}
+
+// WordPressHoles defines model for WordPressHoles.
+type WordPressHoles struct {
+	CheckedAt int64 `json:"checked_at"`
+	Enabled   bool  `json:"enabled"`
+	KeySet    bool  `json:"key_set"`
+
+	// Notices Missing before the first look
+	Notices *[]SourceNotice `json:"notices,omitempty"`
+	Sites   []SiteHoles     `json:"sites"`
+}
+
+// WordPressHolesInput defines model for WordPressHolesInput.
+type WordPressHolesInput struct {
+	Enabled bool `json:"enabled"`
+
+	// Key Missing = keep the stored one, empty = remove it. Never returned
+	Key *string `json:"key,omitempty"`
+}
+
 // WordPressInstall defines model for WordPressInstall.
 type WordPressInstall struct {
 	// Install none: only look; minor: WordPress stays on its branch, such as 7.0
@@ -5675,6 +6490,17 @@ type WordPressUpdate struct {
 // WordPressUpdateKind defines model for WordPressUpdate.Kind.
 type WordPressUpdateKind string
 
+// Worker A command that runs all the time, such as the consumer of a queue. It starts anew after each deploy
+type Worker struct {
+	Command []string `json:"command"`
+	Count   int      `json:"count"`
+
+	// MaxHours Started anew after so long. 0 or missing: never
+	MaxHours *int   `json:"max_hours,omitempty"`
+	MemoryMb int    `json:"memory_mb"`
+	Name     string `json:"name"`
+}
+
 // AiProviderID defines model for AiProviderID.
 type AiProviderID = string
 
@@ -5711,6 +6537,14 @@ type ListChangeSetsParams struct {
 type ListDatabasesParams struct {
 	SiteID *int64 `form:"site_id,omitempty" json:"site_id,omitempty"`
 }
+
+// GetSlowQueriesParams defines parameters for GetSlowQueries.
+type GetSlowQueriesParams struct {
+	Engine *GetSlowQueriesParamsEngine `form:"engine,omitempty" json:"engine,omitempty"`
+}
+
+// GetSlowQueriesParamsEngine defines parameters for GetSlowQueries.
+type GetSlowQueriesParamsEngine string
 
 // CheckDNSParams defines parameters for CheckDNS.
 type CheckDNSParams struct {
@@ -5870,10 +6704,21 @@ type SearchFilesParams struct {
 type GetSiteLogsParams struct {
 	Log   GetSiteLogsParamsLog `form:"log" json:"log"`
 	Lines *int                 `form:"lines,omitempty" json:"lines,omitempty"`
+
+	// Search Only lines with this text, such as a path or an address as the log shows it
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Status Only of the access log
+	Status *GetSiteLogsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	From   *int64                   `form:"from,omitempty" json:"from,omitempty"`
+	To     *int64                   `form:"to,omitempty" json:"to,omitempty"`
 }
 
 // GetSiteLogsParamsLog defines parameters for GetSiteLogs.
 type GetSiteLogsParamsLog string
+
+// GetSiteLogsParamsStatus defines parameters for GetSiteLogs.
+type GetSiteLogsParamsStatus string
 
 // GetSiteRequestsParams defines parameters for GetSiteRequests.
 type GetSiteRequestsParams struct {
@@ -5881,6 +6726,11 @@ type GetSiteRequestsParams struct {
 
 	// Domain Only the points of this domain. Empty means names the site doesn't list.
 	Domain *string `form:"domain,omitempty" json:"domain,omitempty"`
+}
+
+// GetSlowPagesParams defines parameters for GetSlowPages.
+type GetSlowPagesParams struct {
+	Hours *int `form:"hours,omitempty" json:"hours,omitempty"`
 }
 
 // GetSiteTrafficParams defines parameters for GetSiteTraffic.
@@ -5995,6 +6845,9 @@ type SetDatabaseMemoryJSONRequestBody = DatabaseMemoryInput
 // CreateDatabaseJSONRequestBody defines body for CreateDatabase for application/json ContentType.
 type CreateDatabaseJSONRequestBody = DatabaseInput
 
+// SetSlowQueriesJSONRequestBody defines body for SetSlowQueries for application/json ContentType.
+type SetSlowQueriesJSONRequestBody = SlowQueriesInput
+
 // ImportDatabaseJSONRequestBody defines body for ImportDatabase for application/json ContentType.
 type ImportDatabaseJSONRequestBody = DatabaseImport
 
@@ -6061,8 +6914,14 @@ type ReauthJSONRequestBody = ReauthInput
 // ReauthPasskeyFinishJSONRequestBody defines body for ReauthPasskeyFinish for application/json ContentType.
 type ReauthPasskeyFinishJSONRequestBody = WebAuthnResponse
 
+// StartRepairJSONRequestBody defines body for StartRepair for application/json ContentType.
+type StartRepairJSONRequestBody = RepairInput
+
 // SetKnownHolesJSONRequestBody defines body for SetKnownHoles for application/json ContentType.
 type SetKnownHolesJSONRequestBody = KnownHolesInput
+
+// SetWordPressHolesJSONRequestBody defines body for SetWordPressHoles for application/json ContentType.
+type SetWordPressHolesJSONRequestBody = WordPressHolesInput
 
 // UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
 type UpdateSettingsJSONRequestBody = PanelSettings
@@ -6097,6 +6956,9 @@ type SetBasicAuthJSONRequestBody = BasicAuthInput
 // CloneSiteJSONRequestBody defines body for CloneSite for application/json ContentType.
 type CloneSiteJSONRequestBody = CloneInput
 
+// UpdateComposerJSONRequestBody defines body for UpdateComposer for application/json ContentType.
+type UpdateComposerJSONRequestBody = ComposerInput
+
 // CreateCronJSONRequestBody defines body for CreateCron for application/json ContentType.
 type CreateCronJSONRequestBody = CronInput
 
@@ -6108,6 +6970,9 @@ type SetEnvJSONRequestBody = EnvInput
 
 // SetEnvBatchJSONRequestBody defines body for SetEnvBatch for application/json ContentType.
 type SetEnvBatchJSONRequestBody = EnvBatch
+
+// SetSiteErrorJSONRequestBody defines body for SetSiteError for application/json ContentType.
+type SetSiteErrorJSONRequestBody = SiteErrorInput
 
 // ArchiveFilesJSONRequestBody defines body for ArchiveFiles for application/json ContentType.
 type ArchiveFilesJSONRequestBody = PathInput
@@ -6142,6 +7007,9 @@ type RollbackSiteJSONRequestBody = ReleaseInput
 // PreviewSiteJSONRequestBody defines body for PreviewSite for application/json ContentType.
 type PreviewSiteJSONRequestBody = SitePatch
 
+// CreatePreviewJSONRequestBody defines body for CreatePreview for application/json ContentType.
+type CreatePreviewJSONRequestBody = PreviewCreate
+
 // AddSSHKeyJSONRequestBody defines body for AddSSHKey for application/json ContentType.
 type AddSSHKeyJSONRequestBody = SSHKeyInput
 
@@ -6156,6 +7024,9 @@ type InstallWordPressJSONRequestBody = WordPressSetup
 
 // SetWordPressUpdatesJSONRequestBody defines body for SetWordPressUpdates for application/json ContentType.
 type SetWordPressUpdatesJSONRequestBody = WordPressAuto
+
+// ChangeWordPressExtensionJSONRequestBody defines body for ChangeWordPressExtension for application/json ContentType.
+type ChangeWordPressExtensionJSONRequestBody = WordPressExtensionChange
 
 // UpdateWordPressJSONRequestBody defines body for UpdateWordPress for application/json ContentType.
 type UpdateWordPressJSONRequestBody = WordPressInstall
@@ -6447,6 +7318,12 @@ type ServerInterface interface {
 	// CreateDatabase Create a database with its own user
 	// (POST /databases)
 	CreateDatabase(w http.ResponseWriter, r *http.Request)
+	// GetSlowQueries Slow queries of the current or last recording
+	// (GET /databases/slow)
+	GetSlowQueries(w http.ResponseWriter, r *http.Request, params GetSlowQueriesParams)
+	// SetSlowQueries Record slow queries for a while, or stop
+	// (PUT /databases/slow)
+	SetSlowQueries(w http.ResponseWriter, r *http.Request)
 	// DropDatabase Drop a database after a last dump
 	// (DELETE /databases/{id})
 	DropDatabase(w http.ResponseWriter, r *http.Request, id int64)
@@ -6648,6 +7525,12 @@ type ServerInterface interface {
 	// ListRecipes App catalog
 	// (GET /recipes)
 	ListRecipes(w http.ResponseWriter, r *http.Request)
+	// GetRepair What the last look found
+	// (GET /repair)
+	GetRepair(w http.ResponseWriter, r *http.Request)
+	// StartRepair Compare services, files and sites with the settings of the panel, and put right what differs if asked
+	// (POST /repair)
+	StartRepair(w http.ResponseWriter, r *http.Request)
 	// ListRevisions Earlier settings
 	// (GET /revisions)
 	ListRevisions(w http.ResponseWriter, r *http.Request, params ListRevisionsParams)
@@ -6672,6 +7555,15 @@ type ServerInterface interface {
 	// SetKnownHoles Look for known holes in PHP packages once a day, or not
 	// (PUT /security/holes)
 	SetKnownHoles(w http.ResponseWriter, r *http.Request)
+	// GetWordPressHoles Known holes in plugins, themes and WordPress itself
+	// (GET /security/wordpress-holes)
+	GetWordPressHoles(w http.ResponseWriter, r *http.Request)
+	// CheckWordPressHoles Look for known holes now
+	// (POST /security/wordpress-holes)
+	CheckWordPressHoles(w http.ResponseWriter, r *http.Request)
+	// SetWordPressHoles Set the Wordfence key, and look once a day or not
+	// (PUT /security/wordpress-holes)
+	SetWordPressHoles(w http.ResponseWriter, r *http.Request)
 	// FixSecurityCheck Fix one finding
 	// (POST /security/{check}/fix)
 	FixSecurityCheck(w http.ResponseWriter, r *http.Request, check string)
@@ -6747,6 +7639,12 @@ type ServerInterface interface {
 	// CloneSite Copy a site, optionally as staging
 	// (POST /sites/{site_id}/clone)
 	CloneSite(w http.ResponseWriter, r *http.Request, siteID int64)
+	// GetComposer Composer packages with newer versions, from the last look
+	// (GET /sites/{site_id}/composer)
+	GetComposer(w http.ResponseWriter, r *http.Request, siteID int64)
+	// UpdateComposer Look for newer Composer packages, or install them. The site goes back if it stops working
+	// (POST /sites/{site_id}/composer)
+	UpdateComposer(w http.ResponseWriter, r *http.Request, siteID int64)
 	// ListCron Scheduled commands
 	// (GET /sites/{site_id}/cron)
 	ListCron(w http.ResponseWriter, r *http.Request, siteID int64)
@@ -6765,6 +7663,9 @@ type ServerInterface interface {
 	// DiagnoseSite What is wrong with a site
 	// (GET /sites/{site_id}/diagnosis)
 	DiagnoseSite(w http.ResponseWriter, r *http.Request, siteID int64)
+	// CheckSiteDomains Look up the DNS, certificate and mail records of the domains of a site
+	// (GET /sites/{site_id}/domain-check)
+	CheckSiteDomains(w http.ResponseWriter, r *http.Request, siteID int64)
 	// ListDumps Database dumps in the backups folder of a site, newest first
 	// (GET /sites/{site_id}/dumps)
 	ListDumps(w http.ResponseWriter, r *http.Request, siteID int64)
@@ -6783,6 +7684,15 @@ type ServerInterface interface {
 	// SetEnvBatch Set several environment variables with one restart
 	// (PUT /sites/{site_id}/env/batch)
 	SetEnvBatch(w http.ResponseWriter, r *http.Request, siteID int64)
+	// ListSiteErrors Errors of a site, equal ones counted together
+	// (GET /sites/{site_id}/errors)
+	ListSiteErrors(w http.ResponseWriter, r *http.Request, siteID int64)
+	// ReadSiteErrors Look for new errors now
+	// (POST /sites/{site_id}/errors)
+	ReadSiteErrors(w http.ResponseWriter, r *http.Request, siteID int64)
+	// SetSiteError Mark an error as open, done or ignored
+	// (PUT /sites/{site_id}/errors/{error_id})
+	SetSiteError(w http.ResponseWriter, r *http.Request, siteID int64, errorID int64)
 	// ListFiles List a folder
 	// (GET /sites/{site_id}/files)
 	ListFiles(w http.ResponseWriter, r *http.Request, siteID int64, params ListFilesParams)
@@ -6852,6 +7762,12 @@ type ServerInterface interface {
 	// PreviewSite Config before and after a change
 	// (POST /sites/{site_id}/preview)
 	PreviewSite(w http.ResponseWriter, r *http.Request, siteID int64)
+	// ListPreviews Branches with a site of their own
+	// (GET /sites/{site_id}/previews)
+	ListPreviews(w http.ResponseWriter, r *http.Request, siteID int64)
+	// CreatePreview Deploy a branch to a site of its own
+	// (POST /sites/{site_id}/previews)
+	CreatePreview(w http.ResponseWriter, r *http.Request, siteID int64)
 	// PurgeSite Delete a trashed site for good
 	// (POST /sites/{site_id}/purge)
 	PurgeSite(w http.ResponseWriter, r *http.Request, siteID int64)
@@ -6873,6 +7789,9 @@ type ServerInterface interface {
 	// ScanSite Scan files for web shells
 	// (POST /sites/{site_id}/scan)
 	ScanSite(w http.ResponseWriter, r *http.Request, siteID int64)
+	// GetSlowPages Paths that took longest
+	// (GET /sites/{site_id}/slow-pages)
+	GetSlowPages(w http.ResponseWriter, r *http.Request, siteID int64, params GetSlowPagesParams)
 	// ListSSHKeys SFTP keys
 	// (GET /sites/{site_id}/ssh-keys)
 	ListSSHKeys(w http.ResponseWriter, r *http.Request, siteID int64)
@@ -6912,6 +7831,12 @@ type ServerInterface interface {
 	// SetWordPressUpdates Update WordPress on its own or not
 	// (PUT /sites/{site_id}/wordpress)
 	SetWordPressUpdates(w http.ResponseWriter, r *http.Request, siteID int64)
+	// ListWordPressExtensions Plugins and themes, from the last look
+	// (GET /sites/{site_id}/wordpress/extensions)
+	ListWordPressExtensions(w http.ResponseWriter, r *http.Request, siteID int64)
+	// ChangeWordPressExtension Look again, switch a plugin on or off, or delete a plugin or theme
+	// (POST /sites/{site_id}/wordpress/extensions)
+	ChangeWordPressExtension(w http.ResponseWriter, r *http.Request, siteID int64)
 	// UpdateWordPress Look for updates of WordPress, its plugins and themes, or install them. A site with a backup target is backed up first
 	// (POST /sites/{site_id}/wordpress/updates)
 	UpdateWordPress(w http.ResponseWriter, r *http.Request, siteID int64)
@@ -6954,6 +7879,15 @@ type ServerInterface interface {
 	// StackConsole Send a command to the console
 	// (POST /stacks/{id}/console)
 	StackConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// GetStackImages Images of a stack and whether newer ones exist, from the last look
+	// (GET /stacks/{id}/images)
+	GetStackImages(w http.ResponseWriter, r *http.Request, id int64)
+	// CheckStackImages Ask the registries for newer images
+	// (POST /stacks/{id}/images)
+	CheckStackImages(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateStackImages Back up a stack, start it with the newest images and go back if it does not run
+	// (POST /stacks/{id}/images/update)
+	UpdateStackImages(w http.ResponseWriter, r *http.Request, id int64)
 	// GetStackLogs Log lines
 	// (GET /stacks/{id}/logs)
 	GetStackLogs(w http.ResponseWriter, r *http.Request, id int64, params GetStackLogsParams)
@@ -8451,6 +9385,53 @@ func (siw *ServerInterfaceWrapper) CreateDatabase(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetSlowQueries operation middleware
+func (siw *ServerInterfaceWrapper) GetSlowQueries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSlowQueriesParams
+
+	// ------------- Optional query parameter "engine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "engine", r.URL.Query(), &params.Engine, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "engine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "engine", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSlowQueries(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSlowQueries operation middleware
+func (siw *ServerInterfaceWrapper) SetSlowQueries(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSlowQueries(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DropDatabase operation middleware
 func (siw *ServerInterfaceWrapper) DropDatabase(w http.ResponseWriter, r *http.Request) {
 
@@ -9870,6 +10851,34 @@ func (siw *ServerInterfaceWrapper) ListRecipes(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetRepair operation middleware
+func (siw *ServerInterfaceWrapper) GetRepair(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepair(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartRepair operation middleware
+func (siw *ServerInterfaceWrapper) StartRepair(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartRepair(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRevisions operation middleware
 func (siw *ServerInterfaceWrapper) ListRevisions(w http.ResponseWriter, r *http.Request) {
 
@@ -10074,6 +11083,48 @@ func (siw *ServerInterfaceWrapper) SetKnownHoles(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetKnownHoles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWordPressHoles operation middleware
+func (siw *ServerInterfaceWrapper) GetWordPressHoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWordPressHoles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckWordPressHoles operation middleware
+func (siw *ServerInterfaceWrapper) CheckWordPressHoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckWordPressHoles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWordPressHoles operation middleware
+func (siw *ServerInterfaceWrapper) SetWordPressHoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWordPressHoles(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10705,6 +11756,58 @@ func (siw *ServerInterfaceWrapper) CloneSite(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetComposer operation middleware
+func (siw *ServerInterfaceWrapper) GetComposer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetComposer(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateComposer operation middleware
+func (siw *ServerInterfaceWrapper) UpdateComposer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateComposer(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListCron operation middleware
 func (siw *ServerInterfaceWrapper) ListCron(w http.ResponseWriter, r *http.Request) {
 
@@ -10879,6 +11982,32 @@ func (siw *ServerInterfaceWrapper) DiagnoseSite(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DiagnoseSite(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckSiteDomains operation middleware
+func (siw *ServerInterfaceWrapper) CheckSiteDomains(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckSiteDomains(w, r, siteID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11067,6 +12196,93 @@ func (siw *ServerInterfaceWrapper) SetEnvBatch(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetEnvBatch(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSiteErrors operation middleware
+func (siw *ServerInterfaceWrapper) ListSiteErrors(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSiteErrors(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadSiteErrors operation middleware
+func (siw *ServerInterfaceWrapper) ReadSiteErrors(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadSiteErrors(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetSiteError operation middleware
+func (siw *ServerInterfaceWrapper) SetSiteError(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "error_id" -------------
+	var errorID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "error_id", r.PathValue("error_id"), &errorID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetSiteError(w, r, siteID, errorID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11814,6 +13030,58 @@ func (siw *ServerInterfaceWrapper) GetSiteLogs(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetSiteLogs(w, r, siteID, params)
 	}))
@@ -11868,6 +13136,58 @@ func (siw *ServerInterfaceWrapper) PreviewSite(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewSite(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPreviews operation middleware
+func (siw *ServerInterfaceWrapper) ListPreviews(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPreviews(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePreview operation middleware
+func (siw *ServerInterfaceWrapper) CreatePreview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePreview(w, r, siteID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12079,6 +13399,48 @@ func (siw *ServerInterfaceWrapper) ScanSite(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ScanSite(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSlowPages operation middleware
+func (siw *ServerInterfaceWrapper) GetSlowPages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSlowPagesParams
+
+	// ------------- Optional query parameter "hours" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hours", r.URL.Query(), &params.Hours, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hours"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hours", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSlowPages(w, r, siteID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12491,6 +13853,58 @@ func (siw *ServerInterfaceWrapper) SetWordPressUpdates(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListWordPressExtensions operation middleware
+func (siw *ServerInterfaceWrapper) ListWordPressExtensions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWordPressExtensions(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeWordPressExtension operation middleware
+func (siw *ServerInterfaceWrapper) ChangeWordPressExtension(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeWordPressExtension(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdateWordPress operation middleware
 func (siw *ServerInterfaceWrapper) UpdateWordPress(w http.ResponseWriter, r *http.Request) {
 
@@ -12822,6 +14236,84 @@ func (siw *ServerInterfaceWrapper) StackConsole(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StackConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStackImages operation middleware
+func (siw *ServerInterfaceWrapper) GetStackImages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStackImages(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckStackImages operation middleware
+func (siw *ServerInterfaceWrapper) CheckStackImages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckStackImages(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateStackImages operation middleware
+func (siw *ServerInterfaceWrapper) UpdateStackImages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateStackImages(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13985,6 +15477,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/diagnosis", wrapper.DiagnoseSite)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/units", wrapper.GetSiteUnits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/logs", wrapper.GetSiteLogs)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/domain-check", wrapper.CheckSiteDomains)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/slow-pages", wrapper.GetSlowPages)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/errors", wrapper.ListSiteErrors)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/errors", wrapper.ReadSiteErrors)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sites/{site_id}/errors/{error_id}", wrapper.SetSiteError)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/composer", wrapper.GetComposer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/composer", wrapper.UpdateComposer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/wordpress/extensions", wrapper.ListWordPressExtensions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/wordpress/extensions", wrapper.ChangeWordPressExtension)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/previews", wrapper.ListPreviews)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/previews", wrapper.CreatePreview)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/traffic", wrapper.GetSiteTraffic)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/requests", wrapper.GetSiteRequests)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sites/{site_id}/env", wrapper.DeleteEnv)
@@ -14044,6 +15547,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/upload", wrapper.UploadCertificate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/{id}/renew", wrapper.RenewCertificate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/certificates/{id}", wrapper.DeleteCertificate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/databases/slow", wrapper.GetSlowQueries)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/databases/slow", wrapper.SetSlowQueries)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/repair", wrapper.GetRepair)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/repair", wrapper.StartRepair)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/images", wrapper.GetStackImages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images", wrapper.CheckStackImages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images/update", wrapper.UpdateStackImages)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security/wordpress-holes", wrapper.GetWordPressHoles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/security/wordpress-holes", wrapper.CheckWordPressHoles)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/security/wordpress-holes", wrapper.SetWordPressHoles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-check", wrapper.CheckDNS)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/dns-accounts", wrapper.ListDNSAccounts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/dns-accounts", wrapper.CreateDNSAccount)
@@ -16721,6 +18234,78 @@ func (response CreateDatabasedefaultJSONResponse) VisitCreateDatabaseResponse(w 
 	return err
 }
 
+type GetSlowQueriesRequestObject struct {
+	Params GetSlowQueriesParams
+}
+
+type GetSlowQueriesResponseObject interface {
+	VisitGetSlowQueriesResponse(w http.ResponseWriter) error
+}
+
+type GetSlowQueries200JSONResponse SlowQueries
+
+func (response GetSlowQueries200JSONResponse) VisitGetSlowQueriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSlowQueriesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSlowQueriesdefaultJSONResponse) VisitGetSlowQueriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSlowQueriesRequestObject struct {
+	Body *SetSlowQueriesJSONRequestBody
+}
+
+type SetSlowQueriesResponseObject interface {
+	VisitSetSlowQueriesResponse(w http.ResponseWriter) error
+}
+
+type SetSlowQueries204Response struct {
+}
+
+func (response SetSlowQueries204Response) VisitSetSlowQueriesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetSlowQueriesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetSlowQueriesdefaultJSONResponse) VisitSetSlowQueriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DropDatabaseRequestObject struct {
 	ID int64 `json:"id"`
 }
@@ -19249,6 +20834,83 @@ func (response ListRecipesdefaultJSONResponse) VisitListRecipesResponse(w http.R
 	return err
 }
 
+type GetRepairRequestObject struct {
+}
+
+type GetRepairResponseObject interface {
+	VisitGetRepairResponse(w http.ResponseWriter) error
+}
+
+type GetRepair200JSONResponse RepairReport
+
+func (response GetRepair200JSONResponse) VisitGetRepairResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRepairdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetRepairdefaultJSONResponse) VisitGetRepairResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRepairRequestObject struct {
+	Body *StartRepairJSONRequestBody
+}
+
+type StartRepairResponseObject interface {
+	VisitStartRepairResponse(w http.ResponseWriter) error
+}
+
+type StartRepair202JSONResponse JobRef
+
+func (response StartRepair202JSONResponse) VisitStartRepairResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRepairdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartRepairdefaultJSONResponse) VisitStartRepairResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRevisionsRequestObject struct {
 	Params ListRevisionsParams
 }
@@ -19541,6 +21203,115 @@ type SetKnownHolesdefaultJSONResponse struct {
 }
 
 func (response SetKnownHolesdefaultJSONResponse) VisitSetKnownHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWordPressHolesRequestObject struct {
+}
+
+type GetWordPressHolesResponseObject interface {
+	VisitGetWordPressHolesResponse(w http.ResponseWriter) error
+}
+
+type GetWordPressHoles200JSONResponse WordPressHoles
+
+func (response GetWordPressHoles200JSONResponse) VisitGetWordPressHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWordPressHolesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWordPressHolesdefaultJSONResponse) VisitGetWordPressHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckWordPressHolesRequestObject struct {
+}
+
+type CheckWordPressHolesResponseObject interface {
+	VisitCheckWordPressHolesResponse(w http.ResponseWriter) error
+}
+
+type CheckWordPressHoles202JSONResponse JobRef
+
+func (response CheckWordPressHoles202JSONResponse) VisitCheckWordPressHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckWordPressHolesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckWordPressHolesdefaultJSONResponse) VisitCheckWordPressHolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWordPressHolesRequestObject struct {
+	Body *SetWordPressHolesJSONRequestBody
+}
+
+type SetWordPressHolesResponseObject interface {
+	VisitSetWordPressHolesResponse(w http.ResponseWriter) error
+}
+
+type SetWordPressHoles204Response struct {
+}
+
+func (response SetWordPressHoles204Response) VisitSetWordPressHolesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetWordPressHolesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetWordPressHolesdefaultJSONResponse) VisitSetWordPressHolesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -20539,6 +22310,85 @@ func (response CloneSitedefaultJSONResponse) VisitCloneSiteResponse(w http.Respo
 	return err
 }
 
+type GetComposerRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type GetComposerResponseObject interface {
+	VisitGetComposerResponse(w http.ResponseWriter) error
+}
+
+type GetComposer200JSONResponse ComposerState
+
+func (response GetComposer200JSONResponse) VisitGetComposerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetComposerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetComposerdefaultJSONResponse) VisitGetComposerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateComposerRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Body   *UpdateComposerJSONRequestBody
+}
+
+type UpdateComposerResponseObject interface {
+	VisitUpdateComposerResponse(w http.ResponseWriter) error
+}
+
+type UpdateComposer202JSONResponse JobRef
+
+func (response UpdateComposer202JSONResponse) VisitUpdateComposerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateComposerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateComposerdefaultJSONResponse) VisitUpdateComposerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListCronRequestObject struct {
 	SiteID int64 `json:"site_id"`
 }
@@ -20767,6 +22617,45 @@ type DiagnoseSitedefaultJSONResponse struct {
 }
 
 func (response DiagnoseSitedefaultJSONResponse) VisitDiagnoseSiteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckSiteDomainsRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type CheckSiteDomainsResponseObject interface {
+	VisitCheckSiteDomainsResponse(w http.ResponseWriter) error
+}
+
+type CheckSiteDomains200JSONResponse []DomainReport
+
+func (response CheckSiteDomains200JSONResponse) VisitCheckSiteDomainsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckSiteDomainsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckSiteDomainsdefaultJSONResponse) VisitCheckSiteDomainsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -21011,6 +22900,119 @@ type SetEnvBatchdefaultJSONResponse struct {
 }
 
 func (response SetEnvBatchdefaultJSONResponse) VisitSetEnvBatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSiteErrorsRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type ListSiteErrorsResponseObject interface {
+	VisitListSiteErrorsResponse(w http.ResponseWriter) error
+}
+
+type ListSiteErrors200JSONResponse SiteErrors
+
+func (response ListSiteErrors200JSONResponse) VisitListSiteErrorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSiteErrorsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListSiteErrorsdefaultJSONResponse) VisitListSiteErrorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadSiteErrorsRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type ReadSiteErrorsResponseObject interface {
+	VisitReadSiteErrorsResponse(w http.ResponseWriter) error
+}
+
+type ReadSiteErrors202JSONResponse JobRef
+
+func (response ReadSiteErrors202JSONResponse) VisitReadSiteErrorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadSiteErrorsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReadSiteErrorsdefaultJSONResponse) VisitReadSiteErrorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetSiteErrorRequestObject struct {
+	SiteID  int64 `json:"site_id"`
+	ErrorID int64 `json:"error_id"`
+	Body    *SetSiteErrorJSONRequestBody
+}
+
+type SetSiteErrorResponseObject interface {
+	VisitSetSiteErrorResponse(w http.ResponseWriter) error
+}
+
+type SetSiteError204Response struct {
+}
+
+func (response SetSiteError204Response) VisitSetSiteErrorResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetSiteErrordefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetSiteErrordefaultJSONResponse) VisitSetSiteErrorResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -21902,6 +23904,85 @@ func (response PreviewSitedefaultJSONResponse) VisitPreviewSiteResponse(w http.R
 	return err
 }
 
+type ListPreviewsRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type ListPreviewsResponseObject interface {
+	VisitListPreviewsResponse(w http.ResponseWriter) error
+}
+
+type ListPreviews200JSONResponse []Preview
+
+func (response ListPreviews200JSONResponse) VisitListPreviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPreviewsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListPreviewsdefaultJSONResponse) VisitListPreviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePreviewRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Body   *CreatePreviewJSONRequestBody
+}
+
+type CreatePreviewResponseObject interface {
+	VisitCreatePreviewResponse(w http.ResponseWriter) error
+}
+
+type CreatePreview202JSONResponse JobRef
+
+func (response CreatePreview202JSONResponse) VisitCreatePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePreviewdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreatePreviewdefaultJSONResponse) VisitCreatePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PurgeSiteRequestObject struct {
 	SiteID int64 `json:"site_id"`
 }
@@ -22165,6 +24246,46 @@ type ScanSitedefaultJSONResponse struct {
 }
 
 func (response ScanSitedefaultJSONResponse) VisitScanSiteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSlowPagesRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Params GetSlowPagesParams
+}
+
+type GetSlowPagesResponseObject interface {
+	VisitGetSlowPagesResponse(w http.ResponseWriter) error
+}
+
+type GetSlowPages200JSONResponse SlowPages
+
+func (response GetSlowPages200JSONResponse) VisitGetSlowPagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSlowPagesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetSlowPagesdefaultJSONResponse) VisitGetSlowPagesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -22676,6 +24797,85 @@ type SetWordPressUpdatesdefaultJSONResponse struct {
 }
 
 func (response SetWordPressUpdatesdefaultJSONResponse) VisitSetWordPressUpdatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWordPressExtensionsRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type ListWordPressExtensionsResponseObject interface {
+	VisitListWordPressExtensionsResponse(w http.ResponseWriter) error
+}
+
+type ListWordPressExtensions200JSONResponse WordPressExtensions
+
+func (response ListWordPressExtensions200JSONResponse) VisitListWordPressExtensionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWordPressExtensionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListWordPressExtensionsdefaultJSONResponse) VisitListWordPressExtensionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeWordPressExtensionRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Body   *ChangeWordPressExtensionJSONRequestBody
+}
+
+type ChangeWordPressExtensionResponseObject interface {
+	VisitChangeWordPressExtensionResponse(w http.ResponseWriter) error
+}
+
+type ChangeWordPressExtension202JSONResponse JobRef
+
+func (response ChangeWordPressExtension202JSONResponse) VisitChangeWordPressExtensionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeWordPressExtensiondefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ChangeWordPressExtensiondefaultJSONResponse) VisitChangeWordPressExtensionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -23221,6 +25421,123 @@ type StackConsoledefaultJSONResponse struct {
 }
 
 func (response StackConsoledefaultJSONResponse) VisitStackConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStackImagesRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetStackImagesResponseObject interface {
+	VisitGetStackImagesResponse(w http.ResponseWriter) error
+}
+
+type GetStackImages200JSONResponse StackImages
+
+func (response GetStackImages200JSONResponse) VisitGetStackImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStackImagesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetStackImagesdefaultJSONResponse) VisitGetStackImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckStackImagesRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type CheckStackImagesResponseObject interface {
+	VisitCheckStackImagesResponse(w http.ResponseWriter) error
+}
+
+type CheckStackImages202JSONResponse JobRef
+
+func (response CheckStackImages202JSONResponse) VisitCheckStackImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckStackImagesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CheckStackImagesdefaultJSONResponse) VisitCheckStackImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStackImagesRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type UpdateStackImagesResponseObject interface {
+	VisitUpdateStackImagesResponse(w http.ResponseWriter) error
+}
+
+type UpdateStackImages202JSONResponse JobRef
+
+func (response UpdateStackImages202JSONResponse) VisitUpdateStackImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStackImagesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateStackImagesdefaultJSONResponse) VisitUpdateStackImagesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -25295,6 +27612,12 @@ type StrictServerInterface interface {
 	// CreateDatabase Create a database with its own user
 	// (POST /databases)
 	CreateDatabase(ctx context.Context, request CreateDatabaseRequestObject) (CreateDatabaseResponseObject, error)
+	// GetSlowQueries Slow queries of the current or last recording
+	// (GET /databases/slow)
+	GetSlowQueries(ctx context.Context, request GetSlowQueriesRequestObject) (GetSlowQueriesResponseObject, error)
+	// SetSlowQueries Record slow queries for a while, or stop
+	// (PUT /databases/slow)
+	SetSlowQueries(ctx context.Context, request SetSlowQueriesRequestObject) (SetSlowQueriesResponseObject, error)
 	// DropDatabase Drop a database after a last dump
 	// (DELETE /databases/{id})
 	DropDatabase(ctx context.Context, request DropDatabaseRequestObject) (DropDatabaseResponseObject, error)
@@ -25496,6 +27819,12 @@ type StrictServerInterface interface {
 	// ListRecipes App catalog
 	// (GET /recipes)
 	ListRecipes(ctx context.Context, request ListRecipesRequestObject) (ListRecipesResponseObject, error)
+	// GetRepair What the last look found
+	// (GET /repair)
+	GetRepair(ctx context.Context, request GetRepairRequestObject) (GetRepairResponseObject, error)
+	// StartRepair Compare services, files and sites with the settings of the panel, and put right what differs if asked
+	// (POST /repair)
+	StartRepair(ctx context.Context, request StartRepairRequestObject) (StartRepairResponseObject, error)
 	// ListRevisions Earlier settings
 	// (GET /revisions)
 	ListRevisions(ctx context.Context, request ListRevisionsRequestObject) (ListRevisionsResponseObject, error)
@@ -25520,6 +27849,15 @@ type StrictServerInterface interface {
 	// SetKnownHoles Look for known holes in PHP packages once a day, or not
 	// (PUT /security/holes)
 	SetKnownHoles(ctx context.Context, request SetKnownHolesRequestObject) (SetKnownHolesResponseObject, error)
+	// GetWordPressHoles Known holes in plugins, themes and WordPress itself
+	// (GET /security/wordpress-holes)
+	GetWordPressHoles(ctx context.Context, request GetWordPressHolesRequestObject) (GetWordPressHolesResponseObject, error)
+	// CheckWordPressHoles Look for known holes now
+	// (POST /security/wordpress-holes)
+	CheckWordPressHoles(ctx context.Context, request CheckWordPressHolesRequestObject) (CheckWordPressHolesResponseObject, error)
+	// SetWordPressHoles Set the Wordfence key, and look once a day or not
+	// (PUT /security/wordpress-holes)
+	SetWordPressHoles(ctx context.Context, request SetWordPressHolesRequestObject) (SetWordPressHolesResponseObject, error)
 	// FixSecurityCheck Fix one finding
 	// (POST /security/{check}/fix)
 	FixSecurityCheck(ctx context.Context, request FixSecurityCheckRequestObject) (FixSecurityCheckResponseObject, error)
@@ -25595,6 +27933,12 @@ type StrictServerInterface interface {
 	// CloneSite Copy a site, optionally as staging
 	// (POST /sites/{site_id}/clone)
 	CloneSite(ctx context.Context, request CloneSiteRequestObject) (CloneSiteResponseObject, error)
+	// GetComposer Composer packages with newer versions, from the last look
+	// (GET /sites/{site_id}/composer)
+	GetComposer(ctx context.Context, request GetComposerRequestObject) (GetComposerResponseObject, error)
+	// UpdateComposer Look for newer Composer packages, or install them. The site goes back if it stops working
+	// (POST /sites/{site_id}/composer)
+	UpdateComposer(ctx context.Context, request UpdateComposerRequestObject) (UpdateComposerResponseObject, error)
 	// ListCron Scheduled commands
 	// (GET /sites/{site_id}/cron)
 	ListCron(ctx context.Context, request ListCronRequestObject) (ListCronResponseObject, error)
@@ -25613,6 +27957,9 @@ type StrictServerInterface interface {
 	// DiagnoseSite What is wrong with a site
 	// (GET /sites/{site_id}/diagnosis)
 	DiagnoseSite(ctx context.Context, request DiagnoseSiteRequestObject) (DiagnoseSiteResponseObject, error)
+	// CheckSiteDomains Look up the DNS, certificate and mail records of the domains of a site
+	// (GET /sites/{site_id}/domain-check)
+	CheckSiteDomains(ctx context.Context, request CheckSiteDomainsRequestObject) (CheckSiteDomainsResponseObject, error)
 	// ListDumps Database dumps in the backups folder of a site, newest first
 	// (GET /sites/{site_id}/dumps)
 	ListDumps(ctx context.Context, request ListDumpsRequestObject) (ListDumpsResponseObject, error)
@@ -25631,6 +27978,15 @@ type StrictServerInterface interface {
 	// SetEnvBatch Set several environment variables with one restart
 	// (PUT /sites/{site_id}/env/batch)
 	SetEnvBatch(ctx context.Context, request SetEnvBatchRequestObject) (SetEnvBatchResponseObject, error)
+	// ListSiteErrors Errors of a site, equal ones counted together
+	// (GET /sites/{site_id}/errors)
+	ListSiteErrors(ctx context.Context, request ListSiteErrorsRequestObject) (ListSiteErrorsResponseObject, error)
+	// ReadSiteErrors Look for new errors now
+	// (POST /sites/{site_id}/errors)
+	ReadSiteErrors(ctx context.Context, request ReadSiteErrorsRequestObject) (ReadSiteErrorsResponseObject, error)
+	// SetSiteError Mark an error as open, done or ignored
+	// (PUT /sites/{site_id}/errors/{error_id})
+	SetSiteError(ctx context.Context, request SetSiteErrorRequestObject) (SetSiteErrorResponseObject, error)
 	// ListFiles List a folder
 	// (GET /sites/{site_id}/files)
 	ListFiles(ctx context.Context, request ListFilesRequestObject) (ListFilesResponseObject, error)
@@ -25700,6 +28056,12 @@ type StrictServerInterface interface {
 	// PreviewSite Config before and after a change
 	// (POST /sites/{site_id}/preview)
 	PreviewSite(ctx context.Context, request PreviewSiteRequestObject) (PreviewSiteResponseObject, error)
+	// ListPreviews Branches with a site of their own
+	// (GET /sites/{site_id}/previews)
+	ListPreviews(ctx context.Context, request ListPreviewsRequestObject) (ListPreviewsResponseObject, error)
+	// CreatePreview Deploy a branch to a site of its own
+	// (POST /sites/{site_id}/previews)
+	CreatePreview(ctx context.Context, request CreatePreviewRequestObject) (CreatePreviewResponseObject, error)
 	// PurgeSite Delete a trashed site for good
 	// (POST /sites/{site_id}/purge)
 	PurgeSite(ctx context.Context, request PurgeSiteRequestObject) (PurgeSiteResponseObject, error)
@@ -25721,6 +28083,9 @@ type StrictServerInterface interface {
 	// ScanSite Scan files for web shells
 	// (POST /sites/{site_id}/scan)
 	ScanSite(ctx context.Context, request ScanSiteRequestObject) (ScanSiteResponseObject, error)
+	// GetSlowPages Paths that took longest
+	// (GET /sites/{site_id}/slow-pages)
+	GetSlowPages(ctx context.Context, request GetSlowPagesRequestObject) (GetSlowPagesResponseObject, error)
 	// ListSSHKeys SFTP keys
 	// (GET /sites/{site_id}/ssh-keys)
 	ListSSHKeys(ctx context.Context, request ListSSHKeysRequestObject) (ListSSHKeysResponseObject, error)
@@ -25760,6 +28125,12 @@ type StrictServerInterface interface {
 	// SetWordPressUpdates Update WordPress on its own or not
 	// (PUT /sites/{site_id}/wordpress)
 	SetWordPressUpdates(ctx context.Context, request SetWordPressUpdatesRequestObject) (SetWordPressUpdatesResponseObject, error)
+	// ListWordPressExtensions Plugins and themes, from the last look
+	// (GET /sites/{site_id}/wordpress/extensions)
+	ListWordPressExtensions(ctx context.Context, request ListWordPressExtensionsRequestObject) (ListWordPressExtensionsResponseObject, error)
+	// ChangeWordPressExtension Look again, switch a plugin on or off, or delete a plugin or theme
+	// (POST /sites/{site_id}/wordpress/extensions)
+	ChangeWordPressExtension(ctx context.Context, request ChangeWordPressExtensionRequestObject) (ChangeWordPressExtensionResponseObject, error)
 	// UpdateWordPress Look for updates of WordPress, its plugins and themes, or install them. A site with a backup target is backed up first
 	// (POST /sites/{site_id}/wordpress/updates)
 	UpdateWordPress(ctx context.Context, request UpdateWordPressRequestObject) (UpdateWordPressResponseObject, error)
@@ -25802,6 +28173,15 @@ type StrictServerInterface interface {
 	// StackConsole Send a command to the console
 	// (POST /stacks/{id}/console)
 	StackConsole(ctx context.Context, request StackConsoleRequestObject) (StackConsoleResponseObject, error)
+	// GetStackImages Images of a stack and whether newer ones exist, from the last look
+	// (GET /stacks/{id}/images)
+	GetStackImages(ctx context.Context, request GetStackImagesRequestObject) (GetStackImagesResponseObject, error)
+	// CheckStackImages Ask the registries for newer images
+	// (POST /stacks/{id}/images)
+	CheckStackImages(ctx context.Context, request CheckStackImagesRequestObject) (CheckStackImagesResponseObject, error)
+	// UpdateStackImages Back up a stack, start it with the newest images and go back if it does not run
+	// (POST /stacks/{id}/images/update)
+	UpdateStackImages(ctx context.Context, request UpdateStackImagesRequestObject) (UpdateStackImagesResponseObject, error)
 	// GetStackLogs Log lines
 	// (GET /stacks/{id}/logs)
 	GetStackLogs(ctx context.Context, request GetStackLogsRequestObject) (GetStackLogsResponseObject, error)
@@ -27847,6 +30227,63 @@ func (sh *strictHandler) CreateDatabase(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// GetSlowQueries operation middleware
+func (sh *strictHandler) GetSlowQueries(w http.ResponseWriter, r *http.Request, params GetSlowQueriesParams) {
+	var request GetSlowQueriesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSlowQueries(ctx, request.(GetSlowQueriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSlowQueries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSlowQueriesResponseObject); ok {
+		if err := validResponse.VisitGetSlowQueriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSlowQueries operation middleware
+func (sh *strictHandler) SetSlowQueries(w http.ResponseWriter, r *http.Request) {
+	var request SetSlowQueriesRequestObject
+
+	var body SetSlowQueriesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSlowQueries(ctx, request.(SetSlowQueriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSlowQueries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSlowQueriesResponseObject); ok {
+		if err := validResponse.VisitSetSlowQueriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DropDatabase operation middleware
 func (sh *strictHandler) DropDatabase(w http.ResponseWriter, r *http.Request, id int64) {
 	var request DropDatabaseRequestObject
@@ -29661,6 +32098,61 @@ func (sh *strictHandler) ListRecipes(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetRepair operation middleware
+func (sh *strictHandler) GetRepair(w http.ResponseWriter, r *http.Request) {
+	var request GetRepairRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRepair(ctx, request.(GetRepairRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRepair")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRepairResponseObject); ok {
+		if err := validResponse.VisitGetRepairResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartRepair operation middleware
+func (sh *strictHandler) StartRepair(w http.ResponseWriter, r *http.Request) {
+	var request StartRepairRequestObject
+
+	var body StartRepairJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartRepair(ctx, request.(StartRepairRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartRepair")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartRepairResponseObject); ok {
+		if err := validResponse.VisitStartRepairResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRevisions operation middleware
 func (sh *strictHandler) ListRevisions(w http.ResponseWriter, r *http.Request, params ListRevisionsParams) {
 	var request ListRevisionsRequestObject
@@ -29861,6 +32353,85 @@ func (sh *strictHandler) SetKnownHoles(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetKnownHolesResponseObject); ok {
 		if err := validResponse.VisitSetKnownHolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWordPressHoles operation middleware
+func (sh *strictHandler) GetWordPressHoles(w http.ResponseWriter, r *http.Request) {
+	var request GetWordPressHolesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWordPressHoles(ctx, request.(GetWordPressHolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWordPressHoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWordPressHolesResponseObject); ok {
+		if err := validResponse.VisitGetWordPressHolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckWordPressHoles operation middleware
+func (sh *strictHandler) CheckWordPressHoles(w http.ResponseWriter, r *http.Request) {
+	var request CheckWordPressHolesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckWordPressHoles(ctx, request.(CheckWordPressHolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckWordPressHoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckWordPressHolesResponseObject); ok {
+		if err := validResponse.VisitCheckWordPressHolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetWordPressHoles operation middleware
+func (sh *strictHandler) SetWordPressHoles(w http.ResponseWriter, r *http.Request) {
+	var request SetWordPressHolesRequestObject
+
+	var body SetWordPressHolesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetWordPressHoles(ctx, request.(SetWordPressHolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetWordPressHoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetWordPressHolesResponseObject); ok {
+		if err := validResponse.VisitSetWordPressHolesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -30582,6 +33153,65 @@ func (sh *strictHandler) CloneSite(w http.ResponseWriter, r *http.Request, siteI
 	}
 }
 
+// GetComposer operation middleware
+func (sh *strictHandler) GetComposer(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request GetComposerRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetComposer(ctx, request.(GetComposerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetComposer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetComposerResponseObject); ok {
+		if err := validResponse.VisitGetComposerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateComposer operation middleware
+func (sh *strictHandler) UpdateComposer(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request UpdateComposerRequestObject
+
+	request.SiteID = siteID
+
+	var body UpdateComposerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateComposer(ctx, request.(UpdateComposerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateComposer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateComposerResponseObject); ok {
+		if err := validResponse.VisitUpdateComposerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListCron operation middleware
 func (sh *strictHandler) ListCron(w http.ResponseWriter, r *http.Request, siteID int64) {
 	var request ListCronRequestObject
@@ -30755,6 +33385,32 @@ func (sh *strictHandler) DiagnoseSite(w http.ResponseWriter, r *http.Request, si
 	}
 }
 
+// CheckSiteDomains operation middleware
+func (sh *strictHandler) CheckSiteDomains(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request CheckSiteDomainsRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckSiteDomains(ctx, request.(CheckSiteDomainsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckSiteDomains")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckSiteDomainsResponseObject); ok {
+		if err := validResponse.VisitCheckSiteDomainsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListDumps operation middleware
 func (sh *strictHandler) ListDumps(w http.ResponseWriter, r *http.Request, siteID int64) {
 	var request ListDumpsRequestObject
@@ -30920,6 +33576,92 @@ func (sh *strictHandler) SetEnvBatch(w http.ResponseWriter, r *http.Request, sit
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetEnvBatchResponseObject); ok {
 		if err := validResponse.VisitSetEnvBatchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSiteErrors operation middleware
+func (sh *strictHandler) ListSiteErrors(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request ListSiteErrorsRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSiteErrors(ctx, request.(ListSiteErrorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSiteErrors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSiteErrorsResponseObject); ok {
+		if err := validResponse.VisitListSiteErrorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadSiteErrors operation middleware
+func (sh *strictHandler) ReadSiteErrors(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request ReadSiteErrorsRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadSiteErrors(ctx, request.(ReadSiteErrorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadSiteErrors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadSiteErrorsResponseObject); ok {
+		if err := validResponse.VisitReadSiteErrorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetSiteError operation middleware
+func (sh *strictHandler) SetSiteError(w http.ResponseWriter, r *http.Request, siteID int64, errorID int64) {
+	var request SetSiteErrorRequestObject
+
+	request.SiteID = siteID
+	request.ErrorID = errorID
+
+	var body SetSiteErrorJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetSiteError(ctx, request.(SetSiteErrorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetSiteError")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetSiteErrorResponseObject); ok {
+		if err := validResponse.VisitSetSiteErrorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -31611,6 +34353,65 @@ func (sh *strictHandler) PreviewSite(w http.ResponseWriter, r *http.Request, sit
 	}
 }
 
+// ListPreviews operation middleware
+func (sh *strictHandler) ListPreviews(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request ListPreviewsRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPreviews(ctx, request.(ListPreviewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPreviews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPreviewsResponseObject); ok {
+		if err := validResponse.VisitListPreviewsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePreview operation middleware
+func (sh *strictHandler) CreatePreview(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request CreatePreviewRequestObject
+
+	request.SiteID = siteID
+
+	var body CreatePreviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreatePreview(ctx, request.(CreatePreviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePreview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePreviewResponseObject); ok {
+		if err := validResponse.VisitCreatePreviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PurgeSite operation middleware
 func (sh *strictHandler) PurgeSite(w http.ResponseWriter, r *http.Request, siteID int64) {
 	var request PurgeSiteRequestObject
@@ -31787,6 +34588,33 @@ func (sh *strictHandler) ScanSite(w http.ResponseWriter, r *http.Request, siteID
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ScanSiteResponseObject); ok {
 		if err := validResponse.VisitScanSiteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSlowPages operation middleware
+func (sh *strictHandler) GetSlowPages(w http.ResponseWriter, r *http.Request, siteID int64, params GetSlowPagesParams) {
+	var request GetSlowPagesRequestObject
+
+	request.SiteID = siteID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSlowPages(ctx, request.(GetSlowPagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSlowPages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSlowPagesResponseObject); ok {
+		if err := validResponse.VisitGetSlowPagesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -32165,6 +34993,65 @@ func (sh *strictHandler) SetWordPressUpdates(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetWordPressUpdatesResponseObject); ok {
 		if err := validResponse.VisitSetWordPressUpdatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWordPressExtensions operation middleware
+func (sh *strictHandler) ListWordPressExtensions(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request ListWordPressExtensionsRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWordPressExtensions(ctx, request.(ListWordPressExtensionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWordPressExtensions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWordPressExtensionsResponseObject); ok {
+		if err := validResponse.VisitListWordPressExtensionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeWordPressExtension operation middleware
+func (sh *strictHandler) ChangeWordPressExtension(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request ChangeWordPressExtensionRequestObject
+
+	request.SiteID = siteID
+
+	var body ChangeWordPressExtensionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeWordPressExtension(ctx, request.(ChangeWordPressExtensionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeWordPressExtension")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeWordPressExtensionResponseObject); ok {
+		if err := validResponse.VisitChangeWordPressExtensionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -32574,6 +35461,84 @@ func (sh *strictHandler) StackConsole(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StackConsoleResponseObject); ok {
 		if err := validResponse.VisitStackConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStackImages operation middleware
+func (sh *strictHandler) GetStackImages(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetStackImagesRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStackImages(ctx, request.(GetStackImagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStackImages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStackImagesResponseObject); ok {
+		if err := validResponse.VisitGetStackImagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckStackImages operation middleware
+func (sh *strictHandler) CheckStackImages(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CheckStackImagesRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckStackImages(ctx, request.(CheckStackImagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckStackImages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckStackImagesResponseObject); ok {
+		if err := validResponse.VisitCheckStackImagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateStackImages operation middleware
+func (sh *strictHandler) UpdateStackImages(w http.ResponseWriter, r *http.Request, id int64) {
+	var request UpdateStackImagesRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateStackImages(ctx, request.(UpdateStackImagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateStackImages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateStackImagesResponseObject); ok {
+		if err := validResponse.VisitUpdateStackImagesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

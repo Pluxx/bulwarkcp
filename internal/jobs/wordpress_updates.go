@@ -66,6 +66,7 @@ func updateWordPress(ctx context.Context, r *Run, a WordPressUpdatesArgs) error 
 	if a.Install == "none" {
 		return nil
 	}
+	listAfterUpdate(ctx, r, site)
 	if out.Broken {
 		return errors.Join(errors.New("the site answers with an error since the update"), RaiseAlert(ctx, r.Deps, Alert{
 			Key: wordPressKey("wordpress-failed", site.ID), SiteID: &site.ID, Severity: "critical", Title: "The site " + site.Name + " answers with an error since the update of WordPress",
@@ -78,6 +79,17 @@ func updateWordPress(ctx context.Context, r *Run, a WordPressUpdatesArgs) error 
 	}
 	r.Result = "WordPress, its plugins and themes are updated."
 	return ClearAlert(ctx, r.Deps, wordPressKey("wordpress-failed", site.ID))
+}
+
+// listAfterUpdate renews the versions and drops the known holes that they no longer have. The next look does the same.
+func listAfterUpdate(ctx context.Context, r *Run, site db.Site) {
+	out, err := r.Agent.SiteWordpressExtensions(ctx, ops.SiteWordpressExtensionsIn{Name: site.Name})
+	if err == nil {
+		err = saveExtensions(ctx, r.Deps, site, out)
+	}
+	if err != nil {
+		r.Printf("The list of plugins and themes could not be renewed: %v", err)
+	}
 }
 
 // backUpFirst makes the way back from an update, if the site has a backup target.

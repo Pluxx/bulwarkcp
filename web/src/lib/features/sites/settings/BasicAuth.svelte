@@ -4,6 +4,7 @@
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
+  import { toast } from '#lib/toast.svelte.ts';
   import Dialog from '#lib/ui/Dialog.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import Notice from '#lib/ui/Notice.svelte';
@@ -15,9 +16,9 @@
   import type { Site } from '../site.ts';
 
   const t = messages('sites.basicAuth', {
-    title: 'Password protection', text: 'Visitors have to sign in before they see the site. Changes here are saved at once.', none: 'Everyone can open the site without a password.', add: 'Add login', addTitle: 'Add a login', changeTitle: 'New password for “{user}”', change: 'Change password', changeOf: 'Change password of {user}', remove: 'Remove the login {user}',
+    title: 'Password protection', intro: 'Visitors have to sign in with a name and a password. Changes here are saved at once.', none: 'Everyone can open the site without a password.', add: 'Add login', addTitle: 'Add a login', changeTitle: 'New password for “{user}”', change: 'Change password', changeOf: 'Change password of {user}', remove: 'Remove the login {user}',
     user: 'User name', userHelp: 'Letters, digits and . _ @ -', noUser: 'Use letters, digits and . _ @ - for the user name.', taken: 'This login exists already.', password: 'Password', passwordHelp: '8 to 72 characters. It cannot be shown later.', noPassword: 'Use 8 to 72 characters.', save: 'Save login', cancel: 'Cancel',
-    removeTitle: 'Remove the login “{user}”?', removeBody: 'This person can no longer open the site.', removeLast: 'This is the last login. Without it, everyone can open the site.', removeAction: 'Remove login',
+    below: 'The password is asked for only below {paths}.', removeTitle: 'Remove the login “{user}”?', removeBody: 'This person can no longer open the site.', removeLast: 'This is the last login. Without it, everyone can open the site.', removeAction: 'Remove login', pathsFirst: 'This is the last login. First empty the list of paths that ask for the password, and save.',
   });
   let { site }: { site: Site } = $props();
   const users = $derived(site.config.basic_auth_users);
@@ -40,14 +41,16 @@
     await refreshSite(site.id);
   }, ['user', 'password']);
   async function remove(name: string) {
+    if (users.length === 1 && site.config.protected_paths?.length) return void toast(t('pathsFirst'), { type: 'error' });
     if (!(await confirmAction({ title: t('removeTitle', { user: name }), body: t(users.length === 1 ? 'removeLast' : 'removeBody'), action: t('removeAction'), danger: true }))) return;
     if (await run(ok(api.DELETE('/sites/{site_id}/basic-auth', { params: { ...params, query: { user: name } } })))) await refreshSite(site.id);
   }
 </script>
 
-<Section title={t('title')} text={t('text')}>
+<Section title={t('title')} text={t('intro')}>
   {#snippet actions()}<button type="button" class="btn btn-sm" onclick={() => open('')}><Icon name="plus" />{t('add')}</button>{/snippet}
   {#if users.length === 0}<p class="p-4 text-[13px] text-muted">{t('none')}</p>{/if}
+  {#if users.length && site.config.protected_paths?.length}<p class="px-4 pb-2 text-[13px] break-words">{t('below', { paths: site.config.protected_paths.join(', ') })}</p>{/if}
   <ul class="divide-y divide-border">
     {#each users as name (name)}
       <li class="flex items-center gap-2 px-4 py-1.5 text-[13px]">

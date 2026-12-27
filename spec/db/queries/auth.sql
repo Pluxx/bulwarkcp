@@ -154,9 +154,11 @@ ON CONFLICT (user_id) DO UPDATE SET max_sites = excluded.max_sites, max_database
 -- name: DeleteCustomer :exec
 DELETE FROM customers WHERE user_id = ?;
 -- name: CustomerUsage :one
-WITH own AS (SELECT site_id FROM site_grants WHERE user_id = sqlc.arg(user_id))
-SELECT (SELECT count(*) FROM own) AS sites,
-    (SELECT count(*) FROM databases WHERE site_id IN (SELECT site_id FROM own)) AS databases,
+-- Previews take storage. Their number has a limit of its own.
+WITH granted AS (SELECT site_id FROM site_grants WHERE user_id = sqlc.arg(user_id)),
+    own AS (SELECT site_id FROM granted UNION SELECT site_id FROM previews WHERE parent_id IN (SELECT site_id FROM granted))
+SELECT (SELECT count(*) FROM granted) AS sites,
+    (SELECT count(*) FROM databases WHERE site_id IN (SELECT site_id FROM granted)) AS databases,
     CAST((SELECT coalesce(sum(disk_bytes), 0) FROM sites WHERE id IN (SELECT site_id FROM own))
     + (SELECT coalesce(sum(size), 0) FROM databases WHERE site_id IN (SELECT site_id FROM own))
     -- The limit of a page cache is reserved. What it holds is not in disk_bytes.
@@ -172,6 +174,9 @@ SELECT customers.user_id, customers.disk_mb, users.name FROM customers JOIN user
 UPDATE customers SET paused_sites = ? WHERE user_id = ?;
 -- name: IsCustomerSite :one
 SELECT count(*) FROM customer_sites WHERE site_id = ?;
+-- With previews.
+-- name: SitesOfCustomer :many
+SELECT sites.* FROM sites JOIN customer_sites ON customer_sites.site_id = sites.id WHERE customer_sites.user_id = ? ORDER BY sites.id;
 -- name: CustomersOfSite :many
 SELECT customers.* FROM customers JOIN customer_sites ON customer_sites.user_id = customers.user_id WHERE customer_sites.site_id = ?;
 -- name: RetireName :exec

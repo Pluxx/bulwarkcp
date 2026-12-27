@@ -132,6 +132,11 @@ func TestCustomerStorageCountsBackups(t *testing.T) {
 	if res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "customer_limit") {
 		t.Fatal(res.Code, res.Body)
 	}
+	for path, body := range map[string]any{"/composer": map[string]any{"install": true}, "/wordpress/updates": map[string]any{"install": "all"}} { // each one leaves more files
+		if res := p.do("POST", fmt.Sprintf("/sites/%d%s", site.ID, path), body); res.Code != http.StatusForbidden || !strings.Contains(res.Body.String(), "customer_limit") {
+			t.Error(path, res.Code, res.Body)
+		}
+	}
 	var d apigen.Dashboard
 	if err := json.Unmarshal(p.do("GET", "/dashboard", nil).Body.Bytes(), &d); err != nil || d.Customer == nil || d.Customer.DiskBytes != 100<<20 || d.Customer.BackupBytes != 40<<20 || d.Now != nil {
 		t.Fatalf("%+v %v", d, err)
@@ -262,11 +267,17 @@ func TestLoweredLimitsHaveNoWayBack(t *testing.T) {
 	owner, p := a.as(auth.RoleOwner), a.as(auth.RoleCustomer, site.ID)
 	a.exec("UPDATE sites SET state = 'active', config = json_set(config, '$.limits', json(?))", toJSON(customerLimits(db.Customer{MemoryMb: 256, CpuPercent: 50})))
 	a.exec("UPDATE customers SET memory_mb = 256, cpu_percent = 50")
+	worker := map[string]any{"name": "mails", "command": []string{"php", "work.php"}, "count": 1, "memory_mb": 100}
+	big := map[string]any{"name": "images", "command": []string{"php", "work.php"}, "count": 1, "memory_mb": 156}
+	a.exec("UPDATE sites SET config = json_set(config, '$.workers', json(?))", toJSON([]any{worker, big}))
 	path := fmt.Sprintf("/users/%d", p.user.ID)
 	owner.want(204, "", "PUT", path, map[string]any{"role": "customer", "disabled": false, "site_ids": []int64{site.ID},
 		"customer": map[string]any{"sites": 2, "databases": 1, "disk_mb": 100, "memory_mb": 128, "cpu_percent": 25, "shell": false}})
 	if n := a.number("SELECT count(*) FROM jobs WHERE kind = 'site.apply'"); n != 1 {
 		t.Fatal("jobs that apply the limits:", n)
+	}
+	if left := a.number("SELECT json_array_length(config, '$.workers') FROM sites"); left != 1 {
+		t.Error("workers that fit into the lower limits:", left)
 	}
 	var sealed []byte
 	if err := a.Store.DB.QueryRowContext(t.Context(), "SELECT args_enc FROM jobs WHERE kind = 'site.apply'").Scan(&sealed); err != nil {

@@ -120,6 +120,18 @@ func (q *Queries) AddTraffic(ctx context.Context, arg AddTrafficParams) error {
 	return err
 }
 
+const alertWasRead = `-- name: AlertWasRead :one
+SELECT EXISTS (SELECT 1 FROM alert_reads WHERE alert_id = ?)
+`
+
+// By anybody.
+func (q *Queries) AlertWasRead(ctx context.Context, alertID int64) (bool, error) {
+	row := q.db.QueryRowContext(ctx, alertWasRead, alertID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const changeAlert = `-- name: ChangeAlert :exec
 UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ? WHERE id = ?
 `

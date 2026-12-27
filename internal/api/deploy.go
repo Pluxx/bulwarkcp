@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -75,8 +76,15 @@ func validSignature(header string, secret, body []byte) bool {
 	return hmac.Equal(got, mac.Sum(nil)) && ok && err == nil
 }
 
-// pushedRefs reads the pushed branches and tags from a JSON or form encoded push event, without deleted ones.
-func pushedRefs(body []byte) []string {
+type pushedRef struct {
+	name string // such as refs/heads/main
+	gone bool   // deleted
+}
+
+const maxPushedRefs = 50 // of one event
+
+// pushedRefs reads the branches and tags from a JSON or form encoded event of GitHub, GitLab, Gitea or Bitbucket.
+func pushedRefs(body []byte) []pushedRef {
 	if form, ok := strings.CutPrefix(string(body), "payload="); ok {
 		form, _, _ = strings.Cut(form, "&")
 		decoded, err := url.QueryUnescape(form)
@@ -85,25 +93,44 @@ func pushedRefs(body []byte) []string {
 		}
 		body = []byte(decoded)
 	}
+	type target struct{ Type, Name string }
 	var event struct {
 		Ref     string `json:"ref"`
 		Deleted bool   `json:"deleted"` // GitHub
 		After   string `json:"after"`   // GitLab: all zeros for a deleted branch
-		Push    struct {
-			Changes []struct {
-				New *struct{ Type, Name string } `json:"new"` // Bitbucket: null for a deleted one
+		// The events "delete" and "create" of GitHub and Gitea look alike, but only the second one has a commit or a main branch.
+		RefType      string  `json:"ref_type"`
+		PusherType   string  `json:"pusher_type"`
+		MasterBranch *string `json:"master_branch"`
+		SHA          *string `json:"sha"`
+		Push         struct {
+			Changes []struct { // Bitbucket
+				Old *target `json:"old"`
+				New *target `json:"new"` // null for a deleted one
 			} `json:"changes"`
 		} `json:"push"`
 	}
-	if json.Unmarshal(body, &event) != nil || event.Deleted || (event.After != "" && strings.Trim(event.After, "0") == "") {
+	if json.Unmarshal(body, &event) != nil {
 		return nil
 	}
-	refs := []string{event.Ref}
-	for _, change := range event.Push.Changes {
-		if n := change.New; n != nil && n.Type == "branch" {
-			refs = append(refs, "refs/heads/"+n.Name)
-		} else if n != nil && n.Type == "tag" {
-			refs = append(refs, "refs/tags/"+n.Name)
+	var refs []pushedRef
+	kinds := map[string]string{"branch": "refs/heads/", "tag": "refs/tags/"}
+	switch {
+	case event.Ref == "":
+	case event.RefType != "" && event.PusherType != "" && event.MasterBranch == nil && event.SHA == nil:
+		if prefix := kinds[event.RefType]; prefix != "" {
+			refs = append(refs, pushedRef{prefix + strings.TrimPrefix(event.Ref, prefix), true})
+		}
+	default:
+		refs = append(refs, pushedRef{event.Ref, event.Deleted || event.After != "" && strings.Trim(event.After, "0") == ""})
+	}
+	for _, change := range event.Push.Changes[:min(len(event.Push.Changes), maxPushedRefs)] {
+		at := change.New
+		if at == nil {
+			at = change.Old
+		}
+		if at != nil && kinds[at.Type] != "" {
+			refs = append(refs, pushedRef{kinds[at.Type] + at.Name, change.New == nil})
 		}
 	}
 	return refs
@@ -151,23 +178,28 @@ func (s *Server) DeployHook(ctx context.Context, in apigen.DeployHookRequestObje
 		return nil, err
 	}
 	from(ctx).siteID = &site.ID
-	wanted := []string{"refs/heads/" + deploy.Ref, "refs/tags/" + deploy.Ref, deploy.Ref}
-	if !slices.ContainsFunc(pushedRefs(body), func(ref string) bool { return slices.Contains(wanted, ref) }) {
-		return apigen.DeployHook204Response{}, nil
-	}
-	owners, err := s.Store.CustomersOfSite(ctx, site.ID)
-	if err != nil {
-		return nil, err
-	}
-	for _, owner := range owners {
-		if err := s.hasStorage(ctx, &owner, 0); err != nil {
+	refs := pushedRefs(body)
+	if follows(deploy, refs) {
+		if err := s.deployFromHook(ctx, site.ID); err != nil {
 			return nil, err
 		}
 	}
-	if _, err := s.queueDeploy(ctx, site.ID, "webhook"); err != nil {
-		return nil, err
+	return apigen.DeployHook204Response{}, s.pushed(ctx, site, deploy, refs)
+}
+
+// follows tells whether the site itself runs one of the pushed branches or tags. A tag with the name of the branch is no danger: the fetch
+// takes the branch, so that only deploys its own code again.
+func follows(deploy db.GitDeploy, refs []pushedRef) bool {
+	wanted := []string{"refs/heads/" + deploy.Ref, "refs/tags/" + deploy.Ref, deploy.Ref}
+	return slices.ContainsFunc(refs, func(ref pushedRef) bool { return !ref.gone && slices.Contains(wanted, ref.name) })
+}
+
+func (s *Server) deployFromHook(ctx context.Context, siteID int64) error {
+	if err := ownersHaveStorage(ctx, s.Store.Queries, siteID); err != nil {
+		return err
 	}
-	return apigen.DeployHook204Response{}, nil
+	_, err := s.queueDeploy(ctx, siteID, "webhook")
+	return err
 }
 
 // queueDeploy enqueues a deploy unless one is waiting already, which will fetch the newest code anyway.
@@ -178,31 +210,30 @@ func (s *Server) queueDeploy(ctx context.Context, siteID int64, actor string) (r
 		if err != nil || site.State == "trashed" {
 			return errNotFound
 		}
-		if site.State == "suspended" {
-			return errSuspended
-		}
-		if _, err := q.GetGitDeploy(ctx, siteID); errors.Is(err, sql.ErrNoRows) {
-			return problem(http.StatusConflict, "conflict", "Set up Git deployment first.")
-		} else if err != nil {
-			return err
-		}
-		id, err := q.QueuedDeploy(ctx, &siteID)
-		if err == nil {
-			ref.JobID = id
-			return nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		created = true
-		ref.JobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "site.deploy", Title: "Deploy " + site.Name, Lock: jobs.SiteLock(siteID), SiteID: &siteID,
-			Actor: actor, Args: jobs.SiteArgs{SiteID: siteID}})
+		ref.JobID, created, err = s.queueDeployIn(ctx, q, site, actor)
 		return err
 	})
 	if err == nil && created {
 		s.announce(ctx, ref.JobID)
 	}
 	return ref, err
+}
+
+func (s *Server) queueDeployIn(ctx context.Context, q *db.Queries, site db.Site, actor string) (id int64, created bool, err error) {
+	if site.State == "suspended" {
+		return 0, false, errSuspended
+	}
+	if _, err := q.GetGitDeploy(ctx, site.ID); errors.Is(err, sql.ErrNoRows) {
+		return 0, false, problem(http.StatusConflict, "conflict", "Set up Git deployment first.")
+	} else if err != nil {
+		return 0, false, err
+	}
+	if id, err = q.QueuedDeploy(ctx, &site.ID); !errors.Is(err, sql.ErrNoRows) {
+		return id, false, err
+	}
+	id, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "site.deploy", Title: "Deploy " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
+		Actor: actor, Args: jobs.SiteArgs{SiteID: site.ID}})
+	return id, err == nil, err
 }
 
 // gitOut collects the settings and what the server knows about the releases.
@@ -222,7 +253,17 @@ func (s *Server) gitOut(ctx context.Context, site db.Site) (apigen.GitDeploy, er
 		out.LastCommit, out.LastDeployAt = deploy.LastCommit, deploy.LastDeployAt
 		out.WebhookSecretSet = len(deploy.WebhookEnc) > 0
 	}
-	key, err := s.Agent.SiteDeployKey(agentCtx(ctx), ops.SiteDeployKeyIn{Name: site.Name})
+	out.CheckPath = &deploy.CheckPath
+	previews, err := jobs.PreviewSettings(deploy)
+	if err != nil {
+		return out, err
+	}
+	out.Previews = &previews
+	keySite, err := jobs.KeySite(ctx, s.Store.Queries, deploy)
+	if err != nil {
+		return out, err
+	}
+	key, err := s.Agent.SiteDeployKey(agentCtx(ctx), ops.SiteDeployKeyIn{Name: cmp.Or(keySite, site.Name)})
 	if err != nil {
 		return out, err
 	}
@@ -284,8 +325,55 @@ func checkGitDeploy(in apigen.GitDeployInput) error {
 		return badInput("build", "Choose at most 10 of the known build steps.")
 	case len(in.Shared) > 32 || slices.ContainsFunc(in.Shared, func(p string) bool { return p == "." || validate.RelPath(p) != nil }):
 		return badInput("shared", "Shared paths are at most 32 files or folders inside the release.")
+	case in.CheckPath != nil && !validCheckPath(*in.CheckPath):
+		return badInput("check_path", "Enter a path of the site, such as /en/start, or nothing.")
 	}
 	return nil
+}
+
+// validCheckPath also takes a query, but no other host.
+func validCheckPath(path string) bool {
+	if path == "" {
+		return true
+	}
+	plain := !strings.ContainsFunc(path, func(r rune) bool { return r <= ' ' || r > '~' || r == '\\' || r == '#' })
+	_, err := url.ParseRequestURI(path)
+	return err == nil && plain && len(path) <= 500 && path[0] == '/' && !strings.HasPrefix(path, "//")
+}
+
+// saveGitDeploy keeps what the input leaves out. Previews copy secrets and databases to new sites, so only administrators decide about them.
+func saveGitDeploy(ctx context.Context, q *db.Queries, site db.Site, c apigen.GitDeployInput) error {
+	old, err := q.GetGitDeploy(ctx, site.ID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	options := db.SetDeployOptionsParams{CheckPath: old.CheckPath, Previews: old.Previews, SiteID: site.ID}
+	if c.CheckPath != nil {
+		options.CheckPath = *c.CheckPath
+	}
+	stored, err := jobs.PreviewSettings(old)
+	if err != nil {
+		return err
+	}
+	if c.Previews != nil && *c.Previews != stored {
+		if !unrestricted(ctx) {
+			return problem(http.StatusForbidden, "forbidden", "Only an administrator can change the settings for previews.")
+		}
+		next, err := cleanPreviews(ctx, q, site, *c.Previews)
+		if err != nil {
+			return err
+		}
+		note(ctx, "previews", next.Enabled)
+		options.Previews = toJSON(next)
+	}
+	err = q.SaveGitDeploy(ctx, db.SaveGitDeployParams{
+		SiteID: site.ID, Repository: c.Repository, Ref: c.Ref, Build: toJSON(c.Build), Shared: toJSON(c.Shared), Keep: int64(c.Keep),
+		WebhookEnc: []byte{}, // ignored when the row exists; NewWebhookSecret fills it
+	})
+	if err != nil {
+		return err
+	}
+	return q.SetDeployOptions(ctx, options)
 }
 
 func (s *Server) SetGitDeploy(ctx context.Context, in apigen.SetGitDeployRequestObject) (apigen.SetGitDeployResponseObject, error) {
@@ -302,11 +390,7 @@ func (s *Server) SetGitDeploy(ctx context.Context, in apigen.SetGitDeployRequest
 	}
 	note(ctx, "repository", c.Repository)
 	note(ctx, "ref", c.Ref)
-	err = s.Store.SaveGitDeploy(ctx, db.SaveGitDeployParams{
-		SiteID: site.ID, Repository: c.Repository, Ref: c.Ref, Build: toJSON(c.Build), Shared: toJSON(c.Shared), Keep: int64(c.Keep),
-		WebhookEnc: []byte{}, // ignored when the row exists; NewWebhookSecret fills it
-	})
-	if err != nil {
+	if err := s.Store.Tx(ctx, func(q *db.Queries) error { return saveGitDeploy(ctx, q, site, c) }); err != nil {
 		return nil, err
 	}
 	out, err := s.gitOut(ctx, site)

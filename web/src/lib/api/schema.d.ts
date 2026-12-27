@@ -1000,6 +1000,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/domain-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Look up the DNS, certificate and mail records of the domains of a site */
+        get: operations["checkSiteDomains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/slow-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paths that took longest */
+        get: operations["getSlowPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Errors of a site, equal ones counted together */
+        get: operations["listSiteErrors"];
+        put?: never;
+        /** Look for new errors now */
+        post: operations["readSiteErrors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/errors/{error_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark an error as open, done or ignored */
+        put: operations["setSiteError"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/composer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Composer packages with newer versions, from the last look */
+        get: operations["getComposer"];
+        put?: never;
+        /** Look for newer Composer packages, or install them. The site goes back if it stops working */
+        post: operations["updateComposer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/wordpress/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plugins and themes, from the last look */
+        get: operations["listWordPressExtensions"];
+        put?: never;
+        /** Look again, switch a plugin on or off, or delete a plugin or theme */
+        post: operations["changeWordPressExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Branches with a site of their own */
+        get: operations["listPreviews"];
+        put?: never;
+        /** Deploy a branch to a site of its own */
+        post: operations["createPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/traffic": {
         parameters: {
             query?: never;
@@ -1742,6 +1865,96 @@ export interface paths {
         post?: never;
         /** Delete a certificate */
         delete: operations["deleteCertificate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/databases/slow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Slow queries of the current or last recording */
+        get: operations["getSlowQueries"];
+        /** Record slow queries for a while, or stop */
+        put: operations["setSlowQueries"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the last look found */
+        get: operations["getRepair"];
+        put?: never;
+        /** Compare services, files and sites with the settings of the panel, and put right what differs if asked */
+        post: operations["startRepair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Images of a stack and whether newer ones exist, from the last look */
+        get: operations["getStackImages"];
+        put?: never;
+        /** Ask the registries for newer images */
+        post: operations["checkStackImages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/images/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Back up a stack, start it with the newest images and go back if it does not run */
+        post: operations["updateStackImages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/wordpress-holes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Known holes in plugins, themes and WordPress itself */
+        get: operations["getWordPressHoles"];
+        /** Set the Wordfence key, and look once a day or not */
+        put: operations["setWordPressHoles"];
+        /** Look for known holes now */
+        post: operations["checkWordPressHoles"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4024,6 +4237,266 @@ export interface components {
             to: string;
             code: number;
         };
+        ErrorPage: {
+            /** @enum {integer} */
+            code: 403 | 404 | 500 | 502 | 503 | 504;
+            /** @description Such as /404.html */
+            path: string;
+        };
+        /** @description A command that runs all the time, such as the consumer of a queue. It starts anew after each deploy */
+        Worker: {
+            name: string;
+            command: string[];
+            count: number;
+            memory_mb: number;
+            /** @description Started anew after so long. 0 or missing: never */
+            max_hours?: number;
+        };
+        DomainReport: {
+            domain: string;
+            addresses: string[];
+            points_here: boolean;
+            /** @enum {string} */
+            certificate: "none" | "valid" | "expiring" | "expired" | "mismatch";
+            /** Format: int64 */
+            expires_at?: number;
+            mail: components["schemas"]["DomainRecord"][];
+        };
+        DomainRecord: {
+            /** @enum {string} */
+            kind: "mx" | "spf" | "dkim" | "dmarc" | "caa";
+            /** @enum {string} */
+            state: "ok" | "warning" | "missing" | "unknown";
+            found: string;
+            /** @enum {string} */
+            hint: "" | "no_mx" | "no_spf" | "many_spf" | "spf_open" | "spf_lookups" | "dkim_unknown" | "no_dmarc" | "dmarc_none" | "caa_blocks" | "lookup_failed";
+        };
+        SlowPages: {
+            pages: components["schemas"]["SlowPage"][];
+            /** @description The log is longer than what was read */
+            cut: boolean;
+        };
+        SlowPage: {
+            path: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            avg_ms: number;
+            /** Format: int64 */
+            max_ms: number;
+        };
+        SlowQueries: {
+            queries: components["schemas"]["SlowQuery"][];
+            /**
+             * Format: int64
+             * @description 0: never
+             */
+            started: number;
+            /**
+             * Format: int64
+             * @description 0: not recording
+             */
+            until: number;
+            /** @description The first recording has to restart PostgreSQL once */
+            needs_restart?: boolean;
+        };
+        SlowQuery: {
+            database: string;
+            /** @description Without its values */
+            query: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            total_ms: number;
+            /** Format: int64 */
+            max_ms: number;
+        };
+        SlowQueriesInput: {
+            /** @enum {string} */
+            engine: "mariadb" | "postgresql";
+            /** @description 0: stop */
+            minutes: number;
+            slower_ms: number;
+            /** @description PostgreSQL may restart once, if needs_restart */
+            restart?: boolean;
+        };
+        SiteErrors: {
+            errors: components["schemas"]["SiteError"][];
+            /** Format: int64 */
+            checked_at: number;
+        };
+        SiteError: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            kind: "php" | "web" | "app";
+            /** @enum {string} */
+            level: "fatal" | "error" | "warning";
+            message: string;
+            place: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            first_at: number;
+            /** Format: int64 */
+            last_at: number;
+            /** @enum {string} */
+            state: "open" | "done" | "ignored";
+            /** @description First seen after the last deploy */
+            since_deploy: boolean;
+        };
+        SiteErrorInput: {
+            /** @enum {string} */
+            state: "open" | "done" | "ignored";
+        };
+        ComposerState: {
+            /** @description The site is a Composer project */
+            found: boolean;
+            /** @description Deployed from Git, so updates belong in the repository */
+            git: boolean;
+            packages: components["schemas"]["ComposerPackage"][];
+            /**
+             * Format: int64
+             * @description 0: not yet
+             */
+            checked_at: number;
+        };
+        ComposerPackage: {
+            name: string;
+            current: string;
+            /** @description Within what composer.json allows */
+            newest: string;
+            latest: string;
+        };
+        ComposerInput: {
+            /** @description false: only look */
+            install: boolean;
+            /** @description The page to open afterwards. Missing = / */
+            check_path?: string;
+        };
+        WordPressExtensions: {
+            version: string;
+            extensions: components["schemas"]["WordPressExtension"][];
+            /**
+             * Format: int64
+             * @description 0: not yet
+             */
+            checked_at: number;
+        };
+        WordPressExtension: {
+            /** @enum {string} */
+            kind: "plugin" | "theme";
+            slug: string;
+            name: string;
+            version: string;
+            active: boolean;
+            update: string;
+            /** @description Known holes in this version */
+            holes: number;
+        };
+        WordPressExtensionChange: {
+            /** @enum {string} */
+            action: "look" | "activate" | "deactivate" | "delete";
+            /** @enum {string} */
+            kind?: "plugin" | "theme";
+            slug?: string;
+        };
+        WordPressHoles: {
+            enabled: boolean;
+            key_set: boolean;
+            /** Format: int64 */
+            checked_at: number;
+            sites: components["schemas"]["SiteHoles"][];
+            /** @description Missing before the first look */
+            notices?: components["schemas"]["SourceNotice"][];
+        };
+        /** @description Copyright notice as the data source sends it */
+        SourceNotice: {
+            notice: string;
+            license: string;
+            /** @description An https address, or empty */
+            link: string;
+        };
+        WordPressHolesInput: {
+            enabled: boolean;
+            /** @description Missing = keep the stored one, empty = remove it. Never returned */
+            key?: string;
+        };
+        PreviewSettings: {
+            /** @description A push to another branch deploys it to a site of its own */
+            enabled: boolean;
+            /** @description Previews get names below it, such as fix-menu.preview.example.com */
+            domain: string;
+            /** @description Deleted so long after the last push */
+            keep_days: number;
+            /** @description Copy the databases of the site */
+            databases: boolean;
+            max: number;
+        };
+        PreviewCreate: {
+            branch: string;
+        };
+        Preview: {
+            /** Format: int64 */
+            site_id: number;
+            name: string;
+            branch: string;
+            domain: string;
+            state: string;
+            /** Format: int64 */
+            pushed_at: number;
+            /**
+             * Format: int64
+             * @description When the panel will delete it
+             */
+            deleted_at: number;
+            /** @description Only for whoever may change the site. The user is preview */
+            password?: string;
+            /** @description It has a certificate */
+            https?: boolean;
+        };
+        RepairInput: {
+            /** @description false: only look */
+            fix: boolean;
+        };
+        RepairReport: {
+            /**
+             * Format: int64
+             * @description 0: never
+             */
+            checked_at: number;
+            /** @description The last run also put things right */
+            fixed: boolean;
+            findings: components["schemas"]["RepairFinding"][];
+        };
+        RepairFinding: {
+            /**
+             * Format: int64
+             * @description 0: the server itself
+             */
+            site_id: number;
+            site: string;
+            /** @enum {string} */
+            area: "service" | "file" | "unit" | "rights" | "user" | "database" | "site";
+            name: string;
+            /** @enum {string} */
+            problem: "missing" | "changed" | "stopped" | "failed" | "wrong_rights" | "unreadable";
+            /** @enum {string} */
+            state: "open" | "fixed" | "by_hand";
+        };
+        StackImages: {
+            images: components["schemas"]["StackImage"][];
+            /**
+             * Format: int64
+             * @description 0: not yet
+             */
+            checked_at: number;
+        };
+        StackImage: {
+            image: string;
+            /** @enum {string} */
+            state: "current" | "newer" | "pinned" | "built" | "unknown";
+        };
         SiteConfig: {
             /** @enum {string} */
             kind: "static" | "php" | "app" | "proxy";
@@ -4042,6 +4515,11 @@ export interface components {
             lock_code: boolean;
             writable_paths: string[];
             allow_ips: string[];
+            /** @description The password only asks below these paths. Empty or missing = everywhere */
+            protected_paths?: string[];
+            /** @description Files of the site to show for an error. Not for apps and proxies */
+            error_pages?: components["schemas"]["ErrorPage"][];
+            workers?: components["schemas"]["Worker"][];
             deny_ips: string[];
             rate_limit_rps: number;
             /** @description How often a visitor may send the forms of login_paths in a minute. 0 = no limit; missing = nobody has decided yet, so there is none either */
@@ -4235,6 +4713,8 @@ export interface components {
         };
         LogLines: {
             lines: string[];
+            /** @description The log is longer than what was searched */
+            cut?: boolean;
         };
         CloneInput: {
             name: string;
@@ -4348,6 +4828,9 @@ export interface components {
             webhook_secret_set: boolean;
             releases: string[];
             current: string;
+            /** @description Empty = no check */
+            check_path?: string;
+            previews?: components["schemas"]["PreviewSettings"];
         };
         GitDeployInput: {
             repository: string;
@@ -4355,6 +4838,9 @@ export interface components {
             build: string[];
             shared: string[];
             keep: number;
+            /** @description Opened after a deploy; if it fails, the release from before comes back. Empty = no check; missing = as stored */
+            check_path?: string;
+            previews?: components["schemas"]["PreviewSettings"];
         };
         WebhookSecret: {
             secret: string;
@@ -4589,6 +5075,8 @@ export interface components {
             containers?: components["schemas"]["Container"][];
             /** Format: int64 */
             memory?: number;
+            /** @description The last look found newer images. Missing: none known */
+            newer_images?: boolean;
             console?: boolean;
             /** @description Modules that have a page for this stack, only in getStack */
             modules?: {
@@ -6414,7 +6902,7 @@ export interface components {
             at: number;
         };
         /** @enum {string} */
-        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "diskhealth" | "mail" | "quota";
+        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "errors" | "diskhealth" | "mail" | "quota";
         Feature: {
             name: components["schemas"]["FeatureName"];
             title: string;
@@ -8010,6 +8498,12 @@ export interface operations {
             query: {
                 log: "access" | "error" | "app" | "cron";
                 lines?: number;
+                /** @description Only lines with this text, such as a path or an address as the log shows it */
+                search?: string;
+                /** @description Only of the access log */
+                status?: "2xx" | "3xx" | "4xx" | "5xx";
+                from?: number;
+                to?: number;
             };
             header?: never;
             path: {
@@ -8026,6 +8520,276 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogLines"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkSiteDomains: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainReport"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSlowPages: {
+        parameters: {
+            query?: {
+                hours?: number;
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlowPages"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSiteErrors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteErrors"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readSiteErrors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSiteError: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                error_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteErrorInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getComposer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposerState"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateComposer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComposerInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWordPressExtensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordPressExtensions"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeWordPressExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordPressExtensionChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPreviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             default: components["responses"]["Error"];
@@ -9478,6 +10242,232 @@ export interface operations {
             path: {
                 id: number;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSlowQueries: {
+        parameters: {
+            query?: {
+                engine?: "mariadb" | "postgresql";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlowQueries"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSlowQueries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlowQueriesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRepair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairReport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startRepair: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getStackImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StackImages"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkStackImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateStackImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWordPressHoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordPressHoles"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setWordPressHoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordPressHolesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkWordPressHoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

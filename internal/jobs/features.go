@@ -52,6 +52,9 @@ func SwitchOff(ctx context.Context, s *store.Store, name string) error {
 	if name == diskFeature {
 		return forgetDisks(ctx, s)
 	}
+	if name == errorsFeature {
+		return forgetSiteErrors(ctx, s)
+	}
 	if name != "agents" {
 		return nil
 	}

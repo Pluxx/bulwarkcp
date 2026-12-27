@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/siteops"
 	"bulwarkcp/internal/agent/validate"
 )
 
@@ -117,6 +118,23 @@ func TestSiteFiles(t *testing.T) {
 		}),
 		"mail-frankenphp": site("php", func(s *SiteInput) {
 			s.PHPVersion, s.PHP.Runtime, s.Mail = "8.5", "frankenphp", true // without a provider
+		}),
+		"folders": site("php", func(s *SiteInput) {
+			s.PHPVersion, s.FrontController = "8.4", true
+			s.BasicAuth, s.ProtectedPaths = []ops.BasicAuth{{User: "me", Hash: "$2y$10$abc"}}, []string{"/admin/", "/index.php/a%22%20$b.c/d"}
+			s.PageCacheSeconds, s.PageCacheMB = 30, 200
+			s.ErrorPages = []ops.ErrorPage{{Code: 404, Path: "/errors/404.html"}, {Code: 503, Path: "/503.html"}}
+		}),
+		"folders-frankenphp": site("php", func(s *SiteInput) {
+			s.PHPVersion, s.PHP.Runtime, s.Snippet = "8.5", "frankenphp", "error_page 401 /index.php;"
+			s.BasicAuth, s.ProtectedPaths = []ops.BasicAuth{{User: "me", Hash: "$2y$10$abc"}}, []string{"/admin"}
+			s.ErrorPages = []ops.ErrorPage{{Code: 500, Path: "/500.html"}}
+		}),
+		"workers": site("static", func(s *SiteInput) {
+			s.ErrorPages = []ops.ErrorPage{{Code: 403, Path: "/403.html"}, {Code: 404, Path: "/404.html"}}
+			queue := ops.Worker{Name: "queue", Count: 2, MemoryMB: 128, MaxHours: 12}
+			s.WorkerUnits = []WorkerUnit{{Worker: queue, Site: s.Name, Exec: []string{"/usr/bin/php8.4", "bin/console", "100% $HOME", ";", `a"b\`}, Path: s.Path,
+				Home: siteops.HomeDir(s.Name), Sandbox: siteops.JobSandbox(s.Name), EnvFile: siteops.EnvironmentFile(s.Name)}}
 		}),
 		"maintenance": site("php", func(s *SiteInput) { s.PHPVersion, s.Maintenance = "8.3", true }),
 		"suspended":   site("static", func(s *SiteInput) { s.Suspended, s.Maintenance = true, true }),

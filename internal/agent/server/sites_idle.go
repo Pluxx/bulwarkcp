@@ -21,7 +21,7 @@ func init() {
 	Helpers["idle"] = func([]string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		return errors.Join(stopIdle(ctx, time.Now()), tidyPageCaches(ctx, time.Now()), rotateLargeLogs(ctx, render.SitesDir))
+		return errors.Join(stopIdle(ctx, time.Now()), forgiveWorkers(ctx, time.Now()), tidyPageCaches(ctx, time.Now()), rotateLargeLogs(ctx, render.SitesDir))
 	}
 }
 

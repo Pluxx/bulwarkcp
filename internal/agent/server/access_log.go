@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"syscall"
+	"time"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
@@ -123,4 +124,31 @@ func (f *logFile) after(offset int64, complete bool) (out ops.SiteAccessLogOut, 
 		data = data[:end]
 	}
 	return ops.SiteAccessLogOut{Data: data, Inode: f.inode, Offset: offset + int64(len(data))}, nil
+}
+
+// accessLine is a line in the format "bulwarkcp" of internal/render. The slices are parts of it.
+type accessLine struct {
+	at              int64
+	request, status []byte
+	bytes, seconds  []byte
+}
+
+// parseAccessLine takes 203.0.113.7 - user [2026-12-25T14:00:00+01:00] "GET /x HTTP/1.1" 200 12 "referer" "agent" example.com 0.004
+// nginx writes quotes and control characters in all of its values as \xXX, so the first quote begins the request.
+func parseAccessLine(line []byte) (l accessLine, ok bool) {
+	const stamp = len("[2026-12-25T14:00:00+01:00] ")
+	head, rest, ok := bytes.Cut(line, []byte(`"`))
+	if !ok || len(head) < stamp {
+		return l, false
+	}
+	at, err := time.Parse("["+time.RFC3339+"] ", string(head[len(head)-stamp:]))
+	if err != nil {
+		return l, false
+	}
+	request, rest, ok := bytes.Cut(rest, []byte(`"`))
+	if !ok || len(rest) < len(" 200 ") || rest[0] != ' ' || rest[4] != ' ' {
+		return l, false
+	}
+	size, _, _ := bytes.Cut(rest[5:], []byte(" "))
+	return accessLine{at: at.Unix(), request: request, status: rest[1:4], bytes: size, seconds: rest[bytes.LastIndexByte(rest, ' ')+1:]}, true
 }

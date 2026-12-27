@@ -120,17 +120,9 @@ func checkCustomerStorage(ctx context.Context, d *Deps) error {
 }
 
 func measureCustomer(ctx context.Context, d *Deps, userID int64) error {
-	ids, err := d.Store.ListGrants(ctx, userID)
+	sites, err := d.Store.SitesOfCustomer(ctx, userID)
 	if err != nil {
 		return err
-	}
-	var sites []db.Site
-	for _, id := range ids {
-		site, err := d.Store.GetSite(ctx, id)
-		if err != nil {
-			return err
-		}
-		sites = append(sites, site)
 	}
 	if err := measureSites(ctx, d, sites...); err != nil {
 		if ctx.Err() != nil {

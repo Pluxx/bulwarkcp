@@ -188,7 +188,11 @@ func (p pausedStack) recall() (list []pausedContainer, err error) {
 	return list, nil
 }
 
+// forget also drops an update of the images that was cut off: what somebody wants now counts.
 func (p pausedStack) forget() error {
+	if err := forgetUpdate(p.name); err != nil {
+		return err
+	}
 	if err := os.Remove(p.file()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("forget the paused containers: %w", err)
 	}

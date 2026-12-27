@@ -7,6 +7,7 @@ import { terminalHandlers } from './terminal.ts';
 import { benchmark } from './benchmark.ts';
 import { backupHandlers } from './backups.ts';
 import { careHandlers, catalogOf } from './care.ts';
+import { dailyServerHandlers } from './daily-server.ts';
 import { certificateHandlers } from './certificates.ts';
 import { databaseHandlers, frankenVersion, mockComponents } from './databases.ts';
 import { dockerHandlers } from './docker.ts';
@@ -15,6 +16,7 @@ import { historyHandlers } from './history.ts';
 import { logCheckHandlers } from './logcheck.ts';
 import { moduleHandlers, modulesOf } from './modules.ts';
 import { panelUpdateHandlers } from './panel-update.ts';
+import { dailySiteHandlers } from './site-daily.ts';
 import { siteHandlers } from './sites.ts';
 import { DAY, MIB } from './shared.ts';
 import { mustFinish, type World } from './world.ts';
@@ -374,6 +376,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     { name: 'assistant', title: 'AI assistant', summary: 'Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to the AI provider you choose. Needs the LLM Module.', cost: 'Almost nothing here; usage is billed by the provider.', needs: [] },
     { name: 'logcheck', title: 'Log check', summary: 'Counts sign-ins, errors and attacks in the logs, compares them with earlier days and warns you. No line of a log is stored or sent.', cost: 'A few seconds of work once a day or every six hours, and a few MB of disk.', needs: [] },
     { name: 'cloud', title: 'Cloud storage for backups', summary: 'Google Drive and OneDrive as places for backups, and ZIP files on S3 and Backblaze B2. You need an app of your own at Google or Microsoft.', cost: 'Memory only while a backup runs, and 85 MB of disk space for rclone.', needs: [] },
+    { name: 'errors', title: 'Error overview', summary: 'Collects the errors of PHP, nginx and your apps once an hour, counts equal ones together and warns about new ones. Values, addresses and names in the messages are masked.', cost: 'A few seconds of work every hour, and a few MB of disk.', needs: [] },
     { name: 'diskhealth', title: 'Disk health', summary: 'Reads what the disks report about wear and errors, and warns before one fails.', cost: 'A few seconds of work once a day. Nothing keeps running.', needs: ['smartmontools'] },
     { name: 'mail', title: 'Mail for sites', summary: 'Sites send through your mail provider, without knowing its password.', cost: 'Memory only while a message is sent.', needs: [] },
     { name: 'quota', title: 'Storage limits in the file system', summary: 'The file system stops a site at its limit at once, instead of a count every hour.', cost: 'Almost nothing.', needs: ['quota'] },
@@ -385,6 +388,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   },
   // Each section keeps its own fixtures; they replace the simple ones above.
   ...siteHandlers,
+  ...dailySiteHandlers,
   ...databaseHandlers,
   ...certificateHandlers,
   ...backupHandlers,
@@ -399,4 +403,5 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   ...historyHandlers,
   ...terminalHandlers,
   ...careHandlers,
+  ...dailyServerHandlers,
 };

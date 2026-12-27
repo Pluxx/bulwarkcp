@@ -9,6 +9,62 @@ import (
 	"context"
 )
 
+const addPreview = `-- name: AddPreview :exec
+INSERT INTO previews (site_id, parent_id, branch, password_enc, pushed_at) VALUES (?, ?, ?, ?, ?)
+`
+
+type AddPreviewParams struct {
+	SiteID      int64
+	ParentID    int64
+	Branch      string
+	PasswordEnc []byte
+	PushedAt    int64
+}
+
+func (q *Queries) AddPreview(ctx context.Context, arg AddPreviewParams) error {
+	_, err := q.db.ExecContext(ctx, addPreview,
+		arg.SiteID,
+		arg.ParentID,
+		arg.Branch,
+		arg.PasswordEnc,
+		arg.PushedAt,
+	)
+	return err
+}
+
+const allPreviews = `-- name: AllPreviews :many
+SELECT site_id, parent_id, branch, password_enc, pushed_at FROM previews ORDER BY site_id
+`
+
+func (q *Queries) AllPreviews(ctx context.Context) ([]Preview, error) {
+	rows, err := q.db.QueryContext(ctx, allPreviews)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Preview{}
+	for rows.Next() {
+		var i Preview
+		if err := rows.Scan(
+			&i.SiteID,
+			&i.ParentID,
+			&i.Branch,
+			&i.PasswordEnc,
+			&i.PushedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteGitDeploy = `-- name: DeleteGitDeploy :execrows
 DELETE FROM git_deploys WHERE site_id = ?
 `
@@ -21,8 +77,33 @@ func (q *Queries) DeleteGitDeploy(ctx context.Context, siteID int64) (int64, err
 	return result.RowsAffected()
 }
 
+const deletePreview = `-- name: DeletePreview :exec
+DELETE FROM previews WHERE site_id = ?
+`
+
+func (q *Queries) DeletePreview(ctx context.Context, siteID int64) error {
+	_, err := q.db.ExecContext(ctx, deletePreview, siteID)
+	return err
+}
+
+const getComposerProject = `-- name: GetComposerProject :one
+SELECT site_id, folder, packages, checked_at FROM composer_projects WHERE site_id = ?
+`
+
+func (q *Queries) GetComposerProject(ctx context.Context, siteID int64) (ComposerProject, error) {
+	row := q.db.QueryRowContext(ctx, getComposerProject, siteID)
+	var i ComposerProject
+	err := row.Scan(
+		&i.SiteID,
+		&i.Folder,
+		&i.Packages,
+		&i.CheckedAt,
+	)
+	return i, err
+}
+
 const getGitDeploy = `-- name: GetGitDeploy :one
-SELECT site_id, repository, ref, build, shared, keep, webhook_enc, last_commit, last_deploy_at FROM git_deploys WHERE site_id = ?
+SELECT site_id, repository, ref, build, shared, keep, webhook_enc, last_commit, last_deploy_at, check_path, previews FROM git_deploys WHERE site_id = ?
 `
 
 // Queries of the deploy area.
@@ -39,6 +120,95 @@ func (q *Queries) GetGitDeploy(ctx context.Context, siteID int64) (GitDeploy, er
 		&i.WebhookEnc,
 		&i.LastCommit,
 		&i.LastDeployAt,
+		&i.CheckPath,
+		&i.Previews,
+	)
+	return i, err
+}
+
+const getPreview = `-- name: GetPreview :one
+SELECT site_id, parent_id, branch, password_enc, pushed_at FROM previews WHERE site_id = ?
+`
+
+func (q *Queries) GetPreview(ctx context.Context, siteID int64) (Preview, error) {
+	row := q.db.QueryRowContext(ctx, getPreview, siteID)
+	var i Preview
+	err := row.Scan(
+		&i.SiteID,
+		&i.ParentID,
+		&i.Branch,
+		&i.PasswordEnc,
+		&i.PushedAt,
+	)
+	return i, err
+}
+
+const listPreviews = `-- name: ListPreviews :many
+SELECT previews.site_id, previews.parent_id, previews.branch, previews.password_enc, previews.pushed_at, sites.name, sites.state, sites.config FROM previews JOIN sites ON sites.id = previews.site_id
+WHERE previews.parent_id = ? AND sites.state <> 'trashed' ORDER BY previews.pushed_at DESC
+`
+
+type ListPreviewsRow struct {
+	SiteID      int64
+	ParentID    int64
+	Branch      string
+	PasswordEnc []byte
+	PushedAt    int64
+	Name        string
+	State       string
+	Config      string
+}
+
+func (q *Queries) ListPreviews(ctx context.Context, parentID int64) ([]ListPreviewsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPreviews, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPreviewsRow{}
+	for rows.Next() {
+		var i ListPreviewsRow
+		if err := rows.Scan(
+			&i.SiteID,
+			&i.ParentID,
+			&i.Branch,
+			&i.PasswordEnc,
+			&i.PushedAt,
+			&i.Name,
+			&i.State,
+			&i.Config,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const previewOfBranch = `-- name: PreviewOfBranch :one
+SELECT site_id, parent_id, branch, password_enc, pushed_at FROM previews WHERE parent_id = ? AND branch = ?
+`
+
+type PreviewOfBranchParams struct {
+	ParentID int64
+	Branch   string
+}
+
+func (q *Queries) PreviewOfBranch(ctx context.Context, arg PreviewOfBranchParams) (Preview, error) {
+	row := q.db.QueryRowContext(ctx, previewOfBranch, arg.ParentID, arg.Branch)
+	var i Preview
+	err := row.Scan(
+		&i.SiteID,
+		&i.ParentID,
+		&i.Branch,
+		&i.PasswordEnc,
+		&i.PushedAt,
 	)
 	return i, err
 }
@@ -83,6 +253,43 @@ func (q *Queries) SaveGitDeploy(ctx context.Context, arg SaveGitDeployParams) er
 	return err
 }
 
+const setComposerProject = `-- name: SetComposerProject :exec
+INSERT INTO composer_projects (site_id, folder, packages, checked_at) VALUES (?, ?, ?, ?)
+ON CONFLICT (site_id) DO UPDATE SET folder = excluded.folder, packages = excluded.packages, checked_at = excluded.checked_at
+`
+
+type SetComposerProjectParams struct {
+	SiteID    int64
+	Folder    string
+	Packages  string
+	CheckedAt int64
+}
+
+func (q *Queries) SetComposerProject(ctx context.Context, arg SetComposerProjectParams) error {
+	_, err := q.db.ExecContext(ctx, setComposerProject,
+		arg.SiteID,
+		arg.Folder,
+		arg.Packages,
+		arg.CheckedAt,
+	)
+	return err
+}
+
+const setDeployOptions = `-- name: SetDeployOptions :exec
+UPDATE git_deploys SET check_path = ?, previews = ? WHERE site_id = ?
+`
+
+type SetDeployOptionsParams struct {
+	CheckPath string
+	Previews  string
+	SiteID    int64
+}
+
+func (q *Queries) SetDeployOptions(ctx context.Context, arg SetDeployOptionsParams) error {
+	_, err := q.db.ExecContext(ctx, setDeployOptions, arg.CheckPath, arg.Previews, arg.SiteID)
+	return err
+}
+
 const setDeployed = `-- name: SetDeployed :exec
 UPDATE git_deploys SET last_commit = ?, last_deploy_at = ? WHERE site_id = ?
 `
@@ -113,4 +320,18 @@ func (q *Queries) SetWebhookSecret(ctx context.Context, arg SetWebhookSecretPara
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const touchPreview = `-- name: TouchPreview :exec
+UPDATE previews SET pushed_at = ? WHERE site_id = ?
+`
+
+type TouchPreviewParams struct {
+	PushedAt int64
+	SiteID   int64
+}
+
+func (q *Queries) TouchPreview(ctx context.Context, arg TouchPreviewParams) error {
+	_, err := q.db.ExecContext(ctx, touchPreview, arg.PushedAt, arg.SiteID)
+	return err
 }

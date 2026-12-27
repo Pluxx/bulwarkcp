@@ -20,6 +20,7 @@ import (
 	"bulwarkcp/internal/pagecache"
 	"bulwarkcp/internal/render"
 	"bulwarkcp/internal/sitemail"
+	"bulwarkcp/internal/siterules"
 )
 
 const systemPath = "/usr/local/bin:/usr/bin:/bin"
@@ -57,6 +58,9 @@ func planSite(ctx context.Context, site ops.Site) (in render.SiteInput, err erro
 	if in.Server, err = nginxServer(ctx); err != nil {
 		return in, err
 	}
+	if in.WorkerUnits, err = planWorkers(site); err != nil {
+		return in, err
+	}
 	in.Path, in.Exec, err = resolveCommand(site.Command, in.Root(), nodeVersions(), exists)
 	if site.Mail {
 		in.Path += ":" + sitemail.Folder
@@ -82,6 +86,9 @@ func checkSiteInput(site ops.Site) error {
 		if render.ReservedEnv(site, e.Name) {
 			return proto.Errorf("invalid", "the variable %s is reserved", e.Name)
 		}
+	}
+	if err := siterules.Check(site); err != nil {
+		return proto.Errorf("invalid", "%v", err)
 	}
 	if err := pagecache.Check(site); err != nil {
 		return proto.Errorf("invalid", "%v", err)

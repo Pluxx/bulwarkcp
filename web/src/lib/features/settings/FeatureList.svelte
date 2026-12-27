@@ -25,7 +25,7 @@
     offMail: 'Sites can no longer send through your mail provider.', offQuota: 'The file system no longer stops a site at its limit. The count every hour goes on, and all files stay.',
     off: 'Switch off', onlyOwner: 'Only an owner can switch features on or off.',
   });
-  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'timer', terminal: 'terminal', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'archive', logcheck: 'logs', diskhealth: 'hard-drive', mail: 'message', quota: 'gauge' };
+  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'timer', terminal: 'terminal', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'archive', logcheck: 'logs', diskhealth: 'hard-drive', mail: 'message', quota: 'gauge', errors: 'circle-alert' };
   const query = createQuery(() => ({ queryKey: keys.features, queryFn: () => ok(api.GET('/features')) }));
   /** Features with a running job. */
   const changing = new SvelteSet<FeatureName>();

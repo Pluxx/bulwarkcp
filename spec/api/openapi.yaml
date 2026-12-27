@@ -1153,12 +1153,259 @@ paths:
         in: query
         required: false
         schema: {type: integer, minimum: 1, maximum: 2000}
+      - name: search
+        in: query
+        required: false
+        description: Only lines with this text, such as a path or an address as the log shows it
+        schema: {type: string, maxLength: 200}
+      - name: status
+        in: query
+        required: false
+        description: Only of the access log
+        schema: {type: string, enum: [2xx, 3xx, 4xx, 5xx]}
+      - name: from
+        in: query
+        required: false
+        schema: {type: integer, format: int64, minimum: 0}
+      - name: to
+        in: query
+        required: false
+        schema: {type: integer, format: int64, minimum: 0}
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema: {$ref: '#/components/schemas/LogLines'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/domain-check:
+    get:
+      operationId: checkSiteDomains
+      summary: Look up the DNS, certificate and mail records of the domains of a site
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/DomainReport'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/slow-pages:
+    get:
+      operationId: getSlowPages
+      summary: Paths that took longest
+      x-role: viewer
+      x-customer: true
+      x-mcp: observe
+      x-mcp-help: "From the access log, slowest total time first."
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: hours
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 168}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SlowPages'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/errors:
+    get:
+      operationId: listSiteErrors
+      summary: Errors of a site, equal ones counted together
+      x-role: viewer
+      x-customer: true
+      x-mcp: observe
+      x-mcp-help: "Messages are masked. Read the log for details."
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteErrors'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: errors
+    post:
+      operationId: readSiteErrors
+      summary: Look for new errors now
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: errors
+  /sites/{site_id}/errors/{error_id}:
+    put:
+      operationId: setSiteError
+      summary: Mark an error as open, done or ignored
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: error_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteErrorInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: errors
+  /sites/{site_id}/composer:
+    get:
+      operationId: getComposer
+      summary: Composer packages with newer versions, from the last look
+      x-role: viewer
+      x-customer: true
+      x-mcp: observe
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ComposerState'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: updateComposer
+      summary: Look for newer Composer packages, or install them. The site goes back if it stops working
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ComposerInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/wordpress/extensions:
+    get:
+      operationId: listWordPressExtensions
+      summary: Plugins and themes, from the last look
+      x-role: viewer
+      x-customer: true
+      x-mcp: observe
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WordPressExtensions'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: changeWordPressExtension
+      summary: Look again, switch a plugin on or off, or delete a plugin or theme
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WordPressExtensionChange'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/previews:
+    get:
+      operationId: listPreviews
+      summary: Branches with a site of their own
+      x-role: viewer
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/Preview'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createPreview
+      summary: Deploy a branch to a site of its own
+      x-role: admin
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PreviewCreate'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
   /sites/{site_id}/traffic:
     get:
@@ -2426,6 +2673,156 @@ paths:
         in: path
         required: true
         schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /databases/slow:
+    get:
+      operationId: getSlowQueries
+      summary: Slow queries of the current or last recording
+      x-role: admin
+      parameters:
+      - name: engine
+        in: query
+        required: false
+        schema: {type: string, enum: [mariadb, postgresql]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SlowQueries'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: databases
+    put:
+      operationId: setSlowQueries
+      summary: Record slow queries for a while, or stop
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SlowQueriesInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: databases
+  /repair:
+    get:
+      operationId: getRepair
+      summary: What the last look found
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RepairReport'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: startRepair
+      summary: Compare services, files and sites with the settings of the panel, and put right what differs if asked
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RepairInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/images:
+    get:
+      operationId: getStackImages
+      summary: Images of a stack and whether newer ones exist, from the last look
+      x-role: admin
+      x-mcp: observe
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StackImages'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+    post:
+      operationId: checkStackImages
+      summary: Ask the registries for newer images
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /stacks/{id}/images/update:
+    post:
+      operationId: updateStackImages
+      summary: Back up a stack, start it with the newest images and go back if it does not run
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /security/wordpress-holes:
+    get:
+      operationId: getWordPressHoles
+      summary: Known holes in plugins, themes and WordPress itself
+      x-role: viewer
+      x-mcp: observe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WordPressHoles'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setWordPressHoles
+      summary: Set the Wordfence key, and look once a day or not
+      x-role: admin
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WordPressHolesInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: checkWordPressHoles
+      summary: Look for known holes now
+      x-role: admin
       responses:
         '202':
           description: OK
@@ -5399,6 +5796,262 @@ components:
         from: {type: string, maxLength: 500}
         to: {type: string, maxLength: 1000}
         code: {type: integer}
+    ErrorPage:
+      type: object
+      required: [code, path]
+      properties:
+        code: {type: integer, enum: [403, 404, 500, 502, 503, 504]}
+        path: {type: string, maxLength: 500, description: Such as /404.html}
+    Worker:
+      type: object
+      description: A command that runs all the time, such as the consumer of a queue. It starts anew after each deploy
+      required: [name, command, count, memory_mb]
+      properties:
+        name: {type: string, maxLength: 30}
+        command:
+          type: array
+          items: {type: string, maxLength: 4096}
+          minItems: 1
+          maxItems: 32
+        count: {type: integer, minimum: 1, maximum: 10}
+        memory_mb: {type: integer, minimum: 32, maximum: 8192}
+        max_hours: {type: integer, minimum: 0, maximum: 168, description: 'Started anew after so long. 0 or missing: never'}
+    DomainReport:
+      type: object
+      required: [domain, addresses, points_here, certificate, mail]
+      properties:
+        domain: {type: string}
+        addresses:
+          type: array
+          items: {type: string}
+        points_here: {type: boolean}
+        certificate: {type: string, enum: [none, valid, expiring, expired, mismatch]}
+        expires_at: {type: integer, format: int64}
+        mail:
+          type: array
+          items: {$ref: '#/components/schemas/DomainRecord'}
+    DomainRecord:
+      type: object
+      required: [kind, state, found, hint]
+      properties:
+        kind: {type: string, enum: [mx, spf, dkim, dmarc, caa]}
+        state: {type: string, enum: [ok, warning, missing, unknown]}
+        found: {type: string}
+        hint: {type: string, enum: ['', no_mx, no_spf, many_spf, spf_open, spf_lookups, dkim_unknown, no_dmarc, dmarc_none, caa_blocks, lookup_failed]}
+    SlowPages:
+      type: object
+      required: [pages, cut]
+      properties:
+        pages:
+          type: array
+          items: {$ref: '#/components/schemas/SlowPage'}
+        cut: {type: boolean, description: The log is longer than what was read}
+    SlowPage:
+      type: object
+      required: [path, count, avg_ms, max_ms]
+      properties:
+        path: {type: string}
+        count: {type: integer, format: int64}
+        avg_ms: {type: integer, format: int64}
+        max_ms: {type: integer, format: int64}
+    SlowQueries:
+      type: object
+      required: [queries, started, until]
+      properties:
+        queries:
+          type: array
+          items: {$ref: '#/components/schemas/SlowQuery'}
+        started: {type: integer, format: int64, description: '0: never'}
+        until: {type: integer, format: int64, description: '0: not recording'}
+        needs_restart: {type: boolean, description: 'The first recording has to restart PostgreSQL once'}
+    SlowQuery:
+      type: object
+      required: [database, query, count, total_ms, max_ms]
+      properties:
+        database: {type: string}
+        query: {type: string, description: Without its values}
+        count: {type: integer, format: int64}
+        total_ms: {type: integer, format: int64}
+        max_ms: {type: integer, format: int64}
+    SlowQueriesInput:
+      type: object
+      required: [engine, minutes, slower_ms]
+      properties:
+        engine: {type: string, enum: [mariadb, postgresql]}
+        minutes: {type: integer, minimum: 0, maximum: 240, description: '0: stop'}
+        slower_ms: {type: integer, minimum: 10, maximum: 60000}
+        restart: {type: boolean, description: 'PostgreSQL may restart once, if needs_restart'}
+    SiteErrors:
+      type: object
+      required: [errors, checked_at]
+      properties:
+        errors:
+          type: array
+          items: {$ref: '#/components/schemas/SiteError'}
+        checked_at: {type: integer, format: int64}
+    SiteError:
+      type: object
+      required: [id, kind, level, message, place, count, first_at, last_at, state, since_deploy]
+      properties:
+        id: {type: integer, format: int64}
+        kind: {type: string, enum: [php, web, app]}
+        level: {type: string, enum: [fatal, error, warning]}
+        message: {type: string}
+        place: {type: string}
+        count: {type: integer, format: int64}
+        first_at: {type: integer, format: int64}
+        last_at: {type: integer, format: int64}
+        state: {type: string, enum: [open, done, ignored]}
+        since_deploy: {type: boolean, description: First seen after the last deploy}
+    SiteErrorInput:
+      type: object
+      required: [state]
+      properties:
+        state: {type: string, enum: [open, done, ignored]}
+    ComposerState:
+      type: object
+      required: [found, git, packages, checked_at]
+      properties:
+        found: {type: boolean, description: The site is a Composer project}
+        git: {type: boolean, description: 'Deployed from Git, so updates belong in the repository'}
+        packages:
+          type: array
+          items: {$ref: '#/components/schemas/ComposerPackage'}
+        checked_at: {type: integer, format: int64, description: '0: not yet'}
+    ComposerPackage:
+      type: object
+      required: [name, current, newest, latest]
+      properties:
+        name: {type: string}
+        current: {type: string}
+        newest: {type: string, description: Within what composer.json allows}
+        latest: {type: string}
+    ComposerInput:
+      type: object
+      required: [install]
+      properties:
+        install: {type: boolean, description: 'false: only look'}
+        check_path: {type: string, maxLength: 500, description: The page to open afterwards. Missing = /}
+    WordPressExtensions:
+      type: object
+      required: [version, extensions, checked_at]
+      properties:
+        version: {type: string}
+        extensions:
+          type: array
+          items: {$ref: '#/components/schemas/WordPressExtension'}
+        checked_at: {type: integer, format: int64, description: '0: not yet'}
+    WordPressExtension:
+      type: object
+      required: [kind, slug, name, version, active, update, holes]
+      properties:
+        kind: {type: string, enum: [plugin, theme]}
+        slug: {type: string}
+        name: {type: string}
+        version: {type: string}
+        active: {type: boolean}
+        update: {type: string}
+        holes: {type: integer, description: Known holes in this version}
+    WordPressExtensionChange:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string, enum: [look, activate, deactivate, delete]}
+        kind: {type: string, enum: [plugin, theme]}
+        slug: {type: string, maxLength: 200}
+    WordPressHoles:
+      type: object
+      required: [enabled, key_set, checked_at, sites]
+      properties:
+        enabled: {type: boolean}
+        key_set: {type: boolean}
+        checked_at: {type: integer, format: int64}
+        sites:
+          type: array
+          items: {$ref: '#/components/schemas/SiteHoles'}
+        notices:
+          description: Missing before the first look
+          type: array
+          items: {$ref: '#/components/schemas/SourceNotice'}
+    SourceNotice:
+      type: object
+      description: Copyright notice as the data source sends it
+      required: [notice, license, link]
+      properties:
+        notice: {type: string}
+        license: {type: string}
+        link: {type: string, description: 'An https address, or empty'}
+    WordPressHolesInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+        key: {type: string, maxLength: 500, description: 'Missing = keep the stored one, empty = remove it. Never returned'}
+    PreviewSettings:
+      type: object
+      required: [enabled, domain, keep_days, databases, max]
+      properties:
+        enabled: {type: boolean, description: A push to another branch deploys it to a site of its own}
+        domain: {type: string, maxLength: 200, description: 'Previews get names below it, such as fix-menu.preview.example.com'}
+        keep_days: {type: integer, minimum: 1, maximum: 90, description: Deleted so long after the last push}
+        databases: {type: boolean, description: Copy the databases of the site}
+        max: {type: integer, minimum: 1, maximum: 20}
+    PreviewCreate:
+      type: object
+      required: [branch]
+      properties:
+        branch: {type: string, maxLength: 200}
+    Preview:
+      type: object
+      required: [site_id, name, branch, domain, state, pushed_at, deleted_at]
+      properties:
+        site_id: {type: integer, format: int64}
+        name: {type: string}
+        branch: {type: string}
+        domain: {type: string}
+        state: {type: string}
+        pushed_at: {type: integer, format: int64}
+        deleted_at: {type: integer, format: int64, description: When the panel will delete it}
+        password: {type: string, description: Only for whoever may change the site. The user is preview}
+        https: {type: boolean, description: It has a certificate}
+    RepairInput:
+      type: object
+      required: [fix]
+      properties:
+        fix: {type: boolean, description: 'false: only look'}
+    RepairReport:
+      type: object
+      required: [checked_at, fixed, findings]
+      properties:
+        checked_at: {type: integer, format: int64, description: '0: never'}
+        fixed: {type: boolean, description: The last run also put things right}
+        findings:
+          type: array
+          items: {$ref: '#/components/schemas/RepairFinding'}
+    RepairFinding:
+      type: object
+      required: [site_id, site, area, name, problem, state]
+      properties:
+        site_id: {type: integer, format: int64, description: '0: the server itself'}
+        site: {type: string}
+        area: {type: string, enum: [service, file, unit, rights, user, database, site]}
+        name: {type: string}
+        problem: {type: string, enum: [missing, changed, stopped, failed, wrong_rights, unreadable]}
+        state: {type: string, enum: [open, fixed, by_hand]}
+    StackImages:
+      type: object
+      required: [images, checked_at]
+      properties:
+        images:
+          type: array
+          items: {$ref: '#/components/schemas/StackImage'}
+        checked_at: {type: integer, format: int64, description: '0: not yet'}
+    StackImage:
+      type: object
+      required: [image, state]
+      properties:
+        image: {type: string}
+        state: {type: string, enum: [current, newer, pinned, built, unknown]}
     SiteConfig:
       type: object
       required: [kind, domains, redirect_domains, docroot, php_version, php, front_controller, command, port, limits, https_redirect, hsts, maintenance, lock_code, writable_paths, allow_ips,
@@ -5438,6 +6091,20 @@ components:
           type: array
           items: {type: string, maxLength: 50}
           maxItems: 200
+        protected_paths:
+          description: The password only asks below these paths. Empty or missing = everywhere
+          type: array
+          items: {type: string, maxLength: 500}
+          maxItems: 50
+        error_pages:
+          description: Files of the site to show for an error. Not for apps and proxies
+          type: array
+          items: {$ref: '#/components/schemas/ErrorPage'}
+          maxItems: 6
+        workers:
+          type: array
+          items: {$ref: '#/components/schemas/Worker'}
+          maxItems: 20
         deny_ips:
           type: array
           items: {type: string, maxLength: 50}
@@ -5670,6 +6337,7 @@ components:
         lines:
           type: array
           items: {type: string}
+        cut: {type: boolean, description: The log is longer than what was searched}
     CloneInput:
       type: object
       required: [name, domain, staging, databases]
@@ -5787,6 +6455,8 @@ components:
           type: array
           items: {type: string}
         current: {type: string}
+        check_path: {type: string, description: Empty = no check}
+        previews: {$ref: '#/components/schemas/PreviewSettings'}
     GitDeployInput:
       type: object
       required: [repository, ref, build, shared, keep]
@@ -5802,6 +6472,8 @@ components:
           items: {type: string, maxLength: 500}
           maxItems: 32
         keep: {type: integer, minimum: 1, maximum: 20}
+        check_path: {type: string, maxLength: 500, description: 'Opened after a deploy; if it fails, the release from before comes back. Empty = no check; missing = as stored'}
+        previews: {$ref: '#/components/schemas/PreviewSettings'}
     WebhookSecret:
       type: object
       required: [secret]
@@ -6106,6 +6778,7 @@ components:
           type: array
           items: {$ref: '#/components/schemas/Container'}
         memory: {type: integer, format: int64}
+        newer_images: {type: boolean, description: 'The last look found newer images. Missing: none known'}
         console: {type: boolean}
         modules:
           description: Modules that have a page for this stack, only in getStack
@@ -7961,7 +8634,7 @@ components:
         at: {type: integer, format: int64}
     FeatureName:
       type: string
-      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, diskhealth, mail, quota]
+      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota]
     Feature:
       type: object
       required: [name, title, summary, enabled, cost, needs]

@@ -8,7 +8,7 @@ import type { World } from './world.ts';
 type S = components['schemas'];
 const TOKEN = 'mock-ssh-token';
 
-/** `care=` in /api/__mock, several with commas: rebuild, unsaved, nokeys, foreign, noquota, noswap, noclock, nodisks, nomail, stuck, virtual, traffic, nocertificates, probe, nofactor. */
+/** `care=` in /api/__mock, several with commas: rebuild, unsaved, nokeys, foreign, noquota, noswap, noclock, nodisks, nomail, stuck, virtual, traffic, nocertificates, probe, nofactor, nokey. */
 function newCare(world: World) {
   const has = (name: string) => world.care.split(',').includes(name);
   const now = world.now();

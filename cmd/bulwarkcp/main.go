@@ -32,6 +32,7 @@ const usage = `Usage: bulwarkcp <command>
   entrance [on|off|new]  show, switch or replace the secret address of the panel
   clear-blocks           let blocked countries and networks in again
   update [--check]       update BulwarkCP, and go back if the new version doesn't work
+  repair [--fix]         compare services, files and sites with the settings of the panel, and put right what differs
   restore-panel          bring the panel back from its backup, also on a new server; --help lists the options
   features               list optional features
   feature <name> on|off  switch an optional feature
@@ -68,6 +69,7 @@ var commands = map[string]command{
 	"entrance":     {-1, time.Minute, changeEntrance},
 	"clear-blocks": {0, time.Minute, clearBlocks},
 	"update":       {-1, updateTimeout, update},
+	"repair":       {-1, repairTimeout, repair},
 	"features":     {0, time.Minute, listFeatures},
 	"feature":      {2, time.Minute, setFeature},
 	"mcp":          {-1, mcpSession, mcpAsAgent},

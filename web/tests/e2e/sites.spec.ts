@@ -392,7 +392,7 @@ test('a developer sees no admin actions, a viewer only looks', async ({ page, st
   await expect(page.getByText('Danger zone')).toHaveCount(0);
   await start({ role: 'viewer' });
   await open(page, '/sites/1/cron');
-  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Cron', 'Logs', 'Traffic']);
+  await expect(tabs.getByRole('link')).toHaveText(['Overview', 'Packages', 'Cron', 'Logs', 'Traffic']);
   await expect(page.getByRole('switch')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add command' })).toHaveCount(0);
 });

@@ -69,7 +69,7 @@ test('a second question waits for the first', async () => {
 
 test('an error of the server finds its redirect behind an empty row', () => {
   const redirects = [{ from: ' ', to: '', code: 301 }, { from: '/a', to: '/b', code: 301 }, { from: '', to: '', code: 301 }, { from: '/c', to: 'x', code: 301 }] as Schemas['Redirect'][];
-  expect(['redirects.0.from', 'redirects.1.to', 'domains'].map((field) => fieldInDraft({ redirects }, field))).toEqual(['redirects.1.from', 'redirects.3.to', 'domains']);
+  expect(['redirects.0.from', 'redirects.1.to', 'domains'].map((field) => fieldInDraft({ redirects, error_pages: [], workers: [] }, field))).toEqual(['redirects.1.from', 'redirects.3.to', 'domains']);
 });
 
 test('hours without requests count 0 and have no answer time', () => {

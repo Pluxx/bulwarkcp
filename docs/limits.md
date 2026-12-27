@@ -6,6 +6,9 @@
   could fill the disk until the run ends, after an hour at most.
 - The program of a site can find out the names of the other sites, but nothing of their content, domains or settings: each is a user in `/etc/passwd`,
   and services, sockets and control groups in `/run`, `/sys/fs/cgroup` and `/proc/net/unix` have the name, too. Name sites so that others may know it.
+- Locked code is locked for the website, not for jobs: cron jobs, scripts of a Composer update, and updates, switching and deleting of plugins in WordPress may write the whole app folder. If the website is taken
+  over, code that it leaves in its writable folders can run in such a job and change the locked code. A Composer update empties the compiled caches first,
+  but TYPO3's `config/system/additional.php` runs in every update if `config` is writable (ADR 039).
 - A site can occupy a free port and so keep an app or database of another site from starting (ADR 008).
 - Whoever knows an e-mail address can keep browsers the panel doesn't know yet from signing in to it with a password, by guessing on and on.
   Known browsers, passkeys and the SSH tunnel aren't affected. A count per address would let an attacker with many addresses guess faster.
@@ -126,3 +129,13 @@
 - The firewall that a new server starts with stays off if somebody is connected through a port that it would close, or if the server runs a VPN. The setup says so.
 - Lower limits of a customer reach a site with its next successful change. If that job fails, the site is marked as failed and keeps the old ones until its settings are applied again.
 - A database row deleted before the update to this version can still give its number to one new entry; history and audit log then name both.
+- A password for single folders protects the addresses below them, not other addresses that an app gives to the same content, such as `/?page_id=5` or a REST API. Only a password for the whole site has no such gap (ADR 036).
+- Previews run the code of everybody who may push a branch, with copies of the site's files and, if chosen, of its database. Allow pushes only to people who may see that data. The panel replaces or leaves out the access to
+  databases that it knows and recognises usual names of others; it can't find an address that a program builds itself (ADR 040). Redis on another server, queues, mail and payment services stay the ones of the live site.
+- The way back after a deploy or an update of packages brings back the code, not the database. A migration that has already run stays.
+- Updates of packages with Composer aren't possible for Drupal, TYPO3 up to 11 and sites from Git. If the agent is stopped in the middle, the site keeps the new packages without a check; the next update goes back first (ADR 039).
+- Known holes in WordPress were never checked against the real list of Wordfence, only against made-up ones: that takes a key of your own.
+- The overview of errors hides values, addresses and usual forms of secrets, but not every name in a sentence. A visitor can choose part of the text of an error (ADR 038).
+- Slow pages name the address, not the function that is slow.
+- Recording slow queries of PostgreSQL restarts it once, and again after each of its own restarts. The panel asks first. A query that runs only once can be missing in the list on a very busy server (ADR 038).
+- Repair reports a changed firewall, SSH settings, and missing users, folders and databases, but doesn't touch them (ADR 037).

@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.7).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.8).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -21,11 +21,13 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 |---|---|
 | **Sites** | PHP 7.4 to 8.6 with extensions per version, Node.js 24 and 26, static files, reverse proxy, ○ FrankenPHP |
 | **Isolation** | Each site has a Linux user, processes, limits and a sandbox of its own |
-| **Apps** | WordPress, TYPO3, Drupal, Symfony and Astro, installed from the panel. Updates of WordPress: shown, or every day |
-| **HTTPS** | Let's Encrypt with automatic renewal, wildcards through six DNS providers |
-| **Files and tools** | File browser, SFTP, scheduled commands, environment variables, logs, Git deploys with a way back, staging copies |
+| **Apps** | WordPress, TYPO3, Drupal, Symfony and Astro, installed from the panel. Composer updates that go back if the page breaks. Updates of WordPress: shown, or every day; its plugins can be switched off and deleted |
+| **HTTPS** | Let's Encrypt with automatic renewal, wildcards through six DNS providers. A check of the domain's DNS, certificate and mail records |
+| **Files and tools** | File browser, SFTP, scheduled commands, queue workers, environment variables, staging copies, error pages of your own, a password for the site or single folders |
+| **Git deploys** | On every push, with a check of the page and a way back. ○ Previews: each branch gets a site of its own with a password |
+| **Finding faults** | Logs with search and filters, slow pages, slow database queries on demand, ○ an overview of errors with an alert for new ones |
 | **Databases** | MariaDB or PostgreSQL, with [LDB](https://github.com/Pluxx/ldb) as the web tool. ○ Redis and Memcached for single sites |
-| **Docker** ○ | Stacks with a rootless Docker of their own: Nextcloud, Matomo, Vaultwarden, Grafana, n8n, Forgejo, Minecraft and more, or your own Compose file |
+| **Docker** ○ | Stacks with a rootless Docker of their own: Nextcloud, Matomo, Vaultwarden, Grafana, n8n, Forgejo, Minecraft and more, or your own Compose file. Image updates that go back if the stack doesn't start |
 | **Speed** ○ | Page cache in nginx, PHP that stays ready, more memory for the database |
 | **Shell** ○ | A terminal in the browser and SSH for single sites, always as the user of that site |
 | **Mail** ○ | Sites send through your mail provider without seeing its password |
@@ -34,11 +36,11 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 
 | | |
 |---|---|
-| **Protection** | Firewall and fail2ban, both on by default on a new server. ○ CrowdSec, ○ blocked countries and IP ranges, limits for sign-in forms and PHP requests, ○ known holes in PHP packages, security report with fixes, audit log |
+| **Protection** | Firewall and fail2ban, both on by default on a new server. ○ CrowdSec, ○ blocked countries and IP ranges, limits for sign-in forms and PHP requests, ○ known holes in PHP packages and WordPress plugins, security report with fixes, audit log |
 | **Backups** | Files and databases together: encrypted snapshots, or a ZIP with an optional password. To this server, S3, Backblaze B2, a REST server, ○ Google Drive or OneDrive, also to two places |
 | **Updates** | Security updates within about 30 minutes. PHP goes back by itself if a new version causes errors |
 | **Monitoring** | Hardware, processes, versions, websites, ports and certificates. Alerts in the panel and by email, ntfy, Telegram, Slack, Discord or webhook. ○ Requests per domain, ○ disk health |
-| **Administration** | Time zone, swap, SSH port and sign-in with a way back, system log, held packages, benchmark, ○ disk and network measured over days, history of all settings |
+| **Administration** | Time zone, swap, SSH port and sign-in with a way back, system log, held packages, repair of changed files, services and rights, benchmark, ○ disk and network measured over days, history of all settings |
 
 **People and AI**
 
@@ -52,7 +54,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 | **Access for AI apps** ○ | Your AI app works with the panel over SSH or the web (MCP). Changes wait for your approval |
 | **Modules** ○ | Small scripts in a sandbox that only propose changes. The first ones [find mods](modules/minecraft-mods.star) and manage players for Minecraft |
 
-Not included: mail server, DNS server, billing and reseller accounts, several servers in one panel, and queue workers of your own (use a Node.js app or a Docker stack).
+Not included: mail server, DNS server, billing and reseller accounts, several servers in one panel.
 
 ### Memory
 The idle panel takes about 65 MB; about 20 MB of it is its own, the rest is mostly program files that Linux can drop.
@@ -87,13 +89,13 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 1. Get the package and `install.sh` from the [releases](https://github.com/Pluxx/bulwarkcp/releases), or build them (see [Develop](#develop)). Copy both to the server:
 
    ```sh
-   scp bulwarkcp_0.1.7_amd64.deb install.sh user@server:
+   scp bulwarkcp_0.1.8_amd64.deb install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.7_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.8_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.
@@ -143,6 +145,7 @@ More: [details for running a server](docs/operating.md) and [known limits](docs/
 | `sudo bulwarkcp setup-link` | New sign-in link for an owner; earlier ones stop working |
 | `sudo bulwarkcp unlock <email>` | Lift a sign-in lock and end all sessions |
 | `sudo bulwarkcp reset-2fa <email>` | Remove a lost second factor. Replaces the password, too, if somebody else has it and guesses codes |
+| `sudo bulwarkcp repair` | Compare services, files and sites with the settings of the panel. `--fix` puts right what differs |
 | `sudo bulwarkcp clear-blocks` | Let blocked countries and networks in again |
 | `sudo bulwarkcp restore-panel` | Bring accounts, settings and secrets of the panel back from its backup, also on a new server. `--undo` goes back |
 | `sudo bulwarkcp update` | Update the panel, once a signed repository is set up. It goes back if the new version doesn't work |

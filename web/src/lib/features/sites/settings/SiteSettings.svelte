@@ -25,13 +25,16 @@
   import SiteNotice from '../SiteNotice.svelte';
   import BasicAuth from './BasicAuth.svelte';
   import DangerZone from './DangerZone.svelte';
-  import { fieldInDraft, fillSuggested, isChanged, isSuggested, problemsOf, RANGES, sameConfig, toConfig, toDraft, type RangeField } from './form.ts';
+  import DomainCheck from './DomainCheck.svelte';
+  import ErrorPages from './ErrorPages.svelte';
+  import { fieldInDraft, fillSuggested, isChanged, isSuggested, MAX_WORKERS, problemsOf, RANGES, sameConfig, toConfig, toDraft, type RangeField } from './form.ts';
   import PhpMore from './PhpMore.svelte';
   import PhpRuntime from './PhpRuntime.svelte';
   import LinesField from './LinesField.svelte';
   import PreviewDialog from './PreviewDialog.svelte';
   import RedirectList from './RedirectList.svelte';
   import Speed from './Speed.svelte';
+  import WorkerList from './WorkerList.svelte';
 
   const t = messages('sites.settings', {
     unsaved: 'You have unsaved changes', again: 'Nothing changed. You can apply the same settings again.', apply: 'Apply again', save: 'Save changes', preview: 'Preview changes', discard: 'Discard', leave: 'Your changes to the settings are not saved and would be lost.',
@@ -46,6 +49,7 @@
     caches: 'Caches', cachesText: 'On: {names}', cachesOff: 'Fast storage in memory, only for this site. Off', redis: 'Redis', redisHelp: 'Your app finds it through the variable REDIS_SOCKET.', memcached: 'Memcached', memcachedHelp: 'Your app finds it through the variable MEMCACHED_SOCKET.', size: 'Memory (MB)',
     tabs: 'Parts of the settings', speed: 'Speed', danger: 'Danger zone', history: 'History', access: 'Access', accessText: 'Who may open the site', allow: 'Only these addresses may visit', allowHelp: 'One IP address or network per line. Empty means everyone.', deny: 'Blocked addresses', denyHelp: 'One IP address or network per line, e.g. 203.0.113.0/24.', rate: 'Requests per second and visitor', signIn: 'Sign-in pages', signInText: 'Programs that guess passwords send the sign-in form again and again. Opening the page doesn’t count.', loginLimit: 'Attempts per minute and visitor', loginLimitHelp: '10 suits most sites, 0 means no limit. Behind a proxy such as Cloudflare many visitors share one address: choose more there.', loginPaths: 'Paths that the forms are sent to', loginPathsHelp: 'One per line. WordPress: /wp-login.php and /xmlrpc.php, TYPO3: /typo3/login, Drupal: /user/login, Symfony: mostly /login.', perVisitor: 'PHP requests at the same time per visitor', perVisitorHelp: 'Keeps one address from using all of PHP. 0 means automatic: 100, or more if PHP answers many requests at the same time. Images and other files don’t count.', rateHelp: 'Slows down attacks and bots. 0 means no limit; 20 suits most sites. Short peaks are allowed.', hotlink: 'Keep other sites from embedding your images and videos',
     protect: 'Maintenance and protection', maintenance: 'Maintenance mode', maintenanceHelp: 'Visitors see a maintenance page. Files, SFTP and scheduled commands keep working.', lock: 'Lock the code', lockHelp: 'The running site can no longer change its own files, so a break-in cannot plant code. You, deploys, SFTP and scheduled commands still can. Updates from inside the site, as in WordPress, do not work while it is on.', writable: 'Folders the site may still write to', writableHelp: 'One per line, e.g. public/uploads or var.',
+    errorPages: 'Own error pages', errorPagesText: 'Files of the site that visitors see instead of the plain message', workers: 'Permanent commands', workersOff: 'Commands that run all the time, such as the consumer of a queue. None', workersOn: 'Run all the time: {names}', protectedTitle: 'Where the password is asked for', protected: 'Only below these paths', protectedHelp: 'One per line, e.g. /admin. Empty means the whole site. Needs a login below.', protectedGap: 'This protects the addresses below these paths, not other addresses that an app gives to the same content, such as /?page_id=5. Only a password for the whole site has no such gap.',
     redirects: 'Redirects', redirectsText: 'Send visitors from an old address to a new one', snippet: 'Own nginx rules', snippetText: 'For experts: added to the web server configuration of this site', snippetSet: 'One line is added to the web server configuration of this site|{count} lines are added to the web server configuration of this site', snippetHelp: 'Only rules that cannot harm other sites are accepted, such as add_header, location, rewrite, return and expires. The preview shows where they end up. To block a PHP file, use location ~ "^/name\\.php(?:/|$)", because location = /name.php leaves /name.php/ open.', snippetLabel: 'nginx rules of this site',
   });
   const open = openSite();
@@ -76,8 +80,8 @@
   const config = $derived(toConfig(draft, site.config.basic_auth_users));
   const missing = $derived(site.certificate?.not_after ? uncovered([...config.domains, ...config.redirect_domains], site.certificate.domains) : []);
 
-  const FIELDS = [...Object.keys(RANGES), 'domains', 'redirect_domains', 'php_version', 'php.runtime', 'php.worker_script', 'php.timezone', 'php.opcache', 'mail', 'command', 'docroot', 'writable_paths', 'login_paths', 'allow_ips', 'deny_ips', 'snippet', 'performance', 'page_cache', 'page_cache.exclude', ...Array.from({ length: 500 }, (_, i) => [`redirects.${i}.from`, `redirects.${i}.to`]).flat()];
-  const check = () => form.check(problemsOf(draft));
+  const FIELDS = [...Object.keys(RANGES), 'domains', 'redirect_domains', 'php_version', 'php.runtime', 'php.worker_script', 'php.timezone', 'php.opcache', 'mail', 'command', 'docroot', 'writable_paths', 'login_paths', 'allow_ips', 'deny_ips', 'snippet', 'performance', 'page_cache', 'page_cache.exclude', 'protected_paths', 'error_pages', 'workers', ...Array.from({ length: 6 }, (_, i) => [`error_pages.${i}.code`, `error_pages.${i}.path`]).flat(), ...Array.from({ length: MAX_WORKERS }, (_, i) => ['name', 'command', 'count', 'memory_mb', 'max_hours'].map((part) => `workers.${i}.${part}`)).flat(), ...Array.from({ length: 500 }, (_, i) => [`redirects.${i}.from`, `redirects.${i}.to`]).flat()];
+  const check = () => form.check(problemsOf(draft, site.config.basic_auth_users));
   const form = new Form(async () => {
     if (!check()) return;
     await send();
@@ -104,7 +108,7 @@
   }
   type Tab = keyof typeof TABS | 'history' | 'danger';
   /** The parts of the page, with the start of the names of their fields. */
-  const TABS = { domains: ['domains', 'redirect'], runtime: ['php.', 'php_version', 'command', 'docroot', 'port', 'limits.', 'redis_mb', 'memcached_mb'], speed: ['performance', 'page_cache'], access: ['allow_ips', 'deny_ips', 'rate_limit', 'login_', 'php_per_visitor', 'writable_paths'], rules: ['snippet'] };
+  const TABS = { domains: ['domains', 'redirect', 'error_pages'], runtime: ['php.', 'php_version', 'command', 'docroot', 'port', 'limits.', 'redis_mb', 'memcached_mb', 'workers'], speed: ['performance', 'page_cache'], access: ['allow_ips', 'deny_ips', 'rate_limit', 'login_', 'php_per_visitor', 'writable_paths', 'protected_paths'], rules: ['snippet'] };
   const tabs: Tab[] = [...(Object.keys(TABS) as (keyof typeof TABS)[]).filter((id) => !(customer && id === 'rules') && !(kind === 'static' && id === 'speed')), ...(allowed('listRevisions') ? (['history'] as const) : []), ...(allowed('trashSite') || allowed('suspendSite') ? (['danger'] as const) : [])];
   let opened = $state<Tab>();
   /** A tab opens when one of its fields has an error and the open one has none. */
@@ -124,6 +128,7 @@
     element.querySelector<HTMLElement>('[data-limits] input')?.focus();
   }
   const caches = $derived([draft.redis_mb && t('redis'), draft.memcached_mb && t('memcached')].filter(Boolean).join(', '));
+  const workerNames = $derived(draft.workers.map(({ name }) => name).filter(Boolean).join(', '));
   const rules = $derived(draft.snippet.split('\n').filter((line) => line.trim()).length);
   let element: HTMLFormElement;
   async function preview() {
@@ -172,6 +177,8 @@
           </div>
         </Section>
         <Section title={t('redirects')} text={t('redirectsText')}><RedirectList bind:redirects={draft.redirects} error={(name) => form.field(name)} /></Section>
+        {#if kind === 'php' || kind === 'static'}<Section title={t('errorPages')} text={t('errorPagesText')}><ErrorPages bind:pages={draft.error_pages} error={(name) => form.field(name)} /></Section>{/if}
+        {#if allowed('checkSiteDomains')}<DomainCheck {id} />{/if}
       {:else if tab === 'runtime'}
         <Section title={t('runtime')} text={t('runtimeText')}>
           <div class="grid gap-4 p-4">
@@ -224,6 +231,7 @@
             </div>
           </Section>{/if}
         {/if}
+        {#if kind !== 'proxy'}<Section folded reveal={invalid('workers')} title={t('workers')} text={workerNames ? t('workersOn', { names: workerNames }) : t('workersOff')}><WorkerList bind:workers={draft.workers} php={kind === 'php'} error={(name) => form.field(name)} /></Section>{/if}
       {:else if tab === 'speed'}
         <Speed {site} bind:draft error={(name) => form.field(name)} />
       {:else if tab === 'access'}
@@ -254,6 +262,9 @@
               {#if draft.lock_code}<div class="ms-6 max-w-md"><LinesField label={t('writable')} help={t('writableHelp')} bind:value={draft.writable_paths} error={form.field('writable_paths')} /></div>{/if}
             {/if}
           </div>
+        </Section>
+        <Section title={t('protectedTitle')}>
+          <div class="max-w-md p-4"><LinesField label={t('protected')} help={t('protectedHelp')} bind:value={draft.protected_paths} error={form.field('protected_paths')} /><p class="mt-2 text-[13px] text-muted">{t('protectedGap')}</p></div>
         </Section>
       {:else if tab === 'rules'}
         <Section title={t('snippet')} text={rules ? t('snippetSet', { count: rules }) : t('snippetText')}>

@@ -138,8 +138,7 @@ func Fetch(ctx context.Context, in FetchIn, w io.Writer, report func(FetchReport
 	if _, err := git(nil, "init", "--quiet", "--bare", "--template="); err != nil {
 		return err
 	}
-	// Unlike clone --branch, this also takes a commit id as ref.
-	_, err = git(nil, "fetch", "--quiet", "--depth=1", "--no-tags", "--end-of-options", in.Repository, in.Ref)
+	err = fetchRef(git, stage+"/git", in.Repository, in.Ref)
 	if now, readErr := os.ReadFile(stage + "/known_hosts"); readErr == nil && len(now) > len(hosts) {
 		report(FetchReport{KnownHosts: string(now)})
 	}
@@ -160,6 +159,63 @@ func Fetch(ctx context.Context, in FetchIn, w io.Writer, report func(FetchReport
 		_, err := git(out, "archive", "--worktree-attributes", "--format=tar", commit)
 		return err
 	})
+}
+
+type gitCommand func(out io.Writer, args ...string) (string, error)
+
+const noSuchRef = 2 // exit code of ls-remote
+
+var errNoSuchRef = errors.New("the repository has no such branch or tag")
+
+// fetchRef takes the branch when a tag has the same name, unlike git itself: whoever may not push to the branch of a live site can often
+// push a tag. It leaves the commit in FETCH_HEAD of gitDir.
+func fetchRef(git gitCommand, gitDir, repository, ref string) error {
+	fetch := func(full string) error {
+		if _, err := git(nil, "fetch", "--quiet", "--depth=1", "--no-tags", "--end-of-options", repository, full); err != nil {
+			return err
+		}
+		return checkFetched(gitDir, full)
+	}
+	switch {
+	case strings.HasPrefix(ref, "refs/"), ref == "HEAD", commitHash.MatchString(strings.ToLower(ref)):
+		return fetch(ref)
+	case strings.HasPrefix(ref, "heads/"), strings.HasPrefix(ref, "tags/"): // what git understands by them
+		return fetch("refs/" + ref)
+	}
+	err := fetch("refs/heads/" + ref)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, errNoSuchRef) {
+		// The tag counts only if the server says that there is no such branch, not after a broken connection.
+		_, lookErr := git(nil, "ls-remote", "--quiet", "--heads", "--exit-code", "--end-of-options", repository, "refs/heads/"+ref)
+		if answer, ok := errors.AsType[*exec.Error](lookErr); !ok || answer.Code != noSuchRef {
+			return err
+		}
+	}
+	if err := fetch("refs/tags/" + ref); err != nil {
+		return fmt.Errorf("there is no branch %s, and no tag either: %w", ref, err)
+	}
+	return nil
+}
+
+// checkFetched refuses the tag named "refs/heads/main" that git takes for a branch that is missing.
+func checkFetched(gitDir, full string) error {
+	kind, name := "branch", strings.TrimPrefix(full, "refs/heads/")
+	if name == full {
+		kind, name = "tag", strings.TrimPrefix(full, "refs/tags/")
+	}
+	if name == full {
+		return nil
+	}
+	note, err := os.ReadFile(gitDir + "/FETCH_HEAD") //nolint:gosec // our own folder
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(string(note), "\t"+kind+" '"+name+"' of ") {
+		return errNoSuchRef
+	}
+	return nil
 }
 
 var gitOptions = []string{

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Gate from '#lib/features/sites/Gate.svelte';
-  import SiteLogs from '#lib/features/sites/SiteLogs.svelte';
+  import SiteLogPage from '#lib/features/sites/SiteLogPage.svelte';
 </script>
 
-<Gate needs="getSiteLogs"><SiteLogs /></Gate>
+<Gate needs="getSiteLogs"><SiteLogPage /></Gate>

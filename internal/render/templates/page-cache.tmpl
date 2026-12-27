@@ -35,7 +35,7 @@ map $uri {{$v}}_path {
     {{nginxLiteral .}} 1;
 {{- end}}
 }
-map "{{$v}}_cookie{{$v}}_person{{$v}}_header{{$v}}_host{{$v}}_accept{{$v}}_path" {{$v}} {
+map "{{$v}}_cookie{{$v}}_person{{$v}}_header{{$v}}_host{{$v}}_accept{{$v}}_path{{if .FolderPatterns}}$bcpp_{{.Name}}_now$bcpp_{{.Name}}$bcpp_{{.Name}}_first$bcpp_{{.Name}}_sent{{end}}" {{$v}} {
     default off;
     "" {{.PageCacheZone}};
 }

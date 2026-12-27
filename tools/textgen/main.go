@@ -41,7 +41,7 @@ var (
 	// Steps of the server that an error names for its log.
 	steps = regexp.MustCompile(`^(read|start|install|stored|job|internal|unknown|pause|cancel|delete|look|plan|bring|dump|no|this function|env|port) .*|^\{0\} has no (field|port) `)
 	// Also what is said to an AI model.
-	notText = regexp.MustCompile(`^(PHP (Fatal|Parse|\(Fatal)|FastCGI sent|Primary script|What became of|You summarize|Two to four|POST|SELECT|INSERT|UPDATE|DELETE|PRAGMA|WITH|Bearer|Content|Mozilla|GET|ReadWritePaths|CapabilityBoundingSet|DeviceAllow|InaccessiblePaths|BindReadOnlyPaths|TemporaryFileSystem|BulwarkCP site|Signature|Files\.ReadWrite|Created-By|PRIVATE KEY|ENCRYPTED|Next elapse|No such file|Simplified Chinese|Is there a repository|You (are the|explain|turn))\b|https?://\S+$|[;{]$|=\{?\d?\}?$`)
+	notText = regexp.MustCompile(`^(AND EXISTS|SQL_NO_CACHE|Duplicate entry|Traceback|Uncaught|BulwarkCP page|PHP (Fatal|Parse|\(Fatal)|FastCGI sent|Primary script|What became of|You summarize|Two to four|POST|SELECT|INSERT|UPDATE|DELETE|PRAGMA|WITH|Bearer|Content|Mozilla|GET|ReadWritePaths|CapabilityBoundingSet|DeviceAllow|InaccessiblePaths|BindReadOnlyPaths|TemporaryFileSystem|BulwarkCP site|Signature|Files\.ReadWrite|Created-By|PRIVATE KEY|ENCRYPTED|Next elapse|No such file|Simplified Chinese|Is there a repository|You (are the|explain|turn))\b|https?://\S+$|[;{]$|=\{?\d?\}?$`)
 )
 
 func main() {
@@ -101,6 +101,9 @@ func main() {
 	for text := range texts {
 		if openEnd.MatchString(text) && texts[text+" {0}"] {
 			continue // only the start of a title
+		}
+		if strings.HasPrefix(text, "(?") {
+			continue // a regular expression
 		}
 		list = append(list, text)
 	}

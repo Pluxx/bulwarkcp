@@ -14,12 +14,14 @@ export const keys = {
     /** Parts of a site: sub(3, 'units'), sub(3, 'files', path) */
     sub: (id: number, ...part: [string, ...unknown[]]) => ['sites', 'one', id, ...part],
   },
+  /** Not below `sites`: DNS and long logs are read only when somebody asks, not after each job. */
+  siteLooks: (id: number, ...part: [string, ...unknown[]]) => ['site-looks', id, ...part],
   terminals: ['terminals'],
-  databases: { all: ['databases'], memory: ['databases', 'memory'], list: (filter: object = {}) => ['databases', 'list', filter] },
+  databases: { all: ['databases'], memory: ['databases', 'memory'], slow: (engine: string) => ['databases', 'slow', engine], list: (filter: object = {}) => ['databases', 'list', filter] },
   certificates: ['certificates'],
   dnsAccounts: ['dns-accounts'],
   recipes: ['recipes'],
-  stacks: { all: ['stacks'], list: ['stacks', 'list'], one: (id: number) => ['stacks', 'one', id], logs: (id: number) => ['stacks', 'one', id, 'logs'], backupPlan: (id: number) => ['stacks', 'one', id, 'backup-plan'] },
+  stacks: { all: ['stacks'], list: ['stacks', 'list'], one: (id: number) => ['stacks', 'one', id], logs: (id: number) => ['stacks', 'one', id, 'logs'], backupPlan: (id: number) => ['stacks', 'one', id, 'backup-plan'], images: (id: number) => ['stacks', 'one', id, 'images'] },
   /** Not below `stacks`: reading a target or running a script takes a while, and stacks change several times while a job runs. */
   stackBackups: (id: number) => ['stack-backups', id],
   stackModules: { of: (id: number) => ['stack-modules', id], page: (id: number, module: string, call: object) => ['stack-modules', id, module, call] },
@@ -35,8 +37,8 @@ export const keys = {
   diskHealth: ['disk-health'],
   mail: ['mail'],
   quota: ['quota'],
-  system: { all: ['system'], time: ['system', 'time'], swap: ['system', 'swap'], held: ['system', 'held'], info: ['system', 'info'], packages: ['system', 'packages'], hardware: ['system', 'hardware'], software: ['system', 'software'], panel: ['system', 'panel'], packs: ['system', 'packs'], modules: ['system', 'modules'], processes: ['system', 'processes'], ports: ['system', 'ports'], benchmarks: ['system', 'benchmarks'], probe: ['system', 'probe'] },
-  security: ['security'], holes: ['security', 'holes'],
+  system: { all: ['system'], time: ['system', 'time'], swap: ['system', 'swap'], held: ['system', 'held'], info: ['system', 'info'], packages: ['system', 'packages'], hardware: ['system', 'hardware'], software: ['system', 'software'], panel: ['system', 'panel'], packs: ['system', 'packs'], modules: ['system', 'modules'], processes: ['system', 'processes'], ports: ['system', 'ports'], benchmarks: ['system', 'benchmarks'], probe: ['system', 'probe'], repair: ['system', 'repair'] },
+  security: ['security'], holes: ['security', 'holes'], wordpressHoles: ['security', 'wordpress-holes'],
   audit: (filter: object = {}) => ['audit', filter],
   revisions: { all: ['revisions'], list: (filter: object = {}) => ['revisions', 'list', filter], one: (id: number) => ['revisions', 'one', id] },
   alerts: { all: ['alerts'], list: (open: boolean) => ['alerts', { open }] },

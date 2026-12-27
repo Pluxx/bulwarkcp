@@ -42,31 +42,41 @@ type WordPressReply struct {
 
 // WordPressUpdates runs WordPress' own updater, with the code of all plugins: nothing it says can be trusted.
 func WordPressUpdates(ctx context.Context, root *os.Root, in WordPressUpdatesIn) (reply WordPressReply, err error) {
-	dir, err := resolve(root, in.Docroot)
+	dir, err := wordPressPath(root, in.Docroot, in.PHP)
 	if err != nil {
-		return reply, err
-	}
-	if _, err := root.Stat(path.Join(dir, "wp-load.php")); err != nil {
-		return reply, proto.Errorf("not_found", "there is no WordPress in the public folder")
-	}
-	if err := executable(PHPBinary(in.PHP)); err != nil {
 		return reply, err
 	}
 	input, err := json.Marshal(struct {
 		WordPressUpdatesIn
 		Path string `json:"path"`
-	}{in, path.Join(root.Name(), dir)})
+	}{in, dir})
 	if err != nil {
 		return reply, err
 	}
-	out, err := exec.Run(ctx, exec.Cmd{
-		Bin: exec.Env, Env: os.Environ(), Stdin: bytes.NewReader(input),
-		Args: []string{PHPBinary(in.PHP), "-d", "display_errors=0", "-d", "log_errors=0", "-d", "memory_limit=512M", "-r", wordPressUpdater},
-	})
+	out, err := runWordPress(ctx, in.PHP, wordPressUpdater, input)
 	if ctx.Err() != nil {
 		return reply, ctx.Err()
 	}
 	return readWordPressReply(out, err)
+}
+
+// wordPressPath finds WordPress and the PHP for it.
+func wordPressPath(root *os.Root, docroot, php string) (string, error) {
+	dir, err := resolve(root, docroot)
+	if err != nil {
+		return "", err
+	}
+	if _, err := root.Stat(path.Join(dir, "wp-load.php")); err != nil {
+		return "", proto.Errorf("not_found", "there is no WordPress in the public folder")
+	}
+	return path.Join(root.Name(), dir), executable(PHPBinary(php))
+}
+
+func runWordPress(ctx context.Context, php, script string, input []byte) (string, error) {
+	return exec.Run(ctx, exec.Cmd{
+		Bin: exec.Env, Env: os.Environ(), Stdin: bytes.NewReader(input),
+		Args: []string{PHPBinary(php), "-d", "display_errors=0", "-d", "log_errors=0", "-d", "memory_limit=512M", "-r", script},
+	})
 }
 
 func readWordPressReply(out string, failure error) (reply WordPressReply, err error) {

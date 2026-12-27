@@ -15,7 +15,9 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
+	"bulwarkcp/internal/render"
 )
 
 // siteHostsFile remembers the host keys a site's deploys met first. Root owns it, so the site cannot change them.
@@ -49,7 +51,7 @@ func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (commit string, err 
 	if err != nil {
 		return "", err
 	}
-	props, err := fetchProperties(in.Name, in.Repository)
+	props, err := fetchProperties(in.Name, in.KeyOf, in.Repository)
 	if err != nil {
 		return "", err
 	}
@@ -130,17 +132,56 @@ func receiveRelease(ctx context.Context, site, username, release string, r *os.F
 
 var sshFiles sync.Mutex
 
+// deployIdentity returns the files with the deploy key and the known hosts. A site gets its key with the first use. The key of another site
+// (keyOf) is only read, without the lock of that site: a deploy of it takes as long as it wants, and systemd reads the file at once.
+func deployIdentity(site, keyOf, host string) (key, hosts string, err error) {
+	if keyOf == "" {
+		_, err := deployKey(site)
+		return deployKeyFile(site), siteHostsFile(site), err
+	}
+	if _, err := siteUserOf(keyOf); err != nil {
+		return "", "", err
+	}
+	if !exists(render.SitesDir + keyOf) {
+		return "", "", proto.Errorf("not_found", "the site %s, whose deploy key this one uses, is in the trash", keyOf)
+	}
+	return borrowedKey(sshDir, site, keyOf, host)
+}
+
+// borrowedKey prefers what the key's site knows about the host. What this site met itself is in its own file and counts only for hosts
+// that the other one doesn't know.
+func borrowedKey(dir, site, keyOf, host string) (key, hosts string, err error) {
+	key, hosts = dir+"/deploy/"+keyOf, dir+"/hosts/"+keyOf
+	if _, err := os.Lstat(key); errors.Is(err, fs.ErrNotExist) {
+		return "", "", proto.Errorf("not_found", "the site %s has no deploy key yet. Open its Git deployment and give its key access to the repository first", keyOf)
+	} else if err != nil {
+		return "", "", fmt.Errorf("look for the deploy key of %s: %w", keyOf, err)
+	}
+	known, err := os.ReadFile(hosts) //nolint:gosec // both names are checked
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", "", fmt.Errorf("read the known hosts of %s: %w", keyOf, err)
+	}
+	if !knowsHost(string(known), host) {
+		hosts = dir + "/hosts/" + site
+	}
+	return key, hosts, nil
+}
+
+func knowsHost(known, host string) bool { return strings.Contains("\n"+known, "\n"+host+" ") }
+
 // fetchProperties hands the deploy key only to a fetch over SSH. The caller holds the site's lock.
-func fetchProperties(site, repository string) (props []string, err error) {
+func fetchProperties(site, keyOf, repository string) (props []string, err error) {
 	resolvers, err := nameServers()
 	if err != nil {
 		return nil, err
 	}
 	props = siteops.FetchSandbox(resolvers)
-	if _, overSSH := siteops.RepositoryHost(repository); !overSSH {
+	host, overSSH := siteops.RepositoryHost(repository)
+	if !overSSH {
 		return props, nil
 	}
-	if _, err := deployKey(site); err != nil {
+	key, hosts, err := deployIdentity(site, keyOf, host)
+	if err != nil {
 		return nil, err
 	}
 	sshFiles.Lock() // all sites share them
@@ -155,9 +196,9 @@ func fetchProperties(site, repository string) (props []string, err error) {
 		}
 	}
 	tx.Commit()
-	props = append(props, "LoadCredential="+siteops.DeployCredential+":"+deployKeyFile(site))
-	if _, err := os.Lstat(siteHostsFile(site)); err == nil {
-		props = append(props, "LoadCredential="+siteops.HostsCredential+":"+siteHostsFile(site))
+	props = append(props, "LoadCredential="+siteops.DeployCredential+":"+key)
+	if _, err := os.Lstat(hosts); err == nil {
+		props = append(props, "LoadCredential="+siteops.HostsCredential+":"+hosts)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
@@ -174,7 +215,7 @@ func rememberHost(site, host, text string) error {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if strings.Contains("\n"+string(known), "\n"+host+" ") {
+	if knowsHost(string(known), host) {
 		return nil
 	}
 	if err := ensureConfigDir(sshDir + "/hosts"); err != nil {

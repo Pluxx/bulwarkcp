@@ -9,8 +9,17 @@ import (
 	"context"
 )
 
+const clearWordPressHoles = `-- name: ClearWordPressHoles :exec
+UPDATE wordpress SET holes = '[]', holes_at = 0
+`
+
+func (q *Queries) ClearWordPressHoles(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, clearWordPressHoles)
+	return err
+}
+
 const getWordPress = `-- name: GetWordPress :one
-SELECT site_id, version, updates, auto_update, tried_at, checked_at FROM wordpress WHERE site_id = ?
+SELECT site_id, version, updates, auto_update, tried_at, checked_at, extensions, extensions_at, holes, holes_at FROM wordpress WHERE site_id = ?
 `
 
 // Queries of the WordPress area.
@@ -24,8 +33,68 @@ func (q *Queries) GetWordPress(ctx context.Context, siteID int64) (Wordpress, er
 		&i.AutoUpdate,
 		&i.TriedAt,
 		&i.CheckedAt,
+		&i.Extensions,
+		&i.ExtensionsAt,
+		&i.Holes,
+		&i.HolesAt,
 	)
 	return i, err
+}
+
+const listWordPress = `-- name: ListWordPress :many
+SELECT wordpress.site_id, wordpress.version, wordpress.updates, wordpress.auto_update, wordpress.tried_at, wordpress.checked_at, wordpress.extensions, wordpress.extensions_at, wordpress.holes, wordpress.holes_at, sites.name, sites.state FROM wordpress JOIN sites ON sites.id = wordpress.site_id
+WHERE sites.state <> 'trashed' ORDER BY sites.name LIMIT 1000
+`
+
+type ListWordPressRow struct {
+	SiteID       int64
+	Version      string
+	Updates      string
+	AutoUpdate   int64
+	TriedAt      int64
+	CheckedAt    int64
+	Extensions   string
+	ExtensionsAt int64
+	Holes        string
+	HolesAt      int64
+	Name         string
+	State        string
+}
+
+func (q *Queries) ListWordPress(ctx context.Context) ([]ListWordPressRow, error) {
+	rows, err := q.db.QueryContext(ctx, listWordPress)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListWordPressRow{}
+	for rows.Next() {
+		var i ListWordPressRow
+		if err := rows.Scan(
+			&i.SiteID,
+			&i.Version,
+			&i.Updates,
+			&i.AutoUpdate,
+			&i.TriedAt,
+			&i.CheckedAt,
+			&i.Extensions,
+			&i.ExtensionsAt,
+			&i.Holes,
+			&i.HolesAt,
+			&i.Name,
+			&i.State,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setWordPress = `-- name: SetWordPress :exec
@@ -61,6 +130,43 @@ type SetWordPressAutoParams struct {
 
 func (q *Queries) SetWordPressAuto(ctx context.Context, arg SetWordPressAutoParams) error {
 	_, err := q.db.ExecContext(ctx, setWordPressAuto, arg.SiteID, arg.AutoUpdate)
+	return err
+}
+
+const setWordPressExtensions = `-- name: SetWordPressExtensions :exec
+INSERT INTO wordpress (site_id, version, extensions, extensions_at) VALUES (?, ?, ?, ?)
+ON CONFLICT (site_id) DO UPDATE SET version = excluded.version, extensions = excluded.extensions, extensions_at = excluded.extensions_at
+`
+
+type SetWordPressExtensionsParams struct {
+	SiteID       int64
+	Version      string
+	Extensions   string
+	ExtensionsAt int64
+}
+
+func (q *Queries) SetWordPressExtensions(ctx context.Context, arg SetWordPressExtensionsParams) error {
+	_, err := q.db.ExecContext(ctx, setWordPressExtensions,
+		arg.SiteID,
+		arg.Version,
+		arg.Extensions,
+		arg.ExtensionsAt,
+	)
+	return err
+}
+
+const setWordPressHoles = `-- name: SetWordPressHoles :exec
+UPDATE wordpress SET holes = ?, holes_at = ? WHERE site_id = ?
+`
+
+type SetWordPressHolesParams struct {
+	Holes   string
+	HolesAt int64
+	SiteID  int64
+}
+
+func (q *Queries) SetWordPressHoles(ctx context.Context, arg SetWordPressHolesParams) error {
+	_, err := q.db.ExecContext(ctx, setWordPressHoles, arg.Holes, arg.HolesAt, arg.SiteID)
 	return err
 }
 

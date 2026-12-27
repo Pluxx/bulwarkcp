@@ -68,6 +68,8 @@ type SiteInput struct {
 	// MailRelay: the owner has a mail provider for the sites. UID is known once the site's user exists.
 	MailRelay bool
 	UID       int
+	// WorkerUnits is empty while the workers have to stay off.
+	WorkerUnits []WorkerUnit
 }
 
 //go:embed templates
@@ -140,7 +142,8 @@ func FrankenPath(site string) string  { return FrankenDir + "/" + site + ".Caddy
 func EnvPath(site string) string      { return ConfigDir + "env/" + site + ".env" }
 func TmpfilesPath(site string) string { return "/etc/tmpfiles.d/bulwarkcp-site-" + site + ".conf" }
 
-// SitePaths lists every file a site can have, so that leftovers of an earlier configuration can be removed.
+// SitePaths lists every file a site can have, so that leftovers of an earlier configuration can be removed. Units of workers have names
+// that people choose, see WorkerFiles.
 func SitePaths(site string) []string {
 	return append(MailPaths(site), []string{
 		VhostPath(site), AuthPath(site), PHPPath(site), EnvPath(site), TmpfilesPath(site),
@@ -371,8 +374,12 @@ func SiteFiles(s SiteInput) ([]File, error) {
 	if err != nil {
 		return nil, err
 	}
+	workers, err := workerFiles(s)
+	if err != nil {
+		return nil, err
+	}
 	mail, err := MailFiles(s)
-	return append(files, mail...), err
+	return slices.Concat(files, workers, mail), err
 }
 
 // Vhost renders only the nginx config of a site.

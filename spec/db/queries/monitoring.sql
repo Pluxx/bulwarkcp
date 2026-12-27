@@ -122,3 +122,6 @@ DELETE FROM settings WHERE key = ?;
 SELECT site_id FROM databases;
 -- name: DashboardStacks :one
 SELECT count(*) FROM stacks;
+-- By anybody.
+-- name: AlertWasRead :one
+SELECT EXISTS (SELECT 1 FROM alert_reads WHERE alert_id = ?);

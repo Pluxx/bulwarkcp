@@ -168,6 +168,9 @@ func bringUp(ctx context.Context, input render.SiteInput, files []render.File, a
 			return err
 		}
 	}
+	if err := change.startWorkers(ctx); err != nil {
+		return err
+	}
 	state, err := json.MarshalIndent(input.Site, "", "  ")
 	if err != nil {
 		return err
@@ -330,6 +333,7 @@ type siteChange struct {
 	obsolete []string
 	before   map[string]unitState
 	timers   []string // of the scheduled commands
+	workers  []string // of before and of the new settings
 	reloaded bool
 	retiring bool // the other PHP runtime answers until nginx has moved on
 	ports    bool // the table of local ports was loaded
@@ -344,8 +348,14 @@ func beginChange(ctx context.Context, site render.SiteInput, account siteAccount
 	if err != nil {
 		return nil, err
 	}
-	c := &siteChange{site: site, account: account, webGID: webGID, changed: map[string]bool{}, timers: timers}
-	c.before, err = unitStates(ctx, c.unitNames()...)
+	workers, err := enabledWorkers(site.Name)
+	if err != nil {
+		return nil, err
+	}
+	workers = append(workers, workerUnits(site.Site)...)
+	slices.Sort(workers)
+	c := &siteChange{site: site, account: account, webGID: webGID, changed: map[string]bool{}, timers: timers, workers: slices.Compact(workers)}
+	c.before, err = unitStates(ctx, slices.Concat(c.unitNames(), c.workers)...)
 	return c, err
 }
 
@@ -355,7 +365,11 @@ func (c *siteChange) write(files []render.File) error {
 			return err
 		}
 	}
-	c.obsolete = render.SitePaths(c.site.Name)
+	workers, err := workerFiles(c.site.Name)
+	if err != nil {
+		return err
+	}
+	c.obsolete = append(render.SitePaths(c.site.Name), workers...)
 	for _, f := range files {
 		gid := map[render.Group]int{render.GroupSite: c.account.gid, render.GroupWeb: c.webGID}[f.Group]
 		changed, err := c.tx.Write(f.Path, []byte(f.Content), f.Mode, gid)
@@ -402,6 +416,7 @@ func (c *siteChange) undo(ctx context.Context) error {
 			_ = systemctl(ctx, "disable", "--now", unit) // fails if it was never written
 		}
 	}
+	c.dropNewWorkers(ctx)
 	errs = append(errs, c.tx.Rollback(), systemctl(ctx, "daemon-reload"))
 	name := c.site.Name
 	for socket, main := range map[string]string{render.SocketUnit(name): render.MainUnit(name), render.FrankenSocketUnit(name): render.FrankenUnit(name)} {
@@ -429,6 +444,7 @@ func (c *siteChange) undo(ctx context.Context) error {
 	if last, err := readSite(name); err == nil && last.Kind == "app" && c.before[render.MainUnit(name)].active {
 		errs = append(errs, waitForPort(ctx, render.MainUnit(name), last.Port, c.account.uid))
 	}
+	errs = append(errs, c.undoWorkers(ctx))
 	if c.reloaded {
 		errs = append(errs, loadNginx(ctx, false))
 	}
@@ -450,7 +466,11 @@ func (a *Agent) SitePreview(ctx context.Context, in ops.SitePreviewIn) (out ops.
 	for _, f := range files {
 		out.Files = append(out.Files, ops.ConfigFile{Path: f.Path, Content: render.Redact(f)})
 	}
-	for _, path := range render.SitePaths(in.Site.Name) {
+	workers, err := workerFiles(in.Site.Name)
+	if err != nil {
+		return out, err
+	}
+	for _, path := range append(render.SitePaths(in.Site.Name), workers...) {
 		data, err := os.ReadFile(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue

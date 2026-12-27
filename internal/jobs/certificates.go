@@ -704,6 +704,9 @@ func dropSiteCertificate(ctx context.Context, r *Run, site db.Site) error {
 	if err != nil || cert.Kind != "acme" {
 		return err
 	}
+	if borrowed, err := borrowsWildcard(ctx, r.Store.Queries, site.ID, cert); err != nil || borrowed {
+		return err
+	}
 	sites, err := r.Store.SitesOfCertificate(ctx, &cert.ID)
 	if err != nil {
 		return err

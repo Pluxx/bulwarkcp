@@ -31,6 +31,7 @@ func (p Permission) openTo(who *auth.Principal) bool {
 var grows = map[string]bool{
 	"CreateSite": true, "CreateDatabase": true, "InstallApp": true, "InstallWordPress": true, "DeploySite": true,
 	"UploadFile": true, "FetchFile": true, "ExtractFile": true, "ArchiveFiles": true, "DumpDatabase": true, "ImportDatabase": true, "RunBackup": true, "RestoreBackup": true,
+	"UpdateComposer": true, "UpdateWordPress": true,
 }
 
 func errLimit(format string, args ...any) error {
@@ -282,6 +283,21 @@ func (s *Server) saveCustomer(ctx context.Context, q *db.Queries, before db.User
 	return started, q.SetPausedSites(ctx, db.SetPausedSitesParams{PausedSites: toJSON(append([]int64{}, paused...)), UserID: before.ID})
 }
 
+// dropWorkers removes the last workers until the rest fits into the memory of the site: the customer adds them, and must not be able to
+// stop an administrator from lowering the limits that way.
+func dropWorkers(c *apigen.SiteConfig) {
+	if c.Workers == nil {
+		return
+	}
+	left := c.Limits.MemoryMb
+	for i, w := range *c.Workers {
+		if left -= w.Count * w.MemoryMb; left < 0 {
+			*c.Workers = (*c.Workers)[:i]
+			return
+		}
+	}
+}
+
 // alignSite changes only sites that still have the limits of the customer: others were set by an administrator.
 func (s *Server) alignSite(ctx context.Context, q *db.Queries, site db.Site, old, next apigen.Limits) ([]int64, error) {
 	if site.State == "trashed" {
@@ -294,6 +310,7 @@ func (s *Server) alignSite(ctx context.Context, q *db.Queries, site db.Site, old
 	}
 	if old != next && c.Limits == old {
 		c.Limits = next
+		dropWorkers(&c)
 		if _, err := siteconf.BuildWith(ctx, q, s.Box, site, c); err != nil {
 			return nil, configError(err)
 		}

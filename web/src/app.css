@@ -431,7 +431,7 @@
   .table-grid tbody tr:last-child td { border-block-end: 0; }
   @media (width >= 64rem) { .table-grid td > .link { white-space: nowrap; } }
   @media (width < 90rem) { .table-grid :is(th, td) { padding-inline: 0.75rem; } }
-  @media (width < 40rem) { .table-grid :is(th, td) { padding-inline: 0.6rem; } }
+  @media (width < 40rem) { .table-grid :is(th, td) { padding-inline: 0.6rem; } .table-grid th { white-space: normal; } }
   .table-grid .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .table-grid .more { width: 1%; padding: 0; }
   @media (width < 40rem) { .table-grid .tools { width: 1%; padding-inline: 0; } .table-grid :is(.tools, .more) .btn-icon { min-width: 40px; width: 40px; } }

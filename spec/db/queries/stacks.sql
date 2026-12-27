@@ -62,3 +62,5 @@ SELECT * FROM stack_backups WHERE stack_id = ? AND reason <> '' ORDER BY created
 SELECT count(*) FROM jobs WHERE kind = 'stack.backup' AND state IN ('queued', 'running');
 -- name: StacksWithoutBackup :many
 SELECT name FROM stacks s WHERE NOT EXISTS (SELECT 1 FROM stack_backup_plans p WHERE p.stack_id = s.id AND p.enabled = 1) ORDER BY name;
+-- name: SetStackImages :exec
+UPDATE stacks SET images = ?, images_at = ? WHERE id = ?;

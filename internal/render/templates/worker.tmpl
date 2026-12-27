@@ -1,0 +1,30 @@
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site {{.Site}}: worker {{.Name}} %i
+After=network-online.target mariadb.service postgresql.service bulwarkcp-site-{{.Site}}-redis.service bulwarkcp-site-{{.Site}}-memcached.service
+# It never gives up, see RestartSteps=.
+StartLimitIntervalSec=0
+CollectMode=inactive-or-failed
+
+[Service]
+Type=exec
+{{range .Sandbox}}{{.}}
+{{end}}{{.EnvFile}}
+Environment={{arg (print "HOME=" .Home)}} {{arg (print "PATH=" .Path)}}
+WorkingDirectory={{raw .App}}
+ExecStart=:{{range $i, $a := .Exec}}{{if $i}} {{end}}{{arg $a}}{{end}}
+SyslogIdentifier=worker-{{.Name}}
+MemoryMax={{.MemoryMB}}M
+KillMode=mixed
+TimeoutStopSec=15
+{{- if .MaxHours}}
+RuntimeMaxSec={{.MaxHours}}h
+{{- end}}
+# Also after a normal end. The pauses grow from a second to two minutes. bulwarkcp-idle.timer makes them short again for a worker that runs.
+Restart=always
+RestartSec=1
+RestartSteps=6
+RestartMaxDelaySec=120
+
+[Install]
+WantedBy=multi-user.target

@@ -298,7 +298,7 @@ func aclOf(acl []byte, uid int) (perm uint16, named bool) {
 	return 0, false
 }
 
-// releaseChanged follows a switched "current" link: nginx gets access to the new release, and an app starts from it.
+// releaseChanged follows a switched "current" link: nginx gets access to the new release, and an app and the workers start from it.
 // The caller holds the site's lock.
 func releaseChanged(ctx context.Context, name string) error {
 	site, err := readSite(name)
@@ -314,14 +314,14 @@ func releaseChanged(ctx context.Context, name string) error {
 	if err != nil || site.Suspended {
 		return err
 	}
-	if render.UsesFrankenPHP(site) { // it looks up the document root and loads a worker only when it starts
-		if prepared.Empty { // the next request starts it again, with what is there by then
-			return systemctl(ctx, "stop", render.ProcessUnit(site))
-		}
-		return restartMain(ctx, site)
+	switch franken := render.UsesFrankenPHP(site); {
+	case franken && prepared.Empty: // the next request starts it again, with what is there by then
+		err = systemctl(ctx, "stop", render.ProcessUnit(site))
+	case franken, site.Kind == "app", site.Kind == "php" && site.LockCode: // FrankenPHP looks up the document root and loads a worker only when it starts
+		err = restartMain(ctx, site)
 	}
-	if site.Kind == "app" || site.Kind == "php" && site.LockCode {
-		return restartMain(ctx, site)
+	if err != nil {
+		return err
 	}
-	return nil
+	return restartWorkers(ctx, site)
 }

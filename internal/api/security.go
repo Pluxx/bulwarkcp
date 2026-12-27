@@ -300,6 +300,12 @@ func (s *Server) siteChecks(ctx context.Context) ([]securityCheck, error) {
 	if holes != nil {
 		checks = append(checks, *holes)
 	}
+	if holes, err = s.wordPressHolesCheck(ctx); err != nil {
+		return nil, err
+	}
+	if holes != nil {
+		checks = append(checks, *holes)
+	}
 	return checks, nil
 }
 

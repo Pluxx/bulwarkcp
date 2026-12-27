@@ -33,6 +33,7 @@ const (
 	// nginx checks the hash on every request and blocks its worker meanwhile, so this is below bcrypt.DefaultCost (10).
 	basicAuthCost = 8
 	defaultLines  = 200
+	maxLines      = 2000 // of one answer, see ops.yaml
 	noIndex       = "add_header X-Robots-Tag \"noindex, nofollow\" always;\n"
 )
 
@@ -165,12 +166,53 @@ func (s *Server) GetSiteLogs(ctx context.Context, in apigen.GetSiteLogsRequestOb
 	if err != nil {
 		return nil, err
 	}
-	lines := defaultLines
-	if in.Params.Lines != nil {
-		lines = *in.Params.Lines
+	ask, err := siteLogsQuestion(site, in.Params)
+	if err != nil {
+		return nil, err
 	}
-	res, err := s.Agent.SiteLogs(agentCtx(ctx), ops.SiteLogsIn{Name: site.Name, Log: string(in.Params.Log), Lines: lines, Since: site.CreatedAt})
-	return apigen.GetSiteLogs200JSONResponse{Lines: append([]string{}, res.Lines...)}, err
+	if ask.Search != "" && byModel(ctx) {
+		return s.maskedLogSearch(ctx, ask)
+	}
+	res, err := s.Agent.SiteLogs(agentCtx(ctx), ask)
+	return apigen.GetSiteLogs200JSONResponse{Lines: append([]string{}, res.Lines...), Cut: some(res.Cut)}, err
+}
+
+// maskedLogSearch searches what a model gets to see. In the log itself it could find out a masked secret letter by letter.
+func (s *Server) maskedLogSearch(ctx context.Context, ask ops.SiteLogsIn) (apigen.GetSiteLogsResponseObject, error) {
+	search, wanted := strings.ToLower(ask.Search), ask.Lines
+	ask.Search, ask.Lines = "", maxLines
+	res, err := s.Agent.SiteLogs(agentCtx(ctx), ask)
+	if err != nil {
+		return nil, err
+	}
+	masker, err := s.knownSecrets(ctx, who(ctx))
+	if err != nil {
+		return nil, err
+	}
+	lines := slices.DeleteFunc(masker.Lines(res.Lines), func(line string) bool { return !strings.Contains(strings.ToLower(line), search) })
+	cut := res.Cut || len(res.Lines) == maxLines
+	return apigen.GetSiteLogs200JSONResponse{Lines: append([]string{}, lines[max(0, len(lines)-wanted):]...), Cut: some(cut)}, nil
+}
+
+func siteLogsQuestion(site db.Site, p apigen.GetSiteLogsParams) (ops.SiteLogsIn, error) {
+	ask := ops.SiteLogsIn{
+		Name: site.Name, Log: string(p.Log), Lines: defaultLines, Since: max(site.CreatedAt, deref(p.From)), Until: deref(p.To),
+		Search: strings.TrimSpace(deref(p.Search)), Status: string(deref(p.Status)),
+	}
+	if p.Lines != nil {
+		ask.Lines = *p.Lines
+	}
+	switch {
+	case ask.Search != "" && validate.SearchText(ask.Search) != nil:
+		return ask, badInput("search", "Search for up to 200 characters in one line.")
+	case ask.Status != "" && ask.Log != "access":
+		return ask, badInput("status", "Only the access log has a status.")
+	case p.To != nil && ask.Until < ask.Since:
+		return ask, badInput("to", "The end must be after the start.")
+	case p.From != nil && p.To == nil: // any end makes the agent look at the times of the lines, too
+		ask.Until = time.Now().Unix()
+	}
+	return ask, nil
 }
 
 func (s *Server) GetSiteUnits(ctx context.Context, in apigen.GetSiteUnitsRequestObject) (apigen.GetSiteUnitsResponseObject, error) {

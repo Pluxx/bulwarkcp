@@ -9,6 +9,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/siterules"
 )
 
 // MinMB is the smallest limit on disk.
@@ -36,7 +37,7 @@ func State(s ops.Site) string {
 		return ""
 	case s.Suspended || s.Maintenance:
 		return Offline
-	case len(s.BasicAuth) > 0:
+	case len(s.BasicAuth) > 0 && len(siterules.Folders(s)) == 0: // pages below single folders are left out in the config of nginx
 		return Password
 	case len(s.AllowIPs)+len(s.DenyIPs) > 0:
 		return IPList

@@ -1,0 +1,127 @@
+===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name "example.com" "www.example.com";
+    include /etc/bulwarkcp/nginx/server.conf;
+    include /etc/bulwarkcp/nginx/acme.conf;
+    access_log "/srv/sites/demo/logs/access.log" bulwarkcp;
+    error_log "/srv/sites/demo/logs/error.log" warn;
+    include /etc/bulwarkcp/nginx/probes[.]conf;
+    # No real path has one, but "." and "$" in the patterns of the panel, of apps and of snippets stop at a line break.
+    if ($uri ~ "[\x00-\x1f\x7f]") {
+        return 444;
+    }
+    root "$bcp_outside/srv/sites/demo/app/public";
+    disable_symlinks if_not_owner from=/srv/sites/demo/app;
+    index index.html;
+    location ~ "/\.(?!well-known(?:/|$))" {
+        # Never used, but without one here those of the snippet would count, which can send the request on.
+        error_page 444 /;
+        return 404;
+    }
+    client_max_body_size 1m;
+    error_page 403 /.bulwarkcp-error-403;
+    location = /.bulwarkcp-error-403 {
+        internal;
+        # Also for those who may see nothing else here.
+        allow all;
+        auth_basic off;
+        # Without the file nginx sends its own page. The code stays.
+        try_files "/403.html" =403;
+    }
+    error_page 404 /.bulwarkcp-error-404;
+    location = /.bulwarkcp-error-404 {
+        internal;
+        # Also for those who may see nothing else here.
+        allow all;
+        auth_basic off;
+        # Without the file nginx sends its own page. The code stays.
+        try_files "/404.html" =404;
+    }
+    location / {
+        try_files $uri $uri/ =404;
+    }
+    # The maps are empty when the site sends its own value.
+    add_header X-Content-Type-Options $bcp_nosniff always;
+    add_header X-Frame-Options $bcp_frame_options always;
+    add_header Referrer-Policy $bcp_referrer_policy always;
+}
+===== /etc/bulwarkcp/env/demo.env -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+
+===== /etc/tmpfiles.d/bulwarkcp-site-demo.conf -rw-r--r--
+# Sticky and owned by root, so the site cannot replace the PHP socket nginx connects to.
+d /run/bulwarkcp-site/demo 1771 root s_demo -
+===== /etc/systemd/system/bulwarkcpsite-demo.slice -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo
+
+[Slice]
+MemoryMax=512M
+CPUQuota=100%
+TasksMax=128
+===== /etc/systemd/system/bulwarkcp-site-demo-worker-queue@.service -rw-------
+# Managed by BulwarkCP; changes are overwritten.
+[Unit]
+Description=BulwarkCP site demo: worker queue %i
+After=network-online.target mariadb.service postgresql.service bulwarkcp-site-demo-redis.service bulwarkcp-site-demo-memcached.service
+# It never gives up, see RestartSteps=.
+StartLimitIntervalSec=0
+CollectMode=inactive-or-failed
+
+[Service]
+Type=exec
+User=s_demo
+Slice=bulwarkcpsite-demo.slice
+TemporaryFileSystem=/srv/sites:ro
+BindReadOnlyPaths=/srv/sites/demo
+ReadWritePaths=/srv/sites/demo/app /srv/sites/demo/tmp
+InaccessiblePaths=-/etc/bulwarkcp -/etc/tmpfiles.d
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_BLOCK_SUSPEND
+AmbientCapabilities=CAP_BLOCK_SUSPEND
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+KeyringMode=private
+RemoveIPC=yes
+PrivateIPC=yes
+TemporaryFileSystem=/dev/shm:mode=1777
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/etc/systemd/system
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+ReadWritePaths=-/srv/sites/demo/home
+EnvironmentFile=-/etc/bulwarkcp/env/demo.env
+Environment="HOME=/srv/sites/demo/home" "PATH=/usr/local/bin:/usr/bin:/bin"
+WorkingDirectory=/srv/sites/demo/app
+ExecStart=:"/usr/bin/php8.4" "bin/console" "100%% $HOME" ";" "a\"b\\"
+SyslogIdentifier=worker-queue
+MemoryMax=128M
+KillMode=mixed
+TimeoutStopSec=15
+RuntimeMaxSec=12h
+# Also after a normal end. The pauses grow from a second to two minutes. bulwarkcp-idle.timer makes them short again for a worker that runs.
+Restart=always
+RestartSec=1
+RestartSteps=6
+RestartMaxDelaySec=120
+
+[Install]
+WantedBy=multi-user.target

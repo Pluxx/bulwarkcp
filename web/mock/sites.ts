@@ -24,7 +24,7 @@ function newParts(world: World, { id, name, config }: S['Site']) {
     env: ['APP_ENV', 'DATABASE_URL', 'MAILER_DSN'],
     keys: [{ id: 1, name: 'Dana’s laptop', fingerprint: 'SHA256:7uJ0V1xq9mJpQe5bZr3kHn8sWc2yTf6gAa4dLi0oUvE', created_at: now - 20 * DAY, shell: false }] as S['SshKey'][],
     git: (id === 1
-      ? { repository: 'git@github.com:example/shop.git', ref: 'main', build: ['composer-install', 'npm-ci', 'npm-build'], shared: ['.env', 'public/uploads'], keep: 5, last_commit: '4be1f0c Fix the cart total', last_deploy_at: now - 9000, deploy_key: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}`, webhook_url: `https://panel.example.com/api/hooks/${id}`, webhook_secret_set: true, releases: ['20261220090112', '20261223141500'], current: '20261223141500', available_steps: BUILD_STEPS }
+      ? { repository: 'git@github.com:example/shop.git', ref: 'main', build: ['composer-install', 'npm-ci', 'npm-build'], shared: ['.env', 'public/uploads'], keep: 5, last_commit: '4be1f0c Fix the cart total', last_deploy_at: now - 9000, deploy_key: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}`, webhook_url: `https://panel.example.com/api/hooks/${id}`, webhook_secret_set: true, releases: ['20261220090112', '20261223141500'], current: '20261223141500', check_path: '/', previews: { enabled: true, domain: 'preview.shop.example.com', keep_days: 14, databases: true, max: 5 }, available_steps: BUILD_STEPS }
       : { repository: '', ref: '', build: [], shared: [], keep: 5, last_commit: '', last_deploy_at: 0, deploy_key: '', webhook_url: '', webhook_secret_set: false, releases: [], current: '', available_steps: BUILD_STEPS }) as S['GitDeploy'],
     cron: (id === 1
       ? [
@@ -193,10 +193,15 @@ export const siteHandlers = {
     ];
   },
   getSiteLogs({ query }) {
+    const [search, status, from, to] = [(query.get('search') ?? '').toLowerCase(), query.get('status'), Number(query.get('from') ?? 0), Number(query.get('to') || Infinity)];
     const lines = Math.min(Number(query.get('lines') ?? 200), 2000);
-    if (query.get('log') === 'error') return { lines: ['2026/12/24 01:12:44 [error] 812#812: *97 open() "/srv/sites/shop/app/public/favicon.ico" failed (2: No such file or directory)', '2026/12/24 01:15:02 [warn] 812#812: *104 a client request body is buffered to a temporary file'] };
-    if (query.get('log') === 'cron') return { lines: ['Dec 24 03:00:00 Nightly report: started', 'Dec 24 03:00:02 Nightly report: fatal: no connection to the mail server'] };
-    return { lines: query.get('log') === 'app' ? [] : accessLog(lines) };
+    if (query.get('log') === 'error') return { lines: ['2026/12/24 01:12:44 [error] 812#812: *97 open() "/srv/sites/shop/app/public/favicon.ico" failed (2: No such file or directory)', '2026/12/24 01:15:02 [warn] 812#812: *104 a client request body is buffered to a temporary file'].filter((line) => line.toLowerCase().includes(search)) };
+    if (query.get('log') === 'cron') return { lines: ['Dec 24 03:00:00 Nightly report: started', 'Dec 24 03:00:02 Nightly report: fatal: no connection to the mail server'].filter((line) => line.toLowerCase().includes(search)) };
+    return { lines: query.get('log') === 'app' ? [] : accessLog(lines).filter((line) => {
+      const [, minute, code] = /:01:(\d\d):07 .*" (\d)\d\d /.exec(line)!;
+      const at = Date.UTC(2026, 11, 24, 0, Number(minute), 7) / 1000;
+      return line.toLowerCase().includes(search) && (!status || status[0] === code) && at >= from && at <= to;
+    }), ...(search === 'archive' && { cut: true }) };
   },
 
   listEnv: (call) => partsOf(call).env.toSorted().map((name) => ({ name })),

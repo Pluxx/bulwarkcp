@@ -344,9 +344,10 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 }
 
 const customerUsage = `-- name: CustomerUsage :one
-WITH own AS (SELECT site_id FROM site_grants WHERE user_id = ?1)
-SELECT (SELECT count(*) FROM own) AS sites,
-    (SELECT count(*) FROM databases WHERE site_id IN (SELECT site_id FROM own)) AS databases,
+WITH granted AS (SELECT site_id FROM site_grants WHERE user_id = ?1),
+    own AS (SELECT site_id FROM granted UNION SELECT site_id FROM previews WHERE parent_id IN (SELECT site_id FROM granted))
+SELECT (SELECT count(*) FROM granted) AS sites,
+    (SELECT count(*) FROM databases WHERE site_id IN (SELECT site_id FROM granted)) AS databases,
     CAST((SELECT coalesce(sum(disk_bytes), 0) FROM sites WHERE id IN (SELECT site_id FROM own))
     + (SELECT coalesce(sum(size), 0) FROM databases WHERE site_id IN (SELECT site_id FROM own))
     -- The limit of a page cache is reserved. What it holds is not in disk_bytes.
@@ -365,6 +366,7 @@ type CustomerUsageRow struct {
 	BackupBytes int64
 }
 
+// Previews take storage. Their number has a limit of its own.
 func (q *Queries) CustomerUsage(ctx context.Context, userID int64) (CustomerUsageRow, error) {
 	row := q.db.QueryRowContext(ctx, customerUsage, userID)
 	var i CustomerUsageRow
@@ -1342,6 +1344,48 @@ func (q *Queries) SetTotp(ctx context.Context, arg SetTotpParams) (int64, error)
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const sitesOfCustomer = `-- name: SitesOfCustomer :many
+SELECT sites.id, sites.name, sites.config, sites.state, sites.last_error, sites.certificate_id, sites.parent_id, sites.app, sites.disk_bytes, sites.trash_id, sites.trashed_at, sites.created_at, sites.suspended FROM sites JOIN customer_sites ON customer_sites.site_id = sites.id WHERE customer_sites.user_id = ? ORDER BY sites.id
+`
+
+// With previews.
+func (q *Queries) SitesOfCustomer(ctx context.Context, userID int64) ([]Site, error) {
+	rows, err := q.db.QueryContext(ctx, sitesOfCustomer, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Site{}
+	for rows.Next() {
+		var i Site
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Config,
+			&i.State,
+			&i.LastError,
+			&i.CertificateID,
+			&i.ParentID,
+			&i.App,
+			&i.DiskBytes,
+			&i.TrashID,
+			&i.TrashedAt,
+			&i.CreatedAt,
+			&i.Suspended,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const takeBackLoginAttempt = `-- name: TakeBackLoginAttempt :exec

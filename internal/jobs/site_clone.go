@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -102,6 +103,26 @@ func fillCopy(ctx context.Context, r *Run, from, to db.Site, a CloneArgs, left *
 	return nil
 }
 
+// withoutWorkers: a copy starts without them, as without scheduled commands. They would take work from the queue of the original.
+func withoutWorkers(ctx context.Context, r *Run, to db.Site) (db.Site, error) {
+	c, err := siteconf.Parse(to)
+	if err != nil || c.Workers == nil || len(*c.Workers) == 0 {
+		return to, err
+	}
+	c.Workers = nil
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return to, err
+	}
+	err = r.Store.Tx(ctx, func(q *db.Queries) error { return StoreSiteConfig(ctx, q, r.Box, to.ID, string(raw)) })
+	if err != nil {
+		return to, fmt.Errorf("leave out the workers: %w", err)
+	}
+	to.Config = string(raw)
+	r.Printf("The copy starts without the workers of the original. Add them in its settings once it has a queue of its own.")
+	return to, nil
+}
+
 func cloneSite(ctx context.Context, r *Run, a CloneArgs) error {
 	from, err := liveSite(ctx, r, a.FromID)
 	if err != nil {
@@ -109,6 +130,9 @@ func cloneSite(ctx context.Context, r *Run, a CloneArgs) error {
 	}
 	to, err := liveSite(ctx, r, a.SiteID)
 	if err != nil {
+		return err
+	}
+	if to, err = withoutWorkers(ctx, r, to); err != nil {
 		return err
 	}
 	var left CleanupArgs

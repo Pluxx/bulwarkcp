@@ -134,6 +134,9 @@ func takeOffline(ctx context.Context, name string, tx *fsx.Txn) error {
 	for _, file := range crons {
 		units = append(units, filepath.Base(file))
 	}
+	if err := endWorkers(ctx, name); err != nil {
+		return err
+	}
 	states, err := unitStates(ctx, units...)
 	if err != nil {
 		return err
@@ -154,7 +157,11 @@ func takeOffline(ctx context.Context, name string, tx *fsx.Txn) error {
 		}
 	}
 
-	files := append(render.SitePaths(name), statePath(name))
+	workers, err := workerFiles(name)
+	if err != nil {
+		return err
+	}
+	files := slices.Concat(render.SitePaths(name), workers, []string{statePath(name)})
 	for _, file := range crons {
 		files = append(files, stampPath(filepath.Base(file)))
 	}

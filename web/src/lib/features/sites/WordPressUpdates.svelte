@@ -14,7 +14,7 @@
   import { run } from './actions.ts';
 
   const t = messages('sites.wordpressUpdates', {
-    title: 'WordPress', version: 'Version {version}', unknown: 'The panel has not looked at this WordPress yet.', current: 'WordPress, its plugins and themes are up to date.', checked: 'Checked', look: 'Look for updates',
+    title: 'WordPress', version: 'Version {version}', unknown: 'The panel has not looked at this WordPress yet.', current: 'WordPress, its plugins and themes are up to date.', checked: 'Checked', look: 'Look for updates', plugins: 'Plugins and themes',
     list: 'Waiting updates', core: 'WordPress', plugin: 'Plugin', theme: 'Theme', change: '{from} to {to}',
     all: 'Install all updates', backup: 'If this site has a backup target, a backup is made first.',
     auto: 'Update every day', autoHelp: 'Installs plugins, themes and small releases of WordPress, which close security holes. A new main version waits for you. You get a message if something goes wrong.',
@@ -34,7 +34,7 @@
 </script>
 
 <Section title={t('title')}>
-  {#snippet actions()}{#if allowed('updateWordPress')}<button type="button" class="btn btn-ghost" onclick={() => install('none')}>{t('look')}</button>{/if}{/snippet}
+  {#snippet actions()}{#if allowed('listWordPressExtensions')}<a class="link text-[13px]" href="/sites/{siteId}/packages">{t('plugins')}</a>{/if}{#if allowed('updateWordPress')}<button type="button" class="btn btn-ghost" onclick={() => install('none')}>{t('look')}</button>{/if}{/snippet}
   <Load {query}>
     {#snippet children(wordpress)}
       <div class="grid gap-3 p-4 text-[13px]">

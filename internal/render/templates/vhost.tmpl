@@ -11,6 +11,9 @@ map "$request_method:$uri" $bcp_login_{{.Name}} {
 }
 limit_req_zone $bcp_login_{{.Name}} zone=bcp_login_{{.Name}}:1m rate={{.LoginLimit}}r/m;
 {{- end}}
+{{- if .FolderPatterns}}
+{{- template "folder-password-maps" .}}
+{{- end}}
 {{- if .PageCache}}
 {{- template "page-cache-zone" .}}
 {{- end}}
@@ -87,7 +90,12 @@ server {
     if ($uri ~ "[\x00-\x1f\x7f]") {
         return 444;
     }
-{{- if .BasicAuth}}
+{{- if .FolderPatterns}}
+    # Asked here once, so that it remembers the path of the visitor whatever a rewrite or an error page makes of it.
+    set $bcp_protected $bcpp_{{.Name}}_first;
+    auth_basic $bcpp_{{.Name}}_realm;
+    auth_basic_user_file /etc/bulwarkcp/nginx/auth/{{.Name}};
+{{- else if .BasicAuth}}
     auth_basic "Restricted";
     auth_basic_user_file /etc/bulwarkcp/nginx/auth/{{.Name}};
 {{- end}}
@@ -140,6 +148,7 @@ server {
 {{.Snippet}}
     # End of the custom snippet
 {{end}}
+{{- if .Served}}{{template "error-pages" .}}{{end}}
 {{- if eq .Kind "static"}}
     location / {
         try_files $uri $uri/ =404;
@@ -150,6 +159,7 @@ server {
     }
     location ~ "\.php(?:/|$)" {
         limit_conn bcp_php_visitor {{.VisitorPHP}};
+{{- if .TakesErrors}}{{template "take-errors" .}}{{end}}
         fastcgi_split_path_info "^(.+?\.php)(/.*)$";
         # try_files clears $fastcgi_path_info
         set $bcp_path_info $fastcgi_path_info;
@@ -157,9 +167,13 @@ server {
         if ($uri ~ "\?") {
             return 404;
         }
+{{- if .FolderPatterns}}
+        # The password asks later, when the rest of the path is gone.
+        set $bcp_protected $bcpp_{{.Name}}_now;
+{{- end}}
         # Only the script goes on as the path: FrankenPHP must never resolve what a visitor sent.
         rewrite "^(.+?\.php)(?:/.*)?$" $1 break;
-        try_files $uri =404;
+        try_files $uri {{.MissingPHP}};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Connection "";
@@ -181,7 +195,7 @@ server {
 {{- if .PageCache}}{{template "page-cache" .}}{{end}}
         proxy_pass http://unix:{{.Socket}};
 {{- else}}
-        try_files $fastcgi_script_name =404;
+        try_files $fastcgi_script_name {{.MissingPHP}};
         include /etc/nginx/fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         fastcgi_param DOCUMENT_ROOT $realpath_root;

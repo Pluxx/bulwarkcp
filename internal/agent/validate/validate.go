@@ -45,6 +45,8 @@ func pattern(expr, message string) func(string) error {
 var (
 	SiteName          = pattern(`[a-z][a-z0-9]{0,23}`, "use 1 to 24 lowercase letters and digits, starting with a letter")
 	StackName         = SiteName
+	WorkerName        = pattern(`[a-z][a-z0-9]{0,29}`, "use 1 to 30 lowercase letters and digits, starting with a letter")
+	WordPressSlug     = pattern(`[A-Za-z0-9_][A-Za-z0-9._-]{0,199}`, "not a plugin or theme")
 	ServiceName       = pattern(`[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}`, "not a service name")
 	CertName          = pattern(`[a-z0-9][a-z0-9.-]{0,99}`, "not a certificate name")
 	PHPExtension      = pattern(`[a-z0-9][a-z0-9-]{0,39}`, "not a PHP extension")

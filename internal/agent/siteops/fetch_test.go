@@ -5,9 +5,12 @@ import (
 	"bytes"
 	"io"
 	"net/netip"
+	"os"
 	"slices"
 	"strings"
 	"testing"
+
+	"bulwarkcp/internal/agent/exec"
 )
 
 func TestFilterTree(t *testing.T) {
@@ -106,5 +109,75 @@ func TestFirstContact(t *testing.T) {
 func TestPrintable(t *testing.T) {
 	if got := printable("a\u202egnp.php\n\u2066x\u0085\xff"); got != "agnp.php?x??" {
 		t.Errorf("%q", got)
+	}
+}
+
+func TestFetchPrefersTheBranch(t *testing.T) {
+	const repository = "/repository"
+	run := func(dir string, env ...string) gitCommand {
+		return func(out io.Writer, args ...string) (string, error) {
+			return exec.Run(t.Context(), exec.Cmd{Bin: exec.Git, Args: args, Dir: dir, Stdout: out, Env: append([]string{"HOME=" + dir, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null"}, env...)})
+		}
+	}
+	from, to := t.TempDir(), t.TempDir()
+	source, target := run(from), run(to)
+	must := func(git gitCommand, args ...string) string {
+		t.Helper()
+		out, err := git(nil, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(out)
+	}
+	must(source, "init", "--quiet", "-b", "main")
+	commit := func(name string) string {
+		must(source, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--quiet", "--allow-empty", "-m", name)
+		return must(source, "rev-parse", "HEAD")
+	}
+	branch := commit("branch")
+	must(source, "checkout", "--quiet", "--detach")
+	evil := commit("evil")
+	for _, tag := range []string{"main", "v1", "refs/heads/v1", "refs/heads/gone"} {
+		must(source, "tag", tag)
+	}
+	must(target, "init", "--quiet", "--bare")
+	local := func(git gitCommand) gitCommand { // the address in the messages stays the same
+		return func(out io.Writer, args ...string) (string, error) {
+			args = slices.Clone(args)
+			for i := range args {
+				args[i] = strings.Replace(args[i], repository, from, 1)
+			}
+			return git(out, args...)
+		}
+	}
+	for ref, want := range map[string]string{
+		"main": branch, "refs/heads/main": branch, "heads/main": branch, "v1": evil, "tags/main": evil, "refs/tags/main": evil, evil: evil, branch: branch, "HEAD": evil,
+		"missing": "", "refs/heads/v1": "", "gone": "",
+	} {
+		_ = os.Remove(to + "/FETCH_HEAD")
+		err := fetchRef(local(target), to, repository, ref)
+		if want == "" {
+			if err == nil {
+				t.Errorf("%s: fetched something", ref)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", ref, err)
+		} else if got := must(target, "rev-parse", "FETCH_HEAD^{commit}"); got != want {
+			t.Errorf("%s: %s, want %s", ref, got, want)
+		}
+	}
+	// A connection that breaks says nothing about the branch.
+	calls := 0
+	err := fetchRef(func(_ io.Writer, args ...string) (string, error) {
+		calls++
+		if args[0] == "fetch" && strings.HasPrefix(args[len(args)-1], "refs/tags/") {
+			t.Error("took the tag")
+		}
+		return "", &exec.Error{Name: "git", Code: 128, Output: "connection reset"}
+	}, to, repository, "main")
+	if err == nil || calls != 2 {
+		t.Errorf("%d calls, %v", calls, err)
 	}
 }

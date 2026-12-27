@@ -22,12 +22,13 @@
   import Time from '#lib/ui/Time.svelte';
   import { run } from './actions.ts';
   import { failedDeploy, releaseTime, stepLabel } from './builds.ts';
+  import GitPreviews from './GitPreviews.svelte';
   import GitDialog from './GitDialog.svelte';
   import { openSite } from './site.ts';
 
   const t = messages('sites.deploy', {
     none: 'Deploy from a Git repository', noneText: 'Each deploy fetches your branch into a new folder, runs the build steps and only then switches the site over. If something fails, the old version stays online.', setUp: 'Set up Git deploy', proxy: 'Not available for a proxy', proxyText: 'A proxy only passes requests on and has no files of its own.',
-    deploy: 'Deploy now', edit: 'Edit', source: 'Source', branch: 'Branch or tag', repository: 'Repository', steps: 'Build steps', noSteps: 'None', shared: 'Kept between deploys', nothingShared: 'Nothing', keep: 'Old versions kept', last: 'Last deploy', never: 'Not deployed yet', at: 'commit {commit}',
+    deploy: 'Deploy now', edit: 'Edit', source: 'Source', branch: 'Branch or tag', repository: 'Repository', steps: 'Build steps', noSteps: 'None', shared: 'Kept between deploys', nothingShared: 'Nothing', keep: 'Old versions kept', check: 'Checked after a deploy', noCheck: 'Off', last: 'Last deploy', never: 'Not deployed yet', at: 'commit {commit}',
     first: 'After the first deploy, the site is served from current/{folder}: “current” always points to the newest version. Files that are in the public folder now stay on the server but are no longer shown. Uploads and other files that have to survive a deploy belong under “Kept between deploys”.', firstApp: 'After the first deploy, the app runs in current/, which always points to the newest version. Files that have to survive a deploy belong under “Kept between deploys”.',
     key: 'Deploy key', keyText: 'For private repositories: add this key at your Git host as a deploy key. Reading is enough.', keyWhere: 'GitHub: Settings, Deploy keys. GitLab: Settings, Repository, Deploy keys.', copyKey: 'Copy key',
     hook: 'Deploy on every push', hookText: 'Your Git host tells this server about new commits through a webhook', url: 'Webhook URL', copyUrl: 'Copy the webhook URL', newSecret: 'Create a secret', secret: 'Webhook secret', secretText: 'The secret proves that a call really comes from your Git host. Add a webhook for push events there with this URL and the secret. It is shown only once.', hookGithub: 'GitHub, Gitea, Forgejo: field “Secret”, content type application/json.', hookGitlab: 'GitLab: field “Secret token”.', hookBitbucket: 'Bitbucket Cloud: field “Secret”.', secretTitle: 'Create a new webhook secret?', secretBody: 'If a webhook is already set up, its old secret stops working until you enter the new one there.',
@@ -85,6 +86,7 @@
       <div class="min-w-0"><dt class="text-xs text-muted">{t('shared')}</dt><dd class="font-mono break-all">{#if git.shared.length}{git.shared.join(', ')}{:else}<span class="font-sans">{t('nothingShared')}</span>{/if}</dd></div>
       <div class="min-w-0"><dt class="text-xs text-muted">{t('last')}</dt><dd>{#if git.last_deploy_at}<Time at={git.last_deploy_at} />{#if git.last_commit}<span class="block font-mono text-xs break-all text-muted">{t('at', { commit: git.last_commit })}</span>{/if}{:else}{t('never')}{/if}</dd></div>
       <div class="min-w-0"><dt class="text-xs text-muted">{t('keep')}</dt><dd>{git.keep}</dd></div>
+      <div class="min-w-0"><dt class="text-xs text-muted">{t('check')}</dt><dd class="break-all">{#if git.check_path}<span class="font-mono">{git.check_path}</span>{:else}{t('noCheck')}{/if}</dd></div>
     </dl>
   </Section>
 {/snippet}
@@ -115,6 +117,7 @@
           {#if !git.releases.length}<Notice>{site.config.kind === 'app' ? t('firstApp') : t('first', { folder: docroot })}</Notice>{/if}
           {#if failed}<Notice type="error">{t('failed', { error: failed.error })} {#if git.releases.length}{t('stays')}{/if} <button type="button" class="link" onclick={() => jobsPanel.show(failed.id)}>{t('log')}</button></Notice>{/if}
           {@render source(git)}
+          {#if allowed('listPreviews') && (git.previews?.domain || allowed('createPreview'))}<GitPreviews {id} {git} />{/if}
           <div class="grid items-start gap-4 lg:grid-cols-2">
             {@render versions(git)}
             <div class="grid gap-4">
