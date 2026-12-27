@@ -3,10 +3,10 @@ package render
 import (
 	"fmt"
 	"net/netip"
-	"regexp"
 	"slices"
 
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/modules"
 )
 
@@ -23,7 +23,7 @@ type Pack struct {
 	Own []netip.Addr
 }
 
-var packName = regexp.MustCompile(`\A[a-z]{1,16}\z`)
+var packName = lazyre.New(`\A[a-z]{1,16}\z`)
 
 func PackSocketUnit(name string) string  { return "bulwarkcp-pack-" + name + ".socket" }
 func PackServiceUnit(name string) string { return "bulwarkcp-pack-" + name + "@.service" }

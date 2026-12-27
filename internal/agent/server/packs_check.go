@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"path"
-	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -17,6 +16,7 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/render"
 )
 
@@ -158,7 +158,7 @@ func checkControl(text, name string) (fields map[string]string, err error) {
 	return fields, nil
 }
 
-var controlField = regexp.MustCompile(`\A([A-Za-z0-9-]+):[ \t]*(.*)\z`)
+var controlField = lazyre.New(`\A([A-Za-z0-9-]+):[ \t]*(.*)\z`)
 
 // strictControl refuses what dpkg could read in another way than this.
 func strictControl(text string) (map[string]string, error) {

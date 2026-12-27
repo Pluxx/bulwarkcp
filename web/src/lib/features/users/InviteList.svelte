@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
+  import Email from '#lib/ui/Email.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
@@ -16,7 +18,7 @@
     revoke: 'Revoke', revokeOne: 'Revoke the invitation for {email}', revoked: 'Invitation revoked. Its link no longer works.',
   });
   const query = createQuery(() => ({ queryKey: keys.invites, queryFn: () => ok(api.GET('/invites')) }));
-  const nameOf = (invite: OpenInvite) => invite.email || t('setup');
+  const nameOf = (invite: OpenInvite) => maskEmails(invite.email) || t('setup');
 
   const revoke = (invite: OpenInvite) =>
     attempt(async () => {
@@ -36,7 +38,7 @@
       {#each query.data as invite (invite.id)}
         <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
           <span class="min-w-0 flex-1 basis-48">
-            <span class="block font-medium break-all">{nameOf(invite)}</span>
+            <span class="block font-medium">{#if invite.email}<Email email={invite.email} />{:else}{nameOf(invite)}{/if}</span>
             <span class="block text-xs text-muted">{t('until', { role: roleName(invite.role), time: dateTime(invite.expires_at) })}</span>
           </span>
           <button type="button" class="btn btn-sm" aria-label={t('revokeOne', { email: nameOf(invite) })} onclick={() => void revoke(invite)}>{t('revoke')}</button>

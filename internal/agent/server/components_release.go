@@ -22,6 +22,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/lazyre"
 )
 
 // Components that are a file or an archive instead of an apt package. Nothing downloaded is used before its signature,
@@ -88,7 +89,7 @@ func installWPCLI(ctx context.Context) error {
 	return wpCLIPhar.place(file)
 }
 
-var composerPath = regexp.MustCompile(`\A/download/[0-9]+\.[0-9]+\.[0-9]+/composer\.phar\z`)
+var composerPath = lazyre.New(`\A/download/[0-9]+\.[0-9]+\.[0-9]+/composer\.phar\z`)
 
 // installComposer checks the same signature as "composer self-update".
 func installComposer(ctx context.Context) error {

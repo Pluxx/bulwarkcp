@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Job } from '#lib/api/types.ts';
@@ -82,8 +83,8 @@
     {#snippet trigger()}<Icon name="user" />{/snippet}
     {#snippet header()}
       <div class="border-b border-border px-2.5 py-2">
-        <p class="truncate text-[13px] font-semibold">{session.user?.name}</p>
-        <p class="truncate text-xs text-muted">{session.user?.email}</p>
+        <p class="truncate text-[13px] font-semibold">{maskEmails(session.user?.name ?? '')}</p>
+        <p class="truncate text-xs text-muted">{maskEmails(session.user?.email ?? '')}</p>
       </div>
     {/snippet}
   </Menu>

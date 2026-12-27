@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import { page } from '$app/state';
   import { messages } from '#lib/i18n/index.ts';
   import { allowed, session } from '#lib/session.svelte.ts';
@@ -12,7 +13,7 @@
 </script>
 
 <PageHeader title={t('title')}>
-  {#snippet extra()}<span class="truncate text-[13px] text-muted">{session.user?.email}</span>{/snippet}
+  {#snippet extra()}<span class="truncate text-[13px] text-muted">{maskEmails(session.user?.email ?? '')}</span>{/snippet}
   {#snippet tabs()}
     <Tabs
       label={t('title')}

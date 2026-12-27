@@ -54,7 +54,7 @@ test('the jobs beside a page add no scrollbar', async ({ page, start }) => {
 test('the box at the top is short and leads to the whole alert', async ({ page, start }) => {
   await start();
   await page.goto('/');
-  await page.getByRole('button', { name: '3 open alerts' }).click();
+  await page.getByRole('button', { name: '3 new alerts' }).click();
   const row = page.getByRole('dialog').getByRole('listitem').last();
   const title = await row.getByRole('link').innerText();
   await expect(row.getByRole('paragraph')).toHaveCount(2); // title and time
@@ -218,4 +218,29 @@ test('a chart stays the same one when a new value comes in', async ({ page, star
   const first = await chart.elementHandle();
   await page.waitForTimeout(5000); // the mock server sends a live value every 2 s
   expect(await first!.evaluate((canvas) => canvas.isConnected)).toBe(true);
+});
+
+test('alerts leave the bell once they are read, and stay open under Monitoring', async ({ page, start }) => {
+  await start();
+  await page.goto('/sites');
+  await page.getByRole('button', { name: '3 new alerts' }).click();
+  await page.getByRole('button', { name: /^Mark as read: BulwarkCP/ }).click();
+  await expect(page.getByRole('button', { name: '2 new alerts' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('link', { name: 'An AI change waits for approval' }).click();
+  await expect(page).toHaveURL(/\/monitoring\/alerts#alert-4$/);
+  await expect(page.getByRole('main').getByRole('link', { name: 'BulwarkCP 0.2.0 is available' })).toBeVisible();
+  await page.getByRole('button', { name: '1 new alert' }).click();
+  await page.getByRole('button', { name: 'Mark all as read' }).first().click();
+  await expect(page.getByText('Nothing new. 3 alerts are still open.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'No new alerts' })).toBeVisible();
+});
+
+test('the overview counts failed sign-ins since the last visit and leads to them', async ({ page, start }) => {
+  await start();
+  await page.goto('/');
+  await expect(page.getByText('Your last visit:')).toBeVisible();
+  await page.getByRole('link', { name: '12 failed sign-ins since then' }).click();
+  await expect(page.getByLabel('Person, action, object or IP')).toHaveValue('login');
 });

@@ -177,6 +177,9 @@ Description=Stop the PHP of sites nobody visits
 
 [Service]
 Type=oneshot
+# Without three lines in the journal for every run; problems are still there.
+LogLevelMax=notice
+SyslogLevel=notice
 ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent idle
 NoNewPrivileges=yes
 ProtectSystem=strict

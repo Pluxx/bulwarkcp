@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { changes } from '#lib/draft.svelte.ts';
   import { Form } from '#lib/form.svelte.ts';
@@ -38,7 +39,7 @@
   }, ['site_ids', ...LIMIT_FIELDS]);
 </script>
 
-<Dialog title={t('title', { name: user.name || user.email })} {onclose} onsubmit={form.submit} busy={form.busy}>
+<Dialog title={t('title', { name: maskEmails(user.name || user.email) })} {onclose} onsubmit={form.submit} busy={form.busy}>
   <div class="grid gap-4">
     {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
     {#if self}<Notice type="warning">{t('self')}</Notice>{/if}

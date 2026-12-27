@@ -3,12 +3,12 @@ package modules
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/redact"
 )
 
@@ -20,10 +20,10 @@ const (
 )
 
 var (
-	namePattern    = regexp.MustCompile(`\A[a-z][a-z0-9-]{1,31}\z`)
-	recipePattern  = regexp.MustCompile(`\A[a-z][a-z0-9-]{1,39}\z`) // the same as in package recipes
-	versionPattern = regexp.MustCompile(`\A[0-9][0-9A-Za-z.+~-]{0,31}\z`)
-	hostPattern    = regexp.MustCompile(`\A([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])\z`)
+	namePattern    = lazyre.New(`\A[a-z][a-z0-9-]{1,31}\z`)
+	recipePattern  = lazyre.New(`\A[a-z][a-z0-9-]{1,39}\z`) // the same as in package recipes
+	versionPattern = lazyre.New(`\A[0-9][0-9A-Za-z.+~-]{0,31}\z`)
+	hostPattern    = lazyre.New(`\A([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])\z`)
 )
 
 // headerKeys has the most characters for each value.

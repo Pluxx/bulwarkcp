@@ -3,6 +3,9 @@ SELECT value FROM settings WHERE key = ?;
 -- name: SetSetting :exec
 INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value;
 
+-- name: TouchUpdates :exec
+UPDATE settings SET value = json_set(value, '$.at', CAST(sqlc.arg(at) AS INTEGER)) WHERE key = 'updates.pending';
+
 -- name: AddAudit :exec
 INSERT INTO audit (at, actor_type, actor, user_id, action, target, site_id, detail, ip, ok) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 

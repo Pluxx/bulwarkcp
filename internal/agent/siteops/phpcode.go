@@ -1,15 +1,16 @@
 package siteops
 
 import (
-	"regexp"
 	"slices"
 	"strings"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 var (
-	heredocStart  = regexp.MustCompile(`\A<<<[ \t]*(["']?)([A-Za-z_]\w*)["']?\r?\n`)
-	stringVars    = regexp.MustCompile(`\$\w+`)
-	remoteStream  = regexp.MustCompile(`\A(?i:data:|php://input|expect://|https?://)`)
+	heredocStart  = lazyre.New(`\A<<<[ \t]*(["']?)([A-Za-z_]\w*)["']?\r?\n`)
+	stringVars    = lazyre.New(`\$\w+`)
+	remoteStream  = lazyre.New(`\A(?i:data:|php://input|expect://|https?://)`)
 	riskyCallable = []string{"assert", "eval", "system", "passthru", "shell_exec", "exec", "popen", "proc_open", "create_function"}
 )
 

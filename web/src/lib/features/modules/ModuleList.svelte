@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import { createQuery } from '@tanstack/svelte-query';
   import { SvelteSet } from 'svelte/reactivity';
   import { api, ok } from '#lib/api/client.ts';
@@ -69,7 +70,7 @@
                 <p class="max-w-prose text-[13px]">{header.summary}</p>
                 <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs"><span>{t('version', { version: header.version })}</span><span>{module.stacks ? t('used', { count: module.stacks }) : t('unused')}</span></p>
                 <dl class="mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-0.5 text-xs">
-                  <dt class="text-muted">{t('author')}</dt><dd>{header.author}</dd>
+                  <dt class="text-muted">{t('author')}</dt><dd>{maskEmails(header.author)}</dd>
                   <dt class="text-muted">{t('apps')}</dt><dd>{header.recipes.map(appName).join(', ')}</dd>
                   <dt class="text-muted">{t('hosts')}</dt><dd class={header.hosts.length ? 'font-mono' : ''}>{header.hosts.join(', ') || t('noHosts')}</dd>
                   {#if header.background}<dt class="text-muted">{t('background')}</dt><dd>{t('everyMinute')}</dd>{/if}

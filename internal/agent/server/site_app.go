@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"os/user"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -16,6 +15,7 @@ import (
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
 	"bulwarkcp/internal/apps"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/render"
 )
 
@@ -243,7 +243,7 @@ func appService(ctx context.Context, helper string, in, out any, log func(string
 	return readAnswer(bytes.TrimSpace(reply.Bytes()), out)
 }
 
-var plainVersion = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,40}$`)
+var plainVersion = lazyre.New(`^[0-9A-Za-z.+-]{1,40}$`)
 
 func fetchApp(ctx context.Context, job appJob) (string, error) {
 	resolv, err := os.ReadFile("/etc/resolv.conf")

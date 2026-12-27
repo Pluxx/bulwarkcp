@@ -1,8 +1,9 @@
 package redact
 
 import (
-	"regexp"
 	"strings"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // The regular expressions are slow, and most lines have nothing they could find. So each runs only on lines that hold
@@ -82,7 +83,7 @@ func couldAssign(l string) bool {
 }
 
 // matches returns the matches that start on one of the lines. A match may reach into the next lines.
-func matches(find *regexp.Regexp, s string, lines []line, ahead int) [][]int {
+func matches(find *lazyre.Regexp, s string, lines []line, ahead int) [][]int {
 	out := [][]int{}
 	for _, l := range lines {
 		end := l.to

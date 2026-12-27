@@ -7,11 +7,12 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // account is somebody who is root or can become it.
@@ -31,7 +32,7 @@ type account struct {
 const maxAdmins = 50
 
 // accountName keeps names out that would mean something in the arguments of sshd.
-var accountName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]*\$?$`)
+var accountName = lazyre.New(`^[A-Za-z_][A-Za-z0-9_.-]*\$?$`)
 
 func serverAdmins() ([]account, error) {
 	texts := map[string]string{}
@@ -142,9 +143,9 @@ func (r sudoRule) covers(a account) bool {
 }
 
 var (
-	listComma = regexp.MustCompile(`\s*,\s*`)
+	listComma = lazyre.New(`\s*,\s*`)
 	// Who and where, then as whom, tags and the command ALL.
-	sudoLine = regexp.MustCompile(`^(\S+)\s+(\S+?)\s*=\s*(?:\(([^():]*)(?::[^()]*)?\)\s*)?((?:[A-Z_]+\s*:\s*)*)ALL(?:\s*,.*)?$`)
+	sudoLine = lazyre.New(`^(\S+)\s+(\S+?)\s*=\s*(?:\(([^():]*)(?::[^()]*)?\)\s*)?((?:[A-Z_]+\s*:\s*)*)ALL(?:\s*,.*)?$`)
 )
 
 // sudoRules understands the plain rules that people and cloud images write. What it can't read, such as aliases, counts as no rule:

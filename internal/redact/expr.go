@@ -1,21 +1,22 @@
 package redact
 
 import (
-	"regexp"
 	"slices"
 	"strings"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // Code and config often name a secret without holding it. These stay readable, and only the literals in them go.
 var (
-	reference = regexp.MustCompile(`^(?:\$(?:[a-z_][A-Za-z_]*|[A-Z_]+)(?:(?:->|::)\w+|\[[^\]\n]*\])*|(?:process\.env|import\.meta\.env)\.\w+|os\.environ\[[^\]\n]*\]|\$\{\w+(?::?\?[^}\n]*)?\})`)
-	fallback  = regexp.MustCompile(`^\$\{\w+:?[-=+]([^}\n]*)\}`)
-	call      = regexp.MustCompile(`^(?:new[ \t]+)?\$?[A-Za-z_\\][\w\\]*(?:(?:->|::|\.)\$?\w+)*\(`)
-	otherwise = regexp.MustCompile(`^[ \t]*(?:\?\?|\?:|\|\||or )[ \t]*`)
+	reference = lazyre.New(`^(?:\$(?:[a-z_][A-Za-z_]*|[A-Z_]+)(?:(?:->|::)\w+|\[[^\]\n]*\])*|(?:process\.env|import\.meta\.env)\.\w+|os\.environ\[[^\]\n]*\]|\$\{\w+(?::?\?[^}\n]*)?\})`)
+	fallback  = lazyre.New(`^\$\{\w+:?[-=+]([^}\n]*)\}`)
+	call      = lazyre.New(`^(?:new[ \t]+)?\$?[A-Za-z_\\][\w\\]*(?:(?:->|::|\.)\$?\w+)*\(`)
+	otherwise = lazyre.New(`^[ \t]*(?:\?\?|\?:|\|\||or )[ \t]*`)
 	// rules of a form, not a password
-	rules    = regexp.MustCompile(`^\[[ \t]*['"](?:required|nullable|sometimes|string|confirmed)\b`)
-	envName  = regexp.MustCompile(`^[ \t]*(?:export[ \t]+|-[ \t]+)?(?:[A-Z][A-Z0-9_]*[ \t]*=[ \t]*|[\w.-]+:[ \t]+)$`)
-	envWords = regexp.MustCompile(`^(?:[ \t]+[^\s=;|<>&/-][^\s=;|<>&/]*)+$`)
+	rules    = lazyre.New(`^\[[ \t]*['"](?:required|nullable|sometimes|string|confirmed)\b`)
+	envName  = lazyre.New(`^[ \t]*(?:export[ \t]+|-[ \t]+)?(?:[A-Z][A-Z0-9_]*[ \t]*=[ \t]*|[\w.-]+:[ \t]+)$`)
+	envWords = lazyre.New(`^(?:[ \t]+[^\s=;|<>&/-][^\s=;|<>&/]*)+$`)
 )
 
 var (

@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -32,7 +32,7 @@ const (
 
 func stampPath(timer string) string { return stampDir + "stamp-" + timer }
 
-var nextElapse = regexp.MustCompile(`next_elapse=(@\d+)`)
+var nextElapse = lazyre.New(`next_elapse=(@\d+)`)
 
 type executableIn struct {
 	Path string `json:"path"`
@@ -106,7 +106,7 @@ func checkSchedule(ctx context.Context, schedule string) error {
 }
 
 // normalizedTime finds the seconds in systemd's full form of a schedule, such as "Mon *-*-* 08:00:00 Europe/Berlin".
-var normalizedTime = regexp.MustCompile(`(?m)^\s*Normalized form:.* [^\s:]+:[^\s:]+:(\S+)`)
+var normalizedTime = lazyre.New(`(?m)^\s*Normalized form:.* [^\s:]+:[^\s:]+:(\S+)`)
 
 // checkElapse reads the answer of systemd-analyze. One fixed second means at least a minute between two runs.
 func checkElapse(text, schedule string) error {

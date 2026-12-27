@@ -6,7 +6,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"text/template"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/distro"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/phpver"
 )
 
@@ -138,7 +138,7 @@ func (a *Agent) installApt(ctx context.Context, name string) error {
 	return nil
 }
 
-var codenamePattern = regexp.MustCompile(`\A[a-z]{3,20}\z`)
+var codenamePattern = lazyre.New(`\A[a-z]{3,20}\z`)
 
 func aptComponentFor(name string, release map[string]string) (aptComponent, error) {
 	codename := release["VERSION_CODENAME"]

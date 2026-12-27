@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import { createInfiniteQuery, createQuery, keepPreviousData } from '@tanstack/svelte-query';
+  import { page } from '$app/state';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
@@ -22,8 +24,10 @@
     details: 'Details of {action}', none: 'No entries yet', noMatch: 'Nothing matches the filter', more: 'Load older entries', id: 'Entry', close: 'Close', data: 'Data', operation: 'Operation', clear: 'Clear the filter',
   });
   const actor = messages('audit.actors', { user: 'Person', token: 'API token', agent: 'AI agent', system: 'System' });
-  let input = $state('');
-  let q = $state('');
+  /** The overview links to the sign-ins. */
+  const asked = page.url.searchParams.get('q') ?? '';
+  let input = $state(asked);
+  let q = $state(asked);
   let site = $state(0);
   let open = $state.raw<Entry>();
 
@@ -96,7 +100,7 @@
     </dl>
     {#if Object.keys(open.detail).length}
       <h3 class="mt-4 mb-1 text-[13px] font-semibold">{t('data')}</h3>
-      <pre class="max-h-72 overflow-auto rounded-md border border-border bg-surface-2 p-3 text-xs break-all whitespace-pre-wrap">{JSON.stringify(open.detail, null, 2)}</pre>
+      <pre class="max-h-72 overflow-auto rounded-md border border-border bg-surface-2 p-3 text-xs break-all whitespace-pre-wrap">{maskEmails(JSON.stringify(open.detail, null, 2))}</pre>
     {/if}
     {#snippet footer()}<button type="button" class="btn" onclick={() => (open = undefined)}>{t('close')}</button>{/snippet}
   </Dialog>

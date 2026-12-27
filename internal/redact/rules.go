@@ -1,64 +1,65 @@
 package redact
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 type rule struct {
-	find  *regexp.Regexp
+	find  *lazyre.Regexp
 	put   string
 	words []string // a line without any of them, in lower case, has nothing to find
 }
 
 // Whole values and the known shapes of tokens.
 var secretRules = []rule{
-	{regexp.MustCompile(`(?i)\b((?:proxy-)?authorization|(?:set-)?cookie|x-(?:api-key|csrf-token|auth-token))(["']?\s*[:=]\s*)[^\r\n]+`), "${1}${2}" + hidden, []string{"authorization", "cookie", "x-api-key", "x-csrf-token", "x-auth-token"}},
-	{regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^\s/"'<>]+@`), "${1}" + hidden + "@", []string{"://"}},
-	{regexp.MustCompile(`(?i)(hooks\.slack\.com/[a-z]+/|discord(?:app)?\.com/api/webhooks/|\.webhook\.office\.com/|api\.telegram\.org/bot)[^\s"'<>]+`), "${1}" + hidden, []string{"hooks.slack.com", "discord", ".webhook.office.com", "api.telegram.org"}},
-	{regexp.MustCompile(`\beyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?`), hidden, []string{"eyj"}},
-	{regexp.MustCompile(`\b(?:sk-|[sr]k_(?:live|test)_|whsec_|gh[pousr]_|github_pat_|glpat-|glsa_|xox[a-z]-|xapp-|bcp_|dop_v1_|dckr_pat_|shpat_|pypi-|hf_|npm_)[\w-]{10,}`), hidden, []string{"sk-", "_live_", "_test_", "whsec_", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "glsa_", "xox", "xapp-", "bcp_", "dop_v1_", "dckr_pat_", "shpat_", "pypi-", "hf_", "npm_"}},
-	{regexp.MustCompile(`\bSG\.[\w-]{10,}\.[\w-]{10,}|\bya29\.[\w-]{20,}`), hidden, []string{"sg.", "ya29."}},
-	{regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bAIza[\w-]{30,}`), hidden, []string{"akia", "asia", "aiza"}},
-	{regexp.MustCompile(`\$(?:apr1|1|2[abxy]|5|6|7|y|gy|argon2(?:id|i|d)?)\$[^\s"':]{20,}|\{S?SHA\d*\}[A-Za-z0-9+/=]{20,}`), hidden, []string{"$", "{ssha", "{sha"}},
+	{lazyre.New(`(?i)\b((?:proxy-)?authorization|(?:set-)?cookie|x-(?:api-key|csrf-token|auth-token))(["']?\s*[:=]\s*)[^\r\n]+`), "${1}${2}" + hidden, []string{"authorization", "cookie", "x-api-key", "x-csrf-token", "x-auth-token"}},
+	{lazyre.New(`(?i)([a-z][a-z0-9+.-]*://)[^\s/"'<>]+@`), "${1}" + hidden + "@", []string{"://"}},
+	{lazyre.New(`(?i)(hooks\.slack\.com/[a-z]+/|discord(?:app)?\.com/api/webhooks/|\.webhook\.office\.com/|api\.telegram\.org/bot)[^\s"'<>]+`), "${1}" + hidden, []string{"hooks.slack.com", "discord", ".webhook.office.com", "api.telegram.org"}},
+	{lazyre.New(`\beyJ[\w-]{5,}\.[\w-]{5,}(?:\.[\w-]*)?`), hidden, []string{"eyj"}},
+	{lazyre.New(`\b(?:sk-|[sr]k_(?:live|test)_|whsec_|gh[pousr]_|github_pat_|glpat-|glsa_|xox[a-z]-|xapp-|bcp_|dop_v1_|dckr_pat_|shpat_|pypi-|hf_|npm_)[\w-]{10,}`), hidden, []string{"sk-", "_live_", "_test_", "whsec_", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "glpat-", "glsa_", "xox", "xapp-", "bcp_", "dop_v1_", "dckr_pat_", "shpat_", "pypi-", "hf_", "npm_"}},
+	{lazyre.New(`\bSG\.[\w-]{10,}\.[\w-]{10,}|\bya29\.[\w-]{20,}`), hidden, []string{"sg.", "ya29."}},
+	{lazyre.New(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bAIza[\w-]{30,}`), hidden, []string{"akia", "asia", "aiza"}},
+	{lazyre.New(`\$(?:apr1|1|2[abxy]|5|6|7|y|gy|argon2(?:id|i|d)?)\$[^\s"':]{20,}|\{S?SHA\d*\}[A-Za-z0-9+/=]{20,}`), hidden, []string{"$", "{ssha", "{sha"}},
 }
 
 var (
-	bearer = regexp.MustCompile(`(?i)\b(bearer|basic)(\s+)([a-z0-9._~+/=-]{8,})`)
+	bearer = lazyre.New(`(?i)\b(bearer|basic)(\s+)([a-z0-9._~+/=-]{8,})`)
 	// A password with a slash in it, as people paste them into addresses.
-	slashed = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*)://([^\s/:@"'<>]*):([^\s"'<>]*)@`)
-	port    = regexp.MustCompile(`^\d{1,5}(?:/|$)`)
-	account = regexp.MustCompile(`(?i)^(?:postgres|pgsql|mysql|maria|mongo|redis|valkey|amqp|smtp|s?ftp|ldap)`)
+	slashed = lazyre.New(`(?i)([a-z][a-z0-9+.-]*)://([^\s/:@"'<>]*):([^\s"'<>]*)@`)
+	port    = lazyre.New(`^\d{1,5}(?:/|$)`)
+	account = lazyre.New(`(?i)^(?:postgres|pgsql|mysql|maria|mongo|redis|valkey|amqp|smtp|s?ftp|ldap)`)
 
 	// "name=", "name: ", "name' => " and "[name] = ", also URL-encoded
-	assignment = regexp.MustCompile(`([\p{L}\p{N}_.-]+)(?:%5D|%22|[\\"'\]])*[ \t]*(?:=>|[:=：＝]|%3D|%3A)[ \t]*`)
+	assignment = lazyre.New(`([\p{L}\p{N}_.-]+)(?:%5D|%22|[\\"'\]])*[ \t]*(?:=>|[:=：＝]|%3D|%3A)[ \t]*`)
 	// "define('NAME', ", "fastcgi_param NAME "
-	directive = regexp.MustCompile(`(?i)(?:\bdefine\s*\(\s*["'](\w+)["']\s*,\s{0,80}|\b(?:(?:fastcgi|uwsgi|scgi)_param|proxy_set_header|setenv|requestheader\s+set)\s+["']?([\w-]+)["']?[ \t])[ \t]*`)
+	directive = lazyre.New(`(?i)(?:\bdefine\s*\(\s*["'](\w+)["']\s*,\s{0,80}|\b(?:(?:fastcgi|uwsgi|scgi)_param|proxy_set_header|setenv|requestheader\s+set)\s+["']?([\w-]+)["']?[ \t])[ \t]*`)
 	// in a list of arguments the value is the next item or line
-	longFlag  = regexp.MustCompile(`(-{1,2}[A-Za-z][\w-]*)(?:["'][ \t]*,\s{0,40}|["']?[ \t]*\r?\n[ \t]*-[ \t]+|["']?[ \t]+|\n)`)
-	prompt    = regexp.MustCompile(`(?i)\b(?:password|passphrase|passcode|pin|token|secret)\s+(?:for|of)\s[^\r\n:=]{1,80}[:=][ \t]+`)
-	value     = regexp.MustCompile(`^(?:\[[^\]\r\n]*\]?|\{[^}\r\n]*\}?|\\"(?:[^"\\\r\n]|\\\\+[^"\r\n])*(?:\\")?|"(?:[^"\\\r\n]|\\.)*"?|'(?:[^'\\\r\n]|\\.)*'?|[^\s"'&,;]+(?:[&,;][^\s"'&,;]+)*)`)
-	parameter = regexp.MustCompile(`&[\w.%\[\]-]+=`)
+	longFlag  = lazyre.New(`(-{1,2}[A-Za-z][\w-]*)(?:["'][ \t]*,\s{0,40}|["']?[ \t]*\r?\n[ \t]*-[ \t]+|["']?[ \t]+|\n)`)
+	prompt    = lazyre.New(`(?i)\b(?:password|passphrase|passcode|pin|token|secret)\s+(?:for|of)\s[^\r\n:=]{1,80}[:=][ \t]+`)
+	value     = lazyre.New(`^(?:\[[^\]\r\n]*\]?|\{[^}\r\n]*\}?|\\"(?:[^"\\\r\n]|\\\\+[^"\r\n])*(?:\\")?|"(?:[^"\\\r\n]|\\.)*"?|'(?:[^'\\\r\n]|\\.)*'?|[^\s"'&,;]+(?:[&,;][^\s"'&,;]+)*)`)
+	parameter = lazyre.New(`&[\w.%\[\]-]+=`)
 	// answers that say whether there is a secret, not which
-	plainWord = regexp.MustCompile(`(?i)^(?:[|>][-+0-9]*|\\?["']?(?:yes|no|true|false|on|off|null|nil|none|empty|\[secret\])?\\?["']?[).\]}]*)$`)
-	fewDigits = regexp.MustCompile(`^\d{1,3}(?:[\s&,;)]|$)`)
+	plainWord = lazyre.New(`(?i)^(?:[|>][-+0-9]*|\\?["']?(?:yes|no|true|false|on|off|null|nil|none|empty|\[secret\])?\\?["']?[).\]}]*)$`)
+	fewDigits = lazyre.New(`^\d{1,3}(?:[\s&,;)]|$)`)
 
 	// Short flags mean different things to different programs, so they count only after one of these.
-	program  = regexp.MustCompile(`(?i)\b(?:(mysql\w*|mariadb[\w-]*|mongo\w*|sshpass|7z[ar]?)|(redis-cli|valkey-cli)|(curl|wget|https?|ab|siege)|((?:docker|podman|oras|helm registry)[ \t"',]{1,4}login))["']?[\s,]`)
-	flagP    = regexp.MustCompile(`((?:^|\s)-p)(?:'[^'\n]*'?|"[^"\n]*"?|[^\s"']+)`)
-	flagPGap = regexp.MustCompile(`((?:^|\s)-p\s+)(?:'[^'\n]*'?|"[^"\n]*"?|[^\s"'-][^\s"']*)`)
-	quotedP  = regexp.MustCompile(`(["']-p)[^\s"',\[\]][^\s"',\]]*`)
+	program  = lazyre.New(`(?i)\b(?:(mysql\w*|mariadb[\w-]*|mongo\w*|sshpass|7z[ar]?)|(redis-cli|valkey-cli)|(curl|wget|https?|ab|siege)|((?:docker|podman|oras|helm registry)[ \t"',]{1,4}login))["']?[\s,]`)
+	flagP    = lazyre.New(`((?:^|\s)-p)(?:'[^'\n]*'?|"[^"\n]*"?|[^\s"']+)`)
+	flagPGap = lazyre.New(`((?:^|\s)-p\s+)(?:'[^'\n]*'?|"[^"\n]*"?|[^\s"'-][^\s"']*)`)
+	quotedP  = lazyre.New(`(["']-p)[^\s"',\[\]][^\s"',\]]*`)
 	// "-p", "value" in a list, also as lines of YAML
-	listP = regexp.MustCompile(`((?:["']-p["'][ \t]*,\s{0,40}|\s-[ \t]+-p[ \t]*\r?\n[ \t]*-[ \t]+))("[^"\n]*"|'[^'\n]*'|[^\s"',\[\]-][^\s"',\]]*)`)
-	listA = regexp.MustCompile(`((?:["']-a["'][ \t]*,\s{0,40}|\s-[ \t]+-a[ \t]*\r?\n[ \t]*-[ \t]+))("[^"\n]*"|'[^'\n]*'|[^\s"',\[\]-][^\s"',\]]*)`)
-	flagA = regexp.MustCompile(`((?:^|\s)-a\s+)[^\s"']+`)
-	flagU = regexp.MustCompile(`((?:^|\s)(?:-[uUaA]|--user|--proxy-user)[\s=]*["']?[^\s:"'=]+:)[^\s"']+`)
+	listP = lazyre.New(`((?:["']-p["'][ \t]*,\s{0,40}|\s-[ \t]+-p[ \t]*\r?\n[ \t]*-[ \t]+))("[^"\n]*"|'[^'\n]*'|[^\s"',\[\]-][^\s"',\]]*)`)
+	listA = lazyre.New(`((?:["']-a["'][ \t]*,\s{0,40}|\s-[ \t]+-a[ \t]*\r?\n[ \t]*-[ \t]+))("[^"\n]*"|'[^'\n]*'|[^\s"',\[\]-][^\s"',\]]*)`)
+	flagA = lazyre.New(`((?:^|\s)-a\s+)[^\s"']+`)
+	flagU = lazyre.New(`((?:^|\s)(?:-[uUaA]|--user|--proxy-user)[\s=]*["']?[^\s:"'=]+:)[^\s"']+`)
 
 	// Frames of a stack trace show the arguments. The first one of a connection only says where to.
-	connection = regexp.MustCompile(`(?i)(?:\bPDO(?:->|::)(?:__construct|connect)|\bnew\s+PDO|\bcreate(?:Pdo)?Connection|\bmysqli?(?:_real)?_p?connect|\bmysqli(?:->|::)(?:__construct|\w*connect|change_user)|\bpg_p?connect|\bldap_bind|\bftp_login)\(`)
-	signIn     = regexp.MustCompile(`(?i)(?:\b(?:login|signin|authenticate|auth|attempt|crypt|hash_hmac|password_\w+|set\w*password|ssh2_auth_\w+)|->\w*password\w*)\(`)
+	connection = lazyre.New(`(?i)(?:\bPDO(?:->|::)(?:__construct|connect)|\bnew\s+PDO|\bcreate(?:Pdo)?Connection|\bmysqli?(?:_real)?_p?connect|\bmysqli(?:->|::)(?:__construct|\w*connect|change_user)|\bpg_p?connect|\bldap_bind|\bftp_login)\(`)
+	signIn     = lazyre.New(`(?i)(?:\b(?:login|signin|authenticate|auth|attempt|crypt|hash_hmac|password_\w+|set\w*password|ssh2_auth_\w+)|->\w*password\w*)\(`)
 )
 
 func hideSecrets(s string, list bool) string {
@@ -91,7 +92,7 @@ func hideSecrets(s string, list bool) string {
 	return hideNamed(s, list)
 }
 
-func replaceGroups(find *regexp.Regexp, s string, put func(groups []string) string) string {
+func replaceGroups(find *lazyre.Regexp, s string, put func(groups []string) string) string {
 	return find.ReplaceAllStringFunc(s, func(match string) string { return put(find.FindStringSubmatch(match)) })
 }
 
@@ -278,9 +279,9 @@ func closing(line string) string {
 }
 
 var (
-	keyBegin = regexp.MustCompile(`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`)
-	keyEnd   = regexp.MustCompile(`-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`)
-	keyBody  = regexp.MustCompile(`^(?:[A-Za-z0-9+/=]*|(?:Proc-Type|DEK-Info|Version|Comment|Hash): .*)$`)
+	keyBegin = lazyre.New(`-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`)
+	keyEnd   = lazyre.New(`-----END [A-Z0-9 ]{0,40}PRIVATE KEY(?: BLOCK)?-----`)
+	keyBody  = lazyre.New(`^(?:[A-Za-z0-9+/=]*|(?:Proc-Type|DEK-Info|Version|Comment|Hash): .*)$`)
 )
 
 // hidePrivateKeys drops a key line by line. Only lines that can belong to a key go, with or without an END marker:
@@ -349,12 +350,12 @@ func hideKeyStart(line string) (string, int) {
 }
 
 var (
-	digits = regexp.MustCompile(`[a-z0-9]{32,}|[A-Z0-9]{32,}`)
+	digits = lazyre.New(`[a-z0-9]{32,}|[A-Z0-9]{32,}`)
 	// words before a checksum or an ID that is no secret
-	checksum = regexp.MustCompile(`(?i)(?:\b(?:commit|commit hash|revision|rev|tree|parent|object|head|head is now at|merge|if-none-match|index|blob|image|layer|container|digest|checksum|integrity|etag|fingerprint|sha-?(?:1|256|512)(?:sums?)?|md5(?:sums?)?)["']?(?:\s*[:=]\s*|\s+)|@sha256:)["']?(?:W/["'])?$`)
+	checksum = lazyre.New(`(?i)(?:\b(?:commit|commit hash|revision|rev|tree|parent|object|head|head is now at|merge|if-none-match|index|blob|image|layer|container|digest|checksum|integrity|etag|fingerprint|sha-?(?:1|256|512)(?:sums?)?|md5(?:sums?)?)["']?(?:\s*[:=]\s*|\s+)|@sha256:)["']?(?:W/["'])?$`)
 	// parts of an address that are followed by a one-time token
-	tokenPath = regexp.MustCompile(`(?i)(?:reset|verif\w*|confirm\w*|token|activat\w*|invit\w*|sess\w*|unsubscribe|auth\w*|log-?in|password|magic\w*|key|secret|share\w*)/$`)
-	extension = regexp.MustCompile(`^\.[A-Za-z][A-Za-z0-9]{0,5}\b`)
+	tokenPath = lazyre.New(`(?i)(?:reset|verif\w*|confirm\w*|token|activat\w*|invit\w*|sess\w*|unsubscribe|auth\w*|log-?in|password|magic\w*|key|secret|share\w*)/$`)
+	extension = lazyre.New(`^\.[A-Za-z][A-Za-z0-9]{0,5}\b`)
 )
 
 func base64Byte(c byte) bool {

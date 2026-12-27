@@ -15,6 +15,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -25,7 +26,7 @@ const (
 )
 
 var (
-	rcloneAnswer  = regexp.MustCompile(`\Arclone v([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})\s*\z`)
+	rcloneAnswer  = lazyre.New(`\Arclone v([0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3})\s*\z`)
 	rcloneVersion = filepath.Join(filepath.Dir(exec.Rclone.String()), "version") // starting rclone just to ask would take 80 MB
 )
 

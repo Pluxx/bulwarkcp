@@ -4,7 +4,7 @@
   import Icon from '#lib/ui/Icon.svelte';
   import { stateLook } from '#lib/ui/State.svelte';
   import Time from '#lib/ui/Time.svelte';
-  import { alertHref, alertPlace, type Alert } from './alerts.ts';
+  import { alertHref, alertPlace, markRead, type Alert } from './alerts.ts';
 
   /**
    * One open alert, as a box in the colour of its severity. The whole box leads to where it can be solved; `children` are buttons beside it. A brief one has no detail and
@@ -29,7 +29,7 @@
   <div class="min-w-0 flex-1">
     <span class="sr-only">{look.word}:</span>
     <svelte:element this={heading} class="font-medium {place ? 'line-clamp-2 break-words' : ''}">
-      {#if href}<a class="link after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus" {href} onclick={onopen}>{alert.title}</a>
+      {#if href}<a class="link after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus" {href} onclick={() => { void markRead([alert]); onopen?.(); }}>{alert.title}</a>
       {:else}{alert.title}{/if}
     </svelte:element>
     {#if !place}<p class="break-words text-muted">{alert.detail}</p>{/if}

@@ -29,6 +29,8 @@ type Agent struct {
 	Version string
 	// locks serialize changes to one site, stack or shared resource.
 	locks keyedLocks
+	// packages is the last answer of PackageList, guarded by the lock "apt".
+	packages packageAnswer
 }
 
 var _ ops.Handler = (*Agent)(nil)

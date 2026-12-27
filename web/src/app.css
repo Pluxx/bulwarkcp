@@ -294,6 +294,7 @@
   .textarea { height: auto; min-height: 5rem; padding-block: 0.5rem; line-height: 1.5; resize: vertical; }
   @media (hover: hover) { .input:hover, .select:hover, .textarea:hover { border-color: var(--o-fg); } }
   .input:focus, .select:focus, .textarea:focus { outline: 2px solid var(--o-focus); outline-offset: -1px; border-color: var(--o-focus); }
+  .input.covered { color: transparent; -webkit-text-fill-color: transparent; }
   .input[readonly] { background: var(--o-surface-2); }
   .input:disabled, .select:disabled, .textarea:disabled { color: var(--o-subtle); background: var(--o-surface-2); border-style: dashed; }
   .input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--o-danger); box-shadow: 0 0 0 1px var(--o-danger); }

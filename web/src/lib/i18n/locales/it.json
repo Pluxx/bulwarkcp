@@ -1266,7 +1266,8 @@
    "calmText": "Dischi pieni, servizi arrestati, certificati in errore e backup falliti compaiono qui.",
    "channels": "Canali di notifica",
    "none": "Nessun avviso passato",
-   "ask": "Che cosa significa questo avviso e come lo risolvo? {alert}"
+   "ask": "Che cosa significa questo avviso e come lo risolvo? {alert}",
+   "readAll": "Segna tutti come letti"
   },
   "channels.form": {
    "add": "Aggiungi canale",
@@ -1518,7 +1519,10 @@
    "noJobs": "Nessuna attività",
    "allJobs": "Tutte le attività",
    "expiringLabel": "Certificati in scadenza",
-   "monitoring": "Tutte le metriche"
+   "monitoring": "Tutte le metriche",
+   "lastVisit": "La tua ultima visita:",
+   "noneFailed": "Nessun accesso non riuscito da allora",
+   "signInsFailed": "1 accesso non riuscito da allora|{count} accessi non riusciti da allora"
   },
   "security.report": {
    "score": "Punteggio di sicurezza",
@@ -1604,7 +1608,7 @@
   "settings.general": {
    "security": "Sicurezza",
    "updates": "Installa automaticamente gli aggiornamenti di sicurezza",
-   "updatesHelp": "Entro circa sei ore, per gli aggiornamenti di sicurezza del sistema e per tutti quelli dei repository di PHP, Docker e CrowdSec, che non contrassegnano i propri come aggiornamenti di sicurezza. I siti ricevono subito il nuovo PHP con un breve riavvio; rimangono sulla loro versione di PHP, ad esempio 8.4. Per ogni aggiornamento di PHP viene inviato un messaggio. Gli altri aggiornamenti attendono finché non vengono installati in Sistema, Aggiornamenti. Gli aggiornamenti automatici di Ubuntu, se attivi su questo server, funzionano indipendentemente da questa impostazione.",
+   "updatesHelp": "Entro circa 30 minuti, per gli aggiornamenti di sicurezza del sistema e per tutti quelli dei repository di PHP, Docker e CrowdSec, che non contrassegnano i propri come aggiornamenti di sicurezza. I siti ricevono subito il nuovo PHP con un breve riavvio; rimangono sulla loro versione di PHP, ad esempio 8.4. Per ogni aggiornamento di PHP viene inviato un messaggio. Gli altri aggiornamenti attendono finché non vengono installati in Sistema, Aggiornamenti. Gli aggiornamenti automatici di Ubuntu, se attivi su questo server, funzionano indipendentemente da questa impostazione.",
    "wayBack": "Ripristina PHP se l’aggiornamento causa errori",
    "wayBackHelp": "Dopo un aggiornamento di PHP, il pannello confronta per un’ora i log dei siti con quelli della settimana precedente. Se PHP va in crash, non si avvia o segnala ripetutamente un nuovo errore fatale, torna la versione precedente e quella nuova viene saltata. Le falle chiuse dall’aggiornamento tornano aperte fino alla versione successiva. I siti con FrankenPHP non vengono ripristinati.",
    "factor": "Richiedi un secondo fattore",
@@ -3004,13 +3008,15 @@
    "show": "Mostra log"
   },
   "shell.alerts": {
-   "none": "Nessun avviso aperto",
-   "open": "1 avviso aperto|{count} avvisi aperti",
+   "none": "Nessun nuovo avviso",
    "all": "Tutti gli avvisi",
    "calm": "Tutto ok.",
    "failed": "Impossibile caricare gli avvisi",
    "loading": "Caricamento avvisi",
-   "retry": "Riprova"
+   "retry": "Riprova",
+   "fresh": "1 nuovo avviso|{count} nuovi avvisi",
+   "still": "Niente di nuovo. 1 avviso è ancora aperto.|Niente di nuovo. {count} avvisi sono ancora aperti.",
+   "readAll": "Segna tutti come letti"
   },
   "jobs.panel": {
    "title": "Attività",
@@ -4917,6 +4923,12 @@
    "medium": "Media",
    "low": "Bassa",
    "unknown": "Non nota"
+  },
+  "monitoring.alertRead": {
+   "one": "Segna come letto"
+  },
+  "ui.email": {
+   "show": "Mostra l’indirizzo completo: {email}"
   }
  },
  "server": {

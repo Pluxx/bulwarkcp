@@ -5,11 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // MaxCommand is the longest command for a console, in bytes.
@@ -42,9 +43,9 @@ const (
 )
 
 var (
-	wordPattern    = regexp.MustCompile(`\A[a-z][a-z0-9_]{0,31}\z`)
-	envPattern     = regexp.MustCompile(`\A[A-Z][A-Z0-9_]{0,60}\z`)
-	fieldPattern   = regexp.MustCompile(`\A[a-z][a-z0-9_]{0,39}\z`)
+	wordPattern    = lazyre.New(`\A[a-z][a-z0-9_]{0,31}\z`)
+	envPattern     = lazyre.New(`\A[A-Z][A-Z0-9_]{0,60}\z`)
+	fieldPattern   = lazyre.New(`\A[a-z][a-z0-9_]{0,39}\z`)
 	tones          = []string{"info", "warning", "danger", "success"}
 	failures       = []string{"script", "network", "limit", "refused"}
 	errOneAnswer   = errors.New("it must have either blocks, a change, questions for the console or a failure")

@@ -1266,7 +1266,8 @@
    "calmText": "Voll gelaufene Datenträger, gestoppte Dienste, fehlgeschlagene Zertifikate und Backups erscheinen hier.",
    "channels": "Benachrichtigungskanäle",
    "none": "Keine früheren Warnungen",
-   "ask": "Was bedeutet diese Warnung und wie behebe ich sie? {alert}"
+   "ask": "Was bedeutet diese Warnung und wie behebe ich sie? {alert}",
+   "readAll": "Alle als gelesen markieren"
   },
   "channels.form": {
    "add": "Kanal hinzufügen",
@@ -1518,7 +1519,10 @@
    "noJobs": "Noch keine Aufträge",
    "allJobs": "Alle Aufträge",
    "expiringLabel": "Auslaufende Zertifikate",
-   "monitoring": "Alle Messwerte"
+   "monitoring": "Alle Messwerte",
+   "lastVisit": "Ihr letzter Besuch:",
+   "noneFailed": "Seitdem keine fehlgeschlagenen Anmeldungen",
+   "signInsFailed": "1 fehlgeschlagene Anmeldung seitdem|{count} fehlgeschlagene Anmeldungen seitdem"
   },
   "security.report": {
    "score": "Sicherheitsbewertung",
@@ -1604,7 +1608,7 @@
   "settings.general": {
    "security": "Sicherheit",
    "updates": "Sicherheitsupdates automatisch installieren",
-   "updatesHelp": "Innerhalb von etwa sechs Stunden werden die Sicherheitsupdates des Systems und alles aus den Repositories von PHP, Docker und CrowdSec installiert, die ihre Updates nicht als Sicherheitsupdates kennzeichnen. Websites erhalten das neue PHP sofort durch einen kurzen Neustart; sie bleiben auf ihrer PHP-Version, etwa 8.4. Sie erhalten eine Nachricht zu jedem Update von PHP. Andere Updates warten, bis Sie sie unter System, Updates installieren. Die automatischen Updates von Ubuntu selbst, sofern auf diesem Server aktiv, arbeiten unabhängig von dieser Einstellung.",
+   "updatesHelp": "Innerhalb von etwa 30 Minuten werden die Sicherheitsupdates des Systems und alles aus den Repositories von PHP, Docker und CrowdSec installiert, die ihre Updates nicht als Sicherheitsupdates kennzeichnen. Websites erhalten das neue PHP sofort durch einen kurzen Neustart; sie bleiben auf ihrer PHP-Version, etwa 8.4. Sie erhalten eine Nachricht zu jedem Update von PHP. Andere Updates warten, bis Sie sie unter System, Updates installieren. Die automatischen Updates von Ubuntu selbst, sofern auf diesem Server aktiv, arbeiten unabhängig von dieser Einstellung.",
    "wayBack": "PHP zurücksetzen, wenn sein Update Fehler verursacht",
    "wayBackHelp": "Nach einem Update von PHP vergleicht das Panel eine Stunde lang die Protokolle der Websites mit denen der Vorwoche. Wenn PHP abstürzt, nicht startet oder wiederholt einen neuen fatalen Fehler meldet, kehrt die alte Version zurück und die neue wird übersprungen. Sicherheitslücken, die das Update geschlossen hat, sind bis zur nächsten Version wieder offen. Websites mit FrankenPHP werden nicht zurückgesetzt.",
    "factor": "Zweiter Faktor erforderlich",
@@ -3004,13 +3008,15 @@
    "show": "Protokoll anzeigen"
   },
   "shell.alerts": {
-   "none": "Keine offenen Warnungen",
-   "open": "1 offene Warnung|{count} offene Warnungen",
+   "none": "Keine neuen Warnungen",
    "all": "Alle Warnungen",
    "calm": "Alles ist in Ordnung.",
    "failed": "Warnungen konnten nicht geladen werden",
    "loading": "Warnungen werden geladen",
-   "retry": "Erneut versuchen"
+   "retry": "Erneut versuchen",
+   "fresh": "1 neue Warnung|{count} neue Warnungen",
+   "still": "Nichts Neues. 1 Warnung ist noch offen.|Nichts Neues. {count} Warnungen sind noch offen.",
+   "readAll": "Alle als gelesen markieren"
   },
   "jobs.panel": {
    "title": "Aufträge",
@@ -4917,6 +4923,12 @@
    "medium": "Mittel",
    "low": "Niedrig",
    "unknown": "Nicht bekannt"
+  },
+  "monitoring.alertRead": {
+   "one": "Als gelesen markieren"
+  },
+  "ui.email": {
+   "show": "Ganze Adresse anzeigen: {email}"
   }
  },
  "server": {

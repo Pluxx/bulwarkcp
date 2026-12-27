@@ -11,7 +11,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +21,7 @@ import (
 
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/clock"
+	"bulwarkcp/internal/lazyre"
 )
 
 // keyQuestion goes to a process that sees home folders, but can change nothing. It answers with numbers only.
@@ -227,7 +227,7 @@ var harmlessOptions = map[string]bool{
 	"environment": true, "permitopen": true, "permitlisten": true, "tunnel": true, "expiry-time": true,
 }
 
-var quoted = regexp.MustCompile(`^"((?:[^"\\]|\\.)*)"$`)
+var quoted = lazyre.New(`^"((?:[^"\\]|\\.)*)"$`)
 
 // hinders finds options that leave no shell. Cloud images put a command before the keys of root that only prints a hint.
 func hinders(option string, now time.Time) bool {

@@ -989,3 +989,12 @@ func (q *Queries) SitesWithoutBackup(ctx context.Context) ([]SitesWithoutBackupR
 	}
 	return items, nil
 }
+
+const touchUpdates = `-- name: TouchUpdates :exec
+UPDATE settings SET value = json_set(value, '$.at', CAST(?1 AS INTEGER)) WHERE key = 'updates.pending'
+`
+
+func (q *Queries) TouchUpdates(ctx context.Context, at int64) error {
+	_, err := q.db.ExecContext(ctx, touchUpdates, at)
+	return err
+}

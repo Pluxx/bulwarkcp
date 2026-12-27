@@ -1266,7 +1266,8 @@
    "calmText": "Disques pleins, services arrêtés, certificats et sauvegardes en échec apparaissent ici.",
    "channels": "Canaux de notification",
    "none": "Aucune alerte passée",
-   "ask": "Que signifie cette alerte et comment la résoudre ? {alert}"
+   "ask": "Que signifie cette alerte et comment la résoudre ? {alert}",
+   "readAll": "Tout marquer comme lu"
   },
   "channels.form": {
    "add": "Ajouter un canal",
@@ -1518,7 +1519,10 @@
    "noJobs": "Aucune tâche pour le moment",
    "allJobs": "Toutes les tâches",
    "expiringLabel": "Certificats arrivant à expiration",
-   "monitoring": "Toutes les métriques"
+   "monitoring": "Toutes les métriques",
+   "lastVisit": "Votre dernière visite :",
+   "noneFailed": "Aucune connexion échouée depuis",
+   "signInsFailed": "1 connexion échouée depuis|{count} connexions échouées depuis"
   },
   "security.report": {
    "score": "Score de sécurité",
@@ -1604,7 +1608,7 @@
   "settings.general": {
    "security": "Sécurité",
    "updates": "Installer automatiquement les mises à jour de sécurité",
-   "updatesHelp": "Dans un délai d’environ six heures, pour les mises à jour de sécurité du système et pour tout ce qui provient des dépôts de PHP, Docker et CrowdSec, qui ne signalent pas les leurs. Les sites reçoivent le nouveau PHP immédiatement par un bref redémarrage ; ils restent sur leur version de PHP, par exemple 8.4. Vous recevez un message pour chaque mise à jour de PHP. Les autres mises à jour attendent que vous les installiez dans Système, Mises à jour. Les mises à jour automatiques propres à Ubuntu, si elles sont actives sur ce serveur, fonctionnent indépendamment de ce paramètre.",
+   "updatesHelp": "Dans un délai d’environ 30 minutes, pour les mises à jour de sécurité du système et pour tout ce qui provient des dépôts de PHP, Docker et CrowdSec, qui ne signalent pas les leurs. Les sites reçoivent le nouveau PHP immédiatement par un bref redémarrage ; ils restent sur leur version de PHP, par exemple 8.4. Vous recevez un message pour chaque mise à jour de PHP. Les autres mises à jour attendent que vous les installiez dans Système, Mises à jour. Les mises à jour automatiques propres à Ubuntu, si elles sont actives sur ce serveur, fonctionnent indépendamment de ce paramètre.",
    "wayBack": "Rétablir la version précédente de PHP en cas d’erreurs",
    "wayBackHelp": "Après une mise à jour de PHP, le panneau compare pendant une heure les journaux des sites avec ceux de la semaine précédente. Si PHP plante, ne démarre pas ou signale à répétition une nouvelle erreur fatale, l’ancienne version revient et la nouvelle est ignorée. Les failles corrigées par la mise à jour sont de nouveau ouvertes jusqu’à la prochaine version. Les sites utilisant FrankenPHP ne sont pas rétablis.",
    "factor": "Exiger un second facteur",
@@ -3004,13 +3008,15 @@
    "show": "Afficher le journal"
   },
   "shell.alerts": {
-   "none": "Aucune alerte ouverte",
-   "open": "1 alerte ouverte|{count} alertes ouvertes",
+   "none": "Aucune nouvelle alerte",
    "all": "Toutes les alertes",
    "calm": "Tout va bien.",
    "failed": "Impossible de charger les alertes",
    "loading": "Chargement des alertes",
-   "retry": "Réessayer"
+   "retry": "Réessayer",
+   "fresh": "1 nouvelle alerte|{count} nouvelles alertes",
+   "still": "Rien de nouveau. 1 alerte est encore ouverte.|Rien de nouveau. {count} alertes sont encore ouvertes.",
+   "readAll": "Tout marquer comme lu"
   },
   "jobs.panel": {
    "title": "Tâches",
@@ -4917,6 +4923,12 @@
    "medium": "Moyenne",
    "low": "Faible",
    "unknown": "Non connue"
+  },
+  "monitoring.alertRead": {
+   "one": "Marquer comme lue"
+  },
+  "ui.email": {
+   "show": "Afficher l’adresse complète : {email}"
   }
  },
  "server": {

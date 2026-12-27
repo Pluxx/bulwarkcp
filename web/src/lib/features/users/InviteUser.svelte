@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import { api, ok } from '#lib/api/client.ts';
   import type { Role, Schemas } from '#lib/api/types.ts';
   import { viaTunnel } from '#lib/features/system/queries.ts';
@@ -37,7 +38,7 @@
 </script>
 
 {#if invite}
-  <Dialog title={t('ready', { email: email.trim() })} {onclose}>
+  <Dialog title={t('ready', { email: maskEmails(email.trim()) })} {onclose}>
     <div class="grid gap-3">
       <SecretOnce label={t('link')} value={invite.url} note={t('note', { time: dateTime(invite.expires_at) })} />
       {#if viaTunnel()}<Notice>{t('tunnel', { origin: location.origin })}</Notice>{/if}

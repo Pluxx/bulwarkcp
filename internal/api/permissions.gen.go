@@ -193,6 +193,7 @@ var permissions = map[string]Permission{
 	"PreviewSite":           {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: true, Write: true, Tier: "observe", Feature: "", Summary: "Config before and after a change", Route: "POST /sites/{site_id}/preview", MaxBody: 262144, Body: shapeSitePatch},
 	"PurgeSite":             {Role: auth.RoleAdmin, Customer: true, Reauth: true, Site: true, Write: true, Tier: "", Feature: "", Summary: "Delete a trashed site for good", Route: "POST /sites/{site_id}/purge"},
 	"PushStaging":           {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: true, Write: true, Tier: "", Feature: "", Summary: "Push a staging site to its live site", Route: "POST /sites/{site_id}/push"},
+	"ReadAlerts":            {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Mark alerts as read, for this account only", Route: "POST /alerts/read", Body: shapeAlertsReadInput},
 	"ReadFile":              {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Text file for the editor, up to 2 MB", Route: "GET /sites/{site_id}/files/content"},
 	"ReadFileLines":         {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "", Summary: "Part of a text file, without files that usually hold secrets", Route: "GET /sites/{site_id}/files/lines"},
 	"ReadSystemLog":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "System log", Route: "GET /system/logs"},
@@ -299,6 +300,8 @@ var shapeAiExplain = &shape{Fields: map[string]*shape{"kind": {Enum: []string{"l
 var shapeAiProviderInput = &shape{Fields: map[string]*shape{"api_key": {Max: 4096}, "base_url": {Max: 300}, "format": {Max: 32}, "region": {Max: 32}}}
 
 var shapeAiSettingsInput = &shape{Fields: map[string]*shape{"budget_cents": {}, "consent": {}, "enabled": {}, "files": {}, "model": {Max: 128}, "provider": {Max: 32}, "small_model": {Max: 128}, "summary": {}}}
+
+var shapeAlertsReadInput = &shape{Fields: map[string]*shape{"ids": {Max: 200, Items: &shape{}}}}
 
 var shapeApiTokenInput = &shape{Fields: map[string]*shape{"days": {Min: 1, Max: 365, Number: true}, "name": {Max: 60}, "read_only": {}}}
 

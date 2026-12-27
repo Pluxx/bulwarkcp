@@ -152,6 +152,73 @@ func TestAlertAccess(t *testing.T) {
 	}
 }
 
+func TestLastVisit(t *testing.T) {
+	a := newTestAPI(t)
+	admin, viewer := a.as(auth.RoleAdmin), a.as(auth.RoleViewer)
+	last := func(p *person) any { return p.want(200, "", "GET", "/dashboard", nil)["last_visit"] }
+	for range 2 {
+		if last(admin) != nil {
+			t.Error("the first visit has one before it")
+		}
+	}
+	now := time.Now().Unix()
+	a.exec("UPDATE visits SET seen_at = ?", now-7200)
+	for _, at := range []int64{now - 9000, now - 60, now - 30} {
+		a.exec("INSERT INTO audit (at, actor_type, actor, action, ok) VALUES (?, 'system', 'anonymous', 'Login', 0)", at)
+	}
+	for range 2 { // it stays the same for the whole visit
+		if v, ok := last(admin).(map[string]any); !ok || v["at"] != float64(now-7200) || v["failed_sign_ins"] != 2.0 {
+			t.Errorf("%v", v)
+		}
+	}
+	if last(viewer) != nil {
+		t.Error("a viewer hears of sign-ins")
+	}
+}
+
+func TestAlertsRead(t *testing.T) {
+	a := newTestAPI(t)
+	mine := a.site("mine")
+	raise := func(severity string) {
+		t.Helper()
+		for title, site := range map[string]*int64{"mine": &mine.ID, "server": nil} {
+			if err := jobs.RaiseAlert(t.Context(), a.deps(), jobs.Alert{Key: title, Severity: severity, Title: title, SiteID: site}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	raise("warning")
+	viewer, admin := a.as(auth.RoleViewer, mine.ID), a.as(auth.RoleAdmin)
+	read := func(rows []map[string]any) (n int) {
+		for _, row := range rows {
+			if row["read"] == true {
+				n++
+			}
+		}
+		return n
+	}
+	var ids []any
+	for _, row := range admin.list("/alerts") {
+		ids = append(ids, row["id"])
+	}
+	for range 2 {
+		viewer.want(204, "", "POST", "/alerts/read", map[string]any{"ids": append(ids, 999)})
+	}
+	var stored int
+	if err := a.Store.DB.QueryRowContext(t.Context(), "SELECT count(*) FROM alert_reads").Scan(&stored); err != nil || stored != 1 {
+		t.Errorf("%d are marked, also what the viewer can't see: %v", stored, err)
+	}
+	if read(viewer.list("/alerts?open=true")) != 1 || read(admin.list("/alerts")) != 0 {
+		t.Error("what one has read counts for others, too")
+	}
+	if raise("warning"); read(viewer.list("/alerts")) != 1 {
+		t.Error("the same alert is new again")
+	}
+	if raise("critical"); read(viewer.list("/alerts")) != 0 {
+		t.Error("nobody notices that it got worse")
+	}
+}
+
 func TestUptimeAccess(t *testing.T) {
 	a := newTestAPI(t)
 	mine, other := a.site("mine"), a.site("other")

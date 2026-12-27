@@ -1266,7 +1266,8 @@
    "calmText": "磁盘空间已满、服务停止、证书异常和备份失败都会显示在此处。",
    "channels": "通知渠道",
    "none": "暂无历史警报",
-   "ask": "此警报是什么意思，如何解决？{alert}"
+   "ask": "此警报是什么意思，如何解决？{alert}",
+   "readAll": "全部标记为已读"
   },
   "channels.form": {
    "add": "添加渠道",
@@ -1518,7 +1519,10 @@
    "noJobs": "暂无任务",
    "allJobs": "全部任务",
    "expiringLabel": "即将到期的证书",
-   "monitoring": "全部指标"
+   "monitoring": "全部指标",
+   "lastVisit": "您上次访问：",
+   "noneFailed": "此后没有失败的登录",
+   "signInsFailed": "此后有 {count} 次登录失败"
   },
   "security.report": {
    "score": "安全评分",
@@ -1604,7 +1608,7 @@
   "settings.general": {
    "security": "安全",
    "updates": "自动安装安全更新",
-   "updatesHelp": "大约六小时内安装系统安全更新，以及来自 PHP、Docker 和 CrowdSec 软件源的全部更新（这些软件源未标记安全更新）。网站会通过短暂重启立即使用新版 PHP，但会保持各自的 PHP 版本（如 8.4）。每次 PHP 更新都会收到通知。其他更新将等待您在“系统 > 更新”中安装。如果此服务器上启用了 Ubuntu 自带的自动更新，它们不受此设置影响。",
+   "updatesHelp": "大约 30 分钟内安装系统安全更新，以及来自 PHP、Docker 和 CrowdSec 软件源的全部更新（这些软件源未标记安全更新）。网站会通过短暂重启立即使用新版 PHP，但会保持各自的 PHP 版本（如 8.4）。每次 PHP 更新都会收到通知。其他更新将等待您在“系统 > 更新”中安装。如果此服务器上启用了 Ubuntu 自带的自动更新，它们不受此设置影响。",
    "wayBack": "PHP 更新出错时回退版本",
    "wayBackHelp": "PHP 更新后，面板会在一小时内将网站日志与前一周的日志进行对比。如果 PHP 崩溃、无法启动或反复出现新的致命错误，系统会回退到旧版本并跳过新版本。在下一个版本发布前，此次更新修复的漏洞将重新出现。使用 FrankenPHP 的网站不会回退。",
    "factor": "要求第二重验证",
@@ -3004,13 +3008,15 @@
    "show": "查看日志"
   },
   "shell.alerts": {
-   "none": "无未解决警报",
-   "open": "{count} 条未解决警报",
+   "none": "没有新警报",
    "all": "所有警报",
    "calm": "一切正常。",
    "failed": "无法加载警报",
    "loading": "正在加载警报",
-   "retry": "重试"
+   "retry": "重试",
+   "fresh": "{count} 条新警报",
+   "still": "没有新内容。仍有 {count} 条警报未解决。",
+   "readAll": "全部标记为已读"
   },
   "jobs.panel": {
    "title": "任务",
@@ -4917,6 +4923,12 @@
    "medium": "中",
    "low": "低",
    "unknown": "未知"
+  },
+  "monitoring.alertRead": {
+   "one": "标记为已读"
+  },
+  "ui.email": {
+   "show": "显示完整地址：{email}"
   }
  },
  "server": {

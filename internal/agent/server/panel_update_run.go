@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -21,6 +20,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/panelupdate"
 )
 
@@ -531,7 +531,7 @@ func patiently(ctx context.Context, work func() error) (err error) {
 
 // dpkg: error: dpkg frontend lock was locked by another process with pid 7
 // E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 7 (apt-get)
-var heldLock = regexp.MustCompile(`lock was locked by another process|Could not get lock /var/`)
+var heldLock = lazyre.New(`lock was locked by another process|Could not get lock /var/`)
 
 func otherWasFaster(err error) bool {
 	var failed *exec.Error

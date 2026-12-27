@@ -1266,7 +1266,8 @@
    "calmText": "Los discos llenos, los servicios detenidos, los certificados con errores y las copias de seguridad aparecen aquí.",
    "channels": "Canales de notificación",
    "none": "No hay alertas pasadas",
-   "ask": "¿Qué significa esta alerta y cómo la resuelvo? {alert}"
+   "ask": "¿Qué significa esta alerta y cómo la resuelvo? {alert}",
+   "readAll": "Marcar todas como leídas"
   },
   "channels.form": {
    "add": "Añadir canal",
@@ -1518,7 +1519,10 @@
    "noJobs": "Aún no hay tareas",
    "allJobs": "Todas las tareas",
    "expiringLabel": "Certificados por caducar",
-   "monitoring": "Todas las métricas"
+   "monitoring": "Todas las métricas",
+   "lastVisit": "Su última visita:",
+   "noneFailed": "Ningún inicio de sesión fallido desde entonces",
+   "signInsFailed": "1 inicio de sesión fallido desde entonces|{count} inicios de sesión fallidos desde entonces"
   },
   "security.report": {
    "score": "Puntuación de seguridad",
@@ -1604,7 +1608,7 @@
   "settings.general": {
    "security": "Seguridad",
    "updates": "Instalar actualizaciones de seguridad automáticamente",
-   "updatesHelp": "En un plazo aproximado de seis horas, se instalan las actualizaciones de seguridad del sistema y todo lo procedente de los repositorios de PHP, Docker y CrowdSec, que no marcan sus actualizaciones como de seguridad. Los sitios reciben el nuevo PHP de inmediato mediante un reinicio breve; se mantienen en su versión de PHP, como 8.4. Recibirá un mensaje por cada actualización de PHP. Las demás actualizaciones esperan a que las instale en Sistema, Actualizaciones. Las actualizaciones automáticas propias de Ubuntu, si están activas en este servidor, funcionan independientemente de este ajuste.",
+   "updatesHelp": "En un plazo aproximado de 30 minutos, se instalan las actualizaciones de seguridad del sistema y todo lo procedente de los repositorios de PHP, Docker y CrowdSec, que no marcan sus actualizaciones como de seguridad. Los sitios reciben el nuevo PHP de inmediato mediante un reinicio breve; se mantienen en su versión de PHP, como 8.4. Recibirá un mensaje por cada actualización de PHP. Las demás actualizaciones esperan a que las instale en Sistema, Actualizaciones. Las actualizaciones automáticas propias de Ubuntu, si están activas en este servidor, funcionan independientemente de este ajuste.",
    "wayBack": "Restaurar PHP si su actualización provoca errores",
    "wayBackHelp": "Tras una actualización de PHP, el panel compara durante una hora los registros de los sitios con los de la semana anterior. Si PHP se bloquea, no arranca o registra una y otra vez un nuevo error fatal, vuelve la versión anterior y se omite la nueva. Las vulnerabilidades que la actualización cerraba vuelven a estar abiertas hasta la próxima versión. Los sitios con FrankenPHP no se revierten.",
    "factor": "Exigir un segundo factor",
@@ -3004,13 +3008,15 @@
    "show": "Mostrar registro"
   },
   "shell.alerts": {
-   "none": "Sin alertas abiertas",
-   "open": "1 alerta abierta|{count} alertas abiertas",
+   "none": "Sin alertas nuevas",
    "all": "Todas las alertas",
    "calm": "Todo está bien.",
    "failed": "No se pudieron cargar las alertas",
    "loading": "Cargando alertas",
-   "retry": "Reintentar"
+   "retry": "Reintentar",
+   "fresh": "1 alerta nueva|{count} alertas nuevas",
+   "still": "Nada nuevo. 1 alerta sigue abierta.|Nada nuevo. {count} alertas siguen abiertas.",
+   "readAll": "Marcar todas como leídas"
   },
   "jobs.panel": {
    "title": "Tareas",
@@ -4917,6 +4923,12 @@
    "medium": "Media",
    "low": "Baja",
    "unknown": "No se conoce"
+  },
+  "monitoring.alertRead": {
+   "one": "Marcar como leída"
+  },
+  "ui.email": {
+   "show": "Mostrar la dirección completa: {email}"
   }
  },
  "server": {

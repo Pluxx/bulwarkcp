@@ -32,6 +32,7 @@
   const t = messages('overview', {
     title: 'Overview', server: 'Server', sites: 'Sites', sitesFailed: 'one failed|{count} failed', allFine: 'All running', noSites: 'None yet', noAccess: 'You have no access to a site yet', noAccessText: 'An admin can grant it.', stacks: 'Stacks', databases: 'Databases', renewed: 'All renewed in time',
     updates: 'Updates', security: 'one for security|{count} for security', noSecurity: 'None for security', reboot: 'Restart needed', alerts: 'Open alerts', noAlerts: 'No open alerts', panelOnly: 'Without a notification channel you only see alerts here.', channels: 'Add a notification channel', allAlerts: 'All alerts',
+    lastVisit: 'Your last visit:', noneFailed: 'No failed sign-ins since then', signInsFailed: '1 failed sign-in since then|{count} failed sign-ins since then',
     jobs: 'Recent jobs', noJobs: 'No jobs yet', allJobs: 'All jobs', expiringLabel: 'Expiring certificates', monitoring: 'All metrics',
   });
   type Tile = { label: string; icon: IconName; value: number; note?: string; bad?: boolean; href: string };
@@ -60,6 +61,13 @@
   <Load {query}>
     {#snippet loading()}<Skeleton class="h-20" /><Skeleton class="h-48" /><Skeleton class="h-48" />{/snippet}
     {#snippet children(dashboard)}
+      {#if dashboard.last_visit}
+        {const failed = $derived(dashboard.last_visit.failed_sign_ins)}
+        <p class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted">
+          <span>{t('lastVisit')} <Time at={dashboard.last_visit.at} /></span><span aria-hidden="true">·</span>
+          {#if failed}<a class="link" href="/audit?q=login">{t('signInsFailed', { count: failed })}</a>{:else}<span>{t('noneFailed')}</span>{/if}
+        </p>
+      {/if}
       {const empty = $derived(dashboard.sites + dashboard.stacks === 0)}
       {#if empty && allowed('createSite')}<FirstSteps {notifies} />
       {:else if empty}<div class="card"><EmptyState icon="globe" title={t('noAccess')} text={t('noAccessText')} /></div>

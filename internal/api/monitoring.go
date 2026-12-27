@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -335,10 +337,44 @@ func (s *Server) GetDashboard(ctx context.Context, _ apigen.GetDashboardRequestO
 	for _, j := range recent[:min(len(recent), 8)] {
 		out.Jobs = append(out.Jobs, s.jobFor(ctx, j))
 	}
+	if out.LastVisit, err = s.lastVisit(ctx, time.Now()); err != nil {
+		return nil, err
+	}
 	if p.Customer == nil {
 		out.Now, err = s.latestValues(ctx)
 	}
 	return out, err
+}
+
+const (
+	visitEnds  = time.Hour       // without a look at the overview
+	visitNoted = 5 * time.Minute // not with every look
+)
+
+// lastVisit is nil on the first visit, for those who may not read the audit log, and for programs.
+func (s *Server) lastVisit(ctx context.Context, now time.Time) (*apigen.LastVisit, error) {
+	p := who(ctx)
+	if p.Session == nil || !s.may(ctx, "ListAudit") {
+		return nil, nil
+	}
+	v, err := s.Store.GetVisit(ctx, p.User.ID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	since := now.Sub(time.Unix(v.SeenAt, 0))
+	if v.SeenAt != 0 && since > visitEnds {
+		v.BeforeAt = v.SeenAt
+	}
+	if since > visitNoted {
+		if err := s.Store.SetVisit(ctx, db.SetVisitParams{UserID: p.User.ID, SeenAt: now.Unix(), BeforeAt: v.BeforeAt}); err != nil {
+			return nil, err
+		}
+	}
+	if v.BeforeAt == 0 {
+		return nil, nil
+	}
+	failed, err := s.Store.CountFailedSignIns(ctx, v.BeforeAt)
+	return &apigen.LastVisit{At: v.BeforeAt, FailedSignIns: int(failed)}, err
 }
 
 func (s *Server) countResources(ctx context.Context, out *apigen.GetDashboard200JSONResponse, siteCertificates map[int64]bool) error {
@@ -496,10 +532,15 @@ func (s *Server) visibleAlerts(ctx context.Context, open bool) ([]apigen.Alert, 
 	if err != nil {
 		return nil, err
 	}
+	read, err := s.Store.ListAlertReads(ctx, p.User.ID)
+	if err != nil {
+		return nil, err
+	}
 	pages := alertPages{s: s}
 	out := make([]apigen.Alert, 0, len(rows))
 	for _, a := range rows {
 		alert := alertOut(a)
+		alert.Read = slices.Contains(read, a.ID)
 		if page, err := pages.of(ctx, a); err != nil {
 			return nil, err
 		} else if page != "" {
@@ -513,4 +554,23 @@ func (s *Server) visibleAlerts(ctx context.Context, open bool) ([]apigen.Alert, 
 func (s *Server) ListAlerts(ctx context.Context, in apigen.ListAlertsRequestObject) (apigen.ListAlertsResponseObject, error) {
 	out, err := s.visibleAlerts(ctx, deref(in.Params.Open))
 	return apigen.ListAlerts200JSONResponse(out), err
+}
+
+// ReadAlerts leaves out what the caller can't see, and says nothing about it.
+func (s *Server) ReadAlerts(ctx context.Context, in apigen.ReadAlertsRequestObject) (apigen.ReadAlertsResponseObject, error) {
+	alerts, err := s.visibleAlerts(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	return apigen.ReadAlerts204Response{}, s.Store.Tx(ctx, func(q *db.Queries) error {
+		for _, a := range alerts {
+			if a.Read || !slices.Contains(in.Body.Ids, a.ID) {
+				continue
+			}
+			if err := q.ReadAlert(ctx, db.ReadAlertParams{AlertID: a.ID, UserID: who(ctx).User.ID}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

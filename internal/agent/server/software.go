@@ -4,12 +4,12 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/lazyre"
 )
 
 // programPackages are the packages whose version stands for a service or language, by its id.
@@ -18,7 +18,7 @@ var programPackages = map[string]string{
 	"crowdsec": "crowdsec", "fail2ban": "fail2ban", "openssh-server": "ssh", "restic": "restic", "git": "git", "frankenphp": "frankenphp",
 }
 
-var versionedPackage = regexp.MustCompile(`\A(?:(php[78]\.[0-9]{1,2})-fpm|(postgresql)-[0-9]{2})\z`)
+var versionedPackage = lazyre.New(`\A(?:(php[78]\.[0-9]{1,2})-fpm|(postgresql)-[0-9]{2})\z`)
 
 func (a *Agent) SoftwareVersions(ctx context.Context, in ops.SoftwareVersionsIn) (out ops.SoftwareVersionsOut, err error) {
 	args := []string{"--show", "--showformat=${db:Status-Status} ${Package} ${Version}\n", "php[78].*-fpm", "postgresql-[0-9]*"}

@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/dbmemory"
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -207,7 +207,7 @@ type cluster struct{ version, name string }
 
 func (c cluster) confDir() string { return "/etc/postgresql/" + c.version + "/" + c.name + "/conf.d" }
 
-var clusterPath = regexp.MustCompile(`/([0-9]{1,2})/([a-z][a-z0-9_]{0,31})/postgresql\.conf\z`)
+var clusterPath = lazyre.New(`/([0-9]{1,2})/([a-z][a-z0-9_]{0,31})/postgresql\.conf\z`)
 
 // postgresCluster finds the one that Debian creates. With several, nobody can say which one is meant.
 func postgresCluster(dir string) (cluster, error) {
@@ -235,7 +235,7 @@ func (c cluster) writeMemory(ctx context.Context, mb int) (changed bool, undo fu
 	return before != mb, func(ctx context.Context) error { _, err := write(ctx, before); return err }, err
 }
 
-var number = regexp.MustCompile(`[0-9]+`)
+var number = lazyre.New(`[0-9]+`)
 
 func firstNumber(text string) int {
 	n, _ := strconv.Atoi(number.FindString(text))
@@ -243,11 +243,11 @@ func firstNumber(text string) int {
 }
 
 var (
-	sharedBuffers  = regexp.MustCompile(`(?m)^shared_buffers = ([0-9]{1,6})MB$`)
-	mariadbBuffers = regexp.MustCompile(`(?m)^innodb_buffer_pool_size = ([0-9]{1,6})M$`)
+	sharedBuffers  = lazyre.New(`(?m)^shared_buffers = ([0-9]{1,6})MB$`)
+	mariadbBuffers = lazyre.New(`(?m)^innodb_buffer_pool_size = ([0-9]{1,6})M$`)
 )
 
-func sizeIn(line *regexp.Regexp, content []byte) int {
+func sizeIn(line *lazyre.Regexp, content []byte) int {
 	m := line.FindSubmatch(content)
 	if m == nil {
 		return 0

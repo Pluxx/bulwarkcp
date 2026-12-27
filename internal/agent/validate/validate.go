@@ -21,6 +21,8 @@ import (
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/net/idna"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 func Errorf(field, format string, args ...any) error {
@@ -70,9 +72,9 @@ var (
 	PanelVersion      = pattern(`[0-9][0-9A-Za-z.+~]{0,63}`, "not a version of BulwarkCP")
 	WordPressUser     = pattern(`[A-Za-z0-9._@-]{1,60}`, "use 1 to 60 letters, digits and . _ @ -")
 	mailbox           = pattern(`[A-Za-z0-9._%+'-]{1,64}`, "not an email address")
-	hostLabel         = regexp.MustCompile(`\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z`)
-	repositoryPath    = regexp.MustCompile(`\A[A-Za-z0-9._~/-]{1,200}\z`)
-	calendarChars     = regexp.MustCompile(`\A[A-Za-z0-9*:,./ -]{1,100}\z`)
+	hostLabel         = lazyre.New(`\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z`)
+	repositoryPath    = lazyre.New(`\A[A-Za-z0-9._~/-]{1,200}\z`)
+	calendarChars     = lazyre.New(`\A[A-Za-z0-9*:,./ -]{1,100}\z`)
 )
 
 func hasControl(s string) bool {

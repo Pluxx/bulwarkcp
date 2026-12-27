@@ -2577,7 +2577,10 @@ type Alert struct {
 	OpenedAt int64  `json:"opened_at"`
 
 	// Page path of the panel page where a person can act, with the object in the query, such as /certificates?site=3
-	Page       *string       `json:"page,omitempty"`
+	Page *string `json:"page,omitempty"`
+
+	// Read By this account. An alert that gets worse is new again
+	Read       bool          `json:"read"`
 	ResolvedAt int64         `json:"resolved_at"`
 	Severity   AlertSeverity `json:"severity"`
 	SiteID     *int64        `json:"site_id,omitempty"`
@@ -2586,6 +2589,11 @@ type Alert struct {
 
 // AlertSeverity defines model for Alert.Severity.
 type AlertSeverity string
+
+// AlertsReadInput defines model for AlertsReadInput.
+type AlertsReadInput struct {
+	Ids []int64 `json:"ids"`
+}
 
 // APIToken defines model for ApiToken.
 type APIToken struct {
@@ -3202,6 +3210,9 @@ type Dashboard struct {
 	Databases            int              `json:"databases"`
 	Jobs                 []Job            `json:"jobs"`
 
+	// LastVisit For admins, from their second visit on
+	LastVisit *LastVisit `json:"last_visit,omitempty"`
+
 	// Now Latest value per metric id
 	Now             *map[string]float32 `json:"now,omitempty"`
 	RebootRequired  bool                `json:"reboot_required"`
@@ -3729,6 +3740,14 @@ type KnownHoles struct {
 // KnownHolesInput defines model for KnownHolesInput.
 type KnownHolesInput struct {
 	Enabled bool `json:"enabled"`
+}
+
+// LastVisit For admins, from their second visit on
+type LastVisit struct {
+	At int64 `json:"at"`
+
+	// FailedSignIns To the panel since then
+	FailedSignIns int `json:"failed_sign_ins"`
 }
 
 // LdbLogin defines model for LdbLogin.
@@ -5892,6 +5911,9 @@ type UpdateAiProviderJSONRequestBody = AiProviderInput
 // UpdateAiSettingsJSONRequestBody defines body for UpdateAiSettings for application/json ContentType.
 type UpdateAiSettingsJSONRequestBody = AiSettingsInput
 
+// ReadAlertsJSONRequestBody defines body for ReadAlerts for application/json ContentType.
+type ReadAlertsJSONRequestBody = AlertsReadInput
+
 // PlanMissingBackupsJSONRequestBody defines body for PlanMissingBackups for application/json ContentType.
 type PlanMissingBackupsJSONRequestBody = BackupPlanForAll
 
@@ -6281,6 +6303,9 @@ type ServerInterface interface {
 	// ListAlerts Alerts
 	// (GET /alerts)
 	ListAlerts(w http.ResponseWriter, r *http.Request, params ListAlertsParams)
+	// ReadAlerts Mark alerts as read, for this account only
+	// (POST /alerts/read)
+	ReadAlerts(w http.ResponseWriter, r *http.Request)
 	// ListAudit Audit log
 	// (GET /audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
@@ -7729,6 +7754,20 @@ func (siw *ServerInterfaceWrapper) ListAlerts(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAlerts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadAlerts operation middleware
+func (siw *ServerInterfaceWrapper) ReadAlerts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadAlerts(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13980,6 +14019,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/security/{check}/fix", wrapper.FixSecurityCheck)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListAudit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/alerts", wrapper.ListAlerts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/alerts/read", wrapper.ReadAlerts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/uptime", wrapper.ListUptime)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/uptime", wrapper.CreateUptime)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/uptime/missing", wrapper.AddMissingUptime)
@@ -15360,6 +15400,39 @@ type ListAlertsdefaultJSONResponse struct {
 }
 
 func (response ListAlertsdefaultJSONResponse) VisitListAlertsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReadAlertsRequestObject struct {
+	Body *ReadAlertsJSONRequestBody
+}
+
+type ReadAlertsResponseObject interface {
+	VisitReadAlertsResponse(w http.ResponseWriter) error
+}
+
+type ReadAlerts204Response struct {
+}
+
+func (response ReadAlerts204Response) VisitReadAlertsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReadAlertsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReadAlertsdefaultJSONResponse) VisitReadAlertsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -24843,6 +24916,9 @@ type StrictServerInterface interface {
 	// ListAlerts Alerts
 	// (GET /alerts)
 	ListAlerts(ctx context.Context, request ListAlertsRequestObject) (ListAlertsResponseObject, error)
+	// ReadAlerts Mark alerts as read, for this account only
+	// (POST /alerts/read)
+	ReadAlerts(ctx context.Context, request ReadAlertsRequestObject) (ReadAlertsResponseObject, error)
 	// ListAudit Audit log
 	// (GET /audit)
 	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
@@ -26600,6 +26676,37 @@ func (sh *strictHandler) ListAlerts(w http.ResponseWriter, r *http.Request, para
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAlertsResponseObject); ok {
 		if err := validResponse.VisitListAlertsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReadAlerts operation middleware
+func (sh *strictHandler) ReadAlerts(w http.ResponseWriter, r *http.Request) {
+	var request ReadAlertsRequestObject
+
+	var body ReadAlertsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReadAlerts(ctx, request.(ReadAlertsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReadAlerts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReadAlertsResponseObject); ok {
+		if err := validResponse.VisitReadAlertsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

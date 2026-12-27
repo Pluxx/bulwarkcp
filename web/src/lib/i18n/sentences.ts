@@ -1,3 +1,5 @@
+import { maskEmails } from '../mask.ts';
+
 /**
  * The API speaks English. Its sentences are translated here, by the list in `sentences.json` that `task gen` collects from the Go code.
  * "{0}" stands for whatever the server puts in. Unknown texts stay as they are.
@@ -41,8 +43,10 @@ export function setServerTexts(texts: Record<string, string>): void {
 /** Sentences within sentences; a hostile text could nest them endlessly. */
 const MAX_DEPTH = 4;
 
-/** `line` is quick enough for thousands of log lines: it skips templates that start with a value. */
-export function serverText(text: string, line = false, depth = 0): string {
+/** For people to read: without whole email addresses. `line` is quick enough for thousands of log lines: it skips templates that start with a value. */
+export const serverText = (text: string, line = false): string => maskEmails(translate(text, line, 0));
+
+function translate(text: string, line: boolean, depth: number): string {
   if (!exact.size || depth > MAX_DEPTH) return text;
   const found = lookUp(text, line, depth);
   if (found !== undefined || line || !text.includes(' ')) return found ?? text;
@@ -59,7 +63,7 @@ function lookUp(text: string, line: boolean, depth: number): string | undefined 
     for (const { parts, text: translated } of templates.get(key) ?? []) {
       const values = valuesOf(parts, text);
       // A value can be a sentence of the server itself.
-      if (values) return translated.replace(/\{(\d)\}/g, (_, i: string) => serverText(values[Number(i)] ?? '', false, depth + 1));
+      if (values) return translated.replace(/\{(\d)\}/g, (_, i: string) => translate(values[Number(i)] ?? '', false, depth + 1));
     }
   }
   return undefined;
@@ -68,9 +72,12 @@ function lookUp(text: string, line: boolean, depth: number): string | undefined 
 /** Fields that hold sentences of the server. Names, contents and everything else that people write are not among them. */
 const FIELDS = new Set(['title', 'detail', 'message', 'why', 'fix', 'help', 'chart_title', 'label', 'labels', 'cost', 'summary', 'description', 'notes', 'reason', 'paused_reason', 'last_error', 'error', 'warnings', 'problem', 'result', 'notice', 'sends', 'ai_sends']);
 
-/** Translates the sentences of an answer in place. */
+/** Fields that name a person by the address of the account, next to other names. */
+const PEOPLE = new Set(['actor', 'owner', 'target']);
+
+/** Translates the sentences of an answer in place and hides the email addresses in what is only shown. */
 export function translateAnswer<T>(data: T): T {
-  if (exact.size) walk(data);
+  walk(data);
   return data;
 }
 
@@ -78,9 +85,14 @@ function walk(value: unknown): void {
   if (Array.isArray(value)) return value.forEach(walk);
   if (!value || typeof value !== 'object') return;
   const object = value as Record<string, unknown>;
-  if ('href' in object) return; // a search hit, which holds names
+  if ('href' in object) { // a search hit, which holds names
+    for (const key of ['title', 'detail']) if (typeof object[key] === 'string') object[key] = maskEmails(object[key]);
+    return;
+  }
   for (const [key, inner] of Object.entries(object)) {
-    if (!FIELDS.has(key)) walk(inner);
+    if (key === 'args') continue; // of a module's button, which sends them back
+    if (PEOPLE.has(key) && typeof inner === 'string') object[key] = maskEmails(inner);
+    else if (!FIELDS.has(key)) walk(inner);
     else if (typeof inner === 'string') object[key] = serverText(inner);
     else if (Array.isArray(inner)) object[key] = inner.map((item: unknown) => (typeof item === 'string' ? serverText(item) : (walk(item), item)));
     else walk(inner);

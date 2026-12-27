@@ -3,9 +3,10 @@ package validate
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"unicode"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // nginx appends paths from a snippet to the document root without cleaning them, and it can read the files of every site. So
@@ -14,13 +15,13 @@ import (
 var (
 	errDots = errors.New("paths must not contain .. or a backslash")
 	// PCRE's ways to name a group: (?<x>, (?P<x> and (?'x'. Not the lookbehinds (?<= and (?<!.
-	namedGroup = regexp.MustCompile(`\(\?(?:P<|'|<(?:[^=!]|$))`)
+	namedGroup = lazyre.New(`\(\?(?:P<|'|<(?:[^=!]|$))`)
 	// errNamedGroup: nginx makes a variable of the name, which then wins over its own, such as $http_authorization, in the configs of all sites.
 	errNamedGroup = errors.New("groups must not have names, because these would replace variables of all sites: write (…) and use $1 to $9")
 	// Go reads it as a character, nginx may read it as what another group has matched.
-	backReference = regexp.MustCompile(`\\[1-9]`)
-	fileTest      = regexp.MustCompile(`(?s)\A\(\s*!?-[fdex]\s+(.*?)\s*\)\z`)
-	fileRoot      = regexp.MustCompile(`\A\$(?:document_root|realpath_root|request_filename)\b`)
+	backReference = lazyre.New(`\\[1-9]`)
+	fileTest      = lazyre.New(`(?s)\A\(\s*!?-[fdex]\s+(.*?)\s*\)\z`)
+	fileRoot      = lazyre.New(`\A\$(?:document_root|realpath_root|request_filename)\b`)
 )
 
 func checkSnippetPaths(directives []nginxDirective) error {

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/logcount"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/redact"
 	"bulwarkcp/internal/render"
 )
@@ -267,7 +267,7 @@ type journalEntry struct {
 	Transport any `json:"_TRANSPORT"`
 }
 
-var colors = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
+var colors = lazyre.New(`\x1b\[[0-9;?]*[A-Za-z]`)
 
 // privileged tells sudo from a site that runs code of its own inside sudo's program, see logcount.
 func (e journalEntry) privileged() bool {

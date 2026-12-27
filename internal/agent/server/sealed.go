@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 )
 
 // sealedUnit runs a helper of the agent as root with a single capability, reading all files, in an empty root with the few things
@@ -144,7 +144,7 @@ func checkStorageHost(ctx context.Context, repository string, lookup func(ctx co
 }
 
 // dialled is how Go programs, so restic and rclone, name the address of a connection that failed.
-var dialled = regexp.MustCompile(`dial tcp (\S+): `)
+var dialled = lazyre.New(`dial tcp (\S+): `)
 
 // storageIsHere finds the refusal of checkStorageHost, and tells that of storageNetwork, which looks like a timeout, from a storage that is down.
 func storageIsHere(output string) bool {

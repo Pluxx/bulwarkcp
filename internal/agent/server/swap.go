@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/lazyre"
 )
 
 // A unit of its own instead of a line in /etc/fstab: that file belongs to the administrator, and a mistake in it keeps the server
@@ -251,7 +251,7 @@ func (s swapState) fits(size int64) error {
 
 type memoryRoom struct{ total, available int64 }
 
-var memoryLine = regexp.MustCompile(`(?m)^(MemTotal|MemAvailable):\s+(\d+) kB$`)
+var memoryLine = lazyre.New(`(?m)^(MemTotal|MemAvailable):\s+(\d+) kB$`)
 
 func readMemory() (m memoryRoom, err error) {
 	text, err := os.ReadFile("/proc/meminfo")

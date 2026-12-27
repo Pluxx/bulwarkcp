@@ -3,8 +3,9 @@ package validate
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // snippetDirectives may appear in a site's own nginx snippet. Everything that reads files, talks to other
@@ -132,7 +133,7 @@ func nginxTokens(s string) ([]nginxToken, error) {
 	return out, nil
 }
 
-var bracedVariable = regexp.MustCompile(`\A\$\{[A-Za-z0-9_]+\}`)
+var bracedVariable = lazyre.New(`\A\$\{[A-Za-z0-9_]+\}`)
 
 // nginxWordEnd finds the end of an unquoted word where ngx_conf_read_token finds it: whatever is read differently hides a
 // directive from the check. nginx keeps every "{" that follows "$" or "${", so only a complete ${name} may bring one in.
@@ -183,7 +184,7 @@ func TopLevelDirectives(snippet string) map[string]bool {
 	return found
 }
 
-var anyVariable = regexp.MustCompile(`\$\{?([0-9]|[A-Za-z_][A-Za-z0-9_]*)`)
+var anyVariable = lazyre.New(`\$\{?([0-9]|[A-Za-z_][A-Za-z0-9_]*)`)
 
 // SnippetWords returns the directives of a snippet at any depth, and the variables that it reads or sets.
 func SnippetWords(snippet string) (directives map[string]bool, variables []string, err error) {

@@ -7,11 +7,12 @@ import (
 	"io"
 	"mime"
 	"net/mail"
-	"regexp"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -21,8 +22,8 @@ const (
 )
 
 var (
-	fieldName = regexp.MustCompile(`\A[!-9;-~]{1,100}\z`)
-	address   = regexp.MustCompile("\\A[A-Za-z0-9!#$%&'*+/=?^_{|}~.\x60-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\\z")
+	fieldName = lazyre.New(`\A[!-9;-~]{1,100}\z`)
+	address   = lazyre.New("\\A[A-Za-z0-9!#$%&'*+/=?^_{|}~.\x60-]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\\z")
 )
 
 // PlainAddress takes only what can stand in an SMTP command without quotes.

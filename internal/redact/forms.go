@@ -1,31 +1,32 @@
 package redact
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // Places where a value starts that no "name=value" gives away.
 var (
 	// print of var_dump: ["password"]=> string(8) "…"
-	varDump = regexp.MustCompile(`\["?([\w.-]+)"?(?::[^\]\r\n]{0,80})?\]=>\s{0,40}(?:string\((\d{1,6})\)[ \t]*)?`)
+	varDump = lazyre.New(`\["?([\w.-]+)"?(?::[^\]\r\n]{0,80})?\]=>\s{0,40}(?:string\((\d{1,6})\)[ \t]*)?`)
 	// redis.conf, and "CONFIG SET name value" as well as "wp config set NAME value"
-	setting    = regexp.MustCompile(`(?m)^[ \t]*(?:requirepass|masterauth)[ \t]+`)
-	configSet  = regexp.MustCompile(`(?i)\bconfig[ \t]+set[ \t]+["']?([\w-]+)["']?[ \t]+`)
-	identified = regexp.MustCompile(`(?i)\bidentified\s{1,8}(?:(?:with|via)[ \t]+[\w'` + "`" + `]+[ \t]+)?(?:by|using|as)\s{1,8}(?:password[ \t]+)?`)
-	sqlWord    = regexp.MustCompile(`(?i)password(?:[ \t]*\([ \t]*|[ \t]+)`)
-	setSQL     = regexp.MustCompile(`(?i)\bset[ \t]+password\b[^=\n]{0,100}=[ \t]*`)
-	element    = regexp.MustCompile(`<([\w:.-]+)(?:[ \t][^<>\n]{0,200})?>([^<>\n]+)</`)
+	setting    = lazyre.New(`(?m)^[ \t]*(?:requirepass|masterauth)[ \t]+`)
+	configSet  = lazyre.New(`(?i)\bconfig[ \t]+set[ \t]+["']?([\w-]+)["']?[ \t]+`)
+	identified = lazyre.New(`(?i)\bidentified\s{1,8}(?:(?:with|via)[ \t]+[\w'` + "`" + `]+[ \t]+)?(?:by|using|as)\s{1,8}(?:password[ \t]+)?`)
+	sqlWord    = lazyre.New(`(?i)password(?:[ \t]*\([ \t]*|[ \t]+)`)
+	setSQL     = lazyre.New(`(?i)\bset[ \t]+password\b[^=\n]{0,100}=[ \t]*`)
+	element    = lazyre.New(`<([\w:.-]+)(?:[ \t][^<>\n]{0,200})?>([^<>\n]+)</`)
 	// a table or netrc with one value
-	tabbed = regexp.MustCompile(`(?m)^[ \t]*([\w.-]+)\t[ \t]*([^\s]+)[ \t\r]*$`)
+	tabbed = lazyre.New(`(?m)^[ \t]*([\w.-]+)\t[ \t]*([^\s]+)[ \t\r]*$`)
 	// the value on the next line: "password: |", "password:", "'password' =>"
-	nextLine = regexp.MustCompile(`(?m)^([ \t]*)(?:-[ \t]+)?["']?([\p{L}\p{N}_.-]+)["']?:[ \t]*([|>][-+0-9]*)?[ \t]*\r?\n`)
-	arrow    = regexp.MustCompile(`([\p{L}\p{N}_.-]+)["'\]]*[ \t]*(?:=>|=)[ \t]*\r?\n\s{0,80}`)
-	scalar   = regexp.MustCompile(`^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'{\[$#][^\s:]*)[ \t]*,?[ \t\r]*$`)
-	insert   = regexp.MustCompile(`(?i)\b(?:insert|replace)\b[^(;\n]{0,80}?\binto\s{1,8}[^\s(]{1,130}\s*\(([^()]{0,1000})\)\s*values?\s*`)
-	htpasswd = regexp.MustCompile(`\bhtpasswd((?:[ \t]+-[A-Za-z]+(?:[ \t]+\d+)?)+)[ \t]+`)
-	word     = regexp.MustCompile(`^\S+[ \t]+`)
+	nextLine = lazyre.New(`(?m)^([ \t]*)(?:-[ \t]+)?["']?([\p{L}\p{N}_.-]+)["']?:[ \t]*([|>][-+0-9]*)?[ \t]*\r?\n`)
+	arrow    = lazyre.New(`([\p{L}\p{N}_.-]+)["'\]]*[ \t]*(?:=>|=)[ \t]*\r?\n\s{0,80}`)
+	scalar   = lazyre.New(`^(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'{\[$#][^\s:]*)[ \t]*,?[ \t\r]*$`)
+	insert   = lazyre.New(`(?i)\b(?:insert|replace)\b[^(;\n]{0,80}?\binto\s{1,8}[^\s(]{1,130}\s*\(([^()]{0,1000})\)\s*values?\s*`)
+	htpasswd = lazyre.New(`\bhtpasswd((?:[ \t]+-[A-Za-z]+(?:[ \t]+\d+)?)+)[ \t]+`)
+	word     = lazyre.New(`^\S+[ \t]+`)
 )
 
 // Words one of which a name that holds a secret, or a parameter with a one-time code, contains.
@@ -45,7 +46,7 @@ func formSpans(s string, hinted []line, list bool) []span {
 			value(m)
 		}
 	}
-	named := func(find *regexp.Regexp, lines []line, ahead int, use func([]int)) {
+	named := func(find *lazyre.Regexp, lines []line, ahead int, use func([]int)) {
 		for _, m := range matches(find, s, lines, ahead) {
 			if SecretKey(s[m[2]:m[3]]) {
 				use(m)

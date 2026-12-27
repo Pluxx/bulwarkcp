@@ -156,9 +156,9 @@ test('users: invite with a link shown once, delete after typing the address', as
   await page.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Actions for Dana Dev' }).click();
   await page.getByRole('menuitem', { name: 'Delete account' }).click();
-  await dialog(page).getByRole('textbox').fill('dev@example.com');
+  await dialog(page).getByRole('textbox').fill('Dana Dev');
   await dialog(page).getByRole('button', { name: 'Delete account' }).click();
-  await expect(page.getByText('dev@example.com')).toHaveCount(0);
+  await expect(page.getByText('Dana Dev')).toHaveCount(0);
 });
 
 test('assistant: notice once, answer as harmless text, stop, delete', async ({ page, start }) => {
@@ -288,7 +288,7 @@ test('an open invitation can be revoked', async ({ page, start }) => {
   await start();
   await page.goto('/users');
   const list = page.getByRole('region', { name: 'Open invitations' });
-  await list.getByRole('button', { name: 'Revoke the invitation for new.person@example.com' }).click();
+  await list.getByRole('button', { name: 'Revoke the invitation for ne***n@e***e.com' }).click();
   await expect(page.getByText('Invitation revoked')).toBeVisible();
   await expect(list).toHaveCount(0);
 });

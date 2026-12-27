@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -18,6 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/lazyre"
 )
 
 func init() { Helpers["stack-data"] = stackDataHelper }
@@ -32,9 +32,9 @@ const (
 )
 
 var (
-	volumeName = regexp.MustCompile(`\A[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}\z`)
+	volumeName = lazyre.New(`\A[a-zA-Z0-9][a-zA-Z0-9_.-]{0,254}\z`)
 	// namelessVolume is made for one container, for a folder that its image declares as a volume and the project doesn't mention.
-	namelessVolume = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
+	namelessVolume = lazyre.New(`\A[0-9a-f]{64}\z`)
 )
 
 // runData starts the helper "stack-data" as root of the stack's own user namespace: there it may read and write what belongs to the

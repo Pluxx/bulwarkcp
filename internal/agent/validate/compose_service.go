@@ -4,13 +4,14 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 const maxComposePorts = 512
@@ -29,13 +30,13 @@ func HostPorts(first, last int) error {
 var (
 	allowedCapabilities = []string{"NET_BIND_SERVICE", "CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE", "FOWNER"}
 
-	composeServiceName = regexp.MustCompile(`\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\z`)
-	restartPolicy      = regexp.MustCompile(`\A(?:no|always|unless-stopped|on-failure(?::[0-9]{1,4})?)\z`)
-	namespaceOfService = regexp.MustCompile(`\Aservice:[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\z`)
-	netSysctl          = regexp.MustCompile(`\Anet\.[a-z0-9_.-]{1,100}\z`)
-	tmpfsOptions       = regexp.MustCompile(`\A[a-z0-9=,%]{0,200}\z`)
-	portMapping        = regexp.MustCompile(`\A(?:(?:(\[[0-9a-fA-F:.]+\]|[0-9.]+):)?([0-9]{1,5}(?:-[0-9]{1,5})?)?:)?([0-9]{1,5}(?:-[0-9]{1,5})?)(?:/(tcp|udp))?\z`)
-	portRange          = regexp.MustCompile(`\A([1-9][0-9]{0,4})(?:-([1-9][0-9]{0,4}))?\z`) // YAML reads a leading zero as octal
+	composeServiceName = lazyre.New(`\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\z`)
+	restartPolicy      = lazyre.New(`\A(?:no|always|unless-stopped|on-failure(?::[0-9]{1,4})?)\z`)
+	namespaceOfService = lazyre.New(`\Aservice:[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}\z`)
+	netSysctl          = lazyre.New(`\Anet\.[a-z0-9_.-]{1,100}\z`)
+	tmpfsOptions       = lazyre.New(`\A[a-z0-9=,%]{0,200}\z`)
+	portMapping        = lazyre.New(`\A(?:(?:(\[[0-9a-fA-F:.]+\]|[0-9.]+):)?([0-9]{1,5}(?:-[0-9]{1,5})?)?:)?([0-9]{1,5}(?:-[0-9]{1,5})?)(?:/(tcp|udp))?\z`)
+	portRange          = lazyre.New(`\A([1-9][0-9]{0,4})(?:-([1-9][0-9]{0,4}))?\z`) // YAML reads a leading zero as octal
 )
 
 type serviceCheck func(l *composeLinter, where string, n *yaml.Node)
@@ -120,7 +121,7 @@ func (l *composeLinter) checkService(name string, def *yaml.Node) {
 // maxStopTime is shorter than what a backup waits for the containers.
 const maxStopTime = 10 * time.Minute
 
-var composeDuration = regexp.MustCompile(`\A(?:[0-9]{1,9}(?:h|m|s|ms|us))+\z`)
+var composeDuration = lazyre.New(`\A(?:[0-9]{1,9}(?:h|m|s|ms|us))+\z`)
 
 func (l *composeLinter) stopTime(where string, n *yaml.Node) {
 	if !l.isFixed(where, n) {

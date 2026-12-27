@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"os/user"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/phpver"
 )
 
@@ -104,7 +104,7 @@ func groupID(name string) (int, error) {
 	return strconv.Atoi(g.Gid)
 }
 
-var secretPattern = regexp.MustCompile(`\A[0-9a-f]{64}\z`)
+var secretPattern = lazyre.New(`\A[0-9a-f]{64}\z`)
 
 // Used tokens are remembered on disk, because PHP stops when nobody uses LDB and its temporary folder goes with it.
 var ldbConfigFile = template.Must(template.New("ldb").Parse(`<?php

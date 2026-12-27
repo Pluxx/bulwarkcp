@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"net/netip"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/logcount"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/clock"
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -149,7 +149,7 @@ func fail2banBans(ctx context.Context) ([]ops.Ban, error) {
 }
 
 // 198.51.100.7 	2026-12-24 15:28:57 + 600 = 2026-12-24 15:38:57
-var fail2banLine = regexp.MustCompile(`(?m)^(\S+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \+ -?\d+ = (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s*$`)
+var fail2banLine = lazyre.New(`(?m)^(\S+)\s+(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \+ -?\d+ = (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\s*$`)
 
 func parseFail2ban(text string) []ops.Ban {
 	bans := []ops.Ban{}

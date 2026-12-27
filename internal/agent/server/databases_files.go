@@ -12,7 +12,6 @@ import (
 	"io"
 	"os"
 	"os/user"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -21,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
+	"bulwarkcp/internal/lazyre"
 )
 
 func init() {
@@ -236,8 +236,8 @@ func psqlRestricts(ctx context.Context) bool {
 }
 
 var (
-	dumpRestricts   = regexp.MustCompile(`^\\restrict ([0-9A-Za-z]+)\r?\n?$`)
-	dumpUnrestricts = regexp.MustCompile(`^\\unrestrict ([0-9A-Za-z]+)\r?\n?$`)
+	dumpRestricts   = lazyre.New(`^\\restrict ([0-9A-Za-z]+)\r?\n?$`)
+	dumpUnrestricts = lazyre.New(`^\\unrestrict ([0-9A-Za-z]+)\r?\n?$`)
 )
 
 // restrictDump puts psql into the mode in which it follows no commands such as "\!", which starts programs, or "\copy". The key that would
@@ -277,7 +277,7 @@ func decompress(r io.Reader) (io.Reader, error) {
 }
 
 // definer matches the clause in the lines that mysqldump, mariadb-dump and phpMyAdmin write.
-var definer = regexp.MustCompile("(?i)^(\\s*(?:CREATE\\b|/\\*M?!\\d{5,6}\\b)[^'\"]*?)\\bDEFINER\\s*=\\s*(?:`[^`]*`|'[^']*'|\\w+)@(?:`[^`]*`|'[^']*'|[\\w.%]+)")
+var definer = lazyre.New("(?i)^(\\s*(?:CREATE\\b|/\\*M?!\\d{5,6}\\b)[^'\"]*?)\\bDEFINER\\s*=\\s*(?:`[^`]*`|'[^']*'|\\w+)@(?:`[^`]*`|'[^']*'|[\\w.%]+)")
 
 // stripDefiners removes DEFINER clauses, because naming another user needs a right that site users don't have. Views, triggers
 // and routines then belong to the importing user. Only the start of a line is checked: rows can be longer than memory.

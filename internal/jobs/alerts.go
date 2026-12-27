@@ -74,7 +74,10 @@ func storeAlert(ctx context.Context, q *db.Queries, a Alert) (int64, error) {
 	case err != nil, severityRank[a.Severity] < severityRank[open.Severity], a.Severity == open.Severity && a.Cause == open.Cause:
 		return 0, err
 	}
-	return open.ID, q.ChangeAlert(ctx, db.ChangeAlertParams{Severity: a.Severity, Title: a.Title, Detail: a.Detail, Cause: a.Cause, ID: open.ID})
+	return open.ID, errors.Join(
+		q.ChangeAlert(ctx, db.ChangeAlertParams{Severity: a.Severity, Title: a.Title, Detail: a.Detail, Cause: a.Cause, ID: open.ID}),
+		q.ForgetAlertReads(ctx, open.ID), // it is news again
+	)
 }
 
 // ClearAlert closes the alert of a key, if there is one, and tells those who were told about it.

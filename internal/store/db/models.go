@@ -82,6 +82,11 @@ type Alert struct {
 	Cause      string
 }
 
+type AlertRead struct {
+	AlertID int64
+	UserID  int64
+}
+
 type ApiToken struct {
 	ID         int64
 	UserID     int64
@@ -634,6 +639,12 @@ type User struct {
 	CreatedAt        int64
 	CodeFailures     int64
 	CodesLockedUntil int64
+}
+
+type Visit struct {
+	UserID   int64
+	SeenAt   int64
+	BeforeAt int64
 }
 
 type Wordpress struct {

@@ -1266,7 +1266,8 @@
    "calmText": "Volle schijven, gestopte services, mislukte certificaten en back-ups verschijnen hier.",
    "channels": "Meldingskanalen",
    "none": "Geen eerdere meldingen",
-   "ask": "Wat betekent deze melding en hoe los ik die op? {alert}"
+   "ask": "Wat betekent deze melding en hoe los ik die op? {alert}",
+   "readAll": "Alles als gelezen markeren"
   },
   "channels.form": {
    "add": "Kanaal toevoegen",
@@ -1518,7 +1519,10 @@
    "noJobs": "Nog geen taken",
    "allJobs": "Alle taken",
    "expiringLabel": "Aflopende certificaten",
-   "monitoring": "Alle metrieken"
+   "monitoring": "Alle metrieken",
+   "lastVisit": "Uw laatste bezoek:",
+   "noneFailed": "Sindsdien geen mislukte aanmeldingen",
+   "signInsFailed": "1 mislukte aanmelding sindsdien|{count} mislukte aanmeldingen sindsdien"
   },
   "security.report": {
    "score": "Beveiligingsscore",
@@ -1604,7 +1608,7 @@
   "settings.general": {
    "security": "Beveiliging",
    "updates": "Beveiligingsupdates automatisch installeren",
-   "updatesHelp": "Binnen ongeveer zes uur, voor de beveiligingsupdates van het systeem en voor alles uit de repositories van PHP, Docker en CrowdSec, die hun updates niet markeren. Sites krijgen de nieuwe PHP direct door een korte herstart; ze blijven op hun PHP-versie, zoals 8.4. U krijgt een bericht over elke update van PHP. Andere updates wachten tot u ze installeert onder Systeem, Updates. De eigen automatische updates van Ubuntu, als ze op deze server actief zijn, werken onafhankelijk van deze instelling.",
+   "updatesHelp": "Binnen ongeveer 30 minuten, voor de beveiligingsupdates van het systeem en voor alles uit de repositories van PHP, Docker en CrowdSec, die hun updates niet markeren. Sites krijgen de nieuwe PHP direct door een korte herstart; ze blijven op hun PHP-versie, zoals 8.4. U krijgt een bericht over elke update van PHP. Andere updates wachten tot u ze installeert onder Systeem, Updates. De eigen automatische updates van Ubuntu, als ze op deze server actief zijn, werken onafhankelijk van deze instelling.",
    "wayBack": "PHP terugzetten als een update fouten veroorzaakt",
    "wayBackHelp": "Na een update van PHP vergelijkt het paneel een uur lang de logboeken van de sites met die van de week ervoor. Als PHP crasht, niet start of steeds opnieuw een nieuwe fatale fout meldt, komt de oude versie terug en wordt de nieuwe overgeslagen. Gaten die de update dichtte, zijn open tot de volgende versie. Sites met FrankenPHP worden niet teruggezet.",
    "factor": "Tweede factor vereisen",
@@ -3004,13 +3008,15 @@
    "show": "Logboek tonen"
   },
   "shell.alerts": {
-   "none": "Geen open meldingen",
-   "open": "1 open melding|{count} open meldingen",
+   "none": "Geen nieuwe meldingen",
    "all": "Alle meldingen",
    "calm": "Alles is in orde.",
    "failed": "Meldingen konden niet worden geladen",
    "loading": "Meldingen laden",
-   "retry": "Opnieuw proberen"
+   "retry": "Opnieuw proberen",
+   "fresh": "1 nieuwe melding|{count} nieuwe meldingen",
+   "still": "Niets nieuws. 1 melding is nog open.|Niets nieuws. {count} meldingen zijn nog open.",
+   "readAll": "Alles als gelezen markeren"
   },
   "jobs.panel": {
    "title": "Taken",
@@ -4917,6 +4923,12 @@
    "medium": "Gemiddeld",
    "low": "Laag",
    "unknown": "Niet bekend"
+  },
+  "monitoring.alertRead": {
+   "one": "Als gelezen markeren"
+  },
+  "ui.email": {
+   "show": "Volledig adres tonen: {email}"
   }
  },
  "server": {

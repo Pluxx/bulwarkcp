@@ -2,11 +2,12 @@ package validate
 
 import (
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // Helpers for single values. "Fixed" values must not contain a variable: Compose fills those in later, from a file this
@@ -99,7 +100,7 @@ func (l *composeLinter) fields(where string, n *yaml.Node, known map[string]func
 	})
 }
 
-var projectPathChars = regexp.MustCompile(`\A[A-Za-z0-9 ._/@+-]{1,500}\z`)
+var projectPathChars = lazyre.New(`\A[A-Za-z0-9 ._/@+-]{1,500}\z`)
 
 // projectPath accepts a file or folder below the project. Hidden names and compose.yaml are the panel's own: a container
 // that can write them could start programs outside its container.

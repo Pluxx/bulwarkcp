@@ -3,6 +3,8 @@ package jobs
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -240,6 +242,7 @@ type Updates struct {
 	Programs []ops.Package     `json:"programs,omitempty"`
 	Newest   map[string]string `json:"newest,omitempty"` // what comes from no package, by its id: Node.js, Composer, WP-CLI
 	At       int64             `json:"at,omitempty"`     // last look at the package servers
+	Seen     string            `json:"seen,omitempty"`   // fingerprint of the waiting packages
 }
 
 // PendingUpdates returns the result of the last look.
@@ -279,6 +282,7 @@ func countUpdates(ctx context.Context, r *Run, refresh bool) (u Updates, err err
 	if err != nil {
 		return u, err
 	}
+	u.Seen = fingerprint(res.Packages)
 	for _, p := range res.Packages {
 		if p.Held { // nothing that the panel would install
 			if p.Security {
@@ -334,14 +338,71 @@ func (u *Updates) addPrograms(ctx context.Context, r *Run, pending []ops.Package
 	return nil
 }
 
+const quietLookEvery = 30 * time.Minute
+
+// quietLook asks only the package servers, between the jobs that look at everything. It starts such a job when something is new, so that
+// the list of jobs stays short.
+type quietLook struct {
+	tried   time.Time
+	started string // what the last job was started for: one that fails isn't started again and again
+}
+
+func (l *quietLook) due(ctx context.Context, d *Deps) (bool, error) {
+	u, err := PendingUpdates(ctx, d.Store)
+	return err == nil && u.At != 0 && time.Since(time.Unix(u.At, 0)) >= quietLookEvery && time.Since(l.tried) >= quietLookEvery, err
+}
+
+func (l *quietLook) run(ctx context.Context, d *Deps) error {
+	l.tried = time.Now()
+	res, err := d.Agent.PackageList(ops.WithActor(ctx, "system"), ops.PackageListIn{Refresh: true})
+	if err != nil {
+		d.Log.Info("no answer about updates; the next job tells the reason if it lasts", "error", err)
+		return nil
+	}
+	before, err := PendingUpdates(ctx, d.Store)
+	if err != nil {
+		return err
+	}
+	// The list never has the panel itself, which is pinned to its version.
+	panel, err := d.Agent.PanelRelease(ops.WithActor(ctx, "system"), ops.PanelReleaseIn{})
+	if err != nil {
+		return err
+	}
+	known, err := GetPanelRelease(ctx, d.Store)
+	if err != nil {
+		return err
+	}
+	now := fingerprint(res.Packages)
+	if before.Seen == now && panelNews(panel) == panelNews(known.PanelReleaseOut) {
+		return d.Store.TouchUpdates(ctx, l.tried.Unix())
+	}
+	now += panelNews(panel)
+	open, err := d.Store.CountOpenJobsOfKind(ctx, "system.updates")
+	if err != nil || open > 0 || l.started == now {
+		return err
+	}
+	l.started = now
+	return enqueueAndWake(ctx, d, lookSpec())
+}
+
+func panelNews(r ops.PanelReleaseOut) string { return fmt.Sprint(r.Offered, r.Rollout, r.Security) }
+
+func fingerprint(packages []ops.Package) string {
+	sum := sha256.New()
+	for _, p := range packages {
+		_, _ = fmt.Fprintln(sum, p.Name, p.Current, p.Candidate, p.Security, p.Held)
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:12])
+}
+
+func lookSpec() Spec {
+	return Spec{Kind: "system.updates", Title: "Look for updates", Lock: SystemLock, Actor: "system", Args: struct{}{}}
+}
+
 func init() {
 	Handle("system.updates", lookForUpdates)
 	// A job, because it waits while packages are being installed.
-	Every("updates", 6*time.Hour, func(ctx context.Context, d *Deps) error {
-		_, err := Enqueue(ctx, d.Store.Queries, d.Box, Spec{Kind: "system.updates", Title: "Look for updates", Lock: SystemLock, Actor: "system", Args: struct{}{}})
-		if err == nil {
-			Wake()
-		}
-		return err
-	})
+	Every("updates", 6*time.Hour, func(ctx context.Context, d *Deps) error { return enqueueAndWake(ctx, d, lookSpec()) })
+	quiet := &quietLook{}
+	EveryApart("new packages", 5*time.Minute, quiet.due, quiet.run)
 }

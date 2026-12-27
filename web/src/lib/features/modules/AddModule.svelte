@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import { tick } from 'svelte';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
@@ -78,7 +79,7 @@
       {#if installed !== undefined && (hosts.length || recipes.length || background)}<Notice type="warning">{t('addedText')}</Notice>{/if}
       <dl class="grid gap-x-4 gap-y-3 [overflow-wrap:anywhere] sm:grid-cols-[9rem_minmax(0,1fr)] [&_dt]:text-muted max-sm:[&_dt]:-mb-2.5">
         <dt>{t('version')}</dt><dd>{installed && installed !== header.version ? t('versions', { from: installed, to: header.version }) : header.version}</dd>
-        <dt>{t('author')}</dt><dd>{header.author}<span class="block text-xs text-muted">{t('unchecked')}</span></dd>
+        <dt>{t('author')}</dt><dd>{maskEmails(header.author)}<span class="block text-xs text-muted">{t('unchecked')}</span></dd>
         <dt>{t('apps')}</dt><dd>{@render names(header.recipes, recipes, false)}</dd>
         <dt>{t('hosts')}</dt><dd>{@render names(header.hosts, hosts, true)}</dd>
         <dt>{t('may')}</dt><dd><ul class="grid list-disc gap-1 ps-4"><li>{t('reads')}</li><li>{t('asks')}</li><li>{t('proposes')}</li>{#if header.background}<li>{t('background')}{#if installed !== undefined && background}{' '}<span class="badge badge-warning"><Icon name="triangle-alert" />{t('added')}</span>{/if}</li>{/if}</ul></dd>

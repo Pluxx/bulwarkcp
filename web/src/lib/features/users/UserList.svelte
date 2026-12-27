@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
+  import Email from '#lib/ui/Email.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
@@ -28,7 +30,7 @@
   });
   const query = createQuery(usersOptions);
   let editing = $state.raw<User>();
-  const nameOf = (user: User) => user.name || user.email;
+  const nameOf = (user: User) => maskEmails(user.name || user.email);
 
   async function act(question: Confirmation | undefined, call: () => Promise<unknown>, done: string) {
     if (question && !(await confirmAction(question))) return;
@@ -51,7 +53,7 @@
       edit,
       { label: t('reset'), icon: 'smartphone', run: () => void act({ title: t('resetTitle', { name }), body: t('resetBody'), action: t('reset'), danger: true }, () => ok(api.DELETE('/users/{id}/second-factor', params)), t('wasReset')) },
       user.disabled ? { label: t('enable'), icon: 'play', run: () => void setDisabled(user, false) } : { label: t('disable'), icon: 'ban', run: () => void setDisabled(user, true) },
-      { label: t('remove'), icon: 'trash', danger: true, separated: true, run: () => void act({ title: t('removeTitle', { name }), body: t('removeBody'), action: t('remove'), danger: true, typed: user.email }, () => ok(api.DELETE('/users/{id}', params)), t('removed')) },
+      { label: t('remove'), icon: 'trash', danger: true, separated: true, run: () => void act({ title: t('removeTitle', { name }), body: t('removeBody'), action: t('remove'), danger: true, typed: name }, () => ok(api.DELETE('/users/{id}', params)), t('removed')) },
     ];
   }
   const factorText = (user: User) => [user.passkeys && t('passkeys', { count: user.passkeys }), user.totp && t('app')].filter(Boolean).join(', ');
@@ -66,8 +68,8 @@
 </script>
 
 {#snippet person(user: User)}
-  <span class="font-medium">{user.name}</span>{#if user.id === session.user?.id}{' '}<span class="badge badge-accent">{t('you')}</span>{/if}
-  <span class="block text-xs break-all text-muted">{user.email}</span>
+  <span class="font-medium">{maskEmails(user.name)}</span>{#if user.id === session.user?.id}{' '}<span class="badge badge-accent">{t('you')}</span>{/if}
+  <span class="block text-xs text-muted"><Email email={user.email} /></span>
   {#if user.disabled}<span class="block text-xs text-subtle sm:hidden">{t('disabled')}</span>{/if}
 {/snippet}
 {#snippet role(user: User)}<span title={roleHelp(user.role)}>{roleName(user.role)}</span>{/snippet}
@@ -77,6 +79,6 @@
 {#snippet actions(user: User)}<Menu label={t('more', { name: nameOf(user) })} items={actionsOf(user)} />{/snippet}
 
 <Load {query}>
-  {#snippet children(rows)}<Table label={t('label')} {rows} {columns} key={(u) => u.id} filter={rows.length > 5 ? t('filter') : undefined} />{/snippet}
+  {#snippet children(rows)}<Table label={t('label')} {rows} {columns} key={(u) => u.id} {nameOf} filter={rows.length > 5 ? t('filter') : undefined} />{/snippet}
 </Load>
 {#if editing}<EditUser user={editing} onclose={() => (editing = undefined)} />{/if}

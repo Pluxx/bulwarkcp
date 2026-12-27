@@ -93,7 +93,7 @@ test('stopping the assistant sends the newest settings and nothing that is only 
   const stored = { enabled: true, provider: 'anthropic', model: 'm', small_model: 's', budget_cents: 5000, consent: true, files: false, summary: false };
   const sent: unknown[] = [];
   vi.stubGlobal('fetch', async (request: Request) => {
-    if (request.method === 'GET') return Response.json({ ...stored, key_set: true, used_cents: 412, notice: 'text', notices: [], providers: [] });
+    if (request.method === 'GET') return Response.json({ ...stored, key_set: true, used_cents: 412, notice: 'text', provider_name: '', notices: [], providers: [] });
     sent.push(await request.json());
     return new Response(null, { status: 204 });
   });

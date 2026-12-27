@@ -120,6 +120,7 @@ test('terminal from the main menu: nothing opens by itself, and another site ask
 
   await choose(page, 'blog');
   await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0); // it gives the focus back when it is gone
   await expect(page).toHaveURL(/\/terminal\/1$/);
   await choose(page, 'blog');
   await page.getByRole('button', { name: 'Keep running' }).click();

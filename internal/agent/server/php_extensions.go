@@ -35,7 +35,7 @@ func (a *Agent) PHPExtensions(ctx context.Context, in ops.PHPExtensionsIn) (out 
 	}
 	var stdout strings.Builder
 	_, err = exec.Run(ctx, exec.Cmd{
-		Bin: exec.AptCache, Args: []string{"--names-only", "search", "--", `^php` + strings.ReplaceAll(in.PHP, ".", `\.`) + "-"}, Stdout: &stdout,
+		Bin: exec.AptCache, Args: append(slices.Clone(noAptCache), "--names-only", "search", "--", `^php`+strings.ReplaceAll(in.PHP, ".", `\.`)+"-"), Stdout: &stdout,
 	})
 	out.Extensions = parseExtensions(stdout.String(), in.PHP, sets[in.PHP])
 	return out, err

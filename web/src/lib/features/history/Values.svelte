@@ -1,11 +1,15 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import DiffView from '#lib/features/sites/DiffView.svelte';
   import { messages } from '#lib/i18n/index.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import { fieldName } from './fields.ts';
-  import { isLong, plainText, valueText } from './history.ts';
+  import * as history from './history.ts';
 
   const t = messages('history.values', { before: 'Before', after: 'After', later: 'Changed again since. Now: {value}', laterLong: 'Changed again since.', compare: 'Changes: {name}' });
+  const { isLong } = history;
+  const plainText = (field: string, value: string) => maskEmails(history.plainText(field, value));
+  const valueText = (field: string, value: string) => maskEmails(history.valueText(field, value));
   type Row = { field: string; from: string; to: string; later?: string };
   /** Settings with two values each; long ones as the lines that differ. */
   let { rows }: { rows: Row[] } = $props();

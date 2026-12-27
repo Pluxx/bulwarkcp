@@ -9,18 +9,19 @@ import (
 	"fmt"
 	"iter"
 	"net/netip"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 const hidden = "[secret]"
 
 var (
-	email = regexp.MustCompile(`(?:"[^"\r\n]{1,64}"|[\p{L}\p{N}._%+-]+)(?:@|%40)(?:[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}[\p{L}\p{N}-]*|localhost\b)`)
-	unit  = regexp.MustCompile(`\.(?:service|timer|socket|slice|scope|mount)$`)
-	quad  = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
+	email = lazyre.New(`(?:"[^"\r\n]{1,64}"|[\p{L}\p{N}._%+-]+)(?:@|%40)(?:[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}[\p{L}\p{N}-]*|localhost\b)`)
+	unit  = lazyre.New(`\.(?:service|timer|socket|slice|scope|mount)$`)
+	quad  = lazyre.New(`\d{1,3}(?:\.\d{1,3}){3}`)
 )
 
 // Masker numbers what it hides, so equal addresses stay recognizable within one text.

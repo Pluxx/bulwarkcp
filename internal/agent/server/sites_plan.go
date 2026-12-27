@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/pagecache"
 	"bulwarkcp/internal/render"
 	"bulwarkcp/internal/sitemail"
@@ -227,9 +227,9 @@ func resolveCommand(command []string, workdir string, nodes []string, exists fun
 }
 
 var (
-	nginxVersion = regexp.MustCompile(`nginx version: \S+/(\d+)\.(\d+)\.(\d+)`)
-	nginxUser    = regexp.MustCompile(`(?m)^\s*user\s+([a-z_][a-z0-9_-]*)(?:\s+([a-z_][a-z0-9_-]*))?\s*;`)
-	builtInUser  = regexp.MustCompile(`--user=([a-z_][a-z0-9_-]*)`)
+	nginxVersion = lazyre.New(`nginx version: \S+/(\d+)\.(\d+)\.(\d+)`)
+	nginxUser    = lazyre.New(`(?m)^\s*user\s+([a-z_][a-z0-9_-]*)(?:\s+([a-z_][a-z0-9_-]*))?\s*;`)
+	builtInUser  = lazyre.New(`--user=([a-z_][a-z0-9_-]*)`)
 )
 
 func nginxServer(ctx context.Context) (render.Server, error) {

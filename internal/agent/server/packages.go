@@ -2,12 +2,12 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -15,6 +15,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/lazyre"
 )
 
 // Changed config files are kept.
@@ -23,6 +24,9 @@ var dpkgOptions = []string{"--force-confdef", "--force-confold"}
 // aptEnv: needrestart only lists services. Restarting them on its own could end the agent in the middle of an operation.
 var aptEnv = []string{"DEBIAN_FRONTEND=noninteractive", "NEEDRESTART_MODE=l", "LC_ALL=C.UTF-8", "PATH=/usr/sbin:/usr/bin:/sbin:/bin"}
 
+// noAptCache: apt would write about 100 MB of cache files with every look for updates, even when nothing is new, and need three times the memory.
+var noAptCache = []string{"-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache="}
+
 // aptGet runs apt outside the sandbox, because it needs the network, and never stops it halfway: that would leave packages
 // unpacked but not configured.
 func aptGet(ctx context.Context, args ...string) error {
@@ -30,6 +34,7 @@ func aptGet(ctx context.Context, args ...string) error {
 		"--yes", "--no-install-recommends", "-o", "DPkg::Lock::Timeout=300", "-o", "APT::Color=0", "-o", "Dpkg::Use-Pty=0",
 		"-o", "APT::Update::Error-Mode=any",
 	}
+	options = append(options, noAptCache...)
 	for _, o := range dpkgOptions {
 		options = append(options, "-o", "Dpkg::Options::="+o)
 	}
@@ -80,7 +85,7 @@ func dpkgInterrupted(ctx context.Context) (bool, error) {
 }
 
 // GPG error: https://packages.sury.org/php noble InRelease: The following signatures were invalid: EXPKEYSIG B188E2B695BD4743
-var expiredSource = regexp.MustCompile(`GPG error: (\S+) .*EXPKEYSIG`)
+var expiredSource = lazyre.New(`GPG error: (\S+) .*EXPKEYSIG`)
 
 func expiredKey(source string) error {
 	return proto.Errorf("failed", "the signing key of %s has expired, so its packages can't be trusted. Update BulwarkCP to get the renewed key", source)
@@ -101,6 +106,19 @@ func (a *Agent) PackageList(ctx context.Context, in ops.PackageListIn) (out ops.
 			return out, err
 		}
 	}
+	state := packageState(aptFiles)
+	if a.packages.state != state || state == "" {
+		if out, err = listUpdates(ctx); err != nil {
+			return out, err
+		}
+		a.packages = packageAnswer{state: state, list: out}
+	}
+	out = a.packages.list
+	out.Packages, out.Held = slices.Clone(out.Packages), slices.Clone(out.Held)
+	return out, nil
+}
+
+func listUpdates(ctx context.Context) (out ops.PackageListOut, err error) {
 	if out.Packages, err = pendingUpdates(ctx); err != nil {
 		return out, err
 	}
@@ -110,6 +128,34 @@ func (a *Agent) PackageList(ctx context.Context, in ops.PackageListIn) (out ops.
 	waiting, err := heldUpdates(ctx, out.Packages)
 	out.Packages = append(out.Packages, waiting...)
 	return out, err
+}
+
+// packageAnswer saves asking apt again, which takes seconds on a small server, while nothing that it reads has changed.
+type packageAnswer struct {
+	state string
+	list  ops.PackageListOut
+}
+
+var aptFiles = []string{
+	"/var/lib/dpkg/status", "/var/lib/apt/extended_states", "/var/lib/apt/lists/*_*", "/etc/apt/*", "/etc/apt/*.d/*",
+}
+
+// packageState changes with every one of the files. It is empty without any. A look that finds nothing new leaves them as they are.
+func packageState(patterns []string) string {
+	sum, found := sha256.New(), false
+	for _, pattern := range patterns {
+		files, _ := filepath.Glob(pattern) // the patterns are valid
+		for _, file := range files {
+			if info, err := os.Stat(file); err == nil {
+				found = true
+				_, _ = fmt.Fprintln(sum, file, info.Size(), info.ModTime().UnixNano())
+			}
+		}
+	}
+	if !found {
+		return ""
+	}
+	return string(sum.Sum(nil))
 }
 
 // pendingUpdates asks for a dry run, so held back and phased packages are left out as in the real upgrade.
@@ -123,7 +169,7 @@ func pendingUpdates(ctx context.Context) ([]ops.Package, error) {
 
 func simulateUpgrade(ctx context.Context, options ...string) ([]ops.Package, error) {
 	var stdout strings.Builder
-	args := append([]string{"--simulate", "-o", "Debug::NoLocking=1", "--with-new-pkgs"}, options...)
+	args := slices.Concat([]string{"--simulate", "-o", "Debug::NoLocking=1", "--with-new-pkgs"}, noAptCache, options)
 	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.AptGet, Args: append(args, "upgrade"), Stdout: &stdout}); err != nil {
 		return nil, fmt.Errorf("ask apt for the waiting updates: %w", err)
 	}
@@ -137,7 +183,7 @@ var managedRepos = []string{dockerRepo + "ubuntu", dockerRepo + "debian", crowds
 
 // markManaged counts updates from the panel's repositories as security updates. The simulation doesn't name those reliably.
 func markManaged(ctx context.Context, packages []ops.Package) error {
-	args := []string{"madison", "--"}
+	args := append(slices.Clone(noAptCache), "madison", "--")
 	fixed := len(args)
 	for _, p := range packages {
 		if !p.Security {
@@ -175,7 +221,7 @@ func managedVersions(table string) map[string]bool {
 }
 
 // Inst curl [8.5.0-2ubuntu10] (8.5.0-2ubuntu10.6 Ubuntu:24.04/noble-updates, Ubuntu:24.04/noble-security [amd64])
-var instLine = regexp.MustCompile(`(?m)^Inst (\S+)(?: \[([^\]]*)\])? \((\S+) ([^)]*)\)`)
+var instLine = lazyre.New(`(?m)^Inst (\S+)(?: \[([^\]]*)\])? \((\S+) ([^)]*)\)`)
 
 func parseSimulation(text string) []ops.Package {
 	packages := []ops.Package{}

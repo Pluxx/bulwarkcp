@@ -9,12 +9,12 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"regexp"
 	"strings"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 )
 
 // rclone runs only inside a sealed unit, started by restic or by this helper. It gets its configuration, with the token, in a file in the
@@ -33,7 +33,7 @@ func isCloud(repository string) bool {
 
 // signInRefused looks for what Google and Microsoft answer to a token or app they don't accept (RFC 6749, section 5.2). A failed
 // connection has none of these words.
-var refusedSignIn = regexp.MustCompile(`\b(invalid_grant|invalid_client|unauthorized_client|interaction_required|InvalidAuthenticationToken)\b`)
+var refusedSignIn = lazyre.New(`\b(invalid_grant|invalid_client|unauthorized_client|interaction_required|InvalidAuthenticationToken)\b`)
 
 func signInRefused(output string) bool { return refusedSignIn.MatchString(output) }
 
@@ -118,7 +118,7 @@ func cloudValues(kind string, c ops.CloudAccount) [][2]string {
 	return values
 }
 
-var awsHost = regexp.MustCompile(`\As3[.-](?:dualstack\.)?([a-z0-9-]+)\.amazonaws\.com\z`)
+var awsHost = lazyre.New(`\As3[.-](?:dualstack\.)?([a-z0-9-]+)\.amazonaws\.com\z`)
 
 func (s storage) s3(address string) (values [][2]string, folder string, err error) {
 	u, err := url.Parse(address)

@@ -3,10 +3,10 @@ package server
 import (
 	"errors"
 	"path"
-	"regexp"
 	"strings"
 
 	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/render"
 )
 
@@ -21,10 +21,10 @@ const (
 
 var (
 	// Files that nginx can't open are reported in the format of its log.
-	nginxProblem = regexp.MustCompile(`^(?:nginx:|\d{4}/\S+ \S+) \[(?:emerg|alert|crit|error)\] (?:\d+#\d+: )?(.+?)(?: in (/\S+):(\d+))?$`)
-	quotedPart   = regexp.MustCompile(`".*"|".*`)
-	quotedPath   = regexp.MustCompile(`"/[\w./-]*"`)
-	sshdProblem  = regexp.MustCompile(`^/\S+?:? line \d+: [A-Za-z ]+`)
+	nginxProblem = lazyre.New(`^(?:nginx:|\d{4}/\S+ \S+) \[(?:emerg|alert|crit|error)\] (?:\d+#\d+: )?(.+?)(?: in (/\S+):(\d+))?$`)
+	quotedPart   = lazyre.New(`".*"|".*`)
+	quotedPath   = lazyre.New(`"/[\w./-]*"`)
+	sshdProblem  = lazyre.New(`^/\S+?:? line \d+: [A-Za-z ]+`)
 )
 
 // nginxError explains why nginx refuses the config. own is the vhost of the site that somebody changes, or empty: only its content
@@ -60,13 +60,13 @@ func sshdError(err error) error {
 }
 
 var (
-	databaseProblem = regexp.MustCompile(`^(?:ERROR\b|FATAL:|psql:.*(?:ERROR|FATAL|error):|pg_dump: error:|mariadb(?:-dump)?:|mysqldump:)`)
-	dumpQuery       = regexp.MustCompile(`execute '.*?': `)
+	databaseProblem = lazyre.New(`^(?:ERROR\b|FATAL:|psql:.*(?:ERROR|FATAL|error):|pg_dump: error:|mariadb(?:-dump)?:|mysqldump:)`)
+	dumpQuery       = lazyre.New(`execute '.*?': `)
 	// What follows can be a part of the statement.
-	statementPart = regexp.MustCompile(`(?i)\b(?:near|query was|LINE \d+:|invalid command)\b.*`)
+	statementPart = lazyre.New(`(?i)\b(?:near|query was|LINE \d+:|invalid command)\b.*`)
 	// The word before the name of something that may be shown.
-	namedThing = regexp.MustCompile(`(?i)\b(?:tables?|database|column|user|relation|role|schema|extension|type|function|collation:?|character set:?|engine|key|constraint|index|view|sequence|language|parameter) $`)
-	plainName  = regexp.MustCompile(`^[\w.$-]{1,128}$`)
+	namedThing = lazyre.New(`(?i)\b(?:tables?|database|column|user|relation|role|schema|extension|type|function|collation:?|character set:?|engine|key|constraint|index|view|sequence|language|parameter) $`)
+	plainName  = lazyre.New(`^[\w.$-]{1,128}$`)
 )
 
 // databaseError is for the clients of MariaDB and PostgreSQL.

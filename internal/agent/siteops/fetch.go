@@ -13,7 +13,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -22,6 +21,7 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 )
 
 // KnownHosts are the published host keys of github.com, gitlab.com and bitbucket.org.
@@ -53,7 +53,7 @@ type treeLimits struct {
 	bytes int64
 }
 
-var commitHash = regexp.MustCompile(`\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z`)
+var commitHash = lazyre.New(`\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z`)
 
 // FetchGroup marks services whose addresses strangers choose, for local-ports.tmpl: of this server itself they reach only what is public
 // anyway, although systemd can't filter ports. The group owns nothing.

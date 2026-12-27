@@ -5,6 +5,7 @@
   import { messages } from '#lib/i18n/index.ts';
   import { allowed } from '#lib/session.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
+  import Icon from '#lib/ui/Icon.svelte';
   import Load from '#lib/ui/Load.svelte';
   import Section from '#lib/ui/Section.svelte';
   import State from '#lib/ui/State.svelte';
@@ -12,11 +13,12 @@
   import Time from '#lib/ui/Time.svelte';
   import AlertAction from './AlertAction.svelte';
   import AlertItem from './AlertItem.svelte';
-  import { alertsOptions, type Alert } from './alerts.ts';
+  import AlertRead from './AlertRead.svelte';
+  import { alertsOptions, markRead, type Alert } from './alerts.ts';
 
   const t = messages('monitoring.alerts', {
     open: 'Open alerts', past: 'Past alerts', filter: 'Filter past alerts', severity: 'Severity', what: 'Alert', opened: 'Opened', lasted: 'Lasted',
-    calm: 'No open alerts', calmText: 'Full disks, stopped services, failing certificates and backups show up here.', channels: 'Notification channels', none: 'No past alerts', ask: 'What does this alert mean and how do I solve it? {alert}',
+    calm: 'No open alerts', calmText: 'Full disks, stopped services, failing certificates and backups show up here.', channels: 'Notification channels', readAll: 'Mark all as read', none: 'No past alerts', ask: 'What does this alert mean and how do I solve it? {alert}',
   });
   const RANK = ['info', 'warning', 'critical'];
   const query = createQuery(() => alertsOptions(false));
@@ -38,11 +40,11 @@
   {#snippet children(alerts)}
     {const current = $derived(urgent(alerts))}
     <Section title={t('open')}>
-      {#snippet actions()}{#if allowed('listChannels')}<a class="link text-[13px]" href="/monitoring/channels">{t('channels')}</a>{/if}{/snippet}
+      {#snippet actions()}{#if current.some((alert) => !alert.read)}<button type="button" class="btn btn-sm" onclick={() => markRead(current)}><Icon name="check" />{t('readAll')}</button>{/if}{#if allowed('listChannels')}<a class="link text-[13px]" href="/monitoring/channels">{t('channels')}</a>{/if}{/snippet}
       {#if current.length === 0}<EmptyState icon="circle-check" heading="h3" title={t('calm')} text={t('calmText')} />{/if}
       <ul class="space-y-2 p-2">
         {#each current as alert (alert.id)}
-          <AlertItem {alert} heading="h3"><AlertAction {alert} /><AskButton subject={alert.title} question={`${t('ask', { alert: alert.title })}\n${alert.detail}`} /></AlertItem>
+          <AlertItem {alert} heading="h3"><AlertAction {alert} /><AskButton subject={alert.title} question={`${t('ask', { alert: alert.title })}\n${alert.detail}`} /><AlertRead {alert} /></AlertItem>
         {/each}
       </ul>
     </Section>

@@ -6,12 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -276,9 +277,9 @@ func eachPair(n *yaml.Node, fn func(key string, value *yaml.Node)) {
 func isNull(n *yaml.Node) bool { return n.Kind == yaml.ScalarNode && n.ShortTag() == "!!null" }
 
 var (
-	composeName  = regexp.MustCompile(`\A[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}\z`)
-	composeImage = regexp.MustCompile(`\A[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,300}\z`)
-	imageDigest  = regexp.MustCompile(`@sha256:[0-9a-f]{64}\z`)
+	composeName  = lazyre.New(`\A[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}\z`)
+	composeImage = lazyre.New(`\A[a-zA-Z0-9][a-zA-Z0-9_./:@-]{0,300}\z`)
+	imageDigest  = lazyre.New(`@sha256:[0-9a-f]{64}\z`)
 )
 
 // project checks the top level.

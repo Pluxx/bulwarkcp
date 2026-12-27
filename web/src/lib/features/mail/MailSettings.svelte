@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { maskEmails } from '#lib/mask.ts';
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
@@ -89,7 +90,7 @@
       <div class="grid gap-4 max-xl:order-first">
         {#if !mail.host}<Notice type="warning">{t('setUp')}</Notice>{/if}
         {#if allowed('testMail') && mail.host}
-          <Section title={t('test')} text={t('testText', { email: session.user?.email ?? '' })}>
+          <Section title={t('test')} text={t('testText', { email: maskEmails(session.user?.email ?? '') })}>
             <form class="grid gap-3 p-4" onsubmit={test.submit}>
               {#if test.message}<Notice type="error">{test.message}</Notice>{/if}
               {#if draft.dirty || password}<p class="text-[13px] text-muted">{t('unsaved')}</p>{/if}

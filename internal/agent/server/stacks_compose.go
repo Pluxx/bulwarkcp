@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -359,7 +359,7 @@ func parseContainers(text string) ([]ops.Container, error) {
 	return list, nil
 }
 
-var terminalCodes = regexp.MustCompile(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])`)
+var terminalCodes = lazyre.New(`\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])`)
 
 const (
 	maxLineBytes   = 4096
@@ -386,7 +386,7 @@ func cleanLines(text string, most int) []string {
 	return lines
 }
 
-var logTime = regexp.MustCompile(`\A[^|]{1,200}\| (\d{4}-\d\d-\d\dT[0-9:.]+Z) `)
+var logTime = lazyre.New(`\A[^|]{1,200}\| (\d{4}-\d\d-\d\dT[0-9:.]+Z) `)
 
 // byTime merges the containers' logs, which Compose prints one after the other.
 func byTime(lines []string) []string {

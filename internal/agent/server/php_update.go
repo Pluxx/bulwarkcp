@@ -9,7 +9,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/render"
 )
 
@@ -53,7 +53,7 @@ func installedPHP(ctx context.Context) (map[string]phpSet, error) {
 	return parseInstalledPHP(stdout.String()), err
 }
 
-var phpPackage = regexp.MustCompile(`\Aphp([78]\.[0-9]{1,2})(-[a-z0-9.+-]+)?\z`)
+var phpPackage = lazyre.New(`\Aphp([78]\.[0-9]{1,2})(-[a-z0-9.+-]+)?\z`)
 
 func parseInstalledPHP(text string) map[string]phpSet {
 	sets := map[string]phpSet{}
@@ -291,11 +291,11 @@ func phpJournal(ctx context.Context, unit, pattern string, from, to time.Time) (
 const unitFailure = "Failed with result"
 
 var (
-	phpErrorLine = regexp.MustCompile(`PHP (Fatal|Parse|Core|Startup)|exited (on signal|with code [1-9])`)
+	phpErrorLine = lazyre.New(`PHP (Fatal|Parse|Core|Startup)|exited (on signal|with code [1-9])`)
 	// Limits that a busy hour reaches with any version.
-	phpLimit   = regexp.MustCompile(`Allowed memory size|Maximum execution time`)
-	phpCrash   = regexp.MustCompile(`\A\[WARNING\] \[pool [^\]]+\] child [0-9]+ exited (on signal|with code [1-9])`)
-	phpDetails = regexp.MustCompile(`"[^"]*"|'[^']*'|[0-9]+`)
+	phpLimit   = lazyre.New(`Allowed memory size|Maximum execution time`)
+	phpCrash   = lazyre.New(`\A\[WARNING\] \[pool [^\]]+\] child [0-9]+ exited (on signal|with code [1-9])`)
+	phpDetails = lazyre.New(`"[^"]*"|'[^']*'|[0-9]+`)
 )
 
 // phpErrorRepeats keeps a single odd request from undoing a security update.

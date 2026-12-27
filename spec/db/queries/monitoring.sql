@@ -90,6 +90,16 @@ UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ? WHERE id = ?;
 UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING *;
 -- name: SetAlertNotified :exec
 UPDATE alerts SET notified = 1 WHERE id = ?;
+-- name: GetVisit :one
+SELECT * FROM visits WHERE user_id = ?;
+-- name: SetVisit :exec
+INSERT INTO visits (user_id, seen_at, before_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET seen_at = excluded.seen_at, before_at = excluded.before_at;
+-- name: ListAlertReads :many
+SELECT alert_id FROM alert_reads WHERE user_id = ?;
+-- name: ReadAlert :exec
+INSERT INTO alert_reads (alert_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING;
+-- name: ForgetAlertReads :exec
+DELETE FROM alert_reads WHERE alert_id = ?;
 -- name: DeleteOldAlerts :exec
 DELETE FROM alerts WHERE resolved_at > 0 AND resolved_at < ?;
 

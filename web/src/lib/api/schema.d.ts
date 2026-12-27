@@ -3148,6 +3148,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/alerts/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark alerts as read, for this account only */
+        post: operations["readAlerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/uptime": {
         parameters: {
             query?: never;
@@ -5355,10 +5372,21 @@ export interface components {
             alerts: components["schemas"]["Alert"][];
             jobs: components["schemas"]["Job"][];
             customer?: components["schemas"]["CustomerAccount"];
+            last_visit?: components["schemas"]["LastVisit"];
             /** @description Latest value per metric id */
             now?: {
                 [key: string]: number;
             };
+        };
+        /** @description For admins, from their second visit on */
+        LastVisit: {
+            /** Format: int64 */
+            at: number;
+            /** @description To the panel since then */
+            failed_sign_ins: number;
+        };
+        AlertsReadInput: {
+            ids: number[];
         };
         Alert: {
             /** Format: int64 */
@@ -5373,6 +5401,8 @@ export interface components {
             resolved_at: number;
             /** Format: int64 */
             site_id?: number;
+            /** @description By this account. An alert that gets worse is new again */
+            read: boolean;
             /** @description path of the panel page where a person can act, with the object in the query, such as /certificates?site=3 */
             page?: string;
         };
@@ -12000,6 +12030,29 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Alert"][];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertsReadInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

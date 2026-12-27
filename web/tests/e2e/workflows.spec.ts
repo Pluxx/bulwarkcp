@@ -211,7 +211,7 @@ test('alerts that cannot be loaded are no good news', async ({ page, start }) =>
   await expect(page.getByText('Everything is fine.')).toHaveCount(0);
   await page.unroute(/\/api\/alerts/);
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('button', { name: '3 open alerts' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '3 new alerts' })).toBeVisible();
 });
 
 test('a setup link pasted into the open setup page works', async ({ page, start }) => {

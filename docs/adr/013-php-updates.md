@@ -2,7 +2,7 @@
 
 Status: accepted and built 2026-12-24.
 
-With automatic security updates on, the panel looks for updates every 6 hours and installs those for security. PHP moves only within its version
+With automatic security updates on, the panel looks for updates every 30 minutes (0.1.4; before that every 6 hours) and installs those for security. PHP moves only within its version
 (8.4.11 to 8.4.12, never 8.4 to 8.5). Then every site whose program was replaced restarts, also when another tool did the update.
 
 - **Check**: 2, 10, 30 and 60 minutes later the agent compares the errors in the journal with those of the 7 days before. An error counts when its kind

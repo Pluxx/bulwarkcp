@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/lazyre"
 	"bulwarkcp/internal/render"
 	"bulwarkcp/internal/sshports"
 )
@@ -161,7 +161,7 @@ func settleSSHPorts(ctx context.Context, nft nftRunner) error {
 	return nil
 }
 
-var sshPortsLine = regexp.MustCompile(`(?m)^(\tset ssh_ports \{ type inet_service;)[^\n]*$`)
+var sshPortsLine = lazyre.New(`(?m)^(\tset ssh_ports \{ type inet_service;)[^\n]*$`)
 
 // withSSHPorts changes one line of what firewallTemplate has written.
 func withSSHPorts(rules string, ports []uint16) string {

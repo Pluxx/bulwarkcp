@@ -10,11 +10,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/lazyre"
 )
 
 const (
@@ -25,14 +25,14 @@ const (
 )
 
 var (
-	composerVersion = regexp.MustCompile(`const VERSION = '([0-9]+\.[0-9]+\.[0-9]+)'`)
-	tagVersion      = regexp.MustCompile(`\A\s*v?([0-9]+\.[0-9]+\.[0-9]+)\s*\z`)
+	composerVersion = lazyre.New(`const VERSION = '([0-9]+\.[0-9]+\.[0-9]+)'`)
+	tagVersion      = lazyre.New(`\A\s*v?([0-9]+\.[0-9]+\.[0-9]+)\s*\z`)
 	errPhar         = errors.New("not a readable PHP archive")
 )
 
 type pharTool struct {
 	id, file, inside string
-	version          *regexp.Regexp
+	version          *lazyre.Regexp
 }
 
 var (

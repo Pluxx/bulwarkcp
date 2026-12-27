@@ -454,6 +454,15 @@ func (q *Queries) FirstFineSample(ctx context.Context, arg FirstFineSampleParams
 	return items, nil
 }
 
+const forgetAlertReads = `-- name: ForgetAlertReads :exec
+DELETE FROM alert_reads WHERE alert_id = ?
+`
+
+func (q *Queries) ForgetAlertReads(ctx context.Context, alertID int64) error {
+	_, err := q.db.ExecContext(ctx, forgetAlertReads, alertID)
+	return err
+}
+
 const getAlert = `-- name: GetAlert :one
 SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause FROM alerts WHERE id = ?
 `
@@ -521,6 +530,17 @@ func (q *Queries) GetUptimeCheck(ctx context.Context, id int64) (UptimeCheck, er
 	return i, err
 }
 
+const getVisit = `-- name: GetVisit :one
+SELECT user_id, seen_at, before_at FROM visits WHERE user_id = ?
+`
+
+func (q *Queries) GetVisit(ctx context.Context, userID int64) (Visit, error) {
+	row := q.db.QueryRowContext(ctx, getVisit, userID)
+	var i Visit
+	err := row.Scan(&i.UserID, &i.SeenAt, &i.BeforeAt)
+	return i, err
+}
+
 const latestSample = `-- name: LatestSample :many
 SELECT at, sample FROM metrics WHERE at >= ? ORDER BY at DESC LIMIT 1
 `
@@ -538,6 +558,33 @@ func (q *Queries) LatestSample(ctx context.Context, at int64) ([]Metric, error) 
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAlertReads = `-- name: ListAlertReads :many
+SELECT alert_id FROM alert_reads WHERE user_id = ?
+`
+
+func (q *Queries) ListAlertReads(ctx context.Context, userID int64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listAlertReads, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var alert_id int64
+		if err := rows.Scan(&alert_id); err != nil {
+			return nil, err
+		}
+		items = append(items, alert_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -744,6 +791,20 @@ func (q *Queries) OpenAlert(ctx context.Context, key string) (Alert, error) {
 	return i, err
 }
 
+const readAlert = `-- name: ReadAlert :exec
+INSERT INTO alert_reads (alert_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING
+`
+
+type ReadAlertParams struct {
+	AlertID int64
+	UserID  int64
+}
+
+func (q *Queries) ReadAlert(ctx context.Context, arg ReadAlertParams) error {
+	_, err := q.db.ExecContext(ctx, readAlert, arg.AlertID, arg.UserID)
+	return err
+}
+
 const requestsByDomain = `-- name: RequestsByDomain :many
 SELECT domain, CAST(sum(requests) AS INTEGER) AS requests, CAST(sum(bytes) AS INTEGER) AS bytes, CAST(sum(ms_total) AS INTEGER) AS ms_total,
     CAST(sum(s4xx) AS INTEGER) AS s4xx, CAST(sum(s5xx) AS INTEGER) AS s5xx
@@ -925,6 +986,21 @@ func (q *Queries) SetUptimeResult(ctx context.Context, arg SetUptimeResultParams
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setVisit = `-- name: SetVisit :exec
+INSERT INTO visits (user_id, seen_at, before_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET seen_at = excluded.seen_at, before_at = excluded.before_at
+`
+
+type SetVisitParams struct {
+	UserID   int64
+	SeenAt   int64
+	BeforeAt int64
+}
+
+func (q *Queries) SetVisit(ctx context.Context, arg SetVisitParams) error {
+	_, err := q.db.ExecContext(ctx, setVisit, arg.UserID, arg.SeenAt, arg.BeforeAt)
+	return err
 }
 
 const siteRequests = `-- name: SiteRequests :many

@@ -182,7 +182,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   getDashboard: ({ world }): S['Dashboard'] => ({
     ...customerOf(world),
     sites: world.sites.filter((s) => s.state !== 'trashed').length, sites_failed: world.sites.filter((s) => s.state === 'failed').length, stacks: world.stacks.length, databases: world.databases.length,
-    certificates_expiring: 1, ...(world.user.role === 'customer' ? { updates: 0, security_updates: 0, reboot_required: false } : { updates: 11, security_updates: 4, reboot_required: true }), alerts: world.alerts.filter((a) => !a.resolved_at), jobs: world.jobs.slice(0, 8),
+    certificates_expiring: 1, ...(world.user.role === 'customer' ? { updates: 0, security_updates: 0, reboot_required: false } : { updates: 11, security_updates: 4, reboot_required: true, ...(world.user.role !== 'viewer' && world.user.role !== 'developer' && { last_visit: { at: Math.floor(Date.now() / 1000) - 50_000, failed_sign_ins: 12 } }) }), alerts: world.alerts.filter((a) => !a.resolved_at), jobs: world.jobs.slice(0, 8),
     ...(world.user.role !== 'customer' && { now: Object.fromEntries(world.catalog.filter((m) => m.enabled).map((m) => [m.id, valueAt(m, world.now())])) }),
   }),
   getMetrics({ world, query }) {
@@ -326,6 +326,9 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     return startJob(world, 'system.benchmark', 'Run the benchmark', { onDone: () => (world.benchmarks.unshift(benchmark(world.now(), body)), world.emit('system', {}, null)) });
   },
   listPorts: () => [{ port: 22, protocol: 'tcp', address: '0.0.0.0', process: 'sshd' }, { port: 443, protocol: 'tcp', address: '0.0.0.0', process: 'nginx' }, { port: 8443, protocol: 'tcp', address: '127.0.0.1', process: 'bulwarkcp-api' }],
+  readAlerts({ world, body }) {
+    for (const alert of world.alerts) alert.read ||= body.ids.includes(alert.id);
+  },
   listAlerts: ({ world, query }) => world.alerts.filter((a) => query.get('open') !== 'true' || !a.resolved_at),
   listUptime: ({ world, query }) => world.uptime.filter((u) => !query.get('site_id') || u.site_id === Number(query.get('site_id'))),
   createUptime({ world, body }) {

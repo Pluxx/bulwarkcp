@@ -2,34 +2,35 @@ package redact
 
 import (
 	"net/netip"
-	"regexp"
 	"slices"
 	"strings"
+
+	"bulwarkcp/internal/lazyre"
 )
 
 // Files and commands that hold a secret at a fixed place, and names that stand in a field of their own.
 var (
 	// .netrc. A host without a dot counts only where a file or a quoted text starts, else "this machine needs a login …" would match.
-	netrc = regexp.MustCompile(`(?m)(?:(?:^[ \t]*|["'])(?:machine\s{1,40}\S{1,255}|default)|\bmachine\s{1,40}[^\s.\d]{0,64}[.\d]\S{0,255})(?:\s{1,40}(?:login|account)\s{1,40}\S{1,255}){1,2}\s{1,40}password\s{1,40}("[^"\n]*"|\S+)`)
+	netrc = lazyre.New(`(?m)(?:(?:^[ \t]*|["'])(?:machine\s{1,40}\S{1,255}|default)|\bmachine\s{1,40}[^\s.\d]{0,64}[.\d]\S{0,255})(?:\s{1,40}(?:login|account)\s{1,40}\S{1,255}){1,2}\s{1,40}password\s{1,40}("[^"\n]*"|\S+)`)
 	// .pgpass: host:port:database:user:password. Only ports of PostgreSQL, because "file:12:5:warning:text" looks the same.
-	pgpass = regexp.MustCompile(`(?m)(?:^|[\s"'=])(?:[\w./*-]{1,255}|\[[\da-fA-F:.]{2,45}\]):(?:54\d\d|643\d|\*):(?:[^:\s\\]|\\.){1,255}:(?:[^:\s\\]|\\.){1,255}:(\S+)`)
+	pgpass = lazyre.New(`(?m)(?:^|[\s"'=])(?:[\w./*-]{1,255}|\[[\da-fA-F:.]{2,45}\]):(?:54\d\d|643\d|\*):(?:[^:\s\\]|\\.){1,255}:(?:[^:\s\\]|\\.){1,255}:(\S+)`)
 	// "sendmail -ap password", "openssl enc -k password", also as a list of arguments
-	mailFlag    = regexp.MustCompile(`(?i)\b(?:sendmail|ssmtp|msmtp|swaks)\b[^\n|;&]{0,500}?[\s"']-ap(?:["'][ \t]*,[ \t]*|[ \t]+|=)?`)
-	opensslFlag = regexp.MustCompile(`\bopenssl\b[^\n|;&]{0,500}?[\s"']-[kK](?:["'][ \t]*,[ \t]*|[ \t]+)`)
+	mailFlag    = lazyre.New(`(?i)\b(?:sendmail|ssmtp|msmtp|swaks)\b[^\n|;&]{0,500}?[\s"']-ap(?:["'][ \t]*,[ \t]*|[ \t]+|=)?`)
+	opensslFlag = lazyre.New(`\bopenssl\b[^\n|;&]{0,500}?[\s"']-[kK](?:["'][ \t]*,[ \t]*|[ \t]+)`)
 	// "user:password@host", without the name of a protocol
-	signInAt = regexp.MustCompile(`(?m)(?:^|[\s"'=(,]|//)([\w.-]{1,64}):([^\s"'<>\[][^\s"'<>]{1,255})`)
-	hostAt   = regexp.MustCompile(`^@([\w-]{1,63}(?:\.[\w-]{1,63}){0,8})(:\d{1,5}\b|/\w)?`)
-	inputTag = regexp.MustCompile(`(?i)<input\b(?:[^<>"']|"[^"]*"|'[^']*')*`)
-	isInput  = regexp.MustCompile(`(?i)\btype\s*=\s*["']?password\b`)
-	isButton = regexp.MustCompile(`(?i)\btype\s*=\s*["']?(?:submit|button|reset|image|checkbox|radio)\b`)
-	inputID  = regexp.MustCompile(`(?i)\s(?:name|id)\s*=\s*["']?([\w.\[\]-]+)`)
-	inputVal = regexp.MustCompile(`(?i)\svalue\s*=\s*`)
+	signInAt = lazyre.New(`(?m)(?:^|[\s"'=(,]|//)([\w.-]{1,64}):([^\s"'<>\[][^\s"'<>]{1,255})`)
+	hostAt   = lazyre.New(`^@([\w-]{1,63}(?:\.[\w-]{1,63}){0,8})(:\d{1,5}\b|/\w)?`)
+	inputTag = lazyre.New(`(?i)<input\b(?:[^<>"']|"[^"]*"|'[^']*')*`)
+	isInput  = lazyre.New(`(?i)\btype\s*=\s*["']?password\b`)
+	isButton = lazyre.New(`(?i)\btype\s*=\s*["']?(?:submit|button|reset|image|checkbox|radio)\b`)
+	inputID  = lazyre.New(`(?i)\s(?:name|id)\s*=\s*["']?([\w.\[\]-]+)`)
+	inputVal = lazyre.New(`(?i)\svalue\s*=\s*`)
 	// "name: DB_PASSWORD" and then "value: …", in JSON, YAML, PHP or the output of SQL
-	namedPair = regexp.MustCompile(`\b(?:name|key|option_name|meta_key)[\\"']*[ \t]*(?:=>|[:=])[ \t]*[\\"']*([\w.-]+)[\\"']*[ \t]*,?\s{0,80}[\\"']*(?:value|val|option_value|meta_value)[\\"']*[ \t]*(?:=>|[:=])[ \t]*`)
+	namedPair = lazyre.New(`\b(?:name|key|option_name|meta_key)[\\"']*[ \t]*(?:=>|[:=])[ \t]*[\\"']*([\w.-]+)[\\"']*[ \t]*,?\s{0,80}[\\"']*(?:value|val|option_value|meta_value)[\\"']*[ \t]*(?:=>|[:=])[ \t]*`)
 	// what may stand before a value that goes on in the next lines. The name must start the line, so that no visitor can hide lines of a log.
-	ownLine  = regexp.MustCompile(`^[ \t]*(?:(?:export|const|-)[ \t]+|define\([ \t]*)?[\w.\[\]$>"'-]*[ \t]*(?:=>|[:=,])[ \t]*$`)
-	lineDone = regexp.MustCompile(`^[ \t]*[,;)\]}]*[ \t\r]*(?:\n|$)`)
-	heredoc  = regexp.MustCompile(`(?m)^[ \t]*(?:(?:export|const|-)[ \t]+)?([\w.\[\]$>"'-]+)[ \t]*(?:=>|[:=])[ \t]*["']?(?:(?:\$\(|` + "`" + `)[ \t]*cat[ \t]+)?<<[<~-]?[ \t]*["']?(\w+)["']?[ \t\r]*\n`)
+	ownLine  = lazyre.New(`^[ \t]*(?:(?:export|const|-)[ \t]+|define\([ \t]*)?[\w.\[\]$>"'-]*[ \t]*(?:=>|[:=,])[ \t]*$`)
+	lineDone = lazyre.New(`^[ \t]*[,;)\]}]*[ \t\r]*(?:\n|$)`)
+	heredoc  = lazyre.New(`(?m)^[ \t]*(?:(?:export|const|-)[ \t]+)?([\w.\[\]$>"'-]+)[ \t]*(?:=>|[:=])[ \t]*["']?(?:(?:\$\(|` + "`" + `)[ \t]*cat[ \t]+)?<<[<~-]?[ \t]*["']?(\w+)["']?[ \t\r]*\n`)
 )
 
 // Fields of an object that name a secret, with the fields that hold it.
@@ -53,7 +54,7 @@ func credentialSpans(s string, list bool) []span {
 		}
 		add(m[0], m[2], end)
 	}
-	for find, words := range map[*regexp.Regexp][]string{mailFlag: {"sendmail", "ssmtp", "msmtp", "swaks"}, opensslFlag: {"openssl"}} {
+	for find, words := range map[*lazyre.Regexp][]string{mailFlag: {"sendmail", "ssmtp", "msmtp", "swaks"}, opensslFlag: {"openssl"}} {
 		for _, m := range matches(find, s, linesWith(s, words...), 0) {
 			if m[1] < len(s) && s[m[1]] != '-' && s[m[1]] != '\n' {
 				add(m[0], m[1], 0)
@@ -89,11 +90,11 @@ var (
 	notUser = []string{"from", "to", "cc", "bcc", "by", "for", "user", "mail", "email", "mailto", "login", "ssh", "sshd", "scp", "sftp", "rsync", "host", "http", "https", "npm", "workspace", "git", "pkg", "file", "link", "patch", "image"}
 	// people who sign in to a database or a server, whatever their password looks like
 	knownUser = []string{"root", "admin", "administrator", "postgres", "mysql", "mariadb", "redis", "mongo", "rabbitmq", "guest"}
-	notHost   = regexp.MustCompile(`^(?:sha\d+|pts|v?\d[\w.-]*|latest|next)$`)
-	emailPart = regexp.MustCompile(`^(?:[\p{L}\p{N}._%+-]+@[\w-]+(?:\.[\w-]+)+[,;])*[\p{L}\p{N}._%+-]+$`)
+	notHost   = lazyre.New(`^(?:sha\d+|pts|v?\d[\w.-]*|latest|next)$`)
+	emailPart = lazyre.New(`^(?:[\p{L}\p{N}._%+-]+@[\w-]+(?:\.[\w-]+)+[,;])*[\p{L}\p{N}._%+-]+$`)
 	// a port, a line of a file, the rest of a time, a path or another address
-	notPassword = regexp.MustCompile(`^(?:\d{1,5}[:/]|/|[a-zA-Z][\w+.-]*://)`)
-	lowerWord   = regexp.MustCompile(`^[a-z._:/@-]*$`)
+	notPassword = lazyre.New(`^(?:\d{1,5}[:/]|/|[a-zA-Z][\w+.-]*://)`)
+	lowerWord   = lazyre.New(`^[a-z._:/@-]*$`)
 )
 
 // passwordEnd returns the length of the password in what follows "user:", which may hold an @ itself, or 0.
