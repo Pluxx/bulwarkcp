@@ -9,6 +9,7 @@ import { backupHandlers } from './backups.ts';
 import { careHandlers, catalogOf } from './care.ts';
 import { dailyServerHandlers } from './daily-server.ts';
 import { certificateHandlers } from './certificates.ts';
+import { appHandlers, appStack } from './container-apps.ts';
 import { databaseHandlers, frankenVersion, mockComponents } from './databases.ts';
 import { dockerHandlers } from './docker.ts';
 import { firewallHandlers } from './firewall.ts';
@@ -65,7 +66,7 @@ function sessionInfo(world: World): S['SessionInfo'] {
 }
 
 /** Runs through its log lines and then ends; "fail" in the title makes it fail. */
-export function startJob(world: World, kind: string, title: string, { siteId, stackId, onDone }: { siteId?: number; stackId?: number; onDone?: (job: S['Job']) => void } = {}): S['JobRef'] {
+export function startJob(world: World, kind: string, title: string, { siteId, stackId, fails, onDone, onFail }: { siteId?: number; stackId?: number; /** Its error. */ fails?: string; onDone?: (job: S['Job']) => void; onFail?: () => void } = {}): S['JobRef'] {
   const id = world.id();
   const job: S['Job'] = { id, kind, title, state: 'queued', cancelable: !mustFinish(kind), actor: world.user.email, error: '', run_after: 0, created_at: world.now(), started_at: 0, finished_at: 0, ...(siteId && { site_id: siteId }), ...(stackId && { stack_id: stackId }) };
   world.jobs.unshift(job);
@@ -86,9 +87,10 @@ export function startJob(world: World, kind: string, title: string, { siteId, st
       setTimeout(step, 250).unref();
       return;
     }
-    const failed = /fail/i.test(title);
-    Object.assign(job, { state: failed ? 'failed' : 'done', cancelable: false, finished_at: world.now(), error: failed ? 'The mock job was asked to fail.' : '' });
-    if (!failed) onDone?.(job);
+    const failed = Boolean(fails) || /fail/i.test(title);
+    Object.assign(job, { state: failed ? 'failed' : 'done', cancelable: false, finished_at: world.now(), error: failed ? (fails ?? 'The mock job was asked to fail.') : '' });
+    if (failed) onFail?.();
+    else onDone?.(job);
     announce();
   };
   setTimeout(step, 150).unref();
@@ -103,11 +105,11 @@ const checkCode = (code: string) => {
   if (code !== '123456') throw new MockError(401, 'invalid', 'The code is wrong or was used already.', 'code');
 };
 
-function siteSummary({ id, name, config, state, disk_bytes, created_at, trashed_at, certificate, parent_id }: S['Site']): S['SiteSummary'] {
+function siteSummary({ id, name, config, state, disk_bytes, created_at, trashed_at, certificate, parent_id, container_app }: S['Site']): S['SiteSummary'] {
   const days = certificate ? (certificate.not_after - Date.now() / 1000) / DAY : 0;
   return {
     id, name, domain: config.domains[0] ?? name, kind: config.kind, state, tls: !certificate ? 'none' : days < 0 ? 'expired' : days < 14 ? 'expiring' : 'valid', disk_bytes, requests_24h: (id * 7919) % 90_000, errors_24h: (id * 31) % 60, created_at, trashed_at,
-    ...(config.php_version && { php_version: config.php_version }), ...(parent_id && { parent_id }),
+    ...(config.php_version && { php_version: config.php_version }), ...(parent_id && { parent_id }), ...(container_app && { container_app }),
   };
 }
 /** Shaped like the server's: one path on white. */
@@ -278,7 +280,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   listDnsAccounts: ({ world }) => world.dnsAccounts,
   deleteDnsAccount: ({ world, params }) => drop(world.dnsAccounts, params.id),
   listStacks: ({ world }) => world.stacks,
-  getStack: ({ world, params }) => { const stack = find(world.stacks, params.id); return { ...stack, modules: modulesOf(world, stack.recipe) }; },
+  getStack: ({ world, params }) => { const stack = find(world.stacks, params.id); return { ...stack, ...appStack(world, stack.id), modules: modulesOf(world, stack.recipe) }; },
   deleteStack: ({ world, params }) => startJob(world, 'stack.delete', `Delete ${find(world.stacks, params.id).name}`, { stackId: Number(params.id), onDone: () => (drop(world.stacks, params.id), world.emit('stack', {})) }),
   getStackLogs: ({ query }) => ({ lines: Array.from({ length: Math.min(Number(query.get('lines') ?? 200), 2000) }, (_, i) => `[01:0${i % 10}:12] [Server thread/INFO]: ${i % 40 === 7 ? `<Alex> ${'ha'.repeat(120)} <script>alert(1)</script>` : `There are ${i % 5} of a max of 20 players online`}`).filter((line) => line.includes(query.get('q') ?? '')) }),
   stackConsole: ({ body }) => ({ lines: [`> ${body.command}`, 'There are 3 of a max of 20 players online: Alex, Sam, Kim'] }),
@@ -388,6 +390,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   },
   // Each section keeps its own fixtures; they replace the simple ones above.
   ...siteHandlers,
+  ...appHandlers,
   ...dailySiteHandlers,
   ...databaseHandlers,
   ...certificateHandlers,

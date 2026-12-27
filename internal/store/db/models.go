@@ -99,6 +99,40 @@ type ApiToken struct {
 	LastUsedAt int64
 }
 
+type App struct {
+	SiteID         int64
+	StackID        int64
+	Config         string
+	EnvEnc         []byte
+	RegistryEnc    []byte
+	DatabaseEnc    []byte
+	DatabaseReady  int64
+	DatabaseDoomed int64
+	Release        int64
+	Slot           int64
+	NextRelease    int64
+	CreatedAt      int64
+}
+
+type AppRelease struct {
+	SiteID      int64
+	Number      int64
+	ImageNumber int64
+	State       string
+	Image       string
+	Digest      string
+	ImageID     string
+	CommitID    string
+	Config      string
+	EnvEnc      []byte
+	Size        int64
+	DumpSize    int64
+	Error       string
+	Actor       string
+	CreatedAt   int64
+	LiveAt      int64
+}
+
 type Audit struct {
 	ID        int64
 	At        int64

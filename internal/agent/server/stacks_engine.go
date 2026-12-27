@@ -121,6 +121,11 @@ func isGone(err error) bool {
 	return errors.As(err, &e) && e.Status == http.StatusNotFound
 }
 
+func isConflict(err error) bool {
+	var e *dockerError
+	return errors.As(err, &e) && e.Status == http.StatusConflict
+}
+
 // dockerContainers lists the running containers with these labels.
 func dockerContainers(ctx context.Context, labels []string) ([]dockerContainer, error) {
 	filters, err := json.Marshal(map[string][]string{"label": labels})
@@ -183,4 +188,44 @@ func dockerRequest(ctx context.Context, method, path string, body any) (*net.Uni
 		return nil, nil, &dockerError{resp.StatusCode, problem.Message}
 	}
 	return conn, resp.Body, nil
+}
+
+// dockerStream sends body, which may be long, and reads the messages that Docker answers with while it works. It reports a failure in
+// one of them, after the answer has begun with "200 OK".
+func dockerStream(ctx context.Context, path string, header http.Header, body io.Reader) error {
+	socket := strings.TrimPrefix(os.Getenv("DOCKER_HOST"), "unix://")
+	transport := &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "unix", socket)
+	}}
+	defer transport.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://docker"+path, body)
+	if err != nil {
+		return err
+	}
+	for key, values := range header {
+		req.Header[key] = values
+	}
+	resp, err := transport.RoundTrip(req)
+	if err != nil {
+		return fmt.Errorf("ask Docker: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= http.StatusBadRequest {
+		var problem struct{ Message string }
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&problem)
+		return &dockerError{resp.StatusCode, problem.Message}
+	}
+	for messages := json.NewDecoder(resp.Body); ; {
+		var m struct{ Error string }
+		err := messages.Decode(&m)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read Docker's answer: %w", err)
+		}
+		if m.Error != "" {
+			return errors.New(m.Error)
+		}
+	}
 }

@@ -56,6 +56,10 @@ func (d *dockerAgent) serve(conn net.Conn) {
 	if given := d.more[req.Op]; given != nil {
 		out = given
 	}
+	if refusal, ok := out.(*proto.Error); ok {
+		_ = proto.Write(conn, proto.Response{Done: true, Error: refusal})
+		return
+	}
 	switch req.Op {
 	case "stack.logs", "stack.exec":
 		out = map[string]any{"lines": d.out}

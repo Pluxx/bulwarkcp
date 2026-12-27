@@ -21,6 +21,7 @@
   import { APPS, isApp } from './apps.ts';
   import { hasProcess, openSite, siteUrl, tlsState } from './site.ts';
   import PutCode from './PutCode.svelte';
+  import AppTile from '../apps/AppTile.svelte';
   import SiteMetrics from './SiteMetrics.svelte';
   import SiteNotice from './SiteNotice.svelte';
   import SiteStart from './SiteStart.svelte';
@@ -36,7 +37,7 @@
     deploy: 'Last deploy', noDeploy: 'Not set up', setUp: 'Set up Git deploy', noDeployYet: 'Not deployed yet',
     certificate: 'Certificate', none: 'None', until: 'Valid until {date}', noCertText: 'Visitors see a warning or use plain HTTP', get: 'Get a certificate', manage: 'Certificates',
     backup: 'Last backup', noBackup: 'No backups', planBackup: 'Plan backups', backupFailed: 'The last attempt failed', backupRunning: 'A backup is running', backupOk: 'The last backup worked', secondFailed: 'The second backup failed', backupOff: 'The schedule is switched off', noBackupYet: 'Not run yet', backups: 'Backups',
-    about: 'About this site', kind: 'Kind', php: 'PHP {version}', franken: 'PHP {version} with FrankenPHP', static: 'Static files', app: 'App', proxy: 'Proxy', domains: 'Domains', redirects: 'Redirected here', command: 'Start command', port: 'Port', created: 'Created', docroot: 'Public folder', installed: 'Installed app', signIn: 'Sign in', newTab: '(opens in a new tab)', name: 'Site name', database: 'Database', databases: 'Databases',
+    about: 'About this site', kind: 'Kind', php: 'PHP {version}', franken: 'PHP {version} with FrankenPHP', static: 'Static files', app: 'App', proxy: 'Proxy', container: 'Container app', domains: 'Domains', redirects: 'Redirected here', command: 'Start command', port: 'Port', created: 'Created', docroot: 'Public folder', installed: 'Installed app', signIn: 'Sign in', newTab: '(opens in a new tab)', name: 'Site name', database: 'Database', databases: 'Databases',
     jobs: 'Recent jobs', allJobs: 'All jobs', noJobs: 'No jobs yet', noJobsText: 'Deploys, backups and changes of this site show up here.',
   });
   const open = openSite();
@@ -44,7 +45,7 @@
   const params = $derived({ params: { path: { site_id: site.id } } });
   const units = createQuery(() => ({ queryKey: keys.sites.sub(site.id, 'units'), queryFn: () => ok(api.GET('/sites/{site_id}/units', params)), enabled: hasProcess(site.config.kind) && site.state !== 'pending' }));
   const git = createQuery(() => ({ queryKey: keys.sites.sub(site.id, 'git'), queryFn: () => ok(api.GET('/sites/{site_id}/git', params)), enabled: allowed('getGitDeploy') && site.config.kind !== 'proxy' && site.state !== 'pending' }));
-  const backup = createQuery(() => ({ queryKey: keys.sites.sub(site.id, 'backup-status'), queryFn: () => ok(api.GET('/sites/{site_id}/backup-status', params)), enabled: allowed('getBackupStatus') }));
+  const backup = createQuery(() => ({ queryKey: keys.sites.sub(site.id, 'backup-status'), queryFn: () => ok(api.GET('/sites/{site_id}/backup-status', params)), enabled: allowed('getBackupStatus') && !site.container_app }));
   const jobs = createQuery(() => jobsOptions(site.id));
 
   const checks = createQuery(() => ({ ...uptimeOptions(), enabled: allowed('listUptime') }));
@@ -63,14 +64,14 @@
   const tls = $derived(tlsState(site));
   const app = $derived(isApp(site.app) ? APPS[site.app] : undefined);
   const facts = $derived<[string, string][]>([
-    [t('kind'), site.config.kind === 'php' ? t(site.config.php.runtime === 'frankenphp' ? 'franken' : 'php', { version: site.config.php_version }) : t(site.config.kind)],
+    [t('kind'), site.config.kind === 'php' ? t(site.config.php.runtime === 'frankenphp' ? 'franken' : 'php', { version: site.config.php_version }) : t(site.container_app ? 'container' : site.config.kind)],
     [t('domains'), site.config.domains.join(', ')],
     ...(site.config.redirect_domains.length ? [[t('redirects'), site.config.redirect_domains.join(', ')] as [string, string]] : []),
     ...(site.config.kind === 'php' || site.config.kind === 'static' ? [[t('docroot'), site.config.docroot] as [string, string]] : []),
     ...(site.config.kind === 'app' ? [[t('command'), joinCommand(site.config.command)] as [string, string]] : []),
-    ...(site.config.kind === 'app' || site.config.kind === 'proxy' ? [[t('port'), String(site.config.port)] as [string, string]] : []),
+    ...(site.config.kind === 'app' || (site.config.kind === 'proxy' && !site.container_app) ? [[t('port'), String(site.config.port)] as [string, string]] : []),
     [t('name'), site.name],
-    [t('folder'), `/srv/sites/${site.name}/app`],
+    ...(site.container_app ? [] : [[t('folder'), `/srv/sites/${site.name}/app`] as [string, string]]),
     [t('created'), date(site.created_at)],
   ]);
 </script>
@@ -80,6 +81,7 @@
 {#if git.data && !git.data.repository && site.state === 'active' && !running && allowed('listFiles')}<PutCode {site} />{/if}
 
 <ul class="grid grid-cols-2 gap-2 wrap-break-word hyphens-auto sm:grid-cols-3 sm:gap-3 lg:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]">
+  {#if site.container_app}{#if allowed('getApp')}<AppTile siteId={site.id} />{/if}{:else}
   <Tile icon="activity" label={t('process')} loading={units.isLoading} failed={units.isError}>
     {#if !hasProcess(site.config.kind)}{t('noProcess')}
     {:else if main}<State state={main.active === 'active' ? 'running' : main.active} good />{:else}{t('unknown')}{/if}
@@ -89,6 +91,7 @@
     {site.disk_bytes ? bytes(site.disk_bytes) : t('noDisk')}
     {#snippet note()}{t('noDiskText')}{/snippet}
   </Tile>
+  {/if}
   {#if allowed('getGitDeploy') && site.config.kind !== 'proxy'}
     <Tile icon="git-branch" label={t('deploy')} loading={git.isLoading} failed={git.isError} bad={Boolean(failed)}>
       {#if git.data?.last_deploy_at}<Time at={git.data.last_deploy_at} />{:else}{git.data?.repository ? t('noDeployYet') : t('noDeploy')}{/if}
@@ -99,7 +102,7 @@
     {#if tls === 'none'}{t('none')}{:else}<State state={tls} />{/if}
     {#snippet note()}{#if tls === 'none'}{t('noCertText')}. {#if allowed('requestCertificate')}<a class="link" href="/certificates?request={site.id}">{t('get')}</a>{/if}{:else}{site.certificate?.last_error || (site.certificate?.not_after ? t('until', { date: date(site.certificate.not_after) }) : '')} <a class="link" href="/certificates?site={site.id}">{t('manage')}</a>{#if site.certificate && site.certificate.state !== 'pending' && site.state !== 'trashed' && allowed('removeSiteCertificate')}<br /><button type="button" class="link mt-1 min-h-7 text-start" onclick={() => void switchOffHttps(site, site.certificate!)}>{offLabel(site.certificate)}</button>{/if}{/if}{/snippet}
   </Tile>
-  {#if allowed('getBackupStatus')}
+  {#if allowed('getBackupStatus') && !site.container_app}
     {const state = $derived(backup.data?.state ?? 'none')}
     <Tile icon="archive" label={t('backup')} loading={backup.isLoading} failed={backup.isError} bad={state === 'failed' || state === 'none' || backup.data?.second?.state === 'failed'}>
       {#if backup.data?.last_ok_at}<Time at={backup.data.last_ok_at} />{:else}{state === 'none' ? t('noBackup') : t('noBackupYet')}{/if}

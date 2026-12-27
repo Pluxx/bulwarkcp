@@ -29,7 +29,7 @@ func (p Permission) openTo(who *auth.Principal) bool {
 // grows lists what a customer without free storage can't do. Changing and deleting files stays possible, and so do the
 // planned backups: their number is limited by the plan.
 var grows = map[string]bool{
-	"CreateSite": true, "CreateDatabase": true, "InstallApp": true, "InstallWordPress": true, "DeploySite": true,
+	"CreateSite": true, "CreateDatabase": true, "InstallApp": true, "InstallWordPress": true, "DeploySite": true, "UpdateAppRelease": true,
 	"UploadFile": true, "FetchFile": true, "ExtractFile": true, "ArchiveFiles": true, "DumpDatabase": true, "ImportDatabase": true, "RunBackup": true, "RestoreBackup": true,
 	"UpdateComposer": true, "UpdateWordPress": true,
 }
@@ -168,6 +168,10 @@ func checkCustomerConfig(ctx context.Context, old, next apigen.SiteConfig) error
 	switch {
 	case program && (next.Kind != old.Kind || next.Port != old.Port || !slices.Equal(next.Command, old.Command)):
 		wrong = "kind"
+	case deref(next.UploadMb) != deref(old.UploadMb):
+		wrong = "upload_mb"
+	case deref(next.Streaming) != deref(old.Streaming):
+		wrong = "streaming"
 	case next.Snippet != old.Snippet:
 		wrong = "snippet"
 	case siteconf.FrankenPHP(next) && !siteconf.FrankenPHP(old), deref(next.Php.WorkerScript) != deref(old.Php.WorkerScript), deref(next.Php.Workers) != deref(old.Php.Workers):
@@ -279,6 +283,11 @@ func (s *Server) saveCustomer(ctx context.Context, q *db.Queries, before db.User
 			}
 			started = append(started, job)
 		}
+		// After the line above: suspending cancels what waits for the site.
+		if found, err = s.alignApp(ctx, q, site, customerLimits(old), customerLimits(*limits)); err != nil {
+			return nil, err
+		}
+		started = append(started, found...)
 	}
 	return started, q.SetPausedSites(ctx, db.SetPausedSitesParams{PausedSites: toJSON(append([]int64{}, paused...)), UserID: before.ID})
 }

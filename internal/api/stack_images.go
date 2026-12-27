@@ -35,7 +35,7 @@ func (s *Server) UpdateStackImages(ctx context.Context, in apigen.UpdateStackIma
 // enqueueForRunning refuses a stopped stack: its Docker is off, and nobody could say if new images work.
 func (s *Server) enqueueForRunning(ctx context.Context, id int64, spec func(db.Stack) jobs.Spec) (apigen.JobRef, error) {
 	return s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
-		row, err := s.idleStack(ctx, q, id)
+		row, err := s.ownStack(ctx, q, id)
 		if err != nil {
 			return 0, err
 		}

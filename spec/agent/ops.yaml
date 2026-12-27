@@ -98,6 +98,8 @@ types:
     front_controller: {type: bool}
     command: {type: "[]string", rule: CommandArg, max_items: 32, optional: true}
     port: {type: int, min: 0, max: 65535}
+    upload_mb: {type: int, min: 0, max: 10240, optional: true} # of a proxy or app; 0 means 256
+    streaming: {type: bool, optional: true} # of a proxy or app: answers are passed on at once
     env: {type: "[]Env", max_items: 200, optional: true}
     limits: {type: Limits}
     certificate: {type: string, rule: CertName, optional: true}
@@ -1173,6 +1175,7 @@ ops:
       env: {type: "[]Env", max_items: 200, optional: true}
       limits: {type: Limits}
       start: {type: bool}
+      app_volumes: {type: "[]string", rule: ServiceName, max_items: 10, optional: true, doc: "Volumes of an app, which its user 65532 must be able to write to"}
   stack.control:
     doc: Start, stop, restart or pull a stack. shutdown ends its Docker daemon as well, also after a restart of the server.
     mutates: true
@@ -1269,6 +1272,85 @@ ops:
       input: {type: string, rule: EnvValue, optional: true, secret: true} # a line for stdin, which ps doesn't show
     output:
       lines: {type: "[]string"}
+  stack.build:
+    doc: Fetch a repository, build it with a user, a Docker and a disk of its own, and give the image to the Docker of the stack. One build at a time.
+    mutates: true
+    timeout: 3600
+    input:
+      name: {type: string, rule: StackName}
+      number: {type: int, min: 1, max: 1000000, doc: "Release. The image is called bulwarkcp/<name>:r<number>"}
+      repository: {type: string, rule: GitURL}
+      ref: {type: string, rule: GitRef}
+      key_of: {type: string, rule: SiteName, optional: true} # fetch with the deploy key of this site
+      folder: {type: string, rule: RelPath, optional: true} # of the app inside the repository; empty: all of it
+      dockerfile: {type: string, rule: RelPath, optional: true} # below the folder; empty: the panel's own for Go
+      package: {type: string, rule: GoPackage, optional: true} # for the panel's own; empty: the only program
+      fresh: {type: bool, optional: true, doc: "Throw the cache of earlier builds away first: another commit may have changed it"}
+      minutes: {type: int, min: 1, max: 55}
+      memory_mb: {type: int, min: 512, max: 16384}
+      disk_mb: {type: int, min: 3072, max: 65536, doc: "At most. It gets less where the server has less room"}
+      image_mb: {type: int, min: 16, max: 16384, doc: "Unpacked size of the finished image"}
+    output:
+      commit: {type: string}
+      image_id: {type: string}
+      size: {type: int64}
+  stack.fetch_image:
+    doc: Get an image from its registry into the Docker of a stack, where it is called bulwarkcp/<name>:r<number>.
+    mutates: true
+    timeout: 1800
+    input:
+      name: {type: string, rule: StackName}
+      number: {type: int, min: 1, max: 1000000}
+      image: {type: string, rule: ImageRef}
+      username: {type: string, rule: RegistryUser, optional: true}
+      password: {type: string, rule: Secret, optional: true, secret: true}
+      image_mb: {type: int, min: 16, max: 16384, doc: "Largest download, as the registry states it"}
+    output:
+      digest: {type: string} # as the registry knows it
+      image_id: {type: string}
+      size: {type: int64}
+  stack.run:
+    doc: Run a command in a new container of a service, such as a migration, and delete the container afterwards.
+    mutates: true
+    timeout: 3600
+    input:
+      name: {type: string, rule: StackName}
+      service: {type: string, rule: ServiceName}
+      command: {type: "[]string", rule: CommandArg, min_items: 1, max_items: 32, secret: true}
+      minutes: {type: int, min: 1, max: 55}
+    output:
+      exit_code: {type: int}
+      lines: {type: "[]string", secret: true} # the last ones, for the job; values of secrets are taken out by the caller
+  stack.dump:
+    doc: Write the database of an app into a file of the stack. The service has the image and the variables of PostgreSQL.
+    mutates: true
+    timeout: 3600
+    input:
+      name: {type: string, rule: StackName}
+      service: {type: string, rule: ServiceName}
+      number: {type: int, min: 1, max: 1000000, doc: "Release that ran at that moment"}
+      keep: {type: int, min: 1, max: 20}
+    output:
+      size: {type: int64}
+  stack.load_dump:
+    doc: Replace the database of an app with the dump of a release. The old one stays if the dump can't be read.
+    mutates: true
+    timeout: 3600
+    input:
+      name: {type: string, rule: StackName}
+      service: {type: string, rule: ServiceName}
+      number: {type: int, min: 1, max: 1000000}
+  stack.prune:
+    doc: Delete releases of an app that nobody needs any more, with their dumps, and images without a name.
+    mutates: true
+    timeout: 600
+    input:
+      name: {type: string, rule: StackName}
+      keep: {type: "[]int", min: 1, max: 1000000, max_items: 50}
+      drop_dumps: {type: bool, optional: true, doc: "Delete the dumps of all releases, because the database was deleted"}
+      forget_dumps: {type: "[]int", min: 1, max: 1000000, max_items: 50, optional: true, doc: "Delete the dumps of these releases, also when their image is kept for another one"}
+    output:
+      freed: {type: int64}
   stack.delete:
     doc: Remove a stack, its volumes and its system user.
     mutates: true

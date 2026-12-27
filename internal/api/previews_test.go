@@ -61,20 +61,21 @@ func (a *testAPI) previews(p *person, site db.Site) (out []map[string]any) {
 func branchPush(branch string) string { return `{"ref":"refs/heads/` + branch + `","after":"da15"}` }
 
 func TestPushedRefs(t *testing.T) {
-	dev, gone := []pushedRef{{"refs/heads/dev", false}}, []pushedRef{{"refs/heads/dev", true}}
+	refs := func(name string, gone bool, commit string) []pushedRef { return []pushedRef{{name, gone, commit}} }
+	const dev = "refs/heads/dev"
 	for name, c := range map[string]struct {
 		body string
 		want []pushedRef
 	}{
-		"push":              {`{"ref":"refs/heads/dev","after":"da15"}`, dev},
-		"github deleted":    {`{"ref":"refs/heads/dev","deleted":true,"after":"0000"}`, gone},
-		"gitlab deleted":    {`{"ref":"refs/heads/dev","after":"0000000000"}`, gone},
-		"gitea delete":      {`{"ref":"dev","ref_type":"branch","pusher_type":"user"}`, gone},
-		"github create":     {`{"ref":"dev","ref_type":"branch","pusher_type":"user","master_branch":"main"}`, []pushedRef{{"dev", false}}},
-		"gitea create":      {`{"ref":"dev","ref_type":"branch","sha":"da15"}`, []pushedRef{{"dev", false}}},
-		"deleted tag":       {`{"ref":"dev","ref_type":"tag","pusher_type":"user"}`, []pushedRef{{"refs/tags/dev", true}}},
-		"bitbucket":         {`{"push":{"changes":[{"new":{"type":"branch","name":"dev"}}]}}`, dev},
-		"bitbucket deleted": {`{"push":{"changes":[{"old":{"type":"branch","name":"dev"},"new":null}]}}`, gone},
+		"push":              {`{"ref":"refs/heads/dev","after":"da15"}`, refs(dev, false, "da15")},
+		"github deleted":    {`{"ref":"refs/heads/dev","deleted":true,"after":"0000"}`, refs(dev, true, "0000")},
+		"gitlab deleted":    {`{"ref":"refs/heads/dev","after":"0000000000"}`, refs(dev, true, "0000000000")},
+		"gitea delete":      {`{"ref":"dev","ref_type":"branch","pusher_type":"user"}`, refs(dev, true, "")},
+		"github create":     {`{"ref":"dev","ref_type":"branch","pusher_type":"user","master_branch":"main"}`, refs("dev", false, "")},
+		"gitea create":      {`{"ref":"dev","ref_type":"branch","sha":"da15"}`, refs("dev", false, "")},
+		"deleted tag":       {`{"ref":"dev","ref_type":"tag","pusher_type":"user"}`, refs("refs/tags/dev", true, "")},
+		"bitbucket":         {`{"push":{"changes":[{"new":{"type":"branch","name":"dev","target":{"hash":"da15"}}}]}}`, refs(dev, false, "da15")},
+		"bitbucket deleted": {`{"push":{"changes":[{"old":{"type":"branch","name":"dev"},"new":null}]}}`, refs(dev, true, "")},
 		"pull request":      {`{"action":"opened","pull_request":{"head":{"ref":"dev"}}}`, nil},
 		"merge request":     {`{"object_kind":"merge_request","object_attributes":{"source_branch":"dev"}}`, nil},
 		"nonsense":          {`[1]`, nil},

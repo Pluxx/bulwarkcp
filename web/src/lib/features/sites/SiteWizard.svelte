@@ -15,6 +15,7 @@
   import Icon from '#lib/ui/Icon.svelte';
   import type { IconName } from '#lib/ui/icons.ts';
   import Notice from '#lib/ui/Notice.svelte';
+  import Skeleton from '#lib/ui/Skeleton.svelte';
   import Section from '#lib/ui/Section.svelte';
   import Select from '#lib/ui/Select.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
@@ -24,6 +25,7 @@
   import InstallNotice from '../databases/InstallNotice.svelte';
   import { ENGINES } from '../databases/queries.ts';
   import { systemOptions } from '../system/queries.ts';
+  import { newAppDraft, type NewApp } from '../apps/app.ts';
   import FeatureGate from '../settings/FeatureGate.svelte';
   import AdminFields from './AdminFields.svelte';
   import { appProblems, isApp, missingFor, phpFor } from './apps.ts';
@@ -37,7 +39,7 @@
 
   const t = messages('sites.wizard', {
     apps: 'Install an app', own: 'Bring your own code', wordpress: 'WordPress', wordpressText: 'Blogs and small websites', typo3: 'TYPO3', typo3Text: 'Larger websites with several editors', drupal: 'Drupal', drupalText: 'Structured content and communities', symfony: 'Symfony', symfonyText: 'A new project for your own application', astro: 'Astro', astroText: 'A fast static site, built from code',
-    php: 'Empty PHP site', phpText: 'Laravel or your own PHP code', static: 'Static files', staticText: 'HTML, or the build of a frontend', app: 'Node.js app', appText: 'Or Python, Go: anything that listens on a port', proxy: 'Proxy', proxyText: 'Passes requests on to a port of this server',
+    php: 'Empty PHP site', phpText: 'Laravel or your own PHP code', static: 'Static files', staticText: 'HTML, or the build of a frontend', app: 'Node.js app', appText: 'Or Python, Go: anything that listens on a port', go: 'Go application', goText: 'In a container, from an image or a Git repository', proxy: 'Proxy', proxyText: 'Passes requests on to a port of this server',
     domain: 'Domain', domainHelp: 'Without https://. You can add more later.', yours: 'your domain', www: 'Send www.{domain} to {domain}', backup: 'Back up daily to {target}', target: 'Backup target',
     webapp: 'With the packages for a classic website', webappHelp: 'Twig, forms, Doctrine and more. Without them the project is as small as possible, good for an API.', command: 'Start command', commandHelp: 'Runs in the site’s folder without a shell, e.g. node server.js', node: 'Apps in other languages do without it.', port: 'Port', portHelp: 'The app listens here on 127.0.0.1.',
     more: 'More options', name: 'Site name', nameHelp: 'Names the folder and the system user: lowercase letters and digits. It cannot be changed later.', nameBad: 'Use 1 to 24 lowercase letters and digits, starting with a letter.', nameTaken: 'A site with this name exists already.', phpVersion: 'PHP version', docroot: 'Public folder', docrootHelp: 'Inside the site’s code. Only this folder is served.', front: 'Send all requests without a file to index.php',
@@ -47,7 +49,7 @@
   });
   /** Customers get websites; programs, ports, limits and wildcards are for admins. */
   const customer = isCustomer();
-  const PROGRAMS: [Kind, IconName][] = [['app', 'terminal'], ['proxy', 'arrow-right']];
+  const PROGRAMS: [Kind, IconName][] = [['app', 'terminal'], ['go', 'container'], ['proxy', 'arrow-right']];
   const CHOICES: ['apps' | 'own', [Kind, IconName][]][] = [
     ['apps', [['wordpress', 'file'], ['typo3', 'file'], ['drupal', 'file'], ['symfony', 'code'], ['astro', 'zap']]],
     ['own', [['php', 'code'], ['static', 'folder'], ...(customer ? [] : PROGRAMS)]],
@@ -67,10 +69,11 @@
   const draft = $state({ ...newDraft(newSetup(session.user?.email)), kind: kinds.find((kind) => kind === wanted.get('kind')) ?? 'php', port: Number(wanted.get('port')) || 3000 });
   /** Undefined until somebody types a name. */
   let ownName = $state<string>();
+  let container = $state<NewApp>({ app: newAppDraft(), domains: '', certificate: true, keyFirst: false });
   let backup = $state(true);
   let uptime = $state(false);
   let created = false;
-  guardLeave(() => (!created && (draft.domain.trim() || draft.command.trim() || draft.setup.title.trim() || ownName) ? t('leave') : undefined));
+  guardLeave(() => (!created && draft.kind !== 'go' && (draft.domain.trim() || draft.command.trim() || draft.setup.title.trim() || ownName) ? t('leave') : undefined));
   const usable = $derived(targets.data?.filter((one) => !refusal(one, 'snapshots', feature('cloud'))) ?? []);
   let target = $derived(usable[0]?.id ?? 0);
 
@@ -132,7 +135,7 @@
 
 {#snippet databaseGate()}<FeatureGate name="databases" icon="database" inline />{/snippet}
 
-<form class="grid max-w-3xl gap-4" novalidate onsubmit={form.submit}>
+<div class="grid max-w-3xl gap-4">
   {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
   <div class="card grid gap-4 p-4">
     {#each CHOICES as [group, choices] (group)}
@@ -141,7 +144,7 @@
         <div class="grid grid-cols-2 gap-2 lg:grid-cols-3">
           {#each choices as [kind, icon] (kind)}
             <label class="choice">
-              <input type="radio" class="checkbox mt-0.5" name="kind" value={kind} bind:group={draft.kind} aria-labelledby="name-{kind}" aria-describedby="kind-{kind}" />
+              <input type="radio" class="checkbox mt-0.5" name="kind" form="new-site" value={kind} bind:group={draft.kind} aria-labelledby="name-{kind}" aria-describedby="kind-{kind}" />
               <span class="min-w-0 flex-1"><span id="name-{kind}" class="block text-[13px] font-medium">{t(kind)}</span><span id="kind-{kind}" class="help mt-0 block max-sm:hidden">{t(`${kind}Text`)}</span></span>
               <Icon name={icon} class="mt-0.5 text-muted max-sm:hidden" />
             </label>
@@ -151,11 +154,16 @@
     {/each}
     {#if hasAdmin(draft.kind) && databasesOff}{@render databaseGate()}{/if}
     {#if hasAdmin(draft.kind) && !databasesOff && noDatabase}<Notice type="warning">{noDatabase}</Notice>{/if}
+    {#if draft.kind === 'go'}<FeatureGate name="docker" icon="docker" inline />{/if}
     {#each missing as { id, name: title, cost } (id)}<InstallNotice component={id} name={title} text={cost} />{/each}
     {#if draft.kind === 'app' && system.data?.node_versions.length === 0}<InstallNotice component="node24" name="Node.js 24" text={t('node')} />{/if}
     {#if system.isError}<ErrorState error={system.error} retry={() => system.refetch()} />{/if}
   </div>
 
+{#if draft.kind === 'go'}
+  {#await import('../apps/CreateApp.svelte')}<Skeleton class="h-96" />{:then { default: CreateApp }}<CreateApp bind:draft={container} {taken} />{/await}
+{:else}
+<form id="new-site" class="grid gap-4" novalidate onsubmit={form.submit}>
   <div class="card grid gap-4 p-4">
     <TextField label={t('domain')} help={t('domainHelp')} bind:value={draft.domain} name="domain" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck={false} required error={form.field('domains') ?? form.field('redirect_domains')} />
     {#if isDomain(domain) && hasWww(domain)}<Checkbox label={t('www', { domain })} bind:checked={draft.www} />{/if}
@@ -192,3 +200,5 @@
     <SubmitButton label={t('create')} busy={form.busy} disabled={databasesOff || missing.length > 0 || Boolean(database !== 'none' && noDatabase)} />
   </div>
 </form>
+{/if}
+</div>

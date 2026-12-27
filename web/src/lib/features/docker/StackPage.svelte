@@ -22,6 +22,7 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import State from '#lib/ui/State.svelte';
   import Tabs from '#lib/ui/Tabs.svelte';
+  import { appsOptions } from '#lib/features/apps/app.ts';
   import { updateImages } from './images.ts';
   import { recipesOptions, stackOptions, type Stack } from './stack.ts';
   import StackBackups from './StackBackups.svelte';
@@ -35,6 +36,7 @@
     docker: 'Docker', stack: 'Stack', tabs: 'Parts of the stack', overview: 'Overview', logs: 'Logs', console: 'Console', backups: 'Backups', settings: 'Settings', start: 'Start', stop: 'Stop', restart: 'Restart', restartHelp: 'Restarts the containers, and the Docker service of the stack after an update of Docker', more: 'More actions', update: 'Update images', passwords: 'Show passwords', docs: 'Documentation', history: 'History of settings', remove: 'Delete stack', outdated: 'Docker was updated, but this stack still runs the old version. Restart it to switch over.',
     stopTitle: 'Stop {name}?', stopBody: 'Its containers stop and nobody can use it until you start it again. Data stays.', stopAction: 'Stop stack',
     removeTitle: 'Delete the stack {name}?', removeOne: 'Its containers and the volume {volumes} are deleted with all data. Backups of it stay at their target, but the panel can no longer restore them.', removeMany: 'Its containers and the volumes {volumes} are deleted with all data. Backups of them stay at their target, but the panel can no longer restore them.', removeAll: 'Its containers and all its volumes are deleted with all data. Backups of them stay at their target, but the panel can no longer restore them.', removeAction: 'Delete stack and data',
+    owned: 'This stack runs the app {name}. Update, start, stop, settings and deleting are there.', openApp: 'Open the app',
     secrets: 'Passwords and variables of {name}', noSecrets: 'This stack has no variables.', copy: 'Copy {name}', close: 'Close',
   });
   let { id }: { id: number } = $props();
@@ -42,6 +44,10 @@
   const recipes = createQuery(() => recipesOptions());
   const stack = $derived(query.data);
   const recipe = $derived(recipes.data?.find((item) => item.id === stack?.recipe));
+  const apps = createQuery(() => appsOptions());
+  const app = $derived(apps.data?.find(({ stack_id }) => stack_id === id));
+  /** Its app decides about it; while that is not known, nothing can be changed here. */
+  const owned = $derived(apps.isPending || app !== undefined);
   const tab = $derived(page.url.searchParams.get('tab') ?? 'overview');
   const module = $derived(stack?.modules?.find(({ name }) => tab === moduleTab(name)));
   let secrets = $state.raw<Schemas['EnvInput'][]>();
@@ -61,7 +67,7 @@
   /** With a prefix, because a module may have the name of another tab. */
   const moduleTab = (name: string) => `module-${name}`;
   const items = $derived([
-    ...TABS.filter((item) => item !== 'console' || stack?.console).map((item) => ({ id: item as string, href: item === 'overview' ? `/docker/${id}` : `/docker/${id}?tab=${item}`, label: t(item), icon: ICONS[item] })),
+    ...TABS.filter((item) => (item !== 'console' || stack?.console) && !(owned && (item === 'console' || item === 'settings'))).map((item) => ({ id: item as string, href: item === 'overview' ? `/docker/${id}` : `/docker/${id}?tab=${item}`, label: t(item), icon: ICONS[item] })),
     ...(stack?.modules ?? []).map(({ name, title }) => ({ id: moduleTab(name), href: `/docker/${id}?tab=${moduleTab(name)}`, label: title, icon: 'plug' as const })),
   ]);
 </script>
@@ -69,7 +75,7 @@
 <PageHeader title={stack?.name ?? t('stack')} parents={[{ label: t('docker'), href: '/docker' }]}>
   {#snippet extra()}{#if stack}<State state={stack.state} label={stackState(stack.state)} />{/if}{/snippet}
   {#snippet actions()}
-    {#if stack && stack.state !== 'deleting'}
+    {#if stack && stack.state !== 'deleting' && !owned}
       {#if stack.state === 'active'}
         <button type="button" class="btn btn-sm" title={t('restartHelp')} onclick={() => control('restart')}><Icon name="refresh" />{t('restart')}</button>
         <button type="button" class="btn btn-sm" onclick={() => stop(stack)}><Icon name="square" />{t('stop')}</button>
@@ -90,13 +96,14 @@
   <Load {query}>
     {#snippet children(current)}
       {#if current.restart_needed}<Notice type="warning">{t('outdated')}</Notice>{/if}
+      {#if app}<Notice>{t('owned', { name: app.name })} <a class="link" href="/sites/{app.site_id}/app">{t('openApp')}</a></Notice>{/if}
       {#if tab === 'logs'}<StackLogs stack={current} />
-      {:else if tab === 'console' && current.console}<StackConsole stack={current} />
+      {:else if tab === 'console' && current.console && !owned}<StackConsole stack={current} />
       {:else if tab === 'backups'}<StackBackups stack={current} />
       {:else if module}{#key module.name}<ModulePage stack={current} {module} />{/key}
-      {:else if tab === 'settings'}{#if current.recipe && recipes.isPending}<Skeleton />
+      {:else if tab === 'settings' && !owned}{#if current.recipe && recipes.isPending}<Skeleton />
       {:else}<StackSettings stack={current} app={recipe?.name ?? current.recipe} {recipe} />{/if}
-      {:else}<StackOverview stack={current} {recipe} onpasswords={showSecrets} />{/if}
+      {:else}<StackOverview stack={current} {owned} {recipe} onpasswords={showSecrets} />{/if}
     {/snippet}
   </Load>
 </Page>

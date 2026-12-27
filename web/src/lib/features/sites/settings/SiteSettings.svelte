@@ -109,7 +109,7 @@
   type Tab = keyof typeof TABS | 'history' | 'danger';
   /** The parts of the page, with the start of the names of their fields. */
   const TABS = { domains: ['domains', 'redirect', 'error_pages'], runtime: ['php.', 'php_version', 'command', 'docroot', 'port', 'limits.', 'redis_mb', 'memcached_mb', 'workers'], speed: ['performance', 'page_cache'], access: ['allow_ips', 'deny_ips', 'rate_limit', 'login_', 'php_per_visitor', 'writable_paths', 'protected_paths'], rules: ['snippet'] };
-  const tabs: Tab[] = [...(Object.keys(TABS) as (keyof typeof TABS)[]).filter((id) => !(customer && id === 'rules') && !(kind === 'static' && id === 'speed')), ...(allowed('listRevisions') ? (['history'] as const) : []), ...(allowed('trashSite') || allowed('suspendSite') ? (['danger'] as const) : [])];
+  const tabs: Tab[] = [...(Object.keys(TABS) as (keyof typeof TABS)[]).filter((id) => !(customer && id === 'rules') && !(kind === 'static' && id === 'speed') && !(id === 'runtime' && open().container_app)), ...(allowed('listRevisions') ? (['history'] as const) : []), ...(allowed('trashSite') || allowed('suspendSite') ? (['danger'] as const) : [])];
   let opened = $state<Tab>();
   /** A tab opens when one of its fields has an error and the open one has none. */
   $effect(() => {

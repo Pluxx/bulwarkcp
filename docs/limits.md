@@ -139,3 +139,15 @@
 - Slow pages name the address, not the function that is slow.
 - Recording slow queries of PostgreSQL restarts it once, and again after each of its own restarts. The panel asks first. A query that runs only once can be missing in the list on a very busy server (ADR 038).
 - Repair reports a changed firewall, SSH settings, and missing users, folders and databases, but doesn't touch them (ADR 037).
+
+## Apps
+- Files in volumes aren't taken back after a failed update without a backup plan, and volumes don't count towards the storage limit of a customer.
+- An app has no limit for the disk. Images that nobody needs are deleted, and what comes in is stopped before the disk is full.
+- The panel's Dockerfile is for Go only. Private Go modules must be in the repository (`go mod vendor`). It brings a fixed version of Go; if `go.mod` asks for a newer one, Go downloads it from Google.
+- Repositories and their Dockerfiles can download anything from the internet while they build. Somebody who could push once can also have changed the cache: build from scratch afterwards.
+- The logs hide the values of variables, also encoded ones. A value of less than 4 characters stays visible, and so does one that the app has changed itself. The panel can't hide anything in the files or answers of the app.
+- A registry may send the server on to an address in its local network. It gets no answer back, and addresses of cloud metadata stay closed (ADR 008).
+- The page cache keeps nothing while an app passes answers on at once, although the settings say that it is in use.
+- If the repository of an app was changed but nothing was built yet, a move to a new server can't rebuild the running version. Update the app before the move.
+- One app is built at a time on a server. A push can be sent again by somebody who recorded it: that builds the newest commit once more.
+- Never tried: arm64, programs with C code, a real private registry, servers with XFS.

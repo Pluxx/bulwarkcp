@@ -109,6 +109,9 @@ func (s *Server) askModule(ctx context.Context, stackID int64, name string, in a
 	if c.stack, err = s.stack(ctx, s.Store.Queries, stackID); err != nil {
 		return c, err
 	}
+	if err := refuseAppStack(c.stack); err != nil {
+		return c, err
+	}
 	row, header, err := s.installedModule(ctx, name)
 	if err != nil {
 		return c, err
@@ -352,7 +355,7 @@ func (s *Server) ApplyStackModule(ctx context.Context, in apigen.ApplyStackModul
 		return nil, err
 	}
 	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
-		row, err := s.idleStack(ctx, q, c.stack.ID)
+		row, err := s.ownStack(ctx, q, c.stack.ID)
 		if err != nil {
 			return 0, err
 		}

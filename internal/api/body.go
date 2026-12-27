@@ -105,6 +105,10 @@ func checkBody(r *http.Request, s *shape) error {
 		}
 		return problem(http.StatusBadRequest, "invalid", "The request could not be read.")
 	}
+	if body.Len() == 0 { // the decoder knows who may leave it out, and refuses the others
+		r.Body = http.NoBody
+		return nil
+	}
 	if !json.Valid(body.Bytes()) {
 		return problem(http.StatusBadRequest, "invalid", "The request could not be read.")
 	}

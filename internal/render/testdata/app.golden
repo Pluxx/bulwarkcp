@@ -1,5 +1,12 @@
 ===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
 # Managed by BulwarkCP; changes are overwritten.
+# A new connection for every request costs an app in a container most of its speed. Some servers close idle ones after 2 seconds,
+# and a form sent at that moment would fail.
+upstream bcp_app_demo {
+    server 127.0.0.1:3000;
+    keepalive 8;
+    keepalive_timeout 1s;
+}
 server {
     listen 80;
     listen [::]:80;
@@ -15,7 +22,9 @@ server {
     }
     client_max_body_size 256m;
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://bcp_app_demo;
+        # A program that names its own address in a redirect means this site.
+        proxy_redirect http://127.0.0.1:3000/ /;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;

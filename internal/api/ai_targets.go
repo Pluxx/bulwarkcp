@@ -79,13 +79,17 @@ func ownProgram(tool string, args, before map[string]any) bool {
 		return config["kind"] != before["kind"] || toJSON(config["command"]) != toJSON(before["command"])
 	case "set_env":
 		name, _ := body["name"].(string)
-		return programVariable.MatchString(name) && !strings.EqualFold(name, "NODE_ENV")
+		return steersProgram(name)
 	}
 	return false
 }
 
 // programVariable names variables that make a shell or an interpreter run or load something, such as NODE_OPTIONS=--import=data:….
 var programVariable = regexp.MustCompile(`(?i)^(?:PATH|ENV|BASH_ENV|PHPRC|PHP_INI_SCAN_DIR|CLASSPATH|OPENSSL_CONF|(?:PYTHON|PERL5?|RUBY)[A-Z]+|(?:LD|DYLD|BASH_FUNC|PYTHON|RUBY|PERL5|GEM|BUNDLE|NODE|NPM_CONFIG|YARN|BUN|DENO|DOTNET|CORECLR|COMPOSER|GIT)_.*|.*_(?:OPTS|OPTIONS))$`)
+
+func steersProgram(variable string) bool {
+	return programVariable.MatchString(variable) && !strings.EqualFold(variable, "NODE_ENV")
+}
 
 type baseKey struct{}
 

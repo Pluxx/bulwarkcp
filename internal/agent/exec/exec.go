@@ -50,6 +50,7 @@ var (
 	AptMark         = Bin{"/usr/bin/apt-mark"}
 	Timedatectl     = Bin{"/usr/bin/timedatectl"}
 	Mkswap          = Bin{"/usr/sbin/mkswap"}
+	MkfsExt4        = Bin{"/usr/sbin/mkfs.ext4"}
 	Smartctl        = Bin{"/usr/sbin/smartctl"}
 	Fail2banClient  = Bin{"/usr/bin/fail2ban-client"}
 	Cscli           = Bin{"/usr/bin/cscli"}
@@ -67,6 +68,7 @@ var (
 	Rclone          = Bin{"/opt/bulwarkcp/rclone/rclone"}
 	Git             = Bin{"/usr/bin/git"}
 	Docker          = Bin{"/usr/bin/docker"}
+	DockerdRootless = Bin{"/usr/bin/dockerd-rootless.sh"}
 	Rootlesskit     = Bin{"/usr/bin/rootlesskit"} // its AppArmor profile knows it by this path
 	Env             = Bin{"/usr/bin/env"}
 	Bash            = Bin{"/usr/bin/bash"} // only for the benchmark script of the package

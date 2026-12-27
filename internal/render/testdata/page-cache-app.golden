@@ -124,6 +124,13 @@ map "$upstream_cache_status $upstream_status $bcpc_demo_no" $bcpc_demo_answer {
     "~^(?:MISS|EXPIRED) [0-9]+ $" miss;
     "~^[A-Z]* [0-9]" bypass;
 }
+# A new connection for every request costs an app in a container most of its speed. Some servers close idle ones after 2 seconds,
+# and a form sent at that moment would fail.
+upstream bcp_app_demo {
+    server 127.0.0.1:3000;
+    keepalive 8;
+    keepalive_timeout 1s;
+}
 server {
     listen 80;
     listen [::]:80;
@@ -141,7 +148,9 @@ server {
     set $bcp_page_cache $bcpc_demo;
     client_max_body_size 256m;
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass http://bcp_app_demo;
+        # A program that names its own address in a redirect means this site.
+        proxy_redirect http://127.0.0.1:3000/ /;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;

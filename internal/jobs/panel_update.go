@@ -46,7 +46,7 @@ var worthWaiting = []string{
 	"backup.run", "backup.restore", "database.import", "feature.set", "component.install", "system.upgrade", "php.rollback", "php.extension", "stack.apply", "stack.delete",
 	stackBackup, stackRestore, stackModule, panelBackup, panelRebuild,
 	"site.create", "site.clone", "site.push", "site.restore", "site.purge", "site.wordpress", wordPressUpdates, "nginx.protocols", "site.app", benchmarkKind,
-	packInstall, packRemove,
+	packInstall, packRemove, AppCreate, AppSetUp, AppSettings, AppSource, AppActivate, AppDelete, AppForget, appRecover,
 }
 
 // PanelPlan is when the panel updates itself.

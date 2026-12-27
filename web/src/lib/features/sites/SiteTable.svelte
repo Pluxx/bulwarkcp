@@ -10,12 +10,12 @@
   type Site = Schemas['SiteSummary'];
   const t = messages('sites.table', {
     label: 'Sites', filter: 'Filter sites', domain: 'Domain', name: 'Site name', kind: 'Kind', state: 'State', tls: 'Certificate', disk: 'Disk', requests: 'Requests, 24 h', errors: 'Errors, 24 h',
-    php: 'PHP {version}', static: 'Static', app: 'App', proxy: 'Proxy', noTls: 'None', unmeasured: 'Not measured yet',
+    php: 'PHP {version}', static: 'Static', app: 'App', proxy: 'Proxy', container: 'Container app', noTls: 'None', unmeasured: 'Not measured yet',
   });
   /** `largest`: sorted by disk space, which is then also shown on a small screen. */
   let { sites, empty, toolbar, largest = false, chosen = $bindable() }: { sites: Site[]; /** Ids of the chosen sites; bind it to let rows be chosen. */ chosen?: (number | string)[]; empty?: Snippet; toolbar?: Snippet; largest?: boolean } = $props();
 
-  const kind = (site: Site) => (site.kind === 'php' ? t('php', { version: site.php_version ?? '' }) : ['static', 'app', 'proxy'].includes(site.kind) ? t(site.kind as 'static') : site.kind);
+  const kind = (site: Site) => (site.container_app ? t('container') : site.kind === 'php' ? t('php', { version: site.php_version ?? '' }) : ['static', 'app', 'proxy'].includes(site.kind) ? t(site.kind as 'static') : site.kind);
   const columns = $derived<Column<Site>[]>([
     { key: 'domain', label: t('domain'), value: (s) => s.domain, cell: domain },
     { key: 'name', label: t('name'), value: (s) => s.name, cell: name, from: 'lg' },

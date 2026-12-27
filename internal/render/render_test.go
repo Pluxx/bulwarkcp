@@ -71,6 +71,9 @@ func TestSiteFiles(t *testing.T) {
 		"proxy": site("proxy", func(s *SiteInput) {
 			s.Port, s.Certificate, s.Snippet = 9000, "example.com", "rewrite ^/old/(.*)$ /new/$1 last;"
 		}),
+		"proxy-streaming": site("proxy", func(s *SiteInput) {
+			s.Port, s.UploadMB, s.Streaming = 9000, 2048, true
+		}),
 		"access": site("static", func(s *SiteInput) {
 			s.BasicAuth = []ops.BasicAuth{{User: "me", Hash: "$2y$10$abc"}}
 			s.AllowIPs, s.DenyIPs = []string{"10.0.0.0/8"}, []string{"10.1.0.0/16"}

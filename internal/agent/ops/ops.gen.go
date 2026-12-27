@@ -387,6 +387,8 @@ type Site struct {
 	FrontController   bool        `json:"front_controller"`
 	Command           []string    `json:"command,omitempty"`
 	Port              int         `json:"port"`
+	UploadMB          int         `json:"upload_mb,omitempty"`
+	Streaming         bool        `json:"streaming,omitempty"`
 	Env               []Env       `json:"env,omitempty"`
 	Limits            Limits      `json:"limits"`
 	Certificate       string      `json:"certificate,omitempty"`
@@ -468,6 +470,12 @@ func (v Site) Validate() error {
 	}
 	if v.Port > 65535 {
 		return validate.Errorf("port", "too large")
+	}
+	if v.UploadMB < 0 {
+		return validate.Errorf("upload_mb", "too small")
+	}
+	if v.UploadMB > 10240 {
+		return validate.Errorf("upload_mb", "too large")
 	}
 	if n := len(v.Env); n < 0 || n > 200 {
 		return validate.Errorf("env", "wrong number of entries")
@@ -3941,11 +3949,12 @@ type BackupZipDropOut struct {
 }
 
 type StackApplyIn struct {
-	Name    string `json:"name"`
-	Compose string `json:"compose"`
-	Env     []Env  `json:"env,omitempty"`
-	Limits  Limits `json:"limits"`
-	Start   bool   `json:"start"`
+	Name       string   `json:"name"`
+	Compose    string   `json:"compose"`
+	Env        []Env    `json:"env,omitempty"`
+	Limits     Limits   `json:"limits"`
+	Start      bool     `json:"start"`
+	AppVolumes []string `json:"app_volumes,omitempty"`
 }
 
 func (v StackApplyIn) Validate() error {
@@ -3965,6 +3974,14 @@ func (v StackApplyIn) Validate() error {
 	}
 	if err := v.Limits.Validate(); err != nil {
 		return validate.Wrap("limits", err)
+	}
+	if n := len(v.AppVolumes); n < 0 || n > 10 {
+		return validate.Errorf("app_volumes", "wrong number of entries")
+	}
+	for _, x := range v.AppVolumes {
+		if err := validate.ServiceName(x); err != nil {
+			return validate.Wrap("app_volumes", err)
+		}
 	}
 	return nil
 }
@@ -4356,6 +4373,302 @@ func (v StackExecIn) Redact() StackExecIn {
 
 type StackExecOut struct {
 	Lines []string `json:"lines"`
+}
+
+type StackBuildIn struct {
+	Name       string `json:"name"`
+	Number     int    `json:"number"`
+	Repository string `json:"repository"`
+	Ref        string `json:"ref"`
+	KeyOf      string `json:"key_of,omitempty"`
+	Folder     string `json:"folder,omitempty"`
+	Dockerfile string `json:"dockerfile,omitempty"`
+	Package    string `json:"package,omitempty"`
+	Fresh      bool   `json:"fresh,omitempty"`
+	Minutes    int    `json:"minutes"`
+	MemoryMB   int    `json:"memory_mb"`
+	DiskMB     int    `json:"disk_mb"`
+	ImageMB    int    `json:"image_mb"`
+}
+
+func (v StackBuildIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if v.Number < 1 {
+		return validate.Errorf("number", "too small")
+	}
+	if v.Number > 1000000 {
+		return validate.Errorf("number", "too large")
+	}
+	if err := validate.GitURL(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.GitRef(v.Ref); err != nil {
+		return validate.Wrap("ref", err)
+	}
+	if v.KeyOf != "" {
+		if err := validate.SiteName(v.KeyOf); err != nil {
+			return validate.Wrap("key_of", err)
+		}
+	}
+	if v.Folder != "" {
+		if err := validate.RelPath(v.Folder); err != nil {
+			return validate.Wrap("folder", err)
+		}
+	}
+	if v.Dockerfile != "" {
+		if err := validate.RelPath(v.Dockerfile); err != nil {
+			return validate.Wrap("dockerfile", err)
+		}
+	}
+	if v.Package != "" {
+		if err := validate.GoPackage(v.Package); err != nil {
+			return validate.Wrap("package", err)
+		}
+	}
+	if v.Minutes < 1 {
+		return validate.Errorf("minutes", "too small")
+	}
+	if v.Minutes > 55 {
+		return validate.Errorf("minutes", "too large")
+	}
+	if v.MemoryMB < 512 {
+		return validate.Errorf("memory_mb", "too small")
+	}
+	if v.MemoryMB > 16384 {
+		return validate.Errorf("memory_mb", "too large")
+	}
+	if v.DiskMB < 3072 {
+		return validate.Errorf("disk_mb", "too small")
+	}
+	if v.DiskMB > 65536 {
+		return validate.Errorf("disk_mb", "too large")
+	}
+	if v.ImageMB < 16 {
+		return validate.Errorf("image_mb", "too small")
+	}
+	if v.ImageMB > 16384 {
+		return validate.Errorf("image_mb", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackBuildIn) Redact() StackBuildIn {
+	return v
+}
+
+type StackBuildOut struct {
+	Commit  string `json:"commit"`
+	ImageID string `json:"image_id"`
+	Size    int64  `json:"size"`
+}
+
+type StackFetchImageIn struct {
+	Name     string `json:"name"`
+	Number   int    `json:"number"`
+	Image    string `json:"image"`
+	Username string `json:"username,omitempty"`
+	Password string `json:"password,omitempty"`
+	ImageMB  int    `json:"image_mb"`
+}
+
+func (v StackFetchImageIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if v.Number < 1 {
+		return validate.Errorf("number", "too small")
+	}
+	if v.Number > 1000000 {
+		return validate.Errorf("number", "too large")
+	}
+	if err := validate.ImageRef(v.Image); err != nil {
+		return validate.Wrap("image", err)
+	}
+	if v.Username != "" {
+		if err := validate.RegistryUser(v.Username); err != nil {
+			return validate.Wrap("username", err)
+		}
+	}
+	if v.Password != "" {
+		if err := validate.Secret(v.Password); err != nil {
+			return validate.Wrap("password", err)
+		}
+	}
+	if v.ImageMB < 16 {
+		return validate.Errorf("image_mb", "too small")
+	}
+	if v.ImageMB > 16384 {
+		return validate.Errorf("image_mb", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackFetchImageIn) Redact() StackFetchImageIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	return v
+}
+
+type StackFetchImageOut struct {
+	Digest  string `json:"digest"`
+	ImageID string `json:"image_id"`
+	Size    int64  `json:"size"`
+}
+
+type StackRunIn struct {
+	Name    string   `json:"name"`
+	Service string   `json:"service"`
+	Command []string `json:"command"`
+	Minutes int      `json:"minutes"`
+}
+
+func (v StackRunIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.ServiceName(v.Service); err != nil {
+		return validate.Wrap("service", err)
+	}
+	if n := len(v.Command); n < 1 || n > 32 {
+		return validate.Errorf("command", "wrong number of entries")
+	}
+	for _, x := range v.Command {
+		if err := validate.CommandArg(x); err != nil {
+			return validate.Wrap("command", err)
+		}
+	}
+	if v.Minutes < 1 {
+		return validate.Errorf("minutes", "too small")
+	}
+	if v.Minutes > 55 {
+		return validate.Errorf("minutes", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackRunIn) Redact() StackRunIn {
+	if len(v.Command) > 0 {
+		v.Command = []string{redacted}
+	}
+	return v
+}
+
+type StackRunOut struct {
+	ExitCode int      `json:"exit_code"`
+	Lines    []string `json:"lines"`
+}
+
+type StackDumpIn struct {
+	Name    string `json:"name"`
+	Service string `json:"service"`
+	Number  int    `json:"number"`
+	Keep    int    `json:"keep"`
+}
+
+func (v StackDumpIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.ServiceName(v.Service); err != nil {
+		return validate.Wrap("service", err)
+	}
+	if v.Number < 1 {
+		return validate.Errorf("number", "too small")
+	}
+	if v.Number > 1000000 {
+		return validate.Errorf("number", "too large")
+	}
+	if v.Keep < 1 {
+		return validate.Errorf("keep", "too small")
+	}
+	if v.Keep > 20 {
+		return validate.Errorf("keep", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackDumpIn) Redact() StackDumpIn {
+	return v
+}
+
+type StackDumpOut struct {
+	Size int64 `json:"size"`
+}
+
+type StackLoadDumpIn struct {
+	Name    string `json:"name"`
+	Service string `json:"service"`
+	Number  int    `json:"number"`
+}
+
+func (v StackLoadDumpIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.ServiceName(v.Service); err != nil {
+		return validate.Wrap("service", err)
+	}
+	if v.Number < 1 {
+		return validate.Errorf("number", "too small")
+	}
+	if v.Number > 1000000 {
+		return validate.Errorf("number", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackLoadDumpIn) Redact() StackLoadDumpIn {
+	return v
+}
+
+type StackLoadDumpOut struct {
+}
+
+type StackPruneIn struct {
+	Name        string `json:"name"`
+	Keep        []int  `json:"keep"`
+	DropDumps   bool   `json:"drop_dumps,omitempty"`
+	ForgetDumps []int  `json:"forget_dumps,omitempty"`
+}
+
+func (v StackPruneIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if n := len(v.Keep); n < 0 || n > 50 {
+		return validate.Errorf("keep", "wrong number of entries")
+	}
+	for _, x := range v.Keep {
+		if x < 1 || x > 1000000 {
+			return validate.Errorf("keep", "out of range")
+		}
+	}
+	if n := len(v.ForgetDumps); n < 0 || n > 50 {
+		return validate.Errorf("forget_dumps", "wrong number of entries")
+	}
+	for _, x := range v.ForgetDumps {
+		if x < 1 || x > 1000000 {
+			return validate.Errorf("forget_dumps", "out of range")
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackPruneIn) Redact() StackPruneIn {
+	return v
+}
+
+type StackPruneOut struct {
+	Freed int64 `json:"freed"`
 }
 
 type StackDeleteIn struct {
@@ -5306,6 +5619,18 @@ type Handler interface {
 	StackRestore(ctx context.Context, in StackRestoreIn) (StackRestoreOut, error)
 	// StackExec: Run a command inside a container of the stack, for game consoles.
 	StackExec(ctx context.Context, in StackExecIn) (StackExecOut, error)
+	// StackBuild: Fetch a repository, build it with a user, a Docker and a disk of its own, and give the image to the Docker of the stack. One build at a time.
+	StackBuild(ctx context.Context, in StackBuildIn) (StackBuildOut, error)
+	// StackFetchImage: Get an image from its registry into the Docker of a stack, where it is called bulwarkcp/<name>:r<number>.
+	StackFetchImage(ctx context.Context, in StackFetchImageIn) (StackFetchImageOut, error)
+	// StackRun: Run a command in a new container of a service, such as a migration, and delete the container afterwards.
+	StackRun(ctx context.Context, in StackRunIn) (StackRunOut, error)
+	// StackDump: Write the database of an app into a file of the stack. The service has the image and the variables of PostgreSQL.
+	StackDump(ctx context.Context, in StackDumpIn) (StackDumpOut, error)
+	// StackLoadDump: Replace the database of an app with the dump of a release. The old one stays if the dump can't be read.
+	StackLoadDump(ctx context.Context, in StackLoadDumpIn) (StackLoadDumpOut, error)
+	// StackPrune: Delete releases of an app that nobody needs any more, with their dumps, and images without a name.
+	StackPrune(ctx context.Context, in StackPruneIn) (StackPruneOut, error)
 	// StackDelete: Remove a stack, its volumes and its system user.
 	StackDelete(ctx context.Context, in StackDeleteIn) (StackDeleteOut, error)
 	// PanelExpose: Serve the panel and LDB on a hostname, limited to the given networks.
@@ -5476,6 +5801,12 @@ func Table(h Handler) map[string]Op {
 		"stack.backup_list":         define(false, 120*time.Second, h.StackBackupList),
 		"stack.restore":             define(true, 14400*time.Second, h.StackRestore),
 		"stack.exec":                define(true, 60*time.Second, h.StackExec),
+		"stack.build":               define(true, 3600*time.Second, h.StackBuild),
+		"stack.fetch_image":         define(true, 1800*time.Second, h.StackFetchImage),
+		"stack.run":                 define(true, 3600*time.Second, h.StackRun),
+		"stack.dump":                define(true, 3600*time.Second, h.StackDump),
+		"stack.load_dump":           define(true, 3600*time.Second, h.StackLoadDump),
+		"stack.prune":               define(true, 600*time.Second, h.StackPrune),
 		"stack.delete":              define(true, 600*time.Second, h.StackDelete),
 		"panel.expose":              define(true, 30*time.Second, h.PanelExpose),
 		"panel.unexpose":            define(true, 30*time.Second, h.PanelUnexpose),
@@ -6086,6 +6417,36 @@ func (c *Client) StackRestore(ctx context.Context, in StackRestoreIn) (StackRest
 // StackExec: Run a command inside a container of the stack, for game consoles.
 func (c *Client) StackExec(ctx context.Context, in StackExecIn) (StackExecOut, error) {
 	return call[StackExecIn, StackExecOut](ctx, c, "stack.exec", 60*time.Second, in)
+}
+
+// StackBuild: Fetch a repository, build it with a user, a Docker and a disk of its own, and give the image to the Docker of the stack. One build at a time.
+func (c *Client) StackBuild(ctx context.Context, in StackBuildIn) (StackBuildOut, error) {
+	return call[StackBuildIn, StackBuildOut](ctx, c, "stack.build", 3600*time.Second, in)
+}
+
+// StackFetchImage: Get an image from its registry into the Docker of a stack, where it is called bulwarkcp/<name>:r<number>.
+func (c *Client) StackFetchImage(ctx context.Context, in StackFetchImageIn) (StackFetchImageOut, error) {
+	return call[StackFetchImageIn, StackFetchImageOut](ctx, c, "stack.fetch_image", 1800*time.Second, in)
+}
+
+// StackRun: Run a command in a new container of a service, such as a migration, and delete the container afterwards.
+func (c *Client) StackRun(ctx context.Context, in StackRunIn) (StackRunOut, error) {
+	return call[StackRunIn, StackRunOut](ctx, c, "stack.run", 3600*time.Second, in)
+}
+
+// StackDump: Write the database of an app into a file of the stack. The service has the image and the variables of PostgreSQL.
+func (c *Client) StackDump(ctx context.Context, in StackDumpIn) (StackDumpOut, error) {
+	return call[StackDumpIn, StackDumpOut](ctx, c, "stack.dump", 3600*time.Second, in)
+}
+
+// StackLoadDump: Replace the database of an app with the dump of a release. The old one stays if the dump can't be read.
+func (c *Client) StackLoadDump(ctx context.Context, in StackLoadDumpIn) (StackLoadDumpOut, error) {
+	return call[StackLoadDumpIn, StackLoadDumpOut](ctx, c, "stack.load_dump", 3600*time.Second, in)
+}
+
+// StackPrune: Delete releases of an app that nobody needs any more, with their dumps, and images without a name.
+func (c *Client) StackPrune(ctx context.Context, in StackPruneIn) (StackPruneOut, error) {
+	return call[StackPruneIn, StackPruneOut](ctx, c, "stack.prune", 600*time.Second, in)
 }
 
 // StackDelete: Remove a stack, its volumes and its system user.

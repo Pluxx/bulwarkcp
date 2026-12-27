@@ -19,7 +19,7 @@
     containers: 'Containers', noContainers: 'No containers. They appear when the stack is started.', unknown: 'The server could not tell the state of the containers.', ports: 'Ports', noPorts: 'This stack publishes no ports.', limits: 'Limits', memory: 'Memory', used: '{used} of {limit} in use', cpu: 'Processor', tasks: 'Processes',
     firewallOff: 'The firewall is off, so ports marked as closed can be reached too.', firewall: 'Open the firewall page', proxy: 'Give it a domain',
   });
-  let { stack, recipe, onpasswords }: { stack: Stack; recipe?: Recipe; onpasswords: () => void } = $props();
+  let { stack, owned, recipe, onpasswords }: { stack: Stack; /** Belongs to an app, which looks after its images and domain. */ owned: boolean; recipe?: Recipe; onpasswords: () => void } = $props();
   const firewall = createQuery(() => ({ queryKey: keys.firewall, queryFn: () => ok(api.GET('/firewall')) }));
   const limit = $derived(stack.limits.memory_mb * 1024 ** 2);
   const icon = (port: Stack['ports'][number]) => (port.http ? 'server' : port.open ? 'globe' : 'lock');
@@ -43,7 +43,7 @@
         <p class="px-4 py-3 text-[13px] text-muted">{stack.containers || stack.state !== 'active' ? t('noContainers') : t('unknown')}</p>
       {/if}
     </Section>
-    {#if allowed('getStackImages')}<StackImages {stack} />{/if}
+    {#if allowed('getStackImages') && !owned}<StackImages {stack} />{/if}
   </div>
   <div class="grid gap-4">
     <Section title={t('ports')}>
@@ -56,7 +56,7 @@
             <li class="flex items-start gap-3 px-4 py-2.5 text-[13px]">
               <Icon name={icon(port)} class="mt-0.5 text-muted" />
               <span class="w-24 shrink-0 font-mono text-xs leading-5">{portName(port)}</span>
-              <span class="min-w-0 flex-1 break-words">{reach(port)}{#if port.http}. {#if port.port && allowed('createSite')}<a class="link" href="/sites/new?kind=proxy&port={port.port}">{t('proxy')}</a>{/if}{/if}</span>
+              <span class="min-w-0 flex-1 break-words">{reach(port)}{#if port.http}. {#if port.port && !owned && allowed('createSite')}<a class="link" href="/sites/new?kind=proxy&port={port.port}">{t('proxy')}</a>{/if}{/if}</span>
             </li>
           {/each}
         </ul>

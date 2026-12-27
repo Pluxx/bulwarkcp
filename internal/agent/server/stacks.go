@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os/user"
 	"strconv"
 	"strings"
@@ -22,7 +23,11 @@ func (a *Agent) StackApply(ctx context.Context, in ops.StackApplyIn) (out ops.St
 	if in.Limits.MemoryMB < minStackMemory {
 		return out, proto.Errorf("invalid", "limits: a stack needs at least %d MB, its Docker daemon runs inside the limit", minStackMemory)
 	}
-	files, err := projectFiles(in)
+	volumes, err := appVolumes(in.Compose, in.Name, in.AppVolumes)
+	if err != nil {
+		return out, err
+	}
+	files, err := projectFiles(in, volumes)
 	if err != nil {
 		return out, err
 	}
@@ -53,6 +58,9 @@ func (a *Agent) StackApply(ctx context.Context, in ops.StackApplyIn) (out ops.St
 		return out, err
 	}
 	if err := s.startDaemon(ctx); err != nil {
+		return out, err
+	}
+	if err := s.giveAppVolumes(ctx, volumes); err != nil {
 		return out, err
 	}
 	if !in.Start {
@@ -190,11 +198,15 @@ func (a *Agent) StackDelete(ctx context.Context, in ops.StackDeleteIn) (out ops.
 	}
 	defer unlock()
 	s, err := findStack(in.Name)
-	if isNotFound(err) {
-		return out, nil
-	}
-	if err != nil {
+	missing := isNotFound(err)
+	if err != nil && !missing {
 		return out, err
+	}
+	if err := a.removeBuilder(ctx, in.Name); err != nil {
+		return out, fmt.Errorf("delete the builds: %w", err)
+	}
+	if missing {
+		return out, nil
 	}
 	if err := (pausedStack{stack: s}).forget(); err != nil {
 		return out, err

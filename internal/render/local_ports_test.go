@@ -13,6 +13,9 @@ func TestLocalPortsFile(t *testing.T) {
 			Stacks: []UIDRange{{1003, 1003}, {165536, 231071}, {100000, 165535}, {200000, 200001}},
 			Ports:  []OwnedPort{{1003, "udp", 9000}, {1001, "tcp", 3000}, {1003, "tcp", 9000}, {1001, "tcp", 3000}},
 
+			Builds:   []UIDRange{{66001, 66001}, {66000, 66000}, {2068000000, 2068065535}},
+			Loopback: []OwnedPort{{1003, "udp", 9000}, {1003, "tcp", 9000}},
+
 			StorageGID: 997, SSH: []int{222, 2222},
 		},
 	} {
@@ -34,6 +37,8 @@ func TestLocalPortsRefusesNonsense(t *testing.T) {
 		"port":             {Ports: []OwnedPort{{1001, "tcp", 65536}}},
 		"root is a site":   {Sites: []UIDRange{{0, 0}}},
 		"group":            {StorageGID: -1},
+		"root builds":      {Builds: []UIDRange{{0, 0}}},
+		"loopback":         {Loopback: []OwnedPort{{1001, "tcp } } #", 3000}}},
 		"backwards":        {Stacks: []UIDRange{{200000, 100000}}},
 	} {
 		if file, err := LocalPortsFile(in); err == nil {

@@ -1,5 +1,6 @@
 import { benchmark } from './benchmark.ts';
 import type { components } from '../src/lib/api/schema.d.ts';
+import { addApps } from './container-apps.ts';
 import { newAi, type Module } from './ai.ts';
 import { newLogCheck, type LogState } from './logcheck.ts';
 import { newCatalog } from './metrics.ts';
@@ -23,7 +24,7 @@ export const siteConfig = (domain: string, more: Partial<S['SiteConfig']> = {}):
 export const mustFinish = (kind: string) => /^site\.(create|apply|trash|restore|purge|suspend|resume|ssh_keys)$/.test(kind);
 
 /** Everything one test or developer sees and changes. Nothing is shared between worlds. */
-export function newWorld({ state = 'full', role = 'owner', features = FEATURES, empty = false, full = false, module = 'ready', logs = 'found', scripts = 'ready', players }: { state?: S['SessionInfo']['state']; role?: S['User']['role']; features?: S['FeatureName'][]; /** A panel that was just installed. */ empty?: boolean; /** A customer who has used all sites and databases. */ full?: boolean; /** State of the LLM Module. */ module?: Module; /** How the last log check ended. */ logs?: LogState; /** Modules that are scripts, and the backups of stacks. */ scripts?: ModuleState; /** Length of the lists of the module for players. */ players?: number } = {}) {
+export function newWorld({ state = 'full', role = 'owner', features = FEATURES, empty = false, full = false, module = 'ready', logs = 'found', scripts = 'ready', players, apps }: { state?: S['SessionInfo']['state']; role?: S['User']['role']; features?: S['FeatureName'][]; /** A panel that was just installed. */ empty?: boolean; /** Two apps in containers; with 'broken' the next update fails. */ apps?: 'ready' | 'broken' | 'unplanned'; /** A customer who has used all sites and databases. */ full?: boolean; /** State of the LLM Module. */ module?: Module; /** How the last log check ended. */ logs?: LogState; /** Modules that are scripts, and the backups of stacks. */ scripts?: ModuleState; /** Length of the lists of the module for players. */ players?: number } = {}) {
   const now = Math.floor(Date.now() / 1000);
   let nextId = 1000;
   const certificate = (id: number, domain: string, days: number, more: Partial<S['Certificate']> = {}): S['Certificate'] => ({
@@ -157,10 +158,11 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
   };
   world.users = [world.user, { ...world.user, id: 2, email: 'dev@example.com', name: 'Dana Dev', role: 'developer', site_ids: [1, 6], passkeys: 0 }, { ...world.user, id: 3, email: 'viewer@example.com', name: 'Vic Viewer', role: 'viewer', totp: true, passkeys: 0, disabled: true }];
   world.users.push({ ...world.user, id: 4, email: 'customer@example.com', name: 'Casey Customer', role: 'customer', site_ids: [3, 5], passkeys: 0, customer: { limits: { sites: 5, databases: 5, disk_mb: 10 * 1024, memory_mb: 512, cpu_percent: 100, shell: false }, sites: 2, databases: 3, disk_bytes: 4198 * MIB, backup_bytes: 1229 * MIB } });
+  if (apps) addApps(world, apps);
   if (role === 'customer') {
     const own = ({ site_id }: { site_id?: number | null }) => site_id === 1 || site_id === 2;
-    Object.assign(world.user, { email: 'customer@example.com', name: 'Casey Customer', site_ids: [1, 2] });
-    Object.assign(world, { sites: world.sites.filter(({ id }) => id < 3), databases: world.databases.filter(own), alerts: world.alerts.filter(own), jobs: world.jobs.filter(own), stacks: [], uptime: [] });
+    Object.assign(world.user, { email: 'customer@example.com', name: 'Casey Customer', site_ids: apps ? [1, 2, 9] : [1, 2] });
+    Object.assign(world, { sites: world.sites.filter(({ id, container_app }) => id < 3 || (container_app && id === 9)), databases: world.databases.filter(own), alerts: world.alerts.filter(own), jobs: world.jobs.filter(own), stacks: [], uptime: [] });
   }
   if (scripts === 'untargeted') world.backupTargets = [];
   if (empty) Object.assign(world, { sites: [], stacks: [], databases: [], alerts: [], jobs: [], uptime: [], channels: [], backupTargets: [], benchmarks: [], revisions: [] });

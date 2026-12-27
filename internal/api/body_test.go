@@ -134,12 +134,23 @@ func TestBodyShape(t *testing.T) {
 			t.Errorf("%s: %v (%+v), want field %q", name, err, p, c.field)
 		}
 	}
-	for _, body := range []string{"", "{", `{"a":}`, `{} {}`, strings.Repeat("[", 20000) + strings.Repeat("]", 20000)} {
+	for _, body := range []string{" ", "{", `{"a":}`, `{} {}`, strings.Repeat("[", 20000) + strings.Repeat("]", 20000)} {
 		var p *Problem
 		if err := checkBody(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), shapeStackInput); !errors.As(err, &p) || p.Status != 400 {
 			t.Errorf("%.10q: %v", body, err)
 		}
 	}
+}
+
+// Only an operation whose body is optional goes on without one.
+func TestMissingBody(t *testing.T) {
+	a := newTestAPI(t)
+	admin := a.as(auth.RoleAdmin)
+	site := a.site("shop")
+	for _, path := range []string{"/sites", sitePathOf(site, "/clone")} {
+		admin.want(400, "invalid", "POST", path, nil)
+	}
+	admin.want(400, "invalid", "PUT", sitePathOf(site, ""), nil)
 }
 
 func TestBodyMemory(t *testing.T) {

@@ -419,6 +419,9 @@ func (s *Server) CloneSite(ctx context.Context, in apigen.CloneSiteRequestObject
 		if err != nil || source.State == "trashed" {
 			return 0, errNotFound
 		}
+		if err := refuseAppSite(ctx, q, source.ID); err != nil {
+			return 0, err
+		}
 		if source.State != "active" && source.State != "suspended" {
 			return 0, problem(http.StatusConflict, "conflict", "The site is not ready to be copied.")
 		}

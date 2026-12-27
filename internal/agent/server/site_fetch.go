@@ -44,8 +44,7 @@ func fetchJob(ctx context.Context, in siteops.FetchIn) error {
 	return err
 }
 
-// fetchRelease connects two processes: a service with network and deploy key but without access to the site, and a
-// process of the site's user without either. Only the files of the commit pass from one to the other.
+// fetchRelease gives the files to a process of the site's user, which has neither network nor deploy key.
 func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (commit string, err error) {
 	username, err := siteUserOf(in.Name)
 	if err != nil {
@@ -55,6 +54,24 @@ func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (commit string, err 
 	if err != nil {
 		return "", err
 	}
+	return codeFetch{
+		FetchIn: siteops.FetchIn{Repository: in.Repository, Ref: in.Ref}, props: props, site: in.Name,
+		receive: func(ctx context.Context, r *os.File) error {
+			return receiveRelease(ctx, in.Name, username, in.Release, r)
+		},
+	}.run(ctx)
+}
+
+// codeFetch connects two processes: a service with network and deploy key but without access to anything else, and one that receives
+// the files of the commit. Nothing else passes from one to the other.
+type codeFetch struct {
+	siteops.FetchIn
+	props   []string
+	site    string // remembers a new host; empty: nobody does
+	receive func(ctx context.Context, r *os.File) error
+}
+
+func (f codeFetch) run(ctx context.Context) (commit string, err error) {
 	// Ends the service when the receiving side fails before it has read everything.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -84,7 +101,7 @@ func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (commit string, err 
 		}
 	}
 	go func() {
-		err := runService(ctx, "deploy-fetch", siteops.FetchIn{Repository: in.Repository, Ref: in.Ref}, w, log, props)
+		err := runService(ctx, "deploy-fetch", f.FetchIn, w, log, f.props)
 		w.Close()
 		done <- err
 		open()
@@ -92,16 +109,16 @@ func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (commit string, err 
 	<-ready // no helper has to wait while git downloads
 	var receiveErr error
 	if commit = got.Commit; commit != "" {
-		receiveErr = receiveRelease(ctx, in.Name, username, in.Release, r)
+		receiveErr = f.receive(ctx, r)
 	}
 	if receiveErr != nil {
 		cancel()
 	}
 	r.Close()
 	fetchErr := <-done
-	if got.KnownHosts != "" { // also after a failure: the first contact is the one to remember
-		host, _ := siteops.RepositoryHost(in.Repository)
-		if err := rememberHost(in.Name, host, got.KnownHosts); err != nil {
+	if got.KnownHosts != "" && f.site != "" { // also after a failure: the first contact is the one to remember
+		host, _ := siteops.RepositoryHost(f.Repository)
+		if err := rememberHost(f.site, host, got.KnownHosts); err != nil {
 			return "", err
 		}
 	}
@@ -211,6 +228,8 @@ func rememberHost(site, host, text string) error {
 	if err != nil || keys == "" {
 		return err
 	}
+	sshFiles.Lock() // the build of an app remembers for the site whose key it uses, without that site's lock
+	defer sshFiles.Unlock()
 	known, err := os.ReadFile(siteHostsFile(site))
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err

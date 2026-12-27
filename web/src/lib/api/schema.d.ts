@@ -1906,6 +1906,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/container-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Apps in containers */
+        get: operations["listApps"];
+        put?: never;
+        /** Create an app from an image or a Git repository, with a site for its domain */
+        post: operations["createApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/container-app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The app of a site with its releases. 404 without one */
+        get: operations["getApp"];
+        /** Change the settings of an app and start it with them */
+        put: operations["updateApp"];
+        post?: never;
+        /** Delete an app with its site, database, volumes, images and releases */
+        delete: operations["deleteApp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/container-app/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get or build the newest version and switch to it if it works */
+        post: operations["updateAppRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/container-app/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start, stop or restart an app */
+        post: operations["controlApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/container-app/releases/{number}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Go back to a release that is still on the server */
+        post: operations["activateAppRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/container-app/releases/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a release that doesn't run, so that nobody can go back to it */
+        delete: operations["deleteAppRelease"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/container-app/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Log lines of an app or its database */
+        get: operations["getAppLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stacks/{id}/images": {
         parameters: {
             query?: never;
@@ -4484,6 +4606,144 @@ export interface components {
             /** @enum {string} */
             state: "open" | "fixed" | "by_hand";
         };
+        AppRef: {
+            /** Format: int64 */
+            job_id: number;
+            /** Format: int64 */
+            site_id: number;
+        };
+        AppVolume: {
+            name: string;
+            /** @description In the container, such as /data */
+            path: string;
+        };
+        AppCommands: {
+            /** @description Arguments for the image. Empty leaves its own command */
+            start: string[];
+            /** @description Runs with the new version before it starts */
+            migrate: string[];
+            /** @description Runs before each backup of the stack, for example to write a consistent copy into a volume */
+            backup: string[];
+            /** @description Runs after a backup was restored */
+            restore: string[];
+        };
+        AppConfig: {
+            /** @enum {string} */
+            source: "image" | "git";
+            /** @description With a tag or a digest, for the source image */
+            image: string;
+            registry_user: string;
+            /** @description Of the app in the repository. Empty means all of it */
+            folder: string;
+            /** @description Below the folder. Empty: the Dockerfile there, or the one of the panel for Go */
+            dockerfile: string;
+            /** @description Program to build with the Dockerfile of the panel, such as ./cmd/server. The panel then uses its own even if the folder has one */
+            package: string;
+            /** @description Where the app listens inside its container */
+            port: number;
+            /** @description Must answer with 200 to 399, such as /health */
+            health_path: string;
+            commands: components["schemas"]["AppCommands"];
+            volumes: components["schemas"]["AppVolume"][];
+            limits: components["schemas"]["Limits"];
+            build: components["schemas"]["AppBuildLimits"];
+            /** @description A PostgreSQL of its own. Its address is in DATABASE_URL */
+            database: boolean;
+            /** @description The file system of the container, except volumes and /tmp */
+            read_only: boolean;
+            upload_mb: number;
+            /** @description nginx passes answers on at once, for server-sent events */
+            streaming: boolean;
+        };
+        AppBuildLimits: {
+            minutes: number;
+            memory_mb: number;
+        };
+        AppInput: {
+            config: components["schemas"]["AppConfig"];
+            env: components["schemas"]["EnvInput"][];
+            /** @description Left out keeps the stored one */
+            registry_password?: string;
+            /** @description Confirms that switching the database off deletes its data */
+            delete_database?: boolean;
+        };
+        AppCreate: {
+            name: string;
+            domains: string[];
+            certificate: boolean;
+            config: components["schemas"]["AppConfig"];
+            env: components["schemas"]["EnvInput"][];
+            registry_password?: string;
+            repository?: string;
+            ref?: string;
+            /** @description Missing means true. False only creates the app, so that the deploy key of a private repository can be added before the first build */
+            start?: boolean;
+        };
+        App: {
+            /** Format: int64 */
+            site_id: number;
+            /** Format: int64 */
+            stack_id: number;
+            name: string;
+            domain: string;
+            /** @enum {string} */
+            source: "image" | "git";
+            /** @description Tag or commit of the running release */
+            version: string;
+            /** @enum {string} */
+            state: "new" | "working" | "active" | "stopped" | "failed";
+            release: number;
+            last_error?: string;
+        };
+        AppRelease: {
+            number: number;
+            /** @enum {string} */
+            state: "working" | "live" | "ready" | "failed";
+            image: string;
+            /** @description At the registry. A build has only the image_id */
+            digest: string;
+            image_id: string;
+            commit: string;
+            /** Format: int64 */
+            size: number;
+            /** @description The database from before the next release is still there */
+            has_dump: boolean;
+            error: string;
+            actor: string;
+            /** Format: int64 */
+            created_at: number;
+            /** Format: int64 */
+            live_at: number;
+        };
+        AppDetails: {
+            app: components["schemas"]["App"];
+            config: components["schemas"]["AppConfig"];
+            releases: components["schemas"]["AppRelease"][];
+            containers: components["schemas"]["Container"][];
+            /** Format: int64 */
+            memory?: number;
+            /** @description Answer of the health path just now. Missing while the app is stopped */
+            healthy?: boolean;
+            /** @description Names of the variables. Values are never shown */
+            env: string[];
+            registry_password_set: boolean;
+            /** @description An update shows the maintenance page, because there is a volume or a migration */
+            pauses: boolean;
+            /** @description What would be deleted with the app */
+            deletes: string[];
+        };
+        AppUpdate: {
+            /** @description Build without the cache of earlier builds, for example after a commit that nobody trusts any more. Takes longer */
+            fresh?: boolean;
+        };
+        AppAction: {
+            /** @enum {string} */
+            action: "start" | "stop" | "restart";
+        };
+        AppActivate: {
+            /** @description Replace the database with the dump of this release. What came after is lost. Only for admins */
+            load_dump: boolean;
+        };
         StackImages: {
             images: components["schemas"]["StackImage"][];
             /**
@@ -4508,6 +4768,10 @@ export interface components {
             front_controller: boolean;
             command: string[];
             port: number;
+            /** @description Largest request to a proxy or app. 0 or missing: 256 */
+            upload_mb?: number;
+            /** @description Of a proxy or app: nginx passes answers on at once, for server-sent events */
+            streaming?: boolean;
             limits: components["schemas"]["Limits"];
             https_redirect: boolean;
             hsts: boolean;
@@ -4572,6 +4836,8 @@ export interface components {
             certificate?: components["schemas"]["Certificate"];
             /** Format: int64 */
             parent_id?: number;
+            /** @description An app in containers belongs to this site, see /sites/{site_id}/container-app */
+            container_app?: boolean;
             /**
              * @description Missing without a page cache. Anything but on says why it is paused: the site is offline, has a password or an IP list, or its nginx snippet decides by more than the address
              * @enum {string}
@@ -4600,6 +4866,8 @@ export interface components {
             php_version?: string;
             /** Format: int64 */
             parent_id?: number;
+            /** @description An app in containers belongs to this site, see /sites/{site_id}/container-app */
+            container_app?: boolean;
         };
         SiteCreate: {
             name: string;
@@ -10345,6 +10613,261 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["App"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppDetails"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteApp: {
+        parameters: {
+            query?: {
+                /** @description Make a last backup first. Needs a backup plan of the stack */
+                backup?: boolean;
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateAppRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AppUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    controlApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppAction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    activateAppRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppActivate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteAppRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAppLogs: {
+        parameters: {
+            query: {
+                service: "app" | "database";
+                lines?: number;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLines"];
                 };
             };
             default: components["responses"]["Error"];

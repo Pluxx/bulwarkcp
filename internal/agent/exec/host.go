@@ -35,7 +35,18 @@ const (
 // network or the kernel (nft, nginx -t, restic). Props are systemd properties such as "MemoryMax=1G". When ctx ends, the
 // unit and all its processes are stopped before Host returns.
 func Host(ctx context.Context, c Cmd, props ...string) (string, error) {
-	unit := unitName()
+	return hostUnit(ctx, unitName(), c, props)
+}
+
+// HostAs is Host for a unit that exists only once. What an agent that died has left of it is stopped first.
+func HostAs(ctx context.Context, unit string, c Cmd, props ...string) (string, error) {
+	if err := Stop(unit); err != nil {
+		return "", err
+	}
+	return hostUnit(ctx, unit, c, props)
+}
+
+func hostUnit(ctx context.Context, unit string, c Cmd, props []string) (string, error) {
 	args, err := unitArgs(unit, c, props)
 	if err != nil {
 		return "", err

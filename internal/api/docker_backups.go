@@ -145,6 +145,11 @@ func (s *Server) readyForBackup(ctx context.Context, q *db.Queries, id int64) (d
 	if stack.State == jobs.StackPending || stack.State == jobs.StackDeleting {
 		return stack, db.StackBackupPlan{}, errStackNotStarted
 	}
+	if app, err := q.AppOfStack(ctx, id); err == nil && app.Release == 0 {
+		return stack, db.StackBackupPlan{}, errAppNotStarted
+	} else if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return stack, db.StackBackupPlan{}, err
+	}
 	plan, err := q.GetStackBackupPlan(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = errNoStackPlan
@@ -177,7 +182,15 @@ func (s *Server) RestoreStackBackup(ctx context.Context, in apigen.RestoreStackB
 		if err != nil {
 			return 0, err
 		}
+		if err := jobs.CheckAppRestore(ctx, q, stack); errors.Is(err, jobs.ErrRestoreOffline) {
+			return 0, problem(http.StatusConflict, "suspended", "%s", sentence(err))
+		} else if err != nil {
+			return 0, err
+		}
 		if in.Body.Settings {
+			if err := refuseAppStack(stack); err != nil {
+				return 0, err
+			}
 			if err := checkDay(ctx, q, stack, plan.TargetID, in.Body.Snapshot); err != nil {
 				return 0, err
 			}

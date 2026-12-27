@@ -31,6 +31,7 @@ type Agent struct {
 	locks keyedLocks
 	// packages is the last answer of PackageList, guarded by the lock "apt".
 	packages packageAnswer
+	builds   buildSlot
 }
 
 var _ ops.Handler = (*Agent)(nil)
@@ -65,6 +66,7 @@ func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32
 	running.Go(func() { a.undoOpenUpdates(ctx, audit) })
 	running.Go(func() { a.restoreSwap(ctx, audit) })
 	running.Go(func() { a.resumeSlowQueries(ctx, audit) })
+	running.Go(func() { a.sweepBuilds(ctx, audit) })
 	defer later.flush()
 	defer running.Wait()
 	defer context.AfterFunc(ctx, func() { l.Close() })()

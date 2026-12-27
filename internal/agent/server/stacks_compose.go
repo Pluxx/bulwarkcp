@@ -41,12 +41,12 @@ func init() {
 }
 
 // projectFiles returns the project folder's files by their final path.
-func projectFiles(in ops.StackApplyIn) (map[string]string, error) {
+func projectFiles(in ops.StackApplyIn, volumes []validate.AppVolume) (map[string]string, error) {
 	services, err := validate.ComposeServices(in.Compose)
 	if err != nil {
 		return nil, proto.Errorf("invalid", "compose: %v", err)
 	}
-	override, err := renderOverride(services)
+	override, err := renderOverride(services, volumes)
 	if err != nil {
 		return nil, err
 	}
@@ -59,14 +59,15 @@ func projectFiles(in ops.StackApplyIn) (map[string]string, error) {
 
 // renderOverride adds the hardening that no image needs to be asked about. Dropping all capabilities would break many
 // images; the catalog's recipes do that themselves where it works.
-func renderOverride(services []validate.ComposeService) (string, error) {
+func renderOverride(services []validate.ComposeService, volumes []validate.AppVolume) (string, error) {
 	type service struct {
-		SecurityOpt []string `yaml:"security_opt"`
-		Restart     string   `yaml:"restart,omitempty"`
+		SecurityOpt []string        `yaml:"security_opt"`
+		Restart     string          `yaml:"restart,omitempty"`
+		Volumes     []overrideMount `yaml:"volumes,omitempty"`
 	}
 	list := map[string]service{}
 	for _, s := range services {
-		def := service{SecurityOpt: []string{"no-new-privileges:true"}}
+		def := service{SecurityOpt: []string{"no-new-privileges:true"}, Volumes: appMounts(s.Name, volumes)}
 		if s.Restart == "always" { // would bring a stopped stack back after a reboot
 			def.Restart = "unless-stopped"
 		}
@@ -158,7 +159,7 @@ func (s stack) filesHelper(ctx context.Context, step string, input []byte) error
 // stackFilesHelper runs as the stack user in its home folder.
 func stackFilesHelper(args []string) error {
 	if len(args) != 1 || os.Geteuid() == 0 {
-		return errors.New("usage, as a stack user: stack-files stage|commit")
+		return errors.New("usage, as a stack user: stack-files stage|commit|show")
 	}
 	home, err := os.OpenRoot(".")
 	if err != nil {
@@ -174,6 +175,13 @@ func stackFilesHelper(args []string) error {
 		return stageProject(home, files)
 	case "commit":
 		return commitProject(home)
+	case "show":
+		project, err := home.ReadFile(composeFile)
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(project)
+		return err
 	}
 	return errors.New("unknown step")
 }
@@ -263,14 +271,19 @@ func (s stack) runHelper(ctx context.Context, name string, input any, out io.Wri
 	if err != nil {
 		return "", err
 	}
+	return s.runUnit(ctx, c, out, log)
+}
+
+// runUnit is runHelper for a helper that already has its input. props come on top of what all of them have.
+func (s stack) runUnit(ctx context.Context, c exec.Cmd, out io.Writer, log func(string), more ...string) (string, error) {
 	c.User, c.Dir, c.Env, c.Log = s.user, s.home, s.env(), log
 	if out != nil {
 		c.Stdout = out
 	}
-	props := append(s.confinement(ctx), "NoNewPrivileges=yes", "ReadWritePaths="+s.home, "PrivateDevices=yes")
+	props := append(s.confinement(ctx), append([]string{"NoNewPrivileges=yes", "ReadWritePaths=" + s.home, "PrivateDevices=yes"}, more...)...)
 	text, err := exec.Host(ctx, c, props...)
 	if failed, ok := errors.AsType[*exec.Error](err); ok {
-		failed.Name = map[string]string{"stack-compose": "docker compose", "stack-exec": "the command", "stack-containers": "Docker"}[name]
+		failed.Name = map[string]string{"stack-compose": "docker compose", "stack-exec": "the command", "stack-containers": "Docker"}[c.Args[0]]
 	}
 	return text, err
 }
@@ -305,11 +318,6 @@ func stackComposeHelper([]string) error {
 			return err
 		}
 	}
-	env := []string{"DOCKER_CONFIG=" + noDockerConfig, "BUILDX_CONFIG=/tmp/buildx",
-		"COMPOSE_EXPERIMENTAL_GIT_REMOTE=false", "COMPOSE_EXPERIMENTAL_OCI_REMOTE=false"} // a project never comes from elsewhere
-	for _, name := range []string{"HOME", "XDG_RUNTIME_DIR", "DOCKER_HOST"} {
-		env = append(env, name+"="+os.Getenv(name))
-	}
 	last := ""
 	log := func(line string) { // Compose repeats itself while it unpacks an image
 		if line != last {
@@ -317,11 +325,20 @@ func stackComposeHelper([]string) error {
 		}
 		last = line
 	}
-	_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Docker, Args: call.Args, Env: env, Dir: os.Getenv("HOME"), Stdin: strings.NewReader(call.Project), Stdout: os.Stdout, Log: log})
+	_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Docker, Args: call.Args, Env: composeEnv(), Dir: os.Getenv("HOME"), Stdin: strings.NewReader(call.Project), Stdout: os.Stdout, Log: log})
 	if failed, ok := errors.AsType[*exec.Error](err); ok { // its output is already on stderr
 		os.Exit(max(failed.Code, 1))
 	}
 	return err
+}
+
+func composeEnv() []string {
+	env := []string{"DOCKER_CONFIG=" + noDockerConfig, "BUILDX_CONFIG=/tmp/buildx",
+		"COMPOSE_EXPERIMENTAL_GIT_REMOTE=false", "COMPOSE_EXPERIMENTAL_OCI_REMOTE=false"} // a project never comes from elsewhere
+	for _, name := range []string{"HOME", "XDG_RUNTIME_DIR", "DOCKER_HOST"} {
+		env = append(env, name+"="+os.Getenv(name))
+	}
+	return env
 }
 
 // tailBuffer keeps the end of the output.

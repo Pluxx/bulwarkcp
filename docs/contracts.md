@@ -41,6 +41,11 @@ socket `/run/user/<uid>/docker.sock`.
 - Containers can write to the home folder through mounts, so nothing on the server may run or trust what lies there: Docker's CLI and the user's
   service manager get their configuration from folders that only root can write. Paths of a project must not lie inside one another.
 
+## App of site `<site>`
+A stack with the same name and services `app-a`, `app-b` (one of them, or both while an update runs) and `database`. Images are called `bulwarkcp/<site>:r<release>`.
+- Builds: user `b_<site>` with a number of its own that is never used twice, disk `/var/lib/bulwarkcp-builds/<site>.img`, unit `bulwarkcp-build.service`. All of it goes with the stack.
+- Dumps of the database lie in the folder of the stack, one for each release. Containers don't see them.
+
 ## Agent code
 - Methods sit on `*Agent` in `internal/agent/server`, one file per area. Shared helpers: `progress`, `logLines`, `a.locks.lock("site:"+name)`.
 - Processes: `exec.Run` (sandboxed, no network), `exec.Run` with `User` (as a site), `exec.Host` (outside the sandbox: network, nft, nginx -t;

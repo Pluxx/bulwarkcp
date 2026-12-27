@@ -227,6 +227,14 @@ func (s SiteInput) MainDomain() (string, error) {
 	return "", fmt.Errorf("redirecting other domains needs a domain without *")
 }
 
+// MaxUpload is the largest request in MB that a proxy or an app gets.
+func (s SiteInput) MaxUpload() int {
+	if s.UploadMB == 0 {
+		return 256
+	}
+	return s.UploadMB
+}
+
 // Defines reports whether the site's own snippet already sets a directive.
 func (s SiteInput) Defines(directive string) bool {
 	return validate.TopLevelDirectives(s.Snippet)[directive]

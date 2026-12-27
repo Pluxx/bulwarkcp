@@ -21,6 +21,7 @@ type stackChange struct {
 	place  *StackPlace // nil without a backup
 	safety string      // the snapshot of the state before
 	scrub  func(string) string
+	rests  bool // it is an app that starts together with its site, which is offline now
 }
 
 // newStackChange returns a context whose progress hides the secrets of both versions.
@@ -33,11 +34,18 @@ func newStackChange(ctx context.Context, r *Run, before, next db.Stack) (context
 	if err != nil {
 		return ctx, nil, err
 	}
-	c := &stackChange{Run: r, before: before, next: next, scrub: func(s string) string { return other(old(s)) }}
+	offline, err := appRests(ctx, r.Store.Queries, before)
+	if err != nil {
+		return ctx, nil, err
+	}
+	c := &stackChange{Run: r, before: before, next: next, rests: offline, scrub: func(s string) string { return other(old(s)) }}
 	return ops.WithLog(ctx, func(line string) { r.Printf("%s", c.scrub(line)) }), c, nil
 }
 
 func (c *stackChange) ran() bool { return c.before.State == StackActive }
+
+// starts says whether the containers must run again, while ran decides about the state.
+func (c *stackChange) starts() bool { return c.ran() && !c.rests }
 
 func (c *stackChange) errorf(format string, args ...any) error {
 	return errors.New(c.scrub(fmt.Sprintf(format, args...)))
@@ -57,7 +65,10 @@ func (c *stackChange) secure(ctx context.Context, reason string) error {
 
 // begin marks the stack as being changed. From here on it needs finish, goBack or fail.
 func (c *stackChange) begin(ctx context.Context) error {
-	return SetStackState(ctx, c.Deps, c.before.ID, StackPending, "")
+	if err := SetStackState(ctx, c.Deps, c.before.ID, StackPending, ""); err != nil {
+		return err
+	}
+	return appStackChanged(ctx, c.Run, c.before.ID)
 }
 
 func (c *stackChange) finish(ctx context.Context) error {
@@ -70,7 +81,7 @@ func (c *stackChange) finish(ctx context.Context) error {
 		return err
 	}
 	stackRulesChanged(ctx, c.Run)
-	return publishStack(ctx, c.Deps, c.before.ID, state)
+	return errors.Join(appStackChanged(ctx, c.Run, c.before.ID), publishStack(ctx, c.Deps, c.before.ID, state))
 }
 
 // StackSwapStarts is a line of the agent, see untilSwap.
@@ -155,7 +166,7 @@ func (c *stackChange) goBack(ctx context.Context, what string, cause error, with
 func (c *stackChange) bringBack(ctx context.Context, withData bool) error {
 	apply, cancel := context.WithTimeout(ctx, reapplyTimeout)
 	defer cancel()
-	if err := agentApply(apply, c.Run, c.before, c.ran() && !withData); err != nil {
+	if err := agentApply(apply, c.Run, c.before, c.starts() && !withData); err != nil {
 		return err
 	}
 	if !withData {
@@ -164,7 +175,7 @@ func (c *stackChange) bringBack(ctx context.Context, withData bool) error {
 	if err := c.load(ctx, c.safety); err != nil {
 		return err
 	}
-	if !c.ran() {
+	if !c.starts() {
 		return nil
 	}
 	start, cancel := context.WithTimeout(ctx, reapplyTimeout)
@@ -185,7 +196,7 @@ func (c *stackChange) leave(ctx context.Context, state, format string, args ...a
 	if err := storeStackAlone(ctx, c.Deps, stack); err != nil {
 		return errors.Join(failure, err)
 	}
-	return errors.Join(failure, publishStack(ctx, c.Deps, stack.ID, state))
+	return errors.Join(failure, appStackChanged(ctx, c.Run, stack.ID), publishStack(ctx, c.Deps, stack.ID, state))
 }
 
 type StackRestoreArgs struct {
@@ -234,6 +245,9 @@ func restoreStack(ctx context.Context, r *Run, a StackRestoreArgs) error {
 	}
 	if !hasData(stack) {
 		return fmt.Errorf("the stack %s was never set up, or is being deleted", stack.Name)
+	}
+	if err := CheckAppRestore(ctx, r.Store.Queries, stack); err != nil {
+		return fmt.Errorf("nothing was changed: %w", err)
 	}
 	stack.Ports, err = encodePorts(StackPorts(stack.Ports))
 	if err != nil {
@@ -315,12 +329,31 @@ func (c *stackChange) restore(ctx context.Context, snapshot string, settings boo
 		c.Printf("It was too late to cancel this: the data is restored already")
 		ctx = context.WithoutCancel(ctx)
 	}
-	if c.ran() {
-		if err := c.start(ctx); err != nil {
+	if c.starts() {
+		err := c.start(ctx)
+		if err == nil {
+			err = afterAppRestore(ctx, c.Run, c.before)
+		}
+		if err != nil {
 			return c.halfRestored(ctx, snapshot, err, settings)
 		}
+	} else if err := c.sayWhatWaits(ctx); err != nil {
+		return c.fail(ctx, "%s: %v", failed, err)
 	}
 	return c.finish(ctx)
+}
+
+// sayWhatWaits is for an app that a restore didn't start.
+func (c *stackChange) sayWhatWaits(ctx context.Context) error {
+	if c.ran() {
+		c.Result += " The site of the app is offline. The app starts with the restored data when the site is back."
+		return nil
+	}
+	command, err := restoreCommand(ctx, c.Store.Queries, c.before)
+	if err == nil && len(command) > 0 {
+		c.Result += " The app doesn't run, so its command for restored backups was left out."
+	}
+	return err
 }
 
 // halfRestored leaves the restored data in place, because it is what was asked for, and the containers stopped.

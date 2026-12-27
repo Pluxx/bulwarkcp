@@ -515,7 +515,10 @@ func (c *stackChange) rebuild(ctx context.Context, from rebuildSource) error {
 	if data != nil && !errors.As(data, &without) {
 		return data
 	}
-	if c.ran() {
+	if err := rebuildAppImage(ctx, c.Run, c.before); err != nil {
+		return err
+	}
+	if c.starts() {
 		if err := c.start(ctx); err != nil {
 			return err
 		}

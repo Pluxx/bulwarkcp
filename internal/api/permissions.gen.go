@@ -5,6 +5,7 @@ package api
 import "bulwarkcp/internal/auth"
 
 var permissions = map[string]Permission{
+	"ActivateAppRelease":       {Role: auth.RoleDeveloper, Customer: true, Reauth: true, Site: true, Write: true, Tier: "", Feature: "docker", Summary: "Go back to a release that is still on the server", Route: "POST /sites/{site_id}/container-app/releases/{number}/activate", Body: shapeAppActivate},
 	"AddMissingUptime":         {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "uptime", Summary: "Add an uptime check for all your sites without one", Route: "POST /uptime/missing"},
 	"AddModule":                {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add or update a module. The owner agrees to this file", Route: "POST /modules", MaxBody: 524288, Body: shapeModuleInput},
 	"AddSSHKey":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Add an SFTP key", Route: "POST /sites/{site_id}/ssh-keys", Body: shapeSshKeyInput},
@@ -33,10 +34,12 @@ var permissions = map[string]Permission{
 	"ConfirmFirewall":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Keep the loaded rules", Route: "POST /firewall/confirm", Body: shapeConfirmInput},
 	"ConfirmSSH":               {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Keep the last change of the SSH sign-in", Route: "POST /system/ssh/confirm", Body: shapeSshConfirm},
 	"ConnectAgent":             {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Connect an app to an agent", Route: "POST /agents/{id}/connect", Body: shapeConnectRequest},
+	"ControlApp":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "docker", Summary: "Start, stop or restart an app", Route: "POST /sites/{site_id}/container-app/action", Body: shapeAppAction},
 	"ControlService":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "reversible", Feature: "", Summary: "Control a service", Route: "POST /system/service", Body: shapeServiceAction},
 	"ControlStack":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "reversible", Feature: "docker", Summary: "Start, stop, restart or update", Route: "POST /stacks/{id}/action", Body: shapeStackAction},
 	"CreateAgent":              {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Add an AI agent", Route: "POST /agents", Body: shapeAgentInput},
 	"CreateAgentToken":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "New token of an agent, shown once", Route: "POST /agents/{id}/token"},
+	"CreateApp":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Create an app from an image or a Git repository, with a site for its domain", Route: "POST /container-apps", Body: shapeAppCreate},
 	"CreateBackupTarget":       {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add a target; the password is shown once", Route: "POST /backup-targets", Body: shapeBackupTargetInput},
 	"CreateChannel":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add a channel", Route: "POST /channels", Body: shapeChannelInput},
 	"CreateCron":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Add a scheduled command", Route: "POST /sites/{site_id}/cron", Body: shapeCronInput},
@@ -51,6 +54,8 @@ var permissions = map[string]Permission{
 	"DecideChangeSet":          {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Approve or reject", Route: "POST /change-sets/{id}/decide", Body: shapeDecision},
 	"DeleteAgent":              {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Delete an agent", Route: "DELETE /agents/{id}"},
 	"DeleteAiProvider":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Forget the key, the address and the consents of a provider", Route: "DELETE /ai/providers/{provider}"},
+	"DeleteApp":                {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: true, Write: true, Tier: "", Feature: "docker", Summary: "Delete an app with its site, database, volumes, images and releases", Route: "DELETE /sites/{site_id}/container-app"},
+	"DeleteAppRelease":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "docker", Summary: "Delete a release that doesn't run, so that nobody can go back to it", Route: "DELETE /sites/{site_id}/container-app/releases/{number}"},
 	"DeleteBackupTarget":       {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove a target; its data stays", Route: "DELETE /backup-targets/{id}"},
 	"DeleteBasicAuth":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Remove a password-protected user", Route: "DELETE /sites/{site_id}/basic-auth"},
 	"DeleteCertificate":        {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a certificate", Route: "DELETE /certificates/{id}"},
@@ -89,6 +94,8 @@ var permissions = map[string]Permission{
 	"FinishCloudSignIn":        {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "cloud", Summary: "Finish the sign-in with the address the browser ended on; the password of a new target is shown once", Route: "POST /backup-targets/sign-in/finish", Body: shapeCloudSignInResult},
 	"FixSecurityCheck":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Fix one finding", Route: "POST /security/{check}/fix"},
 	"GetAiSettings":            {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "AI settings", Route: "GET /ai/settings"},
+	"GetApp":                   {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "docker", Summary: "The app of a site with its releases. 404 without one", Route: "GET /sites/{site_id}/container-app"},
+	"GetAppLogs":               {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "docker", Summary: "Log lines of an app or its database", Route: "GET /sites/{site_id}/container-app/logs"},
 	"GetBackupPlan":            {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Backup schedule", Route: "GET /sites/{site_id}/backup-plan"},
 	"GetBackupStatus":          {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Whether and when the last backup worked", Route: "GET /sites/{site_id}/backup-status"},
 	"GetBlocks":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Countries and networks that are blocked", Route: "GET /firewall/blocks"},
@@ -145,6 +152,7 @@ var permissions = map[string]Permission{
 	"ListAgents":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "agents", Summary: "External AI agents", Route: "GET /agents"},
 	"ListAlerts":               {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Alerts", Route: "GET /alerts"},
 	"ListAllCron":              {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Scheduled commands of all sites one may see", Route: "GET /cron"},
+	"ListApps":                 {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "docker", Summary: "Apps in containers", Route: "GET /container-apps"},
 	"ListAudit":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Audit log", Route: "GET /audit"},
 	"ListBackupPlans":          {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Backup schedules of your sites with last run and last success; snapshots are not verified", Route: "GET /backup-plans"},
 	"ListBackupTargets":        {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Backup targets", Route: "GET /backup-targets"},
@@ -294,6 +302,8 @@ var permissions = map[string]Permission{
 	"UpdateAgent":              {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Change the policy of an agent", Route: "PUT /agents/{id}", Body: shapeAgentInput},
 	"UpdateAiProvider":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Set the key, the region or the address for a provider of language models", Route: "PUT /ai/providers/{provider}", Body: shapeAiProviderInput},
 	"UpdateAiSettings":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change AI settings", Route: "PUT /ai/settings", Body: shapeAiSettingsInput},
+	"UpdateApp":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "docker", Summary: "Change the settings of an app and start it with them", Route: "PUT /sites/{site_id}/container-app", Body: shapeAppInput},
+	"UpdateAppRelease":         {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "docker", Summary: "Get or build the newest version and switch to it if it works", Route: "POST /sites/{site_id}/container-app/update", Body: shapeAppUpdate},
 	"UpdateChannel":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change a channel", Route: "PUT /channels/{id}", Body: shapeChannelInput},
 	"UpdateComposer":           {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Look for newer Composer packages, or install them. The site goes back if it stops working", Route: "POST /sites/{site_id}/composer", Body: shapeComposerInput},
 	"UpdateCron":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Change a scheduled command", Route: "PUT /sites/{site_id}/cron/{id}", Body: shapeCronInput},
@@ -330,9 +340,27 @@ var shapeAlertsReadInput = &shape{Fields: map[string]*shape{"ids": {Max: 200, It
 
 var shapeApiTokenInput = &shape{Fields: map[string]*shape{"days": {Min: 1, Max: 365, Number: true}, "name": {Max: 60}, "read_only": {}}}
 
+var shapeAppAction = &shape{Fields: map[string]*shape{"action": {Enum: []string{"start", "stop", "restart"}}}}
+
+var shapeAppActivate = &shape{Fields: map[string]*shape{"load_dump": {}}}
+
+var shapeAppBuildLimits = &shape{Fields: map[string]*shape{"memory_mb": {Min: 512, Max: 16384, Number: true}, "minutes": {Min: 1, Max: 55, Number: true}}}
+
+var shapeAppCommands = &shape{Fields: map[string]*shape{"backup": {Max: 32, Items: &shape{Max: 1000}}, "migrate": {Max: 32, Items: &shape{Max: 1000}}, "restore": {Max: 32, Items: &shape{Max: 1000}}, "start": {Max: 32, Items: &shape{Max: 1000}}}}
+
+var shapeAppConfig = &shape{Fields: map[string]*shape{"build": shapeAppBuildLimits, "commands": shapeAppCommands, "database": {}, "dockerfile": {Max: 200}, "folder": {Max: 200}, "health_path": {Max: 200}, "image": {Max: 500}, "limits": shapeLimits, "package": {Max: 200}, "port": {Min: 1, Max: 65535, Number: true}, "read_only": {}, "registry_user": {Max: 128}, "source": {Enum: []string{"image", "git"}}, "streaming": {}, "upload_mb": {Min: 1, Max: 10240, Number: true}, "volumes": {Max: 10, Items: shapeAppVolume}}}
+
+var shapeAppCreate = &shape{Fields: map[string]*shape{"certificate": {}, "config": shapeAppConfig, "domains": {Max: 20, Items: &shape{Max: 253}}, "env": {Max: 200, Items: shapeEnvInput}, "name": {Max: 24}, "ref": {Max: 200}, "registry_password": {Max: 4096}, "repository": {Max: 500}, "start": {}}}
+
+var shapeAppInput = &shape{Fields: map[string]*shape{"config": shapeAppConfig, "delete_database": {}, "env": {Max: 200, Items: shapeEnvInput}, "registry_password": {Max: 4096}}}
+
 var shapeAppInstall = &shape{Fields: map[string]*shape{"app": {Enum: []string{"typo3", "drupal", "symfony", "astro"}}, "setup": shapeAppSetup}}
 
 var shapeAppSetup = &shape{Fields: map[string]*shape{"admin_email": {Max: 100}, "admin_password": {Max: 200}, "admin_user": {Max: 60}, "title": {Max: 100}, "webapp": {}}}
+
+var shapeAppUpdate = &shape{Fields: map[string]*shape{"fresh": {}}}
+
+var shapeAppVolume = &shape{Fields: map[string]*shape{"name": {Max: 24}, "path": {Max: 200}}}
 
 var shapeBackupFormat = &shape{Enum: []string{"snapshots", "zip"}}
 
@@ -486,7 +514,7 @@ var shapeServiceAction = &shape{Fields: map[string]*shape{"action": {Enum: []str
 
 var shapeSetupInput = &shape{Fields: map[string]*shape{"email": {Max: 200}, "name": {Max: 100}, "password": {Max: 500}, "token": {Max: 200}}}
 
-var shapeSiteConfig = &shape{Fields: map[string]*shape{"allow_ips": {Max: 200, Items: &shape{Max: 50}}, "basic_auth_users": {Max: 50, Items: &shape{Max: 64}}, "command": {Max: 32, Items: &shape{Max: 4096}}, "deny_ips": {Max: 1000, Items: &shape{Max: 50}}, "docroot": {Max: 500}, "domains": {Max: 100, Items: &shape{Max: 253}}, "error_pages": {Max: 6, Items: shapeErrorPage}, "front_controller": {}, "hotlink_protection": {}, "hsts": {}, "https_redirect": {}, "kind": {Enum: []string{"static", "php", "app", "proxy"}}, "limits": shapeLimits, "lock_code": {}, "login_limit": {Min: 0, Max: 1000, Number: true}, "login_paths": {Max: 20, Items: &shape{Max: 500}}, "mail": {}, "maintenance": {}, "memcached_mb": {}, "page_cache": shapePageCache, "performance": {Enum: []string{"save_memory", "fast"}}, "php": shapePhpSettings, "php_per_visitor": {Min: 0, Max: 1000, Number: true}, "php_version": {Max: 10}, "port": {}, "protected_paths": {Max: 50, Items: &shape{Max: 500}}, "rate_limit_rps": {}, "redirect_domains": {Max: 100, Items: &shape{Max: 253}}, "redirects": {Max: 500, Items: shapeRedirect}, "redis_mb": {}, "snippet": {Max: 32768}, "workers": {Max: 20, Items: shapeWorker}, "writable_paths": {Max: 32, Items: &shape{Max: 500}}}}
+var shapeSiteConfig = &shape{Fields: map[string]*shape{"allow_ips": {Max: 200, Items: &shape{Max: 50}}, "basic_auth_users": {Max: 50, Items: &shape{Max: 64}}, "command": {Max: 32, Items: &shape{Max: 4096}}, "deny_ips": {Max: 1000, Items: &shape{Max: 50}}, "docroot": {Max: 500}, "domains": {Max: 100, Items: &shape{Max: 253}}, "error_pages": {Max: 6, Items: shapeErrorPage}, "front_controller": {}, "hotlink_protection": {}, "hsts": {}, "https_redirect": {}, "kind": {Enum: []string{"static", "php", "app", "proxy"}}, "limits": shapeLimits, "lock_code": {}, "login_limit": {Min: 0, Max: 1000, Number: true}, "login_paths": {Max: 20, Items: &shape{Max: 500}}, "mail": {}, "maintenance": {}, "memcached_mb": {}, "page_cache": shapePageCache, "performance": {Enum: []string{"save_memory", "fast"}}, "php": shapePhpSettings, "php_per_visitor": {Min: 0, Max: 1000, Number: true}, "php_version": {Max: 10}, "port": {}, "protected_paths": {Max: 50, Items: &shape{Max: 500}}, "rate_limit_rps": {}, "redirect_domains": {Max: 100, Items: &shape{Max: 253}}, "redirects": {Max: 500, Items: shapeRedirect}, "redis_mb": {}, "snippet": {Max: 32768}, "streaming": {}, "upload_mb": {Min: 0, Max: 10240, Number: true}, "workers": {Max: 20, Items: shapeWorker}, "writable_paths": {Max: 32, Items: &shape{Max: 500}}}}
 
 var shapeSiteCreate = &shape{Fields: map[string]*shape{"app": {Enum: []string{"wordpress", "typo3", "drupal", "symfony", "astro"}}, "certificate": {}, "config": shapeSiteConfig, "database": {Enum: []string{"mariadb", "postgresql"}}, "name": {Max: 24}, "setup": shapeAppSetup, "wordpress": shapeWordPressSetup}}
 

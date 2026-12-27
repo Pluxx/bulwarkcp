@@ -220,7 +220,7 @@ func shutDownStack(ctx context.Context, r *Run, stack db.Stack) error {
 	if err != nil {
 		return err
 	}
-	return publishStack(clean, r.Deps, stack.ID, StackStopped)
+	return errors.Join(appStackChanged(clean, r, stack.ID), publishStack(clean, r.Deps, stack.ID, StackStopped))
 }
 
 // resumeStacks starts the stacks that ran when Docker was switched off, and only those.
@@ -239,8 +239,7 @@ func resumeStacks(ctx context.Context, r *Run) error {
 			return err
 		}
 		if err == nil && stack.State == StackStopped {
-			r.Printf("Starting stack %s", stack.Name)
-			if err := controlStack(ctx, r, StackControlArgs{StackID: id, Action: "start"}); err != nil {
+			if err := resumeStack(ctx, r, stack); err != nil {
 				failed = append(failed, stack.Name+": "+err.Error())
 			}
 		}
@@ -255,6 +254,19 @@ func resumeStacks(ctx context.Context, r *Run) error {
 		return fmt.Errorf("Docker is on, but %d stacks did not start. %s", len(failed), strings.Join(failed, "; ")) //nolint:staticcheck // a name
 	}
 	return nil
+}
+
+func resumeStack(ctx context.Context, r *Run, stack db.Stack) error {
+	offline, err := appRests(ctx, r.Store.Queries, stack)
+	if err != nil {
+		return err
+	}
+	if offline { // followSite starts what is active
+		r.Printf("The app %s starts when its site is back online", stack.Name)
+		return SetStackState(ctx, r.Deps, stack.ID, StackActive, "")
+	}
+	r.Printf("Starting stack %s", stack.Name)
+	return controlStack(ctx, r, StackControlArgs{StackID: stack.ID, Action: "start"})
 }
 
 func stacksToResume(ctx context.Context, q *db.Queries) (ids []int64, err error) {

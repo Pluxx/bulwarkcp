@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 
+	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
@@ -39,20 +40,33 @@ type publishedPort = validate.PublishedPort
 type stackPorts struct {
 	Current []publishedPort `json:"current"`
 	Old     []publishedPort `json:"old,omitempty"`
+	// Loopback are those of Current that only this server may reach; nil: saved by a version that didn't know.
+	Loopback []publishedPort `json:"loopback"`
+	// Open are those of Loopback that the last version offers to everybody until it is replaced.
+	Open []publishedPort `json:"open,omitempty"`
+}
+
+// closed lists what the table refuses from outside.
+func (p stackPorts) closed() []publishedPort {
+	return slices.DeleteFunc(slices.Clone(p.Loopback), func(port publishedPort) bool { return slices.Contains(p.Open, port) })
 }
 
 // portClaims maps the Linux user of a site or stack to its ports.
 type portClaims map[string][]publishedPort
 
-// tenant is a site or stack with every user ID its processes can have.
+// tenant is a site, a stack or the user that builds for a stack, with every user ID its processes can have.
 type tenant struct {
 	name  string
 	stack bool
+	build bool
 	uid   int
 	extra []render.UIDRange
 }
 
 func (t tenant) String() string {
+	if t.build {
+		return "the build of the app " + strings.TrimPrefix(t.name, "b_")
+	}
 	if t.stack {
 		return "the stack " + strings.TrimPrefix(t.name, "c_")
 	}
@@ -114,14 +128,15 @@ func parseTenants(passwd, subuid string) ([]tenant, error) {
 		}
 		site := strings.HasPrefix(f[0], "s_") && f[5] == render.SitesDir+f[0][2:]
 		stack := strings.HasPrefix(f[0], "c_") && f[5] == stacksDir+"/"+f[0][2:]
-		if !site && !stack {
+		build := strings.HasPrefix(f[0], "b_") && f[5] == buildsDir+"/"+f[0][2:]
+		if !site && !stack && !build {
 			continue
 		}
 		uid, err := strconv.Atoi(f[2])
 		if err != nil || uid <= 0 {
 			return nil, fmt.Errorf("/etc/passwd: %s has the user ID %q", f[0], f[2])
 		}
-		out = append(out, tenant{name: f[0], stack: stack, uid: uid, extra: subUIDs(subuid, f[0], f[2])})
+		out = append(out, tenant{name: f[0], stack: stack, build: build, uid: uid, extra: subUIDs(subuid, f[0], f[2])})
 	}
 	return out, nil
 }
@@ -232,9 +247,12 @@ func localPorts(claims portClaims, all []tenant, ssh []int) render.LocalPorts {
 	out := render.LocalPorts{SSH: ssh}
 	for _, t := range all {
 		ids := append([]render.UIDRange{{First: t.uid, Last: t.uid}}, t.extra...)
-		if t.stack {
+		switch {
+		case t.build:
+			out.Builds = append(out.Builds, ids...)
+		case t.stack:
 			out.Stacks = append(out.Stacks, ids...)
-		} else {
+		default:
 			out.Sites = append(out.Sites, ids...)
 		}
 		for _, p := range claims[t.name] {
@@ -263,6 +281,9 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 	if rules.StorageGID, err = storageGroup(); err != nil {
 		return err
 	}
+	if rules.Loopback, err = loopbackPorts(all, rules.Ports); err != nil {
+		return err
+	}
 	file, err := render.LocalPortsFile(rules)
 	if err != nil {
 		return err
@@ -275,6 +296,25 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 		return err
 	}
 	return loadLocalPorts(ctx, slices.DeleteFunc(before, func(p int) bool { return slices.Contains(ssh, p) })...)
+}
+
+// loopbackPorts reads the saved states, which the caller has written already. Only ports that the table gives to the stack count.
+func loopbackPorts(all []tenant, owned []render.OwnedPort) (out []render.OwnedPort, err error) {
+	for _, t := range all {
+		if !t.stack {
+			continue
+		}
+		saved, err := readStackPorts(t.name)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range saved.closed() {
+			if port := (render.OwnedPort{UID: t.uid, Protocol: p.Protocol, Port: p.Port}); slices.Contains(owned, port) {
+				out = append(out, port)
+			}
+		}
+	}
+	return out, nil
 }
 
 // storageGroup marks the connections of storageNetwork for nftables. No other process of root has this group.
@@ -326,6 +366,10 @@ func (a *Agent) claimStackPorts(ctx context.Context, username, compose string) e
 	if err != nil {
 		return proto.Errorf("invalid", "compose: %v", err)
 	}
+	loopback, err := validate.ComposeLoopbackPorts(compose)
+	if err != nil {
+		return proto.Errorf("invalid", "compose: %v", err)
+	}
 	unlock, err := a.lockLocalPorts(ctx)
 	if err != nil {
 		return err
@@ -338,13 +382,26 @@ func (a *Agent) claimStackPorts(ctx context.Context, username, compose string) e
 	if err := errors.Join(claims.check(username, ports), checkSSHFree(ctx, ports)); err != nil {
 		return err
 	}
-	saved := stackPorts{Current: ports}
-	for _, p := range claims[username] {
-		if !slices.Contains(ports, p) {
-			saved.Old = append(saved.Old, p)
+	before, err := readStackPorts(username)
+	if err != nil {
+		return err
+	}
+	return saveStackPorts(ctx, username, before.next(ports, loopback), claims)
+}
+
+// next is the state in which the last version may still run.
+func (p stackPorts) next(ports, loopback []publishedPort) stackPorts {
+	out := stackPorts{Current: ports, Loopback: append([]publishedPort{}, loopback...)}
+	closed := p.closed()
+	for _, old := range joinPortLists(p.Current, p.Old) {
+		switch {
+		case !slices.Contains(ports, old):
+			out.Old = append(out.Old, old)
+		case slices.Contains(loopback, old) && !slices.Contains(closed, old):
+			out.Open = append(out.Open, old)
 		}
 	}
-	return saveStackPorts(ctx, username, saved, claims)
+	return out
 }
 
 // settleStackPorts gives up the ports of the last version. Call it when the new one runs.
@@ -355,14 +412,14 @@ func (a *Agent) settleStackPorts(ctx context.Context, username string) error {
 	}
 	defer unlock()
 	saved, err := readStackPorts(username)
-	if err != nil || len(saved.Old) == 0 {
+	if err != nil || len(saved.Old)+len(saved.Open) == 0 {
 		return err
 	}
 	claims, err := savedClaims()
 	if err != nil {
 		return err
 	}
-	return saveStackPorts(ctx, username, stackPorts{Current: saved.Current}, claims)
+	return saveStackPorts(ctx, username, stackPorts{Current: saved.Current, Loopback: saved.Loopback}, claims)
 }
 
 func saveStackPorts(ctx context.Context, username string, ports stackPorts, claims portClaims) error {
@@ -450,8 +507,57 @@ func setupLocalPorts(ctx context.Context) error {
 		return err
 	}
 	defer unlock()
+	if err := learnLoopbackPorts(ctx); err != nil {
+		return err
+	}
 	if err := syncLocalPorts(ctx); err != nil {
 		return err
 	}
 	return systemctl(ctx, "enable", "--now", render.LocalPortsUnit)
+}
+
+// learnLoopbackPorts reads the projects of stacks from versions that didn't save which ports are for this server alone. Without an answer
+// the ports stay open, as they were.
+func learnLoopbackPorts(ctx context.Context) error {
+	all, err := tenants()
+	if err != nil {
+		return err
+	}
+	for _, t := range all {
+		saved, err := readStackPorts(t.name)
+		if err != nil {
+			return err
+		}
+		if !t.stack || saved.Loopback != nil || len(saved.Current) == 0 {
+			continue
+		}
+		s, err := findStack(strings.TrimPrefix(t.name, "c_"))
+		if err == nil {
+			saved.Loopback, err = s.loopbackInProject(ctx, saved.Current)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "find out which ports of %s are for this server alone: %v\n", t, err)
+			continue
+		}
+		var tx fsx.Txn
+		if err := writeStackPorts(&tx, t.name, saved); err != nil {
+			return errors.Join(err, tx.Rollback())
+		}
+		tx.Commit()
+	}
+	return nil
+}
+
+// loopbackInProject reads as the stack's user, whose file it is.
+func (s stack) loopbackInProject(ctx context.Context, current []publishedPort) ([]publishedPort, error) {
+	project := &limitedBuffer{max: 1 << 20}
+	_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"stack-files", "show"}, User: s.user, Dir: s.home, Stdout: project})
+	if err != nil {
+		return nil, err
+	}
+	ports, err := validate.ComposeLoopbackPorts(project.String())
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(append([]publishedPort{}, ports...), func(p publishedPort) bool { return !slices.Contains(current, p) }), nil
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
@@ -83,13 +82,11 @@ func StackScrubber(box *secrets.Box, stack db.Stack) (func(string) string, error
 	if err := box.OpenJSON(StackEnvLabel(stack.Name), stack.EnvEnc, &env); err != nil {
 		return nil, err
 	}
-	var pairs []string
+	values := make([]string, 0, len(env))
 	for _, e := range env {
-		if len(e.Value) >= 8 { // shorter values would blank out ordinary words
-			pairs = append(pairs, e.Value, "***")
-		}
+		values = append(values, e.Value)
 	}
-	return strings.NewReplacer(pairs...).Replace, nil
+	return maskValues(values, longSecret), nil // recipes have many short ones that are no secret, such as the name of a game mode
 }
 
 // SetStackState stores the state and tells open pages.
@@ -148,7 +145,12 @@ func applyInput(box *secrets.Box, stack db.Stack, start bool) (ops.StackApplyIn,
 	if err := json.Unmarshal([]byte(stack.Limits), &in.Limits); err != nil {
 		return in, fmt.Errorf("stored limits: %w", err)
 	}
-	return in, nil
+	if stack.Recipe != AppRecipe {
+		return in, nil
+	}
+	var err error
+	in.AppVolumes, err = appVolumesOf(stack.Compose)
+	return in, err
 }
 
 func agentApply(ctx context.Context, r *Run, stack db.Stack, start bool) error {
@@ -260,6 +262,11 @@ func controlStack(ctx context.Context, r *Run, a StackControlArgs) error {
 	stack, err := r.Store.GetStack(ctx, a.StackID)
 	if err != nil {
 		return err
+	}
+	if app, err := r.Store.AppOfStack(ctx, stack.ID); err == nil {
+		return controlApp(ctx, r, AppControlArgs{SiteID: app.SiteID, Action: a.Action})
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("look for the app of the stack: %w", err)
 	}
 	ctx, scrub, err := stackSession(ctx, r, stack)
 	if err != nil {

@@ -142,6 +142,90 @@ func (e AlertSeverity) Valid() bool {
 	}
 }
 
+// Defines values for AppSource.
+const (
+	AppSourceGit   AppSource = "git"
+	AppSourceImage AppSource = "image"
+)
+
+// Valid indicates whether the value is a known member of the AppSource enum.
+func (e AppSource) Valid() bool {
+	switch e {
+	case AppSourceGit:
+		return true
+	case AppSourceImage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppState.
+const (
+	AppStateActive  AppState = "active"
+	AppStateFailed  AppState = "failed"
+	AppStateNew     AppState = "new"
+	AppStateStopped AppState = "stopped"
+	AppStateWorking AppState = "working"
+)
+
+// Valid indicates whether the value is a known member of the AppState enum.
+func (e AppState) Valid() bool {
+	switch e {
+	case AppStateActive:
+		return true
+	case AppStateFailed:
+		return true
+	case AppStateNew:
+		return true
+	case AppStateStopped:
+		return true
+	case AppStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppActionAction.
+const (
+	AppActionActionRestart AppActionAction = "restart"
+	AppActionActionStart   AppActionAction = "start"
+	AppActionActionStop    AppActionAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the AppActionAction enum.
+func (e AppActionAction) Valid() bool {
+	switch e {
+	case AppActionActionRestart:
+		return true
+	case AppActionActionStart:
+		return true
+	case AppActionActionStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppConfigSource.
+const (
+	AppConfigSourceGit   AppConfigSource = "git"
+	AppConfigSourceImage AppConfigSource = "image"
+)
+
+// Valid indicates whether the value is a known member of the AppConfigSource enum.
+func (e AppConfigSource) Valid() bool {
+	switch e {
+	case AppConfigSourceGit:
+		return true
+	case AppConfigSourceImage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppInstallApp.
 const (
 	AppInstallAppAstro   AppInstallApp = "astro"
@@ -160,6 +244,30 @@ func (e AppInstallApp) Valid() bool {
 	case AppInstallAppSymfony:
 		return true
 	case AppInstallAppTypo3:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppReleaseState.
+const (
+	AppReleaseStateFailed  AppReleaseState = "failed"
+	AppReleaseStateLive    AppReleaseState = "live"
+	AppReleaseStateReady   AppReleaseState = "ready"
+	AppReleaseStateWorking AppReleaseState = "working"
+)
+
+// Valid indicates whether the value is a known member of the AppReleaseState enum.
+func (e AppReleaseState) Valid() bool {
+	switch e {
+	case AppReleaseStateFailed:
+		return true
+	case AppReleaseStateLive:
+		return true
+	case AppReleaseStateReady:
+		return true
+	case AppReleaseStateWorking:
 		return true
 	default:
 		return false
@@ -2755,6 +2863,24 @@ func (e DownloadBackupParamsPlace) Valid() bool {
 	}
 }
 
+// Defines values for GetAppLogsParamsService.
+const (
+	GetAppLogsParamsServiceApp      GetAppLogsParamsService = "app"
+	GetAppLogsParamsServiceDatabase GetAppLogsParamsService = "database"
+)
+
+// Valid indicates whether the value is a known member of the GetAppLogsParamsService enum.
+func (e GetAppLogsParamsService) Valid() bool {
+	switch e {
+	case GetAppLogsParamsServiceApp:
+		return true
+	case GetAppLogsParamsServiceDatabase:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetSiteLogsParamsLog.
 const (
 	GetSiteLogsParamsLogAccess GetSiteLogsParamsLog = "access"
@@ -3084,6 +3210,152 @@ type APITokenInput struct {
 	ReadOnly bool   `json:"read_only"`
 }
 
+// App defines model for App.
+type App struct {
+	Domain    string    `json:"domain"`
+	LastError *string   `json:"last_error,omitempty"`
+	Name      string    `json:"name"`
+	Release   int       `json:"release"`
+	SiteID    int64     `json:"site_id"`
+	Source    AppSource `json:"source"`
+	StackID   int64     `json:"stack_id"`
+	State     AppState  `json:"state"`
+
+	// Version Tag or commit of the running release
+	Version string `json:"version"`
+}
+
+// AppSource defines model for App.Source.
+type AppSource string
+
+// AppState defines model for App.State.
+type AppState string
+
+// AppAction defines model for AppAction.
+type AppAction struct {
+	Action AppActionAction `json:"action"`
+}
+
+// AppActionAction defines model for AppAction.Action.
+type AppActionAction string
+
+// AppActivate defines model for AppActivate.
+type AppActivate struct {
+	// LoadDump Replace the database with the dump of this release. What came after is lost. Only for admins
+	LoadDump bool `json:"load_dump"`
+}
+
+// AppBuildLimits defines model for AppBuildLimits.
+type AppBuildLimits struct {
+	MemoryMb int `json:"memory_mb"`
+	Minutes  int `json:"minutes"`
+}
+
+// AppCommands defines model for AppCommands.
+type AppCommands struct {
+	// Backup Runs before each backup of the stack, for example to write a consistent copy into a volume
+	Backup []string `json:"backup"`
+
+	// Migrate Runs with the new version before it starts
+	Migrate []string `json:"migrate"`
+
+	// Restore Runs after a backup was restored
+	Restore []string `json:"restore"`
+
+	// Start Arguments for the image. Empty leaves its own command
+	Start []string `json:"start"`
+}
+
+// AppConfig defines model for AppConfig.
+type AppConfig struct {
+	Build    AppBuildLimits `json:"build"`
+	Commands AppCommands    `json:"commands"`
+
+	// Database A PostgreSQL of its own. Its address is in DATABASE_URL
+	Database bool `json:"database"`
+
+	// Dockerfile Below the folder. Empty: the Dockerfile there, or the one of the panel for Go
+	Dockerfile string `json:"dockerfile"`
+
+	// Folder Of the app in the repository. Empty means all of it
+	Folder string `json:"folder"`
+
+	// HealthPath Must answer with 200 to 399, such as /health
+	HealthPath string `json:"health_path"`
+
+	// Image With a tag or a digest, for the source image
+	Image  string `json:"image"`
+	Limits Limits `json:"limits"`
+
+	// Package Program to build with the Dockerfile of the panel, such as ./cmd/server. The panel then uses its own even if the folder has one
+	Package string `json:"package"`
+
+	// Port Where the app listens inside its container
+	Port int `json:"port"`
+
+	// ReadOnly The file system of the container, except volumes and /tmp
+	ReadOnly     bool            `json:"read_only"`
+	RegistryUser string          `json:"registry_user"`
+	Source       AppConfigSource `json:"source"`
+
+	// Streaming nginx passes answers on at once, for server-sent events
+	Streaming bool        `json:"streaming"`
+	UploadMb  int         `json:"upload_mb"`
+	Volumes   []AppVolume `json:"volumes"`
+}
+
+// AppConfigSource defines model for AppConfig.Source.
+type AppConfigSource string
+
+// AppCreate defines model for AppCreate.
+type AppCreate struct {
+	Certificate      bool       `json:"certificate"`
+	Config           AppConfig  `json:"config"`
+	Domains          []string   `json:"domains"`
+	Env              []EnvInput `json:"env"`
+	Name             string     `json:"name"`
+	Ref              *string    `json:"ref,omitempty"`
+	RegistryPassword *string    `json:"registry_password,omitempty"`
+	Repository       *string    `json:"repository,omitempty"`
+
+	// Start Missing means true. False only creates the app, so that the deploy key of a private repository can be added before the first build
+	Start *bool `json:"start,omitempty"`
+}
+
+// AppDetails defines model for AppDetails.
+type AppDetails struct {
+	App        App         `json:"app"`
+	Config     AppConfig   `json:"config"`
+	Containers []Container `json:"containers"`
+
+	// Deletes What would be deleted with the app
+	Deletes []string `json:"deletes"`
+
+	// Env Names of the variables. Values are never shown
+	Env []string `json:"env"`
+
+	// Healthy Answer of the health path just now. Missing while the app is stopped
+	Healthy *bool  `json:"healthy,omitempty"`
+	Memory  *int64 `json:"memory,omitempty"`
+
+	// Pauses An update shows the maintenance page, because there is a volume or a migration
+	Pauses              bool         `json:"pauses"`
+	RegistryPasswordSet bool         `json:"registry_password_set"`
+	Releases            []AppRelease `json:"releases"`
+}
+
+// AppInput defines model for AppInput.
+type AppInput struct {
+	Config AppConfig `json:"config"`
+
+	// DeleteDatabase Confirms that switching the database off deletes its data
+	DeleteDatabase *bool      `json:"delete_database,omitempty"`
+	Env            []EnvInput `json:"env"`
+
+	// RegistryPassword Left out keeps the stored one
+	RegistryPassword *string `json:"registry_password,omitempty"`
+}
+
 // AppInstall defines model for AppInstall.
 type AppInstall struct {
 	App AppInstallApp `json:"app"`
@@ -3094,6 +3366,35 @@ type AppInstall struct {
 
 // AppInstallApp defines model for AppInstall.App.
 type AppInstallApp string
+
+// AppRef defines model for AppRef.
+type AppRef struct {
+	JobID  int64 `json:"job_id"`
+	SiteID int64 `json:"site_id"`
+}
+
+// AppRelease defines model for AppRelease.
+type AppRelease struct {
+	Actor     string `json:"actor"`
+	Commit    string `json:"commit"`
+	CreatedAt int64  `json:"created_at"`
+
+	// Digest At the registry. A build has only the image_id
+	Digest string `json:"digest"`
+	Error  string `json:"error"`
+
+	// HasDump The database from before the next release is still there
+	HasDump bool            `json:"has_dump"`
+	Image   string          `json:"image"`
+	ImageID string          `json:"image_id"`
+	LiveAt  int64           `json:"live_at"`
+	Number  int             `json:"number"`
+	Size    int64           `json:"size"`
+	State   AppReleaseState `json:"state"`
+}
+
+// AppReleaseState defines model for AppRelease.State.
+type AppReleaseState string
 
 // AppSetup TYPO3 and Drupal need the title and the administrator, Symfony and Astro have none.
 type AppSetup struct {
@@ -3106,6 +3407,20 @@ type AppSetup struct {
 
 	// Webapp Symfony: with the webapp pack for classic websites
 	Webapp *bool `json:"webapp,omitempty"`
+}
+
+// AppUpdate defines model for AppUpdate.
+type AppUpdate struct {
+	// Fresh Build without the cache of earlier builds, for example after a commit that nobody trusts any more. Takes longer
+	Fresh *bool `json:"fresh,omitempty"`
+}
+
+// AppVolume defines model for AppVolume.
+type AppVolume struct {
+	Name string `json:"name"`
+
+	// Path In the container, such as /data
+	Path string `json:"path"`
 }
 
 // AuditEntry defines model for AuditEntry.
@@ -5566,11 +5881,14 @@ type Site struct {
 	App         string       `json:"app"`
 	Certificate *Certificate `json:"certificate,omitempty"`
 	Config      SiteConfig   `json:"config"`
-	CreatedAt   int64        `json:"created_at"`
-	DiskBytes   int64        `json:"disk_bytes"`
-	ID          int64        `json:"id"`
-	LastError   string       `json:"last_error"`
-	Name        string       `json:"name"`
+
+	// ContainerApp An app in containers belongs to this site, see /sites/{site_id}/container-app
+	ContainerApp *bool  `json:"container_app,omitempty"`
+	CreatedAt    int64  `json:"created_at"`
+	DiskBytes    int64  `json:"disk_bytes"`
+	ID           int64  `json:"id"`
+	LastError    string `json:"last_error"`
+	Name         string `json:"name"`
 
 	// PageCacheState Missing without a page cache. Anything but on says why it is paused: the site is offline, has a password or an IP list, or its nginx snippet decides by more than the address
 	PageCacheState *SitePageCacheState `json:"page_cache_state,omitempty"`
@@ -5640,8 +5958,14 @@ type SiteConfig struct {
 	Redirects       []Redirect `json:"redirects"`
 	RedisMb         int        `json:"redis_mb"`
 	Snippet         string     `json:"snippet"`
-	Workers         *[]Worker  `json:"workers,omitempty"`
-	WritablePaths   []string   `json:"writable_paths"`
+
+	// Streaming Of a proxy or app: nginx passes answers on at once, for server-sent events
+	Streaming *bool `json:"streaming,omitempty"`
+
+	// UploadMb Largest request to a proxy or app. 0 or missing: 256
+	UploadMb      *int      `json:"upload_mb,omitempty"`
+	Workers       *[]Worker `json:"workers,omitempty"`
+	WritablePaths []string  `json:"writable_paths"`
 }
 
 // SiteConfigKind defines model for SiteConfig.Kind.
@@ -5769,19 +6093,21 @@ type SiteRequests struct {
 
 // SiteSummary defines model for SiteSummary.
 type SiteSummary struct {
-	CreatedAt   int64          `json:"created_at"`
-	DiskBytes   int64          `json:"disk_bytes"`
-	Domain      string         `json:"domain"`
-	Errors24H   int64          `json:"errors_24h"`
-	ID          int64          `json:"id"`
-	Kind        string         `json:"kind"`
-	Name        string         `json:"name"`
-	ParentID    *int64         `json:"parent_id,omitempty"`
-	PhpVersion  *string        `json:"php_version,omitempty"`
-	Requests24H int64          `json:"requests_24h"`
-	State       string         `json:"state"`
-	TLS         SiteSummaryTLS `json:"tls"`
-	TrashedAt   int64          `json:"trashed_at"`
+	// ContainerApp An app in containers belongs to this site, see /sites/{site_id}/container-app
+	ContainerApp *bool          `json:"container_app,omitempty"`
+	CreatedAt    int64          `json:"created_at"`
+	DiskBytes    int64          `json:"disk_bytes"`
+	Domain       string         `json:"domain"`
+	Errors24H    int64          `json:"errors_24h"`
+	ID           int64          `json:"id"`
+	Kind         string         `json:"kind"`
+	Name         string         `json:"name"`
+	ParentID     *int64         `json:"parent_id,omitempty"`
+	PhpVersion   *string        `json:"php_version,omitempty"`
+	Requests24H  int64          `json:"requests_24h"`
+	State        string         `json:"state"`
+	TLS          SiteSummaryTLS `json:"tls"`
+	TrashedAt    int64          `json:"trashed_at"`
 }
 
 // SiteSummaryTLS defines model for SiteSummary.TLS.
@@ -6652,6 +6978,22 @@ type DeleteBasicAuthParams struct {
 	User string `form:"user" json:"user"`
 }
 
+// DeleteAppParams defines parameters for DeleteApp.
+type DeleteAppParams struct {
+	// Backup Make a last backup first. Needs a backup plan of the stack
+	Backup *bool `form:"backup,omitempty" json:"backup,omitempty"`
+}
+
+// GetAppLogsParams defines parameters for GetAppLogs.
+type GetAppLogsParams struct {
+	Service GetAppLogsParamsService `form:"service" json:"service"`
+	Lines   *int                    `form:"lines,omitempty" json:"lines,omitempty"`
+	Search  *string                 `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// GetAppLogsParamsService defines parameters for GetAppLogs.
+type GetAppLogsParamsService string
+
 // DownloadDumpParams defines parameters for DownloadDump.
 type DownloadDumpParams struct {
 	Path string `form:"path" json:"path"`
@@ -6839,6 +7181,9 @@ type UpdateChannelJSONRequestBody = ChannelInput
 // CheckComposeJSONRequestBody defines body for CheckCompose for application/json ContentType.
 type CheckComposeJSONRequestBody = ComposeCheckInput
 
+// CreateAppJSONRequestBody defines body for CreateApp for application/json ContentType.
+type CreateAppJSONRequestBody = AppCreate
+
 // SetDatabaseMemoryJSONRequestBody defines body for SetDatabaseMemory for application/json ContentType.
 type SetDatabaseMemoryJSONRequestBody = DatabaseMemoryInput
 
@@ -6958,6 +7303,18 @@ type CloneSiteJSONRequestBody = CloneInput
 
 // UpdateComposerJSONRequestBody defines body for UpdateComposer for application/json ContentType.
 type UpdateComposerJSONRequestBody = ComposerInput
+
+// UpdateAppJSONRequestBody defines body for UpdateApp for application/json ContentType.
+type UpdateAppJSONRequestBody = AppInput
+
+// ControlAppJSONRequestBody defines body for ControlApp for application/json ContentType.
+type ControlAppJSONRequestBody = AppAction
+
+// ActivateAppReleaseJSONRequestBody defines body for ActivateAppRelease for application/json ContentType.
+type ActivateAppReleaseJSONRequestBody = AppActivate
+
+// UpdateAppReleaseJSONRequestBody defines body for UpdateAppRelease for application/json ContentType.
+type UpdateAppReleaseJSONRequestBody = AppUpdate
 
 // CreateCronJSONRequestBody defines body for CreateCron for application/json ContentType.
 type CreateCronJSONRequestBody = CronInput
@@ -7300,6 +7657,12 @@ type ServerInterface interface {
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(w http.ResponseWriter, r *http.Request)
+	// ListApps Apps in containers
+	// (GET /container-apps)
+	ListApps(w http.ResponseWriter, r *http.Request)
+	// CreateApp Create an app from an image or a Git repository, with a site for its domain
+	// (POST /container-apps)
+	CreateApp(w http.ResponseWriter, r *http.Request)
 	// ListAllCron Scheduled commands of all sites one may see
 	// (GET /cron)
 	ListAllCron(w http.ResponseWriter, r *http.Request)
@@ -7645,6 +8008,30 @@ type ServerInterface interface {
 	// UpdateComposer Look for newer Composer packages, or install them. The site goes back if it stops working
 	// (POST /sites/{site_id}/composer)
 	UpdateComposer(w http.ResponseWriter, r *http.Request, siteID int64)
+	// DeleteApp Delete an app with its site, database, volumes, images and releases
+	// (DELETE /sites/{site_id}/container-app)
+	DeleteApp(w http.ResponseWriter, r *http.Request, siteID int64, params DeleteAppParams)
+	// GetApp The app of a site with its releases. 404 without one
+	// (GET /sites/{site_id}/container-app)
+	GetApp(w http.ResponseWriter, r *http.Request, siteID int64)
+	// UpdateApp Change the settings of an app and start it with them
+	// (PUT /sites/{site_id}/container-app)
+	UpdateApp(w http.ResponseWriter, r *http.Request, siteID int64)
+	// ControlApp Start, stop or restart an app
+	// (POST /sites/{site_id}/container-app/action)
+	ControlApp(w http.ResponseWriter, r *http.Request, siteID int64)
+	// GetAppLogs Log lines of an app or its database
+	// (GET /sites/{site_id}/container-app/logs)
+	GetAppLogs(w http.ResponseWriter, r *http.Request, siteID int64, params GetAppLogsParams)
+	// DeleteAppRelease Delete a release that doesn't run, so that nobody can go back to it
+	// (DELETE /sites/{site_id}/container-app/releases/{number})
+	DeleteAppRelease(w http.ResponseWriter, r *http.Request, siteID int64, number int)
+	// ActivateAppRelease Go back to a release that is still on the server
+	// (POST /sites/{site_id}/container-app/releases/{number}/activate)
+	ActivateAppRelease(w http.ResponseWriter, r *http.Request, siteID int64, number int)
+	// UpdateAppRelease Get or build the newest version and switch to it if it works
+	// (POST /sites/{site_id}/container-app/update)
+	UpdateAppRelease(w http.ResponseWriter, r *http.Request, siteID int64)
 	// ListCron Scheduled commands
 	// (GET /sites/{site_id}/cron)
 	ListCron(w http.ResponseWriter, r *http.Request, siteID int64)
@@ -9273,6 +9660,34 @@ func (siw *ServerInterfaceWrapper) CheckCompose(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CheckCompose(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListApps operation middleware
+func (siw *ServerInterfaceWrapper) ListApps(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApps(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateApp operation middleware
+func (siw *ServerInterfaceWrapper) CreateApp(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateApp(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11799,6 +12214,290 @@ func (siw *ServerInterfaceWrapper) UpdateComposer(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateComposer(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteApp operation middleware
+func (siw *ServerInterfaceWrapper) DeleteApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteAppParams
+
+	// ------------- Optional query parameter "backup" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "backup", r.URL.Query(), &params.Backup, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "backup"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backup", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteApp(w, r, siteID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetApp operation middleware
+func (siw *ServerInterfaceWrapper) GetApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApp(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateApp operation middleware
+func (siw *ServerInterfaceWrapper) UpdateApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateApp(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ControlApp operation middleware
+func (siw *ServerInterfaceWrapper) ControlApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ControlApp(w, r, siteID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppLogs operation middleware
+func (siw *ServerInterfaceWrapper) GetAppLogs(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAppLogsParams
+
+	// ------------- Required query parameter "service" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "service", r.URL.Query(), &params.Service, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "service"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lines" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lines", r.URL.Query(), &params.Lines, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lines"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lines", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppLogs(w, r, siteID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAppRelease operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAppRelease(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAppRelease(w, r, siteID, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ActivateAppRelease operation middleware
+func (siw *ServerInterfaceWrapper) ActivateAppRelease(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ActivateAppRelease(w, r, siteID, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAppRelease operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAppRelease(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "site_id" -------------
+	var siteID int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "site_id", r.PathValue("site_id"), &siteID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "site_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAppRelease(w, r, siteID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15551,6 +16250,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/databases/slow", wrapper.SetSlowQueries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/repair", wrapper.GetRepair)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/repair", wrapper.StartRepair)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/container-apps", wrapper.ListApps)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/container-apps", wrapper.CreateApp)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sites/{site_id}/container-app", wrapper.DeleteApp)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/container-app", wrapper.GetApp)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/sites/{site_id}/container-app", wrapper.UpdateApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/container-app/update", wrapper.UpdateAppRelease)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/container-app/action", wrapper.ControlApp)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/container-app/releases/{number}/activate", wrapper.ActivateAppRelease)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sites/{site_id}/container-app/releases/{number}", wrapper.DeleteAppRelease)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/container-app/logs", wrapper.GetAppLogs)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/images", wrapper.GetStackImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images", wrapper.CheckStackImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images/update", wrapper.UpdateStackImages)
@@ -17992,6 +18701,83 @@ type CheckComposedefaultJSONResponse struct {
 }
 
 func (response CheckComposedefaultJSONResponse) VisitCheckComposeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAppsRequestObject struct {
+}
+
+type ListAppsResponseObject interface {
+	VisitListAppsResponse(w http.ResponseWriter) error
+}
+
+type ListApps200JSONResponse []App
+
+func (response ListApps200JSONResponse) VisitListAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAppsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAppsdefaultJSONResponse) VisitListAppsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAppRequestObject struct {
+	Body *CreateAppJSONRequestBody
+}
+
+type CreateAppResponseObject interface {
+	VisitCreateAppResponse(w http.ResponseWriter) error
+}
+
+type CreateApp202JSONResponse AppRef
+
+func (response CreateApp202JSONResponse) VisitCreateAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateAppdefaultJSONResponse) VisitCreateAppResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -22378,6 +23164,326 @@ type UpdateComposerdefaultJSONResponse struct {
 }
 
 func (response UpdateComposerdefaultJSONResponse) VisitUpdateComposerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAppRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Params DeleteAppParams
+}
+
+type DeleteAppResponseObject interface {
+	VisitDeleteAppResponse(w http.ResponseWriter) error
+}
+
+type DeleteApp202JSONResponse JobRef
+
+func (response DeleteApp202JSONResponse) VisitDeleteAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteAppdefaultJSONResponse) VisitDeleteAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppRequestObject struct {
+	SiteID int64 `json:"site_id"`
+}
+
+type GetAppResponseObject interface {
+	VisitGetAppResponse(w http.ResponseWriter) error
+}
+
+type GetApp200JSONResponse AppDetails
+
+func (response GetApp200JSONResponse) VisitGetAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAppdefaultJSONResponse) VisitGetAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAppRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Body   *UpdateAppJSONRequestBody
+}
+
+type UpdateAppResponseObject interface {
+	VisitUpdateAppResponse(w http.ResponseWriter) error
+}
+
+type UpdateApp202JSONResponse JobRef
+
+func (response UpdateApp202JSONResponse) VisitUpdateAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateAppdefaultJSONResponse) VisitUpdateAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ControlAppRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Body   *ControlAppJSONRequestBody
+}
+
+type ControlAppResponseObject interface {
+	VisitControlAppResponse(w http.ResponseWriter) error
+}
+
+type ControlApp202JSONResponse JobRef
+
+func (response ControlApp202JSONResponse) VisitControlAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ControlAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ControlAppdefaultJSONResponse) VisitControlAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLogsRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Params GetAppLogsParams
+}
+
+type GetAppLogsResponseObject interface {
+	VisitGetAppLogsResponse(w http.ResponseWriter) error
+}
+
+type GetAppLogs200JSONResponse LogLines
+
+func (response GetAppLogs200JSONResponse) VisitGetAppLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLogsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAppLogsdefaultJSONResponse) VisitGetAppLogsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAppReleaseRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Number int   `json:"number"`
+}
+
+type DeleteAppReleaseResponseObject interface {
+	VisitDeleteAppReleaseResponse(w http.ResponseWriter) error
+}
+
+type DeleteAppRelease202JSONResponse JobRef
+
+func (response DeleteAppRelease202JSONResponse) VisitDeleteAppReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAppReleasedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteAppReleasedefaultJSONResponse) VisitDeleteAppReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAppReleaseRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Number int   `json:"number"`
+	Body   *ActivateAppReleaseJSONRequestBody
+}
+
+type ActivateAppReleaseResponseObject interface {
+	VisitActivateAppReleaseResponse(w http.ResponseWriter) error
+}
+
+type ActivateAppRelease202JSONResponse JobRef
+
+func (response ActivateAppRelease202JSONResponse) VisitActivateAppReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ActivateAppReleasedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ActivateAppReleasedefaultJSONResponse) VisitActivateAppReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAppReleaseRequestObject struct {
+	SiteID int64 `json:"site_id"`
+	Body   *UpdateAppReleaseJSONRequestBody
+}
+
+type UpdateAppReleaseResponseObject interface {
+	VisitUpdateAppReleaseResponse(w http.ResponseWriter) error
+}
+
+type UpdateAppRelease202JSONResponse JobRef
+
+func (response UpdateAppRelease202JSONResponse) VisitUpdateAppReleaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAppReleasedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateAppReleasedefaultJSONResponse) VisitUpdateAppReleaseResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -27594,6 +28700,12 @@ type StrictServerInterface interface {
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(ctx context.Context, request CheckComposeRequestObject) (CheckComposeResponseObject, error)
+	// ListApps Apps in containers
+	// (GET /container-apps)
+	ListApps(ctx context.Context, request ListAppsRequestObject) (ListAppsResponseObject, error)
+	// CreateApp Create an app from an image or a Git repository, with a site for its domain
+	// (POST /container-apps)
+	CreateApp(ctx context.Context, request CreateAppRequestObject) (CreateAppResponseObject, error)
 	// ListAllCron Scheduled commands of all sites one may see
 	// (GET /cron)
 	ListAllCron(ctx context.Context, request ListAllCronRequestObject) (ListAllCronResponseObject, error)
@@ -27939,6 +29051,30 @@ type StrictServerInterface interface {
 	// UpdateComposer Look for newer Composer packages, or install them. The site goes back if it stops working
 	// (POST /sites/{site_id}/composer)
 	UpdateComposer(ctx context.Context, request UpdateComposerRequestObject) (UpdateComposerResponseObject, error)
+	// DeleteApp Delete an app with its site, database, volumes, images and releases
+	// (DELETE /sites/{site_id}/container-app)
+	DeleteApp(ctx context.Context, request DeleteAppRequestObject) (DeleteAppResponseObject, error)
+	// GetApp The app of a site with its releases. 404 without one
+	// (GET /sites/{site_id}/container-app)
+	GetApp(ctx context.Context, request GetAppRequestObject) (GetAppResponseObject, error)
+	// UpdateApp Change the settings of an app and start it with them
+	// (PUT /sites/{site_id}/container-app)
+	UpdateApp(ctx context.Context, request UpdateAppRequestObject) (UpdateAppResponseObject, error)
+	// ControlApp Start, stop or restart an app
+	// (POST /sites/{site_id}/container-app/action)
+	ControlApp(ctx context.Context, request ControlAppRequestObject) (ControlAppResponseObject, error)
+	// GetAppLogs Log lines of an app or its database
+	// (GET /sites/{site_id}/container-app/logs)
+	GetAppLogs(ctx context.Context, request GetAppLogsRequestObject) (GetAppLogsResponseObject, error)
+	// DeleteAppRelease Delete a release that doesn't run, so that nobody can go back to it
+	// (DELETE /sites/{site_id}/container-app/releases/{number})
+	DeleteAppRelease(ctx context.Context, request DeleteAppReleaseRequestObject) (DeleteAppReleaseResponseObject, error)
+	// ActivateAppRelease Go back to a release that is still on the server
+	// (POST /sites/{site_id}/container-app/releases/{number}/activate)
+	ActivateAppRelease(ctx context.Context, request ActivateAppReleaseRequestObject) (ActivateAppReleaseResponseObject, error)
+	// UpdateAppRelease Get or build the newest version and switch to it if it works
+	// (POST /sites/{site_id}/container-app/update)
+	UpdateAppRelease(ctx context.Context, request UpdateAppReleaseRequestObject) (UpdateAppReleaseResponseObject, error)
 	// ListCron Scheduled commands
 	// (GET /sites/{site_id}/cron)
 	ListCron(ctx context.Context, request ListCronRequestObject) (ListCronResponseObject, error)
@@ -30060,6 +31196,61 @@ func (sh *strictHandler) CheckCompose(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CheckComposeResponseObject); ok {
 		if err := validResponse.VisitCheckComposeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListApps operation middleware
+func (sh *strictHandler) ListApps(w http.ResponseWriter, r *http.Request) {
+	var request ListAppsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListApps(ctx, request.(ListAppsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListApps")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAppsResponseObject); ok {
+		if err := validResponse.VisitListAppsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateApp operation middleware
+func (sh *strictHandler) CreateApp(w http.ResponseWriter, r *http.Request) {
+	var request CreateAppRequestObject
+
+	var body CreateAppJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateApp(ctx, request.(CreateAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAppResponseObject); ok {
+		if err := validResponse.VisitCreateAppResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -33205,6 +34396,249 @@ func (sh *strictHandler) UpdateComposer(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateComposerResponseObject); ok {
 		if err := validResponse.VisitUpdateComposerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteApp operation middleware
+func (sh *strictHandler) DeleteApp(w http.ResponseWriter, r *http.Request, siteID int64, params DeleteAppParams) {
+	var request DeleteAppRequestObject
+
+	request.SiteID = siteID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteApp(ctx, request.(DeleteAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAppResponseObject); ok {
+		if err := validResponse.VisitDeleteAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetApp operation middleware
+func (sh *strictHandler) GetApp(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request GetAppRequestObject
+
+	request.SiteID = siteID
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetApp(ctx, request.(GetAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppResponseObject); ok {
+		if err := validResponse.VisitGetAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateApp operation middleware
+func (sh *strictHandler) UpdateApp(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request UpdateAppRequestObject
+
+	request.SiteID = siteID
+
+	var body UpdateAppJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateApp(ctx, request.(UpdateAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAppResponseObject); ok {
+		if err := validResponse.VisitUpdateAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ControlApp operation middleware
+func (sh *strictHandler) ControlApp(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request ControlAppRequestObject
+
+	request.SiteID = siteID
+
+	var body ControlAppJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ControlApp(ctx, request.(ControlAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ControlApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ControlAppResponseObject); ok {
+		if err := validResponse.VisitControlAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppLogs operation middleware
+func (sh *strictHandler) GetAppLogs(w http.ResponseWriter, r *http.Request, siteID int64, params GetAppLogsParams) {
+	var request GetAppLogsRequestObject
+
+	request.SiteID = siteID
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAppLogs(ctx, request.(GetAppLogsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppLogs")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppLogsResponseObject); ok {
+		if err := validResponse.VisitGetAppLogsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAppRelease operation middleware
+func (sh *strictHandler) DeleteAppRelease(w http.ResponseWriter, r *http.Request, siteID int64, number int) {
+	var request DeleteAppReleaseRequestObject
+
+	request.SiteID = siteID
+	request.Number = number
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAppRelease(ctx, request.(DeleteAppReleaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAppRelease")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAppReleaseResponseObject); ok {
+		if err := validResponse.VisitDeleteAppReleaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ActivateAppRelease operation middleware
+func (sh *strictHandler) ActivateAppRelease(w http.ResponseWriter, r *http.Request, siteID int64, number int) {
+	var request ActivateAppReleaseRequestObject
+
+	request.SiteID = siteID
+	request.Number = number
+
+	var body ActivateAppReleaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ActivateAppRelease(ctx, request.(ActivateAppReleaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ActivateAppRelease")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ActivateAppReleaseResponseObject); ok {
+		if err := validResponse.VisitActivateAppReleaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAppRelease operation middleware
+func (sh *strictHandler) UpdateAppRelease(w http.ResponseWriter, r *http.Request, siteID int64) {
+	var request UpdateAppReleaseRequestObject
+
+	request.SiteID = siteID
+
+	var body UpdateAppReleaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAppRelease(ctx, request.(UpdateAppReleaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAppRelease")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAppReleaseResponseObject); ok {
+		if err := validResponse.VisitUpdateAppReleaseResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

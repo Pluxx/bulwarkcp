@@ -55,12 +55,16 @@ func Enqueue(ctx context.Context, q *db.Queries, box *secrets.Box, s Spec) (int6
 	if err != nil {
 		return 0, err
 	}
+	lock, err := lockOf(ctx, q, s)
+	if err != nil {
+		return 0, err
+	}
 	var after int64
 	if !s.After.IsZero() {
 		after = s.After.Unix()
 	}
 	return q.CreateJob(ctx, db.CreateJobParams{
-		Kind: s.Kind, Title: s.Title, ArgsEnc: args, LockKey: s.Lock, SiteID: s.SiteID, StackID: s.StackID, UserID: s.UserID,
+		Kind: s.Kind, Title: s.Title, ArgsEnc: args, LockKey: lock, SiteID: s.SiteID, StackID: s.StackID, UserID: s.UserID,
 		Actor: s.Actor, RunAfter: after, CreatedAt: time.Now().Unix(),
 	})
 }

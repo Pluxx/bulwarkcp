@@ -4,7 +4,7 @@ import { newSetup, type AdminSetup } from './wordpress.ts';
 
 type SiteConfig = Schemas['SiteConfig'];
 /** What a new site can be: the kinds of the API plus the apps that the panel installs. */
-export type Kind = SiteConfig['kind'] | keyof typeof APPS;
+export type Kind = SiteConfig['kind'] | keyof typeof APPS | /** An app in a container, made by a call of its own, see features/apps. */ 'go';
 
 export type Draft = {
   kind: Kind;
@@ -84,7 +84,7 @@ export const hasWww = (domain: string) => domain.split('.').length === 2;
 export function toRequest(draft: Draft): Schemas['SiteCreate'] {
   const domain = cleanDomain(draft.domain);
   const app = isApp(draft.kind) ? draft.kind : undefined;
-  const kind = isApp(draft.kind) ? APPS[draft.kind].kind : draft.kind;
+  const kind = isApp(draft.kind) ? APPS[draft.kind].kind : draft.kind === 'go' ? 'proxy' : draft.kind;
   return {
     name: draft.name,
     certificate: draft.certificate && !isWildcard(domain),

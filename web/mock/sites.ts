@@ -1,4 +1,5 @@
 import type { components } from '../src/lib/api/schema.d.ts';
+import { appGit } from './container-apps.ts';
 import { find, MockError, startJob, type Call, type Handler } from './handlers.ts';
 import { DAY, MIB } from './shared.ts';
 import type { World } from './world.ts';
@@ -234,10 +235,10 @@ export const siteHandlers = {
     own.keys = own.keys.filter((one) => one !== key);
     return job(call, 'site.ssh_keys', `Remove the key ${key.name}`);
   },
-  getGitDeploy: (call) => partsOf(call).git,
+  getGitDeploy: (call) => appGit(call) ?? partsOf(call).git,
   setGitDeploy(call) {
     const { id, name } = siteOf(call);
-    return Object.assign(partsOf(call).git, call.body, { deploy_key: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}`, webhook_url: `https://panel.example.com/api/hooks/${id}` });
+    return Object.assign(appGit(call) ?? partsOf(call).git, call.body, { deploy_key: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}`, webhook_url: `https://panel.example.com/api/hooks/${id}` });
   },
   deleteGitDeploy(call) {
     Object.assign(partsOf(call).git, { repository: '', ref: '', build: [], shared: [], last_commit: '', last_deploy_at: 0 });

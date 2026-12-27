@@ -7,12 +7,12 @@
   import Icon from '#lib/ui/Icon.svelte';
 
   const t = messages('docker.env', { title: 'Variables', help: 'Use them in the Compose file as $' + '{NAME}. Values are stored encrypted.', name: 'Name of variable {n}', value: 'Value of variable {n}', valueOf: 'Value of {name}', namePlaceholder: 'NAME', valuePlaceholder: 'Value', keep: 'Stored. Type to replace it', add: 'Add variable', remove: 'Remove variable {n}' });
-  let { env = $bindable(), error }: { env: EnvRow[]; error?: string } = $props();
+  let { env = $bindable(), error, title = t('title'), help = t('help') }: { env: EnvRow[]; error?: string; title?: string; help?: string } = $props();
 </script>
 
 <fieldset>
-  <legend class="text-[15px] font-semibold">{t('title')}</legend>
-  <p class="help mb-2">{t('help')}</p>
+  <legend class="text-[15px] font-semibold">{title}</legend>
+  <p class="help mb-2">{help}</p>
   {#if error}<p class="mb-2 flex items-start gap-1 text-xs text-danger" role="alert"><Icon name="circle-alert" class="mt-px size-3.5" />{error}</p>{/if}
   <ul class="grid gap-2">
     {#each env as row, i (row)}

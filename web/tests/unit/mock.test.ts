@@ -43,9 +43,9 @@ describe('fixtures', () => {
   test.each(reads.map((op) => [op.operationId, op] as const))('%s answers like the spec', (id, operation) => {
     const handler = handlers[id as keyof typeof handlers] as Handler | undefined;
     expect(handler, 'no fixture').toBeDefined();
-    const world = newWorld();
+    const world = newWorld({ apps: 'ready' });
     const first = { listChangeSets: 1 } as Record<string, number>;
-    const result = handler!({ world, params: { id: id === 'getJob' ? '41' : String(first[id] ?? 1), site_id: '1' }, query: new URLSearchParams({ path: '', domain: 'example.com' }), body: undefined });
+    const result = handler!({ world, params: { id: id === 'getJob' ? '41' : String(first[id] ?? 1), site_id: ['getApp', 'getAppLogs'].includes(id) ? '9' : '1' }, query: new URLSearchParams({ path: '', domain: 'example.com' }), body: undefined });
     const content = operation.responses['200']?.content ?? {};
     const schema = content['application/json']?.schema as Schema | undefined;
     if (schema) expect(problems(schema, result, id)).toEqual([]);

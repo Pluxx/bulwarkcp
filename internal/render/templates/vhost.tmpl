@@ -17,6 +17,15 @@ limit_req_zone $bcp_login_{{.Name}} zone=bcp_login_{{.Name}}:1m rate={{.LoginLim
 {{- if .PageCache}}
 {{- template "page-cache-zone" .}}
 {{- end}}
+{{- if .Port}}
+# A new connection for every request costs an app in a container most of its speed. Some servers close idle ones after 2 seconds,
+# and a form sent at that moment would fail.
+upstream bcp_app_{{.Name}} {
+    server 127.0.0.1:{{.Port}};
+    keepalive 8;
+    keepalive_timeout 1s;
+}
+{{- end}}
 {{- if and .TLS .HTTPSRedirect}}
 server {
 {{template "listen80" .Server}}
@@ -140,7 +149,7 @@ server {
 {{- template "clean-paths"}}
 {{- end}}
 {{- if not (.Defines "client_max_body_size")}}
-    client_max_body_size {{if eq .Kind "php"}}{{add .PHP.UploadMB 8}}{{else if eq .Kind "static"}}1{{else}}256{{end}}m;
+    client_max_body_size {{if eq .Kind "php"}}{{add .PHP.UploadMB 8}}{{else if eq .Kind "static"}}1{{else}}{{.MaxUpload}}{{end}}m;
 {{- end}}
 {{- if .Snippet}}
 
@@ -210,7 +219,9 @@ server {
     }
 {{- else}}
     location / {
-        proxy_pass http://127.0.0.1:{{.Port}};
+        proxy_pass http://bcp_app_{{.Name}};
+        # A program that names its own address in a redirect means this site.
+        proxy_redirect http://127.0.0.1:{{.Port}}/ /;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
@@ -221,8 +232,15 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Forwarded "";
         proxy_set_header Proxy "";
+{{- if .Streaming}}
+        # Events reach the visitor at once, and a quiet connection stays open.
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+{{- else}}
         proxy_read_timeout 300s;
         proxy_send_timeout 300s;
+{{- end}}
 {{- if .PageCache}}{{template "page-cache" .}}{{end}}
     }
 {{- end}}

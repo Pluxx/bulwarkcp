@@ -78,9 +78,12 @@ func composeEssence(s string, maxSize int) (list []string, err error) {
 	for _, p := range l.paths {
 		list = append(list, "path "+p.path)
 	}
-	ports, err := portsOf(root)
+	ports, loopback, err := portsOf(root)
 	for _, p := range ports {
 		list = append(list, fmt.Sprintf("port %s %d", p.Protocol, p.Port))
+	}
+	for _, p := range loopback {
+		list = append(list, fmt.Sprintf("loopback %s %d", p.Protocol, p.Port))
 	}
 	slices.Sort(list)
 	return slices.Compact(list), err

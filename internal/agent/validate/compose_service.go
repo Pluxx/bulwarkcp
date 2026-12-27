@@ -248,6 +248,10 @@ func (l *composeLinter) publish(shown, ip, host, target string) int {
 		}
 		loopback = addr.IsLoopback()
 	}
+	if host == "" && ip != "" { // nobody would know which port to close for others
+		l.block("port-random", "%q: name a port of the server after the address, such as %s:8080:%s", shown, ip, target)
+		return 0
+	}
 	if host == "" {
 		l.warn("port-random", "port %s gets a random port on the server; set one, such as 8080:%s", target, target)
 		return count

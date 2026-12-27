@@ -29,6 +29,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id;
 -- A site or stack that is being rebuilt from its backup is left alone.
 -- Switching a feature and work on stacks wait for each other in order, so that no stack starts while Docker is switched off.
 -- Of each customer one job runs at a time, and of all together two, so that nobody else has to wait for them.
+-- One job at a time that builds an app: builds take long, and those that wait for one must not take the places of others.
 -- name: ClaimJob :one
 UPDATE jobs SET state = 'running', started_at = sqlc.arg(now) WHERE id = (
     SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= sqlc.arg(now)
@@ -36,6 +37,10 @@ UPDATE jobs SET state = 'running', started_at = sqlc.arg(now) WHERE id = (
         SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= sqlc.arg(now)))))
       AND (j.kind NOT IN ('backup.run', 'stack.backup', 'panel.backup') OR NOT EXISTS (
         SELECT 1 FROM jobs b WHERE b.kind IN ('backup.run', 'stack.backup', 'panel.backup') AND b.state = 'running'))
+      AND (j.kind NOT IN ('app.source', 'app.create', 'app.update')
+        OR j.kind <> 'app.source' AND NOT EXISTS (SELECT 1 FROM apps a WHERE a.site_id = j.site_id AND json_extract(a.config, '$.source') = 'git')
+        OR NOT EXISTS (SELECT 1 FROM jobs b WHERE b.state = 'running' AND (b.kind = 'app.source' OR b.kind IN ('app.create', 'app.update')
+          AND EXISTS (SELECT 1 FROM apps a WHERE a.site_id = b.site_id AND json_extract(a.config, '$.source') = 'git'))))
       AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.state = 'running' AND (
         i.kind = 'site' AND i.name = (SELECT name FROM sites WHERE id = j.site_id) OR i.kind = 'stack' AND i.name = (SELECT name FROM stacks WHERE id = j.stack_id)))
       AND (j.kind <> 'feature.set' OR NOT EXISTS (

@@ -3,6 +3,7 @@ package siteconf
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -104,6 +105,12 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 		LoginLimit: value(c.LoginLimit), LoginPaths: value(c.LoginPaths), PHPPerVisitor: value(c.PhpPerVisitor),
 		MemcachedMB: c.MemcachedMb, RedisMB: c.RedisMb, Mail: value(c.Mail), ProtectedPaths: value(c.ProtectedPaths),
 	}
+	if c.Kind == "proxy" || c.Kind == "app" {
+		s.UploadMB, s.Streaming = value(c.UploadMb), value(c.Streaming)
+	}
+	if err := followApp(ctx, q, site.ID, &s); err != nil {
+		return s, err
+	}
 	for _, p := range value(c.ErrorPages) {
 		s.ErrorPages = append(s.ErrorPages, ops.ErrorPage{Code: int(p.Code), Path: p.Path})
 	}
@@ -152,6 +159,33 @@ func BuildWith(ctx context.Context, q *db.Queries, box *secrets.Box, site db.Sit
 		s.HTTPSRedirect, s.HSTS = false, false
 	}
 	return s, check(s)
+}
+
+// followApp points the site of an app in containers at the port of the release that runs. Without one, visitors see the maintenance page.
+func followApp(ctx context.Context, q *db.Queries, siteID int64, s *ops.Site) error {
+	if s.Kind != "proxy" {
+		return nil
+	}
+	app, err := q.GetApp(ctx, siteID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("load the app of the site: %w", err)
+	}
+	stack, err := q.GetStack(ctx, app.StackID)
+	if err != nil {
+		return fmt.Errorf("load the stack of the app: %w", err)
+	}
+	var ports []struct {
+		Port int `json:"port"`
+	}
+	if err := json.Unmarshal([]byte(stack.Ports), &ports); err != nil || int(app.Slot) >= len(ports) {
+		return errors.Join(fmt.Errorf("the stored ports of the app %s can't be used", stack.Name), err)
+	}
+	s.Port = ports[app.Slot].Port
+	s.Maintenance = s.Maintenance || app.Release == 0 || stack.State != "active"
+	return nil
 }
 
 // trusted is a variable for the tests, which have no certificate of a public authority.

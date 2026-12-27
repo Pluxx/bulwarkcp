@@ -117,6 +117,9 @@ func (p *StackPlace) save(ctx context.Context, r *Run, stack db.Stack, reason st
 	if err != nil {
 		return ops.StackBackupOut{}, err
 	}
+	if err := beforeAppBackup(ctx, r, stack); err != nil {
+		return ops.StackBackupOut{}, err
+	}
 	out, err := r.Agent.StackBackup(ctx, ops.StackBackupIn{
 		Name: stack.Name, Repository: p.Target.Repository, Password: p.Password, Env: p.Env, Cloud: p.Cloud, Host: host, KeepAll: reason != "", Stop: p.Plan.Stop != 0,
 		KeepDaily: int(p.Plan.KeepDaily), KeepWeekly: int(p.Plan.KeepWeekly), KeepMonthly: int(p.Plan.KeepMonthly),

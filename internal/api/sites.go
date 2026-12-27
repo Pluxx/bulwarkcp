@@ -87,6 +87,10 @@ func (s *Server) ListSites(ctx context.Context, in apigen.ListSitesRequestObject
 	if err != nil {
 		return nil, err
 	}
+	apps, err := s.Store.ListAppSites(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := apigen.ListSites200JSONResponse{}
 	for _, site := range rows {
 		if (site.State == "trashed") != deref(in.Params.Trashed) || !who(ctx).CanSite(site.ID) {
@@ -98,7 +102,7 @@ func (s *Server) ListSites(ctx context.Context, in apigen.ListSitesRequestObject
 		}
 		row := apigen.SiteSummary{
 			ID: site.ID, Name: site.Name, Kind: string(c.Kind), State: site.State, TLS: "none", DiskBytes: site.DiskBytes, CreatedAt: site.CreatedAt, TrashedAt: site.TrashedAt,
-			Requests24H: traffic[site.ID].requests, Errors24H: traffic[site.ID].errors, ParentID: site.ParentID,
+			Requests24H: traffic[site.ID].requests, Errors24H: traffic[site.ID].errors, ParentID: site.ParentID, ContainerApp: some(slices.Contains(apps, site.ID)),
 		}
 		if len(c.Domains) > 0 {
 			row.Domain = c.Domains[0]
@@ -127,10 +131,14 @@ func (s *Server) GetSite(ctx context.Context, in apigen.GetSiteRequestObject) (a
 	if err != nil {
 		return nil, err
 	}
+	app, err := siteApp(ctx, s.Store.Queries, site.ID)
+	if err != nil {
+		return nil, err
+	}
 	c.BasicAuthUsers = mapAll(logins, func(l db.SiteLogin) string { return l.Username })
 	out := apigen.GetSite200JSONResponse{
 		ID: site.ID, Name: site.Name, Config: c, State: apigen.SiteState(site.State), LastError: site.LastError, DiskBytes: site.DiskBytes,
-		CreatedAt: site.CreatedAt, TrashedAt: site.TrashedAt, ParentID: site.ParentID, App: site.App,
+		CreatedAt: site.CreatedAt, TrashedAt: site.TrashedAt, ParentID: site.ParentID, App: site.App, ContainerApp: some(app != nil),
 	}
 	out.PageCacheState = some(apigen.SitePageCacheState(siteconf.PageCacheState(site, c)))
 	if site.CertificateID != nil {
@@ -273,6 +281,15 @@ func related(name, domain string) bool {
 	return strings.HasSuffix(name, "."+strings.TrimPrefix(domain, "www.")) || strings.HasSuffix(domain, "."+strings.TrimPrefix(name, "www."))
 }
 
+func checkNewCertificate(wanted bool, c apigen.SiteConfig) error {
+	names := slices.Concat(c.Domains, c.RedirectDomains)
+	i := slices.IndexFunc(names, func(d string) bool { return strings.HasPrefix(d, "*.") })
+	if !wanted || i < 0 {
+		return nil
+	}
+	return badInput("certificate", "%s is a wildcard, which needs a DNS account. Untick the certificate, create the site, then request it under Certificates.", names[i])
+}
+
 func (s *Server) CreateSite(ctx context.Context, in apigen.CreateSiteRequestObject) (apigen.CreateSiteResponseObject, error) {
 	c := in.Body.Config
 	if err := validate.SiteName(in.Body.Name); err != nil {
@@ -288,11 +305,8 @@ func (s *Server) CreateSite(ctx context.Context, in apigen.CreateSiteRequestObje
 	} else if err := checkLimits(ctx, db.Site{Config: "{}"}, c); err != nil { // a new site starts with the usual limits
 		return nil, err
 	}
-	if in.Body.Certificate {
-		names := slices.Concat(c.Domains, c.RedirectDomains)
-		if i := slices.IndexFunc(names, func(d string) bool { return strings.HasPrefix(d, "*.") }); i >= 0 {
-			return nil, badInput("certificate", "%s is a wildcard, which needs a DNS account. Untick the certificate, create the site, then request it under Certificates.", names[i])
-		}
+	if err := checkNewCertificate(in.Body.Certificate, c); err != nil {
+		return nil, err
 	}
 	wordPress, err := s.newWordPress(ctx, in.Body, &c)
 	if err != nil {
@@ -397,6 +411,9 @@ func (s *Server) changeConfig(ctx context.Context, siteID int64, next func(db.Si
 		if err != nil {
 			return 0, err
 		}
+		if err := keepAppConfig(ctx, q, site.ID, old, &c); err != nil {
+			return 0, err
+		}
 		if err := checkCustomerConfig(ctx, old, c); err != nil {
 			return 0, err
 		}
@@ -479,6 +496,9 @@ func (s *Server) siteJob(ctx context.Context, id int64, trashed bool, kind, titl
 }
 
 func (s *Server) TrashSite(ctx context.Context, in apigen.TrashSiteRequestObject) (apigen.TrashSiteResponseObject, error) {
+	if err := refuseAppSite(ctx, s.Store.Queries, in.SiteID); err != nil {
+		return nil, err
+	}
 	if who(ctx).Customer != nil {
 		site, err := s.site(ctx, in.SiteID, false)
 		if err != nil {
@@ -498,6 +518,9 @@ func (s *Server) RestoreSite(ctx context.Context, in apigen.RestoreSiteRequestOb
 }
 
 func (s *Server) PurgeSite(ctx context.Context, in apigen.PurgeSiteRequestObject) (apigen.PurgeSiteResponseObject, error) {
+	if err := refuseAppSite(ctx, s.Store.Queries, in.SiteID); err != nil {
+		return nil, err
+	}
 	ref, err := s.siteJob(ctx, in.SiteID, true, "site.purge", "Delete for good:", nil)
 	return apigen.PurgeSite202JSONResponse(ref), err
 }

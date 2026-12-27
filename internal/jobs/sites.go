@@ -173,8 +173,8 @@ func setSuspended(state string) func(context.Context, *Run, SiteArgs) error {
 			_ = SetSiteState(context.WithoutCancel(ctx), r.Deps, a.SiteID, site.State, err.Error())
 			return err
 		}
-		if state == "suspended" {
-			return nil
+		if err := followSite(ctx, r, a.SiteID); err != nil || state == "suspended" {
+			return err
 		}
 		// Suspending stopped the timers on the server, and only the panel knows which of them were on.
 		if err := applyAllCron(ctx, r, site); err != nil {
@@ -214,6 +214,9 @@ func movePHPCommands(ctx context.Context, r *Run, a SiteArgs) error {
 func trashSite(ctx context.Context, r *Run, a SiteArgs) error {
 	site, err := r.Store.GetSite(ctx, a.SiteID)
 	if err != nil || site.State == "trashed" {
+		return err
+	}
+	if err := restApp(ctx, r, site.ID); err != nil {
 		return err
 	}
 	stored := context.WithoutCancel(ctx)

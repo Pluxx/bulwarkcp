@@ -22,6 +22,7 @@ export const keys = {
   dnsAccounts: ['dns-accounts'],
   recipes: ['recipes'],
   stacks: { all: ['stacks'], list: ['stacks', 'list'], one: (id: number) => ['stacks', 'one', id], logs: (id: number) => ['stacks', 'one', id, 'logs'], backupPlan: (id: number) => ['stacks', 'one', id, 'backup-plan'], images: (id: number) => ['stacks', 'one', id, 'images'] },
+  containerApps: ['container-apps'],
   /** Not below `stacks`: reading a target or running a script takes a while, and stacks change several times while a job runs. */
   stackBackups: (id: number) => ['stack-backups', id],
   stackModules: { of: (id: number) => ['stack-modules', id], page: (id: number, module: string, call: object) => ['stack-modules', id, module, call] },

@@ -29,6 +29,9 @@ func pickUp(ctx context.Context, d *Deps, job db.Job) error {
 	if job.Kind == FetchKind {
 		return dropInterruptedFetch(ctx, d, job)
 	}
+	if mine, err := pickUpApp(ctx, d, job); mine {
+		return err
+	}
 	if job.SiteID != nil {
 		if job.Kind == "backup.restore" {
 			var a RestoreArgs

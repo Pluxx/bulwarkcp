@@ -1,10 +1,13 @@
 package fsx
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func TestAllocate(t *testing.T) {
@@ -58,5 +61,51 @@ func TestAllocateRefusesForeignFiles(t *testing.T) {
 	_ = os.Chmod(dir, 0o777)
 	if Allocate(path, 1<<20) == nil {
 		t.Error("a folder that others can write to is accepted")
+	}
+}
+
+func TestRelease(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := dir + "/disk"
+	const size = 16 << 20
+	if err := Allocate(path, size); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	content := bytes.Repeat([]byte("x"), 1<<20)
+	for _, at := range []int64{0, 5 << 20, size - 1<<20} { // at both ends, too
+		if _, err := f.WriteAt(content, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 { // the second time there is nothing left to do
+		if err := Release(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(int(f.Fd()), &st); err != nil || st.Size != size || st.Blocks*512 > 4<<20 {
+		t.Errorf("size %d, on the disk %d, %v", st.Size, st.Blocks*512, err)
+	}
+	all, err := os.ReadFile(path)
+	want := make([]byte, size)
+	for _, at := range []int{0, 5 << 20, size - 1<<20} {
+		copy(want[at:], content)
+	}
+	if err != nil || !bytes.Equal(all, want) {
+		t.Errorf("the content has changed: %v", err)
+	}
+	if err := os.Symlink(path, path+"-link"); err != nil {
+		t.Fatal(err)
+	}
+	if Release(path+"-link") == nil || Release(path+"-missing") == nil {
+		t.Error("a link or a missing file was accepted")
 	}
 }

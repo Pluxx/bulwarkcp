@@ -97,6 +97,14 @@ func TestCustomerCreatesSitesWithinTheLimits(t *testing.T) {
 	if code := p.do("PUT", fmt.Sprintf("/sites/%d", stored.ID), map[string]any{"config": c}).Code; code != http.StatusUnprocessableEntity {
 		t.Errorf("a customer made a proxy: %d", code)
 	}
+	for field, change := range map[string]func(c *apigen.SiteConfig){
+		"upload_mb": func(c *apigen.SiteConfig) { c.UploadMb = new(10240) }, "streaming": func(c *apigen.SiteConfig) { c.Streaming = new(true) },
+	} {
+		body := customerSite("own", change)
+		if out := p.want(422, "invalid", "PUT", fmt.Sprintf("/sites/%d", stored.ID), body); out["field"] != field {
+			t.Errorf("%s: %v", field, out)
+		}
+	}
 }
 
 func TestPanelNameBelongsToNoSite(t *testing.T) {

@@ -10,9 +10,9 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
       // A finished feature switch changes the navigation in every tab.
       return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : []), ...(event.data?.kind.startsWith('logs.') ? [keys.logCheck] : []), ...(event.data?.kind.startsWith('panel.') && event.data.state !== 'running' ? [keys.panelBackup.all, keys.panelRebuild] : [])];
     case 'site':
-      return [keys.sites.list(false), keys.sites.list(true), site ?? (event.data?.id ? keys.sites.one(event.data.id) : keys.sites.all), keys.dashboard];
+      return [keys.sites.list(false), keys.sites.list(true), keys.containerApps, site ?? (event.data?.id ? keys.sites.one(event.data.id) : keys.sites.all), keys.dashboard];
     case 'stack':
-      return [keys.stacks.all, keys.dashboard];
+      return [keys.stacks.all, keys.containerApps, keys.dashboard];
     case 'database':
       return [keys.databases.all, keys.dashboard];
     case 'certificate':

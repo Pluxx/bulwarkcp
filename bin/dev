@@ -12,5 +12,10 @@ fi
 tty=()
 [[ -t 0 && -t 1 ]] && tty=(-it)
 [[ $# -gt 0 ]] || set -- bash
-exec docker run --rm "${tty[@]}" --user "$(id -u):$(id -g)" \
+
+# Compilers and tests write gigabytes to /tmp: in RAM they spare the SSD, but only while that can't push the computer into swap.
+ram=()
+free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+((free_mb < 8192)) || ram=(--tmpfs "/tmp:rw,exec,nosuid,nodev,mode=1777,size=4g")
+exec docker run --rm "${tty[@]}" "${ram[@]}" --user "$(id -u):$(id -g)" \
     -v "$root:/work" -v bulwarkcp-cache:/cache "$image" "$@"

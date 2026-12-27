@@ -342,7 +342,11 @@ func stackSecrets(box *secrets.Box, stack db.Stack, recipe recipes.Recipe, field
 	return hidden, nil
 }
 
+// recordStack leaves out apps in containers: they have a history of their own, their releases.
 func recordStack(ctx context.Context, q *db.Queries, box *secrets.Box, before, after *db.Stack) error {
+	if before != nil && before.Recipe == AppRecipe || after != nil && after.Recipe == AppRecipe {
+		return nil
+	}
 	change := history.Change{Kind: history.Stack}
 	for _, side := range []struct {
 		row  *db.Stack

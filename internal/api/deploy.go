@@ -77,8 +77,9 @@ func validSignature(header string, secret, body []byte) bool {
 }
 
 type pushedRef struct {
-	name string // such as refs/heads/main
-	gone bool   // deleted
+	name   string // such as refs/heads/main
+	gone   bool   // deleted
+	commit string // the newest one, if the event says it
 }
 
 const maxPushedRefs = 50 // of one event
@@ -93,7 +94,10 @@ func pushedRefs(body []byte) []pushedRef {
 		}
 		body = []byte(decoded)
 	}
-	type target struct{ Type, Name string }
+	type target struct {
+		Type, Name string
+		Target     struct{ Hash string }
+	}
 	var event struct {
 		Ref     string `json:"ref"`
 		Deleted bool   `json:"deleted"` // GitHub
@@ -119,10 +123,10 @@ func pushedRefs(body []byte) []pushedRef {
 	case event.Ref == "":
 	case event.RefType != "" && event.PusherType != "" && event.MasterBranch == nil && event.SHA == nil:
 		if prefix := kinds[event.RefType]; prefix != "" {
-			refs = append(refs, pushedRef{prefix + strings.TrimPrefix(event.Ref, prefix), true})
+			refs = append(refs, pushedRef{prefix + strings.TrimPrefix(event.Ref, prefix), true, ""})
 		}
 	default:
-		refs = append(refs, pushedRef{event.Ref, event.Deleted || event.After != "" && strings.Trim(event.After, "0") == ""})
+		refs = append(refs, pushedRef{event.Ref, event.Deleted || event.After != "" && strings.Trim(event.After, "0") == "", event.After})
 	}
 	for _, change := range event.Push.Changes[:min(len(event.Push.Changes), maxPushedRefs)] {
 		at := change.New
@@ -130,7 +134,7 @@ func pushedRefs(body []byte) []pushedRef {
 			at = change.Old
 		}
 		if at != nil && kinds[at.Type] != "" {
-			refs = append(refs, pushedRef{kinds[at.Type] + at.Name, change.New == nil})
+			refs = append(refs, pushedRef{kinds[at.Type] + at.Name, change.New == nil, at.Target.Hash})
 		}
 	}
 	return refs
@@ -179,6 +183,13 @@ func (s *Server) DeployHook(ctx context.Context, in apigen.DeployHookRequestObje
 	}
 	from(ctx).siteID = &site.ID
 	refs := pushedRefs(body)
+	app, err := siteApp(ctx, s.Store.Queries, site.ID)
+	if err != nil {
+		return nil, err
+	}
+	if app != nil {
+		return apigen.DeployHook204Response{}, s.pushedToApp(ctx, *app, deploy, refs)
+	}
 	if follows(deploy, refs) {
 		if err := s.deployFromHook(ctx, site.ID); err != nil {
 			return nil, err
@@ -190,8 +201,19 @@ func (s *Server) DeployHook(ctx context.Context, in apigen.DeployHookRequestObje
 // follows tells whether the site itself runs one of the pushed branches or tags. A tag with the name of the branch is no danger: the fetch
 // takes the branch, so that only deploys its own code again.
 func follows(deploy db.GitDeploy, refs []pushedRef) bool {
+	_, ok := followed(deploy, refs)
+	return ok
+}
+
+// followed is the last of the pushed branches or tags that the site runs.
+func followed(deploy db.GitDeploy, refs []pushedRef) (last pushedRef, ok bool) {
 	wanted := []string{"refs/heads/" + deploy.Ref, "refs/tags/" + deploy.Ref, deploy.Ref}
-	return slices.ContainsFunc(refs, func(ref pushedRef) bool { return !ref.gone && slices.Contains(wanted, ref.name) })
+	for _, ref := range refs {
+		if !ref.gone && slices.Contains(wanted, ref.name) {
+			last, ok = ref, true
+		}
+	}
+	return last, ok
 }
 
 func (s *Server) deployFromHook(ctx context.Context, siteID int64) error {
@@ -285,10 +307,13 @@ func (s *Server) hookURL(ctx context.Context, siteID int64) string {
 	return fmt.Sprintf("%s/api/hooks/%d", base, siteID)
 }
 
-// codeSite is a site that can receive code.
+// codeSite is a site that can receive code. An app has actions of its own for that.
 func (s *Server) codeSite(ctx context.Context, siteID int64) (db.Site, error) {
 	site, err := s.site(ctx, siteID, false)
 	if err != nil {
+		return site, err
+	}
+	if err := refuseAppSite(ctx, s.Store.Queries, siteID); err != nil {
 		return site, err
 	}
 	c, err := siteconf.Parse(site)
@@ -302,11 +327,11 @@ func (s *Server) codeSite(ctx context.Context, siteID int64) (db.Site, error) {
 }
 
 func (s *Server) GetGitDeploy(ctx context.Context, in apigen.GetGitDeployRequestObject) (apigen.GetGitDeployResponseObject, error) {
-	site, err := s.codeSite(ctx, in.SiteID)
+	site, app, err := s.gitSite(ctx, in.SiteID, false)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.gitOut(ctx, site)
+	out, err := s.gitOutOf(ctx, site, app)
 	if err != nil {
 		return nil, err
 	}
@@ -377,7 +402,11 @@ func saveGitDeploy(ctx context.Context, q *db.Queries, site db.Site, c apigen.Gi
 }
 
 func (s *Server) SetGitDeploy(ctx context.Context, in apigen.SetGitDeployRequestObject) (apigen.SetGitDeployResponseObject, error) {
-	site, err := s.codeSite(ctx, in.SiteID)
+	site, app, err := s.gitSite(ctx, in.SiteID, true)
+	if errors.Is(err, errAppImage) { // only administrators get this far
+		app = true
+		site, err = s.formerGitSite(ctx, in.SiteID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -385,15 +414,24 @@ func (s *Server) SetGitDeploy(ctx context.Context, in apigen.SetGitDeployRequest
 	if c.Repository == "" {
 		return nil, problem(http.StatusConflict, "conflict", "Enter a repository. To stop deploying, remove Git deployment instead.")
 	}
-	if err := checkGitDeploy(c); err != nil {
+	check := checkGitDeploy
+	if app {
+		check = checkAppGit
+	}
+	if err := check(c); err != nil {
 		return nil, err
+	}
+	if app {
+		if err := s.confirmOtherCode(ctx, site.ID, c); err != nil {
+			return nil, err
+		}
 	}
 	note(ctx, "repository", c.Repository)
 	note(ctx, "ref", c.Ref)
 	if err := s.Store.Tx(ctx, func(q *db.Queries) error { return saveGitDeploy(ctx, q, site, c) }); err != nil {
 		return nil, err
 	}
-	out, err := s.gitOut(ctx, site)
+	out, err := s.gitOutOf(ctx, site, app)
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +442,11 @@ func (s *Server) SetGitDeploy(ctx context.Context, in apigen.SetGitDeployRequest
 func (s *Server) DeleteGitDeploy(ctx context.Context, in apigen.DeleteGitDeployRequestObject) (apigen.DeleteGitDeployResponseObject, error) {
 	site, err := s.site(ctx, in.SiteID, false)
 	if err != nil {
+		return nil, err
+	}
+	if app, err := s.gitApp(ctx, site.ID, true); app != nil {
+		return nil, errAppSite
+	} else if err != nil && !errors.Is(err, errAppImage) { // which may still have the repository from before
 		return nil, err
 	}
 	if _, err := s.Store.GetGitDeploy(ctx, site.ID); err != nil {
@@ -421,7 +464,7 @@ func (s *Server) DeleteGitDeploy(ctx context.Context, in apigen.DeleteGitDeployR
 
 // NewWebhookSecret is the only response that contains the secret.
 func (s *Server) NewWebhookSecret(ctx context.Context, in apigen.NewWebhookSecretRequestObject) (apigen.NewWebhookSecretResponseObject, error) {
-	site, err := s.codeSite(ctx, in.SiteID)
+	site, _, err := s.gitSite(ctx, in.SiteID, true)
 	if err != nil {
 		return nil, err
 	}

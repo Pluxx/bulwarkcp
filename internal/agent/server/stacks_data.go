@@ -69,7 +69,7 @@ func (s stack) askData(ctx context.Context, step string, stdin io.Reader, out an
 
 func stackDataHelper(args []string) error {
 	if len(args) != 1 || !inUserNamespace() {
-		return errors.New("usage, inside the user namespace of a stack: stack-data pack|pack-live|unpack|swap|clean")
+		return errors.New("usage, inside the user namespace of a stack: stack-data pack|pack-live|unpack|swap|clean|own")
 	}
 	ctx, cancel := helperContext()
 	defer cancel()
@@ -97,6 +97,12 @@ func stackDataHelper(args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(swapStack(home))
 	case "clean":
 		return home.RemoveAll(restoreFolder)
+	case "own":
+		names, err := io.ReadAll(io.LimitReader(os.Stdin, 64<<10))
+		if err != nil {
+			return err
+		}
+		return ownVolumes(home, strings.Fields(string(names)))
 	}
 	return errors.New("unknown step")
 }

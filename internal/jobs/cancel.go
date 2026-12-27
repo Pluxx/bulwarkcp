@@ -14,9 +14,9 @@ import (
 // The change of these jobs is stored before they run. Without them, the panel shows something else than what the server does.
 var (
 	// These always go on to the end, or a site stays half made or half deleted, or keys of a removed pack stay stored.
-	unstoppable = []string{"site.create", "site.apply", "site.trash", "site.restore", "site.purge", "site.suspend", "site.resume", "site.ssh_keys", "panel.apply", packRemove}
+	unstoppable = []string{"site.create", "site.apply", "site.trash", "site.restore", "site.purge", "site.suspend", "site.resume", "site.ssh_keys", "panel.apply", packRemove, AppControl, AppDelete, appRecover}
 	// These go back when they are canceled, but only once they run.
-	stoppableOnceRunning = []string{"nginx.protocols"}
+	stoppableOnceRunning = []string{"nginx.protocols", AppCreate, AppSetUp}
 	// These take back what was stored for them if they are canceled before they run. It happens when it is their turn,
 	// so that the work before them is done.
 	wayBack = map[string]handler{
@@ -62,6 +62,25 @@ func cancelAll(ctx context.Context, q *db.Queries, list []db.Job) error {
 		}
 	}
 	return nil
+}
+
+// CancelAppJobs ends the jobs of these kinds that wait for an app or work on it. It returns how many others there are.
+func CancelAppJobs(ctx context.Context, q *db.Queries, app db.App, kinds ...string) (others int64, err error) {
+	open, err := q.OpenJobsOfSite(ctx, &app.SiteID)
+	if err != nil {
+		return 0, err
+	}
+	open = slices.DeleteFunc(open, func(j db.Job) bool { return !slices.Contains(kinds, j.Kind) })
+	if err := cancelAll(ctx, q, open); err != nil {
+		return 0, err
+	}
+	n, err := q.CountStackJobs(ctx, &app.StackID)
+	for _, j := range open {
+		if j.State == "running" { // it goes back first
+			n--
+		}
+	}
+	return n, err
 }
 
 // CancelJobsOfSite leaves the removal of leftovers alone, which would never come again.

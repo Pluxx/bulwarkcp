@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.8).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.9).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -28,6 +28,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 | **Finding faults** | Logs with search and filters, slow pages, slow database queries on demand, ○ an overview of errors with an alert for new ones |
 | **Databases** | MariaDB or PostgreSQL, with [LDB](https://github.com/Pluxx/ldb) as the web tool. ○ Redis and Memcached for single sites |
 | **Docker** ○ | Stacks with a rootless Docker of their own: Nextcloud, Matomo, Vaultwarden, Grafana, n8n, Forgejo, Minecraft and more, or your own Compose file. Image updates that go back if the stack doesn't start |
+| **Go applications** ○ | From an image or a Git repository, built apart from everything else, with PostgreSQL, updates that go back by themselves, and earlier releases one click away. [How it works](docs/apps.md) |
 | **Speed** ○ | Page cache in nginx, PHP that stays ready, more memory for the database |
 | **Shell** ○ | A terminal in the browser and SSH for single sites, always as the user of that site |
 | **Mail** ○ | Sites send through your mail provider without seeing its password |
@@ -63,7 +64,7 @@ The idle panel takes about 65 MB; about 20 MB of it is its own, the rest is most
 |---|---|
 | fail2ban, on by default | 20 to 30 MB |
 | MariaDB or PostgreSQL | 80 to 150 MB |
-| Docker | about 100 MB for each stack, plus the app |
+| Docker | about 110 MB for each stack or Go application, plus the app |
 | CrowdSec | 60 to 100 MB, more during attacks |
 | PHP that stays ready | about 35 MB for each site |
 | LDB, backups, SSH for sites, LLM Module, log check | only while in use |
@@ -89,13 +90,13 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 1. Get the package and `install.sh` from the [releases](https://github.com/Pluxx/bulwarkcp/releases), or build them (see [Develop](#develop)). Copy both to the server:
 
    ```sh
-   scp bulwarkcp_0.1.8_amd64.deb install.sh user@server:
+   scp bulwarkcp_0.1.9_amd64.deb install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.8_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.9_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.
@@ -135,7 +136,7 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 - **Privacy:** the panel sets no tracking cookies and loads nothing from third parties. Nothing goes to an AI provider until you install the LLM Module, enter a key
   and agree. Logs and lists of blocked addresses hold IP addresses; mention that in your privacy policy.
 
-More: [details for running a server](docs/operating.md) and [known limits](docs/limits.md).
+More: [details for running a server](docs/operating.md), [Go applications](docs/apps.md) and [known limits](docs/limits.md).
 
 ## Commands on the server
 

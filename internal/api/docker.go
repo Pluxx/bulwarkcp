@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"slices"
 	"strings"
@@ -136,8 +138,8 @@ func (s *Server) GetStack(ctx context.Context, in apigen.GetStackRequestObject) 
 	if out.Modules, err = s.modulesFor(ctx, row.Recipe); err != nil {
 		return nil, err
 	}
-	// A hand-written Compose file may hold passwords, so only those who may change the stack see it.
-	if who(ctx).Role().Has(auth.RoleAdmin) {
+	// A hand-written Compose file may hold passwords, so only those who may change the stack see it. That of an app has its commands.
+	if who(ctx).Role().Has(auth.RoleAdmin) && (row.Recipe != jobs.AppRecipe || unrestricted(ctx)) {
 		env, err := s.stackEnv(row)
 		if err != nil {
 			return nil, err
@@ -503,7 +505,7 @@ func (s *Server) idleStack(ctx context.Context, q *db.Queries, id int64) (db.Sta
 func (s *Server) UpdateStack(ctx context.Context, in apigen.UpdateStackRequestObject) (apigen.UpdateStackResponseObject, error) {
 	unconfirmed := s.recentlyConfirmed(ctx, who(ctx)) // reads the database, so not within the transaction
 	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
-		row, err := s.idleStack(ctx, q, in.ID)
+		row, err := s.ownStack(ctx, q, in.ID)
 		if err != nil {
 			return 0, err
 		}
@@ -557,7 +559,7 @@ func (s *Server) ControlStack(ctx context.Context, in apigen.ControlStackRequest
 	}
 	note(ctx, "action", action)
 	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
-		row, err := s.idleStack(ctx, q, in.ID)
+		row, err := s.ownStack(ctx, q, in.ID)
 		if err != nil {
 			return 0, err
 		}
@@ -586,6 +588,9 @@ func (s *Server) DeleteStack(ctx context.Context, in apigen.DeleteStackRequestOb
 			return 0, err
 		}
 		note(ctx, "name", row.Name)
+		if err := refuseAppStack(row); err != nil {
+			return 0, err
+		}
 		if err := q.SetStackState(ctx, db.SetStackStateParams{State: jobs.StackDeleting, ID: row.ID}); err != nil {
 			return 0, err
 		}
@@ -595,6 +600,18 @@ func (s *Server) DeleteStack(ctx context.Context, in apigen.DeleteStackRequestOb
 		})
 	})
 	return apigen.DeleteStack202JSONResponse(ref), err
+}
+
+// logScrubber also knows the secrets of the releases of an app from before: their lines are still in the log.
+func (s *Server) logScrubber(ctx context.Context, row db.Stack) (func(string) string, error) {
+	app, err := s.Store.AppOfStack(ctx, row.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return jobs.StackScrubber(s.Box, row)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return jobs.AppScrubber(ctx, s.Store.Queries, s.Box, app)
 }
 
 func (s *Server) GetStackLogs(ctx context.Context, in apigen.GetStackLogsRequestObject) (apigen.GetStackLogsResponseObject, error) {
@@ -609,7 +626,7 @@ func (s *Server) GetStackLogs(ctx context.Context, in apigen.GetStackLogsRequest
 	if lines < 1 || lines > maxLogLines {
 		return nil, badInput("lines", "Ask for 1 to %d lines.", maxLogLines)
 	}
-	scrub, err := jobs.StackScrubber(s.Box, row)
+	scrub, err := s.logScrubber(ctx, row)
 	if err != nil {
 		return nil, err
 	}
@@ -617,11 +634,14 @@ func (s *Server) GetStackLogs(ctx context.Context, in apigen.GetStackLogsRequest
 	if search != "" && validate.SearchText(search) != nil {
 		return nil, badInput("q", "Search for 1 to 200 characters in one line.")
 	}
-	asked := lines
+	asked := ops.StackLogsIn{Name: row.Name, Lines: lines, Search: search}
 	if search != "" { // see below: what is left out there must not be missing in the answer
-		asked = maxLogLines
+		asked.Lines = maxLogLines
 	}
-	out, err := s.Agent.StackLogs(ctx, ops.StackLogsIn{Name: row.Name, Lines: asked, Search: search})
+	if row.Recipe == jobs.AppRecipe { // like GetAppLogs
+		asked.Search = ""
+	}
+	out, err := s.Agent.StackLogs(ctx, asked)
 	if err != nil {
 		return nil, err
 	}
@@ -681,6 +701,9 @@ func (s *Server) StackConsole(ctx context.Context, in apigen.StackConsoleRequest
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseAppStack(row); err != nil {
+		return nil, err
+	}
 	note(ctx, "name", row.Name)
 	cmd, err := consoleCommand(row, *in.Body)
 	if err != nil {
@@ -705,6 +728,9 @@ func (s *Server) StackConsole(ctx context.Context, in apigen.StackConsoleRequest
 func (s *Server) ShowStackSecrets(ctx context.Context, in apigen.ShowStackSecretsRequestObject) (apigen.ShowStackSecretsResponseObject, error) {
 	row, err := s.stack(ctx, s.Store.Queries, in.ID)
 	if err != nil {
+		return nil, err
+	}
+	if err := refuseAppStack(row); err != nil {
 		return nil, err
 	}
 	env, err := s.stackEnv(row)

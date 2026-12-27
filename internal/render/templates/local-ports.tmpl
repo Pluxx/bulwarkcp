@@ -34,10 +34,39 @@ table inet bulwarkcp_local {
 		elements = { {{range $i, $p := .}}{{if $i}}, {{end}}{{.UID}} . {{.Protocol}} . {{.Port}}{{end}} }
 {{- end}}
 	}
+{{- with .Loopback}}
+	set loopback {
+		type inet_proto . inet_service
+		elements = { {{range $i, $p := .}}{{if $i}}, {{end}}{{.Protocol}} . {{.Port}}{{end}} }
+	}
+	# pasta listens on every address, also for what a stack publishes on 127.0.0.1 alone. An answer to this server may have the same port.
+	chain input {
+		type filter hook input priority filter; policy accept;
+		iif != "lo" ct direction original meta l4proto . th dport @loopback reject
+	}
+{{- end}}
+{{- with .Builds}}
+	set builds {
+		type uid
+		flags interval
+		elements = { {{template "uids" .}} }
+	}
+	# Commands of strangers, and Docker's own downloads for them, which come from the network of the server: only the internet.
+	chain build {
+		ct direction reply drop
+		meta l4proto { tcp, udp } th dport 53 accept
+		ip daddr { {{$.ClosedToFetch4}} } reject
+		ip6 daddr { {{$.ClosedToFetch6}} } reject
+		fib daddr type != unicast reject comment "Also the public addresses of this server"
+	}
+{{- end}}
 
 	# Everybody else, such as nginx, root and people's SSH logins, is not affected.
 	chain output {
 		type filter hook output priority filter; policy accept;
+{{- if .Builds}}
+		meta skuid @builds goto build
+{{- end}}
 		meta skuid @tenants goto tenant
 		meta skuid 61184-65519 meta skgid 65534 goto fetch comment "Git and benchmarks: strangers choose the address"
 		meta skuid 61184-65519 goto metadata comment "Users that systemd makes for one service, such as packs"

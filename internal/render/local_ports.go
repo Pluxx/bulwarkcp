@@ -30,7 +30,11 @@ type OwnedPort struct {
 type LocalPorts struct {
 	Sites  []UIDRange
 	Stacks []UIDRange // with their sub-UIDs
+	// Builds are the users that build images from somebody else's code, with their sub-UIDs.
+	Builds []UIDRange
 	Ports  []OwnedPort
+	// Loopback are the ports of stacks that only this server may reach.
+	Loopback []OwnedPort
 	// StorageGID is the group of root's processes that talk to backup storages; 0: there are none.
 	StorageGID int
 	// SSH has the ports of sshd, also those of a change that waits.
@@ -81,7 +85,7 @@ func (p LocalPorts) withServices(closedOnly bool) []int {
 
 // LocalPortsFile renders the nftables table that keeps sites and stacks off each other's ports.
 func LocalPortsFile(p LocalPorts) (File, error) {
-	for _, port := range p.Ports {
+	for _, port := range slices.Concat(p.Ports, p.Loopback) {
 		if s, ok := validate.ServicePortIn(port.Port, port.Port); ok {
 			return File{}, fmt.Errorf("port %d belongs to %s", s.Port, s.Owner)
 		}
@@ -92,7 +96,7 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 			return File{}, fmt.Errorf("not a port of a site or stack: %+v", port)
 		}
 	}
-	for _, r := range slices.Concat(p.Sites, p.Stacks) {
+	for _, r := range slices.Concat(p.Sites, p.Stacks, p.Builds) {
 		if r.First <= 0 || r.Last < r.First || r.Last > 1<<32-2 {
 			return File{}, fmt.Errorf("not the user IDs of a site or stack: %+v", r)
 		}
@@ -101,13 +105,18 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 		return File{}, fmt.Errorf("not a group: %d", p.StorageGID)
 	}
 	p.Stacks = mergeRanges(p.Stacks)
-	p.Ports = slices.Clone(p.Ports)
-	slices.SortFunc(p.Ports, func(a, b OwnedPort) int {
-		return cmp.Or(a.Port-b.Port, cmp.Compare(a.Protocol, b.Protocol), a.UID-b.UID)
-	})
-	p.Ports = slices.Compact(p.Ports)
+	p.Builds = mergeRanges(p.Builds)
+	p.Ports, p.Loopback = sortPorts(p.Ports), sortPorts(p.Loopback)
 	content, err := execute("local-ports.tmpl", p)
 	return File{Path: LocalPortsPath, Content: content, Mode: 0o600}, err
+}
+
+func sortPorts(in []OwnedPort) []OwnedPort {
+	in = slices.Clone(in)
+	slices.SortFunc(in, func(a, b OwnedPort) int {
+		return cmp.Or(a.Port-b.Port, cmp.Compare(a.Protocol, b.Protocol), a.UID-b.UID)
+	})
+	return slices.Compact(in)
 }
 
 // mergeRanges joins what touches, because nft refuses a set with overlapping ranges.

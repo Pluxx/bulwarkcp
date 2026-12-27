@@ -2739,6 +2739,233 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
+  /container-apps:
+    get:
+      operationId: listApps
+      summary: Apps in containers
+      x-role: admin
+      x-mcp: observe
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/App'}}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+    post:
+      operationId: createApp
+      summary: Create an app from an image or a Git repository, with a site for its domain
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppCreate'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /sites/{site_id}/container-app:
+    get:
+      operationId: getApp
+      summary: The app of a site with its releases. 404 without one
+      x-role: viewer
+      x-customer: true
+      x-mcp: observe
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppDetails'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+    put:
+      operationId: updateApp
+      summary: Change the settings of an app and start it with them
+      x-role: admin
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+    delete:
+      operationId: deleteApp
+      summary: Delete an app with its site, database, volumes, images and releases
+      x-role: admin
+      x-reauth: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: backup
+        in: query
+        required: false
+        description: Make a last backup first. Needs a backup plan of the stack
+        schema: {type: boolean}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /sites/{site_id}/container-app/update:
+    post:
+      operationId: updateAppRelease
+      summary: Get or build the newest version and switch to it if it works
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppUpdate'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /sites/{site_id}/container-app/action:
+    post:
+      operationId: controlApp
+      summary: Start, stop or restart an app
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppAction'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /sites/{site_id}/container-app/releases/{number}/activate:
+    post:
+      operationId: activateAppRelease
+      summary: Go back to a release that is still on the server
+      x-role: developer
+      x-customer: true
+      x-reauth: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: number
+        in: path
+        required: true
+        schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AppActivate'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /sites/{site_id}/container-app/releases/{number}:
+    delete:
+      operationId: deleteAppRelease
+      summary: Delete a release that doesn't run, so that nobody can go back to it
+      x-role: admin
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: number
+        in: path
+        required: true
+        schema: {type: integer, minimum: 1}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /sites/{site_id}/container-app/logs:
+    get:
+      operationId: getAppLogs
+      summary: Log lines of an app or its database
+      x-role: viewer
+      x-customer: true
+      x-mcp: observe
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: service
+        in: query
+        required: true
+        schema: {type: string, enum: [app, database]}
+      - name: lines
+        in: query
+        required: false
+        schema: {type: integer, minimum: 1, maximum: 2000}
+      - name: search
+        in: query
+        required: false
+        schema: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LogLines'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
   /stacks/{id}/images:
     get:
       operationId: getStackImages
@@ -6038,6 +6265,143 @@ components:
         name: {type: string}
         problem: {type: string, enum: [missing, changed, stopped, failed, wrong_rights, unreadable]}
         state: {type: string, enum: [open, fixed, by_hand]}
+    AppRef:
+      type: object
+      required: [job_id, site_id]
+      properties:
+        job_id: {type: integer, format: int64}
+        site_id: {type: integer, format: int64}
+    AppVolume:
+      type: object
+      required: [name, path]
+      properties:
+        name: {type: string, maxLength: 24}
+        path: {type: string, maxLength: 200, description: 'In the container, such as /data'}
+    AppCommands:
+      type: object
+      required: [start, migrate, backup, restore]
+      properties:
+        start: {type: array, items: {type: string, maxLength: 1000}, maxItems: 32, description: Arguments for the image. Empty leaves its own command}
+        migrate: {type: array, items: {type: string, maxLength: 1000}, maxItems: 32, description: Runs with the new version before it starts}
+        backup: {type: array, items: {type: string, maxLength: 1000}, maxItems: 32, description: 'Runs before each backup of the stack, for example to write a consistent copy into a volume'}
+        restore: {type: array, items: {type: string, maxLength: 1000}, maxItems: 32, description: Runs after a backup was restored}
+    AppConfig:
+      type: object
+      required: [source, image, registry_user, folder, dockerfile, package, port, health_path, commands, volumes, limits, build, database, read_only, upload_mb, streaming]
+      properties:
+        source: {type: string, enum: [image, git]}
+        image: {type: string, maxLength: 500, description: 'With a tag or a digest, for the source image'}
+        registry_user: {type: string, maxLength: 128}
+        folder: {type: string, maxLength: 200, description: Of the app in the repository. Empty means all of it}
+        dockerfile: {type: string, maxLength: 200, description: 'Below the folder. Empty: the Dockerfile there, or the one of the panel for Go'}
+        package: {type: string, maxLength: 200, description: 'Program to build with the Dockerfile of the panel, such as ./cmd/server. The panel then uses its own even if the folder has one'}
+        port: {type: integer, minimum: 1, maximum: 65535, description: Where the app listens inside its container}
+        health_path: {type: string, maxLength: 200, description: 'Must answer with 200 to 399, such as /health'}
+        commands: {$ref: '#/components/schemas/AppCommands'}
+        volumes:
+          type: array
+          items: {$ref: '#/components/schemas/AppVolume'}
+          maxItems: 10
+        limits: {$ref: '#/components/schemas/Limits'}
+        build: {$ref: '#/components/schemas/AppBuildLimits'}
+        database: {type: boolean, description: A PostgreSQL of its own. Its address is in DATABASE_URL}
+        read_only: {type: boolean, description: 'The file system of the container, except volumes and /tmp'}
+        upload_mb: {type: integer, minimum: 1, maximum: 10240}
+        streaming: {type: boolean, description: 'nginx passes answers on at once, for server-sent events'}
+    AppBuildLimits:
+      type: object
+      required: [minutes, memory_mb]
+      properties:
+        minutes: {type: integer, minimum: 1, maximum: 55}
+        memory_mb: {type: integer, minimum: 512, maximum: 16384}
+    AppInput:
+      type: object
+      required: [config, env]
+      properties:
+        config: {$ref: '#/components/schemas/AppConfig'}
+        env:
+          type: array
+          items: {$ref: '#/components/schemas/EnvInput'}
+          maxItems: 200
+        registry_password: {type: string, maxLength: 4096, description: Left out keeps the stored one}
+        delete_database: {type: boolean, description: Confirms that switching the database off deletes its data}
+    AppCreate:
+      type: object
+      required: [name, domains, certificate, config, env]
+      properties:
+        name: {type: string, maxLength: 24}
+        domains: {type: array, items: {type: string, maxLength: 253}, minItems: 1, maxItems: 20}
+        certificate: {type: boolean}
+        config: {$ref: '#/components/schemas/AppConfig'}
+        env:
+          type: array
+          items: {$ref: '#/components/schemas/EnvInput'}
+          maxItems: 200
+        registry_password: {type: string, maxLength: 4096}
+        repository: {type: string, maxLength: 500}
+        ref: {type: string, maxLength: 200}
+        start: {type: boolean, description: 'Missing means true. False only creates the app, so that the deploy key of a private repository can be added before the first build'}
+    App:
+      type: object
+      required: [site_id, stack_id, name, domain, source, version, state, release]
+      properties:
+        site_id: {type: integer, format: int64}
+        stack_id: {type: integer, format: int64}
+        name: {type: string}
+        domain: {type: string}
+        source: {type: string, enum: [image, git]}
+        version: {type: string, description: Tag or commit of the running release}
+        state: {type: string, enum: [new, working, active, stopped, failed]}
+        release: {type: integer}
+        last_error: {type: string}
+    AppRelease:
+      type: object
+      required: [number, state, image, digest, image_id, commit, size, has_dump, error, actor, created_at, live_at]
+      properties:
+        number: {type: integer}
+        state: {type: string, enum: [working, live, ready, failed]}
+        image: {type: string}
+        digest: {type: string, description: At the registry. A build has only the image_id}
+        image_id: {type: string}
+        commit: {type: string}
+        size: {type: integer, format: int64}
+        has_dump: {type: boolean, description: The database from before the next release is still there}
+        error: {type: string}
+        actor: {type: string}
+        created_at: {type: integer, format: int64}
+        live_at: {type: integer, format: int64}
+    AppDetails:
+      type: object
+      required: [app, config, releases, containers, env, registry_password_set, pauses, deletes]
+      properties:
+        app: {$ref: '#/components/schemas/App'}
+        config: {$ref: '#/components/schemas/AppConfig'}
+        releases:
+          type: array
+          items: {$ref: '#/components/schemas/AppRelease'}
+        containers:
+          type: array
+          items: {$ref: '#/components/schemas/Container'}
+        memory: {type: integer, format: int64}
+        healthy: {type: boolean, description: Answer of the health path just now. Missing while the app is stopped}
+        env: {type: array, items: {type: string}, description: Names of the variables. Values are never shown}
+        registry_password_set: {type: boolean}
+        pauses: {type: boolean, description: 'An update shows the maintenance page, because there is a volume or a migration'}
+        deletes: {type: array, items: {type: string}, description: What would be deleted with the app}
+    AppUpdate:
+      type: object
+      properties:
+        fresh: {type: boolean, description: 'Build without the cache of earlier builds, for example after a commit that nobody trusts any more. Takes longer'}
+    AppAction:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string, enum: [start, stop, restart]}
+    AppActivate:
+      type: object
+      required: [load_dump]
+      properties:
+        load_dump: {type: boolean, description: Replace the database with the dump of this release. What came after is lost. Only for admins}
     StackImages:
       type: object
       required: [images, checked_at]
@@ -6078,6 +6442,8 @@ components:
           items: {type: string, maxLength: 4096}
           maxItems: 32
         port: {type: integer}
+        upload_mb: {type: integer, minimum: 0, maximum: 10240, description: 'Largest request to a proxy or app. 0 or missing: 256'}
+        streaming: {type: boolean, description: 'Of a proxy or app: nginx passes answers on at once, for server-sent events'}
         limits: {$ref: '#/components/schemas/Limits'}
         https_redirect: {type: boolean}
         hsts: {type: boolean}
@@ -6165,6 +6531,7 @@ components:
         trashed_at: {type: integer, format: int64}
         certificate: {$ref: '#/components/schemas/Certificate'}
         parent_id: {type: integer, format: int64}
+        container_app: {type: boolean, description: 'An app in containers belongs to this site, see /sites/{site_id}/container-app'}
         page_cache_state:
           type: string
           enum: ['on', offline, password, ip_list, snippet]
@@ -6188,6 +6555,7 @@ components:
         trashed_at: {type: integer, format: int64}
         php_version: {type: string}
         parent_id: {type: integer, format: int64}
+        container_app: {type: boolean, description: 'An app in containers belongs to this site, see /sites/{site_id}/container-app'}
     SiteCreate:
       type: object
       required: [name, config, certificate]

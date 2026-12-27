@@ -4,7 +4,7 @@
  *   /api/__mock?state=anonymous   (setup, anonymous, second_factor, enroll, full)
  *   /api/__mock?role=viewer&features=none&empty   (confirm=off: risky actions don't ask again; backups=two: ZIP files at two places;
  *   module=missing|unfit|broken|update: the LLM Module; logs=none|first|ok|critical|waiting|retry|failed: the last log check;
- *   scripts=none|unplanned|untargeted|changed|broken: modules, see modules.ts; players=0|3|200: with the one for players; care=rebuild,nokeys,…: see care.ts)
+ *   scripts=none|unplanned|untargeted|changed|broken: modules, see modules.ts; apps=ready|broken|unplanned: apps in containers; players=0|3|200: with the one for players; care=rebuild,nokeys,…: see care.ts)
  * Sign in with any password except "wrong" and the code 123456.
  */
 import { readFileSync } from 'node:fs';
@@ -42,7 +42,7 @@ function example(schema: Schema): unknown {
 const worlds = new Map<string, World>();
 function worldOf(request: IncomingMessage): { key: string; world: World } {
   const key = /(?:^|; )mock=([^;]+)/.exec(request.headers.cookie ?? '')?.[1] ?? 'shared';
-  const world = worlds.get(key) ?? newWorld({ features: process.env.MOCK_FEATURES === 'none' ? [] : FEATURES });
+  const world = worlds.get(key) ?? newWorld({ features: process.env.MOCK_FEATURES === 'none' ? [] : FEATURES, apps: 'ready' });
   worlds.set(key, world);
   return { key, world };
 }
@@ -111,6 +111,7 @@ export function mockMiddleware() {
         features: features === null || features === 'all' ? FEATURES : (features.split(',').filter((f) => FEATURES.includes(f as never)) as typeof FEATURES),
         empty: url.searchParams.has('empty'), full: url.searchParams.has('full'),
         module: (url.searchParams.get('module') ?? 'ready') as 'ready', logs: (url.searchParams.get('logs') ?? 'found') as 'found', scripts: (url.searchParams.get('scripts') ?? 'ready') as 'ready',
+        apps: (url.searchParams.get('apps') ?? undefined) as 'ready' | undefined,
         players: url.searchParams.has('players') ? Number(url.searchParams.get('players')) : undefined,
       });
       next.settings.confirm_actions = url.searchParams.get('confirm') !== 'off';

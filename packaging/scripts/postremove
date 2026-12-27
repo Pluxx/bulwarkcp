@@ -23,6 +23,9 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then # what the agent wrote for packs,
     rm -f /etc/apt/preferences.d/bulwarkcp-packs
     rm -rf /var/lib/bulwarkcp-packs /etc/bulwarkcp/packs
 fi
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+    rm -rf /var/lib/bulwarkcp-builds # caches of app builds; the builds ended with the agent
+fi
 [ ! -d /run/systemd/system ] || systemctl daemon-reload || true
 if [ "$1" = purge ]; then
     rm -f /etc/modprobe.d/bulwarkcp.conf /etc/modules-load.d/bulwarkcp.conf /etc/sysctl.d/61-bulwarkcp-connections.conf
@@ -49,7 +52,7 @@ Kept, because sites and the firewall use it:
   settings for PHP, databases and blocked addresses: /etc/apt/{sources.list,preferences}.d/bulwarkcp-*, /etc/apt/keyrings/bulwarkcp-*,
     /etc/mysql/mariadb.conf.d/90-bulwarkcp.cnf, /etc/postgresql/*/*/conf.d/9*-bulwarkcp*.conf, /etc/fail2ban/{jail.d/zz*,filter.d/}bulwarkcp*, /etc/crowdsec/**/bulwarkcp*
   /usr/lib/bulwarkcp/bulwarkcp-agent      if there were sites or firewall rules
-  the users s_<site> and c_<stack>, bulwarkcp, bulwarkcp-ldb and webspace
+  the users s_<site>, c_<stack> and b_<stack>, bulwarkcp, bulwarkcp-ldb and webspace
 Kept, but of no use without the panel:
   /var/lib/bulwarkcp-ldb, /var/cache/bulwarkcp-restic
   /etc/apt/sources.list.d/bulwarkcp.sources, /etc/apt/preferences.d/bulwarkcp, /usr/share/keyrings/bulwarkcp.gpg

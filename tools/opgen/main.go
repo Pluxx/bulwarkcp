@@ -158,9 +158,12 @@ func validateField(f field) string {
 	if list {
 		fmt.Fprintf(&b, "if n := len(%s); n < %d || n > %d { return validate.Errorf(%s, \"wrong number of entries\") }\n", ref, f.MinItems, f.MaxItems, path)
 		fmt.Fprintf(&b, "for _, x := range %s {\n", ref)
-		if isStruct(elem) {
+		switch {
+		case isStruct(elem):
 			fmt.Fprintf(&b, "if err := x.Validate(); err != nil { return validate.Wrap(%s, err) }\n", path)
-		} else {
+		case elem == "int":
+			fmt.Fprintf(&b, "if x < %d || x > %d { return validate.Errorf(%s, \"out of range\") }\n", *f.Min, *f.Max, path)
+		default:
 			fmt.Fprintf(&b, "if err := validate.%s(x); err != nil { return validate.Wrap(%s, err) }\n", f.Rule, path)
 		}
 		b.WriteString("}\n")
