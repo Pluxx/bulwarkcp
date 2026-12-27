@@ -71,3 +71,31 @@ test('a disk without known usage still tells its temperature and model', async (
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Hardware' }).getByRole('paragraph').filter({ hasText: /^sda/ })).toHaveText(/34\s°C, sda ST8000NM000A\s*Usage unknown/);
 });
+
+test('the overview updates itself as often as somebody wants', async ({ page, start }) => {
+  await start();
+  const asked: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('/metrics/live')) asked.push(new URL(request.url()).search); });
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: /^Update automatically/ });
+  await expect(menu).toHaveText('3 s');
+  await expect(page.getByText('Last 5 minutes')).toBeVisible();
+  await expect.poll(() => asked).toEqual(['?every=3']);
+
+  await menu.click();
+  await expectAccessible(page);
+  await page.getByRole('menuitemradio', { name: '1 s', exact: true }).click();
+  await expect.poll(() => asked.at(-1)).toBe('?every=1');
+  const memory = page.getByRole('region', { name: 'Hardware' }).getByRole('meter', { name: 'Memory' });
+  const before = await memory.getAttribute('aria-valuetext');
+  await expect(memory).not.toHaveAttribute('aria-valuetext', before!, { timeout: 15_000 });
+
+  await menu.click();
+  await page.getByRole('menuitemradio', { name: 'Off' }).click();
+  await expect(page.getByText('Last hour')).toBeVisible();
+  const until = asked.length;
+  await page.reload();
+  await expect(menu).toHaveText('Off');
+  await settled(page);
+  expect(asked).toHaveLength(until);
+});

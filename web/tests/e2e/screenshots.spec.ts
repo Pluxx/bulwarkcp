@@ -31,3 +31,27 @@ test('a field shows its address only while it is edited', async ({ page, start }
   await expect(page.getByText('ad***n@e***e.com')).toHaveCount(0);
   await expect(field).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
 });
+
+test('the account menu shows whole addresses until the page is reloaded', async ({ page, start }) => {
+  await start();
+  const toggle = async () => {
+    await page.getByRole('button', { name: 'Account', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Show email addresses' }).click();
+    await page.keyboard.press('Escape');
+  };
+  await page.goto('/audit');
+  await settled(page);
+  expect(await readable(page)).toEqual([]);
+  await toggle();
+  await expect.poll(async () => (await readable(page)).length).toBeGreaterThan(0);
+  await toggle();
+  await expect.poll(() => readable(page)).toEqual([]);
+
+  await toggle();
+  await page.getByRole('link', { name: 'Users', exact: true }).first().click();
+  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Show the whole address/ })).toHaveCount(0);
+  await page.reload();
+  await settled(page);
+  expect(await readable(page)).toEqual([]);
+});

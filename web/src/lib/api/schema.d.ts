@@ -3289,6 +3289,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/entrance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Secret address of the panel. Whoever has not opened it gets an empty page, except through the SSH tunnel */
+        get: operations["getEntrance"];
+        /** Hide the panel behind a secret address, or show it again */
+        put: operations["setEntrance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/settings": {
         parameters: {
             query?: never;
@@ -3697,7 +3715,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible */
+        /** Send samples as "metrics" events for the next 30 seconds; repeat while the page is visible */
         post: operations["watchMetrics"];
         delete?: never;
         options?: never;
@@ -5954,6 +5972,18 @@ export interface components {
             reason: string;
             /** Format: int64 */
             finished_at: number;
+        };
+        EntranceChange: {
+            enabled: boolean;
+            /** @description Replace the address. The old one and all browsers that used it are refused */
+            renew?: boolean;
+        };
+        Entrance: {
+            enabled: boolean;
+            /** @description The secret part of the address */
+            path?: string;
+            /** @description Missing while the panel has no address besides the tunnel */
+            url?: string;
         };
         PanelSettings: {
             require_2fa: boolean;
@@ -12331,6 +12361,52 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getEntrance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entrance"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setEntrance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntranceChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entrance"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getAiSettings: {
         parameters: {
             query?: never;
@@ -13050,7 +13126,10 @@ export interface operations {
     };
     watchMetrics: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Seconds between two samples. All viewers share them, so more can arrive */
+                every?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

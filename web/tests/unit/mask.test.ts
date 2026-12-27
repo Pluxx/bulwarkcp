@@ -1,6 +1,10 @@
+import { QueryObserver } from '@tanstack/svelte-query';
 import { expect, test } from 'vitest';
+import { emails } from '#lib/emails.svelte.ts';
 import { serverText, translateAnswer } from '#lib/i18n/sentences.ts';
 import { maskEmails } from '#lib/mask.ts';
+import { queryClient, toggleEmails } from '#lib/query.ts';
+import { toast, toasts } from '#lib/toast.svelte.ts';
 
 test('email addresses are recognizable but not readable', () => {
   expect(maskEmails('arcatraz@example.com')).toBe('ar***z@e***e.com');
@@ -18,4 +22,24 @@ test('answers hide addresses in what is only shown, also in English', () => {
     .toEqual({ actor: 'ow***r@e***e.com (token x)', detail: { by: 1 }, user: { email: 'owner@example.com' }, hits: [{ href: '/users', title: 'A', detail: 'd***@e***e.com' }] });
   expect(translateAnswer({ buttons: [{ label: 'Ban', args: { target: 'steve@survival.example' } }] })).toEqual({ buttons: [{ label: 'Ban', args: { target: 'steve@survival.example' } }] });
   expect(serverText('Somebody guesses the sign-in codes of owner@example.com')).not.toContain('owner@');
+});
+
+test('whole addresses appear when somebody asks for them', () => {
+  emails.shown = true;
+  expect(serverText('Sent to owner@example.com')).toBe('Sent to owner@example.com');
+  expect(translateAnswer({ actor: 'owner@example.com' })).toEqual({ actor: 'owner@example.com' });
+  emails.shown = false;
+  expect(maskEmails('owner@example.com')).toBe('ow***r@e***e.com');
+});
+
+test('switching back hides what is on the screen at once', () => {
+  emails.shown = true;
+  const observer = new QueryObserver(queryClient, { queryKey: ['audit'], enabled: false });
+  const stop = observer.subscribe(() => {});
+  queryClient.setQueryData(['audit'], [{ actor: 'owner@example.com' }]);
+  const id = toast('Invited dev.team@example.com');
+  toggleEmails();
+  expect(queryClient.getQueryData(['audit'])).toEqual([{ actor: 'ow***r@e***e.com' }]);
+  expect(toasts.list.find((entry) => entry.id === id)?.message).toBe('Invited de***m@e***e.com');
+  stop();
 });

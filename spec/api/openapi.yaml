@@ -4519,6 +4519,35 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SettingsSaved'}
         default: {$ref: '#/components/responses/Error'}
+  /settings/entrance:
+    get:
+      operationId: getEntrance
+      summary: Secret address of the panel. Whoever has not opened it gets an empty page, except through the SSH tunnel
+      x-role: owner
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Entrance'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setEntrance
+      summary: Hide the panel behind a secret address, or show it again
+      x-role: owner
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EntranceChange'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Entrance'}
+        default: {$ref: '#/components/responses/Error'}
   /ai/settings:
     get:
       operationId: getAiSettings
@@ -5037,8 +5066,10 @@ paths:
   /metrics/live:
     post:
       operationId: watchMetrics
-      summary: Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
+      summary: Send samples as "metrics" events for the next 30 seconds; repeat while the page is visible
       x-role: viewer
+      parameters:
+        - {name: every, in: query, description: 'Seconds between two samples. All viewers share them, so more can arrive', schema: {type: integer, minimum: 1, maximum: 10, default: 2}}
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
@@ -7489,6 +7520,19 @@ components:
           description: 'unchanged: it failed before anything was replaced; broken: going back failed, too'
         reason: {type: string, description: Empty after a success}
         finished_at: {type: integer, format: int64}
+    EntranceChange:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+        renew: {type: boolean, description: Replace the address. The old one and all browsers that used it are refused}
+    Entrance:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+        path: {type: string, description: The secret part of the address}
+        url: {type: string, description: Missing while the panel has no address besides the tunnel}
     PanelSettings:
       type: object
       required: [require_2fa, acme_email, acme_staging, hostname, panel_ips, auto_security_updates, report]

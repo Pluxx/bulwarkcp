@@ -40,11 +40,15 @@ func (s *Server) InviteUser(ctx context.Context, in apigen.InviteUserRequestObje
 	if err != nil {
 		return nil, err
 	}
+	base, err := s.inviteBase(ctx)
+	if err != nil {
+		return nil, err
+	}
 	token, expires, err := s.Auth.Invite(ctx, in.Body.Email, role, deref(in.Body.SiteIds), limits)
 	note(ctx, "email", in.Body.Email)
 	note(ctx, "role", in.Body.Role)
 	// The token sits in the fragment: it reaches no server log and no referrer.
-	return apigen.InviteUser200JSONResponse{URL: from(ctx).origin + "/setup#" + url.QueryEscape(token), ExpiresAt: expires.Unix()}, err
+	return apigen.InviteUser200JSONResponse{URL: base + "/setup#" + url.QueryEscape(token), ExpiresAt: expires.Unix()}, err
 }
 
 func (s *Server) ListInvites(ctx context.Context, _ apigen.ListInvitesRequestObject) (apigen.ListInvitesResponseObject, error) {

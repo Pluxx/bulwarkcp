@@ -1494,6 +1494,10 @@
    "channel": "添加通知渠道",
    "channelText": "出现需要处理的事项时，通过邮件或聊天应用通知。"
   },
+  "overview.refresh": {
+    "label": "自动更新：{every}",
+    "off": "关闭"
+  },
   "overview": {
    "title": "概览",
    "server": "服务器",
@@ -1520,6 +1524,8 @@
    "allJobs": "全部任务",
    "expiringLabel": "即将到期的证书",
    "monitoring": "全部指标",
+    "lastMinutes": "最近 5 分钟",
+    "lastHour": "最近 1 小时",
    "lastVisit": "您上次访问：",
    "noneFailed": "此后没有失败的登录",
    "signInsFailed": "此后有 {count} 次登录失败"
@@ -1654,6 +1660,23 @@
    "signInHelp": "当有人使用面板尚不认识的浏览器登录时，您会收到警报。",
    "auto": "为新网站申请证书",
    "autoHelp": "失败的申请会在一个月内每天重试一次。关闭后，新网站使用未加密的 HTTP，直到您申请证书或上传自己的证书。有效的证书仍会续期。"
+  },
+  "settings.entrance": {
+    "title": "秘密地址",
+    "off": "上面允许的地址都可以看到登录页面。",
+    "on": "没有打开过此地址的陌生人只会看到空白页面。每个浏览器需要打开一次。它只是隐藏面板，不能代替密码：知道此地址的人可以看到登录页面。",
+    "later": "面板设置主机名或 IP 地址后即生效。",
+    "copy": "复制地址",
+    "renew": "新地址",
+    "onTitle": "将面板隐藏在秘密地址之后？",
+    "onBody": "您会保持登录。其他人都需要新地址，请转告他们。如果丢失，请使用 SSH 隧道，或在服务器上运行“sudo bulwarkcp entrance”。AI 代理、Webhook 和使用令牌的脚本会继续工作。请重新发送未使用的邀请。",
+    "onAction": "隐藏面板",
+    "offTitle": "重新显示登录页面？",
+    "offBody": "扫描程序和陌生人将能找到面板并尝试密码。",
+    "offAction": "显示",
+    "renewTitle": "更换秘密地址？",
+    "renewBody": "旧地址将失效，其他浏览器在打开新地址之前也无法使用。请重新发送未使用的邀请。",
+    "renewAction": "更换"
   },
   "settings.tunnel": {
    "text": "无论此处如何设置，SSH 隧道始终可用。请在您的计算机上运行以下命令，并填入您的用户名和服务器地址：",
@@ -3068,6 +3091,7 @@
    "dark": "深色",
    "system": "跟随系统",
    "motion": "动画",
+    "emails": "显示邮箱地址",
    "assistant": "助手",
    "account": "账户",
    "profile": "账户与安全",

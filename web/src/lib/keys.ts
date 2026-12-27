@@ -44,6 +44,7 @@ export const keys = {
   channels: ['channels'],
   logCheck: ['log-check'],
   settings: ['settings'],
+  entrance: ['entrance'],
   users: ['users'],
   invites: ['invites'],
   account: { all: ['account'], passkeys: ['account', 'passkeys'], sessions: ['account', 'sessions'], tokens: ['account', 'tokens'] },

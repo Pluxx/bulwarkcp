@@ -98,3 +98,24 @@ test('without that confirmation a terminal opens at once, but a new API token st
   await page.keyboard.press('Enter');
   await expect(page.getByText('bcp_9f2c7a41d0e84b6fa35c1d7be2084f96')).toBeVisible();
 });
+
+test('a secret address hides the panel', async ({ page, start }) => {
+  await start();
+  await page.goto('/settings/access');
+  const section = page.getByRole('region', { name: 'Secret address' });
+  await expect(section).toContainText('can see the sign-in page');
+  await section.getByRole('switch').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Hide the panel' }).click();
+  await code(page).fill('123456');
+  await page.keyboard.press('Enter');
+  const address = section.locator('code');
+  await expect(address).toContainText(/^https:\/\/[^/]+\/[a-z0-9]{20}$/);
+  await expectAccessible(page);
+  const first = await address.textContent();
+  await section.getByRole('button', { name: 'New address' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Replace it' }).click();
+  await expect(address).not.toHaveText(first!);
+  await section.getByRole('switch').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Show it' }).click();
+  await expect(address).toHaveCount(0);
+});

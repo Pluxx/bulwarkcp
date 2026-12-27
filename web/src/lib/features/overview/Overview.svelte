@@ -24,6 +24,8 @@
   import { mayOpen } from '#lib/shell/nav.ts';
   import RebuildNotice from '#lib/features/panel-backup/RebuildNotice.svelte';
   import CustomerUsage from './CustomerUsage.svelte';
+  import { refresh } from './refresh.svelte.ts';
+  import RefreshMenu from './RefreshMenu.svelte';
   import FirstSteps from './FirstSteps.svelte';
   import ServerCharts from './ServerCharts.svelte';
   import ServerHardware from './ServerHardware.svelte';
@@ -33,7 +35,7 @@
     title: 'Overview', server: 'Server', sites: 'Sites', sitesFailed: 'one failed|{count} failed', allFine: 'All running', noSites: 'None yet', noAccess: 'You have no access to a site yet', noAccessText: 'An admin can grant it.', stacks: 'Stacks', databases: 'Databases', renewed: 'All renewed in time',
     updates: 'Updates', security: 'one for security|{count} for security', noSecurity: 'None for security', reboot: 'Restart needed', alerts: 'Open alerts', noAlerts: 'No open alerts', panelOnly: 'Without a notification channel you only see alerts here.', channels: 'Add a notification channel', allAlerts: 'All alerts',
     lastVisit: 'Your last visit:', noneFailed: 'No failed sign-ins since then', signInsFailed: '1 failed sign-in since then|{count} failed sign-ins since then',
-    jobs: 'Recent jobs', noJobs: 'No jobs yet', allJobs: 'All jobs', expiringLabel: 'Expiring certificates', monitoring: 'All metrics',
+    jobs: 'Recent jobs', noJobs: 'No jobs yet', allJobs: 'All jobs', expiringLabel: 'Expiring certificates', monitoring: 'All metrics', lastMinutes: 'Last 5 minutes', lastHour: 'Last hour',
   });
   type Tile = { label: string; icon: IconName; value: number; note?: string; bad?: boolean; href: string };
   const query = createQuery(() => ({ queryKey: keys.dashboard, queryFn: () => ok(api.GET('/dashboard')) }));
@@ -54,7 +56,7 @@
 </script>
 
 <PageHeader title={t('title')}>
-  {#snippet actions()}<CreateSite class="btn-sm" />{/snippet}
+  {#snippet actions()}{#if allowed('getMetrics')}<RefreshMenu />{/if}<CreateSite class="btn-sm" />{/snippet}
 </PageHeader>
 <Page>
   <RebuildNotice />
@@ -98,7 +100,7 @@
       {#if dashboard.customer}<CustomerUsage account={dashboard.customer} />{/if}
       {#if allowed('getHardware')}<ServerHardware />{/if}
       {#if allowed('getMetrics')}<section aria-labelledby="overview-server">
-        <div class="mb-2 flex items-baseline justify-between"><h2 id="overview-server" class="text-[15px] font-semibold">{t('server')}</h2><a class="link text-[13px]" href="/monitoring">{t('monitoring')}</a></div>
+        <div class="mb-2 flex items-baseline justify-between"><h2 id="overview-server" class="text-[15px] font-semibold">{t('server')} <span class="ms-1 text-xs font-normal text-muted">{refresh.every ? t('lastMinutes') : t('lastHour')}</span></h2><a class="link text-[13px]" href="/monitoring">{t('monitoring')}</a></div>
         <ServerCharts />
       </section>{/if}
       <div class="grid gap-4 {allowed('getSoftware') ? 'lg:grid-cols-2' : ''}">

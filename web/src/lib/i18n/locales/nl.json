@@ -1494,6 +1494,10 @@
    "channel": "Meldingskanaal toevoegen",
    "channelText": "Via e-mail of een chat-app krijgt u bericht wanneer iets aandacht vraagt."
   },
+  "overview.refresh": {
+    "label": "Automatisch bijwerken: {every}",
+    "off": "Uit"
+  },
   "overview": {
    "title": "Overzicht",
    "server": "Server",
@@ -1520,6 +1524,8 @@
    "allJobs": "Alle taken",
    "expiringLabel": "Aflopende certificaten",
    "monitoring": "Alle metrieken",
+    "lastMinutes": "Laatste 5 minuten",
+    "lastHour": "Laatste uur",
    "lastVisit": "Uw laatste bezoek:",
    "noneFailed": "Sindsdien geen mislukte aanmeldingen",
    "signInsFailed": "1 mislukte aanmelding sindsdien|{count} mislukte aanmeldingen sindsdien"
@@ -1654,6 +1660,23 @@
    "signInHelp": "U krijgt een waarschuwing als iemand zich aanmeldt met een browser die het paneel nog niet kent.",
    "auto": "Certificaten voor nieuwe sites aanvragen",
    "autoHelp": "Een mislukte aanvraag wordt een maand lang één keer per dag herhaald. Als dit uit staat, gebruiken nieuwe sites gewone HTTP tot u een certificaat aanvraagt of er zelf een uploadt. Werkende certificaten worden nog steeds vernieuwd."
+  },
+  "settings.entrance": {
+    "title": "Geheim adres",
+    "off": "Iedereen van wie het adres hierboven is toegestaan, kan de aanmeldpagina zien.",
+    "on": "Zonder dit adres zien vreemden een lege pagina. Iedereen opent het één keer in elke browser. Het verbergt het paneel, maar vervangt geen wachtwoord: wie het adres heeft, ziet de aanmeldpagina.",
+    "later": "Het geldt zodra het paneel een hostnaam of IP-adres heeft.",
+    "copy": "Adres kopiëren",
+    "renew": "Nieuw adres",
+    "onTitle": "Het paneel achter een geheim adres verbergen?",
+    "onBody": "U blijft aangemeld. Alle anderen hebben het nieuwe adres nodig, dus geef het door. Bent u het kwijt, gebruik dan de SSH-tunnel of voer “sudo bulwarkcp entrance” uit op de server. AI-agents, webhooks en scripts met een token blijven werken. Verstuur openstaande uitnodigingen opnieuw.",
+    "onAction": "Paneel verbergen",
+    "offTitle": "De aanmeldpagina weer tonen?",
+    "offBody": "Scanners en vreemden kunnen het paneel dan vinden en wachtwoorden proberen.",
+    "offAction": "Tonen",
+    "renewTitle": "Het geheime adres vervangen?",
+    "renewBody": "Het oude adres werkt niet meer, en alle andere browsers ook niet tot ze het nieuwe openen. Verstuur openstaande uitnodigingen opnieuw.",
+    "renewAction": "Vervangen"
   },
   "settings.tunnel": {
    "text": "Een SSH-tunnel werkt altijd, wat hier ook is ingesteld. Voer dit uit op uw computer, met uw gebruiker en het adres van de server:",
@@ -3068,6 +3091,7 @@
    "dark": "Donker",
    "system": "Zoals het systeem",
    "motion": "Animaties",
+    "emails": "E-mailadressen tonen",
    "assistant": "Assistent",
    "account": "Account",
    "profile": "Account en beveiliging",

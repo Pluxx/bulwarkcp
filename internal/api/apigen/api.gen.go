@@ -3424,6 +3424,25 @@ type DumpList struct {
 	Truncated bool   `json:"truncated"`
 }
 
+// Entrance defines model for Entrance.
+type Entrance struct {
+	Enabled bool `json:"enabled"`
+
+	// Path The secret part of the address
+	Path *string `json:"path,omitempty"`
+
+	// URL Missing while the panel has no address besides the tunnel
+	URL *string `json:"url,omitempty"`
+}
+
+// EntranceChange defines model for EntranceChange.
+type EntranceChange struct {
+	Enabled bool `json:"enabled"`
+
+	// Renew Replace the address. The old one and all browsers that used it are refused
+	Renew *bool `json:"renew,omitempty"`
+}
+
 // EnvBatch defines model for EnvBatch.
 type EnvBatch struct {
 	Variables []EnvInput `json:"variables"`
@@ -5718,6 +5737,12 @@ type ListMetricsParams struct {
 // ListMetricsParamsGroup defines parameters for ListMetrics.
 type ListMetricsParamsGroup string
 
+// WatchMetricsParams defines parameters for WatchMetrics.
+type WatchMetricsParams struct {
+	// Every Seconds between two samples. All viewers share them, so more can arrive
+	Every *int `form:"every,omitempty" json:"every,omitempty"`
+}
+
 // RemovePackParams defines parameters for RemovePack.
 type RemovePackParams struct {
 	// Conversations Delete the conversations with the assistant of all people, too
@@ -6018,6 +6043,9 @@ type SetKnownHolesJSONRequestBody = KnownHolesInput
 
 // UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
 type UpdateSettingsJSONRequestBody = PanelSettings
+
+// SetEntranceJSONRequestBody defines body for SetEntrance for application/json ContentType.
+type SetEntranceJSONRequestBody = EntranceChange
 
 // SetupJSONRequestBody defines body for Setup for application/json ContentType.
 type SetupJSONRequestBody = SetupInput
@@ -6525,9 +6553,9 @@ type ServerInterface interface {
 	// SelectMetrics Choose which metrics are recorded
 	// (PUT /metrics/catalog)
 	SelectMetrics(w http.ResponseWriter, r *http.Request)
-	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
+	// WatchMetrics Send samples as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
-	WatchMetrics(w http.ResponseWriter, r *http.Request)
+	WatchMetrics(w http.ResponseWriter, r *http.Request, params WatchMetricsParams)
 	// GetServerTraffic Traffic of the whole server by month, and what the plan of the hoster includes
 	// (GET /metrics/traffic)
 	GetServerTraffic(w http.ResponseWriter, r *http.Request)
@@ -6627,6 +6655,12 @@ type ServerInterface interface {
 	// UpdateSettings Change panel settings
 	// (PUT /settings)
 	UpdateSettings(w http.ResponseWriter, r *http.Request)
+	// GetEntrance Secret address of the panel. Whoever has not opened it gets an empty page, except through the SSH tunnel
+	// (GET /settings/entrance)
+	GetEntrance(w http.ResponseWriter, r *http.Request)
+	// SetEntrance Hide the panel behind a secret address, or show it again
+	// (PUT /settings/entrance)
+	SetEntrance(w http.ResponseWriter, r *http.Request)
 	// Setup Create an account from a one-time link
 	// (POST /setup)
 	Setup(w http.ResponseWriter, r *http.Request)
@@ -9391,8 +9425,27 @@ func (siw *ServerInterfaceWrapper) SelectMetrics(w http.ResponseWriter, r *http.
 // WatchMetrics operation middleware
 func (siw *ServerInterfaceWrapper) WatchMetrics(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WatchMetricsParams
+
+	// ------------- Optional query parameter "every" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "every", r.URL.Query(), &params.Every, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "every"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "every", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.WatchMetrics(w, r)
+		siw.Handler.WatchMetrics(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10032,6 +10085,34 @@ func (siw *ServerInterfaceWrapper) UpdateSettings(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEntrance operation middleware
+func (siw *ServerInterfaceWrapper) GetEntrance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEntrance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEntrance operation middleware
+func (siw *ServerInterfaceWrapper) SetEntrance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEntrance(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14032,6 +14113,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{id}/test", wrapper.TestChannel)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings", wrapper.GetSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/settings", wrapper.UpdateSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/entrance", wrapper.GetEntrance)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/settings/entrance", wrapper.SetEntrance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/ai/settings", wrapper.GetAiSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/ai/settings", wrapper.UpdateAiSettings)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/ai/providers/{provider}", wrapper.DeleteAiProvider)
@@ -18212,6 +18295,7 @@ func (response SelectMetricsdefaultJSONResponse) VisitSelectMetricsResponse(w ht
 }
 
 type WatchMetricsRequestObject struct {
+	Params WatchMetricsParams
 }
 
 type WatchMetricsResponseObject interface {
@@ -19486,6 +19570,83 @@ type UpdateSettingsdefaultJSONResponse struct {
 }
 
 func (response UpdateSettingsdefaultJSONResponse) VisitUpdateSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEntranceRequestObject struct {
+}
+
+type GetEntranceResponseObject interface {
+	VisitGetEntranceResponse(w http.ResponseWriter) error
+}
+
+type GetEntrance200JSONResponse Entrance
+
+func (response GetEntrance200JSONResponse) VisitGetEntranceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEntrancedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetEntrancedefaultJSONResponse) VisitGetEntranceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEntranceRequestObject struct {
+	Body *SetEntranceJSONRequestBody
+}
+
+type SetEntranceResponseObject interface {
+	VisitSetEntranceResponse(w http.ResponseWriter) error
+}
+
+type SetEntrance200JSONResponse Entrance
+
+func (response SetEntrance200JSONResponse) VisitSetEntranceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEntrancedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetEntrancedefaultJSONResponse) VisitSetEntranceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -25138,7 +25299,7 @@ type StrictServerInterface interface {
 	// SelectMetrics Choose which metrics are recorded
 	// (PUT /metrics/catalog)
 	SelectMetrics(ctx context.Context, request SelectMetricsRequestObject) (SelectMetricsResponseObject, error)
-	// WatchMetrics Send samples every 2 seconds as "metrics" events for the next 30 seconds; repeat while the page is visible
+	// WatchMetrics Send samples as "metrics" events for the next 30 seconds; repeat while the page is visible
 	// (POST /metrics/live)
 	WatchMetrics(ctx context.Context, request WatchMetricsRequestObject) (WatchMetricsResponseObject, error)
 	// GetServerTraffic Traffic of the whole server by month, and what the plan of the hoster includes
@@ -25240,6 +25401,12 @@ type StrictServerInterface interface {
 	// UpdateSettings Change panel settings
 	// (PUT /settings)
 	UpdateSettings(ctx context.Context, request UpdateSettingsRequestObject) (UpdateSettingsResponseObject, error)
+	// GetEntrance Secret address of the panel. Whoever has not opened it gets an empty page, except through the SSH tunnel
+	// (GET /settings/entrance)
+	GetEntrance(ctx context.Context, request GetEntranceRequestObject) (GetEntranceResponseObject, error)
+	// SetEntrance Hide the panel behind a secret address, or show it again
+	// (PUT /settings/entrance)
+	SetEntrance(ctx context.Context, request SetEntranceRequestObject) (SetEntranceResponseObject, error)
 	// Setup Create an account from a one-time link
 	// (POST /setup)
 	Setup(ctx context.Context, request SetupRequestObject) (SetupResponseObject, error)
@@ -28721,8 +28888,10 @@ func (sh *strictHandler) SelectMetrics(w http.ResponseWriter, r *http.Request) {
 }
 
 // WatchMetrics operation middleware
-func (sh *strictHandler) WatchMetrics(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) WatchMetrics(w http.ResponseWriter, r *http.Request, params WatchMetricsParams) {
 	var request WatchMetricsRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.WatchMetrics(ctx, request.(WatchMetricsRequestObject))
@@ -29604,6 +29773,61 @@ func (sh *strictHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEntrance operation middleware
+func (sh *strictHandler) GetEntrance(w http.ResponseWriter, r *http.Request) {
+	var request GetEntranceRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEntrance(ctx, request.(GetEntranceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEntrance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEntranceResponseObject); ok {
+		if err := validResponse.VisitGetEntranceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetEntrance operation middleware
+func (sh *strictHandler) SetEntrance(w http.ResponseWriter, r *http.Request) {
+	var request SetEntranceRequestObject
+
+	var body SetEntranceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetEntrance(ctx, request.(SetEntranceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetEntrance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetEntranceResponseObject); ok {
+		if err := validResponse.VisitSetEntranceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

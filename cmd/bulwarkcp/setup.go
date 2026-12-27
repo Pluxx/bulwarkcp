@@ -41,6 +41,7 @@ type choices struct {
 	PanelUpdates *bool // nil: leave it as it is
 	SecondFactor *bool // required at sign-in; nil: leave it as it is
 	Confirm      *bool // nil: leave it as it is
+	Entrance     *bool // secret address; nil: leave it as it is
 	Features     []string
 	Languages    []string // packs besides English; nil: leave them as they are
 }
@@ -173,6 +174,7 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 	autoUpdates := f.Bool("auto-updates", true, "install security updates automatically")
 	panelUpdates := f.Bool("panel-updates", true, "update BulwarkCP itself automatically at night")
 	factor := f.Bool("second-factor", true, "require an authenticator app or passkey at sign-in; false: the password is enough")
+	hidden := f.Bool("secret-address", false, "hide the panel behind a secret address once it can be opened from the internet")
 	confirm := f.Bool("confirm-actions", true, "ask for the second factor, or the password without one, again before risky actions, not only at sign-in")
 	extra := f.String("features", "", "other features, comma-separated; see: bulwarkcp features")
 	if err := f.Parse(args); err != nil {
@@ -193,6 +195,8 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 			c.SecondFactor = factor
 		case "confirm-actions":
 			c.Confirm = confirm
+		case "secret-address":
+			c.Entrance = hidden
 		}
 	})
 	if f.NArg() > 0 {
@@ -334,6 +338,11 @@ func install(ctx context.Context, p *panel, c choices) error {
 			return err
 		}
 	}
+	if c.Entrance != nil {
+		if err := chooseEntrance(ctx, p, *c.Entrance); err != nil {
+			return err
+		}
+	}
 	if err := decidePanelUpdates(ctx, p, c.PanelUpdates); err != nil {
 		return err
 	}
@@ -443,6 +452,14 @@ func (w wizard) run(askPanelUpdates, askFactor, askConfirm bool) (c choices, err
 			}
 			confirm, err := w.yes("Ask for your "+with+" again before risky actions, such as deleting a site? Without this, signing in is enough.", true)
 			c.Confirm = &confirm
+			return err
+		},
+		func() error {
+			if !w.fresh {
+				return nil
+			}
+			hidden, err := w.yes("Hide the panel behind a secret address if you open it to the internet later? Strangers then see an empty page.", false)
+			c.Entrance = &hidden
 			return err
 		},
 	}

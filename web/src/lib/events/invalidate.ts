@@ -26,7 +26,7 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
     case 'system':
       // One step of the setup after a return, which can be dozens in a row.
       if (event.data?.rebuild) return [keys.panelRebuild];
-      return [keys.system.all, keys.security, keys.settings, keys.ai.settings, keys.ai.conversations, keys.logCheck, keys.agents.all, keys.changeSets.all, keys.features, keys.session, keys.metrics.catalog, keys.dashboard];
+      return [keys.system.all, keys.security, keys.settings, keys.entrance, keys.ai.settings, keys.ai.conversations, keys.logCheck, keys.agents.all, keys.changeSets.all, keys.features, keys.session, keys.metrics.catalog, keys.dashboard];
     case 'resync':
       return [[]];
     default:

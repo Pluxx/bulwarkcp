@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/auth"
+	"bulwarkcp/internal/entrance"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
@@ -28,6 +29,7 @@ const usage = `Usage: bulwarkcp <command>
   setup-link             create a sign-in link for a new owner, valid for 48 hours; earlier ones end
   unlock <email>         lift a sign-in lock and end all sessions of an account
   reset-2fa <email>      remove the second factor and the API tokens of an account; replaces the password if somebody guesses codes behind it
+  entrance [on|off|new]  show, switch or replace the secret address of the panel
   clear-blocks           let blocked countries and networks in again
   update [--check]       update BulwarkCP, and go back if the new version doesn't work
   restore-panel          bring the panel back from its backup, also on a new server; --help lists the options
@@ -63,6 +65,7 @@ var commands = map[string]command{
 	"setup-link":   {0, time.Minute, setupLink},
 	"unlock":       {1, time.Minute, unlock},
 	"reset-2fa":    {1, time.Minute, resetSecondFactor},
+	"entrance":     {-1, time.Minute, changeEntrance},
 	"clear-blocks": {0, time.Minute, clearBlocks},
 	"update":       {-1, updateTimeout, update},
 	"features":     {0, time.Minute, listFeatures},
@@ -141,7 +144,11 @@ func setupLink(ctx context.Context, p *panel, _ []string) error {
 	}
 	base := "http://localhost:8443"
 	if name, err := p.st.Setting(ctx, "hostname"); err == nil && name != "" {
-		base = jobs.PanelURL(name)
+		secret, err := entrance.Load(ctx, p.st, p.box)
+		if err != nil {
+			return err
+		}
+		base = entrance.Address(jobs.PanelURL(name), secret)
 	}
 	fmt.Printf("%s/setup#%s\n", base, url.QueryEscape(token))
 	fmt.Fprintf(os.Stderr, "Valid until %s, for one use.\n", expires.Format("2006-01-02 15:04"))

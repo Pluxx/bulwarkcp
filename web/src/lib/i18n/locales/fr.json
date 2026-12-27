@@ -1494,6 +1494,10 @@
    "channel": "Ajouter un canal de notification",
    "channelText": "Un e-mail ou une messagerie vous prévient lorsqu’un problème demande votre attention."
   },
+  "overview.refresh": {
+    "label": "Actualiser automatiquement : {every}",
+    "off": "Désactivé"
+  },
   "overview": {
    "title": "Vue d’ensemble",
    "server": "Serveur",
@@ -1520,6 +1524,8 @@
    "allJobs": "Toutes les tâches",
    "expiringLabel": "Certificats arrivant à expiration",
    "monitoring": "Toutes les métriques",
+    "lastMinutes": "5 dernières minutes",
+    "lastHour": "Dernière heure",
    "lastVisit": "Votre dernière visite :",
    "noneFailed": "Aucune connexion échouée depuis",
    "signInsFailed": "1 connexion échouée depuis|{count} connexions échouées depuis"
@@ -1654,6 +1660,23 @@
    "signInHelp": "Vous recevez une alerte quand quelqu’un se connecte avec un navigateur que le panneau ne connaît pas encore.",
    "auto": "Demander des certificats pour les nouveaux sites",
    "autoHelp": "Une demande qui échoue est répétée une fois par jour pendant un mois. Si cette option est désactivée, les nouveaux sites utilisent HTTP en clair jusqu’à ce que vous demandiez un certificat ou en envoyiez un. Les certificats qui fonctionnent restent renouvelés."
+  },
+  "settings.entrance": {
+    "title": "Adresse secrète",
+    "off": "Toute personne dont l’adresse est autorisée ci-dessus peut voir la page de connexion.",
+    "on": "Sans cette adresse, les inconnus voient une page vide. Chacun l’ouvre une fois dans chaque navigateur. Elle cache le panneau mais ne remplace pas un mot de passe : qui possède l’adresse voit la page de connexion.",
+    "later": "Elle s’appliquera dès que le panneau aura un nom d’hôte ou une adresse IP.",
+    "copy": "Copier l’adresse",
+    "renew": "Nouvelle adresse",
+    "onTitle": "Cacher le panneau derrière une adresse secrète ?",
+    "onBody": "Vous restez connecté. Les autres ont besoin de la nouvelle adresse, transmettez-la donc. Si vous la perdez, utilisez le tunnel SSH ou exécutez « sudo bulwarkcp entrance » sur le serveur. Les agents IA, les webhooks et les scripts avec jeton continuent de fonctionner. Renvoyez les invitations en attente.",
+    "onAction": "Cacher le panneau",
+    "offTitle": "Afficher à nouveau la page de connexion ?",
+    "offBody": "Les scanners et les inconnus pourront alors trouver le panneau et essayer des mots de passe.",
+    "offAction": "Afficher",
+    "renewTitle": "Remplacer l’adresse secrète ?",
+    "renewBody": "L’ancienne adresse ne fonctionne plus, ni les autres navigateurs tant qu’ils n’ont pas ouvert la nouvelle. Renvoyez les invitations en attente.",
+    "renewAction": "Remplacer"
   },
   "settings.tunnel": {
    "text": "Un tunnel SSH fonctionne toujours, quels que soient les réglages ici. Exécutez ceci sur votre ordinateur, avec votre utilisateur et l’adresse du serveur :",
@@ -3068,6 +3091,7 @@
    "dark": "Sombre",
    "system": "Comme le système",
    "motion": "Animations",
+    "emails": "Afficher les adresses e-mail",
    "assistant": "Assistant",
    "account": "Compte",
    "profile": "Compte et sécurité",

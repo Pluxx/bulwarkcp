@@ -30,13 +30,15 @@ type monitor struct {
 	collector  *metrics.Collector
 	options    metrics.Options
 	discovered time.Time
-	until      time.Time
+	until      [slowest + 1]time.Time // by the seconds between two samples: how long somebody wants them
+	sampled    time.Time
 	running    bool
 	buf        []byte
 }
 
 const (
-	liveEvery  = 2 * time.Second
+	usual      = 2  // seconds between two live samples
+	slowest    = 10 // the same, at most
 	liveFor    = 30 * time.Second
 	rediscover = time.Minute
 )
@@ -233,13 +235,17 @@ func (s *Server) GetMetrics(ctx context.Context, in apigen.GetMetricsRequestObje
 }
 
 // WatchMetrics keeps one sampler running for all viewers. It ends by itself when nobody asks again.
-func (s *Server) WatchMetrics(ctx context.Context, _ apigen.WatchMetricsRequestObject) (apigen.WatchMetricsResponseObject, error) {
+func (s *Server) WatchMetrics(ctx context.Context, in apigen.WatchMetricsRequestObject) (apigen.WatchMetricsResponseObject, error) {
+	every := usual
+	if in.Params.Every != nil {
+		every = min(max(*in.Params.Every, 1), slowest)
+	}
 	m := &s.monitor
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.until = time.Now().Add(liveFor)
+	m.until[every] = time.Now().Add(liveFor)
 	if !m.running {
-		m.running = true
+		m.running, m.sampled = true, time.Time{}
 		if m.collector != nil {
 			m.collector.Reset()
 		}
@@ -249,22 +255,37 @@ func (s *Server) WatchMetrics(ctx context.Context, _ apigen.WatchMetricsRequestO
 }
 
 func (s *Server) sampleLive(ctx context.Context) {
-	tick := time.NewTicker(liveEvery)
+	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for s.sampleOnce(ctx, time.Now()) {
 		<-tick.C
 	}
 }
 
-// sampleOnce sends one sample and reports whether someone still watches.
+// pace is the shortest time between two samples that somebody wants now, 0 when nobody watches.
+func (m *monitor) pace(now time.Time) time.Duration {
+	for every, until := range m.until {
+		if now.Before(until) {
+			return time.Duration(every) * time.Second
+		}
+	}
+	return 0
+}
+
+// sampleOnce sends a sample when one is due and reports whether someone still watches.
 func (s *Server) sampleOnce(ctx context.Context, now time.Time) bool {
 	m := &s.monitor
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if now.After(m.until) {
+	pace := m.pace(now)
+	if pace == 0 {
 		m.running = false
 		return false
 	}
+	if now.Sub(m.sampled) < pace-time.Second/2 { // the clock never ticks exactly
+		return true
+	}
+	m.sampled = now
 	if err := m.refresh(ctx, s, now, false); err != nil {
 		s.Log.Error("live metrics", "error", err)
 		m.running = false

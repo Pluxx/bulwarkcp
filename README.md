@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.4).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.5).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -87,13 +87,13 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 1. Build the package, because there is no public download yet (see [Develop](#develop)). Copy it to the server with the installer:
 
    ```sh
-   scp dist/bulwarkcp_0.1.4_amd64.deb packaging/install.sh user@server:
+   scp dist/bulwarkcp_0.1.5_amd64.deb packaging/install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.4_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.5_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.
@@ -106,6 +106,8 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
    | Second factor for the panel | `--second-factor=false` |
    | Asking again before risky actions | `--confirm-actions=false` |
 
+   Off by default: `--secret-address` hides the panel from strangers once it can be opened from the internet.
+
 3. The panel can't be reached from the internet at first. Open a tunnel **on your own computer** and keep it open:
 
    ```sh
@@ -117,7 +119,7 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 ## First steps
 1. **Account:** set up a passkey or an authenticator app, and store the recovery codes outside the server.
 2. **Backups, Targets:** add a place on another server, and store its password outside this server.
-3. **Settings, Access:** optionally give the panel a hostname with HTTPS, or the public IP address of the server, and choose the networks that may open it.
+3. **Settings, Access:** optionally give the panel a hostname with HTTPS, or the public IP address of the server, and choose the networks that may open it. ○ A secret address hides the sign-in page from everybody else.
 4. **Firewall:** open the ports of other programs, such as a game server.
 5. **Security:** work through what the report finds.
 6. **Sites:** point a domain to the server, then create the first site, so that it can get a certificate.

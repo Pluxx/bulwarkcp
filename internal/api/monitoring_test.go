@@ -95,7 +95,7 @@ func TestLiveMetrics(t *testing.T) {
 	defer leave()
 	m := &a.monitor
 	start := time.Now()
-	m.until, m.running = start.Add(3*time.Second), true
+	m.until[usual], m.running = start.Add(3*time.Second), true
 	for i := range 2 {
 		if !a.sampleOnce(t.Context(), start.Add(time.Duration(i)*2*time.Second)) {
 			t.Fatal("stopped although someone watches")
@@ -115,6 +115,24 @@ func TestLiveMetrics(t *testing.T) {
 	if a.sampleOnce(t.Context(), start.Add(4*time.Second)) || m.running {
 		t.Fatal("still sampling although nobody watches")
 	}
+	clear(m.until[:])
+	m.until[10], m.until[3], m.running, m.sampled = start.Add(time.Minute), start.Add(5*time.Second), true, time.Time{}
+	sent := []int{}
+	for second := range 21 { // two viewers, the faster one leaves after five seconds
+		if !a.sampleOnce(t.Context(), start.Add(time.Duration(second)*time.Second)) {
+			t.Fatal("stopped although someone watches")
+		}
+		select {
+		case <-events:
+			sent = append(sent, second)
+		default:
+		}
+	}
+	if !slices.Equal(sent, []int{0, 3, 13}) {
+		t.Fatalf("samples after %v seconds", sent)
+	}
+	clear(m.until[:])
+	m.running = false
 	viewer := a.as(auth.RoleViewer)
 	for range 3 { // three viewers, one sampler
 		if w := viewer.do("POST", "/metrics/live", nil); w.Code != 204 {
@@ -128,7 +146,7 @@ func TestLiveMetrics(t *testing.T) {
 	case <-time.After(200 * time.Millisecond):
 	}
 	m.mu.Lock()
-	m.until = time.Time{} // lets the goroutine end
+	clear(m.until[:]) // lets the goroutine end
 	m.mu.Unlock()
 }
 

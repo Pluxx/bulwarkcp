@@ -78,15 +78,18 @@ function sendEvents(world: World, request: IncomingMessage, response: ServerResp
   let id = Date.now();
   const listener = (event: object) => response.write(`id: ${++id}\ndata: ${JSON.stringify(event)}\n\n`);
   world.listeners.add(listener);
+  let sampled = 0;
   const timer = setInterval(() => {
     if (Date.now() > world.liveUntil) return;
     const at = world.now();
+    if (at - sampled < world.liveEvery) return;
+    sampled = at;
     // Like the server: one event for the server and one for every site, all with the same time.
     for (const site of [undefined, ...world.sites]) {
       const own = world.catalog.filter((m) => m.enabled && (site ? m.id.startsWith(`site.${site.name}.`) : !m.id.startsWith('site.')));
       if (own.length) listener({ type: 'metrics', site_id: site?.id ?? null, data: { at, values: Object.fromEntries(own.map((m) => [m.id, valueAt(m, at)])) } });
     }
-  }, 2000);
+  }, 1000);
   request.on('close', () => {
     clearInterval(timer);
     world.listeners.delete(listener);

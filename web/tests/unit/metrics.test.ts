@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { alone, appendSample, bridged, chartsByGroup, explained, linesOf, spans, splitTitles, summary, type Metric } from '#lib/features/monitoring/series.ts';
+import { alone, appendSample, bridged, chartsByGroup, curve, explained, linesOf, spans, splitTitles, summary, type Metric } from '#lib/features/monitoring/series.ts';
 
 const metric = (id: string, title: string, more: Partial<Metric> = {}): Metric => ({ id, title, group: 'disk', unit: 'bytes', kind: 'gauge', enabled: true, default: true, ...more });
 const names = { highest: 'max', average: 'avg', lowest: 'min' };
@@ -63,4 +63,21 @@ test('a reading that no line reaches gets a point', () => {
   expect(alone([0, 10, 20, 30, 40], [5, null, null, 7, 8], 15)).toEqual([0]);
   expect(alone([0, 10, 20], [null, 3, null], 15)).toEqual([1]);
   expect(alone([0, 10], [null, null], 15)).toEqual([]);
+});
+
+test('a curve goes through every value and never beyond them', () => {
+  const heights = [10, 10, 2, 20, 18, null, 5, 5, 9];
+  const path = curve(heights, 3);
+  expect(path.match(/M/g)).toHaveLength(2); // a hole starts a new line
+  const pairs = [...path.matchAll(/([\d.-]+) ([\d.-]+)/g)].map(([, x, y]) => [Number(x), Number(y)] as const);
+  for (const [i, height] of heights.entries()) if (height !== null) expect(pairs).toContainEqual([i * 3, height]);
+  // The control points of each part stay between its ends, so the line between them does, too.
+  for (const part of path.split('M').filter(Boolean)) {
+    const ys = [...part.matchAll(/[\d.-]+ ([\d.-]+)/g)].map(([, y]) => Number(y));
+    for (let i = 0; i + 3 < ys.length; i += 3) for (const y of ys.slice(i + 1, i + 3)) {
+      expect(y).toBeGreaterThanOrEqual(Math.min(ys[i]!, ys[i + 3]!));
+      expect(y).toBeLessThanOrEqual(Math.max(ys[i]!, ys[i + 3]!));
+    }
+  }
+  expect(curve([], 1)).toBe('');
 });

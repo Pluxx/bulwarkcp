@@ -193,7 +193,10 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   selectMetrics({ world, body }) {
     for (const metric of catalogOf(world)) metric.enabled = body.enabled.includes(metric.id);
   },
-  watchMetrics: ({ world }) => void (world.liveUntil = Date.now() + 30_000),
+  watchMetrics({ world, query }) {
+    world.liveUntil = Date.now() + 30_000;
+    world.liveEvery = Number(query.get('every') ?? 2);
+  },
   search({ world, query }): S['SearchHit'][] {
     const q = (query.get('q') ?? '').toLowerCase();
     return [

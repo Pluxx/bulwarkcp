@@ -1494,6 +1494,10 @@
    "channel": "Benachrichtigungskanal hinzufügen",
    "channelText": "E-Mail oder eine Chat-App informiert Sie, wenn etwas Aufmerksamkeit braucht."
   },
+  "overview.refresh": {
+    "label": "Automatisch aktualisieren: {every}",
+    "off": "Aus"
+  },
   "overview": {
    "title": "Übersicht",
    "server": "Server",
@@ -1520,6 +1524,8 @@
    "allJobs": "Alle Aufträge",
    "expiringLabel": "Auslaufende Zertifikate",
    "monitoring": "Alle Messwerte",
+    "lastMinutes": "Letzte 5 Minuten",
+    "lastHour": "Letzte Stunde",
    "lastVisit": "Ihr letzter Besuch:",
    "noneFailed": "Seitdem keine fehlgeschlagenen Anmeldungen",
    "signInsFailed": "1 fehlgeschlagene Anmeldung seitdem|{count} fehlgeschlagene Anmeldungen seitdem"
@@ -1654,6 +1660,23 @@
    "signInHelp": "Sie erhalten einen Alarm, wenn sich jemand mit einem Browser anmeldet, den das Panel noch nicht kennt.",
    "auto": "Zertifikate für neue Websites anfordern",
    "autoHelp": "Eine fehlgeschlagene Anfrage wird einen Monat lang einmal am Tag wiederholt. Ist das ausgeschaltet, nutzen neue Websites unverschlüsseltes HTTP, bis ein Zertifikat angefordert oder ein eigenes hochgeladen wird. Funktionierende Zertifikate werden weiterhin erneuert."
+  },
+  "settings.entrance": {
+    "title": "Geheime Adresse",
+    "off": "Alle, deren Adresse oben erlaubt ist, sehen die Anmeldeseite.",
+    "on": "Ohne diese Adresse sehen Fremde nur eine leere Seite. Jeder öffnet sie einmal in jedem Browser. Sie versteckt das Panel, ersetzt aber kein Passwort: Wer die Adresse hat, sieht die Anmeldeseite.",
+    "later": "Sie gilt, sobald das Panel einen Hostnamen oder eine IP-Adresse hat.",
+    "copy": "Adresse kopieren",
+    "renew": "Neue Adresse",
+    "onTitle": "Panel hinter einer geheimen Adresse verstecken?",
+    "onBody": "Sie bleiben angemeldet. Alle anderen benötigen die neue Adresse, geben Sie sie also weiter. Falls Sie sie verlieren, nutzen Sie den SSH-Tunnel oder führen Sie auf dem Server „sudo bulwarkcp entrance“ aus. KI-Agenten, Webhooks und Skripte mit Token funktionieren weiter. Senden Sie offene Einladungen erneut.",
+    "onAction": "Panel verstecken",
+    "offTitle": "Anmeldeseite wieder zeigen?",
+    "offBody": "Scanner und Fremde können das Panel dann finden und Passwörter ausprobieren.",
+    "offAction": "Zeigen",
+    "renewTitle": "Geheime Adresse ersetzen?",
+    "renewBody": "Die alte Adresse funktioniert dann nicht mehr, ebenso alle anderen Browser, bis sie die neue öffnen. Senden Sie offene Einladungen erneut.",
+    "renewAction": "Ersetzen"
   },
   "settings.tunnel": {
    "text": "Ein SSH-Tunnel funktioniert immer, unabhängig von den Einstellungen hier. Führen Sie diesen Befehl auf Ihrem Computer aus, mit Ihrem Benutzer und der Adresse des Servers:",
@@ -3068,6 +3091,7 @@
    "dark": "Dunkel",
    "system": "Wie das System",
    "motion": "Animationen",
+    "emails": "E-Mail-Adressen anzeigen",
    "assistant": "Assistent",
    "account": "Konto",
    "profile": "Konto und Sicherheit",

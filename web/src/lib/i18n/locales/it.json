@@ -1494,6 +1494,10 @@
    "channel": "Aggiungi un canale di notifica",
    "channelText": "Un’email o un’app di chat segnala quando serve attenzione."
   },
+  "overview.refresh": {
+    "label": "Aggiorna automaticamente: {every}",
+    "off": "Disattivato"
+  },
   "overview": {
    "title": "Panoramica",
    "server": "Server",
@@ -1520,6 +1524,8 @@
    "allJobs": "Tutte le attività",
    "expiringLabel": "Certificati in scadenza",
    "monitoring": "Tutte le metriche",
+    "lastMinutes": "Ultimi 5 minuti",
+    "lastHour": "Ultima ora",
    "lastVisit": "La tua ultima visita:",
    "noneFailed": "Nessun accesso non riuscito da allora",
    "signInsFailed": "1 accesso non riuscito da allora|{count} accessi non riusciti da allora"
@@ -1654,6 +1660,23 @@
    "signInHelp": "Ricevi un avviso quando qualcuno accede con un browser che il pannello non conosce ancora.",
    "auto": "Richiedi certificati per i nuovi siti",
    "autoHelp": "Una richiesta non riuscita viene ripetuta una volta al giorno per un mese. Se è disattivato, i nuovi siti usano HTTP senza crittografia finché non si richiede un certificato o se ne carica uno proprio. I certificati funzionanti continuano a essere rinnovati."
+  },
+  "settings.entrance": {
+    "title": "Indirizzo segreto",
+    "off": "Chiunque abbia un indirizzo consentito sopra può vedere la pagina di accesso.",
+    "on": "Senza questo indirizzo gli estranei vedono una pagina vuota. Ognuno lo apre una volta in ogni browser. Nasconde il pannello ma non sostituisce una password: chi ha l’indirizzo vede la pagina di accesso.",
+    "later": "Vale appena il pannello ha un nome host o un indirizzo IP.",
+    "copy": "Copia indirizzo",
+    "renew": "Nuovo indirizzo",
+    "onTitle": "Nascondere il pannello dietro un indirizzo segreto?",
+    "onBody": "La sua sessione resta aperta. Tutti gli altri hanno bisogno del nuovo indirizzo, quindi lo comunichi. Se lo perde, usi il tunnel SSH o esegua “sudo bulwarkcp entrance” sul server. Agenti IA, webhook e script con token continuano a funzionare. Invii di nuovo gli inviti in sospeso.",
+    "onAction": "Nascondi il pannello",
+    "offTitle": "Mostrare di nuovo la pagina di accesso?",
+    "offBody": "Scanner ed estranei potranno trovare il pannello e provare password.",
+    "offAction": "Mostra",
+    "renewTitle": "Sostituire l’indirizzo segreto?",
+    "renewBody": "Il vecchio indirizzo smette di funzionare, e così tutti gli altri browser finché non aprono quello nuovo. Invii di nuovo gli inviti in sospeso.",
+    "renewAction": "Sostituisci"
   },
   "settings.tunnel": {
    "text": "Un tunnel SSH funziona sempre, indipendentemente da queste impostazioni. Eseguire questo comando sul proprio computer, con il proprio utente e l’indirizzo del server:",
@@ -3068,6 +3091,7 @@
    "dark": "Scuro",
    "system": "Come il sistema",
    "motion": "Animazioni",
+    "emails": "Mostra gli indirizzi email",
    "assistant": "Assistente",
    "account": "Account",
    "profile": "Account e sicurezza",

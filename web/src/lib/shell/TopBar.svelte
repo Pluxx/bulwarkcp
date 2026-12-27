@@ -3,10 +3,12 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import type { Job } from '#lib/api/types.ts';
+  import { emails } from '#lib/emails.svelte.ts';
   import { stream } from '#lib/events/index.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { isOver, isPlanned, jobsPanel } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
+  import { toggleEmails } from '#lib/query.ts';
   import { allowed, logout, session } from '#lib/session.svelte.ts';
   import { motion } from '#lib/motion.svelte.ts';
   import { theme, type ThemeChoice } from '#lib/theme.svelte.ts';
@@ -21,7 +23,7 @@
 
   const t = messages('shell.top', {
     menu: 'Open menu', home: 'BulwarkCP, overview', search: 'Search or jump to…',
-    jobs: 'Jobs', running: 'Jobs, 1 running|Jobs, {count} running', failed: 'Jobs, 1 failed|Jobs, {count} failed', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'Like the system', motion: 'Animations',
+    jobs: 'Jobs', running: 'Jobs, 1 running|Jobs, {count} running', failed: 'Jobs, 1 failed|Jobs, {count} failed', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'Like the system', motion: 'Animations', emails: 'Show email addresses',
     assistant: 'Assistant', account: 'Account', profile: 'Account and security', logout: 'Sign out', offline: 'Live updates are interrupted. Reconnecting.',
   });
   type Props = { menuOpen: boolean; onmenu: () => void; onsearch: () => void; assistantOpen: boolean; onassistant: () => void };
@@ -77,6 +79,7 @@
       { label: t('profile'), icon: 'key', href: '/account' },
       ...(['light', 'dark', 'system'] as const).map((choice, i) => ({ label: `${t('theme')}: ${t(choice)}`, icon: THEME_ICONS[choice], checked: theme.choice === choice, separated: i === 0, run: () => theme.set(choice) })),
       { label: t('motion'), icon: 'zap', checked: motion.on, toggle: true, separated: true, run: () => motion.toggle() },
+      { label: t('emails'), icon: 'eye', checked: emails.shown, toggle: true, run: toggleEmails },
       { label: t('logout'), icon: 'log-out', separated: true, run: () => void logout().catch(toastError) },
     ]}
   >

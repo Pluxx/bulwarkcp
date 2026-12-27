@@ -7,6 +7,7 @@ import { ensureIdentity, refreshSession } from '#lib/session.svelte.ts';
 
 export type Settings = Schemas['PanelSettings'];
 export const settingsOptions = () => ({ queryKey: keys.settings, queryFn: () => ok(api.GET('/settings')) });
+export const entranceOptions = () => ({ queryKey: keys.entrance, queryFn: () => ok(api.GET('/settings/entrance')) });
 
 /** The API replaces all settings at once, so every form sends the others as they are. `onsaved` runs before the new
  * settings are read. Opens and returns the job that sets up a new address. */

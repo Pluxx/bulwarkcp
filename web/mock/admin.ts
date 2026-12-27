@@ -1,4 +1,5 @@
 import type { components } from '../src/lib/api/schema.d.ts';
+import type { World } from './world.ts';
 import { find, MockError, startJob, type Handler } from './handlers.ts';
 
 type S = components['schemas'];
@@ -8,6 +9,7 @@ export const mockServices = [unit('nginx', 58), unit('mariadb', 640), unit('dock
 
 /** Settings, server, security, audit log, users and notification channels. */
 const holesOff = new WeakSet<object>();
+const entranceOf = ({ entrance, settings }: World): S['Entrance'] => (entrance ? { enabled: true, path: `/${entrance}`, ...(settings.hostname && { url: `https://${settings.hostname}/${entrance}` }) } : { enabled: false });
 
 export const adminHandlers = {
   getKnownHoles: ({ world }): S['KnownHoles'] => ({
@@ -26,6 +28,12 @@ export const adminHandlers = {
     else holesOff.add(world);
   },
   checkKnownHoles: ({ world }) => startJob(world, 'security.holes', 'Look for known holes in PHP packages'),
+  getEntrance: ({ world }) => entranceOf(world),
+  setEntrance({ world, body }) {
+    if (!body.enabled) world.entrance = '';
+    else if (body.renew || !world.entrance) world.entrance = `k7f2${String(world.id()).padStart(4, '0')}q3mzx5wtd6hr`;
+    return entranceOf(world);
+  },
   updateSettings({ world, body }) {
     if (body.hostname && !body.hostname.includes('.')) throw new MockError(400, 'invalid', 'Enter a full host name such as panel.example.com.', 'hostname');
     const moved = ['hostname', 'panel_ips'].some((key) => JSON.stringify(world.settings[key as 'hostname']) !== JSON.stringify(body[key]));

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import type { Schemas } from '#lib/api/types.ts';
+  import { onSample } from '#lib/features/monitoring/history.svelte.ts';
   import { hardwareOptions } from '#lib/features/system/queries.ts';
   import { bytes, dateTime, metric, number, period } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
@@ -12,6 +13,7 @@
   import Section from '#lib/ui/Section.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import UsageBar from '#lib/ui/UsageBar.svelte';
+  import { refresh } from './refresh.svelte.ts';
 
   const t = messages('overview.hardware', {
     title: 'Hardware', cpu: 'Processor', cores: 'one core|{count} cores', threads: 'one thread|{count} threads', sockets: 'one socket|{count} sockets', upTo: 'up to {speed} GHz', temperature: 'Temperature', none: 'N/A', noSensor: 'This server reports no temperature, which is normal for virtual servers.',
@@ -20,6 +22,20 @@
     system: 'System', kernel: 'Kernel', machine: 'Machine', virtualMachine: 'Virtual server', uptime: 'Running for {time}, since {date}', network: 'Network', offline: 'not connected', unknown: 'Unknown',
   });
   const query = createQuery(hardwareOptions);
+  /** What the charts below ask for; the rest is read every minute. */
+  let live = $state.raw<Record<string, number>>({});
+  $effect(() => {
+    if (!refresh.every) return;
+    const off = onSample(refresh.every, (_, values) => {
+      if ('memory.used' in values || 'temp.cpu' in values) live = values;
+    });
+    return () => {
+      off();
+      live = {};
+    };
+  });
+  /** Live samples hold shares in percent. */
+  const usedNow = (id: string, used: number, total: number) => (id in live ? (live[id]! / 100) * total : used);
 
   const processor = ({ cpu }: Schemas['Hardware']) =>
     [cpu.sockets > 1 && t('sockets', { count: cpu.sockets }), t('cores', { count: cpu.cores }), t('threads', { count: cpu.threads }), cpu.max_mhz > 0 && t('upTo', { speed: number(cpu.max_mhz / 1000, 1) })].filter(Boolean).join(' · ');
@@ -88,15 +104,15 @@
           <p class="text-xs text-muted">{processor(hardware)}</p>
           <p class="mt-2 flex items-center gap-1.5 text-xs">
             <Icon name="thermometer" class="size-3.5 text-muted" /><span class="text-muted">{t('temperature')}</span>
-            {#if cpu.temperature}<span class="font-medium tabular-nums">{metric(cpu.temperature, 'celsius')}</span>{:else}<span title={t('noSensor')}>{t('none')}<span class="sr-only">. {t('noSensor')}</span></span>{/if}
+            {#if cpu.temperature}<span class="font-medium tabular-nums">{metric(live['temp.cpu'] ?? cpu.temperature, 'celsius')}</span>{:else}<span title={t('noSensor')}>{t('none')}<span class="sr-only">. {t('noSensor')}</span></span>{/if}
           </p>
         </div>
         <div class="min-w-0">
           {@render block('memory', t('memory'), bytes(memory.total))}
           {#each modules(hardware) as module (module)}<p class="text-xs text-muted">{module}</p>{:else}<p class="text-xs text-muted">{t('typeUnknown')}</p>{/each}
           {#if modules(hardware).length}<p class="text-xs text-muted">{t('slots', { used: memory.modules.length, total: memory.slots })}{memory.ecc ? ' · ECC' : ''}</p>{/if}
-          {@render usage(t('memory'), memory.used, memory.total)}
-          {#if memory.swap_total}{@render usage(t('swap'), memory.swap_used, memory.swap_total)}{:else}<p class="mt-2 text-xs text-muted">{t('swap')}: {t('noSwap')}</p>{/if}
+          {@render usage(t('memory'), usedNow('memory.used', memory.used, memory.total), memory.total)}
+          {#if memory.swap_total}{@render usage(t('swap'), usedNow('swap.used', memory.swap_used, memory.swap_total), memory.swap_total)}{:else}<p class="mt-2 text-xs text-muted">{t('swap')}: {t('noSwap')}</p>{/if}
         </div>
         {#if disks.length || spaces.length}
           <div class="min-w-0">

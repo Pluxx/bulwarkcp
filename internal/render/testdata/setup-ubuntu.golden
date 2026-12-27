@@ -500,6 +500,10 @@ server {
     location / {
         proxy_pass http://unix:/run/bulwarkcp-api/api.sock;
     }
+    location = /bulwarkcp-nothing-here {
+        internal;
+        return 404;
+    }
     location ~ "^/api/(?:events|ai/ask|sites/[0-9]+/terminal)(?:/|$)" {
         proxy_buffering off;
         proxy_read_timeout 3600s;

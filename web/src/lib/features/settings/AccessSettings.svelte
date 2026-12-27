@@ -17,6 +17,7 @@
   import AddressJob from './AddressJob.svelte';
   import ConfirmActions from './ConfirmActions.svelte';
   import { saveSettings, type Settings } from './queries.ts';
+  import SecretAddress from './SecretAddress.svelte';
   import TunnelHelp from './TunnelHelp.svelte';
 
   const t = messages('settings.access', {
@@ -84,6 +85,7 @@
       {#if !disabled}<div><SubmitButton label={t('save')} busy={form.busy} /></div>{/if}
     </form>
   </Section>
+  {#if allowed('getEntrance')}<SecretAddress />{/if}
   <ConfirmActions {settings} />
   <Section title={t('back')}><div class="p-4"><TunnelHelp /></div></Section>
 </div>

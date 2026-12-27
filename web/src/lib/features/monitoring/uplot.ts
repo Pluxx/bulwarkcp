@@ -66,6 +66,7 @@ export function createChart(host: HTMLElement, { lines, unit, max, warn, height,
     ],
     series: [{}, ...Array.from({ length: lines }, (_, i): uPlot.Series => ({
       stroke: () => color(i), width: 1.5,
+      paths: uPlot.paths.spline!(), // a curve through all readings that never swings beyond them
       points: { show: false, size: 4, stroke: () => color(i), fill: () => color(i), filter: (u, line) => alone(u.data[0], u.data[line]!, bridged(u.data[0])) },
       gaps: (u, _, __, ___, gaps) => {
         const width = u.valToPos(bridged(u.data[0]), 'x', true) - u.valToPos(0, 'x', true);

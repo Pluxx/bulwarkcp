@@ -1494,6 +1494,10 @@
    "channel": "Añadir un canal de notificación",
    "channelText": "El correo electrónico o una aplicación de chat le avisa cuando algo requiere atención."
   },
+  "overview.refresh": {
+    "label": "Actualizar automáticamente: {every}",
+    "off": "Desactivado"
+  },
   "overview": {
    "title": "Resumen",
    "server": "Servidor",
@@ -1520,6 +1524,8 @@
    "allJobs": "Todas las tareas",
    "expiringLabel": "Certificados por caducar",
    "monitoring": "Todas las métricas",
+    "lastMinutes": "Últimos 5 minutos",
+    "lastHour": "Última hora",
    "lastVisit": "Su última visita:",
    "noneFailed": "Ningún inicio de sesión fallido desde entonces",
    "signInsFailed": "1 inicio de sesión fallido desde entonces|{count} inicios de sesión fallidos desde entonces"
@@ -1654,6 +1660,23 @@
    "signInHelp": "Recibe una alerta cuando alguien inicia sesión con un navegador que el panel aún no conoce.",
    "auto": "Solicitar certificados para sitios nuevos",
    "autoHelp": "Una solicitud fallida se repite una vez al día durante un mes. Si está desactivado, los sitios nuevos usan HTTP sin cifrar hasta que solicite un certificado o suba uno propio. Los certificados que funcionan se siguen renovando."
+  },
+  "settings.entrance": {
+    "title": "Dirección secreta",
+    "off": "Cualquiera cuya dirección esté permitida arriba puede ver la página de inicio de sesión.",
+    "on": "Sin esta dirección, los extraños ven una página vacía. Cada persona la abre una vez en cada navegador. Oculta el panel, pero no sustituye a una contraseña: quien tenga la dirección ve la página de inicio de sesión.",
+    "later": "Se aplicará en cuanto el panel tenga un nombre de host o una dirección IP.",
+    "copy": "Copiar dirección",
+    "renew": "Nueva dirección",
+    "onTitle": "¿Ocultar el panel tras una dirección secreta?",
+    "onBody": "Su sesión sigue abierta. Los demás necesitan la nueva dirección, así que compártala. Si la pierde, use el túnel SSH o ejecute «sudo bulwarkcp entrance» en el servidor. Los agentes de IA, los webhooks y los scripts con token siguen funcionando. Envíe de nuevo las invitaciones pendientes.",
+    "onAction": "Ocultar el panel",
+    "offTitle": "¿Mostrar de nuevo la página de inicio de sesión?",
+    "offBody": "Los escáneres y los extraños podrán encontrar el panel y probar contraseñas.",
+    "offAction": "Mostrar",
+    "renewTitle": "¿Sustituir la dirección secreta?",
+    "renewBody": "La dirección antigua deja de funcionar, y también los demás navegadores hasta que abran la nueva. Envíe de nuevo las invitaciones pendientes.",
+    "renewAction": "Sustituir"
   },
   "settings.tunnel": {
    "text": "Un túnel SSH siempre funciona, independientemente de lo configurado aquí. Ejecute esto en su equipo con su usuario y la dirección del servidor:",
@@ -3068,6 +3091,7 @@
    "dark": "Oscuro",
    "system": "Según el sistema",
    "motion": "Animaciones",
+    "emails": "Mostrar direcciones de correo",
    "assistant": "Asistente",
    "account": "Cuenta",
    "profile": "Cuenta y seguridad",

@@ -144,7 +144,7 @@ func TestFail2banOnNewServers(t *testing.T) {
 		}
 	}
 	for answer, want := range map[string]string{"": "fail2ban", "none": "", "crowdsec": "crowdsec"} {
-		input := "\nnone\n\n\n\n" + answer + "\n\n\n\n"
+		input := "\nnone\n\n\n\n" + answer + "\n\n\n\n\n"
 		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard, fresh: true}.run(false, false, false)
 		if s := strings.Join(got.withDefaults(true).components(), " "); err != nil || s != want {
 			t.Errorf("answer %q: %q, %v", answer, s, err)
@@ -167,7 +167,7 @@ func TestFirewallOnNewServers(t *testing.T) {
 		}
 	}
 	for answer, want := range map[string]bool{"": true, "n": false} {
-		input := "\nnone\n\n\n\n\n" + answer + "\n\n\n"
+		input := "\nnone\n\n\n\n\n" + answer + "\n\n\n\n"
 		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard, fresh: true}.run(false, false, false)
 		if err != nil || *got.withDefaults(true).Firewall != want {
 			t.Errorf("answer %q: %+v, %v", answer, got, err)
@@ -259,5 +259,18 @@ func TestSetupKeepsAutomaticUpdatesOff(t *testing.T) {
 		if got, err := p.st.Setting(t.Context(), jobs.SettingAutoUpdates); err != nil || got != step.want {
 			t.Errorf("step %d: %q, %v", i, got, err)
 		}
+	}
+}
+
+func TestSecretAddressInSetup(t *testing.T) {
+	for answer, want := range map[string]bool{"": false, "y": true} {
+		input := "\nnone\n\n\n\n\n\n\n" + answer + "\n\n"
+		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard, fresh: true}.run(false, false, false)
+		if err != nil || got.Entrance == nil || *got.Entrance != want {
+			t.Errorf("answer %q: %v, %v", answer, got.Entrance, err)
+		}
+	}
+	if c, _, err := parseSetup([]string{"--yes"}); err != nil || c.Entrance != nil {
+		t.Error("a later setup would change the address")
 	}
 }

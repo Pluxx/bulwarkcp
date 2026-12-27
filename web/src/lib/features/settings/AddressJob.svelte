@@ -5,7 +5,9 @@
   import { isOver, jobsPanel } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import Notice from '#lib/ui/Notice.svelte';
+  import { allowed } from '#lib/session.svelte.ts';
   import { panelUrl } from './access.ts';
+  import { entranceOptions } from './queries.ts';
 
   const t = messages('settings.address', {
     named: 'The certificate and the web server are being set up. Until that is done, use the address you have open now. Then the panel opens at', local: 'The panel is being closed for the internet. Then the only way in is the SSH tunnel described below, at',
@@ -16,7 +18,10 @@
   const query = createQuery(() => ({ queryKey: keys.jobs.one(job), queryFn: () => ok(api.GET('/jobs/{id}', { params: { path: { id: job } } })) }));
   // The connection may end with the old address; then the last known state stays.
   const state = $derived(query.data?.job.state ?? 'queued');
-  const address = $derived(hostname ? panelUrl(hostname) : 'http://localhost:8443');
+  const entrance = createQuery(() => ({ ...entranceOptions(), enabled: allowed('getEntrance') }));
+  /** A new name needs the secret address once more. It is the same behind every name. */
+  const secret = $derived(entrance.data?.path ?? '');
+  const address = $derived(hostname ? panelUrl(hostname) + secret : 'http://localhost:8443');
 </script>
 
 <div role="status">

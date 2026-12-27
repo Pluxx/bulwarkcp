@@ -91,6 +91,7 @@ var permissions = map[string]Permission{
 	"GetConversation":       {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "assistant", Summary: "One conversation", Route: "GET /ai/conversations/{id}"},
 	"GetDashboard":          {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Overview", Route: "GET /dashboard"},
 	"GetDatabaseMemory":     {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "databases", Summary: "Memory of the database servers, with the values each profile would give them", Route: "GET /database-memory"},
+	"GetEntrance":           {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Secret address of the panel. Whoever has not opened it gets an empty page, except through the SSH tunnel", Route: "GET /settings/entrance"},
 	"GetFirewall":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Firewall", Route: "GET /firewall"},
 	"GetGitDeploy":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Git deployment", Route: "GET /sites/{site_id}/git"},
 	"GetHardware":           {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Processor, memory, disks and network cards of the server", Route: "GET /system/hardware"},
@@ -233,6 +234,7 @@ var permissions = map[string]Permission{
 	"SetBasicAuth":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Add or change a password-protected user", Route: "PUT /sites/{site_id}/basic-auth", Body: shapeBasicAuthInput},
 	"SetBlocks":             {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Block countries and networks", Route: "PUT /firewall/blocks", Body: shapeBlocksInput},
 	"SetDatabaseMemory":     {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "Change the memory profile of a database server. It restarts", Route: "PUT /database-memory", Body: shapeDatabaseMemoryInput},
+	"SetEntrance":           {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Hide the panel behind a secret address, or show it again", Route: "PUT /settings/entrance", Body: shapeEntranceChange},
 	"SetEnv":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Set an environment variable", Route: "PUT /sites/{site_id}/env", Body: shapeEnvInput},
 	"SetEnvBatch":           {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Set several environment variables with one restart", Route: "PUT /sites/{site_id}/env/batch", MaxBody: 262144, Body: shapeEnvBatch},
 	"SetFeature":            {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Switch an optional feature on or off", Route: "PUT /features/{name}", Body: shapeFeatureInput},
@@ -284,7 +286,7 @@ var permissions = map[string]Permission{
 	"UpgradePackages":       {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "change", Feature: "", Summary: "Install updates", Route: "POST /system/packages/upgrade", Body: shapeUpgradeInput},
 	"UploadCertificate":     {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add an own certificate", Route: "POST /certificates/upload", MaxBody: 131072, Body: shapeCertificateUpload},
 	"UploadFile":            {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Upload one chunk; final=true completes the file", Route: "PUT /sites/{site_id}/files/raw", MaxBody: 16777216, RawBody: true},
-	"WatchMetrics":          {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Send samples every 2 seconds as \"metrics\" events for the next 30 seconds; repeat while the page is visible", Route: "POST /metrics/live"},
+	"WatchMetrics":          {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Send samples as \"metrics\" events for the next 30 seconds; repeat while the page is visible", Route: "POST /metrics/live"},
 	"WriteFile":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Save a text file", Route: "PUT /sites/{site_id}/files/content", MaxBody: 12648448, Body: shapeFileWrite},
 	"WriteTerminal":         {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "terminal", Summary: "Type into a terminal or change its size", Route: "POST /sites/{site_id}/terminal/{terminal}", Body: shapeTerminalInput},
 }
@@ -366,6 +368,8 @@ var shapeDecision = &shape{Fields: map[string]*shape{"approve": {}, "comment": {
 var shapeDiskTest = &shape{Fields: map[string]*shape{"name": {Max: 40}}}
 
 var shapeDnsAccountInput = &shape{Fields: map[string]*shape{"credentials": {Free: true}, "name": {Max: 60}, "provider": {Enum: []string{"cloudflare", "hetzner", "digitalocean", "route53", "ovh", "gandi"}}}}
+
+var shapeEntranceChange = &shape{Fields: map[string]*shape{"enabled": {}, "renew": {}}}
 
 var shapeEnvBatch = &shape{Fields: map[string]*shape{"variables": {Max: 200, Items: shapeEnvInput}}}
 

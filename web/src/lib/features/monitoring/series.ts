@@ -135,3 +135,20 @@ export function bridged(at: ArrayLike<number>): number {
   const steps = Array.from(at).slice(1).map((time, i) => time - at[i]!).sort((a, b) => a - b);
   return Math.max(BRIDGED.seconds, BRIDGED.readings * (steps[steps.length >> 1] ?? 0));
 }
+
+/** An SVG path through heights that are `step` apart: rounded, but never beyond the values (monotone cubic by Fritsch and Carlson). */
+export function curve(heights: readonly (number | null)[], step: number): string {
+  const rise = (i: number) => (typeof heights[i] === 'number' && typeof heights[i + 1] === 'number' ? (heights[i + 1]! - heights[i]!) / step : undefined);
+  const slope = (i: number) => {
+    const [before, after] = [rise(i - 1), rise(i)];
+    if (before === undefined || after === undefined) return before ?? after ?? 0;
+    return before * after <= 0 ? 0 : (2 * before * after) / (before + after);
+  };
+  const point = (i: number, height: number) => `${(i * step).toFixed(1)} ${height.toFixed(1)}`;
+  return heights.map((height, i) => {
+    if (height === null) return '';
+    const before = heights[i - 1];
+    if (typeof before !== 'number') return `M${point(i, height)}`;
+    return `C${point(i - 2 / 3, before + (slope(i - 1) * step) / 3)} ${point(i - 1 / 3, height - (slope(i) * step) / 3)} ${point(i, height)}`;
+  }).join('');
+}

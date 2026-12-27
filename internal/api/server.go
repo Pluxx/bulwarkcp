@@ -184,7 +184,7 @@ func (s *Server) Handler(ui http.Handler) http.Handler {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.Handle("/", ui)
-	return s.knownHost(mux)
+	return s.hidden(s.knownHost(mux))
 }
 
 // knownHost refuses other names, which stops DNS rebinding.
