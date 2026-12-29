@@ -1,17 +1,52 @@
 #!/usr/bin/env bash
-# Disposable Ubuntu 24.04 VMs for running BulwarkCP.
+# Disposable VMs for running BulwarkCP: Ubuntu 24.04 or Debian 13.
 set -euo pipefail
 
 usage() {
     cat <<'TXT'
-bin/vm create  dev|clean|client     create the VM and its "fresh" snapshot
-bin/vm reset   dev|clean|client     go back to "fresh" (discards all changes)
-bin/vm install dev|clean|client X.deb
-bin/vm shell   dev|clean|client     root shell
-bin/vm start|stop dev|clean|client
+bin/vm create  NAME                 create the VM and its "fresh" snapshot
+bin/vm prepare NAME                 make the "ready" snapshot: "fresh" plus updates and the packages that setup downloads
+bin/vm reset   NAME [fresh|ready]   go back to a snapshot, default "fresh" (discards all changes)
+bin/vm install NAME X.deb
+bin/vm shell   NAME                 root shell
+bin/vm start|stop NAME
 bin/vm list
+
+NAME: test, test-debian             for tests
+      clean, debian                 demos with sites on them: don't reset
+      dev, client, t1 to t9
+One VM runs at a time, and only while 4 GB of memory stay free. MORE_VMS=1 allows a second one.
 TXT
     exit "${1:-0}"
+}
+
+state() { incus list "^$1\$" -f csv -c s; }
+
+# Guest flushes stay in the host's memory: far fewer writes to the SSD, and nobody needs these disks after a crash. Restoring a
+# snapshot brings the old setting back, so this runs before every start.
+spare_ssd() {
+    incus config device set "$1" root io.cache=unsafe 2>/dev/null || incus config device override "$1" root io.cache=unsafe >/dev/null
+}
+
+# A fixed address: a firewall on the host often blocks the bridge's DHCP. The other VMs got theirs by hand.
+network_config() {
+    local bridge
+    bridge=$(incus network get incusbr0 ipv4.address)
+    bridge=${bridge%/*}
+    printf 'version: 2\nethernets:\n  enp5s0:\n    addresses: [%s.%s/24]\n    routes: [{to: 0.0.0.0/0, via: %s}]\n    nameservers: {addresses: [9.9.9.9, 1.1.1.1]}\n' \
+        "${bridge%.*}" "$1" "$bridge"
+}
+
+start_vm() {
+    local others free needed
+    [[ $(state "$1") != RUNNING ]] || return 0
+    others=$(incus list '^bcp-' status=running -f csv -c n)
+    [[ -z $others || ${MORE_VMS:-} == 1 ]] || { echo "$1: ${others//$'\n'/, } is running; stop it first, or set MORE_VMS=1" >&2; exit 1; }
+    free=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+    needed=$((${memory%GiB} * 1024 + 4096))
+    ((free >= needed)) || { echo "$1: needs $needed MB of available memory, there are $free; more would go to swap on the SSD" >&2; exit 1; }
+    spare_ssd "$1"
+    incus start "$1"
 }
 
 wait_ready() {
@@ -26,7 +61,7 @@ wait_ready() {
 action=${1:-}
 case $action in
     list) exec incus list '^bcp-' ;;
-    create | reset | install | shell | start | stop) ;;
+    create | prepare | reset | install | shell | start | stop) ;;
     '' | -h | --help) usage ;;
     *) usage 1 >&2 ;;
 esac
@@ -34,6 +69,8 @@ esac
 image=images:ubuntu/24.04/cloud
 case ${2:-} in
     dev) cpus=2 memory=4GiB ;;
+    test) cpus=2 memory=3GiB address=41 ;;
+    test-debian) cpus=2 memory=3GiB address=42 image=images:debian/13/cloud ;;
     clean) cpus=2 memory=2GiB ;;
     debian) cpus=2 memory=2GiB image=images:debian/13/cloud ;;
     client) cpus=1 memory=1GiB ;;
@@ -44,17 +81,28 @@ vm=bcp-$2
 
 case $action in
     create)
-        incus launch "$image" "$vm" --vm \
+        incus create "$image" "$vm" --vm \
             -c limits.cpu="$cpus" -c limits.memory="$memory" </dev/null # incus waits for YAML on an open stdin
+        [[ -z ${address:-} ]] || incus config set "$vm" cloud-init.network-config="$(network_config "$address")"
+        start_vm "$vm"
         wait_ready "$vm"
         incus stop "$vm" # a snapshot of a running VM loses files that aren't on its disk yet
         incus snapshot create "$vm" fresh </dev/null
-        incus start "$vm"
-        wait_ready "$vm"
+        ;;
+    prepare)
+        root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+        "$root/bin/vm" reset "$2" fresh
+        incus file push -q "$root/internal/agent/server/keys/sury-php.gpg" "$vm/root/sury-php.gpg"
+        incus exec "$vm" -- bash -s <"$root/test/vm/prepare.sh"
+        incus stop "$vm"
+        incus snapshot create "$vm" ready --reuse </dev/null
         ;;
     reset)
-        incus snapshot restore "$vm" fresh
-        [[ $(incus list "^$vm\$" -f csv -c s) == RUNNING ]] || incus start "$vm"
+        snapshot=${3:-fresh}
+        incus snapshot show "$vm" "$snapshot" >/dev/null
+        [[ $(state "$vm") != RUNNING ]] || incus stop --force "$vm"
+        incus snapshot restore "$vm" "$snapshot"
+        start_vm "$vm"
         wait_ready "$vm"
         ;;
     install)
@@ -64,6 +112,9 @@ case $action in
         incus exec "$vm" --env DEBIAN_FRONTEND=noninteractive -- apt-get install -y --reinstall /root/package.deb
         ;;
     shell) exec incus exec "$vm" -- bash -l ;;
-    start) incus start "$vm" && wait_ready "$vm" ;;
+    start)
+        start_vm "$vm"
+        wait_ready "$vm"
+        ;;
     stop) incus stop "$vm" ;;
 esac

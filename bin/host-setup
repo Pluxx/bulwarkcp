@@ -64,4 +64,4 @@ if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
     ufw allow in on incusbr0 to any port 53 comment 'Incus DNS'
 fi
 
-echo "Done. Log out and back in, then run: bin/vm create clean"
+echo "Done. Log out and back in, then run: bin/vm create test && bin/vm prepare test"

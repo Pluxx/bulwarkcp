@@ -1,16 +1,19 @@
 #!/usr/bin/env bash
-# Install the package in a fresh VM and walk through the main scenarios.
-#   test/vm/run [vm] [package.deb]       default: clean, newest package in dist/
+# Install the package in a test VM and walk through the main scenarios.
+#   test/vm/run [vm] [package.deb]       default: test, newest package in dist/
+#   CLEAN=1 test/vm/run                  start without the prepared packages: once before a release, and after changes to setup or components
 #   KEEP=1 test/vm/run                   don't reset the VM first
 #   ALL=1 test/vm/run                    also Node, Git, SFTP, PostgreSQL and Docker (needs the internet, about 10 minutes)
 #   ALL=1 ONLY=docker_app test/vm/run   only these scenarios, separated by commas, after the first sign-in
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-name=${1:-clean}
+name=${1:-test}
 package=${2:-$(find "$root/dist" -name 'bulwarkcp_*.deb' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)}
 [[ -f $package ]] || { echo "no package; run: bin/dev task deb" >&2; exit 1; }
 
-[[ ${KEEP:-} == 1 ]] || "$root/bin/vm" reset "$name" >/dev/null
+snapshot=ready
+[[ ${CLEAN:-} != 1 ]] || snapshot=fresh
+[[ ${KEEP:-} == 1 ]] || "$root/bin/vm" reset "$name" "$snapshot" >/dev/null
 vm=bcp-$name
 incus file push --quiet "$package" "$vm/root/bulwarkcp.deb"
 incus file push --quiet "$root/packaging/install.sh" "$vm/root/install.sh"

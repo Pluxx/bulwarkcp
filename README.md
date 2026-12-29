@@ -175,7 +175,8 @@ Needs Docker, Incus and a clone of [LDB](https://github.com/Pluxx/ldb) (`LDB_DIR
 sudo bin/host-setup                  # once
 bin/dev task check                   # generate, lint, test
 LDB_DIR=../ldb bin/fetch-ldb && bin/dev task deb    # package in dist/
-bin/vm reset clean && test/vm/run    # install it in a VM and test it
+bin/vm create test && bin/vm prepare test    # once: a VM with the packages that setup needs
+test/vm/run                          # install it in the VM and test it
 ```
 
 ## Licence
