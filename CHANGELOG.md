@@ -3,6 +3,14 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.15 (2026-12-29)
+
+### General
+- Closes a security hole of 0.1.14. Install it soon if you use coding agents.
+
+### Security
+- An agent could write a key into its folder .ssh that the SSH service of the server accepts, and so let others sign in as the user of its workspace, outside of the sandbox. That folder now belongs to root and only leads to the keys of the workspace
+
 ## 0.1.14 (2026-12-29)
 
 ### General

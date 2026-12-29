@@ -2192,6 +2192,9 @@ def coding_agents():
     time.sleep(1)
     assert "a_my-shop_2" in shell.run("id -un"), shell.text[-600:]
     assert "yes" in shell.run("ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519; ssh -G github.com | grep -q identityfile; test -f /srv/agents/my-shop_2/.ssh/id_ed25519.pub && echo y''es"), shell.text[-900:]
+    assert "yes" not in shell.run("cat ~/.ssh/id_ed25519.pub > ~/.ssh/authorized_keys; cp ~/.ssh/authorized_keys /srv/agents/my-shop_2/.ssh/ 2>/dev/null && echo y''es")
+    refused = subprocess.run(["ssh", "-N", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "IdentitiesOnly=yes", "-i", "/srv/agents/my-shop_2/home/.ssh/id_ed25519", "a_my-shop_2@127.0.0.1"], capture_output=True, text=True, timeout=20)
+    assert "Permission denied" in refused.stderr, ("a workspace lets others sign in", refused.stderr)
     shell.type("ssh -o StrictHostKeyChecking=accept-new -T git@github.com\r")
     shell.until(lambda: "Permission denied (publickey)" in shell.text, "answer of GitHub")
     assert shell.run("grep -c github.com ~/.ssh/known_hosts").strip()[-1:].isdigit() and "Could not create" not in shell.text, shell.text[-900:]

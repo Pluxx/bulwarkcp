@@ -96,17 +96,31 @@ func (w workspace) makeFolders() error {
 		ensureFolder(w.dir, 0o750, 0, w.gid),
 		ensureFolder(w.dir+"/home", 0o700, w.uid, w.gid),
 		ensureFolder(w.dir+"/work", 0o700, w.uid, w.gid),
-		w.linkKeys(),
+		w.leadToKeys(),
 	)
 }
 
-// linkKeys: ssh looks for its keys in the home folder of the account, whatever HOME says, and that one belongs to root.
-func (w workspace) linkKeys() error {
-	err := os.Symlink("home/.ssh", w.dir+"/.ssh")
-	if errors.Is(err, fs.ErrExist) {
-		return nil
+// leadToKeys: ssh looks for its files in the home folder of the account, whatever HOME says. So does the server's sshd: there, .ssh has
+// to stay a folder of root, or a hijacked agent lets others sign in as its user, outside of the sandbox. It only names the real files.
+func (w workspace) leadToKeys() error {
+	dir, own := w.dir+"/.ssh", w.dir+"/home/.ssh"
+	if st, err := os.Lstat(dir); err == nil && !st.IsDir() { // a link to the user's folder, made by 0.1.14
+		if err := os.Remove(dir); err != nil {
+			return err
+		}
 	}
-	return err
+	if err := ensureFolder(dir, 0o750, 0, w.gid); err != nil {
+		return err
+	}
+	for _, key := range []string{"id_ed25519", "id_rsa"} {
+		for _, name := range []string{key, key + ".pub"} {
+			if err := os.Symlink("../home/.ssh/"+name, dir+"/"+name); err != nil && !errors.Is(err, fs.ErrExist) {
+				return err
+			}
+		}
+	}
+	config := "# Managed by BulwarkCP. Your own settings belong in the included file.\nInclude " + own + "/config\nHost *\n    UserKnownHostsFile " + own + "/known_hosts\n"
+	return fsx.WriteFile(dir+"/config", []byte(config), 0o640, w.gid)
 }
 
 // CodingWorkspaceDelete can run again after it was cut off: the user goes last.
@@ -185,7 +199,7 @@ func (a *Agent) CodingConsoleStart(ctx context.Context, in ops.CodingConsoleStar
 	if err != nil {
 		return out, err
 	}
-	if err := w.linkKeys(); err != nil { // for workspaces from before 0.1.14
+	if err := w.leadToKeys(); err != nil { // for workspaces from before 0.1.14
 		return out, err
 	}
 	tool, _ := coding.Find(in.Tool)

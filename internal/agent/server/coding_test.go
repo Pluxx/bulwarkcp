@@ -1,10 +1,12 @@
 package server
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 
 	"bulwarkcp/internal/agent/ops"
@@ -70,15 +72,29 @@ func TestAwakeConsoles(t *testing.T) {
 	}
 }
 
-func TestSSHFindsTheKeysOfAWorkspace(t *testing.T) {
-	w := workspace{dir: t.TempDir()}
+// The server's sshd reads authorized_keys in the same folder, so the user of the workspace must not be able to make one.
+func TestSSHFolderOfAWorkspaceBelongsToRoot(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root")
+	}
+	w := workspace{dir: t.TempDir(), uid: 65600, gid: 65600}
+	if err := errors.Join(os.MkdirAll(w.dir+"/home/.ssh", 0o700), os.Symlink("home/.ssh", w.dir+"/.ssh")); err != nil { // as 0.1.14 left it
+		t.Fatal(err)
+	}
 	for range 2 {
-		if err := w.linkKeys(); err != nil {
+		if err := w.leadToKeys(); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if to, err := os.Readlink(w.dir + "/.ssh"); err != nil || to != "home/.ssh" {
+	st, err := os.Lstat(w.dir + "/.ssh")
+	if err != nil || !st.IsDir() || st.Mode().Perm() != 0o750 || st.Sys().(*syscall.Stat_t).Uid != 0 {
+		t.Fatalf("%v %v", st, err)
+	}
+	if to, err := os.Readlink(w.dir + "/.ssh/id_ed25519"); err != nil || to != "../home/.ssh/id_ed25519" {
 		t.Errorf("%q %v", to, err)
+	}
+	if config, err := os.ReadFile(w.dir + "/.ssh/config"); err != nil || !strings.Contains(string(config), w.dir+"/home/.ssh/known_hosts") {
+		t.Errorf("%s %v", config, err)
 	}
 }
 
