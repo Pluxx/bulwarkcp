@@ -246,6 +246,24 @@ type Channel struct {
 	LastError   string
 }
 
+type CodingConsole struct {
+	ID           int64
+	WorkspaceID  int64
+	Tool         string
+	Folder       string
+	SleepMinutes int64
+	Started      int64
+	CreatedAt    int64
+}
+
+type CodingWorkspace struct {
+	ID        int64
+	Name      string
+	State     string
+	LastError string
+	CreatedAt int64
+}
+
 type ComposerProject struct {
 	SiteID    int64
 	Folder    string

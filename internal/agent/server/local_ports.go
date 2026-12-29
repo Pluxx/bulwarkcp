@@ -18,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/agent/siteops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/render"
 	"bulwarkcp/internal/sshports"
@@ -54,18 +55,23 @@ func (p stackPorts) closed() []publishedPort {
 // portClaims maps the Linux user of a site or stack to its ports.
 type portClaims map[string][]publishedPort
 
-// tenant is a site, a stack or the user that builds for a stack, with every user ID its processes can have.
+// tenant is a site, a stack, a workspace or the user that builds for a stack, with every user ID its processes can have.
 type tenant struct {
 	name  string
 	stack bool
 	build bool
-	uid   int
-	extra []render.UIDRange
+	// workspace is the user of coding agents.
+	workspace bool
+	uid       int
+	extra     []render.UIDRange
 }
 
 func (t tenant) String() string {
 	if t.build {
 		return "the build of the app " + strings.TrimPrefix(t.name, "b_")
+	}
+	if t.workspace {
+		return "the workspace " + strings.TrimPrefix(t.name, "a_")
 	}
 	if t.stack {
 		return "the stack " + strings.TrimPrefix(t.name, "c_")
@@ -129,14 +135,15 @@ func parseTenants(passwd, subuid string) ([]tenant, error) {
 		site := strings.HasPrefix(f[0], "s_") && f[5] == render.SitesDir+f[0][2:]
 		stack := strings.HasPrefix(f[0], "c_") && f[5] == stacksDir+"/"+f[0][2:]
 		build := strings.HasPrefix(f[0], "b_") && f[5] == buildsDir+"/"+f[0][2:]
-		if !site && !stack && !build {
+		workspace := strings.HasPrefix(f[0], "a_") && f[5] == siteops.WorkspaceDir(f[0][2:])
+		if !site && !stack && !build && !workspace {
 			continue
 		}
 		uid, err := strconv.Atoi(f[2])
 		if err != nil || uid <= 0 {
 			return nil, fmt.Errorf("/etc/passwd: %s has the user ID %q", f[0], f[2])
 		}
-		out = append(out, tenant{name: f[0], stack: stack, build: build, uid: uid, extra: subUIDs(subuid, f[0], f[2])})
+		out = append(out, tenant{name: f[0], stack: stack, build: build, workspace: workspace, uid: uid, extra: subUIDs(subuid, f[0], f[2])})
 	}
 	return out, nil
 }
@@ -250,6 +257,8 @@ func localPorts(claims portClaims, all []tenant, ssh []int) render.LocalPorts {
 		switch {
 		case t.build:
 			out.Builds = append(out.Builds, ids...)
+		case t.workspace:
+			out.Workspaces = append(out.Workspaces, t.uid)
 		case t.stack:
 			out.Stacks = append(out.Stacks, ids...)
 		default:

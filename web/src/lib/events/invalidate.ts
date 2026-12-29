@@ -23,6 +23,8 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
       return [keys.firewall, keys.blocks];
     case 'change_set':
       return [keys.changeSets.all, keys.agents.all];
+    case 'coding':
+      return [keys.coding];
     case 'system':
       // One step of the setup after a return, which can be dozens in a row.
       if (event.data?.rebuild) return [keys.panelRebuild];

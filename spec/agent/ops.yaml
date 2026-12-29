@@ -42,6 +42,13 @@ types:
     count: {type: int, min: 1, max: 10}
     memory_mb: {type: int, min: 32, max: 8192}
     max_hours: {type: int, min: 0, max: 168, optional: true} # started anew after so long; 0: never
+  CodingTool:
+    id: {type: string}
+    version: {type: string} # empty: not installed
+  CodingConsole: # one that is awake
+    id: {type: int64}
+    workspace: {type: string}
+    memory_mb: {type: int}
   Finding: # something that is not as the panel left it
     area: {type: string, enum: [service, file, unit, rights, user, database]}
     name: {type: string}
@@ -1628,3 +1635,63 @@ ops:
     input:
       site: {type: string, rule: SiteName}
       limit_bytes: {type: int64, min: 0}
+  coding.status:
+    doc: Installed coding agents, and the consoles that are awake with their memory. Starts no program.
+    output:
+      tools: {type: "[]CodingTool"}
+      consoles: {type: "[]CodingConsole"}
+      total_mb: {type: int}
+      available_mb: {type: int}
+  coding.tool_install:
+    doc: Install the newest version of a coding agent, or update it. Consoles go on with the old one until they start again.
+    mutates: true
+    timeout: 1800
+    input:
+      tool: {type: string, rule: CodingTool}
+  coding.tool_remove:
+    doc: Delete the program of a coding agent. Workspaces keep its settings.
+    mutates: true
+    timeout: 900
+    input:
+      tool: {type: string, rule: CodingTool}
+  coding.workspace_create:
+    doc: Make the user and the folders of a workspace. It is no error when they exist.
+    mutates: true
+    timeout: 60
+    input:
+      name: {type: string, rule: WorkspaceName}
+  coding.workspace_delete:
+    doc: End everything in a workspace and delete its user and files.
+    mutates: true
+    timeout: 600
+    input:
+      name: {type: string, rule: WorkspaceName}
+  coding.console_start:
+    doc: Start a tool in a terminal that goes on without the panel. It is no error when it runs already.
+    mutates: true
+    timeout: 60
+    input:
+      id: {type: int64, min: 1, max: 1000000000}
+      workspace: {type: string, rule: WorkspaceName}
+      tool: {type: string, rule: CodingTool}
+      folder: {type: string, rule: RelPath} # below "work"; "." is that itself
+      sleep_minutes: {type: int, min: 0, max: 1440} # without output and viewer; 0 means never
+      resume: {type: bool} # the last conversation of the folder
+  coding.console_stop:
+    doc: End the program in a console with everything it started.
+    mutates: true
+    timeout: 60
+    input:
+      id: {type: int64, min: 1, max: 1000000000}
+  coding.console_view:
+    doc: Show a console on a pseudo-terminal that the panel has opened. site.terminal_end ends the view, never the console.
+    mutates: true
+    timeout: 30
+    input:
+      id: {type: int64, min: 1, max: 1000000000}
+      workspace: {type: string, rule: WorkspaceName}
+      terminal: {type: int, min: 0, max: 1048575}
+  coding.stop_all:
+    doc: End all consoles.
+    mutates: true
+    timeout: 60

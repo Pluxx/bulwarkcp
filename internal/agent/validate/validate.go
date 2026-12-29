@@ -22,6 +22,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/net/idna"
 
+	"bulwarkcp/internal/coding"
 	"bulwarkcp/internal/lazyre"
 )
 
@@ -73,13 +74,15 @@ var (
 	GoPackage         = pattern(`\.(?:/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,10}`, "use the folder of the program, such as ./cmd/server")
 	URLPath           = pattern(`/[A-Za-z0-9._~/%+@-]{0,500}`, "use a path such as /old-page")
 	ManagedService    = pattern(`nginx|mariadb|postgresql|docker|crowdsec|fail2ban|ssh|php[78]\.[0-9]{1,2}-fpm`, "not a managed service")
-	Component         = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|smartmontools|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
-	PanelVersion      = pattern(`[0-9][0-9A-Za-z.+~]{0,63}`, "not a version of BulwarkCP")
-	WordPressUser     = pattern(`[A-Za-z0-9._@-]{1,60}`, "use 1 to 60 letters, digits and . _ @ -")
-	mailbox           = pattern(`[A-Za-z0-9._%+'-]{1,64}`, "not an email address")
-	hostLabel         = lazyre.New(`\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z`)
-	repositoryPath    = lazyre.New(`\A[A-Za-z0-9._~/-]{1,200}\z`)
-	calendarChars     = lazyre.New(`\A[A-Za-z0-9*:,./ -]{1,100}\z`)
+	// WorkspaceName is also a part of the name of a systemd slice, where a hyphen has a meaning.
+	WorkspaceName  = pattern(`[a-z][a-z0-9]{0,23}`, "use 1 to 24 small letters and digits, a letter first")
+	Component      = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|tmux|smartmontools|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
+	PanelVersion   = pattern(`[0-9][0-9A-Za-z.+~]{0,63}`, "not a version of BulwarkCP")
+	WordPressUser  = pattern(`[A-Za-z0-9._@-]{1,60}`, "use 1 to 60 letters, digits and . _ @ -")
+	mailbox        = pattern(`[A-Za-z0-9._%+'-]{1,64}`, "not an email address")
+	hostLabel      = lazyre.New(`\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\z`)
+	repositoryPath = lazyre.New(`\A[A-Za-z0-9._~/-]{1,200}\z`)
+	calendarChars  = lazyre.New(`\A[A-Za-z0-9*:,./ -]{1,100}\z`)
 )
 
 func hasControl(s string) bool {
@@ -158,6 +161,14 @@ func RelPath(s string) error {
 	}
 	if strings.ContainsAny(s, "\"'\\$%;{}`*?") {
 		return errors.New("contains characters that are not supported here")
+	}
+	return nil
+}
+
+// CodingTool is a program that a console can run.
+func CodingTool(s string) error {
+	if _, found := coding.Find(s); !found {
+		return errors.New("not a known coding agent")
 	}
 	return nil
 }

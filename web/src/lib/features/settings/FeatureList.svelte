@@ -22,10 +22,10 @@
     offStacks: '{count} running stack stops now, with all its containers. Nobody can reach it until you switch Docker on again; then it starts by itself. Data stays.|{count} running stacks stop now, with all their containers. Nobody can reach them until you switch Docker on again; then they start by themselves. Data stays.',
     offNoStacks: 'No stack is running. Docker’s background processes end. Your stacks and their data stay.',
     offDatabases: 'The database servers and LDB stop, and stay off after a restart of the server. This works only when no database is left.',
-    offMail: 'Sites can no longer send through your mail provider.', offQuota: 'The file system no longer stops a site at its limit. The count every hour goes on, and all files stay.',
+    offMail: 'Sites can no longer send through your mail provider.', offCoding: 'All consoles end now. The workspaces with their files and the installed agents stay.', offQuota: 'The file system no longer stops a site at its limit. The count every hour goes on, and all files stay.',
     off: 'Switch off', onlyOwner: 'Only an owner can switch features on or off.',
   });
-  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'timer', terminal: 'terminal', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'archive', logcheck: 'logs', diskhealth: 'hard-drive', mail: 'message', quota: 'gauge', errors: 'circle-alert' };
+  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'timer', terminal: 'terminal', coding: 'code', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'archive', logcheck: 'logs', diskhealth: 'hard-drive', mail: 'message', quota: 'gauge', errors: 'circle-alert' };
   const query = createQuery(() => ({ queryKey: keys.features, queryFn: () => ok(api.GET('/features')) }));
   /** Features with a running job. */
   const changing = new SvelteSet<FeatureName>();
@@ -35,6 +35,7 @@
     if (name === 'databases') return t('offDatabases');
     if (name === 'mail') return t('offMail');
     if (name === 'quota') return t('offQuota');
+    if (name === 'coding') return t('offCoding');
     if (name !== 'docker') return t('offBody');
     const count = (await ok(api.GET('/stacks'))).filter((stack) => stack.state === 'active').length;
     return count ? t('offStacks', { count }) : t('offNoStacks');

@@ -74,6 +74,7 @@ var (
 	Bash            = Bin{"/usr/bin/bash"} // only for the benchmark script of the package
 	SiteMail        = Bin{"/usr/lib/bulwarkcp/bulwarkcp-mail"}
 	SiteShell       = Bin{"/usr/lib/bulwarkcp/site-shell"}
+	CodingConsole   = Bin{"/usr/lib/bulwarkcp/coding/console"}
 )
 
 const maxOutput = 4 << 20

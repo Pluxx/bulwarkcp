@@ -70,6 +70,7 @@ func (m *Move) Adapt(ctx context.Context) error {
 			{"end what was open", m.endOpenWork}, {"settings of the server", m.keepSettings}, {"firewall", m.keepFirewall},
 			{"former names", m.keepNames}, {"backups", m.shareTargets},
 			{"certificate of the panel", m.keepCertificate}, {"components", m.listComponents}, {"sites", m.listSites}, {"stacks", m.listStacks},
+			{"workspaces", m.keepWorkspaces},
 			{"notes", m.saveNotes},
 		} {
 			if err := step.run(ctx); err != nil {
@@ -129,6 +130,32 @@ func (m *Move) keepFirewall(ctx context.Context) error {
 			Port: rule.Port, PortEnd: rule.PortEnd, Protocol: rule.Protocol, Sources: rule.Sources, RatePerMinute: rule.RatePerMinute, Comment: rule.Comment, Enabled: rule.Enabled,
 		})
 		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// keepWorkspaces: backups don't hold those of coding agents, so the list is that of the files on this server.
+func (m *Move) keepWorkspaces(ctx context.Context) error {
+	if err := m.q.DeleteAllWorkspaces(ctx); err != nil {
+		return err
+	}
+	workspaces, err := m.Here.ListWorkspaces(ctx)
+	if err != nil {
+		return err
+	}
+	for _, w := range workspaces {
+		if err := m.q.KeepWorkspace(ctx, db.KeepWorkspaceParams(w)); err != nil {
+			return err
+		}
+	}
+	consoles, err := m.Here.ListConsoles(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range consoles {
+		if err := m.q.KeepConsole(ctx, db.KeepConsoleParams(c)); err != nil {
 			return err
 		}
 	}

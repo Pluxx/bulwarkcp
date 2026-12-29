@@ -24,6 +24,7 @@ type userNumbers struct {
 	kind        string
 	stack       bool
 	build       bool
+	workspace   bool
 	counter     string // file with the last number given out
 	folders     string // pattern of the folders that belong to such users
 	first, last int
@@ -125,7 +126,7 @@ func (n userNumbers) gives(uid int) bool { return n.first <= uid && uid <= n.las
 func (n userNumbers) highestOf(all []tenant) int {
 	highest := 0
 	for _, t := range all {
-		if t.stack == n.stack && t.build == n.build && n.gives(t.uid) {
+		if t.stack == n.stack && t.build == n.build && t.workspace == n.workspace && n.gives(t.uid) {
 			highest = max(highest, t.uid)
 		}
 	}

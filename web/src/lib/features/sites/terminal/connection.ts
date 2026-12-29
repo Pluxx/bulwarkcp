@@ -11,9 +11,36 @@ export function nextPiece(text: string, limit = PIECE): string {
   return text.length > limit && /[\ud800-\udbff]$/.test(piece) ? piece.slice(0, -1) : piece;
 }
 
-/** A shell of a site: output comes as one long answer, input goes out one request after the other, so that it stays in order. */
+/** Where a terminal is: the shell of a site or a console of a workspace. */
+export type Line = {
+  open: (size: Size) => Promise<{ id: string }>;
+  read: (id: string, signal: AbortSignal) => Promise<{ stream: unknown; replay: number }>;
+  write: (id: string, body: Schemas['TerminalInput']) => Promise<unknown>;
+};
+const replayOf = (response: Response) => Number(response.headers.get('X-Replay'));
+
+export const siteLine = (site_id: number): Line => ({
+  open: (body) => ok(api.POST('/sites/{site_id}/terminal', { params: { path: { site_id } }, body })),
+  async read(terminal, signal) {
+    const answer = await api.GET('/sites/{site_id}/terminal/{terminal}', { params: { path: { site_id, terminal } }, parseAs: 'stream', signal });
+    return { stream: await ok(Promise.resolve(answer)), replay: replayOf(answer.response) };
+  },
+  write: (terminal, body) => ok(api.POST('/sites/{site_id}/terminal/{terminal}', { params: { path: { site_id, terminal } }, body })),
+});
+
+export const consoleLine = (id: number): Line => ({
+  open: (body) => ok(api.POST('/coding/consoles/{id}/terminal', { params: { path: { id } }, body })),
+  async read(terminal, signal) {
+    const answer = await api.GET('/coding/consoles/{id}/terminal/{terminal}', { params: { path: { id, terminal } }, parseAs: 'stream', signal });
+    return { stream: await ok(Promise.resolve(answer)), replay: replayOf(answer.response) };
+  },
+  write: (terminal, body) => ok(api.POST('/coding/consoles/{id}/terminal/{terminal}', { params: { path: { id, terminal } }, body })),
+});
+
+/** Output comes as one long answer, input goes out one request after the other, so that it stays in order. */
 export class Connection {
-  readonly #params: { path: { site_id: number; terminal: string } };
+  readonly #line: Line;
+  readonly #id: string;
   readonly #events: Events;
   readonly #abort = new AbortController();
   #input = '';
@@ -22,29 +49,30 @@ export class Connection {
   /** Old output is on its way: the screen answers questions that programs asked back then, and nobody waits for that any more. */
   #replaying: boolean;
 
-  private constructor(siteId: number, terminal: string, events: Events, again = false) {
+  private constructor(line: Line, id: string, events: Events, again = false) {
     this.#replaying = again;
-    this.#params = { path: { site_id: siteId, terminal } };
+    this.#line = line;
+    this.#id = id;
     this.#events = events;
   }
 
-  static async open(siteId: number, size: Size, events: Events): Promise<Connection> {
-    const { id } = await ok(api.POST('/sites/{site_id}/terminal', { params: { path: { site_id: siteId } }, body: size }));
-    return new Connection(siteId, id, events);
+  static async open(line: Line, size: Size, events: Events): Promise<Connection> {
+    const { id } = await line.open(size);
+    return new Connection(line, id, events);
   }
 
   /** Takes back one that was put aside. */
-  static again(siteId: number, terminal: string, events: Events): Connection {
-    return new Connection(siteId, terminal, events, true);
+  static again(line: Line, id: string, events: Events): Connection {
+    return new Connection(line, id, events, true);
   }
 
   /** Reads until the shell ends or close() is called. `ready` runs once the old output is on the screen. */
   async read(ready?: () => void): Promise<void> {
     const { signal } = this.#abort;
     try {
-      const answer = await api.GET('/sites/{site_id}/terminal/{terminal}', { params: this.#params, parseAs: 'stream', signal });
-      const stream = (await ok(Promise.resolve(answer))) as unknown as ReadableStream<Uint8Array>;
-      let old = this.#replaying ? Number(answer.response.headers.get('X-Replay')) : 0;
+      const answer = await this.#line.read(this.#id, signal);
+      const stream = answer.stream as ReadableStream<Uint8Array>;
+      let old = this.#replaying ? answer.replay : 0;
       const replayed = () => {
         if (old > 0) return;
         this.#replaying = false;
@@ -88,7 +116,7 @@ export class Connection {
 
   /** The shell goes on without this page. */
   async putAside(): Promise<void> {
-    await ok(api.POST('/sites/{site_id}/terminal/{terminal}', { params: this.#params, body: { keep: true } }));
+    await this.#line.write(this.#id, { keep: true });
     this.close();
   }
 
@@ -105,7 +133,7 @@ export class Connection {
       while ((this.#input || this.#sizes.length) && !this.#abort.signal.aborted) {
         const [data, size] = [nextPiece(this.#input), this.#sizes.shift()];
         this.#input = this.#input.slice(data.length);
-        await ok(api.POST('/sites/{site_id}/terminal/{terminal}', { params: this.#params, body: { ...(data && { data }), ...(size && { size }) } }));
+        await this.#line.write(this.#id, { ...(data && { data }), ...(size && { size }) });
       }
     } catch (error) {
       this.#input = '';

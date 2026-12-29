@@ -1634,7 +1634,8 @@
    "off": "Uitschakelen",
    "onlyOwner": "Alleen een eigenaar kan functies in- of uitschakelen.",
    "offMail": "Sites kunnen niet meer via uw mailprovider versturen.",
-   "offQuota": "Het bestandssysteem stopt een site niet meer bij zijn limiet. De telling per uur gaat door en alle bestanden blijven."
+   "offQuota": "Het bestandssysteem stopt een site niet meer bij zijn limiet. De telling per uur gaat door en alle bestanden blijven.",
+   "offCoding": "Alle consoles stoppen nu. De werkruimten met hun bestanden en de geïnstalleerde agents blijven."
   },
   "settings.general": {
    "security": "Beveiliging",
@@ -3202,12 +3203,13 @@
    "security": "Beveiliging",
    "monitoring": "Monitoring",
    "system": "Systeem",
-   "agents": "AI & agents",
+   "agents": "AI-toegang",
    "users": "Gebruikers",
    "audit": "Auditlogboek",
    "settings": "Instellingen",
    "files": "Bestanden",
-   "terminal": "Terminal"
+   "terminal": "Terminal",
+   "coding": "Agents"
   },
   "nav.groups": {
    "hosting": "Hosting",
@@ -3230,7 +3232,8 @@
    "audit": "geschiedenis wie",
    "settings": "algemeen e-mail rapport",
    "files": "bestandsbeheer editor uploaden mappen",
-   "terminal": "shell console ssh opdrachtregel"
+   "terminal": "shell console ssh opdrachtregel",
+   "coding": "coderen claude code codex opencode ai werkruimte console tmux"
   },
   "palette.places": {
    "updates": "Updates",
@@ -3456,7 +3459,7 @@
    "tokens": "API-tokens"
   },
   "agents.layout": {
-   "title": "AI & agents",
+   "title": "AI-toegang",
    "changes": "Voorgestelde wijzigingen",
    "agents": "Agents",
    "activity": "Activiteit",
@@ -3632,9 +3635,14 @@
    "text": "Een opdrachtregel in de map van deze site. Draait als de eigen gebruiker van de site, nooit als root, en ziet geen andere sites.",
    "suspended": "De site is geschorst. Hervat de site om een terminal te openen.",
    "open": "Terminal openen",
-   "again": "Opnieuw openen",
-   "close": "Sluiten",
    "label": "Terminal van {site}",
+   "leaveTitle": "Terminal sluiten?",
+   "keepText": "De terminal kan op de achtergrond doorgaan. U vindt hem rechtsboven tot u uitlogt. Beëindigen stopt alle programma’s erin.",
+   "keep": "Laten doorgaan",
+   "end": "Terminal beëindigen",
+   "kept": "De terminal gaat op de achtergrond door. U vindt hem rechtsboven."
+  },
+  "terminal.panel": {
    "opening": "Openen…",
    "on": "Open",
    "off": "Gesloten",
@@ -3645,18 +3653,15 @@
    "noPaste": "De browser stond lezen van het klembord niet toe. Druk in plaats daarvan op Ctrl+V.",
    "reader": "Schermlezer",
    "keys": "Ctrl+C kopieert de selectie, of stopt een programma als niets is geselecteerd. Ctrl+V plakt. Ctrl+Shift+X verlaat de terminal.",
-   "linesTitle": "{n} regels plakken?",
-   "lines": "Het programma in de terminal voert elke regel direct uit.",
-   "leaveTitle": "Terminal sluiten?",
-   "keepText": "De terminal kan op de achtergrond doorgaan. U vindt hem rechtsboven tot u uitlogt. Beëindigen stopt alle programma’s erin.",
-   "keep": "Laten doorgaan",
-   "end": "Terminal beëindigen",
-   "kept": "De terminal gaat op de achtergrond door. U vindt hem rechtsboven.",
    "extra": "Extra toetsen",
    "up": "Pijl omhoog",
    "down": "Pijl omlaag",
    "left": "Pijl naar links",
-   "right": "Pijl naar rechts"
+   "right": "Pijl naar rechts",
+   "linesTitle": "{n} regels plakken?",
+   "lines": "Het programma in de terminal voert elke regel direct uit.",
+   "again": "Opnieuw openen",
+   "close": "Sluiten"
   },
   "overview.hardware": {
    "title": "Hardware",
@@ -5744,6 +5749,92 @@
    "saved": "Eerst wordt een back-up van de stack gemaakt. Als de nieuwe versie niet draait, komt de vorige terug met de gegevens. De app is intussen onderbroken.",
    "unsaved": "Deze stack heeft geen back-upplan, dus er wordt vooraf geen back-up gemaakt. Als de nieuwe versie niet draait, komt de vorige terug, maar die kan gegevens die de nieuwe heeft gewijzigd misschien niet lezen. De app is intussen onderbroken.",
    "big": "Dit is een grote stap. Lees eerst de release-opmerkingen van de app."
+  },
+  "coding.add": {
+   "title": "Console toevoegen",
+   "tool": "Programma",
+   "folder": "Map van het project",
+   "folderHelp": "Onder “work”. Wordt aangemaakt als het niet bestaat. Een punt staat voor “work” zelf.",
+   "sleep": "Gaat in slaapstand na",
+   "sleepHelp": "Telt zolang het programma niets schrijft en niemand kijkt. In slaapstand gebruikt het geen geheugen, en een agent gaat verder met zijn laatste gesprek wanneer u hem opent.",
+   "minutes": "{count} minuten",
+   "hours": "één uur|{count} uur",
+   "never": "Nooit",
+   "missing": "Installeer een agent op de pagina Agents om hem hier te kiezen.",
+   "cancel": "Annuleren"
+  },
+  "coding": {
+   "title": "Agents",
+   "create": "Werkruimte aanmaken",
+   "small": "Deze server heeft minder dan 2 GB geheugen. Codeeragents hebben meer nodig, dus hier start geen enkele console.",
+   "room": "{awake} van maximaal {most} consoles zijn wakker. Elk mag tot {each} geheugen gebruiken en er is {free} beschikbaar."
+  },
+  "coding.console": {
+   "label": "Console {name}",
+   "awake": "Wakker",
+   "asleep": "In slaapstand",
+   "memory": "{memory} geheugen",
+   "open": "Openen",
+   "wake": "Wekken",
+   "goesOn": "Het programma gaat door wanneer u deze pagina verlaat of de browser sluit.",
+   "sleeps": "Het gebruikt nu geen geheugen. Een agent pakt zijn laatste gesprek op, een shell begint opnieuw.",
+   "sleep": "In slaapstand zetten",
+   "sleepTitle": "Deze console in slaapstand zetten?",
+   "sleepText": "Het programma en alles wat erin is gestart, stoppen nu. Bestanden blijven.",
+   "remove": "Verwijderen",
+   "removeTitle": "Deze console verwijderen?",
+   "removeText": "Het programma stopt. De bestanden van het project blijven, en de gesprekken van een agent ook."
+  },
+  "coding.create": {
+   "title": "Werkruimte aanmaken",
+   "name": "Naam",
+   "help": "Projecten in dezelfde werkruimte kunnen elkaar lezen.",
+   "bad": "Gebruik 1 tot 24 kleine letters en cijfers, beginnend met een letter.",
+   "cancel": "Annuleren"
+  },
+  "coding.tools": {
+   "title": "Programma's",
+   "text": "Installeer alleen wat u gebruikt. U logt in binnen een console, met uw eigen account.",
+   "install": "Installeren",
+   "update": "Zoeken naar een update",
+   "remove": "Verwijderen",
+   "working": "Bezig…",
+   "of": "{action}: {name}",
+   "version": "Versie {version}",
+   "missing": "Niet geïnstalleerd",
+   "size": "{disk} schijf, {memory} geheugen bij het starten",
+   "license": "Licentie: {license}",
+   "proprietary": "propriëtair, de voorwaarden zijn die van de leverancier",
+   "data": "Wat het leest, gaat naar {vendor}.",
+   "dataChoice": "Wat het leest, gaat naar de AI-provider die u erin kiest.",
+   "removeTitle": "{name} verwijderen?",
+   "removeText": "De consoles stoppen. Projecten, aanmeldingen en gesprekken blijven in de werkruimten."
+  },
+  "coding.workspaces": {
+   "title": "Werkruimten",
+   "text": "Een werkruimte heeft een eigen gebruiker en map. Niets erin ziet de sites, de databases of een andere werkruimte.",
+   "none": "Nog geen werkruimte",
+   "noneText": "Maak er een voor een project, of een voor alle projecten die elkaar mogen zien.",
+   "create": "Werkruimte aanmaken",
+   "empty": "geen console",
+   "consoles": "één console|{count} consoles",
+   "running": "{count} wakker",
+   "deleting": "Verwijderen",
+   "remove": "{name} verwijderen"
+  },
+  "coding.workspace": {
+   "coding": "Agents",
+   "add": "Console toevoegen",
+   "remove": "Werkruimte verwijderen",
+   "consoles": "Consoles",
+   "none": "Nog geen console",
+   "noneText": "Een console houdt zijn programma draaiend terwijl u weg bent. Begin met een shell om een project te klonen, of met een agent.",
+   "gone": "Deze werkruimte bestaat niet of is nog niet klaar."
+  },
+  "coding.remove": {
+   "title": "De werkruimte {name} verwijderen?",
+   "body": "De consoles stoppen en alle bestanden erin worden verwijderd: projecten, aanmeldingen en gesprekken. Back-ups van het paneel bevatten ze niet, dus push uw werk eerst.",
+   "action": "Werkruimte verwijderen"
   }
  },
  "server": {
@@ -8599,6 +8690,35 @@
   "Which mods are on": "Welke mods aan staan",
   "You find it in your profile on factorio.com": "U vindt het in uw profiel op factorio.com",
   "Open the sign-in page for every address": "Aanmeldpagina openen voor elk adres",
-  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "Iedereen kan de aanmeldpagina op {0} openen; een tweede factor beschermt elk account."
+  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "Iedereen kan de aanmeldpagina op {0} openen; een tweede factor beschermt elk account.",
+  "A workspace with this name exists already.": "Er bestaat al een werkruimte met deze naam.",
+  "About 2 MB of memory for each console that is awake, and 2 MB of disk space.": "Ongeveer 2 MB geheugen per console die wakker is, en 2 MB schijfruimte.",
+  "BulwarkCP workspace": "BulwarkCP-werkruimte",
+  "Choose one of the tools.": "Kies een van de hulpmiddelen.",
+  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex en OpenCode in permanente consoles, elke werkruimte onder een eigen gebruiker. U installeert alleen wat u wilt en logt in met uw eigen account.",
+  "Coding agents": "Codeeragents",
+  "Coding agents are switched off. An owner can switch them on under Settings, Features, which installs this.": "Codeeragents staan uit. Een eigenaar kan ze inschakelen onder Instellingen, Functies, waardoor dit wordt geïnstalleerd.",
+  "Coding agents need a server with at least 2 GB of memory.": "Codeeragents hebben een server met minstens 2 GB geheugen nodig.",
+  "Create workspace {0}": "Werkruimte {0} aanmaken",
+  "Delete workspace {0} and its files": "Werkruimte {0} en de bestanden ervan verwijderen",
+  "Downloading {0} {1}": "{0} {1} downloaden",
+  "Ending the consoles": "De consoles beëindigen",
+  "Find the workspace: {0}": "Werkruimte zoeken: {0}",
+  "Not a known coding agent.": "Geen bekende codeeragent.",
+  "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "Niets tot een console wakker is, daarna ongeveer 110 tot 370 MB geheugen voor de agent en meer voor wat hij start.",
+  "Only {0} MB of memory are available, and a console starts only when there are {1} MB. Put another one to sleep, or stop something else.": "Er is maar {0} MB geheugen beschikbaar en een console start alleen als er {1} MB is. Zet er een andere in slaapstand of stop iets anders.",
+  "Remove {0}": "{0} verwijderen",
+  "The system user {0} exists but does not belong to a workspace.": "De systeemgebruiker {0} bestaat, maar hoort niet bij een werkruimte.",
+  "There are too many workspaces. Delete one first.": "Er zijn te veel werkruimten. Verwijder er eerst een.",
+  "This tool has a console in this folder already. Two would mix up their conversations.": "Dit hulpmiddel heeft al een console in deze map. Twee zouden hun gesprekken door elkaar halen.",
+  "This workspace has too many consoles. Remove one first.": "Deze werkruimte heeft te veel consoles. Verwijder er eerst een.",
+  "This workspace is not ready.": "Deze werkruimte is niet klaar.",
+  "Use 1 to 24 small letters and digits, a letter first.": "Gebruik 1 tot 24 kleine letters en cijfers, eerst een letter.",
+  "Use a folder inside the workspace, such as shop or clients/shop.": "Gebruik een map in de werkruimte, zoals shop of clients/shop.",
+  "{0} consoles are awake, which is the limit for the memory of this server. Put one to sleep first.": "{0} consoles zijn wakker, het maximum voor het geheugen van deze server. Zet er eerst een in slaapstand.",
+  "{0} has no version for this processor.": "{0} heeft geen versie voor deze processor.",
+  "{0} needs {1} MB of free disk space for its installation, so that 2 GB stay free, and there are {2} MB.": "{0} heeft {1} MB vrije schijfruimte nodig voor de installatie, zodat 2 GB vrij blijft, en er is {2} MB.",
+  "{0} {1} is the newest version already": "{0} {1} is al de nieuwste versie",
+  "The job was canceled. Delete the workspace to start over.": "De taak is geannuleerd. Verwijder de werkruimte om opnieuw te beginnen."
  }
 }

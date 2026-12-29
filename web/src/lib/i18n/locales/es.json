@@ -1634,7 +1634,8 @@
    "off": "Desactivar",
    "onlyOwner": "Solo un propietario puede activar o desactivar funciones.",
    "offMail": "Los sitios ya no pueden enviar a través de su proveedor de correo.",
-   "offQuota": "El sistema de archivos ya no detiene a un sitio en su límite. El recuento cada hora continúa y todos los archivos se conservan."
+   "offQuota": "El sistema de archivos ya no detiene a un sitio en su límite. El recuento cada hora continúa y todos los archivos se conservan.",
+   "offCoding": "Todas las consolas terminan ahora. Los espacios de trabajo con sus archivos y los agentes instalados se conservan."
   },
   "settings.general": {
    "security": "Seguridad",
@@ -3202,12 +3203,13 @@
    "security": "Seguridad",
    "monitoring": "Monitorización",
    "system": "Sistema",
-   "agents": "IA y agentes",
+   "agents": "Acceso de IA",
    "users": "Usuarios",
    "audit": "Registro de auditoría",
    "settings": "Ajustes",
    "files": "Archivos",
-   "terminal": "Terminal"
+   "terminal": "Terminal",
+   "coding": "Agentes"
   },
   "nav.groups": {
    "hosting": "Alojamiento",
@@ -3230,7 +3232,8 @@
    "audit": "historial quién",
    "settings": "general correo informe",
    "files": "gestor de archivos explorador editor subir carpetas",
-   "terminal": "shell consola ssh línea de comandos"
+   "terminal": "shell consola ssh línea de comandos",
+   "coding": "programación claude code codex opencode ia espacio de trabajo consola tmux"
   },
   "palette.places": {
    "updates": "Actualizaciones",
@@ -3456,7 +3459,7 @@
    "tokens": "Tokens de API"
   },
   "agents.layout": {
-   "title": "IA y agentes",
+   "title": "Acceso de IA",
    "changes": "Cambios propuestos",
    "agents": "Agentes",
    "activity": "Actividad",
@@ -3632,9 +3635,14 @@
    "text": "Una línea de comandos en la carpeta de este sitio. Se ejecuta como el usuario propio del sitio, nunca como root, y no ve ningún otro sitio.",
    "suspended": "El sitio está suspendido. Reanúdelo para abrir un terminal.",
    "open": "Abrir terminal",
-   "again": "Abrir de nuevo",
-   "close": "Cerrar",
    "label": "Terminal de {site}",
+   "leaveTitle": "¿Cerrar el terminal?",
+   "keepText": "Puede seguir en segundo plano; lo encontrará arriba a la derecha hasta que cierre la sesión. Al finalizarlo se detienen todos sus programas.",
+   "keep": "Mantener en ejecución",
+   "end": "Finalizar terminal",
+   "kept": "El terminal sigue en segundo plano. Lo encontrará arriba a la derecha."
+  },
+  "terminal.panel": {
    "opening": "Abriendo…",
    "on": "Abierto",
    "off": "Cerrado",
@@ -3645,18 +3653,15 @@
    "noPaste": "El navegador no permitió leer el portapapeles. Pulse Ctrl+V en su lugar.",
    "reader": "Lector de pantalla",
    "keys": "Ctrl+C copia la selección o detiene un programa cuando no hay nada seleccionado. Ctrl+V pega. Ctrl+Shift+X sale del terminal.",
-   "linesTitle": "¿Pegar {n} líneas?",
-   "lines": "El programa del terminal ejecuta cada línea de inmediato.",
-   "leaveTitle": "¿Cerrar el terminal?",
-   "keepText": "Puede seguir en segundo plano; lo encontrará arriba a la derecha hasta que cierre la sesión. Al finalizarlo se detienen todos sus programas.",
-   "keep": "Mantener en ejecución",
-   "end": "Finalizar terminal",
-   "kept": "El terminal sigue en segundo plano. Lo encontrará arriba a la derecha.",
    "extra": "Teclas adicionales",
    "up": "Flecha arriba",
    "down": "Flecha abajo",
    "left": "Flecha izquierda",
-   "right": "Flecha derecha"
+   "right": "Flecha derecha",
+   "linesTitle": "¿Pegar {n} líneas?",
+   "lines": "El programa del terminal ejecuta cada línea de inmediato.",
+   "again": "Abrir de nuevo",
+   "close": "Cerrar"
   },
   "overview.hardware": {
    "title": "Hardware",
@@ -5744,6 +5749,92 @@
    "saved": "Primero se hace una copia de seguridad del stack. Si la nueva versión no funciona, vuelve la anterior con sus datos. Mientras tanto, la aplicación se interrumpe.",
    "unsaved": "Este stack no tiene plan de copias de seguridad, así que primero no se hace ninguna copia. Si la nueva versión no funciona, vuelve la anterior, pero puede que no entienda los datos que la nueva ha cambiado. Mientras tanto, la aplicación se interrumpe.",
    "big": "Es un salto grande. Lea primero las notas de la versión de la aplicación."
+  },
+  "coding.add": {
+   "title": "Añadir consola",
+   "tool": "Programa",
+   "folder": "Carpeta del proyecto",
+   "folderHelp": "Debajo de “work”. Se crea si no existe. Un punto representa al propio “work”.",
+   "sleep": "Entra en suspensión tras",
+   "sleepHelp": "Cuenta mientras el programa no escribe nada y nadie lo mira. La suspensión no usa memoria, y un agente continúa con su última conversación cuando usted lo abre.",
+   "minutes": "{count} minutos",
+   "hours": "una hora|{count} horas",
+   "never": "Nunca",
+   "missing": "Instale un agente en la página Agentes para elegirlo aquí.",
+   "cancel": "Cancelar"
+  },
+  "coding": {
+   "title": "Agentes",
+   "create": "Crear espacio de trabajo",
+   "small": "Este servidor tiene menos de 2 GB de memoria. Los agentes de programación necesitan más, así que aquí no se inicia ninguna consola.",
+   "room": "{awake} de un máximo de {most} consolas están activas. Cada una puede usar hasta {each} de memoria, y hay {free} disponibles."
+  },
+  "coding.console": {
+   "label": "Consola {name}",
+   "awake": "Activa",
+   "asleep": "En suspensión",
+   "memory": "{memory} de memoria",
+   "open": "Abrir",
+   "wake": "Reanudar",
+   "goesOn": "El programa sigue cuando sale de esta página o cierra el navegador.",
+   "sleeps": "Ahora no usa memoria. Un agente retoma su última conversación; una shell empieza de nuevo.",
+   "sleep": "Suspender",
+   "sleepTitle": "¿Suspender esta consola?",
+   "sleepText": "Su programa y todo lo que se inició en ella terminan ahora. Los archivos se conservan.",
+   "remove": "Quitar",
+   "removeTitle": "¿Quitar esta consola?",
+   "removeText": "Su programa termina. Los archivos del proyecto se conservan, y también las conversaciones de un agente."
+  },
+  "coding.create": {
+   "title": "Crear espacio de trabajo",
+   "name": "Nombre",
+   "help": "Los proyectos del mismo espacio de trabajo pueden leerse entre sí.",
+   "bad": "Use de 1 a 24 letras minúsculas y dígitos, empezando por una letra.",
+   "cancel": "Cancelar"
+  },
+  "coding.tools": {
+   "title": "Programas",
+   "text": "Instale solo lo que use. Inicie sesión dentro de una consola, con su propia cuenta.",
+   "install": "Instalar",
+   "update": "Buscar una actualización",
+   "remove": "Quitar",
+   "working": "Procesando…",
+   "of": "{action}: {name}",
+   "version": "Versión {version}",
+   "missing": "No instalado",
+   "size": "{disk} de disco, {memory} de memoria al inicio",
+   "license": "Licencia: {license}",
+   "proprietary": "propietaria, sus condiciones son las del proveedor",
+   "data": "Lo que lee se envía a {vendor}.",
+   "dataChoice": "Lo que lee se envía al proveedor de IA que elija en él.",
+   "removeTitle": "¿Quitar {name}?",
+   "removeText": "Sus consolas terminan. Los proyectos, inicios de sesión y conversaciones permanecen en los espacios de trabajo."
+  },
+  "coding.workspaces": {
+   "title": "Espacios de trabajo",
+   "text": "Un espacio de trabajo tiene su propio usuario y carpeta. Nada en él ve los sitios, las bases de datos ni otro espacio de trabajo.",
+   "none": "Aún no hay ningún espacio de trabajo",
+   "noneText": "Cree uno para un proyecto, o uno para todos los proyectos que puedan verse entre sí.",
+   "create": "Crear espacio de trabajo",
+   "empty": "ninguna consola",
+   "consoles": "una consola|{count} consolas",
+   "running": "{count} activas",
+   "deleting": "Eliminación",
+   "remove": "Eliminar {name}"
+  },
+  "coding.workspace": {
+   "coding": "Agentes",
+   "add": "Añadir consola",
+   "remove": "Eliminar espacio de trabajo",
+   "consoles": "Consolas",
+   "none": "Aún no hay ninguna consola",
+   "noneText": "Una consola mantiene su programa en ejecución mientras usted está fuera. Iníciela con una shell para clonar un proyecto, o con un agente.",
+   "gone": "Este espacio de trabajo no existe o aún no está listo."
+  },
+  "coding.remove": {
+   "title": "¿Eliminar el espacio de trabajo {name}?",
+   "body": "Sus consolas terminan y se eliminan todos sus archivos: proyectos, inicios de sesión y conversaciones. Las copias de seguridad del panel no los incluyen, así que haga push de su trabajo primero.",
+   "action": "Eliminar espacio de trabajo"
   }
  },
  "server": {
@@ -8599,6 +8690,35 @@
   "Which mods are on": "Qué mods están activados",
   "You find it in your profile on factorio.com": "Lo encuentra en su perfil en factorio.com",
   "Open the sign-in page for every address": "Abrir la página de inicio de sesión para todas las direcciones",
-  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "Cualquiera puede abrir la página de inicio de sesión en {0}; un segundo factor protege cada cuenta."
+  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "Cualquiera puede abrir la página de inicio de sesión en {0}; un segundo factor protege cada cuenta.",
+  "A workspace with this name exists already.": "Ya existe un espacio de trabajo con este nombre.",
+  "About 2 MB of memory for each console that is awake, and 2 MB of disk space.": "Unos 2 MB de memoria por cada consola activa y 2 MB de disco.",
+  "BulwarkCP workspace": "espacio de trabajo BulwarkCP",
+  "Choose one of the tools.": "Elija una de las herramientas.",
+  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex y OpenCode en consolas permanentes, cada espacio de trabajo bajo su propio usuario. Instale solo los que quiera e inicie sesión con su propia cuenta.",
+  "Coding agents": "Agentes de programación",
+  "Coding agents are switched off. An owner can switch them on under Settings, Features, which installs this.": "Los agentes de programación están desactivados. Un propietario puede activarlos en Ajustes, Funciones, lo que instala esto.",
+  "Coding agents need a server with at least 2 GB of memory.": "Los agentes de programación necesitan un servidor con al menos 2 GB de memoria.",
+  "Create workspace {0}": "Crear espacio de trabajo {0}",
+  "Delete workspace {0} and its files": "Eliminar el espacio de trabajo {0} y sus archivos",
+  "Downloading {0} {1}": "Descargando {0} {1}",
+  "Ending the consoles": "Finalizando las consolas",
+  "Find the workspace: {0}": "Busque el espacio de trabajo: {0}",
+  "Not a known coding agent.": "No es un agente de programación conocido.",
+  "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "Nada hasta que una consola esté activa; entonces, unos 110 a 370 MB de memoria para el agente y más para lo que inicie.",
+  "Only {0} MB of memory are available, and a console starts only when there are {1} MB. Put another one to sleep, or stop something else.": "Solo hay {0} MB de memoria disponibles, y una consola se inicia solo cuando hay {1} MB. Suspenda otra o detenga algo más.",
+  "Remove {0}": "Quitar {0}",
+  "The system user {0} exists but does not belong to a workspace.": "El usuario del sistema {0} existe, pero no pertenece a ningún espacio de trabajo.",
+  "There are too many workspaces. Delete one first.": "Hay demasiados espacios de trabajo. Elimine uno primero.",
+  "This tool has a console in this folder already. Two would mix up their conversations.": "Esta herramienta ya tiene una consola en esta carpeta. Dos mezclarían sus conversaciones.",
+  "This workspace has too many consoles. Remove one first.": "Este espacio de trabajo tiene demasiadas consolas. Quite una primero.",
+  "This workspace is not ready.": "Este espacio de trabajo no está listo.",
+  "Use 1 to 24 small letters and digits, a letter first.": "Use de 1 a 24 letras minúsculas y dígitos, primero una letra.",
+  "Use a folder inside the workspace, such as shop or clients/shop.": "Use una carpeta dentro del espacio de trabajo, como shop o clients/shop.",
+  "{0} consoles are awake, which is the limit for the memory of this server. Put one to sleep first.": "{0} consolas están activas, lo que supone el límite de memoria de este servidor. Suspenda una primero.",
+  "{0} has no version for this processor.": "{0} no tiene versión para este procesador.",
+  "{0} needs {1} MB of free disk space for its installation, so that 2 GB stay free, and there are {2} MB.": "{0} necesita {1} MB de espacio libre en disco para su instalación, para que queden 2 GB libres, y hay {2} MB.",
+  "{0} {1} is the newest version already": "{0} {1} ya es la versión más reciente",
+  "The job was canceled. Delete the workspace to start over.": "La tarea se canceló. Elimine el espacio de trabajo para empezar de nuevo."
  }
 }

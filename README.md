@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04, Ubuntu 26.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.11).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.12).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -52,6 +52,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 | **Interface** | Light and dark, on phones too, usable with the keyboard alone, built for WCAG 2.2 AA. Ten languages |
 | **Log check** ○ | Compares sign-ins, errors and typical attacks with the usual numbers of your server. Works without AI |
 | **LLM Module** ○ | A package of its own for Claude, Gemini, OpenAI, Mistral, DeepSeek or your own model: an assistant, and a second opinion for the log check |
+| **Coding agents** ○ | Claude Code, Codex and OpenCode in consoles that go on when you close the browser. Each workspace has a user of its own and sees no site; you install only the agents you want and sign in with your own account |
 | **Access for AI apps** ○ | Your AI app works with the panel over SSH or the web (MCP). Changes wait for your approval |
 | **Modules** ○ | Small scripts in a sandbox that only propose changes. The first ones [find mods](modules/minecraft-mods.star) and manage players for Minecraft |
 
@@ -67,6 +68,7 @@ The idle panel takes about 65 MB; about 20 MB of it is its own, the rest is most
 | Docker | about 110 MB for each stack or Go application, plus the app |
 | CrowdSec | 60 to 100 MB, more during attacks |
 | PHP that stays ready | about 35 MB for each site |
+| Coding agents | about 110 to 370 MB for each console that is awake, plus what it starts; nothing while it sleeps |
 | LDB, backups, SSH for sites, LLM Module, log check | only while in use |
 
 ## Screenshots
@@ -90,13 +92,13 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 1. Get the package and `install.sh` from the [releases](https://github.com/Pluxx/bulwarkcp/releases), or build them (see [Develop](#develop)). Copy both to the server:
 
    ```sh
-   scp bulwarkcp_0.1.11_amd64.deb install.sh user@server:
+   scp bulwarkcp_0.1.12_amd64.deb install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.11_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.12_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.

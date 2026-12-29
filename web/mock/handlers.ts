@@ -6,6 +6,7 @@ import { assistantHandlers } from './assistant.ts';
 import { terminalHandlers } from './terminal.ts';
 import { benchmark } from './benchmark.ts';
 import { backupHandlers } from './backups.ts';
+import { codingHandlers } from './coding.ts';
 import { careHandlers, catalogOf } from './care.ts';
 import { dailyServerHandlers } from './daily-server.ts';
 import { certificateHandlers } from './certificates.ts';
@@ -373,6 +374,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     { name: 'docker', title: 'Docker', summary: 'Containers, Compose projects and game servers, each isolated under its own user.', cost: 'About 100 MB of memory per stack for its own Docker daemon, plus the containers.', needs: ['docker'] },
     { name: 'traffic', title: 'Traffic statistics', summary: 'Requests, errors and top pages per site, counted from the server’s logs. No cookies, no stored addresses.', cost: 'A few MB of disk per site.', needs: [] },
     { name: 'terminal', title: 'Site terminal', summary: 'A shell in the browser that runs as the user of one site, never as root. Opening it needs a confirmed identity.', cost: 'About 5 MB of memory while a terminal is open.', needs: [] },
+    { name: 'coding', title: 'Coding agents', summary: 'Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.', cost: 'Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.', needs: ['tmux'] },
     { name: 'ssh', title: 'SSH access', summary: 'Keys of a site can also open a shell over SSH, as the user of that site.', cost: 'About 5 MB of memory per open connection.', needs: [] },
     { name: 'uptime', title: 'Uptime checks', summary: 'Calls your sites regularly and alerts you when one is down.', cost: 'Almost nothing.', needs: [] },
     { name: 'assistant', title: 'AI assistant', summary: 'Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to the AI provider you choose. Needs the LLM Module.', cost: 'Almost nothing here; usage is billed by the provider.', needs: [] },
@@ -405,6 +407,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   ...logCheckHandlers,
   ...historyHandlers,
   ...terminalHandlers,
+  ...codingHandlers,
   ...careHandlers,
   ...dailyServerHandlers,
 };

@@ -2259,6 +2259,211 @@ paths:
                 items: {$ref: '#/components/schemas/KeptTerminal'}
         default: {$ref: '#/components/responses/Error'}
       x-feature: terminal
+  /coding:
+    get:
+      operationId: getCoding
+      summary: Coding agents, workspaces and consoles
+      x-role: admin
+      x-feature: coding
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Coding'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/tools/{tool}:
+    put:
+      operationId: installCodingTool
+      summary: Install a coding agent, or update it
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: tool
+        in: path
+        required: true
+        schema: {type: string, maxLength: 32}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removeCodingTool
+      summary: Delete the program of a coding agent
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: tool
+        in: path
+        required: true
+        schema: {type: string, maxLength: 32}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces:
+    post:
+      operationId: createWorkspace
+      summary: Create a workspace
+      x-role: admin
+      x-feature: coding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WorkspaceInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}:
+    delete:
+      operationId: deleteWorkspace
+      summary: Delete a workspace with its files
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/consoles:
+    post:
+      operationId: createConsole
+      summary: Add a console to a workspace
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CodingConsoleInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CodingConsole'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/consoles/{id}:
+    delete:
+      operationId: deleteConsole
+      summary: End a console and take it off the list; files stay
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/consoles/{id}/sleep:
+    post:
+      operationId: sleepConsole
+      summary: End the program of a console; opening it goes on with the last conversation
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/consoles/{id}/terminal:
+    post:
+      operationId: openConsole
+      summary: Show a console, and wake it if it sleeps
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TerminalSize'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Terminal'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/consoles/{id}/terminal/{terminal}:
+    get:
+      operationId: streamConsole
+      summary: Output of a console; the console goes on when this stream ends
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: terminal
+        in: path
+        required: true
+        schema: {type: string, maxLength: 64}
+      responses:
+        '200':
+          description: Stream
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: writeConsole
+      summary: Type into a console or change its size
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: terminal
+        in: path
+        required: true
+        schema: {type: string, maxLength: 64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TerminalInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
   /cron:
     get:
       operationId: listAllCron
@@ -5931,6 +6136,67 @@ components:
         data: {type: string, maxLength: 16384}
         size: {$ref: '#/components/schemas/TerminalSize'}
         keep: {type: boolean, description: Goes on when no page shows it, until it is opened again}
+    CodingTool:
+      type: object
+      required: [id, name, vendor, license, disk_mb, memory_mb, version, builtin]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        vendor: {type: string}
+        license: {type: string}
+        disk_mb: {type: integer}
+        memory_mb: {type: integer, description: At its start screen}
+        version: {type: string, description: Empty when it isn't installed}
+        builtin: {type: boolean, description: Always there}
+    CodingConsole:
+      type: object
+      required: [id, tool, folder, sleep_minutes, awake, memory_mb]
+      properties:
+        id: {type: integer, format: int64}
+        tool: {type: string}
+        folder: {type: string}
+        sleep_minutes: {type: integer}
+        awake: {type: boolean}
+        memory_mb: {type: integer}
+    CodingWorkspace:
+      type: object
+      required: [id, name, state, last_error, consoles]
+      properties:
+        id: {type: integer, format: int64}
+        name: {type: string}
+        state:
+          type: string
+          enum: [pending, ready, failed, deleting]
+        last_error: {type: string}
+        consoles:
+          type: array
+          items: {$ref: '#/components/schemas/CodingConsole'}
+    Coding:
+      type: object
+      required: [tools, workspaces, enough_memory, available_mb, console_mb, max_awake]
+      properties:
+        tools:
+          type: array
+          items: {$ref: '#/components/schemas/CodingTool'}
+        workspaces:
+          type: array
+          items: {$ref: '#/components/schemas/CodingWorkspace'}
+        enough_memory: {type: boolean, description: False when the server is too small for coding agents}
+        available_mb: {type: integer}
+        console_mb: {type: integer, description: Limit of one console with everything it starts}
+        max_awake: {type: integer}
+    WorkspaceInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 24}
+    CodingConsoleInput:
+      type: object
+      required: [tool, folder, sleep_minutes]
+      properties:
+        tool: {type: string, maxLength: 32}
+        folder: {type: string, maxLength: 200, description: 'Below the folder of the projects; "." is that itself'}
+        sleep_minutes: {type: integer, minimum: 0, maximum: 1440, description: 'Without output and viewer; 0: never'}
     KeptTerminal:
       type: object
       required: [id, site_id, site, opened_at]
@@ -9236,7 +9502,7 @@ components:
         at: {type: integer, format: int64}
     FeatureName:
       type: string
-      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota]
+      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota, coding]
     Feature:
       type: object
       required: [name, title, summary, enabled, cost, needs]

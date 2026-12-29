@@ -129,7 +129,7 @@ export function mockMiddleware() {
       check(world, request, operation);
       const call: Call = { world, params: Object.fromEntries(Object.entries(route.pattern.exec(url.pathname)?.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)])), query: url.searchParams, body: await readBody(request) };
       if (operation.operationId === 'streamEvents') return sendEvents(world, request, response);
-      if (operation.operationId === 'streamTerminal') return streamTerminal(call, response);
+      if (operation.operationId === 'streamTerminal' || operation.operationId === 'streamConsole') return streamTerminal(call, response);
       if (operation.operationId === 'askAssistant') return await answerAssistant(call, response);
 
       const status = Number(Object.keys(operation.responses).find((code) => code.startsWith('2')));

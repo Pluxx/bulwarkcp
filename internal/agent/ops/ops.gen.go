@@ -288,6 +288,17 @@ func (v Worker) Redact() Worker {
 	return v
 }
 
+type CodingTool struct {
+	ID      string `json:"id"`
+	Version string `json:"version"`
+}
+
+type CodingConsole struct {
+	ID        int64  `json:"id"`
+	Workspace string `json:"workspace"`
+	MemoryMB  int    `json:"memory_mb"`
+}
+
 type Finding struct {
 	Area    string `json:"area"`
 	Name    string `json:"name"`
@@ -5697,6 +5708,213 @@ func (v QuotaSetIn) Redact() QuotaSetIn {
 type QuotaSetOut struct {
 }
 
+type CodingStatusIn struct {
+}
+
+func (v CodingStatusIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingStatusIn) Redact() CodingStatusIn {
+	return v
+}
+
+type CodingStatusOut struct {
+	Tools       []CodingTool    `json:"tools"`
+	Consoles    []CodingConsole `json:"consoles"`
+	TotalMB     int             `json:"total_mb"`
+	AvailableMB int             `json:"available_mb"`
+}
+
+type CodingToolInstallIn struct {
+	Tool string `json:"tool"`
+}
+
+func (v CodingToolInstallIn) Validate() error {
+	if err := validate.CodingTool(v.Tool); err != nil {
+		return validate.Wrap("tool", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingToolInstallIn) Redact() CodingToolInstallIn {
+	return v
+}
+
+type CodingToolInstallOut struct {
+}
+
+type CodingToolRemoveIn struct {
+	Tool string `json:"tool"`
+}
+
+func (v CodingToolRemoveIn) Validate() error {
+	if err := validate.CodingTool(v.Tool); err != nil {
+		return validate.Wrap("tool", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingToolRemoveIn) Redact() CodingToolRemoveIn {
+	return v
+}
+
+type CodingToolRemoveOut struct {
+}
+
+type CodingWorkspaceCreateIn struct {
+	Name string `json:"name"`
+}
+
+func (v CodingWorkspaceCreateIn) Validate() error {
+	if err := validate.WorkspaceName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingWorkspaceCreateIn) Redact() CodingWorkspaceCreateIn {
+	return v
+}
+
+type CodingWorkspaceCreateOut struct {
+}
+
+type CodingWorkspaceDeleteIn struct {
+	Name string `json:"name"`
+}
+
+func (v CodingWorkspaceDeleteIn) Validate() error {
+	if err := validate.WorkspaceName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingWorkspaceDeleteIn) Redact() CodingWorkspaceDeleteIn {
+	return v
+}
+
+type CodingWorkspaceDeleteOut struct {
+}
+
+type CodingConsoleStartIn struct {
+	ID           int64  `json:"id"`
+	Workspace    string `json:"workspace"`
+	Tool         string `json:"tool"`
+	Folder       string `json:"folder"`
+	SleepMinutes int    `json:"sleep_minutes"`
+	Resume       bool   `json:"resume"`
+}
+
+func (v CodingConsoleStartIn) Validate() error {
+	if v.ID < 1 {
+		return validate.Errorf("id", "too small")
+	}
+	if v.ID > 1000000000 {
+		return validate.Errorf("id", "too large")
+	}
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.CodingTool(v.Tool); err != nil {
+		return validate.Wrap("tool", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if v.SleepMinutes < 0 {
+		return validate.Errorf("sleep_minutes", "too small")
+	}
+	if v.SleepMinutes > 1440 {
+		return validate.Errorf("sleep_minutes", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingConsoleStartIn) Redact() CodingConsoleStartIn {
+	return v
+}
+
+type CodingConsoleStartOut struct {
+}
+
+type CodingConsoleStopIn struct {
+	ID int64 `json:"id"`
+}
+
+func (v CodingConsoleStopIn) Validate() error {
+	if v.ID < 1 {
+		return validate.Errorf("id", "too small")
+	}
+	if v.ID > 1000000000 {
+		return validate.Errorf("id", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingConsoleStopIn) Redact() CodingConsoleStopIn {
+	return v
+}
+
+type CodingConsoleStopOut struct {
+}
+
+type CodingConsoleViewIn struct {
+	ID        int64  `json:"id"`
+	Workspace string `json:"workspace"`
+	Terminal  int    `json:"terminal"`
+}
+
+func (v CodingConsoleViewIn) Validate() error {
+	if v.ID < 1 {
+		return validate.Errorf("id", "too small")
+	}
+	if v.ID > 1000000000 {
+		return validate.Errorf("id", "too large")
+	}
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if v.Terminal < 0 {
+		return validate.Errorf("terminal", "too small")
+	}
+	if v.Terminal > 1048575 {
+		return validate.Errorf("terminal", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingConsoleViewIn) Redact() CodingConsoleViewIn {
+	return v
+}
+
+type CodingConsoleViewOut struct {
+}
+
+type CodingStopAllIn struct {
+}
+
+func (v CodingStopAllIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingStopAllIn) Redact() CodingStopAllIn {
+	return v
+}
+
+type CodingStopAllOut struct {
+}
+
 // Handler implements every operation.
 type Handler interface {
 	// SystemInfo: Handshake and basic facts.
@@ -6009,6 +6227,24 @@ type Handler interface {
 	QuotaSwitch(ctx context.Context, in QuotaSwitchIn) (QuotaSwitchOut, error)
 	// QuotaSet: The most that a site's files may take. 0 removes the limit.
 	QuotaSet(ctx context.Context, in QuotaSetIn) (QuotaSetOut, error)
+	// CodingStatus: Installed coding agents, and the consoles that are awake with their memory. Starts no program.
+	CodingStatus(ctx context.Context, in CodingStatusIn) (CodingStatusOut, error)
+	// CodingToolInstall: Install the newest version of a coding agent, or update it. Consoles go on with the old one until they start again.
+	CodingToolInstall(ctx context.Context, in CodingToolInstallIn) (CodingToolInstallOut, error)
+	// CodingToolRemove: Delete the program of a coding agent. Workspaces keep its settings.
+	CodingToolRemove(ctx context.Context, in CodingToolRemoveIn) (CodingToolRemoveOut, error)
+	// CodingWorkspaceCreate: Make the user and the folders of a workspace. It is no error when they exist.
+	CodingWorkspaceCreate(ctx context.Context, in CodingWorkspaceCreateIn) (CodingWorkspaceCreateOut, error)
+	// CodingWorkspaceDelete: End everything in a workspace and delete its user and files.
+	CodingWorkspaceDelete(ctx context.Context, in CodingWorkspaceDeleteIn) (CodingWorkspaceDeleteOut, error)
+	// CodingConsoleStart: Start a tool in a terminal that goes on without the panel. It is no error when it runs already.
+	CodingConsoleStart(ctx context.Context, in CodingConsoleStartIn) (CodingConsoleStartOut, error)
+	// CodingConsoleStop: End the program in a console with everything it started.
+	CodingConsoleStop(ctx context.Context, in CodingConsoleStopIn) (CodingConsoleStopOut, error)
+	// CodingConsoleView: Show a console on a pseudo-terminal that the panel has opened. site.terminal_end ends the view, never the console.
+	CodingConsoleView(ctx context.Context, in CodingConsoleViewIn) (CodingConsoleViewOut, error)
+	// CodingStopAll: End all consoles.
+	CodingStopAll(ctx context.Context, in CodingStopAllIn) (CodingStopAllOut, error)
 }
 
 // Table maps operation names to handlers.
@@ -6169,6 +6405,15 @@ func Table(h Handler) map[string]Op {
 		"quota.status":              define(false, 30*time.Second, h.QuotaStatus),
 		"quota.switch":              define(true, 1800*time.Second, h.QuotaSwitch),
 		"quota.set":                 define(true, 30*time.Second, h.QuotaSet),
+		"coding.status":             define(false, 30*time.Second, h.CodingStatus),
+		"coding.tool_install":       define(true, 1800*time.Second, h.CodingToolInstall),
+		"coding.tool_remove":        define(true, 900*time.Second, h.CodingToolRemove),
+		"coding.workspace_create":   define(true, 60*time.Second, h.CodingWorkspaceCreate),
+		"coding.workspace_delete":   define(true, 600*time.Second, h.CodingWorkspaceDelete),
+		"coding.console_start":      define(true, 60*time.Second, h.CodingConsoleStart),
+		"coding.console_stop":       define(true, 60*time.Second, h.CodingConsoleStop),
+		"coding.console_view":       define(true, 30*time.Second, h.CodingConsoleView),
+		"coding.stop_all":           define(true, 60*time.Second, h.CodingStopAll),
 	}
 }
 
@@ -6945,4 +7190,49 @@ func (c *Client) QuotaSwitch(ctx context.Context, in QuotaSwitchIn) (QuotaSwitch
 // QuotaSet: The most that a site's files may take. 0 removes the limit.
 func (c *Client) QuotaSet(ctx context.Context, in QuotaSetIn) (QuotaSetOut, error) {
 	return call[QuotaSetIn, QuotaSetOut](ctx, c, "quota.set", 30*time.Second, in)
+}
+
+// CodingStatus: Installed coding agents, and the consoles that are awake with their memory. Starts no program.
+func (c *Client) CodingStatus(ctx context.Context, in CodingStatusIn) (CodingStatusOut, error) {
+	return call[CodingStatusIn, CodingStatusOut](ctx, c, "coding.status", 30*time.Second, in)
+}
+
+// CodingToolInstall: Install the newest version of a coding agent, or update it. Consoles go on with the old one until they start again.
+func (c *Client) CodingToolInstall(ctx context.Context, in CodingToolInstallIn) (CodingToolInstallOut, error) {
+	return call[CodingToolInstallIn, CodingToolInstallOut](ctx, c, "coding.tool_install", 1800*time.Second, in)
+}
+
+// CodingToolRemove: Delete the program of a coding agent. Workspaces keep its settings.
+func (c *Client) CodingToolRemove(ctx context.Context, in CodingToolRemoveIn) (CodingToolRemoveOut, error) {
+	return call[CodingToolRemoveIn, CodingToolRemoveOut](ctx, c, "coding.tool_remove", 900*time.Second, in)
+}
+
+// CodingWorkspaceCreate: Make the user and the folders of a workspace. It is no error when they exist.
+func (c *Client) CodingWorkspaceCreate(ctx context.Context, in CodingWorkspaceCreateIn) (CodingWorkspaceCreateOut, error) {
+	return call[CodingWorkspaceCreateIn, CodingWorkspaceCreateOut](ctx, c, "coding.workspace_create", 60*time.Second, in)
+}
+
+// CodingWorkspaceDelete: End everything in a workspace and delete its user and files.
+func (c *Client) CodingWorkspaceDelete(ctx context.Context, in CodingWorkspaceDeleteIn) (CodingWorkspaceDeleteOut, error) {
+	return call[CodingWorkspaceDeleteIn, CodingWorkspaceDeleteOut](ctx, c, "coding.workspace_delete", 600*time.Second, in)
+}
+
+// CodingConsoleStart: Start a tool in a terminal that goes on without the panel. It is no error when it runs already.
+func (c *Client) CodingConsoleStart(ctx context.Context, in CodingConsoleStartIn) (CodingConsoleStartOut, error) {
+	return call[CodingConsoleStartIn, CodingConsoleStartOut](ctx, c, "coding.console_start", 60*time.Second, in)
+}
+
+// CodingConsoleStop: End the program in a console with everything it started.
+func (c *Client) CodingConsoleStop(ctx context.Context, in CodingConsoleStopIn) (CodingConsoleStopOut, error) {
+	return call[CodingConsoleStopIn, CodingConsoleStopOut](ctx, c, "coding.console_stop", 60*time.Second, in)
+}
+
+// CodingConsoleView: Show a console on a pseudo-terminal that the panel has opened. site.terminal_end ends the view, never the console.
+func (c *Client) CodingConsoleView(ctx context.Context, in CodingConsoleViewIn) (CodingConsoleViewOut, error) {
+	return call[CodingConsoleViewIn, CodingConsoleViewOut](ctx, c, "coding.console_view", 30*time.Second, in)
+}
+
+// CodingStopAll: End all consoles.
+func (c *Client) CodingStopAll(ctx context.Context, in CodingStopAllIn) (CodingStopAllOut, error) {
+	return call[CodingStopAllIn, CodingStopAllOut](ctx, c, "coding.stop_all", 60*time.Second, in)
 }

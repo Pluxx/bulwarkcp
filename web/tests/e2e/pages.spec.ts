@@ -5,7 +5,7 @@ const PAGES: [string, string, Start?][] = [
   ['login', '/login', { state: 'anonymous' }],
   ['second step', '/login', { state: 'second_factor' }],
   ['enroll', '/enroll', { state: 'enroll' }],
-  ...['/', '/sites', '/sites/new', '/jobs', '/account', '/account/sessions', '/account/tokens', '/monitoring', '/monitoring/alerts', '/settings', '/settings/access', '/settings/features', '/monitoring/uptime', '/monitoring/channels', '/system', '/system/updates', '/system/components', '/system/components?tab=node', '/system/components?tab=packages', '/system/components?tab=modules', '/monitoring/log-check', '/monitoring/log-check?tab=settings', '/system/cron', '/system/processes', '/system/ports', '/system/benchmark', '/security', '/audit', '/users', '/agents', '/agents/access', '/agents/activity', '/agents/settings', '/databases', '/certificates', '/certificates/dns-accounts', '/backups', '/backups?site=2', '/backups/targets', '/firewall', '/firewall?tab=blocks', '/firewall?tab=bans', '/settings?tab=certificates', '/docker', '/docker/new', '/docker/new?app=minecraft-java', '/docker/new?app=uptime-kuma', '/docker/new?app=compose', '/docker/1', '/docker/1?tab=logs', '/docker/1?tab=console', '/docker/1?tab=settings', '/docker/1?tab=files', '/docker/1?tab=backups', '/docker/1?tab=module-minecraft-mods'].map((path): [string, string] => [path, path]),
+  ...['/', '/sites', '/sites/new', '/jobs', '/account', '/account/sessions', '/account/tokens', '/monitoring', '/monitoring/alerts', '/settings', '/settings/access', '/settings/features', '/monitoring/uptime', '/monitoring/channels', '/system', '/system/updates', '/system/components', '/system/components?tab=node', '/system/components?tab=packages', '/system/components?tab=modules', '/monitoring/log-check', '/monitoring/log-check?tab=settings', '/system/cron', '/system/processes', '/system/ports', '/system/benchmark', '/security', '/audit', '/users', '/agents', '/agents/access', '/agents/activity', '/agents/settings', '/databases', '/certificates', '/certificates/dns-accounts', '/backups', '/backups?site=2', '/backups/targets', '/firewall', '/firewall?tab=blocks', '/firewall?tab=bans', '/settings?tab=certificates', '/docker', '/docker/new', '/docker/new?app=minecraft-java', '/docker/new?app=uptime-kuma', '/docker/new?app=compose', '/docker/1', '/docker/1?tab=logs', '/docker/1?tab=console', '/docker/1?tab=settings', '/docker/1?tab=files', '/docker/1?tab=backups', '/docker/1?tab=module-minecraft-mods', '/coding', '/coding/1', '/coding/1?tab=12'].map((path): [string, string] => [path, path]),
   ['first steps', '/', { empty: '1' }],
   ['new site without features', '/sites/new?kind=wordpress', { features: 'none' }],
   ['AI without its module', '/agents/settings', { module: 'missing' }],
@@ -15,6 +15,7 @@ const PAGES: [string, string, Start?][] = [
   ['a stack without backups', '/docker/1?tab=backups', { scripts: 'unplanned' }],
   ['backups without a target', '/docker/1?tab=backups', { scripts: 'untargeted' }],
   ['no modules', '/system/components?tab=modules', { scripts: 'none' }],
+  ['coding switched off', '/coding', { features: 'none' }],
   ['docker switched off', '/docker', { features: 'none' }],
   ['not found', '/nothing/here'],
 ];
@@ -37,7 +38,7 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-const SECTIONS = ['docker', 'databases', 'certificates', 'backups', 'firewall', 'security', 'system', 'agents', 'users', 'audit', 'settings', 'sites/1', 'sites/trash', 'monitoring/uptime'];
+const SECTIONS = ['docker', 'coding', 'databases', 'certificates', 'backups', 'firewall', 'security', 'system', 'agents', 'users', 'audit', 'settings', 'sites/1', 'sites/trash', 'monitoring/uptime'];
 test('every section has a page with its own title', async ({ page, start }) => {
   await start();
   for (const section of SECTIONS) {
@@ -56,7 +57,7 @@ test('features that are off disappear and are not asked for', async ({ page, sta
   await settled(page);
   const nav = page.getByRole('navigation', { name: 'Sections' });
   await expect(nav.getByRole('link', { name: 'Sites' })).toBeVisible();
-  for (const name of ['Docker', 'Databases', 'AI & agents']) await expect(nav.getByRole('link', { name })).toHaveCount(0);
+  for (const name of ['Docker', 'Databases', 'AI access']) await expect(nav.getByRole('link', { name })).toHaveCount(0);
   await page.goto('/sites/new');
   await page.getByRole('radio', { name: 'WordPress' }).check();
   await expect(page.getByText('Databases and LDB is switched off.')).toBeVisible();

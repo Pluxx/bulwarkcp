@@ -26,7 +26,11 @@ var (
 			return SetStackState(ctx, r.Deps, a.StackID, StackFailed, "It was not deleted. Save its settings to go on with it, or delete it again.")
 		}),
 		"database.create": decoded(takeBackDatabase),
-		"site.clone":      decoded(takeBackClone),
+		workspaceKind: decoded(func(ctx context.Context, r *Run, a WorkspaceArgs) error {
+			_, err := r.Store.SetWorkspaceState(ctx, db.SetWorkspaceStateParams{State: WorkspaceFailed, LastError: "The job was canceled. Delete the workspace to start over.", ID: a.ID})
+			return errors.Join(err, PublishCoding(ctx, r.Deps))
+		}),
+		"site.clone": decoded(takeBackClone),
 		"site.app": decoded(func(ctx context.Context, r *Run, a AppArgs) error {
 			return restoreConfig(ctx, r, a.SiteID, a.Applied, a.Previous)
 		}),

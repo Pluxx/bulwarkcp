@@ -45,10 +45,15 @@ func (a *Agent) SiteTerminal(ctx context.Context, in ops.SiteTerminalIn) (out op
 		return out, err
 	}
 	defer release()
-	props := append(siteops.Sandbox(in.Name), siteops.EnvironmentFile(in.Name), "BindsTo=bulwarkcp-api.service", "RuntimeMaxSec=8h", "TimeoutStopSec=5", "SendSIGHUP=yes",
-		"StandardInput=tty", "StandardOutput=tty", "StandardError=tty", "TTYPath="+device)
+	props := append(siteops.Sandbox(in.Name), siteops.EnvironmentFile(in.Name))
+	props = append(props, terminalProps(device)...)
 	args := []string{in.Name, siteops.PHPBinary(lastPHPVersion(in.Name)), siteops.SearchPath()}
 	return out, exec.Detach(ctx, terminalUnit(in.Terminal), exec.Cmd{Bin: exec.SiteShell, Args: args}, props...)
+}
+
+// terminalProps let a unit live on a terminal of the panel, and no longer than that.
+func terminalProps(device string) []string {
+	return []string{"BindsTo=bulwarkcp-api.service", "RuntimeMaxSec=8h", "TimeoutStopSec=5", "SendSIGHUP=yes", "StandardInput=tty", "StandardOutput=tty", "StandardError=tty", "TTYPath=" + device}
 }
 
 func (a *Agent) SiteTerminalEnd(_ context.Context, in ops.SiteTerminalEndIn) (out ops.SiteTerminalEndOut, err error) {

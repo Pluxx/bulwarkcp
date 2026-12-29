@@ -60,12 +60,53 @@ table inet bulwarkcp_local {
 		fib daddr type != unicast reject comment "Also the public addresses of this server"
 	}
 {{- end}}
+{{- with .Workspaces}}
+	set workspaces {
+		type uid
+		elements = { {{template "ports" .}} }
+	}
+	# A local connection of a workspace carries the number of its user, so that the answer shows whether both ends belong to it.
+	map workspace_marks {
+		type uid : mark
+		elements = { {{range $i, $u := .}}{{if $i}}, {{end}}{{$u}} : {{$u}}{{end}} }
+	}
+	set marks {
+		type mark
+		elements = { {{template "ports" .}} }
+	}
+	set same_workspace {
+		type uid . mark
+		elements = { {{range $i, $u := .}}{{if $i}}, {{end}}{{$u}} . {{$u}}{{end}} }
+	}
+	chain workspace_answer {
+		meta skuid . ct mark @same_workspace accept
+		tcp flags & rst == rst accept comment "Nobody listens"
+		meta l4proto { icmp, ipv6-icmp } accept
+		drop
+	}
+	chain workspace {
+		ct direction reply goto workspace_answer
+		meta l4proto { tcp, udp } th dport 53 accept
+		meta l4proto { tcp, udp } th dport { {{template "ports" $.ServicePorts}} } fib daddr type local reject
+		ip daddr != 127.0.0.0/8 tcp dport { 80, 443 } fib daddr type local accept comment "Websites of this server"
+		ip6 daddr != ::1 tcp dport { 80, 443 } fib daddr type local accept
+		meta l4proto udp fib daddr type local reject comment "A datagram arrives without an answer, so nothing would tell who gets it"
+		fib daddr type local ct mark set meta skuid map @workspace_marks accept
+		ip daddr { {{$.ClosedToFetch4}} } reject
+		ip6 daddr { {{$.ClosedToFetch6}} } reject
+		fib daddr type != unicast reject
+	}
+{{- end}}
 
 	# Everybody else, such as nginx, root and people's SSH logins, is not affected.
 	chain output {
 		type filter hook output priority filter; policy accept;
 {{- if .Builds}}
 		meta skuid @builds goto build
+{{- end}}
+{{- if .Workspaces}}
+		ct direction reply ct mark @marks goto workspace_answer
+		meta skuid @workspaces goto workspace
 {{- end}}
 		meta skuid @tenants goto tenant
 		meta skuid 61184-65519 meta skgid 65534 goto fetch comment "Git and benchmarks: strangers choose the address"

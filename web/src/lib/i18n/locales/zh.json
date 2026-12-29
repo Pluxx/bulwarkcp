@@ -1634,7 +1634,8 @@
    "off": "关闭",
    "onlyOwner": "仅所有者可开启或关闭功能。",
    "offMail": "网站将无法再通过您的邮件服务商发送邮件。",
-   "offQuota": "文件系统将不再阻止达到限额的网站写入。每小时的统计会继续，所有文件都会保留。"
+   "offQuota": "文件系统将不再阻止达到限额的网站写入。每小时的统计会继续，所有文件都会保留。",
+   "offCoding": "所有控制台都会立即结束。工作区及其文件、已安装的智能体会保留。"
   },
   "settings.general": {
    "security": "安全",
@@ -3202,12 +3203,13 @@
    "security": "安全",
    "monitoring": "监控",
    "system": "系统",
-   "agents": "AI 与智能体",
+   "agents": "AI 访问",
    "users": "用户",
    "audit": "审计日志",
    "settings": "设置",
    "files": "文件",
-   "terminal": "终端"
+   "terminal": "终端",
+   "coding": "智能体"
   },
   "nav.groups": {
    "hosting": "托管",
@@ -3230,7 +3232,8 @@
    "audit": "历史 操作人 审计",
    "settings": "常规 电子邮件 报告 设置",
    "files": "文件 编辑器 上传 文件夹",
-   "terminal": "终端 命令行 控制台 shell ssh"
+   "terminal": "终端 命令行 控制台 shell ssh",
+   "coding": "编程 claude code codex opencode ai 工作区 控制台 tmux"
   },
   "palette.places": {
    "updates": "更新",
@@ -3456,7 +3459,7 @@
    "tokens": "API 令牌"
   },
   "agents.layout": {
-   "title": "AI 与智能体",
+   "title": "AI 访问",
    "changes": "建议的更改",
    "agents": "智能体",
    "activity": "活动",
@@ -3632,9 +3635,14 @@
    "text": "位于此网站文件夹中的命令行。以网站自身的用户身份运行，绝不使用 root，且无法访问其他网站。",
    "suspended": "网站已暂停。恢复网站后即可打开终端。",
    "open": "打开终端",
-   "again": "再次打开",
-   "close": "关闭",
    "label": "{site} 的终端",
+   "leaveTitle": "关闭终端？",
+   "keepText": "终端可以在后台继续运行，在您退出登录前可在右上角找到。结束终端会停止其中的所有程序。",
+   "keep": "继续运行",
+   "end": "结束终端",
+   "kept": "终端在后台继续运行，可在右上角找到。"
+  },
+  "terminal.panel": {
    "opening": "正在打开…",
    "on": "已打开",
    "off": "已关闭",
@@ -3645,18 +3653,15 @@
    "noPaste": "浏览器不允许读取剪贴板，请改按 Ctrl+V。",
    "reader": "屏幕阅读器",
    "keys": "Ctrl+C 复制所选内容；未选择内容时则停止程序。Ctrl+V 粘贴。Ctrl+Shift+X 退出终端。",
-   "linesTitle": "粘贴 {n} 行？",
-   "lines": "终端中的程序会立即逐行执行。",
-   "leaveTitle": "关闭终端？",
-   "keepText": "终端可以在后台继续运行，在您退出登录前可在右上角找到。结束终端会停止其中的所有程序。",
-   "keep": "继续运行",
-   "end": "结束终端",
-   "kept": "终端在后台继续运行，可在右上角找到。",
    "extra": "附加按键",
    "up": "向上箭头",
    "down": "向下箭头",
    "left": "向左箭头",
-   "right": "向右箭头"
+   "right": "向右箭头",
+   "linesTitle": "粘贴 {n} 行？",
+   "lines": "终端中的程序会立即逐行执行。",
+   "again": "再次打开",
+   "close": "关闭"
   },
   "overview.hardware": {
    "title": "硬件",
@@ -5744,6 +5749,92 @@
    "saved": "先备份堆栈。如果新版本无法运行，将连同数据恢复到上一版本。在此期间，应用会中断。",
    "unsaved": "此堆栈没有备份计划，因此不会事先备份。如果新版本无法运行，将恢复上一版本，但它可能无法识别新版本更改过的数据。在此期间，应用会中断。",
    "big": "这是一次大幅更新。请先阅读应用的发布说明。"
+  },
+  "coding.add": {
+   "title": "添加控制台",
+   "tool": "程序",
+   "folder": "项目文件夹",
+   "folderHelp": "位于“work”下。如果不存在则会创建。点号表示“work”本身。",
+   "sleep": "在以下时间后休眠",
+   "sleepHelp": "程序没有输出且无人查看时也会计时。休眠时不占用内存，打开智能体后会接着上次的对话继续。",
+   "minutes": "{count} 分钟",
+   "hours": "{count} 小时",
+   "never": "不休眠",
+   "missing": "请先在“智能体”页面安装智能体，然后在此选择。",
+   "cancel": "取消"
+  },
+  "coding": {
+   "title": "智能体",
+   "create": "创建工作区",
+   "small": "此服务器的内存不足 2 GB。编程智能体需要更多内存，因此无法在此启动控制台。",
+   "room": "最多 {most} 个控制台中，有 {awake} 个处于唤醒状态。每个最多可使用 {each} 内存，当前可用 {free}。"
+  },
+  "coding.console": {
+   "label": "控制台 {name}",
+   "awake": "已唤醒",
+   "asleep": "已休眠",
+   "memory": "{memory} 内存",
+   "open": "打开",
+   "wake": "唤醒",
+   "goesOn": "离开此页面或关闭浏览器后，程序仍会继续运行。",
+   "sleeps": "它目前不占用内存。智能体会接着上次的对话，Shell 则重新开始。",
+   "sleep": "休眠",
+   "sleepTitle": "要让此控制台休眠吗？",
+   "sleepText": "其中的程序及启动的所有内容都会立即结束。文件会保留。",
+   "remove": "删除",
+   "removeTitle": "删除此控制台？",
+   "removeText": "其程序会结束。项目文件和智能体的对话都会保留。"
+  },
+  "coding.create": {
+   "title": "创建工作区",
+   "name": "名称",
+   "help": "同一工作区中的项目可以互相读取。",
+   "bad": "使用 1 至 24 个小写字母和数字，并以字母开头。",
+   "cancel": "取消"
+  },
+  "coding.tools": {
+   "title": "程序",
+   "text": "只安装您使用的内容。请在控制台内使用您自己的账户登录。",
+   "install": "安装",
+   "update": "检查更新",
+   "remove": "删除",
+   "working": "正在处理…",
+   "of": "{action}: {name}",
+   "version": "版本 {version}",
+   "missing": "未安装",
+   "size": "磁盘 {disk}，启动时内存 {memory}",
+   "license": "许可证：{license}",
+   "proprietary": "专有许可，条款以供应商为准",
+   "data": "它读取的内容会发送给 {vendor}。",
+   "dataChoice": "它读取的内容会发送给您在其中选择的 AI 服务商。",
+   "removeTitle": "删除 {name}？",
+   "removeText": "其控制台会结束。项目、登录信息和对话会保留在工作区中。"
+  },
+  "coding.workspaces": {
+   "title": "工作区",
+   "text": "每个工作区有自己的用户和文件夹。其中的任何内容都无法看到网站、数据库或其他工作区。",
+   "none": "还没有工作区",
+   "noneText": "为一个项目创建一个，或为所有可以互相查看的项目创建一个。",
+   "create": "创建工作区",
+   "empty": "无控制台",
+   "consoles": "{count} 个控制台",
+   "running": "{count} 个已唤醒",
+   "deleting": "正在删除",
+   "remove": "删除 {name}"
+  },
+  "coding.workspace": {
+   "coding": "智能体",
+   "add": "添加控制台",
+   "remove": "删除工作区",
+   "consoles": "控制台",
+   "none": "还没有控制台",
+   "noneText": "控制台会在您离开时让程序继续运行。可以用 Shell 克隆项目，或用智能体开始。",
+   "gone": "此工作区不存在，或尚未就绪。"
+  },
+  "coding.remove": {
+   "title": "删除工作区 {name}？",
+   "body": "其控制台会结束，其中的所有文件（项目、登录信息和对话）都会被删除。面板备份不包含这些内容，请先推送您的工作。",
+   "action": "删除工作区"
   }
  },
  "server": {
@@ -8599,6 +8690,35 @@
   "Which mods are on": "已启用的模组",
   "You find it in your profile on factorio.com": "您可以在 factorio.com 的个人资料中找到",
   "Open the sign-in page for every address": "向所有地址开放登录页面",
-  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "任何人都可以打开 {0} 的登录页面；每个账户都有双重验证保护。"
+  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "任何人都可以打开 {0} 的登录页面；每个账户都有双重验证保护。",
+  "A workspace with this name exists already.": "已存在同名工作区。",
+  "About 2 MB of memory for each console that is awake, and 2 MB of disk space.": "每个处于唤醒状态的控制台约占用 2 MB 内存和 2 MB 磁盘空间。",
+  "BulwarkCP workspace": "BulwarkCP 工作区",
+  "Choose one of the tools.": "请选择一种工具。",
+  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code、Codex 和 OpenCode 运行在常驻控制台中，每个工作区都位于独立的用户下。您只需安装想要的内容，并使用自己的账户登录。",
+  "Coding agents": "编程智能体",
+  "Coding agents are switched off. An owner can switch them on under Settings, Features, which installs this.": "编程智能体已关闭。所有者可以在“设置”的“功能”中开启，开启后会进行安装。",
+  "Coding agents need a server with at least 2 GB of memory.": "编程智能体需要内存至少为 2 GB 的服务器。",
+  "Create workspace {0}": "创建工作区 {0}",
+  "Delete workspace {0} and its files": "删除工作区 {0} 及其文件",
+  "Downloading {0} {1}": "正在下载 {0} {1}",
+  "Ending the consoles": "正在结束控制台",
+  "Find the workspace: {0}": "查找工作区：{0}",
+  "Not a known coding agent.": "不是已知的编程智能体。",
+  "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "控制台唤醒前不占用任何资源；唤醒后智能体约占用 110 至 370 MB 内存，其启动的内容还会占用更多。",
+  "Only {0} MB of memory are available, and a console starts only when there are {1} MB. Put another one to sleep, or stop something else.": "当前仅有 {0} MB 内存可用，而控制台只有在有 {1} MB 时才能启动。请让另一个控制台休眠，或停止其他内容。",
+  "Remove {0}": "删除 {0}",
+  "The system user {0} exists but does not belong to a workspace.": "系统用户 {0} 存在，但不属于任何工作区。",
+  "There are too many workspaces. Delete one first.": "工作区过多。请先删除一个。",
+  "This tool has a console in this folder already. Two would mix up their conversations.": "此工具在此文件夹中已有控制台。两个控制台会混淆彼此的对话。",
+  "This workspace has too many consoles. Remove one first.": "此工作区的控制台过多。请先删除一个。",
+  "This workspace is not ready.": "此工作区尚未就绪。",
+  "Use 1 to 24 small letters and digits, a letter first.": "使用 1 至 24 个小写字母和数字，并以字母开头。",
+  "Use a folder inside the workspace, such as shop or clients/shop.": "请使用工作区内的文件夹，例如 shop 或 clients/shop。",
+  "{0} consoles are awake, which is the limit for the memory of this server. Put one to sleep first.": "已有 {0} 个控制台处于唤醒状态，达到了此服务器内存的上限。请先让一个休眠。",
+  "{0} has no version for this processor.": "{0} 没有适用于此处理器的版本。",
+  "{0} needs {1} MB of free disk space for its installation, so that 2 GB stay free, and there are {2} MB.": "{0} 的安装需要 {1} MB 可用磁盘空间以保留 2 GB 空闲，而当前只有 {2} MB。",
+  "{0} {1} is the newest version already": "{0} {1} 已经是最新版本",
+  "The job was canceled. Delete the workspace to start over.": "任务已取消。请删除工作区后重新开始。"
  }
 }

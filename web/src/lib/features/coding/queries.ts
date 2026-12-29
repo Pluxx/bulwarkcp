@@ -1,0 +1,17 @@
+import { queryOptions } from '@tanstack/svelte-query';
+import { api, ok } from '#lib/api/client.ts';
+import type { Schemas } from '#lib/api/types.ts';
+import { keys } from '#lib/keys.ts';
+
+export type Coding = Schemas['Coding'];
+export type Tool = Schemas['CodingTool'];
+export type Workspace = Schemas['CodingWorkspace'];
+export type Console = Schemas['CodingConsole'];
+
+export const codingOptions = () => queryOptions({ queryKey: keys.coding, queryFn: () => ok(api.GET('/coding')) });
+
+export const isReady = ({ version, builtin }: Tool) => builtin || version !== '';
+export const toolName = (tools: Tool[], id: string) => tools.find((tool) => tool.id === id)?.name ?? id;
+export const awake = (workspaces: Workspace[]) => workspaces.flatMap(({ consoles }) => consoles).filter((console) => console.awake);
+/** "." is the folder of all projects. */
+export const consoleName = (tools: Tool[], { tool, folder }: Console) => (folder === '.' ? toolName(tools, tool) : `${toolName(tools, tool)} · ${folder}`);

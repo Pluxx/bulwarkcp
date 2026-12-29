@@ -452,7 +452,7 @@ var components = []component{
 	// The package of the panel needs these three, so they are always there.
 	{"nginx", "nginx", fromDistribution, ""}, {"ssh", "OpenSSH", fromDistribution, ""}, {"git", "Git", fromDistribution, "/usr/bin/git"},
 	{"restic", "restic", fromDistribution, "/usr/bin/restic"}, {"rclone", "rclone", "rclone.org", "/opt/bulwarkcp/rclone/rclone"},
-	{"smartmontools", "smartmontools", fromDistribution, "/usr/sbin/smartctl"}, {"composer", "Composer", "getcomposer.org", "/usr/local/bin/composer"},
+	{"tmux", "tmux", fromDistribution, "/usr/bin/tmux"}, {"smartmontools", "smartmontools", fromDistribution, "/usr/sbin/smartctl"}, {"composer", "Composer", "getcomposer.org", "/usr/local/bin/composer"},
 	{"wp-cli", "WP-CLI", "wp-cli.org", "/usr/local/bin/wp"},
 	{"node20", "Node.js 20", "nodejs.org", ""}, {"node22", "Node.js 22", "nodejs.org", ""}, {"node24", "Node.js 24", "nodejs.org", ""}, {"node26", "Node.js 26", "nodejs.org", ""},
 }
@@ -570,6 +570,9 @@ func (s *Server) ownSites(ctx context.Context, names []string) ([]string, error)
 func (s *Server) serverFeature(ctx context.Context, name string) error {
 	if name == "rclone" && !features.Enabled(ctx, s.Store, "cloud") {
 		return errCloudOff
+	}
+	if name == "tmux" && !features.Enabled(ctx, s.Store, "coding") {
+		return problem(http.StatusConflict, "feature_off", "Coding agents are switched off. An owner can switch them on under Settings, Features, which installs this.")
 	}
 	if name == "smartmontools" && !features.Enabled(ctx, s.Store, "diskhealth") {
 		return problem(http.StatusConflict, "feature_off", "Disk health is switched off. An owner can switch it on under Settings, Features, which installs this.")

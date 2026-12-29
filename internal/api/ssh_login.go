@@ -216,7 +216,7 @@ func (s *Server) sshLogin(ctx context.Context, conn *net.UnixConn) {
 			_ = shell.device.Close()
 			return
 		}
-		s.endShell(shell.device, shell.number, shell.key.SiteID, shell.actor())
+		s.endShell(shell.device, shell.number, shell.actor())
 	}()
 	defer conn.Close() // the person needn't wait for the end of the programs
 	if reason, intact := s.runSSHShell(ctx, shell); intact {
@@ -288,7 +288,7 @@ func (s *Server) startSSHShell(ctx context.Context, shell *sshShell, size sshlog
 		_, err = s.Agent.SiteTerminal(ops.WithActor(context.WithoutCancel(ctx), shell.actor()), ops.SiteTerminalIn{Name: shell.key.Site, Terminal: shell.number})
 	}
 	if err != nil {
-		s.endShell(shell.device, shell.number, siteID, shell.actor())
+		s.endShell(shell.device, shell.number, shell.actor())
 		return err
 	}
 	shell.touch()

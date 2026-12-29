@@ -479,10 +479,10 @@ def ldb_signs_in():
 
 
 class Terminal:
-    """A shell of a site: output in one long answer, input in requests."""
+    """A shell of a site or a console: output in one long answer, input in requests."""
 
-    def __init__(self, browser, site, kept=None):
-        self.browser, self.path, self.text, self.ended = browser, f"/sites/{site}/terminal", "", False
+    def __init__(self, browser, site, kept=None, place="sites"):
+        self.browser, self.path, self.text, self.ended = browser, f"/{place}/{site}/terminal", "", False
         self.path += "/" + (kept or browser.call("POST", self.path, {"cols": 100, "rows": 30})["id"])
         self.stream = browser.open(urllib.request.Request(BASE + "/api" + self.path), timeout=60)
         threading.Thread(target=self.read, daemon=True).start()
@@ -2120,6 +2120,116 @@ def answers(port):
             return True
         time.sleep(2)
     return False
+
+
+@extra
+def coding_agents():
+    """Real tools without an account: isolation, sleep, and what stays when the panel restarts or the feature goes."""
+    owner.call("GET", "/coding", want=403)
+    owner.job("PUT", "/features/coding", {"enabled": True}, timeout=600)
+    if not pathlib.Path("/usr/bin/tmux").exists():
+        raise AssertionError("tmux is missing")
+    for name in ("demo", "other"):
+        owner.job("POST", "/coding/workspaces", {"name": name})
+    find = lambda: {w["name"]: w for w in owner.call("GET", "/coding")["workspaces"]}
+    demo, other = find()["demo"], find()["other"]
+    assert demo["state"] == "ready", demo
+    add = lambda workspace, tool, folder=".", sleep=0: owner.call("POST", f"/coding/workspaces/{workspace['id']}/consoles", {"tool": tool, "folder": folder, "sleep_minutes": sleep})["id"]
+    show = lambda number: Terminal(owner, number, place="coding/consoles")
+    stop = lambda number: owner.call("POST", f"/coding/consoles/{number}/sleep", want=204)
+    cut = lambda shell: shell.stream.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+    awake = lambda: {c["id"] for w in find().values() for c in w["consoles"] if c["awake"]}
+
+    number = add(demo, "shell", "clients/shop")
+    shell = show(number)
+    time.sleep(1)
+    assert "a_demo" in shell.run("id -un") and "/srv/agents/demo/work/clients/shop" in shell.run("pwd"), shell.text[-600:]
+    assert "demo" in shell.run("ls /srv/agents") and "other" not in shell.run("ls /srv/agents") and "sites" not in shell.run("ls /srv")
+    for secret in ("cat /etc/shadow", "ls /var/lib/bulwarkcp", "ls /etc/bulwarkcp", "ls /srv/agents/other/work", "ls /srv/sites", "ls /root", "sudo -n true && echo root", "ls /run/bulwarkcp/agent.sock"):
+        answer = shell.run(f"({secret}) 2>/dev/null")
+        assert not answer, (secret, answer)
+    reach = lambda host, port: "yes" in shell.run(f"timeout 3 bash -c 'true </dev/tcp/{host}/{port}' 2>/dev/null && echo y''es")
+    assert not reach("127.0.0.1", 8443) and not reach("127.0.0.1", 3306) and not reach("127.0.0.1", 22), "a console reaches programs of the server"
+    assert not shell.run("ls /run/mysqld/mysqld.sock 2>/dev/null && (echo 'SELECT 1' | mariadb -N 2>/dev/null)").endswith("1"), "a console reaches the databases"
+    shell.type("(python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &)\r")
+    time.sleep(1.5)
+    assert reach("127.0.0.1", 8099), "a console can't use its own server"
+    with contextlib.closing(socket.socket(socket.AF_INET, socket.SOCK_DGRAM)) as service:
+        service.bind(("127.0.0.1", 9753))
+        service.settimeout(2)
+        shell.run("echo x >/dev/udp/127.0.0.1/9753")
+        try:
+            service.recv(8)
+            raise AssertionError("a datagram of a console reached a program of the server")
+        except TimeoutError:
+            pass
+    assert shell.run("getent hosts registry.npmjs.org"), "no names"
+    neighbour = add(other, "shell")
+    second = show(neighbour)
+    time.sleep(1)
+    assert "yes" not in second.run("timeout 3 bash -c 'true </dev/tcp/127.0.0.1/8099' 2>/dev/null && echo y''es"), "workspaces reach each other"
+    assert "http.server" not in second.run("ps aux"), "workspaces see each other's processes"
+    assert awake() == {number, neighbour}, find()
+    third = add(other, "shell", "third")
+    owner.call("POST", f"/coding/consoles/{third}/terminal", {"cols": 80, "rows": 24}, want=409)  # the limit of a server with 3 GB
+    stop(neighbour)
+    second.until(lambda: second.ended, "end after sleep")
+
+    # It goes on without a page and without the panel, and shows what it printed meanwhile.
+    shell.run("MARK=kept; for i in $(seq 80); do echo row$i; done")
+    cut(shell)
+    until(lambda: not sh("systemctl", "list-units", "--plain", "--no-legend", "bulwarkcp-terminal-*"), 20)
+    sh("systemctl", "restart", "bulwarkcp-agent", "bulwarkcp-api", "bulwarkcp-worker")
+    time.sleep(3)
+    shell = show(number)
+    time.sleep(1.5)
+    assert "row3\r" in shell.text and "row80" in shell.text, shell.text[-900:]
+    assert "kept" in shell.run("echo $MARK")
+    shell.type("exit\r")
+    shell.until(lambda: shell.ended, "end after exit")
+    until(lambda: number not in awake(), 20)
+
+    # Silence ends it, unless somebody looks.
+    quiet = add(demo, "shell", "quiet", 1)
+    shell = show(quiet)
+    time.sleep(75)
+    assert not shell.ended and quiet in awake(), "it went to sleep although somebody looks"
+    cut(shell)
+    until(lambda: quiet not in awake(), 150)
+
+    for tool in ("claude-code", "codex", "opencode"):
+        owner.job("PUT", f"/coding/tools/{tool}", timeout=900)
+        version = next(t["version"] for t in owner.call("GET", "/coding")["tools"] if t["id"] == tool)
+        number = add(demo, tool, tool)
+        shell = show(number)
+        time.sleep(15)
+        plain = re.sub(r"\x1b(\[[0-9;?<>=]*[a-zA-Z]|\][^\x07]*\x07)", "", shell.text)
+        used = next(c["memory_mb"] for w in find().values() for c in w["consoles"] if c["id"] == number)
+        print("   ", tool, version, f"{used} MB at the start", "ended" if shell.ended else "runs", re.sub(r"\s+", " ", plain)[-300:])
+        assert version[:1].isdigit() and not shell.ended and used > 20, plain[-800:]
+        owner.job("PUT", f"/coding/tools/{tool}", timeout=900)  # there is nothing newer
+        stop(number)
+        shell.until(lambda: shell.ended, "end after sleep")
+        shell = show(number)  # takes up a conversation that never was
+        time.sleep(12)
+        assert not shell.ended and number in awake(), shell.text[-800:]
+        stop(number)
+        owner.job("DELETE", f"/coding/tools/{tool}")
+        assert not next(t["version"] for t in owner.call("GET", "/coding")["tools"] if t["id"] == tool)
+    assert not list(pathlib.Path("/opt/bulwarkcp/coding").glob("*/*")) and not pathlib.Path("/usr/bin/claude").exists(), "a removed tool left files"
+
+    number = add(demo, "shell", "last")
+    shell = show(number)
+    shell.type("(setsid nohup sleep 7777 >/dev/null 2>&1 &); touch /tmp/mine /var/tmp/mine\r")
+    time.sleep(1.5)
+    owner.job("DELETE", f"/coding/workspaces/{demo['id']}")
+    assert not sh("getent", "passwd", "a_demo", check=False) and not os.path.exists("/srv/agents/demo") and "sleep 7777" not in sh("ps", "-eo", "args")
+    assert not sh("find", "/", "-xdev", "-uid", str(65600), "-not", "-path", "/proc/*", check=False), "files of a deleted workspace"
+    shell = show(neighbour)
+    owner.job("PUT", "/features/coding", {"enabled": False})
+    shell.until(lambda: shell.ended, "end after switching off")
+    assert not sh("systemctl", "list-units", "--plain", "--no-legend", "bulwarkcp-coding-*") and "tmux" not in sh("ps", "-eo", "comm")
+    assert os.path.isdir("/srv/agents/other/work"), "switching off deleted a workspace"
 
 
 @extra

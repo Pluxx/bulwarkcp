@@ -44,6 +44,9 @@ func pickUp(ctx context.Context, d *Deps, job db.Job) error {
 	if job.StackID != nil {
 		return pickUpStack(ctx, d, job)
 	}
+	if job.Kind == workspaceKind {
+		return failWorkspace(ctx, d, job)
+	}
 	if job.Cancel != 0 {
 		return nil
 	}

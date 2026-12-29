@@ -9,7 +9,7 @@ import { mayOpen, type NavItem } from './nav.ts';
 const words = messages('palette.words', {
   overview: 'dashboard home start', sites: 'domains websites php wordpress', files: 'file manager browser editor upload folders', docker: 'stacks containers compose apps', databases: 'mysql mariadb postgresql sql ldb', certificates: 'ssl tls https lets encrypt',
   backups: 'restore schedule snapshots', firewall: 'ports ip block', terminal: 'shell console ssh command line', security: 'report score', monitoring: 'metrics charts cpu processor memory disk load', system: 'server services nginx restart reboot',
-  agents: 'mcp approve changes assistant stop ai pause', users: 'people team roles', audit: 'history who', settings: 'general email report',
+  coding: 'coding claude code codex opencode ai workspace console tmux', agents: 'mcp approve changes assistant stop ai pause', users: 'people team roles', audit: 'history who', settings: 'general email report',
 });
 export const wordsOf = (id: NavItem['id']): string => words(id);
 

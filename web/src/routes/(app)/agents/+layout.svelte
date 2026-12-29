@@ -9,7 +9,7 @@
   import Tabs from '#lib/ui/Tabs.svelte';
   import type { LayoutProps } from './$types';
 
-  const t = messages('agents.layout', { title: 'AI & agents', changes: 'Proposed changes', agents: 'Agents', activity: 'Activity', settings: 'Assistant settings' });
+  const t = messages('agents.layout', { title: 'AI access', changes: 'Proposed changes', agents: 'Agents', activity: 'Activity', settings: 'Assistant settings' });
   let { children }: LayoutProps = $props();
 </script>
 

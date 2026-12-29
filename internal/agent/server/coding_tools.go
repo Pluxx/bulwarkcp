@@ -1,0 +1,222 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+
+	"golang.org/x/sys/unix"
+
+	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/coding"
+)
+
+const (
+	codingLock = "coding"
+	// codingFreeMB stays free after a tool is unpacked.
+	codingFreeMB = 2048
+)
+
+func (a *Agent) CodingToolInstall(ctx context.Context, in ops.CodingToolInstallIn) (out ops.CodingToolInstallOut, err error) {
+	tool, _ := coding.Find(in.Tool)
+	if tool.ID == coding.Shell {
+		return out, nil // bash is always there
+	}
+	unlock, err := a.locks.lock(ctx, "coding-tool:"+tool.ID)
+	if err != nil {
+		return out, err
+	}
+	defer unlock()
+	if err := codingRoom(tool); err != nil {
+		return out, err
+	}
+	if tool.Npm == nil {
+		return out, a.installApt(ctx, tool.ID)
+	}
+	return out, installFromNpm(ctx, tool)
+}
+
+// codingRoom counts the archive as well, which lies next to the unpacked files for a while.
+func codingRoom(tool coding.Tool) error {
+	var disk unix.Statfs_t
+	if err := unix.Statfs("/opt", &disk); err != nil {
+		return err
+	}
+	free := disk.Bavail * uint64(disk.Bsize) >> 20                 //nolint:gosec // never negative
+	if need := tool.DiskMB*2 + codingFreeMB; free < uint64(need) { //nolint:gosec // our own numbers
+		return proto.Errorf("conflict", "%s needs %d MB of free disk space for its installation, so that 2 GB stay free, and there are %d MB", tool.Name, need, free)
+	}
+	return nil
+}
+
+func installFromNpm(ctx context.Context, tool coding.Tool) error {
+	build, ok := tool.Npm.Builds[runtime.GOARCH]
+	if !ok {
+		return proto.Errorf("conflict", "%s has no version for this processor", tool.Name)
+	}
+	name := build.Package
+	if build.Baseline != "" && !hasAVX2() {
+		name = build.Baseline
+	}
+	base := coding.ToolsDir + tool.ID
+	if err := os.MkdirAll(base, 0o755); err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp(base, ".new-") // not in /tmp, which can be in memory
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec,forbidigo // a new folder of root; the first start in it is as another user
+		return err
+	}
+	version, err := npmNewest(ctx, dir, name, build.Suffix)
+	if err != nil {
+		return err
+	}
+	current := npmToolVersion(tool)
+	if current == version {
+		progress(ctx, "%s %s is the newest version already", tool.Name, version)
+		return nil
+	}
+	if current != "" && olderVersion(version, current) {
+		return fmt.Errorf("npm offers %s %s, which is older than the installed %s", tool.Name, version, current)
+	}
+	progress(ctx, "Downloading %s %s", tool.Name, version)
+	archive, err := npmDownload(ctx, dir, name, version+build.Suffix, tool.Npm.MaxMB)
+	if err != nil {
+		return err
+	}
+	if err := unpackTool(ctx, tool, archive, filepath.Join(dir, "files")); err != nil {
+		return err
+	}
+	if err := os.RemoveAll(filepath.Join(base, version)); err != nil { // left from an installation that was cut off
+		return err
+	}
+	if err := os.Rename(filepath.Join(dir, "files"), filepath.Join(base, version)); err != nil { //nolint:forbidigo // only root can change base
+		return err
+	}
+	return switchTool(base, version)
+}
+
+func unpackTool(ctx context.Context, tool coding.Tool, archive, target string) error {
+	if err := os.Mkdir(target, 0o755); err != nil {
+		return err
+	}
+	args := []string{"--extract", "--gzip", "--no-same-owner", "--no-same-permissions", fmt.Sprintf("--strip-components=%d", tool.Npm.Strip), "--directory", target, "--file", archive}
+	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Tar, Args: args}); err != nil {
+		return err
+	}
+	program := filepath.Join(target, "bin", filepath.Base(toolProgram(tool)))
+	st, err := os.Lstat(program)
+	if err != nil || !st.Mode().IsRegular() || st.Mode()&0o111 == 0 {
+		return fmt.Errorf("the package of %s has no program where it is expected", tool.Name)
+	}
+	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Env, Args: []string{"HOME=/tmp", program, "--version"}}, "DynamicUser=yes", "PrivateNetwork=yes", "ProtectHome=yes", "MemoryMax=1G", "RuntimeMaxSec=60"); err != nil {
+		return fmt.Errorf("the new %s does not start: %w", tool.Name, err)
+	}
+	return nil
+}
+
+// switchTool lets new consoles use this version. Those that run keep the files of the old one open, also after it is deleted.
+func switchTool(base, version string) error {
+	next := filepath.Join(base, ".link")
+	if err := os.Remove(next); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err := os.Symlink(version, next); err != nil {
+		return err
+	}
+	if err := os.Rename(next, filepath.Join(base, "current")); err != nil { //nolint:forbidigo // a link in a folder of root
+		return err
+	}
+	entries, err := os.ReadDir(base)
+	for _, e := range entries {
+		if e.IsDir() && e.Name() != version && !strings.HasPrefix(e.Name(), ".new-") {
+			err = errors.Join(err, os.RemoveAll(filepath.Join(base, e.Name())))
+		}
+	}
+	return err
+}
+
+// toolProgram is the first absolute path of the command; words before it set variables.
+func toolProgram(tool coding.Tool) string {
+	for _, word := range tool.Command {
+		if filepath.IsAbs(word) {
+			return word
+		}
+	}
+	return ""
+}
+
+// npmToolVersion is empty when the tool isn't there.
+func npmToolVersion(tool coding.Tool) string {
+	version, _ := os.Readlink(coding.ToolsDir + tool.ID + "/current")
+	return version
+}
+
+func toolVersion(ctx context.Context, tool coding.Tool) (string, error) {
+	if tool.ID == coding.Shell || !toolInstalled(tool) {
+		return "", nil
+	}
+	if tool.Npm != nil {
+		return npmToolVersion(tool), nil
+	}
+	text, err := exec.Run(ctx, exec.Cmd{Bin: exec.DpkgQuery, Args: []string{"--show", "--showformat=${Version}", "--", tool.ID}})
+	version, _, _ := strings.Cut(strings.TrimSpace(text), "-")
+	return version, err
+}
+
+func toolInstalled(tool coding.Tool) bool { return exists(toolProgram(tool)) }
+
+func (a *Agent) CodingToolRemove(ctx context.Context, in ops.CodingToolRemoveIn) (out ops.CodingToolRemoveOut, err error) {
+	tool, _ := coding.Find(in.Tool)
+	if tool.ID == coding.Shell {
+		return out, proto.Errorf("invalid", "the shell belongs to the system")
+	}
+	unlock, err := a.locks.lock(ctx, "coding-tool:"+tool.ID)
+	if err != nil {
+		return out, err
+	}
+	defer unlock()
+	if tool.Npm != nil {
+		return out, os.RemoveAll(coding.ToolsDir + tool.ID)
+	}
+	return out, a.removeApt(ctx, tool.ID)
+}
+
+// removeApt also forgets the repository, so that apt no longer asks its server.
+func (a *Agent) removeApt(ctx context.Context, name string) error {
+	unlock, err := a.locks.lock(ctx, "apt")
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	if err := packagesReady(ctx); err != nil {
+		return err
+	}
+	if err := aptGet(ctx, "purge", "--", name); err != nil {
+		return err
+	}
+	var tx fsx.Txn
+	for _, file := range repoFiles(name) {
+		if _, err := tx.Remove(file); err != nil {
+			return errors.Join(err, tx.Rollback())
+		}
+	}
+	tx.Commit()
+	return nil
+}
+
+func hasAVX2() bool {
+	cpu, err := os.ReadFile("/proc/cpuinfo")
+	return err == nil && strings.Contains(string(cpu), " avx2")
+}

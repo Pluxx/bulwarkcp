@@ -1634,7 +1634,8 @@
    "off": "オフにする",
    "onlyOwner": "機能をオンまたはオフにできるのは所有者のみです。",
    "offMail": "サイトはメールプロバイダー経由で送信できなくなります。",
-   "offQuota": "ファイルシステムは上限に達したサイトの書き込みを止めなくなります。1 時間ごとの集計は続き、ファイルはすべて残ります。"
+   "offQuota": "ファイルシステムは上限に達したサイトの書き込みを止めなくなります。1 時間ごとの集計は続き、ファイルはすべて残ります。",
+   "offCoding": "すべてのコンソールは終了します。ワークスペースとそのファイル、インストール済みのエージェントは残ります。"
   },
   "settings.general": {
    "security": "セキュリティ",
@@ -3202,12 +3203,13 @@
    "security": "セキュリティ",
    "monitoring": "モニタリング",
    "system": "システム",
-   "agents": "AI とエージェント",
+   "agents": "AI アクセス",
    "users": "ユーザー",
    "audit": "監査ログ",
    "settings": "設定",
    "files": "ファイル",
-   "terminal": "ターミナル"
+   "terminal": "ターミナル",
+   "coding": "エージェント"
   },
   "nav.groups": {
    "hosting": "ホスティング",
@@ -3230,7 +3232,8 @@
    "audit": "履歴 操作者",
    "settings": "一般 メール レポート",
    "files": "ファイル エディター アップロード フォルダ",
-   "terminal": "ターミナル シェル コンソール ssh"
+   "terminal": "ターミナル シェル コンソール ssh",
+   "coding": "コーディング claude code codex opencode ai ワークスペース コンソール tmux"
   },
   "palette.places": {
    "updates": "更新",
@@ -3456,7 +3459,7 @@
    "tokens": "API トークン"
   },
   "agents.layout": {
-   "title": "AI とエージェント",
+   "title": "AI アクセス",
    "changes": "変更案",
    "agents": "エージェント",
    "activity": "アクティビティ",
@@ -3632,9 +3635,14 @@
    "text": "サイトのフォルダで使えるコマンドラインです。サイト固有のユーザーとして実行され、root にはなりません。他のサイトにはアクセスできません。",
    "suspended": "サイトは一時停止中です。ターミナルを開くには再開してください。",
    "open": "ターミナルを開く",
-   "again": "再度開く",
-   "close": "閉じる",
    "label": "{site} のターミナル",
+   "leaveTitle": "ターミナルを閉じますか？",
+   "keepText": "バックグラウンドで実行を続けられます。ログアウトするまで右上から開けます。終了すると、中のプログラムはすべて停止します。",
+   "keep": "実行を続ける",
+   "end": "ターミナルを終了",
+   "kept": "ターミナルはバックグラウンドで実行中です。右上から開けます。"
+  },
+  "terminal.panel": {
    "opening": "開いています…",
    "on": "開いている",
    "off": "閉じている",
@@ -3645,18 +3653,15 @@
    "noPaste": "ブラウザがクリップボードの読み取りを許可しませんでした。代わりに Ctrl+V を押してください。",
    "reader": "スクリーンリーダー",
    "keys": "Ctrl+C で選択範囲をコピーします。何も選択していない場合は実行中のプログラムを停止します。Ctrl+V で貼り付けます。Ctrl+Shift+X でターミナルからフォーカスを外します。",
-   "linesTitle": "{n} 行を貼り付けますか？",
-   "lines": "ターミナルのプログラムは各行をすぐに実行します。",
-   "leaveTitle": "ターミナルを閉じますか？",
-   "keepText": "バックグラウンドで実行を続けられます。ログアウトするまで右上から開けます。終了すると、中のプログラムはすべて停止します。",
-   "keep": "実行を続ける",
-   "end": "ターミナルを終了",
-   "kept": "ターミナルはバックグラウンドで実行中です。右上から開けます。",
    "extra": "追加のキー",
    "up": "上矢印",
    "down": "下矢印",
    "left": "左矢印",
-   "right": "右矢印"
+   "right": "右矢印",
+   "linesTitle": "{n} 行を貼り付けますか？",
+   "lines": "ターミナルのプログラムは各行をすぐに実行します。",
+   "again": "再度開く",
+   "close": "閉じる"
   },
   "overview.hardware": {
    "title": "ハードウェア",
@@ -5744,6 +5749,92 @@
    "saved": "先にスタックがバックアップされます。新しいバージョンが動作しない場合は、データごと以前のバージョンに戻ります。その間、アプリは中断されます。",
    "unsaved": "このスタックにはバックアッププランがないため、事前にバックアップは行われません。新しいバージョンが動作しない場合は以前のバージョンに戻りますが、新しいバージョンが変更したデータを正しく扱えないことがあります。その間、アプリは中断されます。",
    "big": "これは大きな更新です。先にアプリのリリースノートを読んでください。"
+  },
+  "coding.add": {
+   "title": "コンソールを追加",
+   "tool": "プログラム",
+   "folder": "プロジェクトのフォルダー",
+   "folderHelp": "「work」の下です。存在しない場合は作成されます。ドットは「work」自体を表します。",
+   "sleep": "スリープまでの時間",
+   "sleepHelp": "プログラムが何も書き込まず、誰も見ていない間も時間が進みます。スリープ中はメモリを使用せず、エージェントを開くと最後の会話から続けられます。",
+   "minutes": "{count} 分",
+   "hours": "{count} 時間",
+   "never": "スリープしない",
+   "missing": "ここで選ぶには、「エージェント」ページでエージェントをインストールしてください。",
+   "cancel": "キャンセル"
+  },
+  "coding": {
+   "title": "エージェント",
+   "create": "ワークスペースを作成",
+   "small": "このサーバーのメモリは 2 GB 未満です。コーディングエージェントにはより多くのメモリが必要なため、ここではコンソールを起動できません。",
+   "room": "最大 {most} 台のコンソールのうち {awake} 台が起動中です。各コンソールは最大 {each} のメモリを使用でき、{free} が空いています。"
+  },
+  "coding.console": {
+   "label": "コンソール {name}",
+   "awake": "起動中",
+   "asleep": "スリープ中",
+   "memory": "{memory} のメモリ",
+   "open": "開く",
+   "wake": "スリープ解除",
+   "goesOn": "このページを離れたりブラウザーを閉じても、プログラムは続けて動作します。",
+   "sleeps": "現在メモリを使用していません。エージェントは最後の会話を引き継ぎ、Shell は新しく始まります。",
+   "sleep": "スリープさせる",
+   "sleepTitle": "このコンソールをスリープさせますか？",
+   "sleepText": "そのプログラムと、その中で起動したものはすべて終了します。ファイルは残ります。",
+   "remove": "削除",
+   "removeTitle": "このコンソールを削除しますか？",
+   "removeText": "プログラムは終了します。プロジェクトのファイルは残り、エージェントの会話も残ります。"
+  },
+  "coding.create": {
+   "title": "ワークスペースを作成",
+   "name": "名前",
+   "help": "同じワークスペース内のプロジェクトは、互いに読み取ることができます。",
+   "bad": "小文字と数字を 1〜24 文字で使用し、小文字で始めてください。",
+   "cancel": "キャンセル"
+  },
+  "coding.tools": {
+   "title": "プログラム",
+   "text": "使うものだけをインストールしてください。サインインはコンソール内で、ご自身のアカウントを使って行います。",
+   "install": "インストール",
+   "update": "更新を確認",
+   "remove": "削除",
+   "working": "処理中…",
+   "of": "{action}: {name}",
+   "version": "バージョン {version}",
+   "missing": "未インストール",
+   "size": "ディスク {disk}、起動時のメモリ {memory}",
+   "license": "ライセンス: {license}",
+   "proprietary": "独自ライセンスで、条件はベンダーの定めに従います",
+   "data": "読み取った内容は {vendor} に送信されます。",
+   "dataChoice": "読み取った内容は、その中で選択した AI プロバイダーに送信されます。",
+   "removeTitle": "{name} を削除しますか？",
+   "removeText": "そのコンソールは終了します。プロジェクト、サインイン、会話はワークスペースに残ります。"
+  },
+  "coding.workspaces": {
+   "title": "ワークスペース",
+   "text": "ワークスペースには専用のユーザーとフォルダーがあります。その中のものはサイト、データベース、他のワークスペースを参照できません。",
+   "none": "ワークスペースはまだありません",
+   "noneText": "プロジェクト用に 1 つ作成するか、互いに参照できるプロジェクト用に 1 つ作成します。",
+   "create": "ワークスペースを作成",
+   "empty": "コンソールなし",
+   "consoles": "{count} 台のコンソール",
+   "running": "{count} 台が起動中",
+   "deleting": "削除中",
+   "remove": "{name} を削除"
+  },
+  "coding.workspace": {
+   "coding": "エージェント",
+   "add": "コンソールを追加",
+   "remove": "ワークスペースを削除",
+   "consoles": "コンソール",
+   "none": "コンソールはまだありません",
+   "noneText": "コンソールは離席中もプログラムを実行し続けます。プロジェクトをクローンするには Shell で、エージェントを使うにはエージェントで始めてください。",
+   "gone": "このワークスペースは存在しないか、まだ準備ができていません。"
+  },
+  "coding.remove": {
+   "title": "ワークスペース {name} を削除しますか？",
+   "body": "そのコンソールは終了し、中のすべてのファイル（プロジェクト、サインイン、会話）が削除されます。パネルのバックアップには含まれないため、先に作業をプッシュしてください。",
+   "action": "ワークスペースを削除"
   }
  },
  "server": {
@@ -8599,6 +8690,35 @@
   "Which mods are on": "有効な MOD",
   "You find it in your profile on factorio.com": "factorio.com のプロフィールで確認できます",
   "Open the sign-in page for every address": "サインインページをすべてのアドレスに公開",
-  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "{0} のサインインページは誰でも開けますが、すべてのアカウントが二要素認証で保護されています。"
+  "Everyone can open the sign-in page at {0}; a second factor protects every account.": "{0} のサインインページは誰でも開けますが、すべてのアカウントが二要素認証で保護されています。",
+  "A workspace with this name exists already.": "この名前のワークスペースはすでに存在します。",
+  "About 2 MB of memory for each console that is awake, and 2 MB of disk space.": "起動中のコンソール 1 台につき約 2 MB のメモリと、2 MB のディスク容量を使用します。",
+  "BulwarkCP workspace": "BulwarkCP ワークスペース",
+  "Choose one of the tools.": "ツールを 1 つ選択してください。",
+  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code、Codex、OpenCode を常設のコンソールで使えます。各ワークスペースは専用のユーザーの下に置かれます。必要なものだけをインストールし、ご自身のアカウントでサインインします。",
+  "Coding agents": "コーディングエージェント",
+  "Coding agents are switched off. An owner can switch them on under Settings, Features, which installs this.": "コーディングエージェントはオフになっています。所有者は「設定」の「機能」でオンにできます。オンにするとインストールされます。",
+  "Coding agents need a server with at least 2 GB of memory.": "コーディングエージェントには 2 GB 以上のメモリがあるサーバーが必要です。",
+  "Create workspace {0}": "ワークスペース {0} を作成",
+  "Delete workspace {0} and its files": "ワークスペース {0} とそのファイルを削除",
+  "Downloading {0} {1}": "{0} {1} をダウンロード中",
+  "Ending the consoles": "コンソールを終了しています",
+  "Find the workspace: {0}": "ワークスペースを探す: {0}",
+  "Not a known coding agent.": "不明なコーディングエージェントです。",
+  "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "コンソールが起動するまでは何も使用しません。起動すると、エージェントに約 110〜370 MB のメモリ、さらに起動したものに追加のメモリを使用します。",
+  "Only {0} MB of memory are available, and a console starts only when there are {1} MB. Put another one to sleep, or stop something else.": "使用できるメモリは {0} MB のみで、コンソールは {1} MB 空いているときだけ起動します。別のコンソールをスリープさせるか、他のものを停止してください。",
+  "Remove {0}": "{0} を削除",
+  "The system user {0} exists but does not belong to a workspace.": "システムユーザー {0} は存在しますが、どのワークスペースにも属していません。",
+  "There are too many workspaces. Delete one first.": "ワークスペースが多すぎます。先に 1 つ削除してください。",
+  "This tool has a console in this folder already. Two would mix up their conversations.": "このツールには、このフォルダーにすでにコンソールがあります。2 つあると会話が混ざります。",
+  "This workspace has too many consoles. Remove one first.": "このワークスペースにはコンソールが多すぎます。先に 1 つ削除してください。",
+  "This workspace is not ready.": "このワークスペースは準備できていません。",
+  "Use 1 to 24 small letters and digits, a letter first.": "英小文字と数字を 1〜24 文字で使い、先頭は英字にしてください。",
+  "Use a folder inside the workspace, such as shop or clients/shop.": "ワークスペース内のフォルダー（例: shop、clients/shop）を使用してください。",
+  "{0} consoles are awake, which is the limit for the memory of this server. Put one to sleep first.": "{0} 台のコンソールが起動中で、このサーバーのメモリの上限に達しています。先に 1 台をスリープさせてください。",
+  "{0} has no version for this processor.": "{0} にはこのプロセッサー用のバージョンがありません。",
+  "{0} needs {1} MB of free disk space for its installation, so that 2 GB stay free, and there are {2} MB.": "{0} のインストールには 2 GB を空けておくために {1} MB の空きディスク容量が必要で、現在 {2} MB あります。",
+  "{0} {1} is the newest version already": "{0} {1} はすでに最新バージョンです",
+  "The job was canceled. Delete the workspace to start over.": "ジョブはキャンセルされました。やり直すにはワークスペースを削除してください。"
  }
 }

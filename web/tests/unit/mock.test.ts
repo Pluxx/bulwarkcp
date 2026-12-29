@@ -32,7 +32,7 @@ function problems(raw: Schema, value: unknown, at: string): string[] {
   ];
 }
 
-const reads = Object.values(spec.paths).flatMap((path) => (path.get ? [path.get] : [])).filter((op) => !['streamEvents', 'streamTerminal'].includes(op.operationId));
+const reads = Object.values(spec.paths).flatMap((path) => (path.get ? [path.get] : [])).filter((op) => !['streamEvents', 'streamTerminal', 'streamConsole'].includes(op.operationId));
 
 describe('fixtures', () => {
   test('every handler belongs to an operation', () => {

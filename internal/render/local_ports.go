@@ -32,7 +32,9 @@ type LocalPorts struct {
 	Stacks []UIDRange // with their sub-UIDs
 	// Builds are the users that build images from somebody else's code, with their sub-UIDs.
 	Builds []UIDRange
-	Ports  []OwnedPort
+	// Workspaces are the users of coding agents: they reach the internet, public websites and their own programs.
+	Workspaces []int
+	Ports      []OwnedPort
 	// Loopback are the ports of stacks that only this server may reach.
 	Loopback []OwnedPort
 	// StorageGID is the group of root's processes that talk to backup storages; 0: there are none.
@@ -101,11 +103,17 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 			return File{}, fmt.Errorf("not the user IDs of a site or stack: %+v", r)
 		}
 	}
+	for _, uid := range p.Workspaces {
+		if uid <= 0 || uid > 1<<31 {
+			return File{}, fmt.Errorf("not the user ID of a workspace: %d", uid)
+		}
+	}
 	if p.StorageGID < 0 {
 		return File{}, fmt.Errorf("not a group: %d", p.StorageGID)
 	}
 	p.Stacks = mergeRanges(p.Stacks)
 	p.Builds = mergeRanges(p.Builds)
+	p.Workspaces = slices.Compact(slices.Sorted(slices.Values(p.Workspaces)))
 	p.Ports, p.Loopback = sortPorts(p.Ports), sortPorts(p.Loopback)
 	content, err := execute("local-ports.tmpl", p)
 	return File{Path: LocalPortsPath, Content: content, Mode: 0o600}, err

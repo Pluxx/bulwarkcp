@@ -29,12 +29,30 @@ const (
 	terminalWrite       = 5 * time.Second
 )
 
+// terminalPlace is what a terminal shows: the shell of a site, which lives as long as the terminal, or a console, which goes on.
+type terminalPlace struct{ site, console int64 }
+
+func (p terminalPlace) feature() string {
+	if p.console != 0 {
+		return codingFeature
+	}
+	return "terminal"
+}
+
+// allowed is asked again and again while the terminal is open.
+func (p terminalPlace) allowed(who *auth.Principal) bool {
+	if p.console != 0 {
+		return who.Role().Has(auth.RoleAdmin)
+	}
+	return who.Role().Has(auth.RoleDeveloper) && who.CanSite(p.site)
+}
+
 // terminal is the panel's end of a pseudo-terminal; the shell of a site has the other one.
 type terminal struct {
 	id      string
-	siteID  int64
+	place   terminalPlace
 	owner   *auth.Principal
-	site    string
+	site    string // its name
 	opened  time.Time
 	device  *os.File
 	number  int // of the other end
@@ -74,11 +92,11 @@ func (l *terminals) add(t *terminal) error {
 }
 
 // find returns a terminal only to the browser session that opened it.
-func (l *terminals) find(ctx context.Context, siteID int64, id string) (*terminal, error) {
+func (l *terminals) find(ctx context.Context, place terminalPlace, id string) (*terminal, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	t, session := l.open[id], who(ctx).Session
-	if t == nil || session == nil || t.siteID != siteID || t.owner.Session.ID != session.ID || !equal(string(t.owner.Session.TokenHash), string(session.TokenHash)) {
+	if t == nil || session == nil || t.place != place || t.owner.Session.ID != session.ID || !equal(string(t.owner.Session.TokenHash), string(session.TokenHash)) {
 		return nil, problem(http.StatusNotFound, "not_found", "This terminal is closed.")
 	}
 	return t, nil
@@ -98,15 +116,15 @@ func (s *Server) closeTerminal(t *terminal) {
 	}
 	close(t.done)
 	t.output.close()
-	go s.endShell(t.device, t.number, t.siteID, t.owner.Name())
+	go s.endShell(t.device, t.number, t.owner.Name())
 }
 
 // endShell ends the shell first, also one that ignores the hangup. Until then the device stays open, so that no other
 // terminal of the server gets its number.
-func (s *Server) endShell(device *os.File, number int, siteID int64, actor string) {
+func (s *Server) endShell(device *os.File, number int, actor string) {
 	defer device.Close()
 	if _, err := s.Agent.SiteTerminalEnd(ops.WithActor(context.Background(), actor), ops.SiteTerminalEndIn{Terminal: number}); err != nil {
-		s.Log.Error("end a terminal", "site", siteID, "error", err)
+		s.Log.Error("end a terminal", "terminal", number, "error", err)
 	}
 }
 
@@ -146,6 +164,19 @@ func (s *Server) OpenTerminal(ctx context.Context, in apigen.OpenTerminalRequest
 	if err != nil {
 		return nil, err
 	}
+	t, err := s.openTerminal(ctx, terminalPlace{site: site.ID}, *in.Body, func(ctx context.Context, number int) error {
+		_, err := s.Agent.SiteTerminal(ctx, ops.SiteTerminalIn{Name: site.Name, Terminal: number})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	t.site = site.Name
+	return apigen.OpenTerminal200JSONResponse{ID: t.id}, nil
+}
+
+// openTerminal lets start put a program on the other end. The browser has to read it soon.
+func (s *Server) openTerminal(ctx context.Context, place terminalPlace, size apigen.TerminalSize, start func(ctx context.Context, number int) error) (*terminal, error) {
 	if who(ctx).Session == nil {
 		return nil, errDenied
 	}
@@ -154,16 +185,16 @@ func (s *Server) OpenTerminal(ctx context.Context, in apigen.OpenTerminalRequest
 		return nil, err
 	}
 	t := &terminal{
-		id: rand.Text(), siteID: site.ID, site: site.Name, opened: time.Now(), owner: who(ctx), device: device, number: number,
+		id: rand.Text(), place: place, opened: time.Now(), owner: who(ctx), device: device, number: number,
 		output: newTerminalOutput(), done: make(chan struct{}),
 	}
 	if err := s.shells.add(t); err != nil {
 		_ = device.Close()
 		return nil, err
 	}
-	err = resize(device, *in.Body)
+	err = resize(device, size)
 	if err == nil {
-		_, err = s.Agent.SiteTerminal(agentCtx(context.WithoutCancel(ctx)), ops.SiteTerminalIn{Name: site.Name, Terminal: number})
+		err = start(agentCtx(context.WithoutCancel(ctx)), number)
 	}
 	if err != nil {
 		s.closeTerminal(t)
@@ -177,44 +208,51 @@ func (s *Server) OpenTerminal(ctx context.Context, in apigen.OpenTerminalRequest
 			s.closeTerminal(t)
 		}
 	})
-	return apigen.OpenTerminal200JSONResponse{ID: t.id}, nil
+	return t, nil
 }
 
 func (s *Server) WriteTerminal(ctx context.Context, in apigen.WriteTerminalRequestObject) (apigen.WriteTerminalResponseObject, error) {
-	t, err := s.shells.find(ctx, in.SiteID, in.Terminal)
+	t, err := s.shells.find(ctx, terminalPlace{site: in.SiteID}, in.Terminal)
 	if err != nil {
 		return nil, err
 	}
-	t.touch()
 	if in.Body.Keep != nil {
 		t.keep.Store(*in.Body.Keep)
 	}
-	if in.Body.Size != nil {
-		if err := resize(t.device, *in.Body.Size); err != nil {
-			return nil, err
+	return apigen.WriteTerminal204Response{}, t.input(*in.Body)
+}
+
+// input takes what somebody typed, and the size of the window.
+func (t *terminal) input(in apigen.TerminalInput) error {
+	t.touch()
+	if in.Size != nil {
+		if err := resize(t.device, *in.Size); err != nil {
+			return err
 		}
 	}
-	if data := deref(in.Body.Data); data != "" {
-		if t.keep.Load() { // its ID is in a list, and taking it back needs a confirmed identity
-			return nil, problem(http.StatusConflict, "conflict", "This terminal was put aside. Open it again first.")
-		}
-		if !t.writing.TryLock() { // waiting ones would use up the connections of the panel
-			return nil, problem(http.StatusConflict, "conflict", "The program in the terminal doesn't read its input at the moment.")
-		}
-		defer t.writing.Unlock()
-		_ = t.device.SetWriteDeadline(time.Now().Add(terminalWrite))
-		if _, err := io.WriteString(t.device, data); errors.Is(err, os.ErrDeadlineExceeded) {
-			return nil, problem(http.StatusConflict, "conflict", "The program in the terminal doesn't read its input at the moment.")
-		} else if err != nil {
-			return nil, problem(http.StatusNotFound, "not_found", "This terminal is closed.")
-		}
+	data := deref(in.Data)
+	if data == "" {
+		return nil
 	}
-	return apigen.WriteTerminal204Response{}, nil
+	if t.keep.Load() { // its ID is in a list, and taking it back needs a confirmed identity
+		return problem(http.StatusConflict, "conflict", "This terminal was put aside. Open it again first.")
+	}
+	if !t.writing.TryLock() { // waiting ones would use up the connections of the panel
+		return problem(http.StatusConflict, "conflict", "The program in the terminal doesn't read its input at the moment.")
+	}
+	defer t.writing.Unlock()
+	_ = t.device.SetWriteDeadline(time.Now().Add(terminalWrite))
+	if _, err := io.WriteString(t.device, data); errors.Is(err, os.ErrDeadlineExceeded) {
+		return problem(http.StatusConflict, "conflict", "The program in the terminal doesn't read its input at the moment.")
+	} else if err != nil {
+		return problem(http.StatusNotFound, "not_found", "This terminal is closed.")
+	}
+	return nil
 }
 
 func (s *Server) ListTerminals(ctx context.Context, _ apigen.ListTerminalsRequestObject) (apigen.ListTerminalsResponseObject, error) {
 	return apigen.ListTerminals200JSONResponse(mapAll(s.shells.kept(ctx), func(t *terminal) apigen.KeptTerminal {
-		return apigen.KeptTerminal{ID: t.id, SiteID: t.siteID, Site: t.site, OpenedAt: t.opened.Unix()}
+		return apigen.KeptTerminal{ID: t.id, SiteID: t.place.site, Site: t.site, OpenedAt: t.opened.Unix()}
 	})), nil
 }
 
@@ -224,7 +262,7 @@ func (l *terminals) kept(ctx context.Context) []*terminal {
 	defer l.mu.Unlock()
 	found, session := []*terminal{}, who(ctx).Session
 	for _, t := range l.open {
-		if session != nil && t.owner.Session.ID == session.ID && equal(string(t.owner.Session.TokenHash), string(session.TokenHash)) && t.keep.Load() && who(ctx).CanSite(t.siteID) {
+		if session != nil && t.owner.Session.ID == session.ID && equal(string(t.owner.Session.TokenHash), string(session.TokenHash)) && t.keep.Load() && who(ctx).CanSite(t.place.site) {
 			found = append(found, t)
 		}
 	}
@@ -233,7 +271,7 @@ func (l *terminals) kept(ctx context.Context) []*terminal {
 }
 
 func (s *Server) EndTerminal(ctx context.Context, in apigen.EndTerminalRequestObject) (apigen.EndTerminalResponseObject, error) {
-	t, err := s.shells.find(ctx, in.SiteID, in.Terminal)
+	t, err := s.shells.find(ctx, terminalPlace{site: in.SiteID}, in.Terminal)
 	if err != nil {
 		return nil, err
 	}
@@ -242,14 +280,18 @@ func (s *Server) EndTerminal(ctx context.Context, in apigen.EndTerminalRequestOb
 }
 
 func (s *Server) StreamTerminal(ctx context.Context, in apigen.StreamTerminalRequestObject) (apigen.StreamTerminalResponseObject, error) {
-	t, err := s.shells.find(ctx, in.SiteID, in.Terminal)
+	t, err := s.shells.find(ctx, terminalPlace{site: in.SiteID}, in.Terminal)
 	if err != nil {
 		return nil, err
 	}
+	return s.stream(ctx, t), nil
+}
+
+func (s *Server) stream(ctx context.Context, t *terminal) terminalStream {
 	t.read.Store(true)
 	t.touch() // first, else it counts as unused
 	t.keep.Store(false)
-	return terminalStream{ctx: ctx, s: s, t: t}, nil
+	return terminalStream{ctx: ctx, s: s, t: t}
 }
 
 type terminalStream struct {
@@ -258,7 +300,10 @@ type terminalStream struct {
 	t   *terminal
 }
 
-func (st terminalStream) VisitStreamTerminalResponse(w http.ResponseWriter) error {
+func (st terminalStream) VisitStreamTerminalResponse(w http.ResponseWriter) error { return st.send(w) }
+func (st terminalStream) VisitStreamConsoleResponse(w http.ResponseWriter) error  { return st.send(w) }
+
+func (st terminalStream) send(w http.ResponseWriter) error {
 	reader, old := st.t.output.attach()
 	leave := func() {
 		if st.t.output.detach(reader) && !st.t.keep.Load() {
@@ -315,7 +360,7 @@ func (s *Server) watchTerminal(ctx context.Context, t *terminal) {
 		case <-beat.C:
 			p, err := s.Auth.Refresh(ctx, t.owner)
 			idle := !t.keep.Load() && time.Since(time.Unix(t.used.Load(), 0)) > terminalIdle
-			if err != nil || p == nil || idle || !p.Role().Has(auth.RoleDeveloper) || !p.CanSite(t.siteID) || !features.Enabled(ctx, s.Store, "terminal") {
+			if err != nil || p == nil || idle || !t.place.allowed(p) || !features.Enabled(ctx, s.Store, t.place.feature()) {
 				s.closeTerminal(t)
 				return
 			}

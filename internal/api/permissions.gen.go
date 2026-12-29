@@ -42,6 +42,7 @@ var permissions = map[string]Permission{
 	"CreateApp":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Create an app from an image or a Git repository, with a site for its domain", Route: "POST /container-apps", Body: shapeAppCreate},
 	"CreateBackupTarget":       {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add a target; the password is shown once", Route: "POST /backup-targets", Body: shapeBackupTargetInput},
 	"CreateChannel":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add a channel", Route: "POST /channels", Body: shapeChannelInput},
+	"CreateConsole":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Add a console to a workspace", Route: "POST /coding/workspaces/{id}/consoles", Body: shapeCodingConsoleInput},
 	"CreateCron":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Add a scheduled command", Route: "POST /sites/{site_id}/cron", Body: shapeCronInput},
 	"CreateDNSAccount":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add a DNS provider account", Route: "POST /dns-accounts", Body: shapeDnsAccountInput},
 	"CreateDatabase":           {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: false, Write: true, Tier: "change", Feature: "databases", Summary: "Create a database with its own user", Route: "POST /databases", Body: shapeDatabaseInput},
@@ -51,6 +52,7 @@ var permissions = map[string]Permission{
 	"CreateStack":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "change", Feature: "docker", Summary: "Create a stack from the catalog or a Compose file", Route: "POST /stacks", MaxBody: 524288, Body: shapeStackInput},
 	"CreateToken":              {Role: auth.RoleUser, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Create an API token, shown once", Route: "POST /account/tokens", Body: shapeApiTokenInput},
 	"CreateUptime":             {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "uptime", Summary: "Add an uptime check", Route: "POST /uptime", Body: shapeUptimeInput},
+	"CreateWorkspace":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Create a workspace", Route: "POST /coding/workspaces", Body: shapeWorkspaceInput},
 	"DecideChangeSet":          {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Approve or reject", Route: "POST /change-sets/{id}/decide", Body: shapeDecision},
 	"DeleteAgent":              {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Delete an agent", Route: "DELETE /agents/{id}"},
 	"DeleteAiProvider":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Forget the key, the address and the consents of a provider", Route: "DELETE /ai/providers/{provider}"},
@@ -60,6 +62,7 @@ var permissions = map[string]Permission{
 	"DeleteBasicAuth":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Remove a password-protected user", Route: "DELETE /sites/{site_id}/basic-auth"},
 	"DeleteCertificate":        {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a certificate", Route: "DELETE /certificates/{id}"},
 	"DeleteChannel":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a channel", Route: "DELETE /channels/{id}"},
+	"DeleteConsole":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "End a console and take it off the list; files stay", Route: "DELETE /coding/consoles/{id}"},
 	"DeleteConversation":       {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "assistant", Summary: "Delete a conversation", Route: "DELETE /ai/conversations/{id}"},
 	"DeleteCron":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Remove a scheduled command", Route: "DELETE /sites/{site_id}/cron/{id}"},
 	"DeleteDNSAccount":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove a DNS provider account", Route: "DELETE /dns-accounts/{id}"},
@@ -75,6 +78,7 @@ var permissions = map[string]Permission{
 	"DeleteToken":              {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Revoke an API token", Route: "DELETE /account/tokens/{id}"},
 	"DeleteUptime":             {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "uptime", Summary: "Delete an uptime check", Route: "DELETE /uptime/{id}"},
 	"DeleteUser":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a user", Route: "DELETE /users/{id}"},
+	"DeleteWorkspace":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Delete a workspace with its files", Route: "DELETE /coding/workspaces/{id}"},
 	"DeployHook":               {Role: auth.RolePublic, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Push webhook, verified by HMAC or GitLab secret token", Route: "POST /hooks/{site_id}", MaxBody: 3145728, RawBody: true},
 	"DeploySite":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Deploy now", Route: "POST /sites/{site_id}/git/deploy"},
 	"DiagnoseSite":             {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "", Summary: "What is wrong with a site", Route: "GET /sites/{site_id}/diagnosis"},
@@ -100,6 +104,7 @@ var permissions = map[string]Permission{
 	"GetBackupStatus":          {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Whether and when the last backup worked", Route: "GET /sites/{site_id}/backup-status"},
 	"GetBlocks":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Countries and networks that are blocked", Route: "GET /firewall/blocks"},
 	"GetChangeSet":             {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "One proposed change, also an old one", Route: "GET /change-sets/{id}"},
+	"GetCoding":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Coding agents, workspaces and consoles", Route: "GET /coding"},
 	"GetComposer":              {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "", Summary: "Composer packages with newer versions, from the last look", Route: "GET /sites/{site_id}/composer"},
 	"GetConversation":          {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "assistant", Summary: "One conversation", Route: "GET /ai/conversations/{id}"},
 	"GetDashboard":             {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Overview", Route: "GET /dashboard"},
@@ -145,6 +150,7 @@ var permissions = map[string]Permission{
 	"HoldPackage":              {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Keep a package at its version, or let it go on", Route: "PUT /system/packages/held", Body: shapePackageHold},
 	"ImportDatabase":           {Role: auth.RoleDeveloper, Customer: true, Reauth: true, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "Load a dump from the files of its site", Route: "POST /databases/{id}/import", Body: shapeDatabaseImport},
 	"InstallApp":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Install TYPO3, Drupal, Symfony or Astro in an empty site", Route: "POST /sites/{site_id}/app", Body: shapeAppInstall},
+	"InstallCodingTool":        {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Install a coding agent, or update it", Route: "PUT /coding/tools/{tool}"},
 	"InstallComponent":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Install a component", Route: "POST /system/components", Body: shapeComponentInput},
 	"InstallPack":              {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Install or update an optional package of the panel", Route: "PUT /packs/{name}"},
 	"InstallWordPress":         {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "databases", Summary: "Install WordPress in an empty PHP site", Route: "POST /sites/{site_id}/wordpress", Body: shapeWordPressSetup},
@@ -208,6 +214,7 @@ var permissions = map[string]Permission{
 	"MakeFolder":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Create a folder", Route: "POST /sites/{site_id}/files/mkdir", Body: shapePathInput},
 	"NewRecoveryCodes":         {Role: auth.RoleUser, Customer: true, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Replace the recovery codes", Route: "POST /account/recovery-codes"},
 	"NewWebhookSecret":         {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "New webhook secret, shown once", Route: "POST /sites/{site_id}/git/secret"},
+	"OpenConsole":              {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Show a console, and wake it if it sleeps", Route: "POST /coding/consoles/{id}/terminal", Body: shapeTerminalSize},
 	"OpenLdb":                  {Role: auth.RoleDeveloper, Customer: true, Reauth: true, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "One-time sign-in to LDB", Route: "POST /databases/{id}/ldb"},
 	"OpenStackConfig":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Read a settings file of an app. It may contain passwords", Route: "POST /stacks/{id}/config-file", Body: shapeStackConfigInput},
 	"OpenTerminal":             {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: true, Write: true, Tier: "", Feature: "terminal", Summary: "Open a terminal as the site user", Route: "POST /sites/{site_id}/terminal", Body: shapeTerminalSize},
@@ -227,6 +234,7 @@ var permissions = map[string]Permission{
 	"ReauthPasskeyBegin":       {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Confirm with a passkey", Route: "POST /reauth/passkey/begin"},
 	"ReauthPasskeyFinish":      {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Confirm with a passkey", Route: "POST /reauth/passkey/finish", Body: shapeWebAuthnResponse},
 	"RemoveBan":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Let an address in again", Route: "POST /firewall/bans/remove", Body: shapeBanInput},
+	"RemoveCodingTool":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Delete the program of a coding agent", Route: "DELETE /coding/tools/{tool}"},
 	"RemoveModule":             {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove a module. Stacks keep what it has set", Route: "DELETE /modules/{module}"},
 	"RemovePack":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove an optional package with its keys, consents and settings", Route: "DELETE /packs/{name}"},
 	"RemoveSiteCertificate":    {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Run a site without a certificate", Route: "DELETE /sites/{site_id}/certificate"},
@@ -286,6 +294,7 @@ var permissions = map[string]Permission{
 	"ShowDatabasePassword":     {Role: auth.RoleDeveloper, Customer: true, Reauth: true, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "Show the password", Route: "POST /databases/{id}/password"},
 	"ShowStackModule":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Page of a module for a stack, or the change that one of its buttons proposes. Changes nothing", Route: "POST /stacks/{id}/modules/{module}", MaxBody: 65536, Body: shapeModuleCall},
 	"ShowStackSecrets":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Show the variables of a stack with their values, generated passwords included", Route: "POST /stacks/{id}/secrets"},
+	"SleepConsole":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "End the program of a console; opening it goes on with the last conversation", Route: "POST /coding/consoles/{id}/sleep"},
 	"StackConsole":             {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Send a command to the console", Route: "POST /stacks/{id}/console", Body: shapeConsoleInput},
 	"StartCloudSignIn":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "cloud", Summary: "Start the sign-in at Google Drive or OneDrive for a new target, or for one that has to be connected again", Route: "POST /backup-targets/sign-in", Body: shapeCloudSignInInput},
 	"StartPanelRebuild":        {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Set up what is waiting or failed", Route: "POST /panel-rebuild"},
@@ -293,6 +302,7 @@ var permissions = map[string]Permission{
 	"StartProbe":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Measure disk and network again and again for some days", Route: "PUT /system/probe", Body: shapeProbeInput},
 	"StartRepair":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Compare services, files and sites with the settings of the panel, and put right what differs if asked", Route: "POST /repair", Body: shapeRepairInput},
 	"StopProbe":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Stop the repeated measurements", Route: "DELETE /system/probe"},
+	"StreamConsole":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Output of a console; the console goes on when this stream ends", Route: "GET /coding/consoles/{id}/terminal/{terminal}"},
 	"StreamEvents":             {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Live events (SSE)", Route: "GET /events"},
 	"StreamTerminal":           {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: true, Write: false, Tier: "", Feature: "terminal", Summary: "Output of a terminal, first what it remembers; it closes when this stream ends, unless it is kept", Route: "GET /sites/{site_id}/terminal/{terminal}"},
 	"SuspendSite":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Take a site offline", Route: "POST /sites/{site_id}/suspend"},
@@ -328,6 +338,7 @@ var permissions = map[string]Permission{
 	"UploadFile":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Upload one chunk; final=true completes the file", Route: "PUT /sites/{site_id}/files/raw", MaxBody: 16777216, RawBody: true},
 	"UploadSavegame":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Upload one piece of a savegame; the pieces have to follow each other", Route: "PUT /stacks/{id}/savegame", MaxBody: 16777216, RawBody: true},
 	"WatchMetrics":             {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Send samples as \"metrics\" events for the next 30 seconds; repeat while the page is visible", Route: "POST /metrics/live"},
+	"WriteConsole":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Type into a console or change its size", Route: "POST /coding/consoles/{id}/terminal/{terminal}", Body: shapeTerminalInput},
 	"WriteFile":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Save a text file", Route: "PUT /sites/{site_id}/files/content", MaxBody: 12648448, Body: shapeFileWrite},
 	"WriteTerminal":            {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "terminal", Summary: "Type into a terminal or change its size", Route: "POST /sites/{site_id}/terminal/{terminal}", Body: shapeTerminalInput},
 }
@@ -403,6 +414,8 @@ var shapeCloudSignInInput = &shape{Fields: map[string]*shape{"client_id": {Max: 
 var shapeCloudSignInResult = &shape{Fields: map[string]*shape{"address": {Max: 8192}}}
 
 var shapeCodeInput = &shape{Fields: map[string]*shape{"code": {Max: 40}}}
+
+var shapeCodingConsoleInput = &shape{Fields: map[string]*shape{"folder": {Max: 200}, "sleep_minutes": {Min: 0, Max: 1440, Number: true}, "tool": {Max: 32}}}
 
 var shapeComponentInput = &shape{Fields: map[string]*shape{"component": {Max: 40}}}
 
@@ -587,3 +600,5 @@ var shapeWordPressInstall = &shape{Fields: map[string]*shape{"install": {Enum: [
 var shapeWordPressSetup = &shape{Fields: map[string]*shape{"admin_email": {Max: 100}, "admin_password": {Max: 200}, "admin_user": {Max: 60}, "title": {Max: 100}}}
 
 var shapeWorker = &shape{Fields: map[string]*shape{"command": {Max: 32, Items: &shape{Max: 4096}}, "count": {Min: 1, Max: 10, Number: true}, "max_hours": {Min: 0, Max: 168, Number: true}, "memory_mb": {Min: 32, Max: 8192, Number: true}, "name": {Max: 30}}}
+
+var shapeWorkspaceInput = &shape{Fields: map[string]*shape{"name": {Max: 24}}}

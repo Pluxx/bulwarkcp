@@ -229,6 +229,14 @@ func TestMoveToAnotherServer(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	newWorkspace(t, r, "there")
+	own, err := m.Here.CreateWorkspace(ctx, db.CreateWorkspaceParams{Name: "here", CreatedAt: 1})
+	if err == nil {
+		_, err = m.Here.CreateConsole(ctx, db.CreateConsoleParams{WorkspaceID: own.ID, Tool: "shell", Folder: "."})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := m.From.CheckKey(ctx); err == nil {
 		t.Error("the database of a panel without a backup passed")
 	}
@@ -253,6 +261,11 @@ func TestMoveToAnotherServer(t *testing.T) {
 	}
 	if found, err := m.Prepared(ctx); err != nil || !slices.Equal(found.Taken, []string{"stays"}) {
 		t.Errorf("taken over: %v, %v", found.Taken, err)
+	}
+	workspaces, err1 := r.Store.ListWorkspaces(ctx)
+	consoles, err2 := r.Store.ListConsoles(ctx)
+	if err := errors.Join(err1, err2); err != nil || len(workspaces) != 1 || workspaces[0].Name != "here" || len(consoles) != 1 || consoles[0].WorkspaceID != workspaces[0].ID {
+		t.Errorf("workspaces %+v, consoles %+v, %v", workspaces, consoles, err)
 	}
 	if n := openAlerts(t, r); n != 0 || len(jobsIn(t, r.Deps, "queued")) != 0 {
 		t.Errorf("%d alerts, jobs %v", n, jobsIn(t, r.Deps, "queued"))

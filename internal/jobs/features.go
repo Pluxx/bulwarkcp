@@ -91,6 +91,10 @@ func switchOff(ctx context.Context, r *Run, name string) error {
 		}
 		_, err := r.Agent.SiteShellKeys(ctx, ops.SiteShellKeysIn{Keys: []string{}})
 		return err
+	case codingFeature:
+		if _, err := r.Agent.CodingStopAll(ctx, ops.CodingStopAllIn{}); err != nil {
+			return err
+		}
 	case mailFeature:
 		if err := switchOffMail(ctx, r); err != nil {
 			return err

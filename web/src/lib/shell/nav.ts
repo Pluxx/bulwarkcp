@@ -5,7 +5,7 @@ import type { IconName } from '#lib/ui/icons.ts';
 
 const t = messages('nav', {
   overview: 'Overview', sites: 'Sites', files: 'Files', docker: 'Docker', databases: 'Databases', certificates: 'Certificates', backups: 'Backups', firewall: 'Firewall', terminal: 'Terminal',
-  security: 'Security', monitoring: 'Monitoring', system: 'System', agents: 'AI & agents', users: 'Users', audit: 'Audit log', settings: 'Settings',
+  security: 'Security', monitoring: 'Monitoring', system: 'System', coding: 'Agents', agents: 'AI access', users: 'Users', audit: 'Audit log', settings: 'Settings',
 });
 
 const groupName = messages('nav.groups', { hosting: 'Hosting', server: 'Server', admin: 'Administration' });
@@ -27,6 +27,7 @@ const HOSTING: Entry[] = [
 const SERVER: Entry[] = [
   { id: 'firewall', href: '/firewall', icon: 'flame', needs: 'getFirewall' },
   { id: 'terminal', href: '/terminal', icon: 'terminal', needs: 'openTerminal', offers: 'terminal' },
+  { id: 'coding', href: '/coding', icon: 'code', needs: 'getCoding', offers: 'coding' },
   { id: 'security', href: '/security', icon: 'shield', needs: 'getSecurityReport' },
   { id: 'monitoring', href: '/monitoring', icon: 'activity', needs: 'getMetrics' },
   { id: 'system', href: '/system', icon: 'server', needs: 'getHardware' },

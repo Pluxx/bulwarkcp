@@ -160,3 +160,14 @@
 - If the repository of an app was changed but nothing was built yet, a move to a new server can't rebuild the running version. Update the app before the move.
 - One app is built at a time on a server. A push can be sent again by somebody who recorded it: that builds the newest commit once more.
 - Never tried: arm64, programs with C code, a real private registry, servers with XFS.
+
+## Coding agents
+- Workspaces aren't in any backup, because sign-ins lie in them. Push your work. After a move to a new server, make them anew.
+- After a restart of the server all consoles sleep. An agent goes on with its last conversation when you open it; a shell starts anew.
+- A console goes to sleep only by silence. A program that waits quietly for a long time counts as silent: choose "Never" for it.
+- An update of Codex or OpenCode deletes the old version. Consoles that are awake keep running with it, but helper programs of the old version are gone: wake them again.
+- The sandbox that Codex and Claude Code can build themselves doesn't work inside a workspace, because it needs parts of the kernel that stay closed. The workspace is the sandbox.
+- Programs in a workspace reach each other over TCP, not over UDP: nothing could tell which program of the server gets a datagram.
+- A workspace has no limit for the disk. Workspaces have no database, Docker, preview address or deploy key yet.
+- Every administrator can open every console. Who loses that right is cut off, but the console goes on.
+- Tried without an account only: start, sleep, waking, updates and removal. Signing in, long work and arm64 were never tried.

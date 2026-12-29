@@ -34,6 +34,8 @@ import (
 //	rclone.gpg      https://rclone.org/KEYS, fingerprint on https://rclone.org/release_signing/, read on 2026-12-25 and compared with
 //	                https://github.com/rclone/rclone/blob/master/docs/content/release_signing.md, the DNS record key.rclone.org (TXT)
 //	                and https://www.craig-wood.com/nick/pub/pgp-key.txt
+//	claude-code.gpg https://downloads.claude.ai/keys/claude-code.asc, fingerprint on https://code.claude.com/docs/en/setup, read on 2026-12-29
+//	npm.json        https://registry.npmjs.org/-/npm/v1/keys, the ones without an end, read on 2026-12-29
 //	composer.pem    https://composer.github.io/releases.pub, fingerprint on https://composer.github.io/pubkeys.html
 //
 //go:embed keys
@@ -159,6 +161,16 @@ func aptComponentFor(name string, release map[string]string) (aptComponent, erro
 		return aptComponent{packages: []string{"memcached"}, mask: []string{"memcached.service"}}, nil
 	case "redis":
 		return aptComponent{packages: []string{"redis-server"}, mask: []string{"redis-server.service"}}, nil
+	case "tmux":
+		return aptComponent{packages: []string{"tmux"}}, nil
+	case "claude-code":
+		return aptComponent{
+			repo: &aptRepo{
+				Name: "claude-code", URI: "https://downloads.claude.ai/claude-code/apt/stable", Suite: "stable", Component: "main",
+				Preferences: onlyPackages("downloads.claude.ai", "claude-code"),
+			},
+			packages: []string{"claude-code"},
+		}, nil
 	case "restic":
 		return aptComponent{packages: []string{"restic"}}, nil
 	case "smartmontools":
@@ -339,6 +351,11 @@ Pin-Priority: -1
 `, strings.Join(names, " "), host)
 }
 
+// repoFiles are the key, the preferences and the source.
+func repoFiles(name string) [3]string {
+	return [3]string{"/etc/apt/keyrings/bulwarkcp-" + name + ".gpg", "/etc/apt/preferences.d/bulwarkcp-" + name, "/etc/apt/sources.list.d/bulwarkcp-" + name + ".sources"}
+}
+
 func writeRepo(tx *fsx.Txn, r aptRepo) error {
 	if !r.KeyExpires.IsZero() && !time.Now().Before(r.KeyExpires) {
 		return expiredKey(r.URI)
@@ -347,12 +364,13 @@ func writeRepo(tx *fsx.Txn, r aptRepo) error {
 	if err := sourcesFile.Execute(&sources, r); err != nil {
 		return err
 	}
-	_, err := tx.Write("/etc/apt/keyrings/bulwarkcp-"+r.Name+".gpg", pinnedKey(r.Name+".gpg"), 0o644, 0)
+	files := repoFiles(r.Name)
+	_, err := tx.Write(files[0], pinnedKey(r.Name+".gpg"), 0o644, 0)
 	if err == nil && r.Preferences != "" {
-		_, err = tx.Write("/etc/apt/preferences.d/bulwarkcp-"+r.Name, []byte(r.Preferences), 0o644, 0)
+		_, err = tx.Write(files[1], []byte(r.Preferences), 0o644, 0)
 	}
 	if err == nil {
-		_, err = tx.Write("/etc/apt/sources.list.d/bulwarkcp-"+r.Name+".sources", sources.Bytes(), 0o644, 0)
+		_, err = tx.Write(files[2], sources.Bytes(), 0o644, 0)
 	}
 	return err
 }

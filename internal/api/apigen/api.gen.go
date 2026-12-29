@@ -703,6 +703,30 @@ func (e CloudSignInInputKind) Valid() bool {
 	}
 }
 
+// Defines values for CodingWorkspaceState.
+const (
+	CodingWorkspaceStateDeleting CodingWorkspaceState = "deleting"
+	CodingWorkspaceStateFailed   CodingWorkspaceState = "failed"
+	CodingWorkspaceStatePending  CodingWorkspaceState = "pending"
+	CodingWorkspaceStateReady    CodingWorkspaceState = "ready"
+)
+
+// Valid indicates whether the value is a known member of the CodingWorkspaceState enum.
+func (e CodingWorkspaceState) Valid() bool {
+	switch e {
+	case CodingWorkspaceStateDeleting:
+		return true
+	case CodingWorkspaceStateFailed:
+		return true
+	case CodingWorkspaceStatePending:
+		return true
+	case CodingWorkspaceStateReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DatabaseEngine.
 const (
 	DatabaseEngineMariadb    DatabaseEngine = "mariadb"
@@ -1083,6 +1107,7 @@ const (
 	FeatureNameAgents     FeatureName = "agents"
 	FeatureNameAssistant  FeatureName = "assistant"
 	FeatureNameCloud      FeatureName = "cloud"
+	FeatureNameCoding     FeatureName = "coding"
 	FeatureNameDatabases  FeatureName = "databases"
 	FeatureNameDiskhealth FeatureName = "diskhealth"
 	FeatureNameDocker     FeatureName = "docker"
@@ -1104,6 +1129,8 @@ func (e FeatureName) Valid() bool {
 	case FeatureNameAssistant:
 		return true
 	case FeatureNameCloud:
+		return true
+	case FeatureNameCoding:
 		return true
 	case FeatureNameDatabases:
 		return true
@@ -3899,6 +3926,69 @@ type CloudSignInResult struct {
 type CodeInput struct {
 	Code string `json:"code"`
 }
+
+// Coding defines model for Coding.
+type Coding struct {
+	AvailableMb int `json:"available_mb"`
+
+	// ConsoleMb Limit of one console with everything it starts
+	ConsoleMb int `json:"console_mb"`
+
+	// EnoughMemory False when the server is too small for coding agents
+	EnoughMemory bool              `json:"enough_memory"`
+	MaxAwake     int               `json:"max_awake"`
+	Tools        []CodingTool      `json:"tools"`
+	Workspaces   []CodingWorkspace `json:"workspaces"`
+}
+
+// CodingConsole defines model for CodingConsole.
+type CodingConsole struct {
+	Awake        bool   `json:"awake"`
+	Folder       string `json:"folder"`
+	ID           int64  `json:"id"`
+	MemoryMb     int    `json:"memory_mb"`
+	SleepMinutes int    `json:"sleep_minutes"`
+	Tool         string `json:"tool"`
+}
+
+// CodingConsoleInput defines model for CodingConsoleInput.
+type CodingConsoleInput struct {
+	// Folder Below the folder of the projects; "." is that itself
+	Folder string `json:"folder"`
+
+	// SleepMinutes Without output and viewer; 0: never
+	SleepMinutes int    `json:"sleep_minutes"`
+	Tool         string `json:"tool"`
+}
+
+// CodingTool defines model for CodingTool.
+type CodingTool struct {
+	// Builtin Always there
+	Builtin bool   `json:"builtin"`
+	DiskMb  int    `json:"disk_mb"`
+	ID      string `json:"id"`
+	License string `json:"license"`
+
+	// MemoryMb At its start screen
+	MemoryMb int    `json:"memory_mb"`
+	Name     string `json:"name"`
+	Vendor   string `json:"vendor"`
+
+	// Version Empty when it isn't installed
+	Version string `json:"version"`
+}
+
+// CodingWorkspace defines model for CodingWorkspace.
+type CodingWorkspace struct {
+	Consoles  []CodingConsole      `json:"consoles"`
+	ID        int64                `json:"id"`
+	LastError string               `json:"last_error"`
+	Name      string               `json:"name"`
+	State     CodingWorkspaceState `json:"state"`
+}
+
+// CodingWorkspaceState defines model for CodingWorkspace.State.
+type CodingWorkspaceState string
 
 // ComponentInfo defines model for ComponentInfo.
 type ComponentInfo struct {
@@ -6945,6 +7035,11 @@ type Worker struct {
 	Name     string `json:"name"`
 }
 
+// WorkspaceInput defines model for WorkspaceInput.
+type WorkspaceInput struct {
+	Name string `json:"name"`
+}
+
 // AiProviderID defines model for AiProviderID.
 type AiProviderID = string
 
@@ -7303,6 +7398,18 @@ type CreateChannelJSONRequestBody = ChannelInput
 
 // UpdateChannelJSONRequestBody defines body for UpdateChannel for application/json ContentType.
 type UpdateChannelJSONRequestBody = ChannelInput
+
+// OpenConsoleJSONRequestBody defines body for OpenConsole for application/json ContentType.
+type OpenConsoleJSONRequestBody = TerminalSize
+
+// WriteConsoleJSONRequestBody defines body for WriteConsole for application/json ContentType.
+type WriteConsoleJSONRequestBody = TerminalInput
+
+// CreateWorkspaceJSONRequestBody defines body for CreateWorkspace for application/json ContentType.
+type CreateWorkspaceJSONRequestBody = WorkspaceInput
+
+// CreateConsoleJSONRequestBody defines body for CreateConsole for application/json ContentType.
+type CreateConsoleJSONRequestBody = CodingConsoleInput
 
 // CheckComposeJSONRequestBody defines body for CheckCompose for application/json ContentType.
 type CheckComposeJSONRequestBody = ComposeCheckInput
@@ -7795,6 +7902,39 @@ type ServerInterface interface {
 	// TestChannel Send a test message
 	// (POST /channels/{id}/test)
 	TestChannel(w http.ResponseWriter, r *http.Request, id int64)
+	// GetCoding Coding agents, workspaces and consoles
+	// (GET /coding)
+	GetCoding(w http.ResponseWriter, r *http.Request)
+	// DeleteConsole End a console and take it off the list; files stay
+	// (DELETE /coding/consoles/{id})
+	DeleteConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// SleepConsole End the program of a console; opening it goes on with the last conversation
+	// (POST /coding/consoles/{id}/sleep)
+	SleepConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// OpenConsole Show a console, and wake it if it sleeps
+	// (POST /coding/consoles/{id}/terminal)
+	OpenConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// StreamConsole Output of a console; the console goes on when this stream ends
+	// (GET /coding/consoles/{id}/terminal/{terminal})
+	StreamConsole(w http.ResponseWriter, r *http.Request, id int64, terminal string)
+	// WriteConsole Type into a console or change its size
+	// (POST /coding/consoles/{id}/terminal/{terminal})
+	WriteConsole(w http.ResponseWriter, r *http.Request, id int64, terminal string)
+	// RemoveCodingTool Delete the program of a coding agent
+	// (DELETE /coding/tools/{tool})
+	RemoveCodingTool(w http.ResponseWriter, r *http.Request, tool string)
+	// InstallCodingTool Install a coding agent, or update it
+	// (PUT /coding/tools/{tool})
+	InstallCodingTool(w http.ResponseWriter, r *http.Request, tool string)
+	// CreateWorkspace Create a workspace
+	// (POST /coding/workspaces)
+	CreateWorkspace(w http.ResponseWriter, r *http.Request)
+	// DeleteWorkspace Delete a workspace with its files
+	// (DELETE /coding/workspaces/{id})
+	DeleteWorkspace(w http.ResponseWriter, r *http.Request, id int64)
+	// CreateConsole Add a console to a workspace
+	// (POST /coding/workspaces/{id}/consoles)
+	CreateConsole(w http.ResponseWriter, r *http.Request, id int64)
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(w http.ResponseWriter, r *http.Request)
@@ -9857,6 +9997,286 @@ func (siw *ServerInterfaceWrapper) TestChannel(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.TestChannel(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCoding operation middleware
+func (siw *ServerInterfaceWrapper) GetCoding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCoding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteConsole operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SleepConsole operation middleware
+func (siw *ServerInterfaceWrapper) SleepConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SleepConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenConsole operation middleware
+func (siw *ServerInterfaceWrapper) OpenConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StreamConsole operation middleware
+func (siw *ServerInterfaceWrapper) StreamConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "terminal" -------------
+	var terminal string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "terminal", r.PathValue("terminal"), &terminal, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "terminal", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StreamConsole(w, r, id, terminal)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteConsole operation middleware
+func (siw *ServerInterfaceWrapper) WriteConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "terminal" -------------
+	var terminal string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "terminal", r.PathValue("terminal"), &terminal, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "terminal", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteConsole(w, r, id, terminal)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveCodingTool operation middleware
+func (siw *ServerInterfaceWrapper) RemoveCodingTool(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tool" -------------
+	var tool string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tool", r.PathValue("tool"), &tool, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tool", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveCodingTool(w, r, tool)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallCodingTool operation middleware
+func (siw *ServerInterfaceWrapper) InstallCodingTool(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tool" -------------
+	var tool string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tool", r.PathValue("tool"), &tool, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tool", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallCodingTool(w, r, tool)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkspace(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkspace(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateConsole operation middleware
+func (siw *ServerInterfaceWrapper) CreateConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateConsole(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16608,6 +17028,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/terminal/{terminal}", wrapper.StreamTerminal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/terminal/{terminal}", wrapper.WriteTerminal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/terminals", wrapper.ListTerminals)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding", wrapper.GetCoding)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/tools/{tool}", wrapper.RemoveCodingTool)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/tools/{tool}", wrapper.InstallCodingTool)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces", wrapper.CreateWorkspace)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}", wrapper.DeleteWorkspace)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/consoles", wrapper.CreateConsole)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.DeleteConsole)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/sleep", wrapper.SleepConsole)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/terminal", wrapper.OpenConsole)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/consoles/{id}/terminal/{terminal}", wrapper.StreamConsole)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/terminal/{terminal}", wrapper.WriteConsole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/cron", wrapper.ListAllCron)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/cron", wrapper.ListCron)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/cron", wrapper.CreateCron)
@@ -19126,6 +19557,427 @@ type TestChanneldefaultJSONResponse struct {
 }
 
 func (response TestChanneldefaultJSONResponse) VisitTestChannelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCodingRequestObject struct {
+}
+
+type GetCodingResponseObject interface {
+	VisitGetCodingResponse(w http.ResponseWriter) error
+}
+
+type GetCoding200JSONResponse Coding
+
+func (response GetCoding200JSONResponse) VisitGetCodingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCodingdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetCodingdefaultJSONResponse) VisitGetCodingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConsoleRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DeleteConsoleResponseObject interface {
+	VisitDeleteConsoleResponse(w http.ResponseWriter) error
+}
+
+type DeleteConsole204Response struct {
+}
+
+func (response DeleteConsole204Response) VisitDeleteConsoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteConsoledefaultJSONResponse) VisitDeleteConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SleepConsoleRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type SleepConsoleResponseObject interface {
+	VisitSleepConsoleResponse(w http.ResponseWriter) error
+}
+
+type SleepConsole204Response struct {
+}
+
+func (response SleepConsole204Response) VisitSleepConsoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SleepConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SleepConsoledefaultJSONResponse) VisitSleepConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenConsoleRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *OpenConsoleJSONRequestBody
+}
+
+type OpenConsoleResponseObject interface {
+	VisitOpenConsoleResponse(w http.ResponseWriter) error
+}
+
+type OpenConsole200JSONResponse Terminal
+
+func (response OpenConsole200JSONResponse) VisitOpenConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response OpenConsoledefaultJSONResponse) VisitOpenConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StreamConsoleRequestObject struct {
+	ID       int64  `json:"id"`
+	Terminal string `json:"terminal"`
+}
+
+type StreamConsoleResponseObject interface {
+	VisitStreamConsoleResponse(w http.ResponseWriter) error
+}
+
+type StreamConsole200ApplicationOctetStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response StreamConsole200ApplicationOctetStreamResponse) VisitStreamConsoleResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type StreamConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StreamConsoledefaultJSONResponse) VisitStreamConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WriteConsoleRequestObject struct {
+	ID       int64  `json:"id"`
+	Terminal string `json:"terminal"`
+	Body     *WriteConsoleJSONRequestBody
+}
+
+type WriteConsoleResponseObject interface {
+	VisitWriteConsoleResponse(w http.ResponseWriter) error
+}
+
+type WriteConsole204Response struct {
+}
+
+func (response WriteConsole204Response) VisitWriteConsoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WriteConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WriteConsoledefaultJSONResponse) VisitWriteConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCodingToolRequestObject struct {
+	Tool string `json:"tool"`
+}
+
+type RemoveCodingToolResponseObject interface {
+	VisitRemoveCodingToolResponse(w http.ResponseWriter) error
+}
+
+type RemoveCodingTool202JSONResponse JobRef
+
+func (response RemoveCodingTool202JSONResponse) VisitRemoveCodingToolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveCodingTooldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveCodingTooldefaultJSONResponse) VisitRemoveCodingToolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallCodingToolRequestObject struct {
+	Tool string `json:"tool"`
+}
+
+type InstallCodingToolResponseObject interface {
+	VisitInstallCodingToolResponse(w http.ResponseWriter) error
+}
+
+type InstallCodingTool202JSONResponse JobRef
+
+func (response InstallCodingTool202JSONResponse) VisitInstallCodingToolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallCodingTooldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response InstallCodingTooldefaultJSONResponse) VisitInstallCodingToolResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorkspaceRequestObject struct {
+	Body *CreateWorkspaceJSONRequestBody
+}
+
+type CreateWorkspaceResponseObject interface {
+	VisitCreateWorkspaceResponse(w http.ResponseWriter) error
+}
+
+type CreateWorkspace202JSONResponse JobRef
+
+func (response CreateWorkspace202JSONResponse) VisitCreateWorkspaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorkspacedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateWorkspacedefaultJSONResponse) VisitCreateWorkspaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWorkspaceRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DeleteWorkspaceResponseObject interface {
+	VisitDeleteWorkspaceResponse(w http.ResponseWriter) error
+}
+
+type DeleteWorkspace202JSONResponse JobRef
+
+func (response DeleteWorkspace202JSONResponse) VisitDeleteWorkspaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWorkspacedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteWorkspacedefaultJSONResponse) VisitDeleteWorkspaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConsoleRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CreateConsoleJSONRequestBody
+}
+
+type CreateConsoleResponseObject interface {
+	VisitCreateConsoleResponse(w http.ResponseWriter) error
+}
+
+type CreateConsole200JSONResponse CodingConsole
+
+func (response CreateConsole200JSONResponse) VisitCreateConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateConsoledefaultJSONResponse) VisitCreateConsoleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -29399,6 +30251,39 @@ type StrictServerInterface interface {
 	// TestChannel Send a test message
 	// (POST /channels/{id}/test)
 	TestChannel(ctx context.Context, request TestChannelRequestObject) (TestChannelResponseObject, error)
+	// GetCoding Coding agents, workspaces and consoles
+	// (GET /coding)
+	GetCoding(ctx context.Context, request GetCodingRequestObject) (GetCodingResponseObject, error)
+	// DeleteConsole End a console and take it off the list; files stay
+	// (DELETE /coding/consoles/{id})
+	DeleteConsole(ctx context.Context, request DeleteConsoleRequestObject) (DeleteConsoleResponseObject, error)
+	// SleepConsole End the program of a console; opening it goes on with the last conversation
+	// (POST /coding/consoles/{id}/sleep)
+	SleepConsole(ctx context.Context, request SleepConsoleRequestObject) (SleepConsoleResponseObject, error)
+	// OpenConsole Show a console, and wake it if it sleeps
+	// (POST /coding/consoles/{id}/terminal)
+	OpenConsole(ctx context.Context, request OpenConsoleRequestObject) (OpenConsoleResponseObject, error)
+	// StreamConsole Output of a console; the console goes on when this stream ends
+	// (GET /coding/consoles/{id}/terminal/{terminal})
+	StreamConsole(ctx context.Context, request StreamConsoleRequestObject) (StreamConsoleResponseObject, error)
+	// WriteConsole Type into a console or change its size
+	// (POST /coding/consoles/{id}/terminal/{terminal})
+	WriteConsole(ctx context.Context, request WriteConsoleRequestObject) (WriteConsoleResponseObject, error)
+	// RemoveCodingTool Delete the program of a coding agent
+	// (DELETE /coding/tools/{tool})
+	RemoveCodingTool(ctx context.Context, request RemoveCodingToolRequestObject) (RemoveCodingToolResponseObject, error)
+	// InstallCodingTool Install a coding agent, or update it
+	// (PUT /coding/tools/{tool})
+	InstallCodingTool(ctx context.Context, request InstallCodingToolRequestObject) (InstallCodingToolResponseObject, error)
+	// CreateWorkspace Create a workspace
+	// (POST /coding/workspaces)
+	CreateWorkspace(ctx context.Context, request CreateWorkspaceRequestObject) (CreateWorkspaceResponseObject, error)
+	// DeleteWorkspace Delete a workspace with its files
+	// (DELETE /coding/workspaces/{id})
+	DeleteWorkspace(ctx context.Context, request DeleteWorkspaceRequestObject) (DeleteWorkspaceResponseObject, error)
+	// CreateConsole Add a console to a workspace
+	// (POST /coding/workspaces/{id}/consoles)
+	CreateConsole(ctx context.Context, request CreateConsoleRequestObject) (CreateConsoleResponseObject, error)
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(ctx context.Context, request CheckComposeRequestObject) (CheckComposeResponseObject, error)
@@ -31944,6 +32829,318 @@ func (sh *strictHandler) TestChannel(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(TestChannelResponseObject); ok {
 		if err := validResponse.VisitTestChannelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCoding operation middleware
+func (sh *strictHandler) GetCoding(w http.ResponseWriter, r *http.Request) {
+	var request GetCodingRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCoding(ctx, request.(GetCodingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCoding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCodingResponseObject); ok {
+		if err := validResponse.VisitGetCodingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteConsole operation middleware
+func (sh *strictHandler) DeleteConsole(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeleteConsoleRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteConsole(ctx, request.(DeleteConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteConsoleResponseObject); ok {
+		if err := validResponse.VisitDeleteConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SleepConsole operation middleware
+func (sh *strictHandler) SleepConsole(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SleepConsoleRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SleepConsole(ctx, request.(SleepConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SleepConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SleepConsoleResponseObject); ok {
+		if err := validResponse.VisitSleepConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenConsole operation middleware
+func (sh *strictHandler) OpenConsole(w http.ResponseWriter, r *http.Request, id int64) {
+	var request OpenConsoleRequestObject
+
+	request.ID = id
+
+	var body OpenConsoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OpenConsole(ctx, request.(OpenConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenConsoleResponseObject); ok {
+		if err := validResponse.VisitOpenConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StreamConsole operation middleware
+func (sh *strictHandler) StreamConsole(w http.ResponseWriter, r *http.Request, id int64, terminal string) {
+	var request StreamConsoleRequestObject
+
+	request.ID = id
+	request.Terminal = terminal
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StreamConsole(ctx, request.(StreamConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StreamConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StreamConsoleResponseObject); ok {
+		if err := validResponse.VisitStreamConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WriteConsole operation middleware
+func (sh *strictHandler) WriteConsole(w http.ResponseWriter, r *http.Request, id int64, terminal string) {
+	var request WriteConsoleRequestObject
+
+	request.ID = id
+	request.Terminal = terminal
+
+	var body WriteConsoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WriteConsole(ctx, request.(WriteConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WriteConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WriteConsoleResponseObject); ok {
+		if err := validResponse.VisitWriteConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveCodingTool operation middleware
+func (sh *strictHandler) RemoveCodingTool(w http.ResponseWriter, r *http.Request, tool string) {
+	var request RemoveCodingToolRequestObject
+
+	request.Tool = tool
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveCodingTool(ctx, request.(RemoveCodingToolRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveCodingTool")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveCodingToolResponseObject); ok {
+		if err := validResponse.VisitRemoveCodingToolResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallCodingTool operation middleware
+func (sh *strictHandler) InstallCodingTool(w http.ResponseWriter, r *http.Request, tool string) {
+	var request InstallCodingToolRequestObject
+
+	request.Tool = tool
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallCodingTool(ctx, request.(InstallCodingToolRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallCodingTool")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallCodingToolResponseObject); ok {
+		if err := validResponse.VisitInstallCodingToolResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWorkspace operation middleware
+func (sh *strictHandler) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
+	var request CreateWorkspaceRequestObject
+
+	var body CreateWorkspaceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateWorkspace(ctx, request.(CreateWorkspaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWorkspace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWorkspaceResponseObject); ok {
+		if err := validResponse.VisitCreateWorkspaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteWorkspace operation middleware
+func (sh *strictHandler) DeleteWorkspace(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeleteWorkspaceRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteWorkspace(ctx, request.(DeleteWorkspaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteWorkspace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteWorkspaceResponseObject); ok {
+		if err := validResponse.VisitDeleteWorkspaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateConsole operation middleware
+func (sh *strictHandler) CreateConsole(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CreateConsoleRequestObject
+
+	request.ID = id
+
+	var body CreateConsoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateConsole(ctx, request.(CreateConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateConsoleResponseObject); ok {
+		if err := validResponse.VisitCreateConsoleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

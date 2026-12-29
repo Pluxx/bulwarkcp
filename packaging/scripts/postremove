@@ -25,6 +25,7 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then # what the agent wrote for packs,
 fi
 if [ "$1" = remove ] || [ "$1" = purge ]; then
     rm -rf /var/lib/bulwarkcp-builds # caches of app builds; the builds ended with the agent
+    [ ! -d /run/systemd/system ] || systemctl stop bulwarkcpcoding.slice 2>/dev/null || true # consoles that nobody can open any more
 fi
 [ ! -d /run/systemd/system ] || systemctl daemon-reload || true
 if [ "$1" = purge ]; then
@@ -49,11 +50,12 @@ Kept, because sites and the firewall use it:
   /etc/nginx/conf.d/bulwarkcp*.conf       nginx reads the sites through these; delete them before /etc/bulwarkcp
   /etc/ssh/sshd_config.d/{00,50}-bulwarkcp.conf, /etc/logrotate.d/bulwarkcp, /etc/tmpfiles.d/bulwarkcp*, /etc/sysctl.d/60-bulwarkcp.conf
   /bulwarkcp.swap                         swap file, if you made one, with its service bulwarkcp.swap.swap
-  /opt/bulwarkcp                          Node.js of the sites, and rclone
+  /srv/agents                             workspaces of coding agents
+  /opt/bulwarkcp                          Node.js of the sites, rclone, Codex and OpenCode
   settings for PHP, databases and blocked addresses: /etc/apt/{sources.list,preferences}.d/bulwarkcp-*, /etc/apt/keyrings/bulwarkcp-*,
     /etc/mysql/mariadb.conf.d/90-bulwarkcp.cnf, /etc/postgresql/*/*/conf.d/9*-bulwarkcp*.conf, /etc/fail2ban/{jail.d/zz*,filter.d/}bulwarkcp*, /etc/crowdsec/**/bulwarkcp*
   /usr/lib/bulwarkcp/bulwarkcp-agent      if there were sites or firewall rules
-  the users s_<site>, c_<stack> and b_<stack>, bulwarkcp, bulwarkcp-ldb and webspace
+  the users s_<site>, c_<stack>, b_<stack> and a_<workspace>, bulwarkcp, bulwarkcp-ldb and webspace
 Kept, but of no use without the panel:
   /var/lib/bulwarkcp-ldb, /var/cache/bulwarkcp-restic
   /etc/apt/sources.list.d/bulwarkcp.sources, /etc/apt/preferences.d/bulwarkcp, /usr/share/keyrings/bulwarkcp.gpg

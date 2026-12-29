@@ -17,6 +17,7 @@ export const keys = {
   /** Not below `sites`: DNS and long logs are read only when somebody asks, not after each job. */
   siteLooks: (id: number, ...part: [string, ...unknown[]]) => ['site-looks', id, ...part],
   terminals: ['terminals'],
+  coding: ['coding'],
   databases: { all: ['databases'], memory: ['databases', 'memory'], slow: (engine: string) => ['databases', 'slow', engine], list: (filter: object = {}) => ['databases', 'list', filter] },
   certificates: ['certificates'],
   dnsAccounts: ['dns-accounts'],
