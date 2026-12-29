@@ -43,17 +43,18 @@ export const isCloud = (kind: string): kind is CloudKind => kind === 'gdrive' ||
 export const MICROSOFT_REDIRECT = 'http://localhost:53682/';
 /** Why a target can't take this format, like checkPlace and NeedsCloud on the server. `cloud` says whether that feature is on. */
 export function refusal({ kind }: Target, format: Format, cloud: boolean): 'snapshotsOnly' | 'cloudOff' | undefined {
-  if (format === 'zip' && kind === 'rest') return 'snapshotsOnly';
+  if (format === 'zip' && (kind === 'rest' || kind === 'sftp')) return 'snapshotsOnly';
   return !cloud && (isCloud(kind) || (format === 'zip' && (kind === 's3' || kind === 'b2'))) ? 'cloudOff' : undefined;
 }
 
-type Credential = { name: string; secret?: boolean };
-export type Kind = 's3' | 'rest' | 'b2' | 'local';
+type Credential = { name: string; secret?: boolean; optional?: boolean };
+export type Kind = 's3' | 'sftp' | 'rest' | 'b2' | 'local';
 /** Kinds of repositories with the credentials the server accepts for them. */
 export const KINDS: Record<Kind, { example: string; prefix: string; credentials: Credential[] }> = {
   s3: { example: 'https://s3.eu-central-1.amazonaws.com/my-bucket', prefix: 's3:', credentials: [{ name: 'AWS_ACCESS_KEY_ID' }, { name: 'AWS_SECRET_ACCESS_KEY', secret: true }] },
+  sftp: { example: 'u123456@u123456.your-storagebox.de:23/backups', prefix: 'sftp://', credentials: [{ name: 'SFTP_PASSWORD', secret: true, optional: true }] },
   b2: { example: 'my-bucket:server1', prefix: 'b2:', credentials: [{ name: 'B2_ACCOUNT_ID' }, { name: 'B2_ACCOUNT_KEY', secret: true }] },
-  rest: { example: 'https://backup.example.net/server1/', prefix: 'rest:', credentials: [{ name: 'RESTIC_REST_USERNAME' }, { name: 'RESTIC_REST_PASSWORD', secret: true }] },
+  rest: { example: 'https://backup.example.net/server1/', prefix: 'rest:', credentials: [{ name: 'RESTIC_REST_USERNAME', optional: true }, { name: 'RESTIC_REST_PASSWORD', secret: true, optional: true }] },
   local: { example: 'main', prefix: 'local:', credentials: [] },
 };
 /** Accepts the address with or without its restic prefix. */

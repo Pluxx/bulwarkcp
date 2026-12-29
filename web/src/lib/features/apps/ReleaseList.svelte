@@ -30,7 +30,7 @@
         </div>
         <div class="flex gap-1 empty:hidden">
           {#if release.state === 'ready' && allowed('activateAppRelease')}<button type="button" class="btn btn-sm" aria-label={t('backTo', { number: release.number })} disabled={busy} onclick={() => (chosen = release)}><Icon name="rotate-ccw" />{t('back')}</button>{/if}
-          {#if release.number !== details.app.release && release.state !== 'live' && release.state !== 'working' && allowed('deleteAppRelease')}<button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label={t('remove', { number: release.number })} title={t('remove', { number: release.number })} disabled={busy} onclick={() => removeRelease(details.app, release)}><Icon name="trash" /></button>{/if}
+          {#if release.number !== details.app.release && release.state !== 'live' && release.state !== 'working' && allowed('deleteAppRelease')}<button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label={t('remove', { number: release.number })} disabled={busy} onclick={() => removeRelease(details.app, release)}><Icon name="trash" /></button>{/if}
         </div>
       </li>
     {/each}

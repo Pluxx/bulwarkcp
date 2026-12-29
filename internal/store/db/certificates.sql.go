@@ -39,6 +39,17 @@ func (q *Queries) CountDNSAccountUses(ctx context.Context, dnsAccountID *int64) 
 	return count, err
 }
 
+const countDNSRecordsOfAccount = `-- name: CountDNSRecordsOfAccount :one
+SELECT count(*) FROM dns_records WHERE dns_account_id = ?
+`
+
+func (q *Queries) CountDNSRecordsOfAccount(ctx context.Context, dnsAccountID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countDNSRecordsOfAccount, dnsAccountID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createCertificate = `-- name: CreateCertificate :one
 INSERT INTO certificates (id, name, domains, kind, challenge, dns_account_id, renew_at, chain_pem, key_enc, created_at)
 VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'certificates'), ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, domains, kind, challenge, dns_account_id, state, issuer, not_before, not_after, renew_at, failures, last_error, chain_pem, key_enc, created_at

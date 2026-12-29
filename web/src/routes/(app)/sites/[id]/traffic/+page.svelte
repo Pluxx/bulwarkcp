@@ -8,7 +8,7 @@
   import { allowed } from '#lib/session.svelte.ts';
   import Section from '#lib/ui/Section.svelte';
 
-  const t = messages('sites.slow', { title: 'Slowest pages', text: 'Which paths took longest, read from the log when you open this' });
+  const t = messages('sites.slow', { title: 'Slowest pages', text: 'Paths that took longest, from the log' });
   const open = openSite();
 </script>
 

@@ -141,7 +141,18 @@ func (s *Server) stackWithUpdate(row db.Stack) apigen.Stack {
 
 func (s *Server) ListStacks(ctx context.Context, _ apigen.ListStacksRequestObject) (apigen.ListStacksResponseObject, error) {
 	rows, err := s.Store.ListStacks(ctx)
-	return apigen.ListStacks200JSONResponse(mapAll(rows, s.stackWithUpdate)), err
+	if err != nil {
+		return nil, err
+	}
+	out := mapAll(rows, s.stackWithUpdate)
+	marked, err := s.stackMarks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Tags, out[i].Favourite = marked.of(out[i].ID)
+	}
+	return apigen.ListStacks200JSONResponse(out), s.addStored(ctx, out)
 }
 
 func (s *Server) stack(ctx context.Context, q *db.Queries, id int64) (db.Stack, error) {
@@ -169,7 +180,11 @@ func (s *Server) GetStack(ctx context.Context, in apigen.GetStackRequestObject) 
 		return nil, err
 	}
 	out := s.stackWithUpdate(row)
+	if err := s.addOwn(ctx, &out); err != nil {
+		return nil, err
+	}
 	out.Console = new(row.Recipe == "" || known && recipe.Console != nil)
+	out.CanWarn = new(known && recipe.Console.CanAnnounce())
 	out.Volumes = new(composeVolumes(row.Compose))
 	if out.Modules, err = s.modulesFor(ctx, row.Recipe); err != nil {
 		return nil, err

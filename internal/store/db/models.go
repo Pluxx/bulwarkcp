@@ -80,6 +80,12 @@ type Alert struct {
 	ResolvedAt int64
 	Notified   int64
 	Cause      string
+	Held       int64
+}
+
+type AlertMute struct {
+	SiteID *int64
+	Until  int64
 }
 
 type AlertRead struct {
@@ -156,6 +162,14 @@ type BackupFile struct {
 	Size        int64
 	PasswordEnc []byte
 	CreatedAt   int64
+}
+
+type BackupMark struct {
+	SiteID   int64
+	TargetID int64
+	BackupID string
+	Note     string
+	Keep     int64
 }
 
 type BackupPlan struct {
@@ -282,6 +296,7 @@ type CronJob struct {
 	CreatedAt int64
 	CatchUp   int64
 	OnceAt    int64
+	Alert     int64
 }
 
 type Customer struct {
@@ -326,6 +341,23 @@ type DnsAccount struct {
 	CreatedAt      int64
 }
 
+type DnsRecord struct {
+	ID           int64
+	Domain       string
+	DnsAccountID int64
+	State        string
+	Ipv4         string
+	Ipv6         string
+	LastError    string
+	ChangedAt    int64
+}
+
+type DomainExpiry struct {
+	Domain    string
+	ExpiresAt int64
+	CheckedAt int64
+}
+
 type Event struct {
 	ID        int64
 	Type      string
@@ -359,6 +391,14 @@ type GitDeploy struct {
 	LastDeployAt int64
 	CheckPath    string
 	Previews     string
+}
+
+type GitRelease struct {
+	SiteID    int64
+	ReleaseID string
+	CommitID  string
+	Subject   string
+	Author    string
 }
 
 type Invite struct {
@@ -585,6 +625,11 @@ type SiteErrorRead struct {
 	ReadUntil int64
 }
 
+type SiteFavourite struct {
+	UserID int64
+	SiteID int64
+}
+
 type SiteGrant struct {
 	UserID int64
 	SiteID int64
@@ -594,6 +639,12 @@ type SiteLogin struct {
 	SiteID   int64
 	Username string
 	Hash     string
+}
+
+type SiteNote struct {
+	SiteID int64
+	Note   string
+	Tags   string
 }
 
 type SiteRequest struct {
@@ -692,6 +743,37 @@ type StackBackupPlan struct {
 	StoredBytes int64
 }
 
+type StackDisk struct {
+	StackID    int64
+	Volumes    int64
+	Images     int64
+	Project    int64
+	MeasuredAt int64
+}
+
+type StackFavourite struct {
+	UserID  int64
+	StackID int64
+}
+
+type StackNote struct {
+	StackID int64
+	Note    string
+	Tags    string
+}
+
+type StackRestart struct {
+	StackID   int64
+	Enabled   int64
+	Days      int64
+	Minute    int64
+	Warn      int64
+	Message   string
+	DoneAt    int64
+	WarnedFor int64
+	WarnedMin int64
+}
+
 type ToolCall struct {
 	ID      int64
 	AgentID *int64
@@ -718,6 +800,23 @@ type UptimeCheck struct {
 	Kind       string
 	AlertAfter int64
 	Options    string
+}
+
+type UptimeOutage struct {
+	ID        int64
+	CheckID   int64
+	StartedAt int64
+	EndedAt   int64
+	Confirmed int64
+	Reason    string
+}
+
+type UptimePeriod struct {
+	ID        int64
+	CheckID   int64
+	StartedAt int64
+	EndedAt   int64
+	Closed    int64
 }
 
 type UsedID struct {

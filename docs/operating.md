@@ -19,8 +19,19 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
   about three months), and reads the newest snapshot of each site in full, its database dumps included. If something is wrong, there is an alert. A storage provider may charge for the download.
 - A ZIP without a password can be read by anybody who gets the file, database included. Set one before you send ZIPs to a cloud drive. Windows itself can't open
   the encrypted ones; 7-Zip can. From version 25 on it leaves out links to other folders of the site unless you add `-snld`; a restore in the panel brings them back.
+- An SFTP target, such as a Hetzner Storage Box or a NAS, takes snapshots only, no ZIP files. When you add it, compare the key that the server shows with the one from
+  its provider. If the server gets a new key later, backups stop until you add the target again: that is on purpose.
+- With a key instead of a password for SFTP, a restore on a new server makes a new key. Add its public line at the storage before you go on.
 - Every ZIP is a full backup and takes that much space each time. Snapshots need far less.
 - Google Drive and OneDrive need a free app that you register there yourself. A Google app in the state "Testing" loses access after a week, so publish it.
+
+## Automatic DNS
+- Certificates, DNS accounts: the panel creates the A and AAAA records of a domain and follows when the address of the server changes. A record that already leads
+  here is taken over; one that leads elsewhere is never changed.
+- Behind a router, enter the public address in the settings. If it changes, switch on the lookup instead: every 5 minutes the panel asks Cloudflare
+  (`https://1.1.1.1/cdn-cgi/trace`), which sees the address of the server. It is off by default. Mention it in your privacy documents if you need to.
+- After a change of the address, visitors can get the old one for up to 5 minutes, or longer if the record was made by somebody else with a longer time.
+- Taking a domain from the list leaves its records at the provider.
 
 ## Customers
 - The storage limit stops uploads, new sites and backups by hand, but SFTP and the sites can write past it; an hourly check alerts you. Switch on "Storage limits in

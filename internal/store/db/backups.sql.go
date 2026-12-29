@@ -59,12 +59,38 @@ func (q *Queries) BackupTargetNamed(ctx context.Context, name string) (int64, er
 	return count, err
 }
 
+const clearBackupNote = `-- name: ClearBackupNote :exec
+UPDATE backup_marks SET note = '' WHERE site_id = ? AND target_id = ? AND backup_id = ?
+`
+
+type ClearBackupNoteParams struct {
+	SiteID   int64
+	TargetID int64
+	BackupID string
+}
+
+func (q *Queries) ClearBackupNote(ctx context.Context, arg ClearBackupNoteParams) error {
+	_, err := q.db.ExecContext(ctx, clearBackupNote, arg.SiteID, arg.TargetID, arg.BackupID)
+	return err
+}
+
 const countActivePlansOfTarget = `-- name: CountActivePlansOfTarget :one
 SELECT count(*) FROM backup_plans WHERE (target_id = ?1 OR second_target_id = ?1) AND enabled = 1
 `
 
 func (q *Queries) CountActivePlansOfTarget(ctx context.Context, targetID int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countActivePlansOfTarget, targetID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countBackupMarks = `-- name: CountBackupMarks :one
+SELECT count(*) FROM backup_marks WHERE site_id = ?
+`
+
+func (q *Queries) CountBackupMarks(ctx context.Context, siteID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countBackupMarks, siteID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -117,6 +143,21 @@ func (q *Queries) DeleteBackupFile(ctx context.Context, id int64) error {
 	return err
 }
 
+const deleteBackupMark = `-- name: DeleteBackupMark :exec
+DELETE FROM backup_marks WHERE site_id = ? AND target_id = ? AND backup_id = ?
+`
+
+type DeleteBackupMarkParams struct {
+	SiteID   int64
+	TargetID int64
+	BackupID string
+}
+
+func (q *Queries) DeleteBackupMark(ctx context.Context, arg DeleteBackupMarkParams) error {
+	_, err := q.db.ExecContext(ctx, deleteBackupMark, arg.SiteID, arg.TargetID, arg.BackupID)
+	return err
+}
+
 const deleteBackupNotes = `-- name: DeleteBackupNotes :exec
 DELETE FROM settings WHERE key = ?
 `
@@ -136,6 +177,15 @@ func (q *Queries) DeleteBackupTarget(ctx context.Context, id int64) (int64, erro
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const dropEmptyBackupMarks = `-- name: DropEmptyBackupMarks :exec
+DELETE FROM backup_marks WHERE site_id = ? AND note = '' AND keep = 0
+`
+
+func (q *Queries) DropEmptyBackupMarks(ctx context.Context, siteID int64) error {
+	_, err := q.db.ExecContext(ctx, dropEmptyBackupMarks, siteID)
+	return err
 }
 
 const getBackupPlan = `-- name: GetBackupPlan :one
@@ -413,6 +463,44 @@ func (q *Queries) ListBackupFiles(ctx context.Context, arg ListBackupFilesParams
 	return items, nil
 }
 
+const listBackupMarks = `-- name: ListBackupMarks :many
+SELECT site_id, target_id, backup_id, note, keep FROM backup_marks WHERE site_id = ? AND target_id = ?
+`
+
+type ListBackupMarksParams struct {
+	SiteID   int64
+	TargetID int64
+}
+
+func (q *Queries) ListBackupMarks(ctx context.Context, arg ListBackupMarksParams) ([]BackupMark, error) {
+	rows, err := q.db.QueryContext(ctx, listBackupMarks, arg.SiteID, arg.TargetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BackupMark{}
+	for rows.Next() {
+		var i BackupMark
+		if err := rows.Scan(
+			&i.SiteID,
+			&i.TargetID,
+			&i.BackupID,
+			&i.Note,
+			&i.Keep,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBackupNotes = `-- name: ListBackupNotes :many
 SELECT value FROM settings WHERE key GLOB 'backup.notes.*'
 `
@@ -595,6 +683,28 @@ func (q *Queries) ListSitesOfTarget(ctx context.Context, targetID int64) ([]List
 	return items, nil
 }
 
+const moveBackupMark = `-- name: MoveBackupMark :exec
+UPDATE backup_marks SET backup_id = ?1 WHERE site_id = ?2 AND target_id = ?3 AND backup_id = ?4
+`
+
+type MoveBackupMarkParams struct {
+	ToID     string
+	SiteID   int64
+	TargetID int64
+	FromID   string
+}
+
+// restic gives a tagged snapshot a new ID.
+func (q *Queries) MoveBackupMark(ctx context.Context, arg MoveBackupMarkParams) error {
+	_, err := q.db.ExecContext(ctx, moveBackupMark,
+		arg.ToID,
+		arg.SiteID,
+		arg.TargetID,
+		arg.FromID,
+	)
+	return err
+}
+
 const repeatCanceledBackup = `-- name: RepeatCanceledBackup :exec
 UPDATE backup_plans SET last_run_at = 0 WHERE backup_plans.site_id = ?1 AND EXISTS (
     SELECT 1 FROM jobs j WHERE j.site_id = backup_plans.site_id AND j.kind = 'backup.run' AND j.state = 'canceled' AND j.finished_at >= ?2)
@@ -607,6 +717,50 @@ type RepeatCanceledBackupParams struct {
 
 func (q *Queries) RepeatCanceledBackup(ctx context.Context, arg RepeatCanceledBackupParams) error {
 	_, err := q.db.ExecContext(ctx, repeatCanceledBackup, arg.SiteID, arg.Since)
+	return err
+}
+
+const setBackupKeep = `-- name: SetBackupKeep :exec
+INSERT INTO backup_marks (site_id, target_id, backup_id, keep) VALUES (?, ?, ?, ?)
+ON CONFLICT (site_id, target_id, backup_id) DO UPDATE SET keep = excluded.keep
+`
+
+type SetBackupKeepParams struct {
+	SiteID   int64
+	TargetID int64
+	BackupID string
+	Keep     int64
+}
+
+func (q *Queries) SetBackupKeep(ctx context.Context, arg SetBackupKeepParams) error {
+	_, err := q.db.ExecContext(ctx, setBackupKeep,
+		arg.SiteID,
+		arg.TargetID,
+		arg.BackupID,
+		arg.Keep,
+	)
+	return err
+}
+
+const setBackupNote = `-- name: SetBackupNote :exec
+INSERT INTO backup_marks (site_id, target_id, backup_id, note) VALUES (?, ?, ?, ?)
+ON CONFLICT (site_id, target_id, backup_id) DO UPDATE SET note = excluded.note
+`
+
+type SetBackupNoteParams struct {
+	SiteID   int64
+	TargetID int64
+	BackupID string
+	Note     string
+}
+
+func (q *Queries) SetBackupNote(ctx context.Context, arg SetBackupNoteParams) error {
+	_, err := q.db.ExecContext(ctx, setBackupNote,
+		arg.SiteID,
+		arg.TargetID,
+		arg.BackupID,
+		arg.Note,
+	)
 	return err
 }
 

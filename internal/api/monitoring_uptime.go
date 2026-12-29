@@ -41,7 +41,10 @@ func (s *Server) ListUptime(ctx context.Context, in apigen.ListUptimeRequestObje
 		}
 		out = append(out, uptimeOut(c))
 	}
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return out, s.addAvailability(ctx, out)
 }
 
 // uptimeInput returns what is stored. The worker checks again where an address really leads.
@@ -254,6 +257,9 @@ func (s *Server) UpdateUptime(ctx context.Context, in apigen.UpdateUptimeRequest
 			if err := uptimeRoom(ctx, q, c.ID, in.Body.SiteID); err != nil {
 				return err
 			}
+		}
+		if err := jobs.StopWatching(ctx, q, c.ID, c.CheckedAt); err != nil {
+			return err
 		}
 		return q.UpdateUptimeCheck(ctx, db.UpdateUptimeCheckParams{SiteID: row.SiteID, Kind: row.Kind, Url: row.Url, Keyword: row.Keyword, Options: row.Options, AlertAfter: row.AlertAfter,
 			IntervalS: row.IntervalS, Enabled: row.Enabled, ID: c.ID})

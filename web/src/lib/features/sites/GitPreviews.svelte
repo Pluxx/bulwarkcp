@@ -60,12 +60,12 @@
                 <div>
                   <p class="text-xs text-muted">{t('user')}</p>
                   <p class="flex items-center font-mono text-xs"><span class="min-w-24 break-all">{shown === preview.site_id ? password : '••••••••••'}</span>
-                    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('show', { branch })} title={t('show', { branch })} aria-pressed={shown === preview.site_id} onclick={() => (shown = shown === preview.site_id ? undefined : preview.site_id)}><Icon name={shown === preview.site_id ? 'eye-off' : 'eye'} /></button>
+                    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('show', { branch })} aria-pressed={shown === preview.site_id} onclick={() => (shown = shown === preview.site_id ? undefined : preview.site_id)}><Icon name={shown === preview.site_id ? 'eye-off' : 'eye'} /></button>
                     <CopyButton value={password} label={t('copy', { branch })} /></p>
                 </div>
               {/if}
               {#if preview.deleted_at}<p class="text-xs text-muted flex-1 text-end sm:w-40 sm:flex-none">{t('deletes', { date: date(preview.deleted_at) })}</p>{/if}
-              {#if allowed('trashSite')}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { branch })} title={t('remove', { branch })} onclick={() => remove(preview)}><Icon name="trash" /></button>{/if}
+              {#if allowed('trashSite')}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { branch })} onclick={() => remove(preview)}><Icon name="trash" /></button>{/if}
             </li>
           {/each}
         </ul>

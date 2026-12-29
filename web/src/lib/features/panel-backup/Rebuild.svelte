@@ -14,7 +14,7 @@
   import { rebuildOptions, rebuildState, type RebuildItem } from './queries.ts';
 
   const t = messages('panelBackup.rebuild', {
-    title: 'Still to be set up on this server', text: 'The panel came back from a backup and knows these parts, but they don’t exist here yet. Sites and stacks are set up one after another from their own backups.',
+    title: 'Still to set up', text: 'The panel came back from a backup and knows these parts, but they don’t exist here yet. Sites and stacks are set up one after another from their own backups.',
     progress: '{done} of {total} are set up', component: 'Component', site: 'Site', stack: 'Stack', skipped: 'Left out', start: 'Set up all', retry: 'Set up the rest', leave: 'Leave the rest', close: 'Close this list',
     leaveTitle: 'Leave the rest as it is?', leaveBody: 'This list disappears. What is not set up stays in the panel but does not work until you restore it yourself.',
   });

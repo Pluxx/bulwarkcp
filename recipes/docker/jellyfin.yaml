@@ -1,0 +1,35 @@
+id: jellyfin
+name: Jellyfin
+category: web
+description: Films, series and music from your own server.
+docs: https://jellyfin.org/docs/
+image: jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+notes:
+  - The first visitor becomes the admin. Finish the setup through an SSH tunnel to the web port before you connect a domain.
+  - "Copy your files over SSH into the folder media of the stack, which lies in /srv/stacks/<name>, and make them readable for everyone. In Jellyfin they are at /media."
+  - "Converts videos on the processor, without a graphics card. Devices that play the original format need no conversion."
+  - "A backup of this stack also holds the folder media."
+first_login: first_visitor
+fields: []
+ports:
+  - {id: web, label: Website, container: 8096, protocol: tcp, host: 18096, http: true}
+resources: {memory_mb: 2048, min_memory_mb: 1024, cpu_percent: 300, tasks: 512}
+compose: |
+  services:
+    jellyfin:
+      image: jellyfin/jellyfin:12.4@sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771
+      restart: unless-stopped
+      mem_limit: {{memory 100}}m
+      cap_drop: [ALL]
+      ports:
+        - {{port "web"}}
+      volumes:
+        - config:/config
+        - cache:/cache
+        - ./media:/media:ro
+      healthcheck: # the image brings the test
+        start_period: 3m
+        interval: 60s
+  volumes:
+    config:
+    cache:

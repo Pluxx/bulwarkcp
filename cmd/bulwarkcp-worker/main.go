@@ -11,6 +11,7 @@ import (
 	"bulwarkcp/internal/acme"
 	"bulwarkcp/internal/acme/issuer"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/dnszone/provider"
 	"bulwarkcp/internal/jobs"
 	_ "bulwarkcp/internal/lowmem"
 	"bulwarkcp/internal/secrets"
@@ -48,6 +49,7 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	deps := &jobs.Deps{Store: st, Box: box, Agent: &ops.Client{Socket: "/run/bulwarkcp/agent.sock"}, Log: log}
+	jobs.OpenDNS = provider.Open
 	jobs.ACME = issuer.Issuer{ChallengeDir: acme.ChallengeDir}
 	log.Info("started", "version", version)
 	go jobs.RunSchedule(ctx, deps)

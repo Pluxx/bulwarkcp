@@ -143,6 +143,39 @@ func (q *Queries) GetPreview(ctx context.Context, siteID int64) (Preview, error)
 	return i, err
 }
 
+const listGitReleases = `-- name: ListGitReleases :many
+SELECT site_id, release_id, commit_id, subject, author FROM git_releases WHERE site_id = ?
+`
+
+func (q *Queries) ListGitReleases(ctx context.Context, siteID int64) ([]GitRelease, error) {
+	rows, err := q.db.QueryContext(ctx, listGitReleases, siteID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GitRelease{}
+	for rows.Next() {
+		var i GitRelease
+		if err := rows.Scan(
+			&i.SiteID,
+			&i.ReleaseID,
+			&i.CommitID,
+			&i.Subject,
+			&i.Author,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPreviews = `-- name: ListPreviews :many
 SELECT previews.site_id, previews.parent_id, previews.branch, previews.password_enc, previews.pushed_at, sites.name, sites.state, sites.config FROM previews JOIN sites ON sites.id = previews.site_id
 WHERE previews.parent_id = ? AND sites.state <> 'trashed' ORDER BY previews.pushed_at DESC
@@ -213,6 +246,17 @@ func (q *Queries) PreviewOfBranch(ctx context.Context, arg PreviewOfBranchParams
 	return i, err
 }
 
+const pruneGitReleases = `-- name: PruneGitReleases :exec
+DELETE FROM git_releases WHERE git_releases.site_id = ?1 AND release_id NOT IN
+    (SELECT r.release_id FROM git_releases r WHERE r.site_id = ?1 ORDER BY r.release_id DESC LIMIT 40)
+`
+
+// More than the agent ever keeps.
+func (q *Queries) PruneGitReleases(ctx context.Context, siteID int64) error {
+	_, err := q.db.ExecContext(ctx, pruneGitReleases, siteID)
+	return err
+}
+
 const queuedDeploy = `-- name: QueuedDeploy :one
 SELECT id FROM jobs WHERE site_id = ? AND kind = 'site.deploy' AND state = 'queued' ORDER BY id LIMIT 1
 `
@@ -249,6 +293,30 @@ func (q *Queries) SaveGitDeploy(ctx context.Context, arg SaveGitDeployParams) er
 		arg.Shared,
 		arg.Keep,
 		arg.WebhookEnc,
+	)
+	return err
+}
+
+const saveGitRelease = `-- name: SaveGitRelease :exec
+INSERT INTO git_releases (site_id, release_id, commit_id, subject, author) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (site_id, release_id) DO UPDATE SET commit_id = excluded.commit_id, subject = excluded.subject, author = excluded.author
+`
+
+type SaveGitReleaseParams struct {
+	SiteID    int64
+	ReleaseID string
+	CommitID  string
+	Subject   string
+	Author    string
+}
+
+func (q *Queries) SaveGitRelease(ctx context.Context, arg SaveGitReleaseParams) error {
+	_, err := q.db.ExecContext(ctx, saveGitRelease,
+		arg.SiteID,
+		arg.ReleaseID,
+		arg.CommitID,
+		arg.Subject,
+		arg.Author,
 	)
 	return err
 }

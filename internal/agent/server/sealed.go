@@ -127,8 +127,11 @@ const lookupTime = 5 * time.Second
 // name can lead elsewhere a moment later.
 func checkStorageHost(ctx context.Context, repository string, lookup func(ctx context.Context, network, host string) ([]netip.Addr, error)) error {
 	kind, address, _ := strings.Cut(repository, ":")
-	if kind != "s3" && kind != "rest" { // the others have the addresses of their providers
+	if kind != "s3" && kind != "rest" && kind != "sftp" { // the others have the addresses of their providers
 		return nil
+	}
+	if kind == "sftp" {
+		address = repository
 	}
 	u, err := url.Parse(address)
 	if err != nil {

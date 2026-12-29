@@ -111,8 +111,7 @@ func unpackTool(ctx context.Context, tool coding.Tool, archive, target string) e
 	if err := os.Mkdir(target, 0o755); err != nil {
 		return err
 	}
-	args := []string{"--extract", "--gzip", "--no-same-owner", "--no-same-permissions", fmt.Sprintf("--strip-components=%d", tool.Npm.Strip), "--directory", target, "--file", archive}
-	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Tar, Args: args}); err != nil {
+	if err := unpackRelease(ctx, archive, target, tool.Npm.Strip); err != nil {
 		return err
 	}
 	program := filepath.Join(target, "bin", filepath.Base(toolProgram(tool)))

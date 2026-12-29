@@ -2,8 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"os"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
 )
 
@@ -19,6 +23,11 @@ func init() {
 	fileOps["mkdir"] = fileOp(siteops.Mkdir)
 	fileOps["rename"] = fileOp(siteops.Rename)
 	fileOps["delete"] = fileOp(siteops.Delete)
+	fileOps["move-many"] = fileOp(siteops.MoveMany)
+	fileOps["remove-many"] = fileOp(siteops.RemoveMany)
+	fileOps["trash-list"] = fileOp(siteops.TrashList)
+	fileOps["trash-restore"] = fileOp(siteops.TrashRestore)
+	fileOps["trash-drop"] = fileOp(siteops.TrashDrop)
 	fileOps["chmod"] = fileOp(siteops.Chmod)
 	fileOps["search"] = fileOp(siteops.Search)
 	fileOps["archive"] = fileOp(siteops.Archive)
@@ -62,6 +71,47 @@ func (a *Agent) FileRename(ctx context.Context, in ops.FileRenameIn) (ops.FileRe
 func (a *Agent) FileDelete(ctx context.Context, in ops.FileDeleteIn) (ops.FileDeleteOut, error) {
 	defer a.fileChanged(ctx, in.Site)
 	return asSite[ops.FileDeleteOut](ctx, in.Site, "delete", in)
+}
+
+func (a *Agent) FileMoveMany(ctx context.Context, in ops.FileMoveManyIn) (ops.FileMoveManyOut, error) {
+	defer a.fileChanged(ctx, in.Site)
+	return asSite[ops.FileMoveManyOut](ctx, in.Site, "move-many", in)
+}
+
+func (a *Agent) FileRemoveMany(ctx context.Context, in ops.FileRemoveManyIn) (ops.FileRemoveManyOut, error) {
+	if !in.Permanent {
+		if err := makeTrash(in.Site); err != nil {
+			return ops.FileRemoveManyOut{}, err
+		}
+	}
+	defer a.fileChanged(ctx, in.Site)
+	return asSite[ops.FileRemoveManyOut](ctx, in.Site, "remove-many", in)
+}
+
+// makeTrash creates the trash of a site next to its app folder. The parent belongs to root, so the site cannot put a link there.
+func makeTrash(site string) error {
+	account, err := lookupSite(site)
+	if err != nil {
+		return proto.Errorf("not_found", "there is no site %s", site)
+	}
+	return ensureFolder(siteops.TrashDir(site), 0o700, account.uid, account.gid)
+}
+
+func (a *Agent) FileTrashList(ctx context.Context, in ops.FileTrashListIn) (ops.FileTrashListOut, error) {
+	return asSite[ops.FileTrashListOut](ctx, in.Site, "trash-list", in)
+}
+
+func (a *Agent) FileTrashRestore(ctx context.Context, in ops.FileTrashRestoreIn) (ops.FileTrashRestoreOut, error) {
+	defer a.fileChanged(ctx, in.Site)
+	return asSite[ops.FileTrashRestoreOut](ctx, in.Site, "trash-restore", in)
+}
+
+// FileTrashDrop starts no process for a site that never had a trash: the panel asks every site once in a while.
+func (a *Agent) FileTrashDrop(ctx context.Context, in ops.FileTrashDropIn) (ops.FileTrashDropOut, error) {
+	if _, err := os.Lstat(siteops.TrashDir(in.Site)); errors.Is(err, fs.ErrNotExist) {
+		return ops.FileTrashDropOut{}, nil
+	}
+	return asSite[ops.FileTrashDropOut](ctx, in.Site, "trash-drop", in)
 }
 
 func (a *Agent) FileChmod(ctx context.Context, in ops.FileChmodIn) (ops.FileChmodOut, error) {

@@ -91,6 +91,10 @@ func (s *Server) ListSites(ctx context.Context, in apigen.ListSitesRequestObject
 	if err != nil {
 		return nil, err
 	}
+	marked, err := s.siteMarks(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := apigen.ListSites200JSONResponse{}
 	for _, site := range rows {
 		if (site.State == "trashed") != deref(in.Params.Trashed) || !who(ctx).CanSite(site.ID) {
@@ -104,6 +108,7 @@ func (s *Server) ListSites(ctx context.Context, in apigen.ListSitesRequestObject
 			ID: site.ID, Name: site.Name, Kind: string(c.Kind), State: site.State, TLS: "none", DiskBytes: site.DiskBytes, CreatedAt: site.CreatedAt, TrashedAt: site.TrashedAt,
 			Requests24H: traffic[site.ID].requests, Errors24H: traffic[site.ID].errors, ParentID: site.ParentID, ContainerApp: some(slices.Contains(apps, site.ID)),
 		}
+		row.Tags, row.Favourite = marked.of(site.ID)
 		if len(c.Domains) > 0 {
 			row.Domain = c.Domains[0]
 		}

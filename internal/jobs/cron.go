@@ -56,7 +56,7 @@ func tooLate(c db.CronJob, a CronArgs, now time.Time) error {
 // asBefore are the values that bring a command back as it was.
 func asBefore(c db.CronJob) db.UpdateCronJobParams {
 	return db.UpdateCronJobParams{Name: c.Name, Schedule: c.Schedule, OnceAt: c.OnceAt, CatchUp: c.CatchUp, Command: c.Command,
-		TimeoutS: c.TimeoutS, Enabled: c.Enabled, ID: c.ID, SiteID: c.SiteID}
+		TimeoutS: c.TimeoutS, Enabled: c.Enabled, Alert: c.Alert, ID: c.ID, SiteID: c.SiteID}
 }
 
 // onceStays is how long a command that ran once, or was missed, can still be looked at.

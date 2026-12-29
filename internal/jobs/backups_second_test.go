@@ -174,14 +174,14 @@ func TestRestoreTellsWhatACustomerMayTake(t *testing.T) {
 		"a copy": {snapshot, false, false, 60 << 20}, "for the dumps": {snapshot, false, true, 100 << 20},
 		"in place": {snapshot, true, false, 60 << 20}, "a ZIP": {zip, false, false, 60 << 20},
 	} {
-		if err := restoreFiles(t.Context(), r, site, place, c.backup, c.inPlace, c.passing); err != nil || most != c.want {
+		if err := restoreFiles(t.Context(), r, site, place, c.backup, c.inPlace, c.passing, ""); err != nil || most != c.want {
 			t.Errorf("%s: %v, %v", name, most, err)
 		}
 	}
 
 	// After a move, the stored size is that of the full site, but its folder is still empty.
 	agent.on("site.disk", func(map[string]any) (any, error) { return map[string]any{"bytes": 0}, nil })
-	if err := restoreFiles(t.Context(), r, site, place, snapshot, true, false); err != nil || most != float64(100<<20) {
+	if err := restoreFiles(t.Context(), r, site, place, snapshot, true, false, ""); err != nil || most != float64(100<<20) {
 		t.Errorf("into an empty site: %v, %v", most, err)
 	}
 }

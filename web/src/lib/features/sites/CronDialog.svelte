@@ -22,7 +22,7 @@
     add: 'Add a scheduled command', edit: 'Edit “{name}”', name: 'Name', nameHelp: 'What does it do? E.g. “Send mails”.', noName: 'Enter a name.', command: 'Command', commandHelp: 'Runs in the site’s files, without a shell: | > && do not work. To chain steps, put them in a script.', noCommand: 'Enter a command, e.g. php artisan schedule:run',
     every: 'How often?', minutes: 'Every few minutes', hour: 'Every hour', day: 'Every day', week: 'Every week', month: 'On the 1st of every month', custom: 'Own expression', once: 'Once', onceAt: 'Date and time', noDate: 'Enter a date and a time.', past: 'This time is over. Choose a later one.', ownZone: 'In your time zone, {zone}.', serverTime: 'On the server ({zone}) it is then {time}.', catchUp: 'Make up for missed runs', catchUpHelp: 'If the server was off at that time, the command runs once as soon as it is back.', interval: 'Interval', intervalValue: 'Every minute|Every {count} minutes', minute: 'At minute', time: 'At', weekday: 'On',
     expression: 'Calendar expression', expressionHelp: 'As systemd writes it, e.g. Mon..Fri *-*-* 08:30:00', noExpression: 'Enter an expression.', noTime: 'Enter a time.', badMinute: 'Enter a minute from 0 to 59.', summary: 'Runs: {text}', timeout: 'Stop after (minutes)', timeoutHelp: 'A command that hangs is ended after this time.', badTimeout: 'Enter 1 to 1440 minutes.',
-    active: 'Active', save: 'Save', cancel: 'Cancel',
+    active: 'Active', alert: 'Alert on failure', alertHelp: 'You get an alert when a run fails. It closes when the runs are good again.', save: 'Save', cancel: 'Cancel',
   });
   let { cron, onclose, ondone }: { cron?: Schemas['CronJob']; onclose: () => void; ondone: () => unknown } = $props();
   const { id } = openSite()();
@@ -35,6 +35,7 @@
   let minutes = $state<number | null>(Math.max(1, Math.round((start?.timeout_s ?? 3600) / 60)));
   let enabled = $state(start?.enabled ?? true);
   let catchUp = $state(start?.catch_up ?? false);
+  let alert = $state(start?.alert ?? true);
   let every = $state<Every | 'once'>(start?.once_at ? 'once' : untrack(() => schedule.every));
   let onceAt = $state(toLocalInput(start?.once_at || Math.ceil(Date.now() / 3_600_000) * 3600 + 3600));
   const EVERY = ['minutes', 'hour', 'day', 'week', 'month', 'custom', 'once'] as const;
@@ -58,7 +59,7 @@
     })) return;
     // Seconds set elsewhere stay as they are unless the minutes were changed.
     const timeout_s = start && Math.max(1, Math.round(start.timeout_s / 60)) === minutes ? start.timeout_s : minutes! * 60;
-    const body = { name: name.trim(), schedule: once ? '' : toCalendar(schedule), command: words, timeout_s, enabled, catch_up: catchUp, once_at: once };
+    const body = { name: name.trim(), schedule: once ? '' : toCalendar(schedule), command: words, timeout_s, enabled, catch_up: catchUp, once_at: once, alert };
     await startJob(ok(start ? api.PUT('/sites/{site_id}/cron/{id}', { params: { path: { site_id: id, id: start.id } }, body }) : api.POST('/sites/{site_id}/cron', { params: { path: { site_id: id } }, body })));
     onclose();
     void ondone();
@@ -93,6 +94,7 @@
     {#if every !== 'custom' && every !== 'once' && schedule.time}<p class="text-xs text-muted" role="status">{t('summary', { text: describeCalendar(toCalendar(schedule)) })}</p>{/if}
     <TextField label={t('timeout')} help={t('timeoutHelp')} type="number" min={1} max={1440} step="1" bind:value={minutes} class="max-w-56" error={form.field('timeout_s')} />
     <Checkbox label={t('catchUp')} help={t('catchUpHelp')} bind:checked={catchUp} />
+    <Checkbox label={t('alert')} help={t('alertHelp')} bind:checked={alert} />
     <Checkbox label={t('active')} bind:checked={enabled} />
   </div>
   {#snippet footer()}

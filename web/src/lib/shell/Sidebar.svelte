@@ -6,8 +6,9 @@
   import Logo from '#lib/ui/Logo.svelte';
   import LanguageMenu from './LanguageMenu.svelte';
   import { isCurrent, navigation } from './nav.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
-  const t = messages('shell.sidebar', { label: 'Sections', collapse: 'Collapse sidebar', expand: 'Expand sidebar', close: 'Close menu' });
+  const t = messages('shell.sidebar', { label: 'Sections', collapse: 'Collapse sidebar', expand: 'Expand sidebar', close: 'Close menu', home: 'BulwarkCP, overview', about: 'About and changelog', version: 'Version' });
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
   const KEY = 'bcp.sidebar';
@@ -50,12 +51,12 @@
   onkeydown={(event) => event.key === 'Escape' && open && onclose()}
 >
   <div class="flex h-14 shrink-0 items-center gap-1.5 px-2.5">
-    <button type="button" class="btn btn-ghost btn-icon shrink-0 max-lg:hidden" aria-label={narrow ? t('expand') : t('collapse')} title={narrow ? t('expand') : t('collapse')} onclick={toggle}>
+    <button type="button" class="btn btn-ghost btn-icon shrink-0 max-lg:hidden" aria-label={narrow ? t('expand') : t('collapse')} onclick={toggle}>
       <Icon name={narrow ? 'panel-left-open' : 'panel-left-close'} />
     </button>
-    <a href="/" class="nav-word flex min-w-0 items-center gap-2.5 rounded-md whitespace-nowrap" onclick={onclose}>
-      <Logo />
-      <span><span class="block text-[15px] leading-5 font-semibold tracking-tight">BulwarkCP</span>{#if session.info?.version}<span class="block text-xs leading-4 text-subtle">v {session.info.version}</span>{/if}</span>
+    <a href="/" class="nav-word shrink-0 rounded-md" aria-label={t('home')} data-tip={t('home')} onclick={onclose}><Logo /></a>
+    <a href="/about" class="nav-word group ms-1 min-w-0 rounded-md px-1 whitespace-nowrap" {...tip(t('about'))} aria-current={page.url.pathname === '/about' ? 'page' : undefined} onclick={onclose}>
+      <span class="block text-[15px] leading-5 font-semibold tracking-tight">BulwarkCP</span>{#if session.info?.version}<span class="block text-xs leading-4 text-subtle group-hover:underline"><span class="sr-only">{t('version')} </span>v {session.info.version}</span>{/if}
     </a>
     <button type="button" class="btn btn-ghost btn-icon ms-auto lg:hidden" aria-label={t('close')} onclick={onclose}><Icon name="x" /></button>
   </div>
@@ -65,7 +66,7 @@
       <ul class="flex flex-col gap-0.5" aria-labelledby={group.label ? `nav-${i}` : undefined}>
         {#each group.items as item (item.id)}
           <li>
-            <a class="nav-row" href={item.href} title={narrow ? item.label : undefined} aria-current={isCurrent(item.href, page.url.pathname) ? (page.url.pathname === item.href ? 'page' : 'true') : undefined} onclick={onclose}>
+            <a class="nav-row" href={item.href} data-tip={narrow ? item.label : undefined} aria-current={isCurrent(item.href, page.url.pathname) ? (page.url.pathname === item.href ? 'page' : 'true') : undefined} onclick={onclose}>
               <Icon name={item.icon} /><span>{item.label}</span>
             </a>
           </li>

@@ -7,6 +7,8 @@
   import { mayUseShell } from '#lib/features/customer/limits.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
+  import MuteButton from '#lib/features/monitoring/MuteButton.svelte';
+  import MuteNotice from '#lib/features/monitoring/MuteNotice.svelte';
   import { allowed } from '#lib/session.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import ErrorState from '#lib/ui/ErrorState.svelte';
@@ -55,7 +57,7 @@
       {#if site.state !== 'trashed'}<State state={tls} label={tls === 'none' ? t('noTls') : t('tls', { state: t(tls) })} />{/if}
       {#if site.parent_id}<a class="badge" href="/sites/{site.parent_id}">{t('staging')}</a>{/if}
     {/snippet}
-    {#snippet actions()}<SiteActions {site} />{/snippet}
+    {#snippet actions()}{#if site.state !== 'trashed'}<MuteButton siteId={id} />{/if}<SiteActions {site} />{/snippet}
     {#snippet tabs()}{#if site.state !== 'trashed'}<Tabs label={t('tabs')} {current} items={tabItems(site)} />{/if}{/snippet}
   </PageHeader>
   <Page>
@@ -66,7 +68,7 @@
           <a class="btn" href="/sites/trash">{t('trash')}</a>
         </EmptyState>
       </div>
-    {:else}{@render children()}{/if}
+    {:else}<MuteNotice siteId={id} />{@render children()}{/if}
   </Page>
 {:else}
   <PageHeader title={t('site')} parents={[{ label: t('sites'), href: '/sites' }]} />

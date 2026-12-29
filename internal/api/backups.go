@@ -18,6 +18,7 @@ import (
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/secrets"
+	"bulwarkcp/internal/sftplink"
 	"bulwarkcp/internal/store"
 	"bulwarkcp/internal/store/db"
 )
@@ -28,6 +29,7 @@ var repositoryEnv = map[string][]string{
 	"s3":    {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_DEFAULT_REGION", "AWS_REGION"},
 	"b2":    {"B2_ACCOUNT_ID", "B2_ACCOUNT_KEY"},
 	"rest":  {"RESTIC_REST_USERNAME", "RESTIC_REST_PASSWORD"},
+	"sftp":  {sftplink.HostKeyVar, sftplink.PasswordVar},
 }
 
 func (s *Server) ListBackupTargets(ctx context.Context, _ apigen.ListBackupTargetsRequestObject) (apigen.ListBackupTargetsResponseObject, error) {
@@ -87,12 +89,22 @@ func (s *Server) CreateBackupTarget(ctx context.Context, in apigen.CreateBackupT
 	if t.env, err = targetEnv(kind, deref(in.Body.Env)); err != nil {
 		return nil, err
 	}
+	public := ""
+	if kind == "sftp" {
+		if t.env, public, err = sftpEnv(t.env); err != nil {
+			return nil, err
+		}
+	}
 	id, err := s.addTarget(ctx, t)
 	if err != nil {
 		return nil, err
 	}
 	// The only time the password is shown. Without it nobody can read the backups once this server is lost.
-	return apigen.CreateBackupTarget200JSONResponse{ID: id, Password: t.password}, nil
+	out := apigen.CreateBackupTarget200JSONResponse{ID: id, Password: t.password}
+	if public != "" {
+		out.PublicKey = &public
+	}
+	return out, nil
 }
 
 type newTarget struct {
@@ -416,7 +428,7 @@ func checkPlace(ctx context.Context, q *db.Queries, field string, id int64, p db
 	if err != nil {
 		return err
 	}
-	if p.Format == jobs.FormatZip && validate.RepositoryKind(target.Repository) == "rest" {
+	if p.Format == jobs.FormatZip && slices.Contains([]string{"rest", "sftp"}, validate.RepositoryKind(target.Repository)) {
 		return badInput("format", "The target %s takes only snapshots. Choose another target or snapshots.", target.Name)
 	}
 	if p.Enabled != 0 && jobs.NeedsCloud(target.Repository, p.Format) && !features.EnabledIn(ctx, q, "cloud") {
@@ -629,7 +641,7 @@ func (s *Server) ListBackups(ctx context.Context, in apigen.ListBackupsRequestOb
 	}
 	here := validate.RepositoryKind(place.Target.Repository) == "local"
 	return apigen.ListBackups200JSONResponse(mapAll(list, func(x jobs.SavedBackup) apigen.Snapshot {
-		out := apigen.Snapshot{ID: x.ID, Time: x.Time, Size: x.Size, Format: jobs.FormatSnapshots, Encrypted: true}
+		out := apigen.Snapshot{ID: x.ID, Time: x.Time, Size: x.Size, Format: jobs.FormatSnapshots, Encrypted: true, Kept: some(x.Kept), Note: some(x.Note)}
 		if x.Zip != nil {
 			out.Format, out.File, out.Encrypted, out.Download = jobs.FormatZip, &x.Zip.Name, len(x.Zip.PasswordEnc) > 0, here
 		}
@@ -680,15 +692,19 @@ func (s *Server) backupJob(ctx context.Context, siteID int64, kind, title string
 }
 
 func (s *Server) RunBackup(ctx context.Context, in apigen.RunBackupRequestObject) (apigen.RunBackupResponseObject, error) {
-	site, err := s.site(ctx, in.SiteID, true)
+	ref, err := s.backUpNow(ctx, in.SiteID)
+	return apigen.RunBackup202JSONResponse(ref), err
+}
+
+func (s *Server) backUpNow(ctx context.Context, siteID int64) (apigen.JobRef, error) {
+	site, err := s.site(ctx, siteID, true)
 	if err != nil {
-		return nil, err
+		return apigen.JobRef{}, err
 	}
 	if half, err := jobs.HalfSetUp(ctx, s.Store.Queries, site.Name); err != nil || half {
-		return nil, errors.Join(err, errHalfSetUp)
+		return apigen.JobRef{}, errors.Join(err, errHalfSetUp)
 	}
-	ref, err := s.backupJob(ctx, in.SiteID, "backup.run", "Back up", jobs.BackupArgs{SiteID: in.SiteID})
-	return apigen.RunBackup202JSONResponse(ref), err
+	return s.backupJob(ctx, siteID, "backup.run", "Back up", jobs.BackupArgs{SiteID: siteID})
 }
 
 func (s *Server) RestoreBackup(ctx context.Context, in apigen.RestoreBackupRequestObject) (apigen.RestoreBackupResponseObject, error) {
@@ -702,7 +718,16 @@ func (s *Server) RestoreBackup(ctx context.Context, in apigen.RestoreBackupReque
 		return nil, err
 	}
 	files := in.Body.Files == nil || *in.Body.Files
-	args := jobs.RestoreArgs{SiteID: in.SiteID, Place: place, Snapshot: in.Body.Snapshot, InPlace: in.Body.InPlace, Files: files, Databases: deref(in.Body.Databases)}
+	args := jobs.RestoreArgs{SiteID: in.SiteID, Place: place, Snapshot: in.Body.Snapshot, InPlace: in.Body.InPlace, Files: files, Databases: deref(in.Body.Databases), Path: deref(in.Body.Path)}
+	if args.Path != "" {
+		if args.InPlace {
+			return nil, badInput("path", "One file or folder goes into a copy folder. Move it into place from there.")
+		}
+		if err := entryPath("path", args.Path); err != nil {
+			return nil, err
+		}
+		note(ctx, "path", args.Path)
+	}
 	if args.InPlace && !args.Files && !args.Databases {
 		return nil, badInput("files", "Choose files, databases or both.")
 	}

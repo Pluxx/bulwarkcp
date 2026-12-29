@@ -24,7 +24,7 @@
     title: 'Known holes in WordPress', about: 'Once a day, the panel compares WordPress, its plugins and its themes on every site with the list of known holes from Wordfence.',
     sends: 'For this, the panel downloads the whole list. Wordfence gets your key and the address of this server, but no names of sites, plugins or themes.',
     source: 'Data source: Wordfence Intelligence.', license: 'License of the data',
-    toggle: 'Look for known holes in WordPress once a day', check: 'Check now', checked: 'Last check:', never: 'Not checked yet.', none: 'No WordPress site has been checked yet.', subject: 'Plugin or theme',
+    toggle: 'Check WordPress daily', check: 'Check now', checked: 'Last check:', never: 'Not checked yet.', none: 'No WordPress site has been checked yet.', subject: 'Plugin or theme',
     fine: 'No known holes in one plugin or theme.|No known holes in {count} plugins and themes.', unchecked: 'Nothing on this site could be checked.', update: 'To close them, install the updates on the page of the site. Delete a plugin that gets no update.',
     key: 'Wordfence key', keySet: 'Wordfence key: set', replace: 'Replace key', remove: 'Remove key', removeTitle: 'Remove the Wordfence key?', removeBody: 'The check stops, and its results are deleted.', cancel: 'Cancel', keyHelp: 'It is stored encrypted and never shown again.', noKey: 'Enter the key.', save: 'Save key', start: 'Save and switch on',
     where: 'The key is free: create an account on wordfence.com, then a key for the vulnerability data feed under Integrations.', guide: 'Instructions from Wordfence', newTab: '(opens in a new tab)', needsKey: 'This check is off. An admin can switch it on with a free key from Wordfence.',

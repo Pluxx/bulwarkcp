@@ -32,6 +32,7 @@ type RestoreArgs struct {
 	InPlace   bool   `json:"in_place"`
 	Files     bool   `json:"files"`
 	Databases bool   `json:"databases"`
+	Path      string `json:"path,omitempty"` // only this file or folder, into the copy folder
 }
 
 // backupNotes is what the panel remembers about the snapshots of a site.
@@ -204,7 +205,7 @@ func forgetNotes(ctx context.Context, r *Run, siteID int64, there map[string]boo
 		}
 	}
 	for id := range notes.Copies {
-		if !there[id] || !notes.keeps(id) {
+		if !notes.keeps(id) { // also when the snapshot has a new ID or is gone: the folder of the copy is still there
 			delete(notes.Copies, id)
 		}
 	}
@@ -375,7 +376,33 @@ func (s *backupSource) tidyNotes(ctx context.Context, there map[string]bool) err
 			}
 		}
 	}
-	return forgetNotes(ctx, s.run, s.site.ID, there)
+	return errors.Join(forgetNotes(ctx, s.run, s.site.ID, there), s.forgetMarks(ctx, there), s.run.Store.DropEmptyBackupMarks(ctx, s.site.ID))
+}
+
+// forgetMarks deletes what people wrote on backups that are gone, at the targets that were listed just now.
+func (s *backupSource) forgetMarks(ctx context.Context, there map[string]bool) error {
+	if s.zip != nil { // nobody listed the snapshots
+		return nil
+	}
+	targets := []int64{s.plan.TargetID}
+	if s.plan.SecondTargetID != nil {
+		targets = append(targets, *s.plan.SecondTargetID)
+	}
+	for _, target := range targets {
+		marks, err := backupMarks(ctx, s.run.Store.Queries, s.site.ID, target)
+		if err != nil {
+			return err
+		}
+		for id := range marks {
+			if there[id] {
+				continue
+			}
+			if err := s.run.Store.DeleteBackupMark(ctx, db.DeleteBackupMarkParams{SiteID: s.site.ID, TargetID: target, BackupID: id}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // addElsewhere adds the snapshots at targets that the plan has left, which nobody listed. They don't become more there, and their notes
@@ -508,7 +535,7 @@ func restorableDatabases(ctx context.Context, r *Run, siteID int64, snapshot str
 
 // restoreFiles unpacks over the live files or into a copy. passing marks a copy that is only needed for its database dumps: it may take as
 // much as the site itself, because it goes away again.
-func restoreFiles(ctx context.Context, r *Run, site db.Site, p *BackupPlace, b SavedBackup, inPlace, passing bool) error {
+func restoreFiles(ctx context.Context, r *Run, site db.Site, p *BackupPlace, b SavedBackup, inPlace, passing bool, only string) error {
 	most, err := roomOfCustomer(ctx, r.Store.Queries, site.ID)
 	if err != nil {
 		return err
@@ -525,7 +552,7 @@ func restoreFiles(ctx context.Context, r *Run, site db.Site, p *BackupPlace, b S
 		return p.restoreZip(ctx, r.Deps, site, *b.Zip, inPlace, most)
 	}
 	_, err = r.Agent.BackupRestore(ctx, ops.BackupRestoreIn{
-		Site: site.Name, Repository: p.Target.Repository, Password: p.Password, Env: p.Env, Cloud: p.Cloud, Snapshot: b.ID, InPlace: inPlace, MaxBytes: most,
+		Site: site.Name, Repository: p.Target.Repository, Password: p.Password, Env: p.Env, Cloud: p.Cloud, Snapshot: b.ID, InPlace: inPlace, Path: only, MaxBytes: most,
 	})
 	return p.settle(ctx, r.Deps, "", err)
 }
@@ -583,14 +610,17 @@ func restoreBackup(ctx context.Context, r *Run, a RestoreArgs) error {
 	if backup.Zip != nil {
 		defer dropZips(ctx, r, site.Name)
 	}
+	if a.Path != "" && (a.InPlace || backup.Zip != nil) {
+		return errors.New("one file or folder can be restored from a snapshot into a copy folder only")
+	}
 	if !a.InPlace {
-		return unpackCopy(ctx, r, site, place, backup)
+		return unpackCopy(ctx, r, site, place, backup, a.Path)
 	}
 	return restoreInPlace(ctx, r, site, place, backup, a)
 }
 
 // unpackCopy leaves the live site alone.
-func unpackCopy(ctx context.Context, r *Run, site db.Site, place *BackupPlace, backup SavedBackup) error {
+func unpackCopy(ctx context.Context, r *Run, site db.Site, place *BackupPlace, backup SavedBackup, only string) error {
 	id := backup.ID
 	notes, err := readNotes(ctx, r.Store, site.ID)
 	if err != nil {
@@ -602,9 +632,13 @@ func unpackCopy(ctx context.Context, r *Run, site db.Site, place *BackupPlace, b
 	}
 	// Also for an incomplete copy, and after a cancellation.
 	defer scheduleCleanup(context.WithoutCancel(ctx), r, site, CleanupArgs{Folders: []string{copyFolder(id)}})
-	if err := restoreFiles(ctx, r, site, place, backup, false, false); err != nil {
+	if err := restoreFiles(ctx, r, site, place, backup, false, false, only); err != nil {
 		r.Result = "An incomplete copy may be in the site's files, in the folder " + copyFolder(id)
 		return err
+	}
+	if only != "" {
+		r.Result = fmt.Sprintf("%s is in the site's files, in the hidden folder %s/app. The panel removes it after %d days.", only, copyFolder(id), leftoverDays)
+		return nil
 	}
 	r.Result = fmt.Sprintf("The backup is unpacked in the site's files, in the hidden folder %s. The panel removes it after %d days.", copyFolder(id), leftoverDays)
 	return nil
@@ -687,7 +721,7 @@ func restoreInPlace(ctx context.Context, r *Run, site db.Site, place *BackupPlac
 func overwrite(ctx context.Context, r *Run, site db.Site, place *BackupPlace, backup SavedBackup, files bool, databases []databaseDump) error {
 	if len(databases) > 0 {
 		r.Printf("Fetching the database dumps")
-		if err := restoreFiles(ctx, r, site, place, backup, false, true); err != nil {
+		if err := restoreFiles(ctx, r, site, place, backup, false, true, ""); err != nil {
 			return fmt.Errorf("the live site was not changed: %w", err)
 		}
 	}
@@ -726,7 +760,7 @@ func replaceFiles(ctx context.Context, r *Run, site db.Site, place *BackupPlace,
 	}
 	if err == nil {
 		r.Printf("Restoring the files")
-		err = restoreFiles(ctx, r, site, place, backup, true, false)
+		err = restoreFiles(ctx, r, site, place, backup, true, false, "")
 	}
 	// The restored files replace the access rules that let nginx read them, also when only some were written.
 	clean := context.WithoutCancel(ctx)

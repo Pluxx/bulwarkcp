@@ -13,5 +13,6 @@ export const backupWords = messages('backups.site', {
 });
 export const snapshotWords = messages('backups.snapshots', {
   label: 'Backups', taken: 'Taken', size: 'Size', id: 'Snapshot', checked: 'Tested', unverified: 'Not verified', actions: 'Actions', restore: 'Restore', restoreOf: 'Restore the backup from {time}', format: 'Format', zip: 'ZIP', snapshots: 'Snapshot', encrypted: 'Encrypted', open: 'Not encrypted', downloadOf: 'Download the ZIP from {time}', none: 'No backups yet', noneText: 'The first one is made at the time of the schedule, or now if you start it.',
+  more: 'More for the backup from {time}', browse: 'Restore single files', note: 'Write a note', keep: 'Keep for good', release: 'Stop keeping', kept: 'Kept', keptCount: 'One backup is kept for good.|{count} backups are kept for good.', releaseTitle: 'Stop keeping this backup?', releaseBody: 'The plan may delete it at the next run.',
 });
 export const placeWords = messages('backups.place', { reading: 'Reading the list from the target. This can take a moment.' });

@@ -10,7 +10,7 @@ import (
 )
 
 const createCronJob = `-- name: CreateCronJob :one
-INSERT INTO cron_jobs (id, site_id, name, schedule, once_at, catch_up, command, timeout_s, enabled, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'cron_jobs'), ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO cron_jobs (id, site_id, name, schedule, once_at, catch_up, command, timeout_s, enabled, created_at, alert) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'cron_jobs'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateCronJobParams struct {
@@ -23,6 +23,7 @@ type CreateCronJobParams struct {
 	TimeoutS  int64
 	Enabled   int64
 	CreatedAt int64
+	Alert     int64
 }
 
 func (q *Queries) CreateCronJob(ctx context.Context, arg CreateCronJobParams) (int64, error) {
@@ -36,6 +37,7 @@ func (q *Queries) CreateCronJob(ctx context.Context, arg CreateCronJobParams) (i
 		arg.TimeoutS,
 		arg.Enabled,
 		arg.CreatedAt,
+		arg.Alert,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -57,7 +59,7 @@ func (q *Queries) DeleteCronJob(ctx context.Context, arg DeleteCronJobParams) er
 }
 
 const getCronJob = `-- name: GetCronJob :one
-SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at, catch_up, once_at FROM cron_jobs WHERE id = ? AND site_id = ?
+SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at, catch_up, once_at, alert FROM cron_jobs WHERE id = ? AND site_id = ?
 `
 
 type GetCronJobParams struct {
@@ -79,12 +81,13 @@ func (q *Queries) GetCronJob(ctx context.Context, arg GetCronJobParams) (CronJob
 		&i.CreatedAt,
 		&i.CatchUp,
 		&i.OnceAt,
+		&i.Alert,
 	)
 	return i, err
 }
 
 const listCronJobs = `-- name: ListCronJobs :many
-SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at, catch_up, once_at FROM cron_jobs WHERE site_id = ? ORDER BY id LIMIT 100
+SELECT id, site_id, name, schedule, command, timeout_s, enabled, created_at, catch_up, once_at, alert FROM cron_jobs WHERE site_id = ? ORDER BY id LIMIT 100
 `
 
 // Queries of the cron area.
@@ -108,6 +111,7 @@ func (q *Queries) ListCronJobs(ctx context.Context, siteID int64) ([]CronJob, er
 			&i.CreatedAt,
 			&i.CatchUp,
 			&i.OnceAt,
+			&i.Alert,
 		); err != nil {
 			return nil, err
 		}
@@ -157,7 +161,7 @@ func (q *Queries) OldOnceCron(ctx context.Context, before int64) ([]OldOnceCronR
 }
 
 const updateCronJob = `-- name: UpdateCronJob :execrows
-UPDATE cron_jobs SET name = ?, schedule = ?, once_at = ?, catch_up = ?, command = ?, timeout_s = ?, enabled = ? WHERE id = ? AND site_id = ?
+UPDATE cron_jobs SET name = ?, schedule = ?, once_at = ?, catch_up = ?, command = ?, timeout_s = ?, enabled = ?, alert = ? WHERE id = ? AND site_id = ?
 `
 
 type UpdateCronJobParams struct {
@@ -168,6 +172,7 @@ type UpdateCronJobParams struct {
 	Command  string
 	TimeoutS int64
 	Enabled  int64
+	Alert    int64
 	ID       int64
 	SiteID   int64
 }
@@ -181,6 +186,7 @@ func (q *Queries) UpdateCronJob(ctx context.Context, arg UpdateCronJobParams) (i
 		arg.Command,
 		arg.TimeoutS,
 		arg.Enabled,
+		arg.Alert,
 		arg.ID,
 		arg.SiteID,
 	)
@@ -188,4 +194,47 @@ func (q *Queries) UpdateCronJob(ctx context.Context, arg UpdateCronJobParams) (i
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const watchedCron = `-- name: WatchedCron :many
+SELECT c.id, c.name, c.once_at, c.site_id, s.name AS site FROM cron_jobs c JOIN sites s ON s.id = c.site_id
+WHERE c.alert != 0 AND c.enabled != 0 AND s.state IN ('active', 'failed') ORDER BY c.id LIMIT 2000
+`
+
+type WatchedCronRow struct {
+	ID     int64
+	Name   string
+	OnceAt int64
+	SiteID int64
+	Site   string
+}
+
+// Commands that can raise an alert. A suspended site runs none.
+func (q *Queries) WatchedCron(ctx context.Context) ([]WatchedCronRow, error) {
+	rows, err := q.db.QueryContext(ctx, watchedCron)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WatchedCronRow{}
+	for rows.Next() {
+		var i WatchedCronRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.OnceAt,
+			&i.SiteID,
+			&i.Site,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

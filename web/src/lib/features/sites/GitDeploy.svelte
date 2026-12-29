@@ -24,12 +24,13 @@
   import GitPreviews from './GitPreviews.svelte';
   import GitDialog from './GitDialog.svelte';
   import { openSite } from './site.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('sites.deploy', {
     none: 'Deploy from a Git repository', noneText: 'Each deploy fetches your branch into a new folder, runs the build steps and only then switches the site over. If something fails, the old version stays online.', setUp: 'Set up Git deploy', proxy: 'Not available for a proxy', proxyText: 'A proxy only passes requests on and has no files of its own.',
     deploy: 'Deploy now', edit: 'Edit', source: 'Source', branch: 'Branch or tag', repository: 'Repository', steps: 'Build steps', noSteps: 'None', shared: 'Kept between deploys', nothingShared: 'Nothing', keep: 'Old versions kept', check: 'Checked after a deploy', noCheck: 'Off', last: 'Last deploy', never: 'Not deployed yet', at: 'commit {commit}',
     first: 'After the first deploy, the site is served from current/{folder}: “current” always points to the newest version. Files that are in the public folder now stay on the server but are no longer shown. Uploads and other files that have to survive a deploy belong under “Kept between deploys”.', firstApp: 'After the first deploy, the app runs in current/, which always points to the newest version. Files that have to survive a deploy belong under “Kept between deploys”.',
-    releases: 'Versions', noReleases: 'No versions yet', noReleasesText: 'Each deploy adds one. You can go back to an earlier one at any time.', current: 'online now', rollback: 'Go back to this version', rollbackOf: 'Go back to this version: {date}', rollbackTitle: 'Go back to the version of {date}?', rollbackBody: 'The site switches to the files of this version at once. The database is not changed: if a newer version altered it, the old files may not fit.', rollbackAction: 'Go back',
+    by: 'by {author}', releases: 'Versions', noReleases: 'No versions yet', noReleasesText: 'Each deploy adds one. You can go back to an earlier one at any time.', current: 'online now', rollback: 'Go back to this version', rollbackOf: 'Go back to this version: {date}', rollbackTitle: 'Go back to the version of {date}?', rollbackBody: 'The site switches to the files of this version at once. The database is not changed: if a newer version altered it, the old files may not fit.', rollbackAction: 'Go back',
     remove: 'Remove Git deploy', removeTitle: 'Remove Git deploy?', removeBody: 'No more deploys, also not by webhook. The files and the version that is online stay, and the site keeps running from them. The repository settings, the webhook secret and the deploy key are deleted. Also remove the webhook and the key at your Git host.', removed: 'Git deploy removed',
     failed: 'The last deploy failed: {error}', stays: 'The version before it stays online.', log: 'Show log',
   });
@@ -81,7 +82,11 @@
     <ul class="divide-y divide-border">
       {#each git.releases.toSorted().reverse() as release (release)}
         <li class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5 text-[13px]">
-          <span class="min-w-0 flex-1"><Time at={releaseTime(release)} exact /> <span class="font-mono text-xs text-subtle max-sm:hidden">{release}</span></span>
+          {const made = $derived(git.versions?.find((one) => one.release === release))}
+          <span class="min-w-0 flex-1">
+            <Time at={releaseTime(release)} exact /> <span class="font-mono text-xs text-subtle max-sm:hidden">{release}</span>
+            {#if made}<span class="block text-xs break-words text-muted"><span class="font-mono" {...tip(made.commit)}>{made.commit.slice(0, 7)}</span> <bdi>{made.subject}</bdi> · {t('by', { author: made.author })}</span>{/if}
+          </span>
           {#if release === git.current}<span class="inline-flex items-center gap-1 font-medium"><Icon name="check" class="text-success" />{t('current')}</span>
           {:else}<button type="button" class="btn btn-sm" aria-label={t('rollbackOf', { date: dateTime(releaseTime(release)) })} onclick={() => rollBack(release)}><Icon name="rotate-ccw" />{t('rollback')}</button>{/if}
         </li>

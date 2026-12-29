@@ -6,7 +6,7 @@ for (const theme of ['light', 'dark'] as const) {
     await start({ care: 'virtual,traffic' });
     await page.goto('/');
     await settled(page);
-    await expect(page.getByText('Signs of a shared or overloaded host')).toBeVisible();
+    await expect(page.getByText('Host load')).toBeVisible();
     await expect(page.getByRole('meter', { name: 'Memory', exact: true })).toHaveAttribute('aria-valuetext', '34 %');
     await expect(page.getByRole('meter', { name: 'Traffic this month' })).toHaveAttribute('aria-valuenow', '92');
     await expectAccessible(page);
@@ -20,7 +20,7 @@ test('a server of its own shows no signs of a host', async ({ page, start }) => 
   await page.goto('/');
   await settled(page);
   await expect(page.getByRole('meter', { name: 'Memory', exact: true })).toBeVisible();
-  await expect(page.getByText('Signs of a shared or overloaded host')).toHaveCount(0);
+  await expect(page.getByText('Host load')).toHaveCount(0);
   await expect(page.getByText('Traffic this month')).toHaveCount(0);
 });
 

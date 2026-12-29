@@ -2,6 +2,7 @@ package siteops
 
 import (
 	"fmt"
+	"strings"
 
 	"bulwarkcp/internal/coding"
 )
@@ -9,7 +10,15 @@ import (
 // CodingSlice holds all consoles of coding agents. WorkspaceSlice is a part of it, by its name.
 const CodingSlice = "bulwarkcpcoding.slice"
 
-func WorkspaceSlice(workspace string) string { return "bulwarkcpcoding-" + workspace + ".slice" }
+// A hyphen would make "a-b" a part of "a", which then ends with it, so a dot stands for it: no name has one.
+func WorkspaceSlice(workspace string) string {
+	return "bulwarkcpcoding-" + strings.ReplaceAll(workspace, "-", ".") + ".slice"
+}
+
+// SliceWorkspace is the workspace of such a slice.
+func SliceWorkspace(slice string) string {
+	return strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(slice, "bulwarkcpcoding-"), ".slice"), ".", "-")
+}
 
 // WorkspaceDir belongs to root; its user owns "home", with the sign-ins of the tools, and "work" below it.
 func WorkspaceDir(workspace string) string { return "/srv/agents/" + workspace }

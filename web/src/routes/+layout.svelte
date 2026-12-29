@@ -13,6 +13,7 @@
   import ErrorState from '#lib/ui/ErrorState.svelte';
   import ReauthDialog from '#lib/ui/ReauthDialog.svelte';
   import Toasts from '#lib/ui/Toasts.svelte';
+  import { watchTips } from '#lib/ui/tip.ts';
   import type { LayoutProps } from './$types';
 
   let { children }: LayoutProps = $props();
@@ -20,6 +21,7 @@
   const target = $derived(session.data && !current.staying && !current.leaving ? redirectFor(session.data.state, page.url.pathname, page.url.search, page.url.searchParams.get('next')) : undefined);
 
   $effect(watchKeyboard);
+  $effect(watchTips);
   $effect(() => {
     if (target) void goto(target, { replace: true });
   });

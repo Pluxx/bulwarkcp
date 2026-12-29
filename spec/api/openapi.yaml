@@ -644,6 +644,142 @@ paths:
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/notes:
+    get:
+      operationId: getSiteNotes
+      summary: Note and tags of a site
+      x-role: viewer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notes'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setSiteNotes
+      summary: Change the note and tags of a site
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Notes'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notes'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/favourite:
+    put:
+      operationId: setSiteFavourite
+      summary: Mark a site as a favourite of your own
+      x-role: viewer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FavouriteInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/notes:
+    get:
+      operationId: getStackNotes
+      summary: Note and tags of a stack
+      x-role: admin
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notes'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setStackNotes
+      summary: Change the note and tags of a stack
+      x-role: admin
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Notes'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Notes'}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/favourite:
+    put:
+      operationId: setStackFavourite
+      summary: Mark a stack as a favourite of your own
+      x-role: admin
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FavouriteInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/actions:
+    post:
+      operationId: runSiteAction
+      summary: Restart, back up or switch maintenance mode for several sites
+      description: One job per site. A site that can't take part is left out with the reason.
+      x-role: developer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SiteActionInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SiteActionResult'}
+        default: {$ref: '#/components/responses/Error'}
   /sites/php-version:
     post:
       operationId: changePhpVersion
@@ -2067,6 +2203,134 @@ paths:
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/files/move:
+    post:
+      operationId: moveFiles
+      summary: Move several entries of a folder, without replacing anything
+      x-role: developer
+      x-customer: true
+      x-max-body: 262144
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MoveFilesInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileResults'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/files/remove:
+    post:
+      operationId: removeFiles
+      summary: Move several entries of a folder to the trash, or delete them for good
+      x-role: developer
+      x-customer: true
+      x-max-body: 262144
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RemoveFilesInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileResults'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/files/trash:
+    get:
+      operationId: listTrash
+      summary: Files in the trash of a site, newest first
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrashList'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/files/trash/restore:
+    post:
+      operationId: restoreTrash
+      summary: Put files from the trash back where they were
+      x-role: developer
+      x-customer: true
+      x-max-body: 262144
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrashIds'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileResults'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/files/trash/delete:
+    post:
+      operationId: deleteTrash
+      summary: Delete files of the trash for good
+      x-role: developer
+      x-customer: true
+      x-max-body: 262144
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrashIds'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/files/trash/empty:
+    post:
+      operationId: emptyTrash
+      summary: Delete everything in the trash for good
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
   /sites/{site_id}/files/chmod:
     post:
       operationId: chmodFile
@@ -2115,9 +2379,10 @@ paths:
   /sites/{site_id}/files/archive:
     post:
       operationId: archiveFiles
-      summary: Pack into a zip
+      summary: Pack a file, folder or several entries of a folder into a zip
       x-role: developer
       x-customer: true
+      x-max-body: 262144
       parameters:
       - name: site_id
         in: path
@@ -2127,7 +2392,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/PathInput'}
+            schema: {$ref: '#/components/schemas/ArchiveInput'}
       responses:
         '202':
           description: OK
@@ -3362,6 +3627,61 @@ paths:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
       x-feature: docker
+  /stacks/{id}/restart-plan:
+    put:
+      operationId: setStackRestart
+      summary: Choose when a stack restarts by itself, and whether players are warned
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StackRestart'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /stacks/{id}/disk:
+    post:
+      operationId: measureStackDisk
+      summary: Count now what a stack takes on the disk
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /stacks/{id}/cleanup:
+    post:
+      operationId: cleanStack
+      summary: Delete the images and build cache that a stack does not need. Volumes stay
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
   /security/wordpress-holes:
     get:
       operationId: getWordPressHoles
@@ -3452,6 +3772,80 @@ paths:
     delete:
       operationId: deleteDnsAccount
       summary: Remove a DNS provider account
+      x-role: admin
+      x-reauth: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /dns-records:
+    get:
+      operationId: listDnsRecords
+      summary: Domains whose address records the panel keeps at a DNS provider
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DnsRecords'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: addDnsRecord
+      summary: Create the missing address records of a domain and keep them up to date
+      description: Records that already lead somewhere else are never changed; the job says so instead.
+      x-role: admin
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DnsRecordInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /dns-records/lookup:
+    put:
+      operationId: setAddressLookup
+      summary: Ask Cloudflare every 5 minutes for the public IPv4 address of this server, for a connection whose address changes
+      x-role: owner
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AddressLookupInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /dns-records/{id}:
+    post:
+      operationId: syncDnsRecord
+      summary: Look at the records of a domain again
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: forgetDnsRecord
+      summary: Stop keeping the records of a domain. They stay at the provider
       x-role: admin
       x-reauth: true
       parameters:
@@ -4156,6 +4550,23 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/BackupTargetCreated'}
         default: {$ref: '#/components/responses/Error'}
+  /backup-targets/sftp-host-key:
+    post:
+      operationId: getSftpHostKey
+      summary: Ask an SFTP server for its key, so that a person can compare the fingerprint before a target is added
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SftpHostKeyInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SftpHostKey'}
+        default: {$ref: '#/components/responses/Error'}
   /backup-targets/sign-in:
     post:
       operationId: startCloudSignIn
@@ -4307,6 +4718,82 @@ paths:
         content:
           application/json:
             schema: {$ref: '#/components/schemas/RestoreInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/backups/files:
+    get:
+      operationId: browseBackup
+      summary: One folder of the site's files in a snapshot
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: snapshot
+        in: query
+        required: true
+        schema: {type: string, maxLength: 64}
+      - name: path
+        in: query
+        description: Folder below the site's files, "." for the top
+        required: true
+        schema: {type: string, maxLength: 1024}
+      - name: offset
+        in: query
+        schema: {type: integer}
+      - name: place
+        in: query
+        description: The first or the second target of the plan. Default first
+        schema: {type: string, enum: [first, second]}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BackupFolder'}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/backups/note:
+    post:
+      operationId: setBackupNote
+      summary: Write a short note on a backup
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BackupNoteInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/backups/keep:
+    post:
+      operationId: setBackupKeep
+      summary: Keep a backup for good, or lift that. Lifting it asks for the password
+      x-role: developer
+      x-customer: true
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BackupKeepInput'}
       responses:
         '202':
           description: OK
@@ -5359,6 +5846,104 @@ paths:
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
+  /alerts/mute:
+    get:
+      operationId: getAlertMutes
+      summary: Which alerts are muted and until when
+      x-role: viewer
+      x-customer: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AlertMutes'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setAlertMute
+      summary: Hold back the messages of all alerts for a while
+      x-role: admin
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertMuteInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /sites/{site_id}/alert-mute:
+    put:
+      operationId: setSiteAlertMute
+      summary: Hold back the messages of the alerts of one site for a while
+      x-role: developer
+      parameters:
+      - name: site_id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AlertMuteInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /disk-forecast:
+    get:
+      operationId: getDiskForecast
+      summary: When disks will be full, going by the last two weeks
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DiskForecast'}}
+        default: {$ref: '#/components/responses/Error'}
+  /domain-expiry:
+    get:
+      operationId: getDomainExpiry
+      summary: When the registrations of the domains end
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DomainExpiry'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setDomainExpiry
+      summary: Look up the end of domain registrations, or stop
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DomainExpiryInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /uptime/{id}/history:
+    get:
+      operationId: getUptimeHistory
+      summary: Availability and outages of a check
+      x-role: viewer
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UptimeHistory'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: uptime
   /uptime:
     get:
       operationId: listUptime
@@ -6856,6 +7441,28 @@ components:
       properties:
         enabled: {type: boolean}
         hour: {type: integer, minimum: 0, maximum: 23}
+    StackRestart:
+      type: object
+      required: [enabled, days, hour, minute, warn, message]
+      properties:
+        enabled: {type: boolean}
+        days:
+          description: Weekdays, 0 is Sunday. All seven mean every day
+          type: array
+          maxItems: 7
+          items: {type: integer, minimum: 0, maximum: 6}
+        hour: {type: integer, minimum: 0, maximum: 23}
+        minute: {type: integer, minimum: 0, maximum: 59}
+        warn: {type: boolean, description: 'Tell the players 15, 5 and 1 minutes before. Only for apps with can_warn'}
+        message: {type: string, maxLength: 100, description: 'What the players read. {minutes} stands for the minutes that are left'}
+    StackDisk:
+      type: object
+      required: [volumes, images, project, measured_at]
+      properties:
+        volumes: {type: integer, format: int64}
+        images: {type: integer, format: int64, description: 'Images, layers, build cache and containers'}
+        project: {type: integer, format: int64}
+        measured_at: {type: integer, format: int64}
     StackImages:
       type: object
       required: [images, checked_at]
@@ -7010,6 +7617,8 @@ components:
         php_version: {type: string}
         parent_id: {type: integer, format: int64}
         container_app: {type: boolean, description: 'An app in containers belongs to this site, see /sites/{site_id}/container-app'}
+        tags: {type: array, items: {type: string}}
+        favourite: {type: boolean, description: Of the person who asks}
     SiteCreate:
       type: object
       required: [name, config, certificate]
@@ -7277,8 +7886,20 @@ components:
           type: array
           items: {type: string}
         current: {type: string}
+        versions:
+          type: array
+          description: What the releases were made from, as far as the panel knows
+          items: {$ref: '#/components/schemas/GitRelease'}
         check_path: {type: string, description: Empty = no check}
         previews: {$ref: '#/components/schemas/PreviewSettings'}
+    GitRelease:
+      type: object
+      required: [release, commit, subject, author]
+      properties:
+        release: {type: string}
+        commit: {type: string}
+        subject: {type: string, description: 'First line of the commit message. Text of the repository: show it only as text'}
+        author: {type: string, description: Name of the author}
     GitDeployInput:
       type: object
       required: [repository, ref, build, shared, keep]
@@ -7349,6 +7970,109 @@ components:
       required: [path]
       properties:
         path: {type: string, maxLength: 1024}
+    ArchiveInput:
+      type: object
+      required: [path]
+      properties:
+        path: {type: string, maxLength: 1024, description: 'What to pack. With names, the folder they are in'}
+        names:
+          type: array
+          maxItems: 200
+          items: {type: string, maxLength: 255}
+          description: Entries of the folder, packed into files.zip inside it
+    MoveFilesInput:
+      type: object
+      required: [folder, names, to]
+      properties:
+        folder: {type: string, maxLength: 1024}
+        names:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {type: string, maxLength: 255}
+        to: {type: string, maxLength: 1024, description: 'The folder to move into, "." for the top'}
+    RemoveFilesInput:
+      type: object
+      required: [folder, names]
+      properties:
+        folder: {type: string, maxLength: 1024}
+        names:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {type: string, maxLength: 255}
+        permanent: {type: boolean, description: 'Delete for good instead of moving to the trash'}
+    FileResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items: {$ref: '#/components/schemas/FileResult'}
+    FileResult:
+      type: object
+      required: [name, error]
+      properties:
+        name: {type: string, description: 'The name, or for the trash the ID'}
+        error: {type: string, description: Empty if it worked}
+    TrashList:
+      type: object
+      required: [entries, truncated]
+      properties:
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/TrashedFile'}
+        truncated: {type: boolean}
+    TrashedFile:
+      type: object
+      required: [id, path, dir, link, size, deleted]
+      properties:
+        id: {type: string}
+        path: {type: string}
+        dir: {type: boolean}
+        link: {type: boolean}
+        size: {type: integer, format: int64}
+        deleted: {type: integer, format: int64}
+    TrashIds:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {type: string, maxLength: 40}
+    BackupFolder:
+      type: object
+      required: [entries, next]
+      properties:
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/BackupEntry'}
+        next: {type: integer, description: 'Offset of the next part, 0 if this is the last'}
+    BackupEntry:
+      type: object
+      required: [name, dir, link, size, modified]
+      properties:
+        name: {type: string}
+        dir: {type: boolean}
+        link: {type: boolean}
+        size: {type: integer, format: int64}
+        modified: {type: integer, format: int64}
+    BackupNoteInput:
+      type: object
+      required: [id, note]
+      properties:
+        id: {type: string, maxLength: 64}
+        place: {type: string, enum: [first, second]}
+        note: {type: string, maxLength: 200, description: Empty removes it}
+    BackupKeepInput:
+      type: object
+      required: [id, keep]
+      properties:
+        id: {type: string, maxLength: 64}
+        place: {type: string, enum: [first, second]}
+        keep: {type: boolean}
     RenameInput:
       type: object
       required: [from, to]
@@ -7382,6 +8106,7 @@ components:
           items: {type: string}
         timeout_s: {type: integer}
         enabled: {type: boolean}
+        alert: {type: boolean, description: Raise an alert when a run fails}
         catch_up: {type: boolean, description: Make up for a run that was missed while the server was off}
         once_at: {type: integer, format: int64, minimum: 0, description: 'Run only then, as a Unix time; schedule is empty'}
         last_run: {type: string}
@@ -7408,6 +8133,7 @@ components:
           maxItems: 32
         timeout_s: {type: integer}
         enabled: {type: boolean}
+        alert: {type: boolean, description: 'Raise an alert when a run fails. Left out: as before, on for a new command'}
         catch_up: {type: boolean, description: Make up for a run that was missed while the server was off}
         once_at: {type: integer, format: int64, minimum: 0, description: 'Run only then, as a Unix time; schedule is empty'}
     Database:
@@ -7474,6 +8200,41 @@ components:
       properties:
         site_id: {type: integer, format: int64}
         reason: {type: string}
+    SiteActionInput:
+      type: object
+      required: [site_ids, action]
+      properties:
+        site_ids:
+          type: array
+          items: {type: integer, format: int64}
+          minItems: 1
+          maxItems: 100
+        action: {type: string, enum: [restart, backup, maintenance_on, maintenance_off]}
+    SiteActionResult:
+      type: object
+      required: [jobs, skipped]
+      properties:
+        jobs:
+          type: array
+          items: {$ref: '#/components/schemas/JobRef'}
+        skipped:
+          type: array
+          items: {$ref: '#/components/schemas/SkippedSite'}
+    Notes:
+      type: object
+      required: [note, tags]
+      properties:
+        note: {type: string, maxLength: 2000, description: Plain text}
+        tags:
+          type: array
+          description: 'Letters, digits, - and _; stored in lower case'
+          items: {type: string, maxLength: 24}
+          maxItems: 10
+    FavouriteInput:
+      type: object
+      required: [favourite]
+      properties:
+        favourite: {type: boolean}
     UptimeAdded:
       type: object
       required: [added, skipped]
@@ -7570,6 +8331,43 @@ components:
         name: {type: string}
         provider: {type: string}
         created_at: {type: integer, format: int64}
+    DnsRecords:
+      type: object
+      required: [records, lookup, addresses]
+      properties:
+        records:
+          type: array
+          items: {$ref: '#/components/schemas/DnsRecord'}
+        lookup: {type: boolean, description: 'The panel asks Cloudflare for its public address'}
+        addresses:
+          type: array
+          description: Where the records should lead
+          items: {type: string}
+    DnsRecord:
+      type: object
+      required: [id, domain, dns_account_id, state, addresses, last_error, changed_at]
+      properties:
+        id: {type: integer, format: int64}
+        domain: {type: string}
+        dns_account_id: {type: integer, format: int64}
+        state: {type: string, enum: [pending, ok, failed]}
+        addresses:
+          type: array
+          description: What the panel last saw or wrote at the provider
+          items: {type: string}
+        last_error: {type: string}
+        changed_at: {type: integer, format: int64}
+    DnsRecordInput:
+      type: object
+      required: [domain, dns_account_id]
+      properties:
+        domain: {type: string, maxLength: 253}
+        dns_account_id: {type: integer, format: int64}
+    AddressLookupInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
     DnsAccountInput:
       type: object
       required: [name, provider, credentials]
@@ -7585,6 +8383,8 @@ components:
       type: object
       required: [id, name, recipe, state, last_error, limits, ports, created_at]
       properties:
+        tags: {type: array, items: {type: string}}
+        favourite: {type: boolean, description: Of the person who asks}
         id: {type: integer, format: int64}
         name: {type: string}
         recipe: {type: string}
@@ -7603,6 +8403,9 @@ components:
         newer_images: {type: boolean, description: 'The last look found newer images. Missing: none known'}
         app_update: {$ref: '#/components/schemas/StackAppUpdate'}
         auto_update: {$ref: '#/components/schemas/StackAutoUpdate'}
+        restart: {$ref: '#/components/schemas/StackRestart'}
+        can_warn: {type: boolean, description: 'The app has a command that shows a text to its players, only in getStack'}
+        disk: {$ref: '#/components/schemas/StackDisk'}
         console: {type: boolean}
         modules:
           description: Modules that have a page for this stack, only in getStack
@@ -8328,7 +9131,7 @@ components:
         id: {type: integer, format: int64}
         name: {type: string}
         repository: {type: string}
-        kind: {type: string, enum: [local, s3, b2, rest, gdrive, onedrive]}
+        kind: {type: string, enum: [local, s3, b2, rest, sftp, gdrive, onedrive]}
         signed_out: {type: boolean, description: Google or Microsoft no longer accepts the sign-in; connect the target again}
         check_days: {type: integer, enum: [0, 7, 30], description: Days between two checks, 0 for none}
         last_check_at: {type: integer, format: int64, description: Start of the last check, 0 for never}
@@ -8356,6 +9159,18 @@ components:
       properties:
         id: {type: integer, format: int64}
         password: {type: string}
+        public_key: {type: string, description: 'For SFTP without a password: the key of the panel, which has to be added to authorized_keys of the storage'}
+    SftpHostKeyInput:
+      type: object
+      required: [repository]
+      properties:
+        repository: {type: string, maxLength: 1000}
+    SftpHostKey:
+      type: object
+      required: [host_key, fingerprint]
+      properties:
+        host_key: {type: string, description: Goes back as SFTP_HOST_KEY when the target is created}
+        fingerprint: {type: string}
     CloudSignInInput:
       type: object
       description: For a new target give kind, name, folder, client_id and client_secret. With target_id, client_id and client_secret are only needed if they changed.
@@ -8471,6 +9286,8 @@ components:
         encrypted: {type: boolean, description: 'Snapshots always are. A ZIP is if the plan had a password when it was made'}
         file: {type: string, description: Name of the ZIP}
         download: {type: boolean, description: 'Whether downloadBackup works, which needs a ZIP on this server'}
+        kept: {type: boolean, description: Retention never removes it}
+        note: {type: string}
     RestoreInput:
       type: object
       required: [snapshot, in_place]
@@ -8480,6 +9297,7 @@ components:
         in_place: {type: boolean, description: 'Overwrite the live site after a safety snapshot. Otherwise the snapshot is unpacked into the hidden folder .restore-<first 8 characters of the ID> of the site''s files, which is removed after 7 days'}
         files: {type: boolean, description: 'With in_place: restore the files. Default true'}
         databases: {type: boolean, description: 'With in_place: restore the databases. Default false'}
+        path: {type: string, maxLength: 1024, description: 'Only this file or folder below the site''s files, into the copy folder. Snapshots only, not with in_place'}
     Job:
       type: object
       required: [id, kind, title, state, cancelable, actor, error, run_after, created_at, started_at, finished_at]
@@ -8516,6 +9334,8 @@ components:
         sites: {type: integer}
         sites_failed: {type: integer}
         stacks: {type: integer}
+        stacks_running: {type: integer}
+        stacks_troubled: {type: integer, description: 'Stacks that failed or keep crashing'}
         databases: {type: integer}
         certificates_expiring: {type: integer}
         updates: {type: integer}
@@ -8549,6 +9369,68 @@ components:
           minItems: 1
           maxItems: 200
           items: {type: integer, format: int64}
+    AlertMutes:
+      type: object
+      required: [until, sites]
+      properties:
+        until: {type: integer, format: int64, description: 'All alerts are muted until then, 0 when they are not'}
+        sites:
+          type: array
+          items: {$ref: '#/components/schemas/SiteMute'}
+    SiteMute:
+      type: object
+      required: [site_id, until]
+      properties:
+        site_id: {type: integer, format: int64}
+        until: {type: integer, format: int64}
+    AlertMuteInput:
+      type: object
+      required: [hours]
+      properties:
+        hours: {type: integer, enum: [0, 1, 8, 24], description: '0 ends the mute'}
+    DiskForecast:
+      type: object
+      required: [mount, used_percent, days]
+      properties:
+        mount: {type: string}
+        used_percent: {type: number}
+        days: {type: number, description: Until it is full}
+    DomainExpiry:
+      type: object
+      required: [enabled, domains]
+      properties:
+        enabled: {type: boolean}
+        domains:
+          type: array
+          items: {$ref: '#/components/schemas/DomainRegistration'}
+    DomainRegistration:
+      type: object
+      required: [domain, expires_at, checked_at]
+      properties:
+        domain: {type: string}
+        expires_at: {type: integer, format: int64, description: '0: unknown'}
+        checked_at: {type: integer, format: int64}
+    DomainExpiryInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: {type: boolean}
+    UptimeHistory:
+      type: object
+      required: [since, outages]
+      properties:
+        since: {type: integer, format: int64, description: 'Start of the watched time within the last 30 days, 0 without any'}
+        availability: {type: number}
+        outages:
+          type: array
+          items: {$ref: '#/components/schemas/Outage'}
+    Outage:
+      type: object
+      required: [started_at, ended_at, reason]
+      properties:
+        started_at: {type: integer, format: int64}
+        ended_at: {type: integer, format: int64, description: '0: still down'}
+        reason: {type: string}
     Alert:
       type: object
       required: [id, severity, title, detail, opened_at, resolved_at, read]
@@ -8654,12 +9536,13 @@ components:
     Hardware:
       description: Unknown values are empty or 0
       type: object
-      required: [os, kernel, arch, machine, virtual, booted_at, cpu, memory, disks, spaces, networks]
+      required: [os, kernel, arch, machine, provider, virtual, booted_at, cpu, memory, disks, spaces, networks]
       properties:
         os: {type: string}
         kernel: {type: string}
         arch: {type: string}
         machine: {type: string, description: Maker and model}
+        provider: {type: string, description: 'Hosting provider and plan, if the firmware names them'}
         virtual: {type: boolean, description: A virtual machine}
         booted_at: {type: integer, format: int64}
         cpu:
@@ -9020,6 +9903,8 @@ components:
           type: string
           enum: [unknown, up, down]
         last_ms: {type: integer}
+        availability: {type: number, description: 'Percent of the watched time of the last 30 days in which it worked. Missing: not watched yet'}
+        watched_since: {type: integer, format: int64, description: 'Start of the history within the last 30 days'}
         last_error: {type: string}
         checked_at: {type: integer, format: int64}
         site_id: {type: integer, format: int64}

@@ -65,6 +65,17 @@ func (p *alertPages) of(ctx context.Context, a db.Alert) (string, error) {
 		return p.allowed(ctx, "GetWordPressHoles", "/security#wordpress-holes"), nil
 	case jobs.SiteErrorsTopic:
 		return p.allowed(ctx, "ListSiteErrors", fmt.Sprintf("/sites/%d/logs?tab=errors", topic.ID())), nil
+	case "cron":
+		if a.SiteID == nil {
+			return "", nil
+		}
+		return p.allowed(ctx, "ListCron", fmt.Sprintf("/sites/%d/cron", *a.SiteID)), nil
+	case "stack-health":
+		return p.allowed(ctx, "ListStacks", fmt.Sprintf("/docker/%d", topic.ID())), nil
+	case "disk-forecast":
+		return p.allowed(ctx, "GetMetrics", "/monitoring"), nil
+	case "domain-expiry":
+		return p.allowed(ctx, "GetDomainExpiry", "/certificates"), nil
 	case "customer-storage":
 		return p.allowed(ctx, "ListUsers", "/users"), nil
 	case "sign-in", jobs.NewBrowserTopic:

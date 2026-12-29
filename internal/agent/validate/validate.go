@@ -13,6 +13,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -60,6 +61,7 @@ var (
 	TrashID           = pattern(`[0-9]{8}-[a-z0-9]{8}`, "not a trash id")
 	ReleaseID         = pattern(`[0-9]{14}`, "not a release id")
 	SnapshotID        = pattern(`[0-9a-f]{8,64}`, "not a snapshot id")
+	TrashEntry        = pattern(`[0-9]{10}-[0-9]{1,3}-[A-Z2-7]{12}`, "not an entry of the trash") // time, depth of the path, random
 	SHA256            = pattern(`[0-9a-f]{64}`, "not a SHA-256 checksum")
 	ZipName           = pattern(`[a-z][a-z0-9]{0,23}-[0-9]{8}T[0-9]{6}Z\.zip`, "not a ZIP file of the panel")
 	TenantID          = pattern(`[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}`, "use the directory (tenant) ID, such as 12345678-90ab-cdef-1234-567890abcdef")
@@ -74,8 +76,8 @@ var (
 	GoPackage         = pattern(`\.(?:/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,10}`, "use the folder of the program, such as ./cmd/server")
 	URLPath           = pattern(`/[A-Za-z0-9._~/%+@-]{0,500}`, "use a path such as /old-page")
 	ManagedService    = pattern(`nginx|mariadb|postgresql|docker|crowdsec|fail2ban|ssh|php[78]\.[0-9]{1,2}-fpm`, "not a managed service")
-	// WorkspaceName is also a part of the name of a systemd slice, where a hyphen has a meaning.
-	WorkspaceName  = pattern(`[a-z][a-z0-9]{0,23}`, "use 1 to 24 small letters and digits, a letter first")
+	// WorkspaceName is also a part of the name of a systemd slice, see siteops.WorkspaceSlice.
+	WorkspaceName  = pattern(`[a-z](?:[a-z0-9_-]{0,22}[a-z0-9])?`, "use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end")
 	Component      = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|tmux|smartmontools|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
 	PanelVersion   = pattern(`[0-9][0-9A-Za-z.+~]{0,63}`, "not a version of BulwarkCP")
 	WordPressUser  = pattern(`[A-Za-z0-9._@-]{1,60}`, "use 1 to 60 letters, digits and . _ @ -")
@@ -150,6 +152,14 @@ func SaveVolume(s string) error {
 func FilePath(s string) error {
 	if s == "" || len(s) > 1024 || !utf8.ValidString(s) || hasControl(s) || path.IsAbs(s) || path.Clean(s) != s || s == ".." || strings.HasPrefix(s, "../") {
 		return errors.New("not a path inside the site")
+	}
+	return nil
+}
+
+// FileName is one entry of a folder.
+func FileName(s string) error {
+	if s == "" || s == "." || s == ".." || len(s) > 255 || strings.Contains(s, "/") || !utf8.ValidString(s) || hasControl(s) {
+		return errors.New("not a file name")
 	}
 	return nil
 }
@@ -464,10 +474,12 @@ func BackupRepository(s string) error {
 		if repositoryPath.MatchString(strings.Replace(strings.TrimPrefix(s, "b2:"), ":", "/", 1)) {
 			return nil
 		}
+	case strings.HasPrefix(s, "sftp:"):
+		return sftpAddress(s)
 	case strings.HasPrefix(s, "local:"):
 		return pattern(`local:[a-z0-9-]{1,40}`, "not a local repository name")(s)
 	}
-	return errors.New("use s3:https://…, rest:https://…, b2:bucket:path, local:name, gdrive:folder or onedrive:folder")
+	return errors.New("use s3:https://…, rest:https://…, b2:bucket:path, sftp://user@host/folder, local:name, gdrive:folder or onedrive:folder")
 }
 
 // repositoryURL refuses a password in the address, which would show up in logs and lists. It has a field of its own.
@@ -482,6 +494,35 @@ func repositoryURL(s string) error {
 		return ErrStorageIsHere
 	}
 	return nil
+}
+
+var (
+	sftpUser   = pattern(`[A-Za-z0-9_][A-Za-z0-9._-]{0,63}`, "use a user name with up to 64 letters, digits and . _ -")
+	sftpFolder = pattern(`//?[A-Za-z0-9_][A-Za-z0-9._-]*(?:/[A-Za-z0-9_][A-Za-z0-9._-]*)*/?`, "enter a folder with letters, digits and . _ - in its name")
+)
+
+// sftpAddress: as in restic, a path with one slash starts in the user's home, one with two at the root of the server.
+func sftpAddress(s string) error {
+	u, err := cleanURL(s, "sftp")
+	switch {
+	case err != nil:
+		return errors.New("use an address like sftp://user@host:22/folder")
+	case u.User == nil || sftpUser(u.User.Username()) != nil:
+		return errors.New("the address needs the user name before the host, as in sftp://user@host/folder")
+	case u.RawQuery != "" || u.Fragment != "" || u.RawPath != "":
+		return errors.New("use an address like sftp://user@host:22/folder")
+	case closedHost(u.Hostname()):
+		return ErrStorageIsHere
+	}
+	if _, set := u.User.Password(); set {
+		return errors.New("leave the password out of the address")
+	}
+	if port := u.Port(); port != "" {
+		if n, err := strconv.ParseUint(port, 10, 16); err != nil || n == 0 {
+			return errors.New("the port in the address isn't valid")
+		}
+	}
+	return sftpFolder(u.Path)
 }
 
 func closedHost(host string) bool {

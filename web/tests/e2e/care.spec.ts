@@ -85,7 +85,7 @@ test('a panel without a backup is mentioned where backups are', async ({ page, s
   await expect(once).toContainText('mock-panel-password-Zk3v');
   await expectAccessible(page);
   await expect(once.getByRole('button', { name: 'Done' })).toBeDisabled();
-  await once.getByRole('checkbox', { name: /^I have stored/ }).check();
+  await once.getByRole('checkbox', { name: /^Password stored/ }).check();
   await once.getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Back up now' }).click();
   await page.keyboard.press('Escape');
@@ -125,7 +125,7 @@ test('packages are held and let go', async ({ page, start }) => {
   await expect(page.getByText('2 for security, 3 in total')).toBeVisible();
   await page.getByRole('button', { name: 'Hold curl at its version' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Hold this version' }).click();
-  const held = page.getByRole('region', { name: 'Packages that stay at their version' });
+  const held = page.getByRole('region', { name: 'Held packages' });
   await expect(held).toContainText('curl');
   await expect(page.getByText('1 for security, 2 in total')).toBeVisible();
   await held.getByRole('button', { name: 'Allow updates of mariadb-server' }).click();

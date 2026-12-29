@@ -16,7 +16,7 @@
   const t = messages('sites.speed', {
     title: 'When nobody visits', text: 'What PHP does on a quiet site', save: 'Save memory (default)', saveText: 'PHP stops after a few quiet minutes. The first page after that takes about half a second longer.',
     fast: 'Fast', fastText: 'PHP stays ready, so that first page comes at once. Takes about 35 MB of memory for this site all the time.', busy: 'A busy site does not get faster with this: its PHP is running anyway.',
-    cache: 'Page cache', cacheText: 'Ready-made pages for visitors who are not signed in', cacheOn: 'Keep finished pages', cacheHelp: 'Visitors who are not signed in then get them without the site’s code running. Takes disk space and about 2 MB of memory.',
+    cache: 'Page cache', cacheText: 'Ready-made pages for signed-out visitors', cacheOn: 'Keep finished pages', cacheHelp: 'Visitors who are not signed in then get them without the site’s code running. Takes disk space and about 2 MB of memory.',
     differs: 'A page that differs by visitor, for example by language or device, has to say so itself with the header Vary or Cache-Control. If it does not, exclude its path.',
     seconds: 'Keep pages for (seconds)', secondsHelp: '300 is five minutes. If the site itself names a time for a page, that one counts.', disk: 'At most on disk (MB)', diskHelp: 'Counts towards the storage of a customer.', diskOwn: 'Counts towards your storage.',
     exclude: 'Never keep these paths', excludeHelp: 'One per line, e.g. /members, with everything below it. “/” means only the home page. Sign-in, basket and admin pages of common systems are left out already.',

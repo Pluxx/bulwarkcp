@@ -355,7 +355,7 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request, operation string)
 }
 
 // unrecorded operations write, but only keep something going, happen with every key, concern only the own view or change nothing. Opening a terminal is recorded.
-var unrecorded = map[string]bool{"WatchMetrics": true, "ReadAlerts": true, "WriteTerminal": true, "WriteConsole": true, "ShowStackModule": true}
+var unrecorded = map[string]bool{"WatchMetrics": true, "ReadAlerts": true, "WriteTerminal": true, "WriteConsole": true, "ShowStackModule": true, "SetSiteFavourite": true, "SetStackFavourite": true}
 
 // record writes the audit entry after a handler ran.
 func (s *Server) record(next apigen.StrictHandlerFunc, operation string) apigen.StrictHandlerFunc {

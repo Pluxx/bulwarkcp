@@ -18,7 +18,7 @@ func (s *Server) GetHardware(ctx context.Context, _ apigen.GetHardwareRequestObj
 		h.Disks, h.Spaces, h.Networks = nil, nil, nil
 	}
 	out := apigen.Hardware{
-		Os: h.OS, Kernel: h.Kernel, Arch: h.Arch, Machine: h.Machine, Virtual: h.Virtual, BootedAt: h.BootedAt,
+		Os: h.OS, Kernel: h.Kernel, Arch: h.Arch, Machine: h.Machine, Provider: h.Provider, Virtual: h.Virtual, BootedAt: h.BootedAt,
 		Disks: mapAll(h.Disks, func(d metrics.Disk) apigen.Disk {
 			return apigen.Disk{Name: d.Name, Model: d.Model, Type: apigen.DiskType(d.Type), Bytes: d.Bytes, Raids: append([]string{}, d.Raids...), Temperature: measured(d.Temperature)}
 		}),

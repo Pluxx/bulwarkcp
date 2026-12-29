@@ -107,7 +107,7 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-2">
-  <a class="btn btn-ghost btn-sm btn-icon -ms-1.5" href={back} aria-label={t('back')} title={t('back')}><Icon name="arrow-left" /></a>
+  <a class="btn btn-ghost btn-sm btn-icon -ms-1.5" href={back} aria-label={t('back')}><Icon name="arrow-left" /></a>
   <h2 class="min-w-0 flex-1 font-mono max-sm:basis-3/4 text-[13px] font-semibold break-all">{path}</h2>
   {#if phase === 'ready'}
     <span class="text-xs text-muted" role="status">{dirty ? t('unsaved') : t('saved')}</span>

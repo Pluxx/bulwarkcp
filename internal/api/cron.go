@@ -80,7 +80,7 @@ func (s *Server) cronWithStatus(ctx context.Context, site string, row db.CronJob
 	if row.OnceAt > 0 {
 		job.OnceAt = &row.OnceAt
 	}
-	job.CatchUp = some(row.CatchUp != 0)
+	job.CatchUp, job.Alert = some(row.CatchUp != 0), new(row.Alert != 0)
 	// Run times are extra: a command that is not installed yet is still listed.
 	if st, err := s.Agent.CronStatus(agentCtx(ctx), ops.CronStatusIn{Site: site, ID: row.ID}); err == nil {
 		job.LastRun, job.NextRun, job.Result = some(st.LastRun), some(st.NextRun), some(st.Result)
@@ -158,7 +158,7 @@ func (s *Server) CreateCron(ctx context.Context, in apigen.CreateCronRequestObje
 			return 0, badInput("name", "A site can have at most %d scheduled commands.", maxCronJobs)
 		}
 		row, err := jobs.AddCron(ctx, q, s.Box, db.CreateCronJobParams{SiteID: site.ID, Name: c.Name, Schedule: c.Schedule, OnceAt: deref(c.OnceAt), CatchUp: flag(deref(c.CatchUp)), Command: toJSON(c.Command),
-			TimeoutS: int64(c.TimeoutS), Enabled: flag(c.Enabled), CreatedAt: time.Now().Unix()})
+			TimeoutS: int64(c.TimeoutS), Enabled: flag(c.Enabled), CreatedAt: time.Now().Unix(), Alert: flag(c.Alert == nil || *c.Alert)})
 		if err != nil {
 			return 0, err
 		}
@@ -183,7 +183,11 @@ func (s *Server) UpdateCron(ctx context.Context, in apigen.UpdateCronRequestObje
 		if err := checkOnce(c, &previous, time.Now()); err != nil {
 			return 0, err
 		}
-		err = jobs.ChangeCron(ctx, q, s.Box, db.UpdateCronJobParams{Name: c.Name, Schedule: c.Schedule, OnceAt: deref(c.OnceAt), CatchUp: flag(deref(c.CatchUp)), Command: toJSON(c.Command),
+		alert := previous.Alert
+		if c.Alert != nil {
+			alert = flag(*c.Alert)
+		}
+		err = jobs.ChangeCron(ctx, q, s.Box, db.UpdateCronJobParams{Alert: alert, Name: c.Name, Schedule: c.Schedule, OnceAt: deref(c.OnceAt), CatchUp: flag(deref(c.CatchUp)), Command: toJSON(c.Command),
 			TimeoutS: int64(c.TimeoutS), Enabled: flag(c.Enabled), ID: in.ID, SiteID: site.ID})
 		if err != nil {
 			return 0, err

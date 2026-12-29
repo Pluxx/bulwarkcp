@@ -23,9 +23,10 @@ function newParts(world: World, { id, name, config }: S['Site']) {
   return {
     files,
     env: ['APP_ENV', 'DATABASE_URL', 'MAILER_DSN'],
+    trash: [] as (S['TrashedFile'] & { nodes: [string, Node][] })[],
     keys: [{ id: 1, name: 'Dana’s laptop', fingerprint: 'SHA256:7uJ0V1xq9mJpQe5bZr3kHn8sWc2yTf6gAa4dLi0oUvE', created_at: now - 20 * DAY, shell: false }] as S['SshKey'][],
     git: (id === 1
-      ? { repository: 'git@github.com:example/shop.git', ref: 'main', build: ['composer-install', 'npm-ci', 'npm-build'], shared: ['.env', 'public/uploads'], keep: 5, last_commit: '4be1f0c Fix the cart total', last_deploy_at: now - 9000, deploy_key: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}`, webhook_url: `https://panel.example.com/api/hooks/${id}`, webhook_secret_set: true, releases: ['20261220090112', '20261223141500'], current: '20261223141500', check_path: '/', previews: { enabled: true, domain: 'preview.shop.example.com', keep_days: 14, databases: true, max: 5 }, available_steps: BUILD_STEPS }
+      ? { repository: 'git@github.com:example/shop.git', ref: 'main', build: ['composer-install', 'npm-ci', 'npm-build'], shared: ['.env', 'public/uploads'], keep: 5, last_commit: '4be1f0c Fix the cart total', last_deploy_at: now - 9000, deploy_key: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}`, webhook_url: `https://panel.example.com/api/hooks/${id}`, webhook_secret_set: true, releases: ['20261220090112', '20261223141500'], current: '20261223141500', versions: [{ release: '20261223141500', commit: '4be1f0c8a2b9d7e6f5a4c3b2a1908f7e6d5c4b3a', subject: 'Fix the cart total', author: 'Dana Developer' }], check_path: '/', previews: { enabled: true, domain: 'preview.shop.example.com', keep_days: 14, databases: true, max: 5 }, available_steps: BUILD_STEPS }
       : { repository: '', ref: '', build: [], shared: [], keep: 5, last_commit: '', last_deploy_at: 0, deploy_key: '', webhook_url: '', webhook_secret_set: false, releases: [], current: '', available_steps: BUILD_STEPS }) as S['GitDeploy'],
     cron: (id === 1
       ? [
@@ -109,7 +110,33 @@ export function unpackCopy(world: World, siteId: string, folder: string) {
   add(`${folder}/backups/shop-20261220-030000.sql.gz`, { dir: false, size: 40 * 1024 ** 2, mode: '0600' });
 }
 
+const marksOf = (world: World, key: string) => (world.marks[key] ??= { note: '', tags: [] });
+const notesOf = (world: World, key: string) => ({ note: marksOf(world, key).note, tags: marksOf(world, key).tags });
+function setNotes(world: World, key: string, body: S['Notes']) {
+  Object.assign(marksOf(world, key), { note: body.note.trim(), tags: [...body.tags].sort() });
+  return notesOf(world, key);
+}
+
 export const siteHandlers = {
+  getSiteNotes: ({ world, params }) => notesOf(world, `site:${params.site_id}`),
+  setSiteNotes: ({ world, params, body }) => setNotes(world, `site:${params.site_id}`, body),
+  setSiteFavourite: ({ world, params, body }) => void (marksOf(world, `site:${params.site_id}`).favourite = body.favourite),
+  getStackNotes: ({ world, params }) => notesOf(world, `stack:${params.id}`),
+  setStackNotes: ({ world, params, body }) => setNotes(world, `stack:${params.id}`, body),
+  setStackFavourite: ({ world, params, body }) => void (marksOf(world, `stack:${params.id}`).favourite = body.favourite),
+  runSiteAction({ world, body }) {
+    const jobs: S['JobRef'][] = [];
+    const skipped: S['SkippedSite'][] = [];
+    for (const id of body.site_ids as number[]) {
+      const site = find(world.sites, id);
+      const on = body.action === 'maintenance_on';
+      const reason = body.action === 'restart' ? (site.state === 'suspended' ? 'This site is suspended. Resume it first.' : ['php', 'app'].includes(site.config.kind) ? '' : 'This site has no PHP or app to restart.')
+        : body.action === 'backup' ? '' : !!site.config.maintenance === on ? (on ? 'This site is in maintenance mode already.' : 'This site is not in maintenance mode.') : '';
+      if (reason) skipped.push({ site_id: id, reason });
+      else jobs.push(startJob(world, body.action === 'restart' ? 'site.restart' : body.action === 'backup' ? 'backup.run' : 'site.apply', `${body.action} ${site.name}`, { siteId: id, onDone: () => (body.action.startsWith('maintenance') && (site.config.maintenance = on), world.emit('site', { id }, id)) }));
+    }
+    return { jobs, skipped };
+  },
   changePhpVersion({ world, body }) {
     const jobs: S['JobRef'][] = [];
     const skipped: S['SkippedSite'][] = [];
@@ -292,8 +319,12 @@ export const siteHandlers = {
   makeFolder(call) {
     const { files } = partsOf(call);
     const path = clean(call.body.path);
-    if (files.has(path)) throw conflict('Something with this name exists already.');
-    files.set(path, { dir: true, link: false, text: '', size: 4096, mode: '0755', modified: call.world.now() });
+    if (files.get(path)?.dir === false) throw conflict('Something with this name exists already.');
+    // Like the server: parents are created, too, and a folder that exists is fine.
+    path.split('/').forEach((_: string, i: number, all: string[]) => {
+      const folder = all.slice(0, i + 1).join('/');
+      if (!files.has(folder)) files.set(folder, { dir: true, link: false, text: '', size: 4096, mode: '0755', modified: call.world.now() });
+    });
   },
   renameFile(call) {
     const { files } = partsOf(call);
@@ -320,8 +351,54 @@ export const siteHandlers = {
     nodeOf(files, call.body.path);
     for (const path of below(files, clean(call.body.path))) files.delete(path);
   },
+  moveFiles(call) {
+    const { files } = partsOf(call);
+    const { folder, names, to } = call.body as S['MoveFilesInput'];
+    if (clean(to) && !nodeOf(files, to).dir) throw invalid('This is not a folder.', 'to');
+    return { results: names.map((name) => {
+      const from = [clean(folder), name].filter(Boolean).join('/');
+      const target = [clean(to), name].filter(Boolean).join('/');
+      if (!files.has(from)) return { name, error: 'This file does not exist.' };
+      if (files.has(target)) return { name, error: `${target} exists already` };
+      if (`${target}/`.startsWith(`${from}/`)) return { name, error: 'a folder cannot be moved into itself' };
+      for (const path of below(files, from)) {
+        files.set(target + path.slice(from.length), files.get(path)!);
+        files.delete(path);
+      }
+      return { name, error: '' };
+    }) };
+  },
+  removeFiles(call) {
+    const { files, trash } = partsOf(call);
+    const { folder, names, permanent } = call.body as S['RemoveFilesInput'];
+    return { results: names.map((name) => {
+      const path = [clean(folder), name].filter(Boolean).join('/');
+      const node = files.get(path);
+      if (!node) return { name, error: 'This file does not exist.' };
+      const nodes = below(files, path).map((one): [string, Node] => [one, files.get(one)!]);
+      for (const [one] of nodes) files.delete(one);
+      if (!permanent) trash.unshift({ id: `${call.world.now()}-${path.split('/').length}-${String(call.world.id()).padStart(12, 'A')}`, path, dir: node.dir, link: node.link, size: node.dir ? 0 : node.size, deleted: call.world.now(), nodes });
+      return { name, error: '' };
+    }) };
+  },
+  listTrash: (call) => ({ entries: partsOf(call).trash.map(({ nodes: _, ...entry }) => entry), truncated: false }),
+  restoreTrash(call) {
+    const { files, trash } = partsOf(call);
+    return { results: (call.body as S['TrashIds']).ids.map((id) => {
+      const at = trash.findIndex((entry) => entry.id === id);
+      if (at < 0) return { name: id, error: 'this entry is not in the trash any more' };
+      if (files.has(trash[at]!.path)) return { name: id, error: `${trash[at]!.path} exists already` };
+      for (const [path, node] of trash.splice(at, 1)[0]!.nodes) files.set(path, node);
+      return { name: id, error: '' };
+    }) };
+  },
+  deleteTrash(call) {
+    const { trash } = partsOf(call);
+    for (const id of (call.body as S['TrashIds']).ids) trash.splice(trash.findIndex((entry) => entry.id === id) >>> 0, 1);
+  },
+  emptyTrash: (call) => job(call, 'file.trash_empty', 'Empty the file trash', () => void partsOf(call).trash.splice(0)),
   chmodFile: (call) => void (nodeOf(partsOf(call).files, call.body.path).mode = `0${call.body.mode}`),
-  archiveFiles: (call) => job(call, 'files.archive', `Pack ${call.body.path}`, () => void put(call, `${clean(call.body.path)}.zip`, '', 2 * MIB)),
+  archiveFiles: (call) => job(call, 'files.archive', `Pack ${call.body.path}`, () => void put(call, call.body.names?.length ? [clean(call.body.path), 'files.zip'].filter(Boolean).join('/') : `${clean(call.body.path)}.zip`, '', 2 * MIB)),
   extractFile: (call) => job(call, 'files.extract', `Unpack ${call.body.path}`, () => void partsOf(call).files.set(clean(call.body.path).replace(/\.zip$/i, ''), { dir: true, link: false, text: '', size: 4096, mode: '0755', modified: call.world.now() })),
   searchFiles(call) {
     const text = call.query.get('text') ?? '';

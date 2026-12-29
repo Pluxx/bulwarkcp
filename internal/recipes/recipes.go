@@ -96,6 +96,8 @@ type Console struct {
 	Command []string `yaml:"command" json:"command"`
 	// Stdin is how the command gets the line. Otherwise it is appended as arguments, which every local user can read.
 	Stdin bool `yaml:"stdin" json:"stdin"`
+	// Say is the console command that shows a text to the players. Its last element "{{text}}" stands for the text.
+	Say []string `yaml:"say" json:"-"`
 }
 
 // Load reads every recipe in the folder "docker" and fails if one of them is wrong.
@@ -266,8 +268,11 @@ func (f *Field) check() (err error) {
 			return errors.New("needs a label for each option")
 		}
 	case "password":
-		if f.Default != "" || f.Pattern != "" {
-			return errors.New("a password is generated and has no default or pattern")
+		if f.Default != "" {
+			return errors.New("a password is generated and has no default")
+		}
+		if f.Pattern != "" && (f.Format != "" || f.Optional) {
+			return errors.New("a pattern is only for generated passwords of letters and digits")
 		}
 		if f.Optional {
 			return nil
@@ -278,7 +283,6 @@ func (f *Field) check() (err error) {
 		if !slices.Contains([]string{"", "alnum", "hex", "base64"}, f.Format) {
 			return errors.New("unknown format")
 		}
-		return nil
 	default:
 		return errors.New("unknown type")
 	}
@@ -355,6 +359,9 @@ func (r *Recipe) checkProject(p Project) error {
 	if c := r.Console; c != nil {
 		if _, ok := project.Services[c.Service]; !ok || len(c.Command) == 0 {
 			return fmt.Errorf("console: no command, or no service %q", c.Service)
+		}
+		if err := c.checkSay(); err != nil {
+			return err
 		}
 	}
 	return nil

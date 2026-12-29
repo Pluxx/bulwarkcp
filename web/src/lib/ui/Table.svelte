@@ -35,6 +35,8 @@
     columns: Column<T>[];
     key: (row: T) => string | number;
     sort?: SortOrder;
+    /** These rows stay above the others, however the table is sorted. */
+    pinned?: (row: T) => boolean;
     /** Shows a filter box with this placeholder. */
     filter?: string;
     toolbar?: Snippet;
@@ -47,7 +49,7 @@
     step?: number;
     empty?: Snippet;
   };
-  let { label, rows, columns, key, sort = $bindable(), filter, toolbar, chosen = $bindable(), nameOf, folds = true, step, empty }: Props = $props();
+  let { label, rows, columns, key, sort = $bindable(), pinned, filter, toolbar, chosen = $bindable(), nameOf, folds = true, step, empty }: Props = $props();
 
   /** Above this many rows only the visible ones are drawn. */
   const VIRTUAL_FROM = 200;
@@ -67,7 +69,8 @@
   const shown = $derived.by(() => {
     const found = filter ? filterRows(rows, (row) => columns.map((column) => column.value?.(row)), query) : rows;
     const by = columns.find((column) => column.key === sort?.key)?.value;
-    return by ? sortRows(found, by, sort!.down) : found;
+    const sorted = by ? sortRows(found, by, sort!.down) : found;
+    return pinned ? [...sorted.filter(pinned), ...sorted.filter((row) => !pinned(row))] : sorted;
   });
   let steps = $state(1);
   const drawn = $derived(step ? Math.min(shown.length, step * steps) : shown.length);

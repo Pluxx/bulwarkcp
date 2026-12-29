@@ -10,7 +10,7 @@ With automatic security updates on, the panel looks for updates every 30 minutes
   sites that somebody changed since the update.
 - **Way back**: the packages of the installed and the previous version stay in `/var/lib/bulwarkcp-php` (about 8 MB per version). The bad version is
   pinned, so exactly that one is skipped and the next one is installed again.
-- **Message**: an alert for every update, for a way back and for one that failed. "Set PHP back if its update causes errors" can be switched off; the
+- **Message**: an alert for every update, for a way back and for one that failed. "Undo faulty PHP updates" can be switched off; the
   owner then gets only the message.
 
 ## Consequences

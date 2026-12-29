@@ -823,8 +823,9 @@ func (q *Queries) SearchDatabases(ctx context.Context, q_ string) ([]SearchDatab
 }
 
 const searchSites = `-- name: SearchSites :many
-SELECT s.id, s.name, s.state, CAST(coalesce(min(d.domain), '') AS TEXT) AS domain FROM sites s LEFT JOIN site_domains d ON d.site_id = s.id
-WHERE instr(s.name, CAST(?1 AS TEXT)) > 0 OR instr(d.domain, CAST(?1 AS TEXT)) > 0 GROUP BY s.id ORDER BY s.name
+SELECT s.id, s.name, s.state, CAST(coalesce(min(d.domain), '') AS TEXT) AS domain FROM sites s LEFT JOIN site_domains d ON d.site_id = s.id LEFT JOIN site_notes n ON n.site_id = s.id
+WHERE instr(s.name, CAST(?1 AS TEXT)) > 0 OR instr(d.domain, CAST(?1 AS TEXT)) > 0
+    OR instr(lower(n.note || ' ' || n.tags), CAST(?1 AS TEXT)) > 0 GROUP BY s.id ORDER BY s.name
 `
 
 type SearchSitesRow struct {
@@ -864,7 +865,9 @@ func (q *Queries) SearchSites(ctx context.Context, q_ string) ([]SearchSitesRow,
 }
 
 const searchStacks = `-- name: SearchStacks :many
-SELECT id, name, recipe FROM stacks WHERE instr(name, CAST(?1 AS TEXT)) > 0 OR instr(lower(recipe), CAST(?1 AS TEXT)) > 0 ORDER BY name LIMIT 20
+SELECT s.id, s.name, s.recipe FROM stacks s LEFT JOIN stack_notes n ON n.stack_id = s.id
+WHERE instr(s.name, CAST(?1 AS TEXT)) > 0 OR instr(lower(s.recipe), CAST(?1 AS TEXT)) > 0
+    OR instr(lower(n.note || ' ' || n.tags), CAST(?1 AS TEXT)) > 0 ORDER BY s.name LIMIT 20
 `
 
 type SearchStacksRow struct {

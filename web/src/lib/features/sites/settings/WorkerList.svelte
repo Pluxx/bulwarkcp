@@ -39,7 +39,7 @@
         <div class="grid items-start gap-3 sm:grid-cols-[12rem_1fr_auto]">
           <TextField label={t('name')} bind:value={worker.name} mono maxlength={30} autocomplete="off" autocapitalize="off" spellcheck={false} required error={error(`workers.${i}.name`)} />
           <TextField label={t('command')} help={t('commandHelp')} bind:value={worker.command} mono autocomplete="off" autocapitalize="off" spellcheck={false} required error={error(`workers.${i}.command`)} />
-          <button type="button" class="btn btn-ghost btn-icon max-sm:justify-self-end sm:mt-[1.55rem]" aria-label={name} title={name} onclick={() => remove(i)}><Icon name="trash" /></button>
+          <button type="button" class="btn btn-ghost btn-icon max-sm:justify-self-end sm:mt-[1.55rem]" aria-label={name} onclick={() => remove(i)}><Icon name="trash" /></button>
         </div>
         <div class="grid items-start gap-3 sm:grid-cols-3">
           {@render amount(worker, i, 'count', t('count'))}

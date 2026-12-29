@@ -228,8 +228,10 @@ func init() {
 }
 
 const (
-	updatesKey  = "updates.pending"
-	updatesHeld = "updates:held" // an alert
+	updatesKey      = "updates.pending"
+	updatesHeld     = "updates:held" // an alert, like the next two
+	updatesSecurity = "updates:security"
+	updatesWaiting  = "updates:waiting"
 )
 
 // Updates is what the dashboard says about pending updates.
@@ -283,6 +285,7 @@ func countUpdates(ctx context.Context, r *Run, refresh bool) (u Updates, err err
 		return u, err
 	}
 	u.Seen = fingerprint(res.Packages)
+	var security []string
 	for _, p := range res.Packages {
 		if p.Held { // nothing that the panel would install
 			if p.Security {
@@ -293,6 +296,7 @@ func countUpdates(ctx context.Context, r *Run, refresh bool) (u Updates, err err
 		u.All++
 		if p.Security && p.Current != "" { // a package that others now need comes along with them
 			u.Security++
+			security = append(security, p.Name)
 		}
 	}
 	if err := u.addPrograms(ctx, r, res.Packages, refresh); err != nil {
@@ -302,7 +306,27 @@ func countUpdates(ctx context.Context, r *Run, refresh bool) (u Updates, err err
 	if err != nil {
 		return u, err
 	}
-	return u, errors.Join(r.Store.SetSetting(ctx, db.SetSettingParams{Key: updatesKey, Value: string(raw)}), alertHeld(ctx, r.Deps, u.Held))
+	return u, errors.Join(r.Store.SetSetting(ctx, db.SetSettingParams{Key: updatesKey, Value: string(raw)}), alertHeld(ctx, r.Deps, u.Held), alertWaiting(ctx, r.Deps, u, security))
+}
+
+// alertWaiting is news again only for other security updates: there are normal ones every few days.
+func alertWaiting(ctx context.Context, d *Deps, u Updates, security []string) error {
+	automatic, err := d.Store.Setting(ctx, SettingAutoUpdates)
+	if err != nil {
+		return err
+	}
+	if len(security) > 0 && automatic != "1" {
+		list := strings.Join(security, ", ")
+		err = RaiseAlert(ctx, d, Alert{Key: updatesSecurity, Severity: "warning", Title: "Security updates are waiting", Cause: list,
+			Detail: "Install them under System, Updates: " + list + "."})
+	} else {
+		err = ClearAlert(ctx, d, updatesSecurity)
+	}
+	if u.All > u.Security {
+		return errors.Join(err, RaiseAlert(ctx, d, Alert{Key: updatesWaiting, Severity: "info", Title: "Updates of the system are waiting",
+			Detail: "Install them under System, Updates, when it suits you."}))
+	}
+	return errors.Join(err, ClearAlert(ctx, d, updatesWaiting))
 }
 
 func alertHeld(ctx context.Context, d *Deps, names []string) error {

@@ -203,6 +203,8 @@ type SavedBackup struct {
 	Size int64
 	Host string         // see settingBackupHost, empty for a file
 	Zip  *db.BackupFile // nil for a snapshot
+	Kept bool           // retention never removes it
+	Note string
 }
 
 // List returns all backups of a site at this place, newest first, also those in the format that the plan had before.
@@ -215,6 +217,13 @@ func (p *BackupPlace) List(ctx context.Context, d *Deps, site db.Site, format st
 	if err != nil {
 		return nil, err
 	}
+	marks, err := backupMarks(ctx, d.Store.Queries, site.ID, p.Target.ID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range found {
+		found[i].Kept, found[i].Note = marks[found[i].ID].Keep != 0, marks[found[i].ID].Note
+	}
 	snapshots, err := hasSnapshots(ctx, d, site.ID, format)
 	if err != nil || !snapshots {
 		return found, err
@@ -224,7 +233,8 @@ func (p *BackupPlace) List(ctx context.Context, d *Deps, site db.Site, format st
 		return nil, err
 	}
 	for _, s := range list {
-		found = append(found, SavedBackup{ID: s.ID, Time: s.Time, Size: s.Size, Host: s.Host})
+		// The tag in the repository decides what restic keeps.
+		found = append(found, SavedBackup{ID: s.ID, Time: s.Time, Size: s.Size, Host: s.Host, Kept: s.Kept, Note: marks[s.ID].Note})
 	}
 	slices.SortStableFunc(found, func(a, b SavedBackup) int { return b.at().Compare(a.at()) })
 	return found, nil

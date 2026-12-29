@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/metrics"
 	"bulwarkcp/internal/secrets"
@@ -304,6 +305,11 @@ func controlStack(ctx context.Context, r *Run, a StackControlArgs) error {
 		}
 		stackRulesChanged(ctx, r)
 		if err := forgetResume(clean, r.Store, stack.ID); err != nil {
+			return err
+		}
+	}
+	if state == StackActive && a.Action != "update" { // a planned restart from a moment ago is not made up for
+		if err := r.Store.SetStackRestartDone(clean, db.SetStackRestartDoneParams{DoneAt: clock.Now().Unix(), StackID: stack.ID}); err != nil {
 			return err
 		}
 	}

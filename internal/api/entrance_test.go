@@ -52,7 +52,7 @@ func TestSecretEntrance(t *testing.T) {
 	if err := a.Store.DB.QueryRowContext(t.Context(), "SELECT value FROM settings WHERE key = 'entrance'").Scan(&stored); err != nil || strings.Contains(stored, secret) {
 		t.Fatalf("%q %v", stored, err)
 	}
-	for _, path := range []string{"/", "/login", "/healthz", "/api/session", "/api/login", "/_app/version.json", "/.env", "/api/mcp", "/.well-known/oauth-authorization-server", "/" + secret[:19], "/" + secret + "x", "/x/" + secret} {
+	for _, path := range []string{"/", "/login", "/healthz", "/api/session", "/api/login", "/_app/version.json", "/.env", "/api/mcp", "/.well-known/oauth-authorization-server", "/manifest.webmanifest", "/icons/app-192.png", "/icons/apple-touch.png", "/" + secret[:19], "/" + secret + "x", "/x/" + secret} {
 		if res := ask("GET", path, nil); !hidden(res) || len(cookies(res)) != 0 {
 			t.Errorf("%s: %d %v", path, res.Code, cookies(res))
 		}

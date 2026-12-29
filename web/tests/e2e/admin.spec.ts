@@ -311,12 +311,12 @@ test('firewall: blocked addresses, unblock one', async ({ page, start }) => {
   await settled(page);
   const bans = page.getByRole('region', { name: 'Blocked addresses' });
   await expect(bans.getByText('2 addresses blocked now, 14 in the last 24 hours.')).toBeVisible();
-  await expect(bans.getByText('Too many failed sign-ins over SSH').first()).toBeVisible();
-  await expect(bans.getByText('Searched websites for security holes')).toBeVisible();
-  const probes = bans.getByRole('checkbox', { name: 'Also block who searches websites for security holes' });
+  await expect(bans.getByText('Failed SSH sign-ins').first()).toBeVisible();
+  await expect(bans.getByText('Scanned for security holes')).toBeVisible();
+  const probes = bans.getByRole('checkbox', { name: 'Block scans for security holes' });
   await expect(probes).toBeChecked();
   await probes.click();
-  await expect(page.getByText('Searches for holes no longer get blocked')).toBeVisible();
+  await expect(page.getByText('Scans are no longer blocked')).toBeVisible();
   await expect(probes).not.toBeChecked();
   await bans.getByRole('button', { name: 'Unblock 203.0.113.77' }).click();
   await expect(page.getByText('203.0.113.77 may connect again')).toBeVisible();
@@ -328,7 +328,7 @@ test('settings: PHP goes back after errors unless switched off', async ({ page, 
   await start();
   await page.goto('/settings');
   await settled(page);
-  const box = page.getByRole('checkbox', { name: 'Set PHP back if its update causes errors' });
+  const box = page.getByRole('checkbox', { name: 'Undo faulty PHP updates' });
   await expect(box).toBeChecked();
   await box.uncheck();
   await page.getByRole('button', { name: 'Save settings' }).click();
@@ -352,7 +352,7 @@ test('firewall: block a country and a network', async ({ page, start }) => {
   await dialog(page).getByRole('button', { name: 'Save' }).click();
   await expect(dialog(page).getByText('nonsense is not an IP address or network.')).toBeVisible();
   await dialog(page).getByLabel('Networks').fill('198.51.100.0/24');
-  await dialog(page).getByRole('checkbox', { name: 'Block websites and this panel, too' }).check();
+  await dialog(page).getByRole('checkbox', { name: 'Also block websites and panel' }).check();
   await expect(dialog(page).getByText(/Certificates of your sites may not renew/)).toBeVisible();
   await expectAccessible(page);
   await dialog(page).getByRole('button', { name: 'Save' }).click();
@@ -424,7 +424,7 @@ test('assistant: starts from an alert, shows its steps, carries on after a decis
   await expect(panel.getByText(/What does this alert mean/)).toHaveCount(0);
   await panel.getByRole('button', { name: 'I understand, continue' }).click();
   await expect(panel.getByText(/What does this alert mean/)).toBeVisible();
-  const similar = panel.getByLabel('Allow the same kind of change for an hour');
+  const similar = panel.getByLabel('Allow similar changes for an hour');
   await similar.check();
   await expectAccessible(page);
   await panel.getByRole('button', { name: 'Approve and run' }).click();

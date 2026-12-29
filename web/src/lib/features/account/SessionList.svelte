@@ -11,6 +11,7 @@
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import Time from '#lib/ui/Time.svelte';
   import { browserName } from './browser.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   type Session = Schemas['Session'];
   const t = messages('account.sessions', { label: 'Your sessions', device: 'Device', ip: 'IP address', signedIn: 'Signed in', seen: 'Last active', current: 'This one', end: 'Sign out', endLabel: 'Sign out {device}', ended: 'Session ended', actions: 'Actions' });
@@ -32,7 +33,7 @@
   ];
 </script>
 
-{#snippet device(session: Session)}<span class="font-medium" title={session.user_agent}>{browserName(session.user_agent)}</span>{#if session.current} <span class="badge badge-accent">{t('current')}</span>{/if}{/snippet}
+{#snippet device(session: Session)}<span class="font-medium" {...tip(session.user_agent)}>{browserName(session.user_agent)}</span>{#if session.current} <span class="badge badge-accent">{t('current')}</span>{/if}{/snippet}
 {#snippet created(session: Session)}<Time at={session.created_at} />{/snippet}
 {#snippet seen(session: Session)}<Time at={session.seen_at} />{/snippet}
 {#snippet actions(session: Session)}{#if !session.current}<button type="button" class="btn btn-sm" aria-label={t('endLabel', { device: browserName(session.user_agent) })} onclick={() => end(session)}>{t('end')}</button>{/if}{/snippet}

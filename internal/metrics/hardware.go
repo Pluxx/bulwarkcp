@@ -15,6 +15,7 @@ import (
 // Hardware is what the server is made of, as far as it can be read without rights. Unknown values stay empty or 0.
 type Hardware struct {
 	OS, Kernel, Arch, Machine string
+	Provider                  string // with its plan, such as "netcup VPS Lite 2 G12s"
 	Virtual                   bool
 	BootedAt                  int64
 	CPU                       CPU
@@ -58,6 +59,7 @@ func ReadHardware(root string) Hardware {
 	r := &reader{root: root, buf: make([]byte, 32<<10)}
 	h := Hardware{OS: r.osName(), CPU: r.cpu(), Disks: r.disks(), Spaces: r.spaces(), Networks: r.networks()}
 	h.Machine, h.Virtual = r.machine()
+	h.Provider = r.provider()
 	var uts unix.Utsname
 	if unix.Uname(&uts) == nil {
 		h.Kernel, h.Arch = unix.ByteSliceToString(uts.Release[:]), unix.ByteSliceToString(uts.Machine[:])
@@ -117,6 +119,39 @@ func (r *reader) machine() (name string, virtual bool) {
 	// ARM processors have no such flag. A container shares its host with others, too.
 	virtual = virtual || kernel.MadeByHypervisor(name) || r.exists("/sys/hypervisor/type") || r.exists("/run/systemd/container")
 	return name, virtual
+}
+
+// providers by what they write into the firmware of their servers. Others leave the name of the hypervisor or of the maker there.
+var providers = [][2]string{ // vendor and name
+	{"netcup", "netcup"}, {"hetzner", "Hetzner"}, {"digitalocean", "DigitalOcean"}, {"ovh", "OVHcloud"}, {"vultr", "Vultr"}, {"scaleway", "Scaleway"}, {"linode", "Linode"},
+	{"akamai", "Akamai"}, {"amazon ec2", "Amazon EC2"}, {"google", "Google Cloud"}, {"alibaba cloud", "Alibaba Cloud"}, {"upcloud", "UpCloud"}, {"exoscale", "Exoscale"},
+}
+
+// azureTag is on every machine of Azure, whose maker is the same as that of any Hyper-V.
+const azureTag = "7783-7084-3265-9085-8269-3286-77"
+
+// provider is empty when the firmware doesn't tell.
+func (r *reader) provider() string {
+	const dmi = "/sys/class/dmi/id/"
+	if r.text(dmi+"chassis_asset_tag") == azureTag {
+		return "Microsoft Azure"
+	}
+	vendor := strings.ToLower(r.text(dmi + "sys_vendor"))
+	for _, p := range providers {
+		if vendor != p[0] && !strings.HasPrefix(vendor, p[0]+" ") {
+			continue
+		}
+		plan := r.text(dmi + "product_name")
+		if p[1] == "netcup" { // the product is "KVM Server" for all of them
+			plan = r.text(dmi + "product_version")
+		}
+		switch strings.ToLower(plan) {
+		case "", "vserver", "droplet", "not specified", "none", "google compute engine", "alibaba cloud ecs":
+			return p[1]
+		}
+		return p[1] + " " + strings.TrimSpace(strings.TrimPrefix(plan, p[1]))
+	}
+	return ""
 }
 
 func (r *reader) cpu() (c CPU) {

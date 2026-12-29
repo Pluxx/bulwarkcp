@@ -113,6 +113,10 @@ function siteSummary({ id, name, config, state, disk_bytes, created_at, trashed_
     ...(config.php_version && { php_version: config.php_version }), ...(parent_id && { parent_id }), ...(container_app && { container_app }),
   };
 }
+function marked(world: World, key: string) {
+  const { tags, favourite } = world.marks[key] ?? {};
+  return { ...(tags?.length && { tags }), ...(favourite && { favourite }) };
+}
 /** Shaped like the server's: one path on white. */
 function qrSvg(): string {
   const cells: string[] = [];
@@ -185,7 +189,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   deleteUser: ({ world, params }) => drop(world.users, params.id),
   getDashboard: ({ world }): S['Dashboard'] => ({
     ...customerOf(world),
-    sites: world.sites.filter((s) => s.state !== 'trashed').length, sites_failed: world.sites.filter((s) => s.state === 'failed').length, stacks: world.stacks.length, databases: world.databases.length,
+    sites: world.sites.filter((s) => s.state !== 'trashed').length, sites_failed: world.sites.filter((s) => s.state === 'failed').length, stacks: world.stacks.length, stacks_running: world.stacks.filter(({ state }) => state === 'active').length, stacks_troubled: world.stacks.filter(({ state }) => state === 'failed').length, databases: world.databases.length,
     certificates_expiring: 1, ...(world.user.role === 'customer' ? { updates: 0, security_updates: 0, reboot_required: false } : { updates: 11, security_updates: 4, reboot_required: true, ...(world.user.role !== 'viewer' && world.user.role !== 'developer' && { last_visit: { at: Math.floor(Date.now() / 1000) - 50_000, failed_sign_ins: 12 } }) }), alerts: world.alerts.filter((a) => !a.resolved_at), jobs: world.jobs.slice(0, 8),
     ...(world.user.role !== 'customer' && { now: Object.fromEntries(world.catalog.filter((m) => m.enabled).map((m) => [m.id, valueAt(m, world.now())])) }),
   }),
@@ -219,7 +223,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     Object.assign(job, { state: 'canceled', cancelable: false, finished_at: world.now() });
     world.emit('job', { id: job.id, kind: job.kind, title: job.title, state: job.state, error: '', site_id: job.site_id ?? null });
   },
-  listSites: ({ world, query }) => world.sites.filter((s) => (s.state === 'trashed') === (query.get('trashed') === 'true')).map(siteSummary),
+  listSites: ({ world, query }) => world.sites.filter((s) => (s.state === 'trashed') === (query.get('trashed') === 'true')).map((s) => ({ ...siteSummary(s), ...marked(world, `site:${s.id}`) })),
   createSite({ world, body }) {
     const { customer } = customerOf(world);
     if (customer) {
@@ -279,9 +283,12 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   dropDatabase: ({ world, params }) => startJob(world, 'database.drop', `Delete database ${find(world.databases, params.id).name}`, { onDone: () => (drop(world.databases, params.id), world.emit('database', {})) }),
   showDatabasePassword: () => ({ password: 'Vt3nR8qLw5ZkX2mB7cHd' }),
   listDnsAccounts: ({ world }) => world.dnsAccounts,
-  deleteDnsAccount: ({ world, params }) => drop(world.dnsAccounts, params.id),
-  listStacks: ({ world }) => world.stacks,
-  getStack: ({ world, params }) => { const stack = find(world.stacks, params.id); return { ...stack, ...appStack(world, stack.id), modules: modulesOf(world, stack.recipe) }; },
+  deleteDnsAccount({ world, params }) {
+    if (world.dnsRecords.some((record) => record.dns_account_id === Number(params.id))) throw new MockError(409, 'in_use', 'The panel keeps DNS records through this account. Remove those domains from the list first.');
+    return drop(world.dnsAccounts, params.id);
+  },
+  listStacks: ({ world }) => world.stacks.map((s) => ({ ...s, ...marked(world, `stack:${s.id}`) })),
+  getStack: ({ world, params }) => { const stack = find(world.stacks, params.id); return { ...stack, ...appStack(world, stack.id), modules: modulesOf(world, stack.recipe), can_warn: stack.recipe.startsWith('minecraft') }; },
   deleteStack: ({ world, params }) => startJob(world, 'stack.delete', `Delete ${find(world.stacks, params.id).name}`, { stackId: Number(params.id), onDone: () => (drop(world.stacks, params.id), world.emit('stack', {})) }),
   getStackLogs: ({ query }) => ({ lines: Array.from({ length: Math.min(Number(query.get('lines') ?? 200), 2000) }, (_, i) => `[01:0${i % 10}:12] [Server thread/INFO]: ${i % 40 === 7 ? `<Alex> ${'ha'.repeat(120)} <script>alert(1)</script>` : `There are ${i % 5} of a max of 20 players online`}`).filter((line) => line.includes(query.get('q') ?? '')) }),
   stackConsole: ({ body }) => ({ lines: [`> ${body.command}`, 'There are 3 of a max of 20 players online: Alex, Sam, Kim'] }),
@@ -292,8 +299,10 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   createBackupTarget({ world, body }) {
     const id = world.id();
     world.backupTargets.push({ id, name: body.name, repository: body.repository, kind: body.repository.split(':')[0], signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: world.now() });
-    return { id, password: 'correct-horse-battery-staple-7741' };
+    const key = body.repository.startsWith('sftp:') && !body.env?.some((entry: { name: string }) => entry.name === 'SFTP_PASSWORD');
+    return { id, password: 'correct-horse-battery-staple-7741', ...(key && { public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFhQ2nWbqkOr5YQh9XbqkOr5YQh9XbqkOr5YQh9Xbqk0' }) };
   },
+  getSftpHostKey: () => ({ host_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEb3Rr0nYH7p3Kq5vJm1sT8wZxL2cU6dNgQ4aFhVeYiP', fingerprint: 'SHA256:p7Jm3vX2kQ9sLwT5nR8cYb4dZ1hF6gUeA0iKoNtVqMx' }),
   getSystem: ({ world }): S['System'] => world.user.role === 'customer' ? {
     // Like the server: nothing about the machine, and of the components only whether the databases are there.
     hostname: '', os: '', kernel: '', panel_version: '', agent_version: '', nginx_version: '', http3: false, docker: false, reboot_required: false, node_versions: [], services: [], php_versions: ['7.4', '8.3', '8.4', '8.5'],
@@ -306,7 +315,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     components: mockComponents(world),
   }),
   getHardware: ({ world }): S['Hardware'] => ({
-    os: 'Ubuntu 24.04.4 LTS', kernel: '6.8.0-90-generic', arch: 'x86_64', machine: 'Supermicro X13SAE-F', virtual: catalogOf(world) !== world.catalog, booted_at: world.now() - 41 * 86_400,
+    os: 'Ubuntu 24.04.4 LTS', kernel: '6.8.0-90-generic', arch: 'x86_64', machine: 'Supermicro X13SAE-F', provider: 'netcup VPS Lite 2 G12s', virtual: catalogOf(world) !== world.catalog, booted_at: world.now() - 41 * 86_400,
     cpu: { model: 'AMD Ryzen 7 7700 8-Core Processor', sockets: 1, cores: 8, threads: 16, max_mhz: 5390, temperature: 52.4 },
     memory: { total: 64_205 * MIB, used: 21_811 * MIB, swap_total: 4096 * MIB, swap_used: 112 * MIB, slots: 4, ecc: true, modules: Array.from({ length: 2 }, () => ({ bytes: 32 * 1024 * MIB, type: 'DDR5', speed: 4800, maker: 'Samsung' })) },
     disks: [{ name: 'md0', model: 'RAID1', type: 'raid', bytes: 953 * 1024 * MIB, raids: [] }, ...['nvme0n1', 'nvme1n1'].map((name, i) => ({ name, model: 'SAMSUNG MZVL21T0HCLR', type: 'nvme' as const, bytes: 954 * 1024 * MIB, raids: ['md0'], temperature: 38 + i })), { name: 'sda', model: 'ST8000NM000A', type: 'hdd', bytes: 7452 * 1024 * MIB, raids: [], temperature: 34 }],
@@ -335,6 +344,20 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   listPorts: () => [{ port: 22, protocol: 'tcp', address: '0.0.0.0', process: 'sshd' }, { port: 443, protocol: 'tcp', address: '0.0.0.0', process: 'nginx' }, { port: 8443, protocol: 'tcp', address: '127.0.0.1', process: 'bulwarkcp-api' }],
   readAlerts({ world, body }) {
     for (const alert of world.alerts) alert.read ||= body.ids.includes(alert.id);
+  },
+  getAlertMutes: ({ world }) => world.mutes,
+  setAlertMute: ({ world, body }) => void (world.mutes.until = body.hours ? world.now() + body.hours * 3600 : 0),
+  setSiteAlertMute: ({ world, params, body }) => {
+    const site_id = Number(params.site_id);
+    world.mutes.sites = [...world.mutes.sites.filter((one) => one.site_id !== site_id), ...(body.hours ? [{ site_id, until: world.now() + body.hours * 3600 }] : [])];
+  },
+  getDiskForecast: ({ world }) => (world.alerts.length ? [{ mount: '/', used_percent: 83, days: 12.4 }] : []),
+  getDomainExpiry: ({ world }) => ({ enabled: world.domainExpiry, domains: world.domainExpiry ? [{ domain: 'example.com', expires_at: world.now() + 200 * DAY, checked_at: world.now() - 3600 }, { domain: 'example.de', expires_at: 0, checked_at: world.now() - 7200 }] : [] }),
+  setDomainExpiry: ({ world, body }) => void (world.domainExpiry = body.enabled),
+  getUptimeHistory: ({ world, params }) => {
+    const check = find(world.uptime, params.id);
+    const outages = check.availability === undefined ? [] : [{ started_at: world.now() - 2 * DAY, ended_at: world.now() - 2 * DAY + 420, reason: 'The site answers with error 502 (Bad Gateway).' }];
+    return { since: check.watched_since ?? 0, ...(check.availability !== undefined && { availability: check.availability }), outages };
   },
   listAlerts: ({ world, query }) => world.alerts.filter((a) => query.get('open') !== 'true' || !a.resolved_at),
   listUptime: ({ world, query }) => world.uptime.filter((u) => !query.get('site_id') || u.site_id === Number(query.get('site_id'))),

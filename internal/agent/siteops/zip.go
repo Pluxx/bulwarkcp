@@ -28,6 +28,9 @@ type zipLimits struct {
 var extractLimits = zipLimits{entries: 100_000, bytes: 10 << 30, ratio: 100, freeSize: 100 << 20}
 
 func Archive(ctx context.Context, root *os.Root, in ops.FileArchiveIn) (out ops.FileArchiveOut, err error) {
+	if len(in.Names) > 0 {
+		return out, archiveSelection(ctx, root, in.Path, in.Names)
+	}
 	name, err := resolveEntry(root, in.Path)
 	if err != nil {
 		return out, err
@@ -39,27 +42,44 @@ func Archive(ctx context.Context, root *os.Root, in ops.FileArchiveIn) (out ops.
 	if !st.IsDir() && !st.Mode().IsRegular() {
 		return out, proto.Errorf("invalid", "%s is not a file or folder", in.Path)
 	}
-	tmp := path.Join(path.Dir(name), ".bcp-archive-"+rand.Text()[:12])
+	return out, writeArchive(ctx, root, path.Dir(name), []string{name}, name)
+}
+
+// archiveSelection packs several entries of a folder into files.zip inside it.
+func archiveSelection(ctx context.Context, root *os.Root, folder string, names []string) error {
+	dir, err := resolve(root, folder)
+	if err != nil {
+		return err
+	}
+	entries := make([]string, len(names))
+	for i, name := range names {
+		entries[i] = path.Join(dir, name)
+	}
+	return writeArchive(ctx, root, dir, entries, path.Join(dir, "files"))
+}
+
+// writeArchive writes a zip of the entries, with their paths below parent, and names it base.zip or the next free name.
+func writeArchive(ctx context.Context, root *os.Root, parent string, names []string, base string) error {
+	tmp := path.Join(parent, ".bcp-archive-"+rand.Text()[:12])
 	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return out, err
+		return err
 	}
 	defer func() { _ = root.Remove(tmp) }() // no effect after the rename
 	defer f.Close()
-	skipped, err := pack(ctx, root, name, st, f)
+	skipped, err := pack(ctx, root, parent, names, f)
 	if err = errors.Join(err, f.Chmod(fileMode), f.Close()); err != nil {
-		return out, err
+		return err
 	}
 	if skipped > 0 {
 		note("Left out %d links and special files.", skipped)
 	}
-	_, err = firstFree(name, ".zip", func(free string) error { return renameNew(root, tmp, free) })
-	return out, err
+	_, err = firstFree(base, ".zip", func(free string) error { return renameNew(root, tmp, free) })
+	return err
 }
 
-func pack(ctx context.Context, root *os.Root, name string, st fs.FileInfo, w io.Writer) (skipped int, err error) {
+func pack(ctx context.Context, root *os.Root, parent string, names []string, w io.Writer) (skipped int, err error) {
 	z := zip.NewWriter(w)
-	parent := path.Dir(name)
 	entries := 0
 	add := func(name string, st fs.FileInfo) error {
 		if entries++; entries > extractLimits.entries { // could not be unpacked here again, and the list is kept in memory
@@ -71,32 +91,49 @@ func pack(ctx context.Context, root *os.Root, name string, st fs.FileInfo, w io.
 		}
 		return packEntry(ctx, root, z, name, inZip, st)
 	}
-	if err := add(name, st); err != nil {
-		return 0, err
+	visit := func(name string, e fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // deleted meanwhile
+		}
+		if err != nil {
+			return fmt.Errorf("read %s: %w", name, err)
+		}
+		if !e.IsDir() && !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".bcp-") {
+			skipped++
+			return nil
+		}
+		st, err := e.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return add(name, st)
 	}
-	if st.IsDir() {
-		err = walk(ctx, root, name, func(name string, e fs.DirEntry, err error) error {
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil // deleted meanwhile
-			}
-			if err != nil {
-				return fmt.Errorf("read %s: %w", name, err)
-			}
-			if !e.IsDir() && !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".bcp-") {
-				skipped++
-				return nil
-			}
-			st, err := e.Info()
-			if errors.Is(err, fs.ErrNotExist) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			return add(name, st)
-		})
+	packTree := func(name string) error {
+		st, err := root.Lstat(name)
+		if err != nil {
+			return err
+		}
+		if !st.IsDir() && !st.Mode().IsRegular() {
+			skipped++
+			return nil
+		}
+		if err := add(name, st); err != nil || !st.IsDir() {
+			return err
+		}
+		return walk(ctx, root, name, visit)
 	}
-	return skipped, errors.Join(err, z.Close())
+	for _, name := range names {
+		if err := packTree(name); err != nil {
+			return 0, errors.Join(err, z.Close())
+		}
+	}
+	if entries == 0 {
+		return skipped, errors.Join(proto.Errorf("invalid", "nothing to pack: only links and special files were chosen"), z.Close())
+	}
+	return skipped, z.Close()
 }
 
 func packEntry(ctx context.Context, root *os.Root, z *zip.Writer, name, inZip string, st fs.FileInfo) error {

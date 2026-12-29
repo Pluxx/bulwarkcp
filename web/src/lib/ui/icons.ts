@@ -84,6 +84,8 @@ export type IconName =
   | 'smartphone'
   | 'sparkles'
   | 'square'
+  | 'star'
+  | 'star-filled'
   | 'sun'
   | 'table'
   | 'terminal'

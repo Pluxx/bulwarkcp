@@ -19,6 +19,7 @@
   import AlertsButton from './AlertsButton.svelte';
   import LanguageMenu from './LanguageMenu.svelte';
   import TerminalsButton from './TerminalsButton.svelte';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('shell.top', {
     menu: 'Open menu', home: 'BulwarkCP, overview', search: 'Search or jump to…',
@@ -51,17 +52,17 @@
   </button>
   <div class="flex-1"></div>
   {#if stream.status === 'waiting'}
-    <span class="text-warning" role="status" title={t('offline')}><Icon name="plug" /><span class="sr-only">{t('offline')}</span></span>
+    <span class="text-warning" role="status" {...tip(t('offline'))}><Icon name="plug" /><span class="sr-only">{t('offline')}</span></span>
   {/if}
   {#if allowed('listTerminals')}<TerminalsButton />{/if}
-  <button type="button" class="btn btn-ghost btn-icon relative" aria-label={jobsPanel.failed ? t('failed', { count: jobsPanel.failed }) : running ? t('running', { count: running }) : t('jobs')} title={t('jobs')} aria-expanded={jobsPanel.open} onclick={() => (jobsPanel.open ? jobsPanel.close() : jobsPanel.show())}>
+  <button type="button" class="btn btn-ghost btn-icon relative" aria-label={jobsPanel.failed ? t('failed', { count: jobsPanel.failed }) : running ? t('running', { count: running }) : t('jobs')} aria-expanded={jobsPanel.open} onclick={() => (jobsPanel.open ? jobsPanel.close() : jobsPanel.show())}>
     <Icon name={running ? 'loader' : 'layers'} class={running ? 'spin' : ''} />
     {#if jobsPanel.failed}<span class="absolute end-0.5 top-0.5 grid size-4 place-content-center rounded-sm bg-danger text-danger-fg" aria-hidden="true"><Icon name="x" class="size-3" /></span>
     {:else if running}<span class="absolute end-0.5 top-0.5 min-w-4 rounded-sm bg-accent-fill px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg" aria-hidden="true">{running}</span>{/if}
   </button>
   <AlertsButton />
   {#if allowed('askAssistant')}
-    <button type="button" class="btn btn-ghost btn-icon" aria-label={t('assistant')} title={t('assistant')} aria-expanded={assistantOpen} onclick={onassistant}><Icon name="sparkles" /></button>
+    <button type="button" class="btn btn-ghost btn-icon" aria-label={t('assistant')} aria-expanded={assistantOpen} onclick={onassistant}><Icon name="sparkles" /></button>
   {/if}
   <Menu
     label={t('theme')}

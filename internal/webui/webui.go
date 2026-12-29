@@ -28,7 +28,7 @@ var embedded embed.FS
 // The UI has no inline code and loads nothing from elsewhere. Forms go to the panel and to LDB only, see
 // policyFor. web/scripts/serve.ts uses the same headers for the browser tests.
 // Trusted Types: only Svelte's templates and the event worker (web/src/lib/events/stream.ts) may turn text into markup or code.
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html bcp-worker"
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html bcp-worker"
 
 var plainHost = regexp.MustCompile(`^[a-z0-9.-]+$`) // anything else could add rules of its own
 
@@ -48,15 +48,16 @@ func policyFor(r *http.Request) string {
 
 // The system's MIME table may be missing or odd, so the types of our own files are fixed.
 var contentTypes = map[string]string{
-	".css":   "text/css; charset=utf-8",
-	".html":  "text/html; charset=utf-8",
-	".ico":   "image/x-icon",
-	".js":    "text/javascript; charset=utf-8",
-	".json":  "application/json",
-	".png":   "image/png",
-	".svg":   "image/svg+xml",
-	".txt":   "text/plain; charset=utf-8",
-	".woff2": "font/woff2",
+	".css":         "text/css; charset=utf-8",
+	".html":        "text/html; charset=utf-8",
+	".ico":         "image/x-icon",
+	".js":          "text/javascript; charset=utf-8",
+	".json":        "application/json",
+	".png":         "image/png",
+	".svg":         "image/svg+xml",
+	".txt":         "text/plain; charset=utf-8",
+	".webmanifest": "application/manifest+json",
+	".woff2":       "font/woff2",
 }
 
 // Language packs are embedded only as gzip, which every browser reads.

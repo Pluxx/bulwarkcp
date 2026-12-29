@@ -7,7 +7,7 @@
   import { queryClient } from '#lib/query.ts';
 
   export const holdWords = messages('system.held', {
-    title: 'Packages that stay at their version', text: 'They get no updates, security updates included.', held: 'Held', hold: 'Hold', holdOf: 'Hold {name} at its version', release: 'Allow updates', releaseOf: 'Allow updates of {name}',
+    title: 'Held packages', text: 'They get no updates, security updates included.', held: 'Held', hold: 'Hold', holdOf: 'Hold {name} at its version', release: 'Allow updates', releaseOf: 'Allow updates of {name}',
     confirm: 'Hold {name} at its version?', body: 'It gets no more updates until you allow them again, security updates included.', action: 'Hold this version',
   });
   /** Asks before a package is left without security updates. */

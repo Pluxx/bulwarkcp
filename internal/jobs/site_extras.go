@@ -31,8 +31,9 @@ type DatabaseCopy struct {
 }
 
 type FileArgs struct {
-	SiteID int64  `json:"site_id"`
-	Path   string `json:"path"`
+	SiteID int64    `json:"site_id"`
+	Path   string   `json:"path"`
+	Names  []string `json:"names,omitempty"` // entries of the folder Path, to pack together
 }
 
 // liveSite loads a site that jobs may work on.
@@ -149,7 +150,7 @@ func init() {
 		if err != nil {
 			return err
 		}
-		_, err = r.Agent.FileArchive(ctx, ops.FileArchiveIn{Site: site.Name, Path: a.Path})
+		_, err = r.Agent.FileArchive(ctx, ops.FileArchiveIn{Site: site.Name, Path: a.Path, Names: a.Names})
 		return err
 	})
 	Handle("file.extract", func(ctx context.Context, r *Run, a FileArgs) error {

@@ -9,5 +9,5 @@
 </script>
 
 {#if !alert.read}
-  <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="{t('one')}: {alert.title}" title={t('one')} onclick={() => { void markRead([alert]); onread?.(); }}><Icon name="check" /></button>
+  <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label="{t('one')}: {alert.title}" onclick={() => { void markRead([alert]); onread?.(); }}><Icon name="check" /></button>
 {/if}

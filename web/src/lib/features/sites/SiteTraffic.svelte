@@ -9,6 +9,7 @@
   import Load from '#lib/ui/Load.svelte';
   import Section from '#lib/ui/Section.svelte';
   import { fillHours, trafficOptions } from './traffic/requests.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('sites.traffic', {
     title: 'Traffic, last 24 hours', more: 'By domain and time', openLog: 'Open the log of web server errors', requests: 'Requests', bytes: 'Data sent', errors: 'Server errors', ms: 'Average answer time', msValue: '{ms} ms', path: 'Most requested', pathsText: 'All domains, counted by whole days', count: 'Requests', failed: 'Errors',
@@ -40,7 +41,7 @@
       {:else}
         <dl class="grid grid-cols-2 border-b border-border sm:grid-cols-4">
           {#each tiles(hours) as { label, value, line, href } (label)}
-            <div class="min-w-0 px-4 py-2.5"><dt class="truncate text-xs text-muted">{label}</dt><dd class="text-[15px] font-semibold tabular-nums">{#if href}<a class="link" {href} title={t('openLog')}>{value}</a>{:else}{value}{/if}<Sparkline values={line} /></dd></div>
+            <div class="min-w-0 px-4 py-2.5"><dt class="truncate text-xs text-muted">{label}</dt><dd class="text-[15px] font-semibold tabular-nums">{#if href}<a class="link" {href} {...tip(t('openLog'))}>{value}</a>{:else}{value}{/if}<Sparkline values={line} /></dd></div>
           {/each}
         </dl>
         <p class="px-4 py-2 text-xs text-muted">{t('path')}: {t('pathsText')}</p>

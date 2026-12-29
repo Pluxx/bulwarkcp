@@ -18,12 +18,13 @@ fields:
   - {name: seed, label: World seed, type: text, max: 100}
   - {name: whitelist, label: Whitelist, help: Player names separated by commas. Empty lets everyone in, type: text, pattern: "[A-Za-z0-9_]{1,16}(,[A-Za-z0-9_]{1,16})*"}
   - {name: ops, label: Operators, help: Player names separated by commas, type: text, pattern: "[A-Za-z0-9_]{1,16}(,[A-Za-z0-9_]{1,16})*"}
+  - {name: pause_empty, label: Pause while nobody plays, help: "An empty server from Minecraft 1.21.2 on pauses by itself after a minute, which saves processor time but no memory", type: select, default: keep, options: [keep, "on", "off"], option_labels: [As the server is set, "Yes, after a minute", "No"]}
   - {name: rcon_password, label: RCON password, type: password, length: 32, internal: true}
 ports:
   - {id: game, label: Game, container: 25565, protocol: tcp, host: 25565}
 resources: {memory_mb: 3072, min_memory_mb: 1536, cpu_percent: 200, tasks: 512}
 # A server that hangs would keep every rcon-cli, one more a minute with a module that asks it.
-console: {service: minecraft, command: [timeout, "30", rcon-cli], stdin: true}
+console: {service: minecraft, command: [timeout, "30", rcon-cli], stdin: true, say: [say, "{{text}}"]}
 module:
   service: minecraft
   # whitelist and ops: the image adds these names again at each start, so taking a player off the list has to change them, too.
@@ -87,6 +88,11 @@ compose: |
         MODE: {{.mode}}
         DIFFICULTY: {{.difficulty}}
         MAX_PLAYERS: "{{.max_players}}"
+        {{- if eq .pause_empty "on"}}
+        PAUSE_WHEN_EMPTY_SECONDS: "60"
+        {{- else if eq .pause_empty "off"}}
+        PAUSE_WHEN_EMPTY_SECONDS: "-1"
+        {{- end}}
         {{- if .seed}}
         SEED: {{.seed}}
         {{- end}}

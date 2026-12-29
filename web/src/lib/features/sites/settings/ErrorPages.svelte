@@ -34,7 +34,7 @@
       <li class="grid items-start gap-2 max-md:border max-md:border-border max-md:p-3 md:grid-cols-[15rem_1fr_auto]">
         <Select label={t('code')} bind:value={page.code} options={ERROR_CODES.map((value) => ({ value, label: t(`c${value}`) }))} error={error(`error_pages.${i}.code`)} />
         <TextField label={t('path')} help={t('help')} bind:value={page.path} placeholder="/{page.code}.html" mono maxlength={500} autocomplete="off" autocapitalize="off" spellcheck={false} error={error(`error_pages.${i}.path`)} />
-        <button type="button" class="btn btn-ghost btn-icon max-md:justify-self-end md:mt-[1.55rem]" aria-label={t('remove', { code: String(page.code) })} title={t('remove', { code: String(page.code) })} onclick={() => remove(i)}><Icon name="trash" /></button>
+        <button type="button" class="btn btn-ghost btn-icon max-md:justify-self-end md:mt-[1.55rem]" aria-label={t('remove', { code: String(page.code) })} onclick={() => remove(i)}><Icon name="trash" /></button>
       </li>
     {/each}
   </ul>

@@ -318,11 +318,47 @@ func (a *Agent) CronStatus(ctx context.Context, in ops.CronStatusIn) (out ops.Cr
 		err = lastRunFromJournal(ctx, name+".service", &out)
 		return out, err
 	}
-	out.Result = service["Result"]
-	out.ExitCode, _ = strconv.Atoi(service["ExecMainStatus"])
+	out.Result, out.ExitCode = service["Result"], exitCode(service)
+	return out, nil
+}
+
+func exitCode(service map[string]string) int {
+	code, _ := strconv.Atoi(service["ExecMainStatus"])
 	if service["ExecMainCode"] != "1" { // not CLD_EXITED: ended by a signal
-		out.ExitCode += 128
+		code += 128
 	}
+	return code
+}
+
+// CronStates asks systemd once for all commands, because many are asked every few minutes.
+func (a *Agent) CronStates(ctx context.Context, in ops.CronStatesIn) (out ops.CronStatesOut, err error) {
+	out.States = []ops.CronState{}
+	units := map[string]ops.CronRef{}
+	args := []string{"show", "--timestamp=unix", "--property=Id,ActiveState,Result,ExecMainCode,ExecMainStatus,ExecMainStartTimestamp", "--"}
+	for _, c := range in.Commands {
+		name := siteops.CronUnit{Site: c.Site, ID: c.ID}.Name()
+		if !cronExists(name) {
+			continue
+		}
+		units[name+".service"] = c
+		args = append(args, name+".service")
+	}
+	if len(units) == 0 {
+		return out, nil
+	}
+	text, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: args})
+	if err != nil {
+		return out, err
+	}
+	states, forgotten := readStates(text, units)
+	for _, c := range forgotten {
+		var last ops.CronStatusOut
+		if err := lastRunFromJournal(ctx, siteops.CronUnit{Site: c.Site, ID: c.ID}.Name()+".service", &last); err != nil {
+			return out, err
+		}
+		states = append(states, ops.CronState{ID: c.ID, Result: last.Result, ExitCode: last.ExitCode})
+	}
+	out.States = states
 	return out, nil
 }
 
@@ -412,4 +448,28 @@ func unixTime(s string) string {
 		return ""
 	}
 	return time.Unix(seconds, 0).UTC().Format(time.RFC3339)
+}
+
+// readStates takes what systemctl shows of several units, separated by empty lines. forgotten are those that systemd no
+// longer knows about, whose last run is asked for.
+func readStates(text string, units map[string]ops.CronRef) (states []ops.CronState, forgotten []ops.CronRef) {
+	states = []ops.CronState{}
+	for block := range strings.SplitSeq(text, "\n\n") {
+		service := parseProperties(block)
+		c, ok := units[service["Id"]]
+		if !ok {
+			continue
+		}
+		state := ops.CronState{ID: c.ID}
+		switch {
+		case service["ActiveState"] == "activating": // still runs
+		case unixTime(service["ExecMainStartTimestamp"]) != "":
+			state.Result, state.ExitCode = service["Result"], exitCode(service)
+		case c.History:
+			forgotten = append(forgotten, c)
+			continue
+		}
+		states = append(states, state)
+	}
+	return states, forgotten
 }

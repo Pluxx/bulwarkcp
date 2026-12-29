@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/sftplink"
 )
 
 const (
@@ -45,7 +47,10 @@ type resticJob struct {
 	Snapshot    string
 	Folder      string
 	Dumps       []string // that a trial must find
-	Part, Parts int      // which part of the data a check reads
+	Path        string   // one file or folder below the site's app folder, "." for all of it
+	Offset      int      // the first entry to list
+	Keep        bool
+	Part, Parts int // which part of the data a check reads
 	Cloud       []ops.CloudAccount
 	stdin       io.Reader // what follows the job on the helper's stdin, and in the helper what restic reads
 }
@@ -60,6 +65,7 @@ func (j resticJob) readsSite() bool { return j.Action == "backup" }
 var resticEnv = []string{
 	"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_DEFAULT_REGION", "AWS_REGION",
 	"B2_ACCOUNT_ID", "B2_ACCOUNT_KEY", "RESTIC_REST_USERNAME", "RESTIC_REST_PASSWORD",
+	sftplink.HostKeyVar, sftplink.PasswordVar, sftplink.KeyVar,
 }
 
 func (j resticJob) check() error {
@@ -188,10 +194,13 @@ func (a *Agent) BackupList(ctx context.Context, in ops.BackupListIn) (out ops.Ba
 func (a *Agent) BackupRestore(ctx context.Context, in ops.BackupRestoreIn) (out ops.BackupRestoreOut, err error) {
 	job := resticJob{
 		Action: "dump", Site: in.Site, Repository: in.Repository, Password: in.Password, Env: in.Env, Cloud: in.Cloud, Snapshot: in.Snapshot,
-		Folder: sitePath(in.Site),
+		Folder: sitePath(in.Site), Path: in.Path,
 	}
 	if err := job.check(); err != nil {
 		return out, err
+	}
+	if in.Path != "" && (in.InPlace || in.Path == ".") {
+		return out, proto.Errorf("invalid", "one file or folder goes into a copy folder only")
 	}
 	if name, ok := localRepository(in.Repository); ok && !exists(name) {
 		return out, proto.Errorf("not_found", "there is no local repository with this name")
@@ -204,6 +213,53 @@ func (a *Agent) BackupRestore(ctx context.Context, in ops.BackupRestoreIn) (out 
 		return out, err
 	}
 	return out, a.unpackSite(ctx, in.Site, in.Snapshot, in.InPlace, limit, func(w io.Writer) error { return runRestic(ctx, job, w) })
+}
+
+// BackupBrowse lists one folder of a snapshot, for a restore of one file or folder.
+func (a *Agent) BackupBrowse(ctx context.Context, in ops.BackupBrowseIn) (out ops.BackupBrowseOut, err error) {
+	job := resticJob{
+		Action: "browse", Site: in.Site, Repository: in.Repository, Password: in.Password, Env: in.Env, Cloud: in.Cloud,
+		Snapshot: in.Snapshot, Path: in.Path, Offset: in.Offset,
+	}
+	out.Entries = []ops.SnapshotEntry{}
+	if err := job.check(); err != nil {
+		return out, err
+	}
+	if name, ok := localRepository(in.Repository); ok && !exists(name) {
+		return out, proto.Errorf("not_found", "there is no local repository with this name")
+	}
+	release, err := helperQueue.take(ctx, false, in.Site)
+	if err != nil {
+		return out, err
+	}
+	defer release()
+	return out, askRestic(ctx, job, &out)
+}
+
+// BackupKeep tags a snapshot so that removing old ones leaves it, or takes the tag away. restic then gives it a new ID.
+func (a *Agent) BackupKeep(ctx context.Context, in ops.BackupKeepIn) (out ops.BackupKeepOut, err error) {
+	job := resticJob{
+		Action: "keep", Site: in.Site, Repository: in.Repository, Password: in.Password, Env: in.Env, Cloud: in.Cloud,
+		Snapshot: in.Snapshot, Keep: in.Keep,
+	}
+	if err := job.check(); err != nil {
+		return out, err
+	}
+	if name, ok := localRepository(in.Repository); ok && !exists(name) {
+		return out, proto.Errorf("not_found", "there is no local repository with this name")
+	}
+	unlock, err := a.locks.lock(ctx, "backup:"+in.Repository)
+	if err != nil {
+		return out, err
+	}
+	defer unlock()
+	ready, err := prepareRepository(ctx, &job)
+	if err != nil {
+		return out, err
+	}
+	err = askRestic(ctx, job, &out)
+	out.Token = cmp.Or(out.Token, ready.Token)
+	return out, job.ended(err)
 }
 
 // unpackSite takes a tar stream from a process that can read the backup, and unpacks it as the site user, over the live files or into

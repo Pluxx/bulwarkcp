@@ -55,6 +55,9 @@ func (s *backupSource) removeOld(ctx context.Context, p *BackupPlace) error {
 	if files, err = ownFiles(ctx, d.Store, files); err != nil {
 		return err
 	}
+	if files, err = withoutKept(ctx, d, s.site.ID, p.Target.ID, files); err != nil {
+		return err
+	}
 	for part := range slices.Chunk(outdatedFiles(files, s.plan), 500) {
 		var names []string
 		for _, f := range part {
@@ -73,6 +76,12 @@ func (s *backupSource) removeOld(ctx context.Context, p *BackupPlace) error {
 		s.run.Printf("%d old ZIP files removed", len(part))
 	}
 	return nil
+}
+
+// withoutKept leaves out the files that somebody keeps for good. The others are counted without them, so they are never more.
+func withoutKept(ctx context.Context, d *Deps, siteID, targetID int64, files []db.BackupFile) ([]db.BackupFile, error) {
+	marks, err := backupMarks(ctx, d.Store.Queries, siteID, targetID)
+	return slices.DeleteFunc(files, func(f db.BackupFile) bool { return marks[f.Sha256].Keep != 0 }), err
 }
 
 // outdatedFiles follows the rules of "restic forget" that the agent uses for snapshots: everything of the last two days stays, and

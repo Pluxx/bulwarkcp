@@ -75,7 +75,7 @@
 </script>
 
 {#snippet created(account: Account)}{date(account.created_at)}{/snippet}
-{#snippet actions(account: Account)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: account.name })} title={t('remove', { name: account.name })} onclick={() => remove(account)}><Icon name="trash" /></button>{/snippet}
+{#snippet actions(account: Account)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: account.name })} onclick={() => remove(account)}><Icon name="trash" /></button>{/snippet}
 
 <p class="max-w-prose text-[13px] text-muted">{t('intro')}</p>
 <Load {query} rows={3}>

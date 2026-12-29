@@ -401,6 +401,11 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 				return err
 			}
 		}
+		if next.ServerIps != nil && len(*next.ServerIps) > 0 { // those count, so nobody has to be asked
+			if err := q.SetSetting(ctx, db.SetSettingParams{Key: jobs.SettingLookUpAddress, Value: "0"}); err != nil {
+				return err
+			}
+		}
 		if *next.Http2 != *old.Http2 || *next.Http3 != *old.Http3 {
 			protocols, err = s.enqueueIn(ctx, q, jobs.ProtocolsSpec(jobs.ProtocolsArgs{HTTP2: *next.Http2, HTTP3: *next.Http3, PreviousHTTP2: *old.Http2, PreviousHTTP3: *old.Http3}))
 			if err != nil {

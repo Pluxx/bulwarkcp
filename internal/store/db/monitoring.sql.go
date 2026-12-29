@@ -9,6 +9,65 @@ import (
 	"context"
 )
 
+const addDomainExpiry = `-- name: AddDomainExpiry :exec
+INSERT INTO domain_expiry (domain) VALUES (?) ON CONFLICT DO NOTHING
+`
+
+func (q *Queries) AddDomainExpiry(ctx context.Context, domain string) error {
+	_, err := q.db.ExecContext(ctx, addDomainExpiry, domain)
+	return err
+}
+
+const addMute = `-- name: AddMute :exec
+INSERT INTO alert_mutes (site_id, until) VALUES (?, ?)
+`
+
+type AddMuteParams struct {
+	SiteID *int64
+	Until  int64
+}
+
+func (q *Queries) AddMute(ctx context.Context, arg AddMuteParams) error {
+	_, err := q.db.ExecContext(ctx, addMute, arg.SiteID, arg.Until)
+	return err
+}
+
+const addOutage = `-- name: AddOutage :exec
+INSERT INTO uptime_outages (check_id, started_at, confirmed, reason) VALUES (?, ?, ?, ?)
+`
+
+type AddOutageParams struct {
+	CheckID   int64
+	StartedAt int64
+	Confirmed int64
+	Reason    string
+}
+
+func (q *Queries) AddOutage(ctx context.Context, arg AddOutageParams) error {
+	_, err := q.db.ExecContext(ctx, addOutage,
+		arg.CheckID,
+		arg.StartedAt,
+		arg.Confirmed,
+		arg.Reason,
+	)
+	return err
+}
+
+const addPeriod = `-- name: AddPeriod :exec
+INSERT INTO uptime_periods (check_id, started_at, ended_at) VALUES (?, ?, ?)
+`
+
+type AddPeriodParams struct {
+	CheckID   int64
+	StartedAt int64
+	EndedAt   int64
+}
+
+func (q *Queries) AddPeriod(ctx context.Context, arg AddPeriodParams) error {
+	_, err := q.db.ExecContext(ctx, addPeriod, arg.CheckID, arg.StartedAt, arg.EndedAt)
+	return err
+}
+
 const addRequests = `-- name: AddRequests :exec
 INSERT INTO site_requests (site_id, step, at, domain, requests, bytes, ms_total, s2xx, s3xx, s4xx, s5xx) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (site_id, step, at, domain) DO UPDATE SET requests = requests + excluded.requests, bytes = bytes + excluded.bytes, ms_total = ms_total + excluded.ms_total,
@@ -132,6 +191,33 @@ func (q *Queries) AlertWasRead(ctx context.Context, alertID int64) (bool, error)
 	return exists, err
 }
 
+const allDomains = `-- name: AllDomains :many
+SELECT domain FROM site_domains ORDER BY domain LIMIT 5000
+`
+
+func (q *Queries) AllDomains(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, allDomains)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var domain string
+		if err := rows.Scan(&domain); err != nil {
+			return nil, err
+		}
+		items = append(items, domain)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const changeAlert = `-- name: ChangeAlert :exec
 UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ? WHERE id = ?
 `
@@ -152,6 +238,110 @@ func (q *Queries) ChangeAlert(ctx context.Context, arg ChangeAlertParams) error 
 		arg.Cause,
 		arg.ID,
 	)
+	return err
+}
+
+const checkOutages = `-- name: CheckOutages :many
+SELECT id, check_id, started_at, ended_at, confirmed, reason FROM uptime_outages WHERE check_id = ? AND confirmed != 0 ORDER BY started_at DESC LIMIT 100
+`
+
+func (q *Queries) CheckOutages(ctx context.Context, checkID int64) ([]UptimeOutage, error) {
+	rows, err := q.db.QueryContext(ctx, checkOutages, checkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UptimeOutage{}
+	for rows.Next() {
+		var i UptimeOutage
+		if err := rows.Scan(
+			&i.ID,
+			&i.CheckID,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Confirmed,
+			&i.Reason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const checkPeriods = `-- name: CheckPeriods :many
+SELECT id, check_id, started_at, ended_at, closed FROM uptime_periods WHERE check_id = ? AND ended_at > ?2 ORDER BY started_at LIMIT 10000
+`
+
+type CheckPeriodsParams struct {
+	CheckID int64
+	Since   int64
+}
+
+func (q *Queries) CheckPeriods(ctx context.Context, arg CheckPeriodsParams) ([]UptimePeriod, error) {
+	rows, err := q.db.QueryContext(ctx, checkPeriods, arg.CheckID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UptimePeriod{}
+	for rows.Next() {
+		var i UptimePeriod
+		if err := rows.Scan(
+			&i.ID,
+			&i.CheckID,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Closed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const clearDomainExpiry = `-- name: ClearDomainExpiry :exec
+DELETE FROM domain_expiry
+`
+
+func (q *Queries) ClearDomainExpiry(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, clearDomainExpiry)
+	return err
+}
+
+const closePeriods = `-- name: ClosePeriods :exec
+UPDATE uptime_periods SET closed = 1 WHERE check_id = ?
+`
+
+func (q *Queries) ClosePeriods(ctx context.Context, checkID int64) error {
+	_, err := q.db.ExecContext(ctx, closePeriods, checkID)
+	return err
+}
+
+const confirmOutage = `-- name: ConfirmOutage :exec
+UPDATE uptime_outages SET confirmed = 1, reason = ? WHERE id = ?
+`
+
+type ConfirmOutageParams struct {
+	Reason string
+	ID     int64
+}
+
+func (q *Queries) ConfirmOutage(ctx context.Context, arg ConfirmOutageParams) error {
+	_, err := q.db.ExecContext(ctx, confirmOutage, arg.Reason, arg.ID)
 	return err
 }
 
@@ -290,12 +480,57 @@ func (q *Queries) DeleteChannel(ctx context.Context, id int64) (int64, error) {
 	return result.RowsAffected()
 }
 
+const deleteDomainExpiry = `-- name: DeleteDomainExpiry :exec
+DELETE FROM domain_expiry WHERE domain = ?
+`
+
+func (q *Queries) DeleteDomainExpiry(ctx context.Context, domain string) error {
+	_, err := q.db.ExecContext(ctx, deleteDomainExpiry, domain)
+	return err
+}
+
+const deleteMute = `-- name: DeleteMute :exec
+DELETE FROM alert_mutes WHERE coalesce(site_id, 0) = CAST(?1 AS INTEGER)
+`
+
+func (q *Queries) DeleteMute(ctx context.Context, site int64) error {
+	_, err := q.db.ExecContext(ctx, deleteMute, site)
+	return err
+}
+
 const deleteOldAlerts = `-- name: DeleteOldAlerts :exec
 DELETE FROM alerts WHERE resolved_at > 0 AND resolved_at < ?
 `
 
 func (q *Queries) DeleteOldAlerts(ctx context.Context, resolvedAt int64) error {
 	_, err := q.db.ExecContext(ctx, deleteOldAlerts, resolvedAt)
+	return err
+}
+
+const deleteOldMutes = `-- name: DeleteOldMutes :exec
+DELETE FROM alert_mutes WHERE until <= ?1
+`
+
+func (q *Queries) DeleteOldMutes(ctx context.Context, now int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOldMutes, now)
+	return err
+}
+
+const deleteOldOutages = `-- name: DeleteOldOutages :exec
+DELETE FROM uptime_outages WHERE ended_at > 0 AND ended_at < ?
+`
+
+func (q *Queries) DeleteOldOutages(ctx context.Context, endedAt int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOldOutages, endedAt)
+	return err
+}
+
+const deleteOldPeriods = `-- name: DeleteOldPeriods :exec
+DELETE FROM uptime_periods WHERE ended_at < ?
+`
+
+func (q *Queries) DeleteOldPeriods(ctx context.Context, endedAt int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOldPeriods, endedAt)
 	return err
 }
 
@@ -328,6 +563,15 @@ DELETE FROM site_traffic WHERE hour < ?
 
 func (q *Queries) DeleteOldTraffic(ctx context.Context, hour int64) error {
 	_, err := q.db.ExecContext(ctx, deleteOldTraffic, hour)
+	return err
+}
+
+const deleteOutage = `-- name: DeleteOutage :exec
+DELETE FROM uptime_outages WHERE id = ?
+`
+
+func (q *Queries) DeleteOutage(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOutage, id)
 	return err
 }
 
@@ -434,6 +678,34 @@ func (q *Queries) DueUptimeChecks(ctx context.Context, now int64) ([]UptimeCheck
 	return items, nil
 }
 
+const endOutage = `-- name: EndOutage :exec
+UPDATE uptime_outages SET ended_at = ? WHERE id = ?
+`
+
+type EndOutageParams struct {
+	EndedAt int64
+	ID      int64
+}
+
+func (q *Queries) EndOutage(ctx context.Context, arg EndOutageParams) error {
+	_, err := q.db.ExecContext(ctx, endOutage, arg.EndedAt, arg.ID)
+	return err
+}
+
+const extendPeriod = `-- name: ExtendPeriod :exec
+UPDATE uptime_periods SET ended_at = ? WHERE id = ?
+`
+
+type ExtendPeriodParams struct {
+	EndedAt int64
+	ID      int64
+}
+
+func (q *Queries) ExtendPeriod(ctx context.Context, arg ExtendPeriodParams) error {
+	_, err := q.db.ExecContext(ctx, extendPeriod, arg.EndedAt, arg.ID)
+	return err
+}
+
 const firstFineSample = `-- name: FirstFineSample :many
 SELECT at FROM metrics WHERE at < ?1 AND at % CAST(?2 AS INTEGER) <> 0 ORDER BY at LIMIT 1
 `
@@ -476,7 +748,7 @@ func (q *Queries) ForgetAlertReads(ctx context.Context, alertID int64) error {
 }
 
 const getAlert = `-- name: GetAlert :one
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause FROM alerts WHERE id = ?
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE id = ?
 `
 
 func (q *Queries) GetAlert(ctx context.Context, id int64) (Alert, error) {
@@ -493,6 +765,7 @@ func (q *Queries) GetAlert(ctx context.Context, id int64) (Alert, error) {
 		&i.ResolvedAt,
 		&i.Notified,
 		&i.Cause,
+		&i.Held,
 	)
 	return i, err
 }
@@ -553,6 +826,73 @@ func (q *Queries) GetVisit(ctx context.Context, userID int64) (Visit, error) {
 	return i, err
 }
 
+const heldAlerts = `-- name: HeldAlerts :many
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts a WHERE a.held != 0 AND a.resolved_at = 0
+  AND NOT EXISTS (SELECT 1 FROM alert_mutes m WHERE m.until > CAST(?1 AS INTEGER) AND (m.site_id IS NULL OR m.site_id = a.site_id)) ORDER BY a.id LIMIT 100
+`
+
+// Only those whose mute is over, so that the ones still muted don't use up the limit.
+func (q *Queries) HeldAlerts(ctx context.Context, now int64) ([]Alert, error) {
+	rows, err := q.db.QueryContext(ctx, heldAlerts, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Alert{}
+	for rows.Next() {
+		var i Alert
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Severity,
+			&i.Title,
+			&i.Detail,
+			&i.SiteID,
+			&i.OpenedAt,
+			&i.ResolvedAt,
+			&i.Notified,
+			&i.Cause,
+			&i.Held,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const holdAlert = `-- name: HoldAlert :exec
+UPDATE alerts SET held = 1 WHERE id = ? AND resolved_at = 0
+`
+
+func (q *Queries) HoldAlert(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, holdAlert, id)
+	return err
+}
+
+const lastPeriod = `-- name: LastPeriod :one
+SELECT id, check_id, started_at, ended_at, closed FROM uptime_periods WHERE check_id = ? ORDER BY ended_at DESC, id DESC LIMIT 1
+`
+
+func (q *Queries) LastPeriod(ctx context.Context, checkID int64) (UptimePeriod, error) {
+	row := q.db.QueryRowContext(ctx, lastPeriod, checkID)
+	var i UptimePeriod
+	err := row.Scan(
+		&i.ID,
+		&i.CheckID,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.Closed,
+	)
+	return i, err
+}
+
 const latestSample = `-- name: LatestSample :many
 SELECT at, sample FROM metrics WHERE at >= ? ORDER BY at DESC LIMIT 1
 `
@@ -608,7 +948,7 @@ func (q *Queries) ListAlertReads(ctx context.Context, userID int64) ([]int64, er
 }
 
 const listAlerts = `-- name: ListAlerts :many
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause FROM alerts WHERE (CAST(?1 AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE (CAST(?1 AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200
 `
 
 func (q *Queries) ListAlerts(ctx context.Context, onlyOpen int64) ([]Alert, error) {
@@ -631,6 +971,7 @@ func (q *Queries) ListAlerts(ctx context.Context, onlyOpen int64) ([]Alert, erro
 			&i.ResolvedAt,
 			&i.Notified,
 			&i.Cause,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}
@@ -667,6 +1008,60 @@ func (q *Queries) ListChannels(ctx context.Context) ([]Channel, error) {
 			&i.Enabled,
 			&i.LastError,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDomainExpiry = `-- name: ListDomainExpiry :many
+SELECT domain, expires_at, checked_at FROM domain_expiry ORDER BY domain
+`
+
+func (q *Queries) ListDomainExpiry(ctx context.Context) ([]DomainExpiry, error) {
+	rows, err := q.db.QueryContext(ctx, listDomainExpiry)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DomainExpiry{}
+	for rows.Next() {
+		var i DomainExpiry
+		if err := rows.Scan(&i.Domain, &i.ExpiresAt, &i.CheckedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMutes = `-- name: ListMutes :many
+SELECT site_id, until FROM alert_mutes WHERE until > ?1
+`
+
+func (q *Queries) ListMutes(ctx context.Context, now int64) ([]AlertMute, error) {
+	rows, err := q.db.QueryContext(ctx, listMutes, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AlertMute{}
+	for rows.Next() {
+		var i AlertMute
+		if err := rows.Scan(&i.SiteID, &i.Until); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -782,7 +1177,7 @@ func (q *Queries) MetricStacks(ctx context.Context) ([]string, error) {
 }
 
 const openAlert = `-- name: OpenAlert :one
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause FROM alerts WHERE key = ? AND resolved_at = 0
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE key = ? AND resolved_at = 0
 `
 
 func (q *Queries) OpenAlert(ctx context.Context, key string) (Alert, error) {
@@ -799,8 +1194,133 @@ func (q *Queries) OpenAlert(ctx context.Context, key string) (Alert, error) {
 		&i.ResolvedAt,
 		&i.Notified,
 		&i.Cause,
+		&i.Held,
 	)
 	return i, err
+}
+
+const openAlertsBelow = `-- name: OpenAlertsBelow :many
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE resolved_at = 0 AND substr(key, 1, length(CAST(?1 AS TEXT))) = CAST(?1 AS TEXT) ORDER BY id
+`
+
+func (q *Queries) OpenAlertsBelow(ctx context.Context, prefix string) ([]Alert, error) {
+	rows, err := q.db.QueryContext(ctx, openAlertsBelow, prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Alert{}
+	for rows.Next() {
+		var i Alert
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Severity,
+			&i.Title,
+			&i.Detail,
+			&i.SiteID,
+			&i.OpenedAt,
+			&i.ResolvedAt,
+			&i.Notified,
+			&i.Cause,
+			&i.Held,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const openOutage = `-- name: OpenOutage :one
+SELECT id, check_id, started_at, ended_at, confirmed, reason FROM uptime_outages WHERE check_id = ? AND ended_at = 0
+`
+
+func (q *Queries) OpenOutage(ctx context.Context, checkID int64) (UptimeOutage, error) {
+	row := q.db.QueryRowContext(ctx, openOutage, checkID)
+	var i UptimeOutage
+	err := row.Scan(
+		&i.ID,
+		&i.CheckID,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.Confirmed,
+		&i.Reason,
+	)
+	return i, err
+}
+
+const outagesSince = `-- name: OutagesSince :many
+SELECT id, check_id, started_at, ended_at, confirmed, reason FROM uptime_outages WHERE confirmed != 0 AND (ended_at = 0 OR ended_at > ?1) ORDER BY started_at DESC LIMIT 10000
+`
+
+func (q *Queries) OutagesSince(ctx context.Context, since int64) ([]UptimeOutage, error) {
+	rows, err := q.db.QueryContext(ctx, outagesSince, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UptimeOutage{}
+	for rows.Next() {
+		var i UptimeOutage
+		if err := rows.Scan(
+			&i.ID,
+			&i.CheckID,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Confirmed,
+			&i.Reason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const periodsSince = `-- name: PeriodsSince :many
+SELECT id, check_id, started_at, ended_at, closed FROM uptime_periods WHERE ended_at > ?1 ORDER BY check_id, started_at LIMIT 100000
+`
+
+func (q *Queries) PeriodsSince(ctx context.Context, since int64) ([]UptimePeriod, error) {
+	rows, err := q.db.QueryContext(ctx, periodsSince, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UptimePeriod{}
+	for rows.Next() {
+		var i UptimePeriod
+		if err := rows.Scan(
+			&i.ID,
+			&i.CheckID,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Closed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const readAlert = `-- name: ReadAlert :exec
@@ -814,6 +1334,15 @@ type ReadAlertParams struct {
 
 func (q *Queries) ReadAlert(ctx context.Context, arg ReadAlertParams) error {
 	_, err := q.db.ExecContext(ctx, readAlert, arg.AlertID, arg.UserID)
+	return err
+}
+
+const releaseAlert = `-- name: ReleaseAlert :exec
+UPDATE alerts SET held = 0 WHERE id = ?
+`
+
+func (q *Queries) ReleaseAlert(ctx context.Context, id int64) error {
+	_, err := q.db.ExecContext(ctx, releaseAlert, id)
 	return err
 }
 
@@ -869,7 +1398,7 @@ func (q *Queries) RequestsByDomain(ctx context.Context, arg RequestsByDomainPara
 }
 
 const resolveAlert = `-- name: ResolveAlert :many
-UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause
+UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held
 `
 
 type ResolveAlertParams struct {
@@ -897,6 +1426,7 @@ func (q *Queries) ResolveAlert(ctx context.Context, arg ResolveAlertParams) ([]A
 			&i.ResolvedAt,
 			&i.Notified,
 			&i.Cause,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}
@@ -963,6 +1493,21 @@ type SetChannelErrorParams struct {
 
 func (q *Queries) SetChannelError(ctx context.Context, arg SetChannelErrorParams) error {
 	_, err := q.db.ExecContext(ctx, setChannelError, arg.LastError, arg.ID)
+	return err
+}
+
+const setDomainExpiry = `-- name: SetDomainExpiry :exec
+UPDATE domain_expiry SET expires_at = ?, checked_at = ? WHERE domain = ?
+`
+
+type SetDomainExpiryParams struct {
+	ExpiresAt int64
+	CheckedAt int64
+	Domain    string
+}
+
+func (q *Queries) SetDomainExpiry(ctx context.Context, arg SetDomainExpiryParams) error {
+	_, err := q.db.ExecContext(ctx, setDomainExpiry, arg.ExpiresAt, arg.CheckedAt, arg.Domain)
 	return err
 }
 
@@ -1161,6 +1706,25 @@ func (q *Queries) SiteTraffic(ctx context.Context, arg SiteTrafficParams) ([]Sit
 		return nil, err
 	}
 	return items, nil
+}
+
+const stackBusy = `-- name: StackBusy :one
+SELECT count(*) FROM jobs WHERE (stack_id = ?1 OR site_id = ?2)
+    AND (state = 'running' OR state = 'queued' AND run_after <= CAST(?3 AS INTEGER))
+`
+
+type StackBusyParams struct {
+	Stack *int64
+	Site  *int64
+	Now   int64
+}
+
+// Whether something is being done with a stack or the site of its app right now.
+func (q *Queries) StackBusy(ctx context.Context, arg StackBusyParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, stackBusy, arg.Stack, arg.Site, arg.Now)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const trafficSites = `-- name: TrafficSites :many

@@ -25,9 +25,9 @@
   const t = messages('assistant.settings', {
     who: 'Who answers?', noProvider: 'Choose a provider first.', noAccess: 'Enter a key for this provider first.', noServer: 'Enter the address of your server first.',
     model: 'Model for conversations', small: 'Model for short tasks', smallHelp: 'Explains errors, writes drafts and summaries.', same: 'The same model', priceHelp: 'Prices for a million tokens, without tax.', noModel: 'Enter the name of a model.', closes: 'Conversations with another provider or model can still be read, but not continued.',
-    privacy: 'What leaves this server', noConsent: 'The assistant needs your consent to send data.', enabled: 'Let people of this panel use the assistant', paused: 'The assistant is switched on but can’t answer. It needs a provider with a key, a model and your consent.',
+    privacy: 'What leaves this server', noConsent: 'The assistant needs your consent to send data.', enabled: 'Let people use the assistant', paused: 'The assistant is switched on but can’t answer. It needs a provider with a key, a model and your consent.',
     cost: 'Costs', budget: 'Budget per month in US dollars', budgetAll: 'For everything that asks a model, also the log check. Used this month: {used}. At the limit all of it pauses until the next month.', badBudget: 'Enter an amount such as 20 or 7.50.', freeOwn: 'Your own server costs nothing here.',
-    reach: 'What it may do', files: 'Read files of sites', filesHelp: 'Code and logs help it to find errors. Files with passwords, such as .env and wp-config.php, stay closed.', summary: 'Start the regular report with a summary', summaryHelp: 'Sends the text of the daily or weekly report to the provider.',
+    reach: 'What it may do', files: 'Read files of sites', filesHelp: 'Code and logs help it to find errors. Files with passwords, such as .env and wp-config.php, stay closed.', summary: 'Summary in the regular report', summaryHelp: 'Sends the text of the daily or weekly report to the provider.',
     save: 'Save settings', saved: 'Settings saved', onlyOwner: 'Only an owner can change these settings.',
     elsewhere: 'The settings were changed elsewhere since you started editing. Saving would overwrite that.', reload: 'Load the current settings',
   });

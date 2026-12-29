@@ -35,3 +35,12 @@ SELECT * FROM composer_projects WHERE site_id = ?;
 -- name: SetComposerProject :exec
 INSERT INTO composer_projects (site_id, folder, packages, checked_at) VALUES (?, ?, ?, ?)
 ON CONFLICT (site_id) DO UPDATE SET folder = excluded.folder, packages = excluded.packages, checked_at = excluded.checked_at;
+-- name: SaveGitRelease :exec
+INSERT INTO git_releases (site_id, release_id, commit_id, subject, author) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (site_id, release_id) DO UPDATE SET commit_id = excluded.commit_id, subject = excluded.subject, author = excluded.author;
+-- name: ListGitReleases :many
+SELECT * FROM git_releases WHERE site_id = ?;
+-- name: PruneGitReleases :exec
+-- More than the agent ever keeps.
+DELETE FROM git_releases WHERE git_releases.site_id = sqlc.arg(site_id) AND release_id NOT IN
+    (SELECT r.release_id FROM git_releases r WHERE r.site_id = sqlc.arg(site_id) ORDER BY r.release_id DESC LIMIT 40);

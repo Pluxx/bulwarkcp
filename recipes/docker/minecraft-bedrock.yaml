@@ -28,6 +28,7 @@ console:
   service: bedrock
   command: [bash, -c, 'read -r line; set -- "$line"; . "$(command -v send-command)"']
   stdin: true
+  say: [say, "{{text}}"]
 savegame:
   volume: data
   path: worlds/Bedrock level

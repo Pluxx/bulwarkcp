@@ -57,7 +57,7 @@ type imageLook struct {
 }
 
 type imagesCall struct {
-	Action   string // look, wait, tag, remove or drop
+	Action   string // look, wait, tag, remove, drop or clean
 	Project  string
 	Images   []projectImage
 	Ask      bool     // the registries, too
@@ -511,6 +511,12 @@ func stackImagesHelper([]string) error {
 		ctx, cancel := context.WithTimeout(ctx, updatePatience)
 		defer cancel()
 		return waitForServices(ctx, call.Project, call.Services, updateSettle, updatePoll)
+	case "clean":
+		out, err := cleanImages(ctx, call.Project, call.Images, call.IDs)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(out)
 	case "drop":
 		return dropOldImages(ctx)
 	case "remove":

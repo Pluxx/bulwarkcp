@@ -18,9 +18,9 @@
   const t = messages('firewall.bans', {
     title: 'Blocked addresses', label: 'List of blocked addresses', filter: 'Filter addresses', address: 'Address', reason: 'Reason', since: 'Since', until: 'Until', actions: 'Actions',
     summary: 'one address blocked now|{count} addresses blocked now', recent: 'one in the last 24 hours|{count} in the last 24 hours', more: 'The list shows the newest {count}.',
-    ssh: 'Too many failed sign-ins over SSH', panel: 'Too many failed sign-ins to the panel', probes: 'Searched websites for security holes', by: 'by {tool}', remove: 'Unblock', removeLabel: 'Unblock {address}', removed: '{address} may connect again',
+    ssh: 'Failed SSH sign-ins', panel: 'Failed panel sign-ins', probes: 'Scanned for security holes', by: 'by {tool}', remove: 'Unblock', removeLabel: 'Unblock {address}', removed: '{address} may connect again',
     none: 'Nobody is blocked', noneText: 'Whoever keeps failing to sign in shows up here.',
-    block: 'Also block who searches websites for security holes', blockHelp: 'After five requests in ten minutes for things such as /.env or /.git/config that a website doesn’t have. Browsers, search engines and visitors behind a proxy never count.', blockOn: 'Searches for holes get blocked from now on', blockOff: 'Searches for holes no longer get blocked',
+    block: 'Block scans for security holes', blockHelp: 'After five requests in ten minutes for things such as /.env or /.git/config that a website doesn’t have. Browsers, search engines and visitors behind a proxy never count.', blockOn: 'Scans are now blocked', blockOff: 'Scans are no longer blocked',
     noTool: 'Nothing blocks attackers yet', noToolText: 'fail2ban blocks addresses that keep guessing passwords over SSH or for the panel, or search websites for holes. CrowdSec watches only SSH, but also blocks known attackers and needs more memory.', install: 'Open Components',
   });
   const NAMES = { fail2ban: 'fail2ban', crowdsec: 'CrowdSec' };

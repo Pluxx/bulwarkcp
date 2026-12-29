@@ -15,7 +15,7 @@ import (
 // grows lists the jobs that write many files, after which the size of the site is measured again.
 var grows = map[string]bool{
 	"site.create": true, "site.clone": true, "site.push": true, "site.wordpress": true, wordPressUpdates: true, "site.app": true, "site.deploy": true, "site.restore": true,
-	"backup.restore": true, "file.extract": true, "file.archive": true, FetchKind: true, "database.dump": true,
+	"backup.restore": true, EmptyFileTrash: true, "file.extract": true, "file.archive": true, FetchKind: true, "database.dump": true,
 }
 
 // measureSites counts the files of sites, and with storage limits also what they have elsewhere, such as in /tmp.

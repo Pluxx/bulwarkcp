@@ -19,6 +19,7 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
 )
 
 func init() { Helpers["restic"] = resticHelper }
@@ -77,7 +78,22 @@ func resticHelper([]string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(ops.BackupListOut{Snapshots: list, Token: changedToken(j.Cloud)})
 	case "dump":
+		if j.Path != "" {
+			return j.dumpEntry(ctx, os.Stdout)
+		}
 		return j.dump(ctx, os.Stdout)
+	case "browse":
+		out, err := j.browse(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(out)
+	case "keep":
+		id, err := j.keep(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(ops.BackupKeepOut{Snapshot: id, Token: changedToken(j.Cloud)})
 	case "check":
 		if err := j.checkRepository(ctx); err != nil {
 			return err
@@ -105,11 +121,14 @@ func (j resticJob) restic(ctx context.Context, stdout io.Writer, log func(string
 		repository = "rclone:" + remoteName + ":" + folder
 		args = append([]string{"-o", "rclone.program=" + exec.Rclone.String()}, args...)
 	}
+	if validate.RepositoryKind(repository) == "sftp" { // restic hands on its environment, see sftpHelper
+		args = append([]string{"-o", "sftp.command=" + exec.Self.String() + " sftp"}, args...)
+	}
 	env, err := j.rcloneEnv()
 	if err != nil {
 		return err
 	}
-	env = append(env, "RESTIC_REPOSITORY="+repository, "RESTIC_PASSWORD="+j.Password, "RESTIC_PROGRESS_FPS=0.3")
+	env = append(env, "RESTIC_REPOSITORY="+repository, "RESTIC_PASSWORD="+j.Password, "RESTIC_PROGRESS_FPS=0.3", sftpAddressVar+"="+j.Repository)
 	for _, e := range j.Env {
 		env = append(env, e.Name+"="+e.Value)
 	}
@@ -333,7 +352,7 @@ func (j resticJob) forget(ctx context.Context) error {
 	args := []string{"forget", "--prune", "--tag", j.tag(), "--host", j.host(), "--group-by", "host",
 		// Of each day only the last snapshot counts as the daily one. The one from this morning and the safety copy before a restore
 		// have to survive the next backup, too.
-		"--keep-within", "2d", "--keep-daily", strconv.Itoa(j.KeepDaily)}
+		"--keep-within", "2d", "--keep-daily", strconv.Itoa(j.KeepDaily), "--keep-tag", keepTag}
 	if j.KeepWeekly > 0 {
 		args = append(args, "--keep-weekly", strconv.Itoa(j.KeepWeekly))
 	}
@@ -379,6 +398,7 @@ func (b *backupLog) line(text string) {
 
 type resticSnapshot struct {
 	ID      string    `json:"id"`
+	Tags    []string  `json:"tags"`
 	Time    time.Time `json:"time"`
 	Host    string    `json:"hostname"`
 	Summary struct {
@@ -386,13 +406,12 @@ type resticSnapshot struct {
 	} `json:"summary"`
 }
 
-// snapshots lists only those of this site or stack: several can share a repository. Those of a panel that this one comes from count, too.
-func (j resticJob) snapshots(ctx context.Context) ([]ops.Snapshot, error) {
-	list := []ops.Snapshot{}
+// found returns the snapshots of this site or stack as restic has them.
+func (j resticJob) found(ctx context.Context) ([]resticSnapshot, error) {
 	var stdout helperAnswer
 	err := j.restic(ctx, &stdout, nil, "snapshots", "--json", "--no-lock", "--tag", j.tag())
 	if neverUsed(err) {
-		return list, nil
+		return nil, nil
 	}
 	if err != nil {
 		return nil, err
@@ -401,12 +420,22 @@ func (j resticJob) snapshots(ctx context.Context) ([]ops.Snapshot, error) {
 	if err := json.Unmarshal(stdout.Bytes(), &found); err != nil {
 		return nil, fmt.Errorf("restic snapshots: %w", err)
 	}
+	return found, nil
+}
+
+// snapshots lists only those of this site or stack: several can share a repository. Those of a panel that this one comes from count, too.
+func (j resticJob) snapshots(ctx context.Context) ([]ops.Snapshot, error) {
+	list := []ops.Snapshot{}
+	found, err := j.found(ctx)
+	if err != nil {
+		return nil, err
+	}
 	for _, s := range found {
 		size := s.Summary.Bytes
 		if size == 0 {
 			size = knownSize(s.ID)
 		}
-		list = append(list, ops.Snapshot{ID: s.ID, Time: s.Time.UTC().Format(time.RFC3339), Size: size, Host: s.Host})
+		list = append(list, ops.Snapshot{ID: s.ID, Time: s.Time.UTC().Format(time.RFC3339), Size: size, Host: s.Host, Kept: slices.Contains(s.Tags, keepTag)})
 	}
 	return list, nil
 }

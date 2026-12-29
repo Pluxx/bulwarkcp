@@ -149,6 +149,24 @@
 - Recording slow queries of PostgreSQL restarts it once, and again after each of its own restarts. The panel asks first. A query that runs only once can be missing in the list on a very busy server (ADR 038).
 - Repair reports a changed firewall, SSH settings, and missing users, folders and databases, but doesn't touch them (ADR 037).
 
+## File trash and kept backups
+- Only deleting in the file browser goes to the trash of a site. Files deleted over SFTP, by the website, cron jobs or a deploy are gone at once.
+- The trash is emptied after 7 days and counts towards the storage of the site until then. It is in no backup, staging copy or deploy.
+- A single file or folder can be restored from a snapshot backup only, not from a ZIP backup, and it can't be downloaded directly.
+- A kept snapshot can still take the place of one day, week or month in the rules of the plan, as restic counts it.
+- Restoring single files and keeping backups were tried with restic 0.16.4 and 0.18.0 (`test/restic`), but not yet at a cloud target.
+
+## Automatic DNS
+- Only A and AAAA records at the six providers. No wildcards, mail records or subdomains by themselves, and no records for sites that nobody added to the list.
+- The lookup knows IPv4 only and creates no new AAAA record, because most routers block incoming IPv6. An AAAA record that already leads here is followed.
+- Records with a routing policy or an alias target at Amazon Route 53 are refused.
+- After the panel came back from a backup on another server, the list is empty: otherwise both servers would pull at the same records.
+- Never tried with real accounts, only against answers made after the documentation of the providers.
+
+## Backups over SFTP
+- Snapshots only, no ZIP files. Sign-in with a password or an Ed25519 key of the panel, no other keys, no jump hosts.
+- Never tried with a real Hetzner Storage Box or NAS yet.
+
 ## Apps
 - Files in volumes aren't taken back after a failed update without a backup plan, and volumes don't count towards the storage limit of a customer.
 - An app has no limit for the disk. Images that nobody needs are deleted, and what comes in is stopped before the disk is full.
@@ -171,3 +189,10 @@
 - A workspace has no limit for the disk. Workspaces have no database, Docker, preview address or deploy key yet.
 - Every administrator can open every console. Who loses that right is cut off, but the console goes on.
 - Tried without an account only: start, sleep, waking, updates and removal. Signing in, long work and arm64 were never tried.
+
+## Docker stacks: restarts, pauses and disk space
+- Planned restarts: a restart waits behind a backup, update or other job of the stack, and is left out when the server is about to restart. One that is more than 30 minutes late waits for the next time. A warning that was already sent stays sent when the restart is then left out. The panel doesn't check that the game showed a warning; Valheim has no console and gets none. Apps of sites have no planned restart. A time that the clocks skip in spring is moved by an hour.
+- The panel doesn't count players. Pausing exists only where the game has it: Factorio (on by default) and Minecraft Java 1.21.2 and newer, which pauses after a minute by itself. It saves processor time, not memory. "As the server is set" keeps what was written to server.properties last.
+- No pause for Minecraft Bedrock or Valheim (their images have none) or for Palworld: its image needs the capability NET_RAW for it, which the recipe takes away. The vanilla Terraria server needs no setting.
+- Disk use is counted once a day and on request, so it can be a day old. "Images and cache" is everything Docker keeps besides volumes, containers and their logs included.
+- "Clean up" needs the Docker of the stack to run. It keeps what a container or the Compose file names; an image that nothing names is downloaded or built again when needed.

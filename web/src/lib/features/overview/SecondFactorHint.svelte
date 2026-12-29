@@ -2,6 +2,7 @@
   import { messages } from '#lib/i18n/index.ts';
   import { can, session } from '#lib/session.svelte.ts';
   import Notice from '#lib/ui/Notice.svelte';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('overview.factor', {
     text: 'Only your password protects this server. With a passkey or an app for codes, a stolen password is not enough to get in.', setUp: 'Set up a second factor', later: 'Not now', laterHint: 'Asks again in 30 days in this browser',
@@ -33,7 +34,7 @@
   <Notice type="warning">
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p class="min-w-0 flex-1 basis-72">{t('text')}</p>
-      <div class="flex gap-2"><a class="btn btn-sm" href="/account">{t('setUp')}</a><button type="button" class="btn btn-ghost btn-sm" title={t('laterHint')} onclick={postpone}>{t('later')}</button></div>
+      <div class="flex gap-2"><a class="btn btn-sm" href="/account">{t('setUp')}</a><button type="button" class="btn btn-ghost btn-sm" {...tip(t('laterHint'))} onclick={postpone}>{t('later')}</button></div>
     </div>
   </Notice>
 {/if}

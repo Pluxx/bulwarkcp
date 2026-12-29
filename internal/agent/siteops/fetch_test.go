@@ -140,6 +140,9 @@ func TestFetchPrefersTheBranch(t *testing.T) {
 	for _, tag := range []string{"main", "v1", "refs/heads/v1", "refs/heads/gone"} {
 		must(source, "tag", tag)
 	}
+	if author, subject := commitAbout(source, branch); author != "t" || subject != "branch" {
+		t.Errorf("about: %q %q", author, subject)
+	}
 	must(target, "init", "--quiet", "--bare")
 	local := func(git gitCommand) gitCommand { // the address in the messages stays the same
 		return func(out io.Writer, args ...string) (string, error) {
@@ -179,5 +182,27 @@ func TestFetchPrefersTheBranch(t *testing.T) {
 	}, to, repository, "main")
 	if err == nil || calls != 2 {
 		t.Errorf("%d calls, %v", calls, err)
+	}
+}
+
+func TestCommitText(t *testing.T) {
+	if got := CommitText(" a\tb\x1b[31m\r\u202ec\xff "); got != "a b[31mc" {
+		t.Errorf("%q", got)
+	}
+	if got := CommitText(strings.Repeat("ü", 300)); got != strings.Repeat("ü", 200) {
+		t.Errorf("%d", len(got))
+	}
+}
+
+func TestCommitAbout(t *testing.T) {
+	git := func(out io.Writer, args ...string) (string, error) {
+		if args[0] != "log" || args[len(args)-1] != "--" {
+			t.Fatal(args)
+		}
+		_, err := io.WriteString(out, "Ada Lovelace\x00\n\nFirst line\x07\nand a body that "+strings.Repeat("goes on ", 20_000))
+		return "", err
+	}
+	if author, subject := commitAbout(git, "abc"); author != "Ada Lovelace" || subject != "First line" {
+		t.Errorf("%q %q", author, subject)
 	}
 }

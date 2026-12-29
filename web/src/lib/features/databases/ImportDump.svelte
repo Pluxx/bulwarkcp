@@ -45,7 +45,7 @@
             <input type="radio" class="checkbox" name="dump" value={dump} bind:group={path} />
             <span class="min-w-0 flex-1"><span class="block font-mono text-xs break-all">{name}</span><span class="text-xs text-muted">{dateTime(modified_at)}, {bytes(size)}</span></span>
           </label>
-          <a class="btn btn-ghost btn-sm btn-icon" href={dumpUrl(siteId, dump)} download={name} aria-label={t('download', { name })} title={t('download', { name })}><Icon name="download" /></a>
+          <a class="btn btn-ghost btn-sm btn-icon" href={dumpUrl(siteId, dump)} download={name} aria-label={t('download', { name })}><Icon name="download" /></a>
         </div>
       {/each}
     </div>

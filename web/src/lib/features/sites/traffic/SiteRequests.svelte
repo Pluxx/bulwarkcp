@@ -14,6 +14,7 @@
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import { openSite } from '../site.ts';
   import { fillSteps, isRecent, RANGES, requestsOptions, trafficOptions, type SiteRequests } from './requests.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('sites.requests', {
     range: 'Time range', domain: 'Domain', all: 'All domains', other: 'Other names', step: 'Per point: {time}',
@@ -67,7 +68,7 @@
   ];
 </script>
 
-{#snippet domainCell(row: DomainRow)}<a class="link break-all" href={urlOf(hours, row.domain)} aria-current={row.domain === domain ? 'true' : undefined} title={row.domain ? undefined : t('otherHelp')}>{nameOf(row.domain)}</a>{/snippet}
+{#snippet domainCell(row: DomainRow)}<a class="link break-all" href={urlOf(hours, row.domain)} aria-current={row.domain === domain ? 'true' : undefined} {...tip(row.domain ? undefined : t('otherHelp'))}>{nameOf(row.domain)}</a>{/snippet}
 {#snippet requestsCell(row: DomainRow)}{number(row.requests)}{/snippet}
 {#snippet clientErrors(row: DomainRow)}{number(row.s4xx)}{/snippet}
 {#snippet serverErrors(row: DomainRow)}{number(row.s5xx)}{/snippet}

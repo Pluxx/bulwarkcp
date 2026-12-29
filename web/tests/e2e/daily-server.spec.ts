@@ -111,7 +111,7 @@ test('holes in WordPress: the key switches the check on and is never shown again
   await page.keyboard.press('Enter');
   await expect(part.getByText('Wordfence key: set')).toBeVisible();
   await expect(key).toHaveCount(0);
-  await expect(part.getByRole('switch', { name: 'Look for known holes in WordPress once a day' })).toBeChecked();
+  await expect(part.getByRole('switch', { name: 'Check WordPress daily' })).toBeChecked();
   await part.getByRole('button', { name: 'Check now' }).click();
   await expect(part.getByRole('table', { name: /blog/ }).getByRole('row').nth(1)).toContainText('contact-form-7');
   await expect(part.getByRole('link', { name: 'blog' })).toHaveAttribute('href', '/sites/2');

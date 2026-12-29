@@ -51,7 +51,7 @@
   {const { kind, slug, name, active } = $derived(extension)}
   <div class="flex items-center gap-1 md:justify-end">
     {#if kind === 'plugin'}<button type="button" class="btn btn-sm" aria-label={t(active ? 'offOf' : 'onOf', { name })} onclick={() => change({ action: active ? 'deactivate' : 'activate', kind, slug })}>{t(active ? 'off' : 'on')}</button>{/if}
-    {#if !active}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name })} title={t('remove', { name })} onclick={() => remove(extension)}><Icon name="trash" /></button>{/if}
+    {#if !active}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name })} onclick={() => remove(extension)}><Icon name="trash" /></button>{/if}
   </div>
 {/snippet}
 

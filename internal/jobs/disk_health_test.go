@@ -10,6 +10,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/features"
+	"bulwarkcp/internal/store/db"
 )
 
 func diskAnswers(agent *opsAgent, disks ...ops.DiskReport) {
@@ -223,8 +224,24 @@ func TestHeldPackages(t *testing.T) {
 	if text, err := reportText(t.Context(), r.Deps, 0, time.Now()); err != nil || !strings.Contains(text, "their version: nginx\n") {
 		t.Errorf("%s %v", text, err)
 	}
+	open := func(key string) bool {
+		_, err := r.Store.OpenAlert(t.Context(), key)
+		return err == nil
+	}
+	if !open(updatesWaiting) || open(updatesSecurity) {
+		t.Error("git waits, and no security update that can be installed")
+	}
 	waiting[0].Held = false
-	if u := look(); u.All != 2 || u.Security != 1 || openAlerts(t, r) != 0 {
+	if u := look(); u.All != 2 || u.Security != 1 || open(updatesHeld) || !open(updatesSecurity) || !open(updatesWaiting) {
 		t.Errorf("%+v, %d alerts", u, openAlerts(t, r))
+	}
+	if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: SettingAutoUpdates, Value: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if look(); open(updatesSecurity) {
+		t.Error("the panel installs them itself")
+	}
+	if waiting = nil; look().All != 0 || openAlerts(t, r) != 0 {
+		t.Errorf("%d alerts with nothing to install", openAlerts(t, r))
 	}
 }

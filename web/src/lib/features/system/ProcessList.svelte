@@ -35,7 +35,7 @@
   ];
 </script>
 
-{#snippet command(process: Process)}<span class="block max-w-[40vw] truncate font-mono text-xs md:max-w-[48vw]" title={process.command}>{process.command}</span>{/snippet}
+{#snippet command(process: Process)}<span class="block max-w-[40vw] truncate font-mono text-xs md:max-w-[48vw]" data-tip={process.command}>{process.command}</span>{/snippet}
 {#snippet cpu(process: Process)}{number(process.cpu, 1)} %{/snippet}
 {#snippet memory(process: Process)}{bytes(process.memory)}{/snippet}
 {#snippet pid(process: Process)}{process.pid}{/snippet}

@@ -424,7 +424,39 @@ func (s *Server) countResources(ctx context.Context, out *apigen.GetDashboard200
 		return err
 	}
 	out.Stacks, out.Updates, out.SecurityUpdates = int(stacks), updates.All, updates.Security
+	if err := s.countStackStates(ctx, out); err != nil {
+		return err
+	}
 	out.RebootRequired = kernel.RestartNeeded()
+	return nil
+}
+
+// countStackStates counts those that run and those that failed or keep crashing.
+func (s *Server) countStackStates(ctx context.Context, out *apigen.GetDashboard200JSONResponse) error {
+	stacks, err := s.Store.ListStacks(ctx)
+	if err != nil {
+		return err
+	}
+	alerts, err := s.Store.ListAlerts(ctx, 1)
+	if err != nil {
+		return err
+	}
+	crashing := map[string]bool{}
+	for _, a := range alerts {
+		if a.ResolvedAt == 0 {
+			crashing[a.Key] = true
+		}
+	}
+	running, troubled := 0, 0
+	for _, stack := range stacks {
+		switch {
+		case stack.State == jobs.StackFailed, crashing[jobs.StackHealthKey(stack.ID)]:
+			troubled++
+		case stack.State == jobs.StackActive:
+			running++
+		}
+	}
+	out.StacksRunning, out.StacksTroubled = &running, &troubled
 	return nil
 }
 

@@ -153,7 +153,7 @@ func (a *Agent) SiteDeploy(ctx context.Context, in ops.SiteDeployIn) (out ops.Si
 	}()
 
 	progress(ctx, "Fetching %s", in.Ref)
-	commit, err := fetchRelease(ctx, in)
+	fetched, err := fetchRelease(ctx, in)
 	if err != nil {
 		return out, fmt.Errorf("fetch the code: %w", err)
 	}
@@ -166,7 +166,7 @@ func (a *Agent) SiteDeploy(ctx context.Context, in ops.SiteDeployIn) (out ops.Si
 			return out, err
 		}
 	}
-	release.Commit = commit
+	release.Commit = fetched.Commit
 	if err := switchRelease(ctx, in.Name, "release-activate", release); err != nil {
 		return out, err
 	}
@@ -174,7 +174,7 @@ func (a *Agent) SiteDeploy(ctx context.Context, in ops.SiteDeployIn) (out ops.Si
 	if _, err := asSite[struct{}](ctx, in.Name, "release-prune", release); err != nil { // the new release is live
 		progress(ctx, "Old releases could not be removed: %v", err)
 	}
-	return ops.SiteDeployOut{Commit: commit}, nil
+	return fetched, nil
 }
 
 // switchRelease makes a release the active one and goes back to the previous one if the site does not work with it.

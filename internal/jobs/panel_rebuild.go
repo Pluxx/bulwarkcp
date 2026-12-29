@@ -394,7 +394,7 @@ func rebuildFiles(ctx context.Context, r *Run, site db.Site, databases []db.Data
 	var dumps []databaseDump
 	if len(databases) > 0 {
 		defer dropCopy(ctx, r, site.Name, copyFolder(backup.ID))
-		if err := restoreFiles(ctx, r, site, place, backup, false, true); err != nil {
+		if err := restoreFiles(ctx, r, site, place, backup, false, true, ""); err != nil {
 			return fmt.Errorf("fetch the database dumps: %w", err)
 		}
 		if dumps, err = dumpsIn(ctx, r, site, backup.ID, databases); err != nil {

@@ -110,12 +110,12 @@ func ClearAlert(ctx context.Context, d *Deps, key string) error {
 
 // clearStaleAlerts closes the open alerts below a prefix that keep doesn't want.
 func clearStaleAlerts(ctx context.Context, d *Deps, prefix string, keep func(name string) bool) error {
-	open, err := d.Store.ListAlerts(ctx, 1)
+	open, err := d.Store.OpenAlertsBelow(ctx, prefix)
 	if err != nil {
 		return err
 	}
 	for _, a := range open {
-		if name, ok := strings.CutPrefix(a.Key, prefix); ok && !keep(name) {
+		if !keep(strings.TrimPrefix(a.Key, prefix)) {
 			if err := ClearAlert(ctx, d, a.Key); err != nil {
 				return err
 			}
@@ -184,6 +184,14 @@ func sendNotice(ctx context.Context, r *Run, a noticeArgs) error {
 		} else if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
+	}
+	if alert.Held != 0 { // it goes out now, or is held again
+		if err := r.Store.ReleaseAlert(stored, alert.ID); err != nil {
+			return err
+		}
+	}
+	if held, err := holdIfMuted(stored, r, alert, a.Resolved); held || err != nil {
+		return err
 	}
 	channels, err := r.Store.ListChannels(stored)
 	if err != nil {

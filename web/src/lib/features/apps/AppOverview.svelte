@@ -81,7 +81,7 @@
   </Tile>
   <Tile icon={app.source === 'git' ? 'git-branch' : 'box'} label={t('version')}>
     {#if app.version}<span class="font-mono text-sm break-all">{app.version}</span>{:else}{t('noVersion')}{/if}
-    {#snippet note()}{#if live}{t('release', { number: live.number })}{/if}{#if digest}<span class="flex items-center gap-1"><span class="min-w-0 font-mono break-all" title={digest}>{shortDigest(digest)}</span><CopyButton value={digest} label={t('copy')} /></span>{/if}{/snippet}
+    {#snippet note()}{#if live}{t('release', { number: live.number })}{/if}{#if digest}<span class="flex items-center gap-1"><span class="min-w-0 font-mono break-all" data-tip={digest}>{shortDigest(digest)}</span><CopyButton value={digest} label={t('copy')} /></span>{/if}{/snippet}
   </Tile>
   <Tile icon="shield" label={t('health')} bad={details.healthy === false}>
     {#if details.healthy === undefined}{t('noHealth')}{:else}<State state={details.healthy ? 'healthy' : 'unhealthy'} label={t(details.healthy ? 'healthy' : 'unhealthy')} />{/if}

@@ -67,7 +67,7 @@
 
 {#snippet expires(token: Token)}{#if token.expires_at * 1000 < Date.now()}<State state="expired" />{:else}{date(token.expires_at)}{/if}{/snippet}
 {#snippet used(token: Token)}<Time at={token.last_used_at} />{/snippet}
-{#snippet actions(token: Token)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: token.name })} title={t('remove', { name: token.name })} onclick={() => remove(token)}><Icon name="trash" /></button>{/snippet}
+{#snippet actions(token: Token)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: token.name })} onclick={() => remove(token)}><Icon name="trash" /></button>{/snippet}
 
 <Load {query}>
   {#snippet children(rows)}

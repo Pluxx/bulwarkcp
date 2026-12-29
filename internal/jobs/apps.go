@@ -92,7 +92,7 @@ func addAppCron(ctx context.Context, r *Run, site db.Site, app apps.App) error {
 	}
 	err = r.Store.Tx(ctx, func(q *db.Queries) error {
 		c, err = AddCron(ctx, q, r.Box, db.CreateCronJobParams{
-			SiteID: c.SiteID, Name: c.Name, Schedule: c.Schedule, Command: c.Command, TimeoutS: c.TimeoutS, Enabled: c.Enabled, CreatedAt: time.Now().Unix(),
+			SiteID: c.SiteID, Name: c.Name, Schedule: c.Schedule, Command: c.Command, TimeoutS: c.TimeoutS, Enabled: c.Enabled, Alert: 1, CreatedAt: time.Now().Unix(),
 		})
 		return err
 	})

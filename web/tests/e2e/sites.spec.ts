@@ -87,7 +87,7 @@ test('files: folders, new folder, rename, access and delete by keyboard and menu
 test('files: uploads ask before they replace something and show progress', async ({ page, start }) => {
   await start();
   await open(page, '/sites/1/files');
-  const picker = page.locator('input[type=file]');
+  const picker = page.locator('input[type=file][multiple]');
   await picker.setInputFiles([{ name: 'README.md', mimeType: 'text/plain', buffer: Buffer.from('new') }, { name: 'big.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(9 * 1024 ** 2, 'a') }]);
   await expect(dialog(page)).toContainText('README.md');
   await dialog(page).getByRole('button', { name: 'Replace' }).click();
@@ -403,7 +403,7 @@ test('files: a file the listing did not show is only replaced after asking', asy
   await expect(page.locator('[data-entry="README.md"]')).toBeVisible();
   const { csrf } = await (await context.request.get('/api/session')).json();
   await context.request.put('/api/sites/1/files/raw?path=late.txt&offset=0&final=true', { headers: { 'x-csrf-token': csrf, 'content-type': 'application/octet-stream' }, data: 'theirs' });
-  await page.locator('input[type=file]').setInputFiles({ name: 'late.txt', mimeType: 'text/plain', buffer: Buffer.from('mine') });
+  await page.locator('input[type=file][multiple]').setInputFiles({ name: 'late.txt', mimeType: 'text/plain', buffer: Buffer.from('mine') });
   await expect(dialog(page)).toContainText('late.txt');
   await expectAccessible(page);
   await dialog(page).getByRole('button', { name: 'Cancel' }).click();

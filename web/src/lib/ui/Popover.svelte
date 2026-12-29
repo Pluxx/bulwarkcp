@@ -16,7 +16,7 @@
   const floating = new Floating(() => align);
 </script>
 
-<button bind:this={floating.button} type="button" class={classes} popovertarget={id} aria-expanded={floating.open} aria-controls={id} aria-label={label} title={label}>{@render trigger()}</button>
+<button bind:this={floating.button} type="button" class={classes} popovertarget={id} aria-expanded={floating.open} aria-controls={id} aria-label={label} data-tip={label}>{@render trigger()}</button>
 <div
   {id}
   bind:this={floating.panel}

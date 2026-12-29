@@ -296,7 +296,20 @@ func (s *Server) gitOut(ctx context.Context, site db.Site) (apigen.GitDeploy, er
 	}
 	out.Releases = append(out.Releases, releases.Releases...)
 	out.Current = releases.Current
-	return out, nil
+	out.Versions, err = s.gitVersions(ctx, site.ID, releases.Releases)
+	return out, err
+}
+
+// gitVersions are the stored commits of the releases that the server still has.
+func (s *Server) gitVersions(ctx context.Context, siteID int64, releases []string) (*[]apigen.GitRelease, error) {
+	rows, err := s.Store.ListGitReleases(ctx, siteID)
+	out := []apigen.GitRelease{}
+	for _, row := range rows {
+		if slices.Contains(releases, row.ReleaseID) {
+			out = append(out, apigen.GitRelease{Release: row.ReleaseID, Commit: row.CommitID, Subject: row.Subject, Author: row.Author})
+		}
+	}
+	return &out, err
 }
 
 func (s *Server) hookURL(ctx context.Context, siteID int64) string {

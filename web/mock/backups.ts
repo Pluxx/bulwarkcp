@@ -8,6 +8,7 @@ type Snapshot = components['schemas']['Snapshot'];
 type Plan = components['schemas']['BackupPlan'];
 const snapshot = (id: string, time: string, size: number): Snapshot => ({ id, time, size: size * MIB, format: 'snapshots', encrypted: true, download: false });
 const zip = (digit: string, time: string, size: number, encrypted: boolean): Snapshot => ({ id: digit.repeat(64), time, size: size * MIB, format: 'zip', encrypted, file: `shop-${time.slice(0, 10)}.zip`, download: true });
+const { get: marksOf } = perWorld(() => new Map<string, { note?: string; kept?: boolean }>());
 const { get: snapshotsOf } = perWorld((world) => {
   const ago = (hours: number) => new Date((world.now() - hours * 3600) * 1000).toISOString();
   return [
@@ -48,7 +49,10 @@ function listAt(world: World, siteId: string | undefined, place: string | null |
   const target = second ? plan.second_target_id : plan.target_id;
   if (!target) return [];
   const here = find(world.backupTargets, target).kind === 'local';
-  return snapshotsOf(world).slice(second ? 1 : 0).map((one) => ({ ...one, id: second ? one.id.replaceAll('b', 'c') : one.id, download: one.format === 'zip' && here }));
+  return snapshotsOf(world).slice(second ? 1 : 0).map((one) => {
+    const id = second ? one.id.replaceAll('b', 'c') : one.id;
+    return { ...one, id, download: one.format === 'zip' && here, kept: false, note: '', ...marksOf(world).get(id) };
+  });
 }
 
 export const backupHandlers = {
@@ -94,6 +98,21 @@ export const backupHandlers = {
   },
   runBackup({ world, params }) {
     return startJob(world, 'backup.run', `Back up ${find(world.sites, params.site_id).name}`, { siteId: Number(params.site_id), onDone: () => void snapshotsOf(world).unshift(snapshot(world.id().toString(16).padStart(16, 'a'), new Date().toISOString(), 514)) });
+  },
+  browseBackup({ world, params, query }) {
+    const snapshot = query.get('snapshot');
+    if (snapshot && !listAt(world, params.site_id, query.get('place')).some(({ id }) => id === snapshot)) throw new MockError(404, 'not_found', 'This backup does not exist.');
+    const entry = (name: string, dir: boolean, size = 0) => ({ name, dir, link: false, size, modified: world.now() - 86_400 });
+    const folders: Record<string, ReturnType<typeof entry>[]> = { '.': [entry('public', true), entry('composer.json', false, 80)], public: [entry('index.php', false, 25), entry('lost.css', false, 7)] };
+    const entries = folders[query.get('path') || '.'];
+    if (!entries) throw new MockError(404, 'not_found', 'This folder is not in the backup.');
+    return { entries, next: 0 };
+  },
+  setBackupNote({ world, body }) {
+    marksOf(world).set(body.id, { ...marksOf(world).get(body.id), note: body.note });
+  },
+  setBackupKeep({ world, params, body }) {
+    return startJob(world, 'backup.keep', body.keep ? 'Keep a backup' : 'Release a kept backup', { siteId: Number(params.site_id), onDone: () => void marksOf(world).set(body.id, { ...marksOf(world).get(body.id), kept: body.keep }) });
   },
   restoreBackup({ world, params, body }) {
     if (!listAt(world, params.site_id, body.place).some(({ id }) => id === body.snapshot)) throw new MockError(400, 'invalid', 'Choose a snapshot from the list.', 'snapshot');

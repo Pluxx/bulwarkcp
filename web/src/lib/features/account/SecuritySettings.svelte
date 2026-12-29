@@ -130,7 +130,7 @@
           <li class="flex items-center gap-3 px-4 py-2">
             <Icon name="fingerprint" class="text-muted" />
             <div class="min-w-0 flex-1"><p class="truncate text-[13px] font-medium">{passkey.name}</p><p class="text-xs text-subtle">{t('used')}: <Time at={passkey.last_used_at} /></p></div>
-            <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: passkey.name })} title={t('remove', { name: passkey.name })} onclick={() => remove(passkey)}><Icon name="trash" /></button>
+            <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: passkey.name })} onclick={() => remove(passkey)}><Icon name="trash" /></button>
           </li>
         {/each}
       </ul>

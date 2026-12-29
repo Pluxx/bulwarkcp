@@ -12,6 +12,7 @@
   import CertificateTable from './CertificateTable.svelte';
   import RequestCertificate from './RequestCertificate.svelte';
   import UploadCertificate from './UploadCertificate.svelte';
+  import DomainExpiry from './DomainExpiry.svelte';
 
   const t = messages('certificates.list', { request: 'Request certificate', upload: 'Upload', only: 'Certificates of {site}.', all: 'Show all', none: 'No certificates yet', noneText: 'Let’s Encrypt issues them for free, and the panel renews them by itself.', noneViewer: 'Certificates of your sites appear here.' });
   const query = createQuery(() => certificatesOptions());
@@ -44,5 +45,6 @@
     </CertificateTable>
   {/snippet}
 </Load>
+{#if allowed('getDomainExpiry')}<DomainExpiry />{/if}
 {#if requesting || wanted}<RequestCertificate site={wanted} onclose={close} />{/if}
 {#if upload !== undefined}<UploadCertificate name={upload} onclose={() => (upload = undefined)} />{/if}

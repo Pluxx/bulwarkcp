@@ -1,0 +1,84 @@
+id: paperless-ngx
+name: Paperless-ngx
+category: web
+description: Archive for scanned documents with text recognition and a search.
+docs: https://docs.paperless-ngx.com/
+image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3@sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517
+notes:
+  - "The documents are stored without encryption on this server. A backup of this stack holds them as well."
+first_login: generated
+fields:
+  - {name: domain, label: Domain, type: text, required: true, pattern: "[a-z0-9.-]{3,253}"}
+  - {name: admin_user, label: Admin name, type: text, required: true, default: admin, pattern: "[A-Za-z0-9_.@-]{1,64}"}
+  - {name: admin_password, label: Admin password, type: password, length: 24}
+  - {name: language, label: Language of the documents, type: select, default: eng, options: [eng, deu, deu+eng, fra, ita, spa], option_labels: [English, German, German and English, French, Italian, Spanish]}
+  - {name: timezone, label: Time zone, type: text, default: Europe/Berlin, pattern: "[A-Za-z0-9_+/-]{1,50}"}
+  - {name: secret_key, label: Secret key, type: password, length: 64, internal: true}
+  - {name: db_password, label: Database password, type: password, length: 32, internal: true}
+ports:
+  - {id: web, label: Website, container: 8000, protocol: tcp, host: 18030, http: true}
+resources: {memory_mb: 2560, min_memory_mb: 1536, cpu_percent: 200, tasks: 512}
+env:
+  DOMAIN: "{{.domain}}"
+  ADMIN_PASSWORD: "{{.admin_password}}"
+  SECRET_KEY: "{{.secret_key}}"
+  DB_PASSWORD: "{{.db_password}}"
+compose: |
+  services:
+    paperless:
+      image: ghcr.io/paperless-ngx/paperless-ngx:3.6.3@sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517
+      restart: unless-stopped
+      mem_limit: {{memory 75}}m
+      cap_drop: [ALL]
+      cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+      depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}}
+      ports:
+        - {{port "web"}}
+      volumes:
+        - data:/usr/src/paperless/data
+        - media:/usr/src/paperless/media
+      environment:
+        PAPERLESS_URL: "https://${DOMAIN}"
+        PAPERLESS_SECRET_KEY: ${SECRET_KEY}
+        PAPERLESS_ADMIN_USER: {{.admin_user}}
+        PAPERLESS_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+        PAPERLESS_OCR_LANGUAGE: {{.language}}
+        PAPERLESS_TIME_ZONE: {{.timezone}}
+        PAPERLESS_THREADS_PER_WORKER: "1"
+        PAPERLESS_DBENGINE: postgresql
+        PAPERLESS_DBHOST: db
+        PAPERLESS_DBPASS: ${DB_PASSWORD}
+        PAPERLESS_REDIS: redis://redis:6379
+        PAPERLESS_PROXY_SSL_HEADER: '["HTTP_X_FORWARDED_PROTO", "https"]'
+      healthcheck: # the image brings the test
+        start_period: 5m
+        interval: 30s
+    db:
+      image: postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+      restart: unless-stopped
+      mem_limit: {{memory 18}}m
+      cap_drop: [ALL]
+      cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+      volumes:
+        - db:/var/lib/postgresql/data
+      environment:
+        POSTGRES_DB: paperless
+        POSTGRES_USER: paperless
+        POSTGRES_PASSWORD: ${DB_PASSWORD}
+      healthcheck:
+        test: ["CMD", "pg_isready", "--username=paperless", "--dbname=paperless"]
+        start_period: 1m
+        interval: 10s
+    redis:
+      image: redis:8.8.6-alpine@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180
+      restart: unless-stopped
+      mem_limit: {{memory 7}}m
+      cap_drop: [ALL]
+      cap_add: [SETUID, SETGID, CHOWN]
+      healthcheck:
+        test: ["CMD", "redis-cli", "ping"]
+        interval: 10s
+  volumes:
+    data:
+    media:
+    db:

@@ -8,6 +8,7 @@
   import State from '#lib/ui/State.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import type { Database } from './queries.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('databases.table', {
     name: 'Name', site: 'Site', noSite: 'No site', size: 'Size', state: 'State', ready: 'Ready', created: 'Created', actions: 'Actions', more: 'More actions for {name}', open: 'Open in LDB', openOf: 'Open in LDB: {name}',
@@ -47,7 +48,7 @@
 {#snippet actions(db: Database)}
   <div class="flex justify-end gap-1">
     {#if db.state === 'active'}
-      <button type="button" class="btn btn-sm" aria-label={t('openOf', { name: db.name })} title={t('open')} onclick={() => onaction('open', db)}><Icon name="external-link" /><span class="max-md:hidden">{t('open')}</span></button>
+      <button type="button" class="btn btn-sm" aria-label={t('openOf', { name: db.name })} {...tip(t('open'))} onclick={() => onaction('open', db)}><Icon name="external-link" /><span class="max-md:hidden">{t('open')}</span></button>
     {/if}
     <Menu label={t('more', { name: db.name })} items={menu(db)} />
   </div>

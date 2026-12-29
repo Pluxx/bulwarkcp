@@ -19,6 +19,11 @@ const issue = (world: World, certificate: Certificate) => () => {
   world.emit('certificate', { id: certificate.id });
 };
 
+const checkRecord = (world: World, record: World['dnsRecords'][number]) => startJob(world, 'dns.record', `Check the DNS records of ${record.domain}`, { onDone: () => {
+  Object.assign(record, { state: 'ok', addresses: ['203.0.113.10'], last_error: '', changed_at: world.now() });
+  world.emit('dns-records', {});
+} });
+
 export const certificateHandlers = {
   listCertificates: ({ world }) => all(world).map((c) => ({ ...c, unused: !c.sites.length })),
   requestCertificate({ world, body }) {
@@ -46,6 +51,16 @@ export const certificateHandlers = {
     const away = domain.includes('away');
     return { domain, addresses: [away ? '203.0.113.99' : '203.0.113.10'], points_here: !away, message: away ? `${domain} points to 203.0.113.99, not to this server. Change it to an A record with 203.0.113.10. Behind a proxy such as Cloudflare, use the DNS check instead.` : `${domain} points to this server.` };
   },
+  listDnsRecords: ({ world }) => ({ records: world.dnsRecords, lookup: world.dnsLookup, addresses: ['203.0.113.10'] }),
+  setAddressLookup: ({ world, body }) => void (world.dnsLookup = body.enabled),
+  addDnsRecord({ world, body }) {
+    if (world.dnsRecords.some((record) => record.domain === body.domain)) throw new MockError(422, 'invalid', 'The panel keeps the records of this domain already.', 'domain');
+    const record: World['dnsRecords'][number] = { id: world.id(), domain: body.domain, dns_account_id: body.dns_account_id, state: 'pending', addresses: [], last_error: '', changed_at: world.now() };
+    world.dnsRecords.push(record);
+    return checkRecord(world, record);
+  },
+  syncDnsRecord: ({ world, params }) => checkRecord(world, find(world.dnsRecords, params.id)),
+  forgetDnsRecord: ({ world, params }) => void (world.dnsRecords = world.dnsRecords.filter((record) => record.id !== Number(params.id))),
   createDnsAccount({ world, body }) {
     const id = world.id();
     world.dnsAccounts.push({ id, name: body.name, provider: body.provider, created_at: world.now() });

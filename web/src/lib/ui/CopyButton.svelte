@@ -20,7 +20,7 @@
   }
 </script>
 
-<button type="button" class="btn btn-sm {text ? '' : 'btn-ghost btn-icon'}" aria-label={text ? undefined : label} title={text ? undefined : label} onclick={copy}>
+<button type="button" class="btn btn-sm {text ? '' : 'btn-ghost btn-icon'}" aria-label={text ? undefined : label} onclick={copy}>
   <Icon name={copied ? 'check' : 'copy'} />{#if text}{copied ? t('copied') : label}{/if}
 </button>
 <span class="sr-only" role="status">{copied ? t('copied') : ''}</span>

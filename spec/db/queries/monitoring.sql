@@ -82,6 +82,8 @@ SELECT * FROM alerts WHERE key = ? AND resolved_at = 0;
 SELECT * FROM alerts WHERE id = ?;
 -- name: ListAlerts :many
 SELECT * FROM alerts WHERE (CAST(sqlc.arg(only_open) AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200;
+-- name: OpenAlertsBelow :many
+SELECT * FROM alerts WHERE resolved_at = 0 AND substr(key, 1, length(CAST(sqlc.arg(prefix) AS TEXT))) = CAST(sqlc.arg(prefix) AS TEXT) ORDER BY id;
 -- name: CreateAlert :one
 INSERT INTO alerts (key, severity, title, detail, cause, site_id, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id;
 -- name: ChangeAlert :exec
@@ -125,3 +127,69 @@ SELECT count(*) FROM stacks;
 -- By anybody.
 -- name: AlertWasRead :one
 SELECT EXISTS (SELECT 1 FROM alert_reads WHERE alert_id = ?);
+
+-- name: HoldAlert :exec
+UPDATE alerts SET held = 1 WHERE id = ? AND resolved_at = 0;
+-- name: HeldAlerts :many
+-- Only those whose mute is over, so that the ones still muted don't use up the limit.
+SELECT * FROM alerts a WHERE a.held != 0 AND a.resolved_at = 0
+  AND NOT EXISTS (SELECT 1 FROM alert_mutes m WHERE m.until > CAST(sqlc.arg(now) AS INTEGER) AND (m.site_id IS NULL OR m.site_id = a.site_id)) ORDER BY a.id LIMIT 100;
+-- name: ReleaseAlert :exec
+UPDATE alerts SET held = 0 WHERE id = ?;
+
+-- name: ListMutes :many
+SELECT * FROM alert_mutes WHERE until > sqlc.arg(now);
+-- name: DeleteMute :exec
+DELETE FROM alert_mutes WHERE coalesce(site_id, 0) = CAST(sqlc.arg(site) AS INTEGER);
+-- name: AddMute :exec
+INSERT INTO alert_mutes (site_id, until) VALUES (?, ?);
+-- name: DeleteOldMutes :exec
+DELETE FROM alert_mutes WHERE until <= sqlc.arg(now);
+
+-- name: OpenOutage :one
+SELECT * FROM uptime_outages WHERE check_id = ? AND ended_at = 0;
+-- name: AddOutage :exec
+INSERT INTO uptime_outages (check_id, started_at, confirmed, reason) VALUES (?, ?, ?, ?);
+-- name: ConfirmOutage :exec
+UPDATE uptime_outages SET confirmed = 1, reason = ? WHERE id = ?;
+-- name: EndOutage :exec
+UPDATE uptime_outages SET ended_at = ? WHERE id = ?;
+-- name: DeleteOutage :exec
+DELETE FROM uptime_outages WHERE id = ?;
+-- name: OutagesSince :many
+SELECT * FROM uptime_outages WHERE confirmed != 0 AND (ended_at = 0 OR ended_at > sqlc.arg(since)) ORDER BY started_at DESC LIMIT 10000;
+-- name: CheckOutages :many
+SELECT * FROM uptime_outages WHERE check_id = ? AND confirmed != 0 ORDER BY started_at DESC LIMIT 100;
+-- name: LastPeriod :one
+SELECT * FROM uptime_periods WHERE check_id = ? ORDER BY ended_at DESC, id DESC LIMIT 1;
+-- name: AddPeriod :exec
+INSERT INTO uptime_periods (check_id, started_at, ended_at) VALUES (?, ?, ?);
+-- name: ExtendPeriod :exec
+UPDATE uptime_periods SET ended_at = ? WHERE id = ?;
+-- name: ClosePeriods :exec
+UPDATE uptime_periods SET closed = 1 WHERE check_id = ?;
+-- name: PeriodsSince :many
+SELECT * FROM uptime_periods WHERE ended_at > sqlc.arg(since) ORDER BY check_id, started_at LIMIT 100000;
+-- name: CheckPeriods :many
+SELECT * FROM uptime_periods WHERE check_id = ? AND ended_at > sqlc.arg(since) ORDER BY started_at LIMIT 10000;
+-- name: DeleteOldOutages :exec
+DELETE FROM uptime_outages WHERE ended_at > 0 AND ended_at < ?;
+-- name: DeleteOldPeriods :exec
+DELETE FROM uptime_periods WHERE ended_at < ?;
+
+-- name: ListDomainExpiry :many
+SELECT * FROM domain_expiry ORDER BY domain;
+-- name: AddDomainExpiry :exec
+INSERT INTO domain_expiry (domain) VALUES (?) ON CONFLICT DO NOTHING;
+-- name: SetDomainExpiry :exec
+UPDATE domain_expiry SET expires_at = ?, checked_at = ? WHERE domain = ?;
+-- name: DeleteDomainExpiry :exec
+DELETE FROM domain_expiry WHERE domain = ?;
+-- name: ClearDomainExpiry :exec
+DELETE FROM domain_expiry;
+-- name: AllDomains :many
+SELECT domain FROM site_domains ORDER BY domain LIMIT 5000;
+-- name: StackBusy :one
+-- Whether something is being done with a stack or the site of its app right now.
+SELECT count(*) FROM jobs WHERE (stack_id = sqlc.arg(stack) OR site_id = sqlc.arg(site))
+    AND (state = 'running' OR state = 'queued' AND run_after <= CAST(sqlc.arg(now) AS INTEGER));

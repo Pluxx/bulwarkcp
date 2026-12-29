@@ -23,7 +23,7 @@ const settingPanelApplied = "panel_applied" // see AppliedPanel
 
 // machineSettings describe the server and not what people want from the panel, so they stay those of the server.
 var machineSettings = []string{
-	SettingHostname, SettingHostnameWanted, SettingPanelIPs, SettingSetupIPs, settingPanelApplied, SettingServerIPs, settingFirewallKept, settingFirewallPending, settingBlocks,
+	SettingHostname, SettingHostnameWanted, SettingPanelIPs, SettingSetupIPs, settingPanelApplied, SettingServerIPs, SettingLookUpAddress, settingLookedUpIP, settingFirewallKept, settingFirewallPending, settingBlocks,
 	SettingHTTP2Off, SettingHTTP3Off, settingRestartFor, settingPanelRelease, settingPanelTried, settingRolloutID, settingBenchmarks, SettingPHPWayBack,
 	settingPacksChanged, settingSSHMove, settingProbePlan, settingProbeResults, metrics.TrafficPlanKey, metrics.TrafficMonthsKey,
 }
@@ -94,6 +94,7 @@ func (m *Move) endOpenWork(ctx context.Context) error {
 		m.q.CancelOpenJobs(ctx, db.CancelOpenJobsParams{Error: movedText, FinishedAt: now}),
 		m.q.ResolveOldAlerts(ctx, now),
 		m.q.ForgetDisks(ctx),
+		m.q.DeleteAllDNSRecords(ctx),           // or this server would pull the domains away from the other one, which may still run
 		m.q.DeleteSetting(ctx, refreshSetting), // sites that are on this server get the settings of the backup
 	)
 }

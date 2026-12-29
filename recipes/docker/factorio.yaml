@@ -19,7 +19,7 @@ fields:
   - {name: admins, label: Admins, help: Names of players separated by commas. They are added at each start, type: text, max: 1000, pattern: "[A-Za-z0-9_.-]{1,60}(,[A-Za-z0-9_.-]{1,60})*"}
   - {name: autosave_interval, label: Minutes between autosaves, type: int, default: "10", min: 1, max: 1440}
   - {name: autosave_slots, label: Number of autosaves, help: The oldest one is overwritten, type: int, default: "5", min: 1, max: 100}
-  - {name: auto_pause, label: Pause while nobody plays, type: bool, default: "true"}
+  - {name: auto_pause, label: Pause while nobody plays, help: "The game stands still while nobody is connected, which saves processor time but no memory", type: bool, default: "true"}
   - {name: afk_minutes, label: Minutes until idle players are kicked, help: 0 means never, type: int, default: "0", min: 0, max: 1440}
   - {name: username, label: Name of your Factorio account, help: Only needed for the public list and for updates of mods, type: text, pattern: "[A-Za-z0-9_.-]{1,60}"}
   - {name: token, label: Token of your Factorio account, help: You find it in your profile on factorio.com, type: password, optional: true}
@@ -28,7 +28,8 @@ fields:
 ports:
   - {id: game, label: Game, container: 34197, protocol: udp, host: 34197}
 resources: {memory_mb: 2048, min_memory_mb: 1024, cpu_percent: 200, tasks: 256}
-console: {service: factorio, command: [rcon]}
+# A line without a slash is chat, and the text of a warning can't start with one.
+console: {service: factorio, command: [rcon], say: ["{{text}}"]}
 env:
   GAME_PASSWORD: "{{.game_password}}"
   TOKEN: "{{.token}}"

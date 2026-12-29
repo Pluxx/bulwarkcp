@@ -87,7 +87,7 @@
 {#snippet actionCell(one: Variable)}
   <span class="flex justify-end gap-1">
     <button type="button" class="btn btn-ghost btn-sm" aria-label={t('changeOf', { name: one.name })} onclick={() => edit(one.name)}>{t('change')}</button>
-    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: one.name })} title={t('remove', { name: one.name })} onclick={() => remove(one.name)}><Icon name="trash" /></button>
+    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: one.name })} onclick={() => remove(one.name)}><Icon name="trash" /></button>
   </span>
 {/snippet}
 

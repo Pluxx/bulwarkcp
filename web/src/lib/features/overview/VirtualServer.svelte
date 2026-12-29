@@ -3,9 +3,10 @@
   import { metric as amount, number } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import Icon from '#lib/ui/Icon.svelte';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('overview.virtual', {
-    title: 'Signs of a shared or overloaded host', steal: 'Taken by the host', memory: 'Everything waits for memory', disks: 'Everything waits for disks', killed: 'Ended for lack of memory', swap: 'Swap traffic', latency: 'Time per disk access', firewall: 'Firewall table used', repeated: 'Repeated packets', hour: 'in the last hour',
+    title: 'Host load', steal: 'CPU taken by the host', memory: 'Waiting for memory', disks: 'Waiting for disks', killed: 'Stopped: out of memory', swap: 'Swap traffic', latency: 'Disk access time', firewall: 'Firewall table used', repeated: 'Repeated packets', hour: 'in the last hour',
   });
   /** Metrics that the server marks because it is a virtual one. */
   let { metrics, data }: { metrics: Metric[]; data: Columns } = $props();
@@ -43,7 +44,7 @@
 <h3 class="mt-4 mb-2 text-[13px] font-medium text-muted">{t('title')}</h3>
 <dl class="card grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-3 md:grid-cols-4">
   {#each tiles as { label, note, help, text, bad } (label)}
-    <div class="min-w-0" title={help}>
+    <div class="min-w-0" {...tip(help)}>
       <dt class="text-xs break-words hyphens-auto text-muted">{label}</dt>
       <dd class="mt-0.5 flex flex-wrap items-center gap-x-1.5 {bad ? 'text-warning' : ''}">
         {#if bad}<Icon name="triangle-alert" class="size-3.5" />{/if}<span class="text-[15px] font-semibold whitespace-nowrap tabular-nums">{text}</span>

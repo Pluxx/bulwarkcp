@@ -7,6 +7,7 @@
   import Load from '#lib/ui/Load.svelte';
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import { reachOf } from './ports.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   type Listener = Schemas['Listener'];
   const t = messages('system.ports', {
@@ -26,7 +27,7 @@
 </script>
 
 {#snippet port(listener: Listener)}<span class="font-medium tabular-nums">{listener.port}</span> <span class="text-xs text-subtle">{listener.protocol}</span>{/snippet}
-{#snippet listens(listener: Listener)}<span class={reachOf(listener.address) === 'local' ? 'text-muted' : ''} title={listener.address}>{reach(listener)}</span>{/snippet}
+{#snippet listens(listener: Listener)}<span class={reachOf(listener.address) === 'local' ? 'text-muted' : ''} {...tip(listener.address)}>{reach(listener)}</span>{/snippet}
 
 <p class="text-[13px] text-muted">{t('note')} <a class="link" href="/firewall">{t('firewall')}</a>.</p>
 <Load {query}>

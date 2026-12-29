@@ -116,12 +116,15 @@ ORDER BY id DESC LIMIT 100;
 
 -- Search: the caller filters by access, so only site rows come without a limit.
 -- name: SearchSites :many
-SELECT s.id, s.name, s.state, CAST(coalesce(min(d.domain), '') AS TEXT) AS domain FROM sites s LEFT JOIN site_domains d ON d.site_id = s.id
-WHERE instr(s.name, CAST(sqlc.arg(q) AS TEXT)) > 0 OR instr(d.domain, CAST(sqlc.arg(q) AS TEXT)) > 0 GROUP BY s.id ORDER BY s.name;
+SELECT s.id, s.name, s.state, CAST(coalesce(min(d.domain), '') AS TEXT) AS domain FROM sites s LEFT JOIN site_domains d ON d.site_id = s.id LEFT JOIN site_notes n ON n.site_id = s.id
+WHERE instr(s.name, CAST(sqlc.arg(q) AS TEXT)) > 0 OR instr(d.domain, CAST(sqlc.arg(q) AS TEXT)) > 0
+    OR instr(lower(n.note || ' ' || n.tags), CAST(sqlc.arg(q) AS TEXT)) > 0 GROUP BY s.id ORDER BY s.name;
 -- name: SearchDatabases :many
 SELECT id, site_id, engine, name FROM databases WHERE instr(name, CAST(sqlc.arg(q) AS TEXT)) > 0 ORDER BY name;
 -- name: SearchStacks :many
-SELECT id, name, recipe FROM stacks WHERE instr(name, CAST(sqlc.arg(q) AS TEXT)) > 0 OR instr(lower(recipe), CAST(sqlc.arg(q) AS TEXT)) > 0 ORDER BY name LIMIT 20;
+SELECT s.id, s.name, s.recipe FROM stacks s LEFT JOIN stack_notes n ON n.stack_id = s.id
+WHERE instr(s.name, CAST(sqlc.arg(q) AS TEXT)) > 0 OR instr(lower(s.recipe), CAST(sqlc.arg(q) AS TEXT)) > 0
+    OR instr(lower(n.note || ' ' || n.tags), CAST(sqlc.arg(q) AS TEXT)) > 0 ORDER BY s.name LIMIT 20;
 -- name: SearchUsers :many
 SELECT id, email, name, role FROM users WHERE instr(lower(email || ' ' || name), CAST(sqlc.arg(q) AS TEXT)) > 0 ORDER BY email LIMIT 20;
 

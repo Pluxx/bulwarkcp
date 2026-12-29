@@ -91,6 +91,8 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
   countdown runs with one button to keep the change. Nothing done means the old settings return. A reload doesn't end the trial.
 - **Features that are off** are not shown at all: no greyed-out navigation, no advertising. Only their switch explains them. The one exception is Terminal, which people who can switch it on always see.
 - **Sidebar:** its switch sits at the top left and stays there; below the name is the version. Narrow shows only icons, at the same height as before.
+- **Tooltips:** never the `title` of HTML, which comes late and not for the keyboard. Icon buttons with an `aria-label` have one by themselves; elsewhere spread `tip(text)`
+  from `ui/tip.ts`, or set `data-tip` when it only repeats a text that may be cut off. Nothing important may be found in a tooltip alone: touch has none.
 - **Motion:** soft and slow enough to be seen, only for a change of state, and off with "reduce motion" of the system (only the theme still fades) or
   "Animations" in the account menu, which wins. Curves are in `app.css` (`--o-ease`, `--o-spring`, `--o-fade`): colours fade in 350 ms, moves take 600 ms
   and may overshoot a little, closing takes 280 ms. They start gently: a curve that is half over in the first frames looks like none.

@@ -22,11 +22,11 @@ import (
 const target = "web/src/lib/i18n/sentences.json"
 
 var (
-	folders = []string{"internal/acme", "internal/agent", "internal/api", "internal/apps", "internal/assistant", "internal/auth", "internal/costs", "internal/features", "internal/jobs", "internal/metrics", "internal/netguard", "internal/packs/llm/catalogue.go", "internal/packs/protocol", "internal/pagecache", "internal/panelupdate", "internal/policy", "internal/recipes", "internal/siteconf"}
+	folders = []string{"internal/acme", "internal/agent", "internal/api", "internal/apps", "internal/assistant", "internal/auth", "internal/costs", "internal/dnszone", "internal/features", "internal/jobs", "internal/metrics", "internal/netguard", "internal/packs/llm/catalogue.go", "internal/packs/protocol", "internal/pagecache", "internal/panelupdate", "internal/policy", "internal/recipes", "internal/sftplink", "internal/siteconf"}
 	// Texts of these calls never reach the UI.
 	internalCalls = map[string]bool{"Error": true, "Warn": true, "Info": true, "Debug": true, "New": true, "Errorf": true, "MustCompile": true, "Println": true, "HasPrefix": true}
 	// Their errors are answers to a form or the result of a job. They start with a small letter; the UI looks for the sentence.
-	shownErrors = regexp.MustCompile(`^internal/(apps|auth|jobs|netguard|pagecache|siteconf)/|^internal/acme/upload\.go$|^internal/agent/validate/validate\.go$|^internal/recipes/(render|values)\.go$`)
+	shownErrors = regexp.MustCompile(`^internal/(apps|auth|dnszone|jobs|netguard|pagecache|sftplink|siteconf)/|^internal/acme/upload\.go$|^internal/agent/validate/validate\.go$|^internal/recipes/(render|values)\.go$`)
 	// Findings in a Compose file, which start with a small letter: warn(rule, format, …).
 	composeFindings = map[string]bool{"warn": true, "block": true, "never": true}
 	// What these say, only AI models read.

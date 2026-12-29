@@ -172,12 +172,15 @@ func checkOne(ctx context.Context, d *Deps, c db.UptimeCheck) error {
 	switch {
 	case err != nil, n == 0: // changed or deleted in the meantime
 		return err
-	case result.State == "down": // each time, because it can get worse; an alert that is open already stays as it is
-		return RaiseAlert(ctx, d, uptimeAlert(c, failure))
-	case c.State == "down":
-		return ClearAlert(ctx, d, UptimeKey(c.ID))
 	}
-	return nil
+	// The alert first: the next look sees only the new state and would not close it any more.
+	switch {
+	case result.State == "down": // each time, because it can get worse; an alert that is open already stays as it is
+		err = RaiseAlert(ctx, d, uptimeAlert(c, failure))
+	case c.State == "down":
+		err = ClearAlert(context.WithoutCancel(ctx), d, UptimeKey(c.ID))
+	}
+	return errors.Join(err, recordUptime(ctx, d, c, result.State, result.LastError, start))
 }
 
 func init() {

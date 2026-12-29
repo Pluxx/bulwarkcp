@@ -32,7 +32,7 @@ test('a new workspace gets a console that goes on after leaving it', async ({ pa
   await page.keyboard.type('hello\r');
   await expect(rows(page)).toContainText('you typed: hello');
   await expectAccessible(page);
-  await page.getByRole('link', { name: 'Overview' }).click(); // nothing is lost, so nothing asks
+  await page.getByRole('link', { name: 'Overview', exact: true }).click(); // nothing is lost, so nothing asks
   await expect(page).toHaveURL(/\/$/);
   await page.goBack();
   await expect(page.getByText('Awake', { exact: true })).toBeVisible();

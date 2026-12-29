@@ -15,7 +15,7 @@
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import type { StackPlan } from './stack.ts';
 
-  const t = messages('docker.plan', { stop: 'Stop the stack while it is copied', stopHelp: 'Nobody can use the stack during the copy. If it keeps running instead, a database or game world can be damaged in the backup.' });
+  const t = messages('docker.plan', { stop: 'Stop the stack during the backup', stopHelp: 'Nobody can use the stack during the copy. If it keeps running instead, a database or game world can be damaged in the backup.' });
   /** The fields are a copy: a refresh never overwrites what somebody types. */
   let { stackId, plan, targets }: { stackId: number; plan: StackPlan | null; targets: Target[] } = $props();
   // svelte-ignore state_referenced_locally

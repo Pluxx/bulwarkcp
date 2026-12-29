@@ -19,6 +19,7 @@
   import { saveAccess, usersOptions } from './access.ts';
   import EditUser from './EditUser.svelte';
   import { choosesSites, roleHelp, roleName, ROLES } from './roles.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   type User = Schemas['User'];
   const t = messages('users', {
@@ -72,7 +73,7 @@
   <span class="block text-xs text-muted"><Email email={user.email} /></span>
   {#if user.disabled}<span class="block text-xs text-subtle sm:hidden">{t('disabled')}</span>{/if}
 {/snippet}
-{#snippet role(user: User)}<span title={roleHelp(user.role)}>{roleName(user.role)}</span>{/snippet}
+{#snippet role(user: User)}<span {...tip(roleHelp(user.role))}>{roleName(user.role)}</span>{/snippet}
 {#snippet sites(user: User)}{#if user.customer}{#each usageTexts(user.customer) as text (text)}<span class="block text-xs">{text}</span>{/each}{:else}{choosesSites(user.role) ? t('count', { count: user.site_ids.length }) : t('all')}{/if}{/snippet}
 {#snippet factor(user: User)}{#if factorText(user)}{factorText(user)}{:else}<State state="warning" label={t('missing')} />{/if}{/snippet}
 {#snippet status(user: User)}<State state={user.disabled ? 'disabled' : 'active'} label={user.disabled ? t('disabled') : t('active')} />{/snippet}

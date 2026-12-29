@@ -22,7 +22,7 @@
   import PasswordOnce from './PasswordOnce.svelte';
 
   const t = messages('backups.targets', {
-    label: 'Backup targets', add: 'Add target', intro: 'A target is a place for backups. Each has its own password. The panel uses it to write backups, but you need it to open them when this server is gone.', name: 'Name', repository: 'Address', kind: 'Kind', s3: 'S3 storage', b2: 'Backblaze B2', rest: 'REST server', local: 'This server', gdrive: 'Google Drive', onedrive: 'OneDrive', connected: 'Connected', ended: 'Access ended', again: 'Connect again', againOf: 'Connect {name} again', reconnected: 'Connected again', created: 'Added', check: 'Check', checkText: 'A check looks for damage, reads a part of the data back, and reads the newest snapshot of each site in full, as a restore would. Nothing is restored. Storage providers may charge for the download.', actions: 'Actions', remove: 'Remove {name}',
+    label: 'Backup targets', add: 'Add target', intro: 'A target is a place for backups. Each has its own password. The panel uses it to write backups, but you need it to open them when this server is gone.', name: 'Name', repository: 'Address', kind: 'Kind', s3: 'S3 storage', b2: 'Backblaze B2', sftp: 'SFTP server', rest: 'REST server', local: 'This server', gdrive: 'Google Drive', onedrive: 'OneDrive', connected: 'Connected', ended: 'Access ended', again: 'Connect again', againOf: 'Connect {name} again', reconnected: 'Connected again', created: 'Added', check: 'Check', checkText: 'A check looks for damage, reads a part of the data back, and reads the newest snapshot of each site in full, as a restore would. Nothing is restored. Storage providers may charge for the download.', actions: 'Actions', remove: 'Remove {name}',
     none: 'No backup targets', noneText: 'Add a place for backups, best on another server. Then choose it for each site.', noneAsk: 'An admin can add one.', removeTitle: 'Remove the target {name}?', removeBody: 'The panel forgets its address and password. The backups stay there, and only the password you stored opens them.', removeAction: 'Remove target', removed: 'Target removed',
   });
   const query = createQuery(() => targetsOptions());
@@ -59,7 +59,7 @@
     {#if allowed('startCloudSignIn')}<button type="button" class="btn btn-sm" aria-label={t('againOf', { name: target.name })} onclick={() => (renewing = target)}><Icon name="refresh" />{t('again')}</button>{/if}</span>
   {/if}
 {/snippet}
-{#snippet actions(target: Target)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: target.name })} title={t('remove', { name: target.name })} onclick={() => remove(target)}><Icon name="trash" /></button>{/snippet}
+{#snippet actions(target: Target)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: target.name })} onclick={() => remove(target)}><Icon name="trash" /></button>{/snippet}
 {#snippet addButton()}<button type="button" class="btn btn-sm btn-primary" onclick={() => (adding = true)}><Icon name="plus" />{t('add')}</button>{/snippet}
 
 <p class="max-w-prose text-[13px] text-muted">{t('intro')}</p>

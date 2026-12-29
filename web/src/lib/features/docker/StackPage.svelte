@@ -33,6 +33,7 @@
   import StackOverview from './StackOverview.svelte';
   import StackSettings from './StackSettings.svelte';
   import { stackState } from './words.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('docker.stack', {
     docker: 'Docker', stack: 'Stack', tabs: 'Parts of the stack', overview: 'Overview', logs: 'Logs', console: 'Console', backups: 'Backups', files: 'Files', settings: 'Settings', start: 'Start', stop: 'Stop', restart: 'Restart', restartHelp: 'Restarts the containers, and the Docker service of the stack after an update of Docker', more: 'More actions', update: 'Update images', passwords: 'Show passwords', docs: 'Documentation', history: 'History of settings', remove: 'Delete stack', outdated: 'Docker was updated, but this stack still runs the old version. Restart it to switch over.',
@@ -80,7 +81,7 @@
   {#snippet actions()}
     {#if stack && stack.state !== 'deleting' && !owned}
       {#if stack.state === 'active'}
-        <button type="button" class="btn btn-sm" title={t('restartHelp')} onclick={() => control('restart')}><Icon name="refresh" />{t('restart')}</button>
+        <button type="button" class="btn btn-sm" {...tip(t('restartHelp'))} onclick={() => control('restart')}><Icon name="refresh" />{t('restart')}</button>
         <button type="button" class="btn btn-sm" onclick={() => stop(stack)}><Icon name="square" />{t('stop')}</button>
       {:else}
         <button type="button" class="btn btn-sm btn-primary" onclick={() => control('start')}><Icon name="play" />{t('start')}</button>

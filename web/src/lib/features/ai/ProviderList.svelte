@@ -53,7 +53,7 @@
             {#if usable}<button type="button" class="btn btn-sm" aria-label={t('changeLabel', { name: one.name })} onclick={() => (editing = one)}>{t('change')}</button>
             {:else}<button type="button" class="btn btn-sm" aria-label={t(one.own ? 'setUpLabel' : 'enterLabel', { name: one.name })} onclick={() => (editing = one)}>{t(one.own ? 'setUp' : 'enter')}</button>{/if}
           {/if}
-          {#if isStored(one)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: one.name })} title={t('remove', { name: one.name })} onclick={() => remove(one)}><Icon name="trash" /></button>{/if}
+          {#if isStored(one)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: one.name })} onclick={() => remove(one)}><Icon name="trash" /></button>{/if}
         </div>
       </li>
     {/each}

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -62,5 +63,18 @@ func TestOneTimeOnly(t *testing.T) {
 		if err := checkTime(t.Context(), c.in, now); (err == nil) != c.ok {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestStatesOfSeveralCommands(t *testing.T) {
+	units := map[string]ops.CronRef{"a.service": {ID: 1}, "b.service": {ID: 2}, "c.service": {ID: 3, History: true}, "d.service": {ID: 4}}
+	text := "Id=a.service\nActiveState=failed\nResult=exit-code\nExecMainCode=1\nExecMainStatus=2\nExecMainStartTimestamp=@100\n\n" +
+		"Id=b.service\nActiveState=activating\nResult=success\nExecMainStartTimestamp=@100\n\n" +
+		"Id=c.service\nActiveState=inactive\nResult=success\nExecMainStartTimestamp=\n\n" +
+		"Id=d.service\nActiveState=inactive\nResult=success\nExecMainStartTimestamp=\n"
+	states, forgotten := readStates(text, units)
+	want := []ops.CronState{{ID: 1, Result: "exit-code", ExitCode: 2}, {ID: 2}, {ID: 4}}
+	if !slices.Equal(states, want) || len(forgotten) != 1 || forgotten[0].ID != 3 {
+		t.Errorf("states %+v, forgotten %+v", states, forgotten)
 	}
 }

@@ -53,8 +53,8 @@
   const entries = $derived.by<Entry[]>(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const all: Entry[] = words.length ? [...actions, ...places().map(({ href, ...place }) => ({ ...place, id: `place-${place.id}`, detail: t('goTo'), run: open(href) }))] : actions;
-    // Titles before other words, so that "settings" is the page of that name.
-    const inTitle = (entry: Entry) => words.every((word) => entry.title.toLowerCase().includes(word));
+    // Titles before other words, so that "settings" is the page of that name. From the start of a word: "log out" isn't "About and changelog".
+    const inTitle = (entry: Entry) => words.every((word) => ` ${entry.title.toLowerCase()}`.includes(` ${word}`));
     const own = all.filter((entry) => words.every((word) => `${entry.title} ${entry.words ?? ''}`.toLowerCase().includes(word)));
     const { sites: named, parts } = siteParts(words, sites.data ?? []);
     const entry = ({ href, run, ...part }: (typeof parts)[number], detail = href ? t('goTo') : t('action')): Entry => ({ ...part, detail, run: href ? open(href) : run! });

@@ -4,6 +4,9 @@ import { motion } from './motion.svelte.ts';
 export type ThemeChoice = 'light' | 'dark' | 'system';
 
 const KEY = 'bcp.theme';
+/** Colour of the bar of a phone, the page background of each theme. Keep in step with static/theme.js. */
+const BAR = { light: '#eff1f4', dark: '#0e1013' };
+const paintBar = (shown: 'light' | 'dark') => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR[shown]);
 const systemDark = typeof matchMedia === 'undefined' ? undefined : matchMedia('(prefers-color-scheme: dark)');
 
 function stored(): ThemeChoice {
@@ -44,6 +47,7 @@ class Theme {
     const apply = () => {
       update();
       root.dataset.theme = this.current;
+      paintBar(this.current);
       return tick();
     };
     if (!document.startViewTransition || motion.choice === 'off') return void apply();

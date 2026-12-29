@@ -22,7 +22,7 @@
   const t = messages('changes.card', {
     by: 'Proposed by {who}', assistant: 'the assistant', why: 'Reason given', left: '{time} left to decide', expired: 'The time to decide is over. Nothing was changed.', comment: 'Comment', commentHelp: 'Optional. The agent can read it.', said: 'Comment',
     approve: 'Approve and run', reject: 'Reject', dangerTitle: 'Approve “{summary}”?', dangerBody: 'This deletes or overwrites data and can’t be undone here.', approved: 'Change approved', rejected: 'Change rejected. Nothing was changed.', failed: 'The change failed',
-    log: 'Show log', undo: 'Undo', undoTitle: 'Undo “{summary}”?', undoBody: 'The settings from before this change are put back.', undoAction: 'Undo change', similar: 'Allow the same kind of change for an hour', similarHelp: '{agent} may repeat it on this site without asking.', similarServer: '{agent} may repeat it without asking.',
+    log: 'Show log', undo: 'Undo', undoTitle: 'Undo “{summary}”?', undoBody: 'The settings from before this change are put back.', undoAction: 'Undo change', similar: 'Allow similar changes for an hour', similarHelp: '{agent} may repeat it on this site without asking.', similarServer: '{agent} may repeat it without asking.',
   });
   /** One proposed change: what, why, the difference and the decision. */
   let { change, ondecided }: { change: ChangeSet; ondecided?: (() => void) | undefined } = $props();

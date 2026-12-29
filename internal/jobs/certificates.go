@@ -59,13 +59,18 @@ var (
 func ServerDNS(ctx context.Context, s *store.Store) (acme.Checker, error) {
 	checker := DNS
 	entered, err := s.Setting(ctx, SettingServerIPs)
-	if err != nil || entered == "" {
+	if err != nil {
 		return checker, err
 	}
-	if err := json.Unmarshal([]byte(entered), &checker.Configured); err != nil {
-		return checker, fmt.Errorf("stored addresses of this server: %w", err)
+	if entered != "" {
+		if err := json.Unmarshal([]byte(entered), &checker.Configured); err != nil {
+			return checker, fmt.Errorf("stored addresses of this server: %w", err)
+		}
 	}
-	return checker, nil
+	if len(checker.Configured) == 0 {
+		checker.LookedUp, err = lookedUpAddress(ctx, s)
+	}
+	return checker, err
 }
 
 func CertificateKeyLabel(name string) string { return "certificates:" + name + ":key" }

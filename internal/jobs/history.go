@@ -98,7 +98,7 @@ func siteFromTrash(ctx context.Context, q *db.Queries, box *secrets.Box, id int6
 // CronInput is a stored command in the form in which people enter it.
 func CronInput(c db.CronJob) apigen.CronInput {
 	in := apigen.CronInput{Name: c.Name, Schedule: c.Schedule, Command: []string{}, TimeoutS: int(c.TimeoutS), Enabled: c.Enabled != 0,
-		CatchUp: new(c.CatchUp != 0), OnceAt: &c.OnceAt}
+		CatchUp: new(c.CatchUp != 0), OnceAt: &c.OnceAt, Alert: new(c.Alert != 0)}
 	_ = json.Unmarshal([]byte(c.Command), &in.Command)
 	return in
 }

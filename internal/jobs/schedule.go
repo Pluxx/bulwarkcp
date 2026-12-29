@@ -112,6 +112,8 @@ func init() {
 			d.Store.DeleteOldAudit(ctx, now.AddDate(-1, 0, 0).Unix()),
 			d.Store.DeleteOldRevisions(ctx, now.Add(-history.Keep).Unix()),
 			(&auth.Service{Store: d.Store, Box: d.Box}).CleanUp(ctx),
+			d.Store.DeleteOldOutages(ctx, now.Add(-outagesKept).Unix()),
+			d.Store.DeleteOldPeriods(ctx, now.Add(-outagesKept).Unix()),
 		} {
 			if err != nil {
 				return err

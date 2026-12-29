@@ -222,6 +222,7 @@ func TestCheckStorageHost(t *testing.T) {
 		"rest:https://here.test:8000/a/": true, "s3:https://here.test:9000/bucket": true, "s3:https://metadata.test/bucket": true,
 		"s3:https://both.test/bucket": false, "rest:https://nas.test/": false, "rest:https://empty.test/": false, "rest:https://unknown.test/": false,
 		"b2:here.test:x": false, "gdrive:here.test": false, "onedrive:x": false, "local:here": false, "rest:https://%zz/": false,
+		"sftp://me@here.test:23/a": true, "sftp://me@nas.test/a": false,
 	} {
 		if err := checkStorageHost(t.Context(), repository, lookup); errors.Is(err, validate.ErrStorageIsHere) != refused || (err != nil) != refused {
 			t.Errorf("%s: %v", repository, err)

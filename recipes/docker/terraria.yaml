@@ -21,6 +21,7 @@ console:
   service: terraria
   command: [bash, -c, 'cat > /tmp/console']
   stdin: true
+  say: [say, "{{text}}"]
 env:
   SERVER_PASSWORD: "{{.password}}"
 savegame:

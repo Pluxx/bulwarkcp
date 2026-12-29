@@ -8,7 +8,7 @@
   import UsageBar from '#lib/ui/UsageBar.svelte';
 
   const t = messages('overview.usage', {
-    title: 'Usage', text: 'What you use and what an admin has set as your limits', sites: 'Sites', databases: 'Databases', storage: 'Storage', of: '{used} of {total}', full: 'Limit reached',
+    title: 'Usage', text: 'Your usage and limits', sites: 'Sites', databases: 'Databases', storage: 'Storage', of: '{used} of {total}', full: 'Limit reached',
     trash: 'Sites in the trash count too.', backups: 'Of that backups: {size}', measured: 'Files, databases and backups, as last measured.',
   });
   let { account }: { account: Account } = $props();

@@ -48,7 +48,7 @@ func TestConsoleRoom(t *testing.T) {
 func TestAwakeConsoles(t *testing.T) {
 	slice := t.TempDir()
 	for group, stat := range map[string]string{
-		"bulwarkcpcoding-demo.slice/bulwarkcp-coding-7.service":      "anon 104857600\nfile 999999999\nkernel 5242880\nshmem 0\n",
+		"bulwarkcpcoding-my.demo_1.slice/bulwarkcp-coding-7.service": "anon 104857600\nfile 999999999\nkernel 5242880\nshmem 0\n",
 		"bulwarkcpcoding-demo.slice/bulwarkcp-terminal-3.service":    "anon 1\n",
 		"bulwarkcpcoding-demo.slice/bulwarkcp-coding-x.service":      "anon 1\n",
 		"bulwarkcpcoding-other.slice/bulwarkcp-coding-12.service.d/": "",
@@ -62,7 +62,7 @@ func TestAwakeConsoles(t *testing.T) {
 		}
 	}
 	got, err := consolesBelow(slice)
-	if want := []ops.CodingConsole{{ID: 7, Workspace: "demo", MemoryMB: 105}}; err != nil || !reflect.DeepEqual(got, want) {
+	if want := []ops.CodingConsole{{ID: 7, Workspace: "my-demo_1", MemoryMB: 105}}; err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v, %v", got, err)
 	}
 	if none, err := consolesBelow(filepath.Join(slice, "missing")); err != nil || none == nil || len(none) != 0 {

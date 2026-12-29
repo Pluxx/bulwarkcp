@@ -24,7 +24,7 @@
     now: 'In force', port: 'Port', root: 'Sign-in as root', password: 'Sign-in with a password', no: 'Not allowed', keys: 'Only with a key', yes: 'With a key or a password', allowed: 'Allowed', missing: 'No SSH server is installed',
     admins: 'Accounts that can become root', adminsText: 'Whoever signs in as one of them controls the whole server.', keyCount: 'one key|{count} keys', noKeys: 'No key', noAdmins: 'None found',
     noKey: 'None of these accounts has a key.', noKeyText: 'Sign-in with a password can only be switched off once one of them has a key. To add yours, run this on your computer:',
-    foreign: 'Another setting on this server takes precedence', foreignText: 'It is in a file that the panel does not manage, for example in a “Match” block in /etc/ssh. For some accounts something else may apply than is shown here.',
+    foreign: 'Overridden by another setting', foreignText: 'It is in a file that the panel does not manage, for example in a “Match” block in /etc/ssh. For some accounts something else may apply than is shown here.',
     change: 'Change', passwordHelp: 'Keys are safer: attackers try passwords on every server all day.', badPort: 'Enter a number from 1 to 65535.', highPort: 'Choose a port below 1024. A site could listen on a higher one and pretend to be the SSH server.',
     stuck: 'The previous settings are not back yet', stuckText: 'Nobody confirmed the last change in time, and the server could not take it back so far. The panel goes on trying. The log says why.', log: 'Show log', again: 'Check again',
     save: 'Check the change…', nothing: 'Nothing has changed', onlyOwner: 'Only an owner can change this.',

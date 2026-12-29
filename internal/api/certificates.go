@@ -544,6 +544,13 @@ func (s *Server) CreateDNSAccount(ctx context.Context, in apigen.CreateDNSAccoun
 }
 
 func (s *Server) DeleteDNSAccount(ctx context.Context, in apigen.DeleteDNSAccountRequestObject) (apigen.DeleteDNSAccountResponseObject, error) {
+	records, err := s.Store.CountDNSRecordsOfAccount(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if records > 0 {
+		return nil, problem(http.StatusConflict, "in_use", "The panel keeps DNS records through this account. Remove those domains from the list first.")
+	}
 	uses, err := s.Store.CountDNSAccountUses(ctx, &in.ID)
 	if err != nil {
 		return nil, err

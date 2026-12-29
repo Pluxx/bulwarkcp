@@ -62,7 +62,7 @@
   {#if item.checked}<Icon name="check" />{/if}
 {/snippet}
 
-<button bind:this={floating.button} type="button" class={classes} popovertarget={id} aria-haspopup="menu" aria-expanded={floating.open} aria-label={label} title={label}>
+<button bind:this={floating.button} type="button" class={classes} popovertarget={id} aria-haspopup="menu" aria-expanded={floating.open} aria-label={label} data-tip={label}>
   {#if trigger}{@render trigger()}{:else}<Icon name="ellipsis" />{/if}
 </button>
 <div

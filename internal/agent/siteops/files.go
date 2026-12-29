@@ -282,16 +282,25 @@ func renameNew(root *os.Root, from, to string) error {
 }
 
 func rename(root *os.Root, from, to string, overwrite bool) error {
+	return renameAcross(root, from, root, to, overwrite)
+}
+
+// renameBetween moves an entry from one folder of the site to another, never over something.
+func renameBetween(fromRoot *os.Root, from string, toRoot *os.Root, to string) error {
+	return renameAcross(fromRoot, from, toRoot, to, false)
+}
+
+func renameAcross(fromRoot *os.Root, from string, toRoot *os.Root, to string, overwrite bool) error {
 	flags := uint(unix.RENAME_NOREPLACE)
 	if overwrite {
 		flags = 0
 	}
-	fromDir, err := openDir(root, path.Dir(from))
+	fromDir, err := openDir(fromRoot, path.Dir(from))
 	if err != nil {
 		return err
 	}
 	defer fromDir.Close()
-	toDir, err := openDir(root, path.Dir(to))
+	toDir, err := openDir(toRoot, path.Dir(to))
 	if err != nil {
 		return err
 	}
@@ -306,6 +315,8 @@ func rename(root *os.Root, from, to string, overwrite bool) error {
 		return proto.Errorf("conflict", "%s is a file, not a folder", to)
 	case errors.Is(err, unix.EEXIST):
 		return proto.Errorf("conflict", "%s exists already", to)
+	case errors.Is(err, unix.EXDEV):
+		return proto.Errorf("conflict", "%s is on another file system and cannot be moved there", from)
 	case errors.Is(err, unix.EINVAL):
 		return proto.Errorf("invalid", "a folder cannot be moved into itself")
 	case err != nil:

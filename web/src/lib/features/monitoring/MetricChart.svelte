@@ -72,7 +72,7 @@
 
 <div class="metric card min-w-0 p-4" role="group" aria-labelledby="{id}-title">
   <div class="mb-1 flex h-6 items-center gap-2">
-    <h3 id="{id}-title" class="min-w-0 truncate text-[13px] font-semibold" title={spec.title}>{spec.title}</h3>
+    <h3 id="{id}-title" class="min-w-0 truncate text-[13px] font-semibold" data-tip={spec.title}>{spec.title}</h3>
     <Popover class="btn btn-ghost btn-sm btn-icon -ms-1.5" align="start" label={t('about', { title: spec.title })}>
       {#snippet trigger()}<Icon name="info" />{/snippet}
       {#snippet children()}
@@ -86,7 +86,7 @@
     </Popover>
     {#if spec.warn !== undefined && peak >= spec.warn}<span class="badge badge-warning"><Icon name="triangle-alert" />{t('high')}</span>{/if}
     <span class="ms-auto text-xs whitespace-nowrap text-subtle">{hovered !== null && data.at[hovered] ? dateTime(data.at[hovered]!) : ''}</span>
-    <button type="button" class="btn btn-ghost btn-sm btn-icon -me-1.5" aria-pressed={asTable} aria-label={t('table', { title: spec.title })} title={t('table', { title: spec.title })} onclick={() => (asTable = !asTable)}>
+    <button type="button" class="btn btn-ghost btn-sm btn-icon -me-1.5" aria-pressed={asTable} aria-label={t('table', { title: spec.title })} onclick={() => (asTable = !asTable)}>
       <Icon name="table" />
     </button>
   </div>
@@ -97,7 +97,7 @@
     {:else}
       {#each lines as line, i (i)}
         <p class="min-w-0 text-xs leading-4.5">
-          <span class="flex items-center gap-1 text-muted"><span class="h-0.5 w-2.5 shrink-0 {COLORS[i]}"></span><span class="truncate" title={line.label}>{line.label}</span></span>
+          <span class="flex items-center gap-1 text-muted"><span class="h-0.5 w-2.5 shrink-0 {COLORS[i]}"></span><span class="truncate" data-tip={line.label}>{line.label}</span></span>
           <span class="block truncate text-[13px] font-semibold tabular-nums">{show(valueAt(line.values))}</span>
         </p>
       {/each}

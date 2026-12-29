@@ -9,11 +9,12 @@
 
   const t = messages('backups.password', {
     title: 'Store this password now', lead: 'Without this password nobody can open the backups: not you, not an admin and not the storage provider.', why: 'The panel shows it only this once. If this server is lost, you need it to get your data back, so keep it somewhere else: in a password manager or on paper.',
-    password: 'Password of the repository {name}', copy: 'Copy', download: 'Download as text', stored: 'I have stored the password outside this server', done: 'Done', fileTitle: 'Password of a BulwarkCP backup repository (restic)', fileWarning: 'Without this password the backups cannot be opened. Keep it outside the server.',
+    password: 'Password of the repository {name}', copy: 'Copy', download: 'Download as text', stored: 'Password stored outside this server', done: 'Done', fileTitle: 'Password of a BulwarkCP backup repository (restic)', fileWarning: 'Without this password the backups cannot be opened. Keep it outside the server.',
+    publicKey: 'Key of the panel for the SFTP server', publicKeyHelp: 'Add this line to the file .ssh/authorized_keys of the SFTP user, or in the settings of the storage. Before that no backup can run. It is not a secret.',
     zipLead: 'Without this password nobody can open the new ZIP files: not you and not an admin.', zipPassword: 'Password of the ZIP files of {name}', zipTitle: 'Password of the BulwarkCP backups as ZIP files',
   });
   /** Without `repository` it is the password of ZIP files. `label`: instead of the name of the repository. */
-  let { name, repository, label: own, password, ondone }: { name: string; repository?: string; label?: string; password: string; ondone: () => void } = $props();
+  let { name, repository, label: own, password, publicKey, ondone }: { name: string; repository?: string; label?: string; password: string; publicKey?: string; ondone: () => void } = $props();
   const label = $derived(own ?? (repository ? t('password', { name }) : t('zipPassword', { name })));
   let stored = $state(false);
 
@@ -38,6 +39,14 @@
       </div>
     </section>
     <p class="text-[13px] text-muted">{t('why')}</p>
+    {#if publicKey}
+      <section class="border border-border" aria-label={t('publicKey')}>
+        <h3 class="border-b border-border px-3 py-2 text-xs text-muted">{t('publicKey')}</h3>
+        <p class="p-3 font-mono text-xs break-all select-all">{publicKey}</p>
+        <div class="flex flex-wrap items-center gap-2 border-t border-border p-2"><CopyButton value={publicKey} label={t('copy')} text /></div>
+      </section>
+      <p class="text-[13px] text-muted">{t('publicKeyHelp')}</p>
+    {/if}
     <Checkbox label={t('stored')} bind:checked={stored} />
   </div>
   {#snippet footer()}<button type="button" class="btn btn-primary" disabled={!stored} onclick={ondone}>{t('done')}</button>{/snippet}

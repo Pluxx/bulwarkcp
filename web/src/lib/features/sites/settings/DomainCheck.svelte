@@ -10,7 +10,7 @@
   import State from '#lib/ui/State.svelte';
   import { domainRows } from './domains.ts';
 
-  const t = messages('sites.domainCheck', { title: 'Domain check', text: 'Address, certificate and mail records of the saved domains, asked when you press the button', check: 'Check domains', again: 'Check again', missing: 'Missing', none: 'This site has no domain that can be checked.' });
+  const t = messages('sites.domainCheck', { title: 'Domain check', text: 'Address, certificate and mail records of the saved domains', check: 'Check domains', again: 'Check again', missing: 'Missing', none: 'This site has no domain that can be checked.' });
   let { id }: { id: number } = $props();
   /** Only the button asks: every look is a dozen DNS requests per domain. */
   const query = createQuery(() => ({ queryKey: keys.siteLooks(id, 'domains'), queryFn: ({ signal }) => ok(api.GET('/sites/{site_id}/domain-check', { params: { path: { site_id: id } }, signal })), enabled: false, retry: false }));

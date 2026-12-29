@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"unicode"
 
 	"golang.org/x/crypto/ssh"
 
@@ -106,6 +107,9 @@ type FetchIn struct {
 // FetchReport goes to stderr as one line of JSON after ReportPrefix. stdout carries the files.
 type FetchReport struct {
 	Commit string `json:"commit,omitempty"`
+	// Subject and Author come with the commit. Both are text of the repository, see CommitText.
+	Subject string `json:"subject,omitempty"`
+	Author  string `json:"author,omitempty"`
 	// KnownHosts is set when ssh met a new host.
 	KnownHosts string       `json:"known_hosts,omitempty"`
 	Error      *proto.Error `json:"error,omitempty"`
@@ -153,12 +157,55 @@ func Fetch(ctx context.Context, in FetchIn, w io.Writer, report func(FetchReport
 	if !commitHash.MatchString(commit) {
 		return errors.New("git returned no commit id")
 	}
-	report(FetchReport{Commit: commit})
+	found := FetchReport{Commit: commit}
+	found.Author, found.Subject = commitAbout(git, commit)
+	report(found)
 	return copyArchive(w, func(out io.Writer) error {
 		// --worktree-attributes: a bare repository has none, so export-ignore and the like do not change the files.
 		_, err := git(out, "archive", "--worktree-attributes", "--format=tar", commit)
 		return err
 	})
+}
+
+// commitAbout returns the author's name and the first line of the message. Without them a deploy works all the same.
+func commitAbout(git gitCommand, commit string) (author, subject string) {
+	out := &head{max: 64 << 10} // a message can be as large as the repository wants
+	if _, err := git(out, "log", "-1", "--no-show-signature", "--format=%an%x00%B", commit, "--"); err != nil {
+		return "", ""
+	}
+	author, message, _ := strings.Cut(string(out.data), "\x00")
+	subject, _, _ = strings.Cut(strings.TrimLeft(message, "\r\n"), "\n")
+	return CommitText(author), CommitText(subject)
+}
+
+// head keeps the start of what is written to it.
+type head struct {
+	data []byte
+	max  int
+}
+
+func (h *head) Write(p []byte) (int, error) {
+	h.data = append(h.data, p[:min(len(p), h.max-len(h.data))]...)
+	return len(p), nil
+}
+
+const maxCommitText = 200 // characters
+
+// CommitText makes text of a repository fit to be shown: one line of at most 200 characters without control characters.
+func CommitText(s string) string {
+	s = strings.TrimSpace(strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t':
+			return ' '
+		case unicode.IsControl(r), unicode.In(r, unicode.Bidi_Control, unicode.Zl, unicode.Zp):
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, "")))
+	if r := []rune(s); len(r) > maxCommitText {
+		return string(r[:maxCommitText])
+	}
+	return s
 }
 
 type gitCommand func(out io.Writer, args ...string) (string, error)

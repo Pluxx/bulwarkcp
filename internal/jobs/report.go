@@ -102,6 +102,18 @@ func reportAlerts(ctx context.Context, d *Deps, since int64) ([]string, error) {
 	return lines, err
 }
 
+// reportFailingCommands names the scheduled commands whose last run failed.
+func reportFailingCommands(ctx context.Context, d *Deps) ([]string, error) {
+	rows, err := d.Store.ListAlerts(ctx, 1)
+	var lines []string
+	for _, a := range rows {
+		if strings.HasPrefix(a.Key, cronAlertPrefix) && a.ResolvedAt == 0 {
+			lines = append(lines, a.Title)
+		}
+	}
+	return lines, err
+}
+
 // reportFailedJobs counts by kind: titles may hold what people typed.
 func reportFailedJobs(ctx context.Context, d *Deps, since int64) ([]string, error) {
 	rows, err := d.Store.ListJobs(ctx, db.ListJobsParams{State: new("failed")})
@@ -216,7 +228,8 @@ func reportText(ctx context.Context, d *Deps, since int64, now time.Time) (strin
 	stacks, errStacks := listLastStackBackups(ctx, d)
 	updates, errUpdates := PendingUpdates(ctx, d.Store)
 	logs, errLogs := reportLogCheck(ctx, d, since)
-	if err := errors.Join(errAlerts, errJobs, errCertificates, errBackups, errStacks, errUpdates, errLogs); err != nil {
+	commands, errCommands := reportFailingCommands(ctx, d)
+	if err := errors.Join(errCommands, errAlerts, errJobs, errCertificates, errBackups, errStacks, errUpdates, errLogs); err != nil {
 		return "", err
 	}
 	var b strings.Builder
@@ -229,6 +242,9 @@ func reportText(ctx context.Context, d *Deps, since int64, now time.Time) (strin
 	b.WriteString(logs)
 	b.WriteString("Disk space: " + strings.Join(diskSpace(), "; ") + "\n")
 	section(&b, "Alerts", alerts)
+	if len(commands) > 0 {
+		section(&b, "Scheduled commands that fail", commands)
+	}
 	section(&b, "Kinds of jobs that failed", failed)
 	section(&b, "Certificates that expire soon", certificates)
 	section(&b, "Last backup of each site", backups)

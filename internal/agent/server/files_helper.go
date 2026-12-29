@@ -142,7 +142,8 @@ var helperLimits = map[string]helperLimit{
 	"archive": {long: true}, "extract": {long: true}, "scan": {long: true},
 	"backup-clean": {long: true}, "clone-swap": {long: true}, "clone-drop": {long: true}, "release-prune": {long: true}, "release-discard": {long: true},
 	"release-prepare": {long: true}, "wordpress-discard": {long: true}, "app-prepare": {long: true}, "app-activate": {long: true}, "app-discard": {long: true},
-	"search": {time: time.Minute}, "delete": {time: 2 * time.Minute},
+	"search": {time: time.Minute}, "delete": {time: 2 * time.Minute}, "move-many": {time: 2 * time.Minute},
+	"remove-many": {time: 5 * time.Minute}, "trash-drop": {long: true},
 	"site-prepare": {time: 2 * time.Minute}, // sets the ACL of all files the first time
 }
 

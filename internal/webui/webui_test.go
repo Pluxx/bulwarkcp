@@ -20,6 +20,7 @@ var dist = fstest.MapFS{
 	"_app/immutable/start.x1.js.br": {Data: []byte("start as brotli")},
 	"_app/immutable/start.x1.js.gz": {Data: []byte("start as gzip")},
 	"_app/version.json":             {Data: []byte("{}")},
+	"manifest.webmanifest":          {Data: []byte("{}")},
 }
 
 func packs(context.Context) []string { return []string{"de"} }
@@ -45,6 +46,7 @@ func TestHandler(t *testing.T) {
 		{"gzip", "/_app/immutable/start.x1.js", "gzip", 200, "start as gzip", js, "gzip", year},
 		{"brotli refused", "/_app/immutable/start.x1.js", "br;q=0, gzip;q=0.5", 200, "start as gzip", js, "gzip", year},
 		{"uncompressed", "/_app/immutable/start.x1.js", "", 200, "start", js, "", year},
+		{"app manifest", "/manifest.webmanifest", "", 200, "{}", "application/manifest+json", "", "no-cache"},
 		{"no compressed file", "/theme.js", "br, gzip", 200, "theme", js, "", "no-cache"},
 		{"root", "/", "", 200, "<!doctype html>", html, "", "no-cache"},
 		{"route of the UI", "/sites/3", "br", 200, "html as brotli", html, "br", "no-cache"},

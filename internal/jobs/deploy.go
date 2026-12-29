@@ -126,9 +126,13 @@ func deploy(ctx context.Context, r *Run, a SiteArgs) error {
 	if err != nil {
 		return err
 	}
-	now, commit, err := release(ctx, r, site, d, before)
+	now, made, err := release(ctx, r, site, d, before)
 	if err != nil {
 		return err
+	}
+	commit := made.Commit
+	if err := recordRelease(ctx, r, a.SiteID, now, made); err != nil {
+		r.Printf("The commit of release %s is not shown: %v", now, err)
 	}
 	previous, err := recordDeploy(ctx, r, a.SiteID, commit)
 	if err != nil {
@@ -148,21 +152,32 @@ func deploy(ctx context.Context, r *Run, a SiteArgs) error {
 	return errors.Join(err, events.Publish(context.WithoutCancel(ctx), r.Store, events.Event{Type: "site", SiteID: &a.SiteID, Data: map[string]any{"id": a.SiteID}}))
 }
 
+// recordRelease says in the log what was deployed and keeps it for the list of releases.
+func recordRelease(ctx context.Context, r *Run, siteID int64, release string, made ops.SiteDeployOut) error {
+	r.Printf("Commit %.7s by %s: %s", made.Commit, made.Author, made.Subject)
+	return r.Store.Tx(ctx, func(q *db.Queries) error {
+		if err := q.SaveGitRelease(ctx, db.SaveGitReleaseParams{SiteID: siteID, ReleaseID: release, CommitID: made.Commit, Subject: made.Subject, Author: made.Author}); err != nil {
+			return err
+		}
+		return q.PruneGitReleases(ctx, siteID)
+	})
+}
+
 // release has the agent fetch, build and activate the code. It returns the name of the release.
-func release(ctx context.Context, r *Run, site db.Site, d db.GitDeploy, before stateBefore) (name, commit string, err error) {
+func release(ctx context.Context, r *Run, site db.Site, d db.GitDeploy, before stateBefore) (name string, made ops.SiteDeployOut, err error) {
 	ref, err := fullRef(ctx, r.Store.Queries, d)
 	if err != nil {
-		return "", "", err
+		return "", made, err
 	}
 	in := ops.SiteDeployIn{Name: site.Name, Repository: d.Repository, Ref: ref, Release: time.Now().UTC().Format(releaseFormat), Keep: max(int(d.Keep), before.keep)}
 	if in.KeyOf, err = KeySite(ctx, r.Store.Queries, d); err != nil {
-		return "", "", err
+		return "", made, err
 	}
 	if err := json.Unmarshal([]byte(d.Build), &in.Build); err != nil {
-		return "", "", fmt.Errorf("read the build steps: %w", err)
+		return "", made, fmt.Errorf("read the build steps: %w", err)
 	}
 	if err := json.Unmarshal([]byte(d.Shared), &in.Shared); err != nil {
-		return "", "", fmt.Errorf("read the shared paths: %w", err)
+		return "", made, fmt.Errorf("read the shared paths: %w", err)
 	}
 	out, err := r.Agent.SiteDeploy(ctx, in)
 	if ops.ErrorCode(err) == "conflict" { // release ids count seconds: the previous deploy may have taken this one
@@ -170,7 +185,7 @@ func release(ctx context.Context, r *Run, site db.Site, d db.GitDeploy, before s
 		in.Release = time.Now().UTC().Format(releaseFormat)
 		out, err = r.Agent.SiteDeploy(ctx, in)
 	}
-	return in.Release, out.Commit, err
+	return in.Release, out, err
 }
 
 const maxReleases = 20 // that the agent keeps

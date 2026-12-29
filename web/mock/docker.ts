@@ -41,6 +41,20 @@ export const dockerHandlers = {
     const stack = find(world.stacks, params.id);
     return startJob(world, 'stack.upgrade', `Update the app of stack ${stack.name}`, { stackId: stack.id, onDone: () => (delete stack.app_update, world.emit('stack', { id: stack.id })) });
   },
+  setStackRestart({ world, params, body }) {
+    if (body.warn && !/^[\p{L}\p{Nd}{]/u.test(body.message)) throw new MockError(422, 'invalid', 'Use letters, numbers, spaces and .,:;!?()\'+- only.', 'message');
+    find(world.stacks, params.id).restart = body;
+  },
+  measureStackDisk({ world, params }) {
+    const stack = find(world.stacks, params.id);
+    const measured = () => ((stack.disk = { volumes: 3 * 1024 ** 3, images: 2 * 1024 ** 3, project: 40 * 1024 ** 2, measured_at: world.now() }), world.emit('stack', { id: stack.id }));
+    return startJob(world, 'stack.sizes', `Measure the disk space of stack ${stack.name}`, { onDone: measured });
+  },
+  cleanStack({ world, params }) {
+    const stack = find(world.stacks, params.id);
+    const cleaned = () => (stack.disk && (stack.disk = { ...stack.disk, images: 1024 ** 3 }), world.emit('stack', { id: stack.id }));
+    return startJob(world, 'stack.clean', `Clean up stack ${stack.name}`, { stackId: stack.id, onDone: cleaned });
+  },
   setStackAutoUpdate({ world, params, body }) {
     find(world.stacks, params.id).auto_update = body;
   },

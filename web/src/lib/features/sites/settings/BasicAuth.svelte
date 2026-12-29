@@ -56,7 +56,7 @@
       <li class="flex items-center gap-2 px-4 py-1.5 text-[13px]">
         <span class="min-w-0 flex-1 truncate font-mono">{name}</span>
         <button type="button" class="btn btn-ghost btn-sm" aria-label={t('changeOf', { user: name })} onclick={() => open(name)}>{t('change')}</button>
-        <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { user: name })} title={t('remove', { user: name })} onclick={() => remove(name)}><Icon name="trash" /></button>
+        <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { user: name })} onclick={() => remove(name)}><Icon name="trash" /></button>
       </li>
     {/each}
   </ul>

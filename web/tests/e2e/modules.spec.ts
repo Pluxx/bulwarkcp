@@ -30,7 +30,7 @@ test('backups of a stack: schedule, a backup now and the way back', async ({ pag
   await page.goto('/docker/1?tab=backups');
   await expect(page.getByText('This stack has no backups.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back up now' })).toHaveCount(0);
-  await expect(page.getByRole('checkbox', { name: 'Stop the stack while it is copied' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Stop the stack during the backup' })).toBeChecked();
   await page.getByLabel('Daily', { exact: true }).fill('0');
   await page.getByRole('button', { name: 'Save schedule' }).click();
   await expect(page.getByText('Enter 1 to 365.')).toBeVisible();

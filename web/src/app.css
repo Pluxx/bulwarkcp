@@ -453,6 +453,9 @@
   /* Overlays */
   .popover { background: var(--o-surface); border: 1px solid color-mix(in oklab, var(--o-border-strong) 40%, var(--o-border)); box-shadow: var(--o-shadow); color: var(--o-fg); border-radius: 5px; }
   .popover[popover] { position: fixed; inset: auto; margin: 0; padding: 0; }
+  .tip[popover] { --panel-width: 22rem; width: max-content; padding: 0.25rem 0.5rem; font-size: 12px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; opacity: 0; transition: opacity .12s; }
+  .tip:popover-open { opacity: 1; }
+  @starting-style { .tip:popover-open { opacity: 0; } }
   /* Opens from its button (place.ts sets the corner) and closes faster than it opens. */
   .menu { opacity: 0; scale: .94; pointer-events: none; transition: opacity .28s ease-in-out, scale .28s ease-in-out, overlay .28s allow-discrete, display .28s allow-discrete; }
   .menu:popover-open { opacity: 1; scale: 1; pointer-events: auto; transition: opacity var(--o-fade), scale var(--o-move) var(--o-spring-soft); }

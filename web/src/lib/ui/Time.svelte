@@ -11,6 +11,7 @@
 <script lang="ts">
   import { dateTime, relative } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
+  import { tip } from './tip.ts';
 
   const t = messages('ui.time', { never: 'never' });
   /** Unix seconds as "3 minutes ago", with the exact time as tooltip. 0 means never. */
@@ -23,4 +24,4 @@
   });
 </script>
 
-{#if at}<time datetime={new Date(at * 1000).toISOString()} title={dateTime(at)}>{text}</time>{:else}{text}{/if}
+{#if at}<time datetime={new Date(at * 1000).toISOString()} {...tip(dateTime(at))}>{text}</time>{:else}{text}{/if}

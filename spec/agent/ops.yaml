@@ -54,6 +54,30 @@ types:
     name: {type: string}
     problem: {type: string, enum: [missing, changed, stopped, failed, wrong_rights]}
     fixable: {type: bool}
+  CronRef:
+    site: {type: string, rule: SiteName}
+    id: {type: int64, min: 1}
+    history: {type: bool, optional: true} # look in the journal when systemd has forgotten the unit
+  CronState:
+    id: {type: int64}
+    result: {type: string} # empty while it runs or when nothing is known
+    exit_code: {type: int}
+  FileResult: # what happened to one of several names; no error means it worked
+    name: {type: string}
+    error: {type: string}
+  TrashEntry:
+    id: {type: string}
+    path: {type: string} # where it was, below the app folder
+    dir: {type: bool}
+    link: {type: bool}
+    size: {type: int64} # 0 for a folder
+    deleted: {type: int64}
+  SnapshotEntry:
+    name: {type: string}
+    dir: {type: bool}
+    link: {type: bool}
+    size: {type: int64}
+    modified: {type: int64}
   SlowPage:
     path: {type: string} # without its query
     count: {type: int64}
@@ -230,6 +254,7 @@ types:
     time: {type: string}
     size: {type: int64}
     host: {type: string} # differs between panels that use one repository
+    kept: {type: bool, optional: true} # marked to be kept for good
   RestorePath:
     path: {type: string, rule: RelPath}
   Mount:
@@ -707,6 +732,8 @@ ops:
       key_of: {type: string, rule: SiteName, optional: true} # fetch with the deploy key of this site; the key itself is never copied
     output:
       commit: {type: string}
+      subject: {type: string} # first line of the commit message: text of the repository, without control characters
+      author: {type: string} # its name, not its address
   site.releases:
     doc: Releases of a Git-deployed site and the active one.
     input:
@@ -963,13 +990,63 @@ ops:
     output:
       matches: {type: "[]string"}
       truncated: {type: bool}
+  file.move_many:
+    doc: Move several entries of one folder into another. Nothing is replaced.
+    mutates: true
+    timeout: 120
+    input:
+      site: {type: string, rule: SiteName}
+      folder: {type: string, rule: FilePath}
+      names: {type: "[]string", rule: FileName, min_items: 1, max_items: 200}
+      to: {type: string, rule: FilePath}
+    output:
+      results: {type: "[]FileResult"}
+  file.remove_many:
+    doc: Move several entries of one folder into the site's trash, or delete them for good.
+    mutates: true
+    timeout: 900
+    input:
+      site: {type: string, rule: SiteName}
+      folder: {type: string, rule: FilePath}
+      names: {type: "[]string", rule: FileName, min_items: 1, max_items: 200}
+      permanent: {type: bool}
+    output:
+      results: {type: "[]FileResult"}
+  file.trash_list:
+    doc: What is in the trash of a site, newest first.
+    input:
+      site: {type: string, rule: SiteName}
+    output:
+      entries: {type: "[]TrashEntry"}
+      truncated: {type: bool}
+  file.trash_restore:
+    doc: Put entries of the trash back where they were. Nothing is replaced.
+    mutates: true
+    timeout: 300
+    input:
+      site: {type: string, rule: SiteName}
+      ids: {type: "[]string", rule: TrashEntry, min_items: 1, max_items: 200}
+    output:
+      results: {type: "[]FileResult"}
+  file.trash_drop:
+    doc: Delete entries of the trash for good, those named, those older than a time, or all.
+    mutates: true
+    timeout: 1800
+    input:
+      site: {type: string, rule: SiteName}
+      ids: {type: "[]string", rule: TrashEntry, max_items: 200, optional: true}
+      before: {type: int64, min: 0, optional: true} # entries deleted before this time
+      all: {type: bool, optional: true}
+    output:
+      removed: {type: int}
   file.archive:
-    doc: Pack a file or folder into a zip next to it.
+    doc: Pack a file or folder into a zip next to it, or several entries of a folder into one zip inside it.
     mutates: true
     timeout: 900
     input:
       site: {type: string, rule: SiteName}
       path: {type: string, rule: FilePath}
+      names: {type: "[]string", rule: FileName, max_items: 200, optional: true} # of the folder path
   file.extract:
     doc: Unpack a zip into a new folder next to it. Links and paths outside are refused.
     mutates: true
@@ -1012,6 +1089,13 @@ ops:
       next_run: {type: string}
       result: {type: string}
       exit_code: {type: int}
+
+  cron.states:
+    doc: How the last run of many scheduled commands ended.
+    input:
+      commands: {type: "[]CronRef", max_items: 2000}
+    output:
+      states: {type: "[]CronState"}
 
   firewall.apply:
     doc: Load the firewall rules. They revert after 60 seconds unless firewall.confirm is called.
@@ -1121,7 +1205,39 @@ ops:
       cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
       snapshot: {type: string, rule: SnapshotID}
       in_place: {type: bool}
+      path: {type: string, rule: FilePath, optional: true, doc: "Only this file or folder below the site's app folder, into the copy folder. Not with in_place"}
       max_bytes: {type: int64, min: 0, max: 1099511627776000, optional: true, doc: "What the site may still take, 0 without a limit. In place, the size of its files comes on top"}
+  backup.browse:
+    doc: One folder of the site's files in a snapshot, a part at a time.
+    timeout: 120
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      snapshot: {type: string, rule: SnapshotID}
+      path: {type: string, rule: FilePath}
+      offset: {type: int, min: 0, max: 1000000, optional: true}
+    output:
+      entries: {type: "[]SnapshotEntry"}
+      next: {type: int, doc: "Offset of the next part, 0 if this is the last"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.keep:
+    doc: Mark a snapshot to be kept for good, or lift that. Nothing is deleted. The snapshot gets a new ID.
+    mutates: true
+    timeout: 1800
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      snapshot: {type: string, rule: SnapshotID}
+      keep: {type: bool}
+    output:
+      snapshot: {type: string, doc: "Its ID afterwards"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
   backup.zip:
     doc: Pack the files and database dumps of a site into one ZIP, which waits in a folder of the agent until backup.zip_drop.
     mutates: true
@@ -1299,6 +1415,23 @@ ops:
     timeout: 300
     input:
       name: {type: string, rule: StackName}
+  stack.disk:
+    doc: Count what the volumes, the images and the project folder of a stack take on the disk. Works without its Docker.
+    timeout: 900
+    input:
+      name: {type: string, rule: StackName}
+    output:
+      volumes: {type: int64}
+      images: {type: int64, doc: "All that Docker keeps besides volumes: layers, build cache and containers"}
+      project: {type: int64}
+  stack.clean:
+    doc: Delete the images of a stack that no container and no line of its project needs, and its build cache. Never volumes.
+    mutates: true
+    timeout: 900
+    input:
+      name: {type: string, rule: StackName}
+    output:
+      freed: {type: int64}
   stack.backup:
     doc: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
     mutates: true

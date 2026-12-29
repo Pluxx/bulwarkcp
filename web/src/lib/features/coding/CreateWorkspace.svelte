@@ -8,11 +8,11 @@
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextField from '#lib/ui/TextField.svelte';
 
-  const t = messages('coding.create', { title: 'Create workspace', name: 'Name', help: 'Projects in the same workspace can read each other.', bad: 'Use 1 to 24 lowercase letters and digits, starting with a letter.', cancel: 'Cancel' });
+  const t = messages('coding.create', { title: 'Create workspace', name: 'Name', help: 'Projects in the same workspace can read each other.', bad: 'Use 1 to 24 lowercase letters, digits, - and _, starting with a letter and not ending with - or _.', cancel: 'Cancel' });
   let { onclose }: { onclose: () => void } = $props();
   let name = $state('');
   const form = new Form(async () => {
-    if (!form.check({ name: !/^[a-z][a-z0-9]{0,23}$/.test(name) && t('bad') })) return;
+    if (!form.check({ name: !/^[a-z](?:[a-z0-9_-]{0,22}[a-z0-9])?$/.test(name) && t('bad') })) return;
     await startJob(ok(api.POST('/coding/workspaces', { body: { name } })));
     onclose();
   }, ['name']);

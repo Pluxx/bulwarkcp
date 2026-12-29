@@ -236,6 +236,22 @@ func checkSHA256(file, want string) error {
 	return nil
 }
 
+// unpackRelease unpacks a .tar.gz whose checksum was right into an empty folder. In a unit of its own: the agent's RestrictSUIDSGID=
+// refuses openat2, which the tar of Ubuntu 26.04 needs. Without rights beyond those of the owner, tar writes no set-user-ID files here.
+func unpackRelease(ctx context.Context, archive, target string, strip int) error {
+	f, err := os.Open(archive)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = exec.Host(ctx, exec.Cmd{Bin: exec.Tar, Stdin: f, Args: []string{
+		"--extract", "--gzip", "--no-same-owner", "--no-same-permissions", fmt.Sprintf("--strip-components=%d", strip), "--directory", target, "--file=-",
+	}},
+		"PrivateNetwork=yes", "RestrictAddressFamilies=AF_UNIX", "CapabilityBoundingSet=", "NoNewPrivileges=yes", "UMask=0022", "ProtectSystem=strict",
+		"ReadWritePaths="+target, "ProtectHome=yes", "PrivateTmp=yes", "PrivateDevices=yes", "MemoryMax=512M")
+	return err
+}
+
 func unpackNode(ctx context.Context, archive, target string) error {
 	if err := os.MkdirAll(nodeDir, 0o755); err != nil {
 		return err
@@ -245,8 +261,7 @@ func unpackNode(ctx context.Context, archive, target string) error {
 		return err
 	}
 	defer os.RemoveAll(unpacked) // no effect after the rename
-	args := []string{"--extract", "--gzip", "--no-same-owner", "--strip-components=1", "--directory", unpacked, "--file", archive}
-	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Tar, Args: args}); err != nil {
+	if err := unpackRelease(ctx, archive, unpacked, 1); err != nil {
 		return err
 	}
 	if err := os.Chmod(unpacked, 0o755); err != nil { //nolint:forbidigo // a folder; only root can change nodeDir

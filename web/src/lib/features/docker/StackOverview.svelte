@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
+  import NotesSection from '#lib/features/notes/NotesSection.svelte';
   import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
@@ -11,6 +12,8 @@
   import UsageBar from '#lib/ui/UsageBar.svelte';
   import State from '#lib/ui/State.svelte';
   import RecipeNotes from './RecipeNotes.svelte';
+  import StackDisk from './StackDisk.svelte';
+  import StackRestarts from './StackRestarts.svelte';
   import StackImages from './StackImages.svelte';
   import StackUpdate from './StackUpdate.svelte';
   import type { Recipe, Stack } from './stack.ts';
@@ -64,6 +67,7 @@
         </ul>
       {:else}<p class="px-4 py-3 text-[13px] text-muted">{t('noPorts')}</p>{/if}
     </Section>
+    {#if allowed('getStackNotes')}<NotesSection kind="stack" id={stack.id} editable={allowed('setStackNotes')} />{/if}
     <Section title={t('limits')}>
       <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 px-4 py-3 text-[13px]">
         <dt class="text-muted">{t('memory')}</dt>
@@ -75,5 +79,7 @@
         <dt class="text-muted">{t('tasks')}</dt><dd>{stack.limits.tasks}</dd>
       </dl>
     </Section>
+    <StackDisk {stack} {owned} />
+    {#if !owned && allowed('setStackRestart')}{#key stack.id}<StackRestarts {stack} />{/key}{/if}
   </div>
 </div>

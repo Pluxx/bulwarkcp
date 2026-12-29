@@ -27,7 +27,7 @@
         {#if fixed}
           <div class="flex items-center gap-1">
             <span class="font-mono text-[13px]">{portName(port)}</span>
-            <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('forget', { port: portName(port) })} title={t('forget', { port: portName(port) })} onclick={() => (ports = ports.filter((item) => item !== port))}><Icon name="x" /></button>
+            <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('forget', { port: portName(port) })} onclick={() => (ports = ports.filter((item) => item !== port))}><Icon name="x" /></button>
           </div>
         {:else}
           <TextField label={t('port')} help={t(port.label ? 'insideOf' : 'inside', { label: port.label ?? '', port: String(port.container_port), protocol: port.protocol.toUpperCase() })} type="number" min="1024" max="65535" mono value={port.port} onchange={(event) => { const next = event.currentTarget.valueAsNumber; if (next) ports = movePort(ports, i, next); }} />

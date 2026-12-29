@@ -15,6 +15,7 @@
   import UsageBar from '#lib/ui/UsageBar.svelte';
   import ProcessorNow from './ProcessorNow.svelte';
   import { refresh } from './refresh.svelte.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('overview.hardware', {
     title: 'Hardware', cpu: 'Processor', cores: 'one core|{count} cores', threads: 'one thread|{count} threads', sockets: 'one socket|{count} sockets', upTo: 'up to {speed} GHz',
@@ -84,14 +85,14 @@
 {/snippet}
 {#snippet drive(label: string, note: string, details: string)}<span class="min-w-0 truncate"><span>{label}</span>{#if note}<span class="ms-1.5 text-muted">{note}</span>{/if}{#if details}<span class="sr-only">, {details}</span>{/if}</span>{/snippet}
 {#snippet usage(label: string, used: number, total: number, note = '', details = '')}
-  <div class="mt-2" title={details || undefined}>
+  <div class="mt-2" {...tip(details || undefined)}>
     <p class="flex justify-between gap-3 text-xs">{@render drive(label, note, details)}<span class="shrink-0 text-muted tabular-nums">{t('used', { used: bytes(used), total: bytes(total) })}</span></p>
     <UsageBar {label} {used} {total} />
   </div>
 {/snippet}
 {#snippet fact(label: string, value: string)}<div class="flex justify-between gap-3"><dt class="text-muted">{label}</dt><dd class="min-w-0 text-end break-words">{value}</dd></div>{/snippet}
 
-<Section title={t('title')} text={query.data && uptime(query.data.booted_at)}>
+<Section title={query.data?.provider ? `${t('title')}: ${query.data.provider}` : t('title')} text={query.data && uptime(query.data.booted_at)}>
   <Load {query}>
     {#snippet loading()}<Skeleton class="m-4 h-56" />{/snippet}
     {#snippet children(hardware)}
@@ -115,7 +116,7 @@
             {@render block('hard-drive', t('disks'), `${t('diskCount', { count: real.length })}, ${bytes(real.reduce((sum, disk) => sum + disk.bytes, 0))}`)}
             <p class="text-xs text-muted">{kinds(disks)}</p>
             {#each drives(hardware) as { name, used, total, note, details } (name)}
-              {#if total}{@render usage(name, used, total, note, details)}{:else}<p class="mt-2 flex justify-between gap-3 text-xs" title={details || undefined}>{@render drive(name, note, details)}<span class="shrink-0 text-muted">{t('usageUnknown')}</span></p>{/if}
+              {#if total}{@render usage(name, used, total, note, details)}{:else}<p class="mt-2 flex justify-between gap-3 text-xs" {...tip(details || undefined)}>{@render drive(name, note, details)}<span class="shrink-0 text-muted">{t('usageUnknown')}</span></p>{/if}
             {/each}
             {#each spaces.filter((space) => !disks.some(({ name }) => name === space.disk)) as space (space.path)}{@render usage(`${space.path} (${space.file_system})`, space.used, space.total)}{/each}
             {#if allowed('listDiskHealth')}<p class="mt-2 text-xs"><a class="link" href="/monitoring/disks">{t('health')}</a></p>{/if}

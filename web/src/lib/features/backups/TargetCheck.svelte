@@ -37,5 +37,5 @@
       <option value={30}>{t('monthly')}</option>
     </select>
   {/if}
-  {#if allowed('runBackupCheck')}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('now', { name: target.name })} title={t('now', { name: target.name })} onclick={run}><Icon name="play" /></button>{/if}
+  {#if allowed('runBackupCheck')}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('now', { name: target.name })} onclick={run}><Icon name="play" /></button>{/if}
 </span>

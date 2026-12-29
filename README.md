@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04, Ubuntu 26.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.12).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.13).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -22,12 +22,12 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 | **Sites** | PHP 7.4 to 8.6 with extensions per version, Node.js 24 and 26, static files, reverse proxy, ○ FrankenPHP |
 | **Isolation** | Each site has a Linux user, processes, limits and a sandbox of its own |
 | **Apps** | WordPress, TYPO3, Drupal, Symfony and Astro, installed from the panel. Composer updates that go back if the page breaks. Updates of WordPress: shown, or every day; its plugins can be switched off and deleted |
-| **HTTPS** | Let's Encrypt with automatic renewal, wildcards through six DNS providers. A check of the domain's DNS, certificate and mail records |
-| **Files and tools** | File browser, SFTP, scheduled commands, queue workers, environment variables, staging copies, error pages of your own, a password for the site or single folders |
-| **Git deploys** | On every push, with a check of the page and a way back. ○ Previews: each branch gets a site of its own with a password |
+| **HTTPS** | Let's Encrypt with automatic renewal, wildcards through six DNS providers. ○ The panel creates missing DNS records there and follows when the address of the server changes. A check of the domain's DNS, certificate and mail records |
+| **Files and tools** | File browser with folder uploads and a trash, SFTP, scheduled commands, queue workers, environment variables, staging copies, error pages of your own, a password for the site or single folders |
+| **Git deploys** | On every push, with a check of the page, the commit of each version and a way back. ○ Previews: each branch gets a site of its own with a password |
 | **Finding faults** | Logs with search and filters, slow pages, slow database queries on demand, ○ an overview of errors with an alert for new ones |
 | **Databases** | MariaDB or PostgreSQL, with [LDB](https://github.com/Pluxx/ldb) as the web tool. ○ Redis and Memcached for single sites |
-| **Docker** ○ | Stacks with a rootless Docker of their own: Nextcloud, Matomo, Vaultwarden, Grafana, n8n, Forgejo, Minecraft, Factorio, Palworld and more, or your own Compose file. Updates that go back if the app doesn't start, on request at night by themselves. Savegame upload and an editor for the settings files of the apps |
+| **Docker** ○ | Stacks with a rootless Docker of their own: Nextcloud, Immich, Jellyfin, Paperless-ngx, Audiobookshelf, FreshRSS, Actual Budget, Matomo, Vaultwarden, Grafana, n8n, Forgejo, Minecraft, Factorio, Palworld and more, or your own Compose file. Updates that go back if the app doesn't start, on request at night by themselves. Savegame upload and an editor for the settings files of the apps |
 | **Go applications** ○ | From an image or a Git repository, built apart from everything else, with PostgreSQL, updates that go back by themselves, and earlier releases one click away. [How it works](docs/apps.md) |
 | **Speed** ○ | Page cache in nginx, PHP that stays ready, more memory for the database |
 | **Shell** ○ | A terminal in the browser and SSH for single sites, always as the user of that site |
@@ -38,9 +38,9 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 | | |
 |---|---|
 | **Protection** | Firewall and fail2ban, both on by default on a new server. ○ CrowdSec, ○ blocked countries and IP ranges, limits for sign-in forms and PHP requests, ○ known holes in PHP packages and WordPress plugins, security report with fixes, audit log |
-| **Backups** | Files and databases together: encrypted snapshots, or a ZIP with an optional password. To this server, S3, Backblaze B2, a REST server, ○ Google Drive or OneDrive, also to two places |
+| **Backups** | Files and databases together: encrypted snapshots, or a ZIP with an optional password. To this server, S3, Backblaze B2, an SFTP server such as a Hetzner Storage Box or a NAS, a REST server, ○ Google Drive or OneDrive, also to two places. Restore everything, only the databases, or a single file |
 | **Updates** | Security updates within about 30 minutes. PHP goes back by itself if a new version causes errors |
-| **Monitoring** | Hardware, processes, versions, websites, ports and certificates. Alerts in the panel and by email, ntfy, Telegram, Slack, Discord or webhook. ○ Requests per domain, ○ disk health |
+| **Monitoring** | Hardware, processes, versions, websites, ports and certificates. Alerts in the panel and by email, ntfy, Telegram, Slack, Discord or webhook, which you can mute for a while. Outages of the last 90 days and a forecast of when a disk is full. ○ Requests per domain, ○ disk health |
 | **Administration** | Time zone, swap, SSH port and sign-in with a way back, system log, held packages, repair of changed files, services and rights, benchmark, ○ disk and network measured over days, history of all settings |
 
 **People and AI**
@@ -49,7 +49,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 |---|---|
 | **Accounts** | Owner, admin, developer and viewer. Passkeys and a second factor, which you can make optional |
 | **Customers** | People who manage only their own sites, within the limits you set for sites, storage, memory and processor |
-| **Interface** | Light and dark, on phones too, usable with the keyboard alone, built for WCAG 2.2 AA. Ten languages |
+| **Interface** | Light and dark, on phones too, there also as an app on the home screen, usable with the keyboard alone, built for WCAG 2.2 AA. Ten languages |
 | **Log check** ○ | Compares sign-ins, errors and typical attacks with the usual numbers of your server. Works without AI |
 | **LLM Module** ○ | A package of its own for Claude, Gemini, OpenAI, Mistral, DeepSeek or your own model: an assistant, and a second opinion for the log check |
 | **Coding agents** ○ | Claude Code, Codex and OpenCode in consoles that go on when you close the browser. Each workspace has a user of its own and sees no site; you install only the agents you want and sign in with your own account |
@@ -169,11 +169,11 @@ More: [details for running a server](docs/operating.md), [Go applications](docs/
 | `bulwarkcp-worker` | none | Jobs, schedules, monitoring |
 | `bulwarkcp-agent` | root, no network | Runs a fixed list of typed operations and writes every config itself |
 
-More: [contracts](docs/contracts.md), [adding a module](docs/modules.md), [the web interface](web/README.md), [design](DESIGN.md), [decisions](docs/adr), [security](SECURITY.md).
+More: [contracts](docs/contracts.md), [adding a module](docs/modules.md), [the web interface](web/README.md), [design](DESIGN.md), [decisions](docs/adr), [security](SECURITY.md). What changed in each version: [changelog](CHANGELOG.md), also in the panel under its version number.
 
 ### Made with coding agents
 This software is generated with coding agents: AI models wrote the code, tests, translations and documentation under human direction. AI models also
-reviewed it for security. No independent person has audited it yet, so read the code before you trust it with something important.
+reviewed it for security. In addition, the maintainer has the code reviewed three times: by Gemini, Neon and DeepSeek. No independent person has audited it yet, so read the code before you trust it with something important.
 
 ## Develop
 Needs Docker, Incus and a clone of [LDB](https://github.com/Pluxx/ldb) (`LDB_DIR` names its folder). Everything else runs in a container and in throwaway VMs; never install the panel on your own computer.

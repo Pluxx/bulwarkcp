@@ -19,7 +19,7 @@
     <span class="text-[15px] font-semibold tracking-tight">BulwarkCP</span>
     <span class="min-w-0 truncate text-[13px] text-muted">{session.info?.hostname}</span>
     <span class="ms-auto"></span><LanguageMenu class="btn btn-ghost btn-sm btn-icon" />
-    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('theme')} title={t('theme')} onclick={() => theme.set(theme.current === 'dark' ? 'light' : 'dark')}><Icon name={theme.current === 'dark' ? 'moon' : 'sun'} /></button>
+    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('theme')} onclick={() => theme.set(theme.current === 'dark' ? 'light' : 'dark')}><Icon name={theme.current === 'dark' ? 'moon' : 'sun'} /></button>
   </header>
   <!-- the first field, or the sheet itself so screen readers announce the next step -->
   <main class="card w-full outline-none {wide ? 'max-w-xl' : 'max-w-sm'} p-6" tabindex="-1" {@attach (main) => (main.querySelector('input') ?? main).focus()}>

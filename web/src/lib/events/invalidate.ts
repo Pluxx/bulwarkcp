@@ -23,6 +23,8 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
       return [keys.firewall, keys.blocks];
     case 'change_set':
       return [keys.changeSets.all, keys.agents.all];
+    case 'dns-records':
+      return [keys.dnsRecords];
     case 'coding':
       return [keys.coding];
     case 'system':

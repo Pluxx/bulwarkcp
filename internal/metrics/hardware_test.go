@@ -80,3 +80,19 @@ func TestReadHardwareOnZFSAndOddProcessors(t *testing.T) {
 		t.Errorf("processor %+v", h.CPU)
 	}
 }
+
+func TestProvider(t *testing.T) {
+	for want, dmi := range map[string][4]string{
+		"netcup VPS Lite 2 G12s": {"netcup", "KVM Server", "VPS Lite 2 G12s"}, "Hetzner": {"Hetzner", "vServer", "20171111"}, "DigitalOcean": {"DigitalOcean", "Droplet", ""},
+		"Scaleway DEV1-S": {"Scaleway", "DEV1-S", ""}, "Amazon EC2 t3.micro": {"Amazon EC2", "t3.micro", ""}, "Google Cloud": {"Google", "Google Compute Engine", ""},
+		"Microsoft Azure": {"Microsoft Corporation", "Virtual Machine", "7.0", azureTag}, "": {"QEMU", "Standard PC (i440FX + PIIX, 1996)", "pc-i440fx-9.0"},
+	} {
+		s := newServer(t)
+		for i, file := range []string{"sys_vendor", "product_name", "product_version", "chassis_asset_tag"} {
+			s.write("/sys/class/dmi/id/"+file, dmi[i])
+		}
+		if got := ReadHardware(s.root).Provider; got != want {
+			t.Errorf("%q, want %q", got, want)
+		}
+	}
+}

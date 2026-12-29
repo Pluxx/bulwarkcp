@@ -78,7 +78,7 @@ func (q *Queries) ListDiskHealth(ctx context.Context) ([]DiskHealth, error) {
 }
 
 const resolveDiskAlerts = `-- name: ResolveDiskAlerts :many
-UPDATE alerts SET resolved_at = ? WHERE key LIKE 'disk:%' AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause
+UPDATE alerts SET resolved_at = ? WHERE key LIKE 'disk:%' AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held
 `
 
 func (q *Queries) ResolveDiskAlerts(ctx context.Context, resolvedAt int64) ([]Alert, error) {
@@ -101,6 +101,7 @@ func (q *Queries) ResolveDiskAlerts(ctx context.Context, resolvedAt int64) ([]Al
 			&i.ResolvedAt,
 			&i.Notified,
 			&i.Cause,
+			&i.Held,
 		); err != nil {
 			return nil, err
 		}

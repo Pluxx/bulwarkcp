@@ -354,7 +354,7 @@ func (s *Server) ChmodFile(ctx context.Context, in apigen.ChmodFileRequestObject
 }
 
 // fileJob enqueues work on a file or folder that may take long.
-func (s *Server) fileJob(ctx context.Context, siteID int64, kind, title, p string) (apigen.JobRef, error) {
+func (s *Server) fileJob(ctx context.Context, siteID int64, kind, title, p string, names ...string) (apigen.JobRef, error) {
 	site, err := s.site(ctx, siteID, false)
 	if err != nil {
 		return apigen.JobRef{}, err
@@ -364,11 +364,18 @@ func (s *Server) fileJob(ctx context.Context, siteID int64, kind, title, p strin
 	}
 	note(ctx, "path", p)
 	return s.enqueue(ctx, jobs.Spec{Kind: kind, Title: title + " " + site.Name, Lock: jobs.SiteLock(siteID), SiteID: &siteID,
-		Args: jobs.FileArgs{SiteID: siteID, Path: p}})
+		Args: jobs.FileArgs{SiteID: siteID, Path: p, Names: names}})
 }
 
 func (s *Server) ArchiveFiles(ctx context.Context, in apigen.ArchiveFilesRequestObject) (apigen.ArchiveFilesResponseObject, error) {
-	ref, err := s.fileJob(ctx, in.SiteID, "file.archive", "Pack files in", in.Body.Path)
+	names := deref(in.Body.Names)
+	if len(names) > 0 {
+		if err := entryNames(names); err != nil {
+			return nil, err
+		}
+		note(ctx, "names", names)
+	}
+	ref, err := s.fileJob(ctx, in.SiteID, "file.archive", "Pack files in", in.Body.Path, names...)
 	return apigen.ArchiveFiles202JSONResponse(ref), err
 }
 

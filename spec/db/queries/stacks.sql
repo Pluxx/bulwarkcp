@@ -74,3 +74,29 @@ SELECT count(*) FROM jobs WHERE kind = 'stack.backup' AND state IN ('queued', 'r
 SELECT name FROM stacks s WHERE NOT EXISTS (SELECT 1 FROM stack_backup_plans p WHERE p.stack_id = s.id AND p.enabled = 1) ORDER BY name;
 -- name: SetStackImages :exec
 UPDATE stacks SET images = ?, images_at = ? WHERE id = ?;
+
+-- name: GetStackRestart :one
+SELECT * FROM stack_restarts WHERE stack_id = ?;
+-- name: ListStackRestarts :many
+SELECT * FROM stack_restarts;
+-- name: ListActiveStackRestarts :many
+SELECT sqlc.embed(stack_restarts), stacks.name, stacks.recipe FROM stack_restarts JOIN stacks ON stacks.id = stack_restarts.stack_id
+WHERE stack_restarts.enabled = 1 AND stacks.state = 'active'
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'stack' AND i.name = stacks.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY stack_restarts.stack_id;
+-- name: SetStackRestart :exec
+INSERT INTO stack_restarts (stack_id, enabled, days, minute, warn, message, done_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (stack_id) DO UPDATE SET enabled = excluded.enabled, days = excluded.days, minute = excluded.minute, warn = excluded.warn,
+    message = excluded.message, done_at = excluded.done_at, warned_for = 0, warned_min = 0;
+-- name: SetStackRestartDone :exec
+UPDATE stack_restarts SET done_at = ? WHERE stack_id = ?;
+-- name: SetStackRestartWarned :exec
+UPDATE stack_restarts SET warned_for = ?, warned_min = ? WHERE stack_id = ?;
+
+-- name: GetStackDisk :one
+SELECT * FROM stack_disk WHERE stack_id = ?;
+-- name: ListStackDisks :many
+SELECT * FROM stack_disk;
+-- name: SetStackDisk :exec
+INSERT INTO stack_disk (stack_id, volumes, images, project, measured_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (stack_id) DO UPDATE SET volumes = excluded.volumes, images = excluded.images, project = excluded.project, measured_at = excluded.measured_at;

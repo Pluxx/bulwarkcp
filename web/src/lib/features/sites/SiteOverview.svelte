@@ -14,6 +14,7 @@
   import { databasesOptions } from '#lib/features/databases/queries.ts';
   import JobState from '#lib/features/jobs/JobState.svelte';
   import { jobsOptions } from '#lib/features/jobs/queries.ts';
+  import NotesSection from '#lib/features/notes/NotesSection.svelte';
   import Time from '#lib/ui/Time.svelte';
   import { kindOf, uptimeOptions } from '#lib/features/monitoring/uptime.ts';
   import { failedDeploy } from './builds.ts';
@@ -95,7 +96,7 @@
   {#if allowed('getGitDeploy') && site.config.kind !== 'proxy'}
     <Tile icon="git-branch" label={t('deploy')} loading={git.isLoading} failed={git.isError} bad={Boolean(failed)}>
       {#if git.data?.last_deploy_at}<Time at={git.data.last_deploy_at} />{:else}{git.data?.repository ? t('noDeployYet') : t('noDeploy')}{/if}
-      {#snippet note()}{#if failed}<span class="line-clamp-3 break-words">{t('deployFailed', { error: failed.error })}</span> <button type="button" class="link" onclick={() => jobsPanel.show(failed.id)}>{t('showLog')}</button>{:else if git.data?.last_deploy_at}<span class="block truncate font-mono" title={git.data.last_commit}>{git.data.last_commit}</span>{:else}<a class="link" href="/sites/{site.id}/deploy">{t('setUp')}</a>{/if}{/snippet}
+      {#snippet note()}{#if failed}<span class="line-clamp-3 break-words">{t('deployFailed', { error: failed.error })}</span> <button type="button" class="link" onclick={() => jobsPanel.show(failed.id)}>{t('showLog')}</button>{:else if git.data?.last_deploy_at}<span class="block truncate font-mono" data-tip={git.data.last_commit}>{git.data.last_commit}</span>{:else}<a class="link" href="/sites/{site.id}/deploy">{t('setUp')}</a>{/if}{/snippet}
     </Tile>
   {/if}
   <Tile icon="certificate" label={t('certificate')}>
@@ -147,6 +148,7 @@
         {/snippet}
       </Load>
     </Section>
+    {#if allowed('getSiteNotes')}<NotesSection kind="site" id={site.id} editable={allowed('setSiteNotes') && site.state !== 'trashed'} />{/if}
     <Section title={t('about')}>
       <dl class="grid grid-cols-[auto_1fr] px-4 py-1 text-[13px]">
         {#each facts as [label, value], i (label)}

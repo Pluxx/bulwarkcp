@@ -23,6 +23,8 @@ type Checker struct {
 	Local    func() ([]netip.Addr, error)
 	// Configured replaces the public addresses found on this server, which knows none of them behind a router.
 	Configured []netip.Addr
+	// LookedUp is the address that a service outside saw, or invalid. It adds to those found on this server.
+	LookedUp netip.Addr
 }
 
 func NewChecker() Checker { return Checker{Resolver: net.DefaultResolver, Local: localAddresses} }
@@ -58,7 +60,11 @@ func (c Checker) Addresses() ([]netip.Addr, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read the addresses of this server: %w", err)
 	}
-	return slices.DeleteFunc(slices.Clone(local), func(a netip.Addr) bool { return !Public(a) }), nil
+	mine := slices.DeleteFunc(slices.Clone(local), func(a netip.Addr) bool { return !Public(a) })
+	if c.LookedUp.IsValid() && !slices.Contains(mine, c.LookedUp) {
+		mine = append(mine, c.LookedUp)
+	}
+	return mine, nil
 }
 
 func (c Checker) Check(ctx context.Context, domain string) DNSResult {

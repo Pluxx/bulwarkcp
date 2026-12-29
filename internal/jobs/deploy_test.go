@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"path/filepath"
 	"strings"
@@ -90,5 +91,21 @@ func TestDeployAfterRemovalDoesNothing(t *testing.T) {
 	r := &Run{Deps: d}
 	if err := handlers["site.deploy"](t.Context(), r, []byte(`{"site_id":1}`)); err != nil || !strings.Contains(r.Result, "removed") {
 		t.Fatalf("%q %v", r.Result, err)
+	}
+}
+
+func TestDeployKeepsWhatAReleaseWasMadeFrom(t *testing.T) {
+	d := newDeps(t)
+	site := staticSite(t, d, "shop")
+	r := &Run{Deps: d}
+	for i := range 45 {
+		made := ops.SiteDeployOut{Commit: strings.Repeat("a", 40), Subject: "Fix", Author: "Ada"}
+		if err := recordRelease(t.Context(), r, site.ID, fmt.Sprintf("202601010000%02d", i), made); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows, err := d.Store.ListGitReleases(t.Context(), site.ID)
+	if err != nil || len(rows) != 40 || rows[0].Subject != "Fix" || rows[0].Author != "Ada" {
+		t.Fatalf("%d %v", len(rows), err)
 	}
 }

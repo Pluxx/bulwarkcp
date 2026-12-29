@@ -18,6 +18,7 @@
   import Time from '#lib/ui/Time.svelte';
   import { afterTyping } from '#lib/ui/typed.svelte.ts';
   import { readable } from './action.ts';
+  import { tip } from '#lib/ui/tip.ts';
 
   type Entry = Schemas['AuditEntry'];
   const t = messages('audit', {
@@ -59,7 +60,7 @@
 
 {#snippet when(entry: Entry)}<Time at={entry.at} />{/snippet}
 {#snippet action(entry: Entry)}
-  <button type="button" class="link min-h-6 text-start font-medium" title={t('details', { action: readable(entry.action) })} onclick={() => (open = entry)}>{readable(entry.action)}</button>
+  <button type="button" class="link min-h-6 text-start font-medium" {...tip(t('details', { action: readable(entry.action) }))} onclick={() => (open = entry)}>{readable(entry.action)}</button>
   <span class="block text-xs break-all text-muted md:hidden">{entry.actor}</span>
 {/snippet}
 {#snippet target(entry: Entry)}<span class="break-all">{entry.target}</span>{/snippet}

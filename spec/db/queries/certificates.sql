@@ -38,5 +38,7 @@ SELECT * FROM dns_accounts WHERE id = ?;
 SELECT * FROM dns_accounts ORDER BY name;
 -- name: CountDNSAccountUses :one
 SELECT count(*) FROM certificates WHERE dns_account_id = ?;
+-- name: CountDNSRecordsOfAccount :one
+SELECT count(*) FROM dns_records WHERE dns_account_id = ?;
 -- name: DeleteDNSAccount :execrows
 DELETE FROM dns_accounts WHERE id = ?;

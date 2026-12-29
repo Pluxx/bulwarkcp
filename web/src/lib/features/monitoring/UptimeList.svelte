@@ -7,7 +7,7 @@
   import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
-  import { number, period } from '#lib/format.ts';
+  import { date, number, period } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
@@ -23,11 +23,13 @@
   import Notice from '#lib/ui/Notice.svelte';
   import { skippedText } from '#lib/features/sites/skipped.ts';
   import { describeCheck, kindOf, KINDS, unwatched, uptimeOptions } from './uptime.ts';
+  import { percent, shortHistory } from './availability.ts';
   import UptimeForm from './UptimeForm.svelte';
+  import UptimeHistory from './UptimeHistory.svelte';
 
   type Check = Schemas['UptimeCheck'];
   const t = messages('uptime', {
-    label: 'Uptime checks', filter: 'Filter checks', target: 'What', state: 'State', site: 'Site', answer: 'Answer time', every: 'Every', checked: 'Checked', actions: 'Actions', more: 'Actions for {url}',
+    label: 'Uptime checks', filter: 'Filter checks', target: 'What', state: 'State', site: 'Site', answer: 'Answer time', available: '30 days', history: 'History', historyOf: 'history of {url}', shortSince: 'since {date}', every: 'Every', checked: 'Checked', actions: 'Actions', more: 'Actions for {url}',
     waiting: 'Not checked yet', off: 'Off', ms: '{ms} ms', add: 'Add check', none: 'No uptime checks', noneAll: 'The server looks regularly at web pages, ports, certificates or files, and alerts you when something is wrong.',
     edit: 'Change', remove: 'Delete', removeTitle: 'Delete the check of {url}?', removeBody: 'It is no longer watched, and an open alert about it closes. The site itself isn’t touched.', removeAction: 'Delete check', removed: 'Uptime check deleted',
     missing: 'One site has no check.|{count} sites have no check.', addAll: 'Add the missing checks', added: 'Check added for one site|Check added for {count} sites', skipped: 'These sites got no check:',
@@ -35,6 +37,7 @@
   const query = createQuery(uptimeOptions);
   const sites = createQuery(() => sitesOptions());
   let editing = $state.raw<{ check?: Check }>();
+  let looking = $state.raw<Check>();
   /** The page of a site links here to add its first check. */
   const wanted = $derived(sites.data?.find(({ id }) => id === Number(page.url.searchParams.get('site'))));
   const missing = $derived(sites.data && query.data ? unwatched(sites.data, query.data) : []);
@@ -69,6 +72,7 @@
     { key: 'url', label: t('target'), value: (c) => `${c.url} ${describeCheck(c)} ${c.last_error}`, cell: address },
     { key: 'state', label: t('state'), value: (c) => (c.enabled ? ['down', 'unknown', 'up'].indexOf(c.state) : 3), cell: status },
     { key: 'site', label: t('site'), value: nameOf, from: 'md' },
+    { key: 'available', label: t('available'), value: (c) => c.availability ?? null, cell: available, num: true, from: 'sm' },
     { key: 'answer', label: t('answer'), value: (c) => c.last_ms || null, cell: answer, num: true, from: 'sm' },
     { key: 'every', label: t('every'), value: (c) => c.interval_s, cell: every, num: true, from: 'lg' },
     { key: 'checked', label: t('checked'), value: (c) => c.checked_at, cell: checked, from: 'md' },
@@ -82,6 +86,11 @@
   {#if check.enabled && check.state === 'down' && check.last_error}<p class="text-xs text-danger">{check.last_error}</p>{/if}
 {/snippet}
 {#snippet status(check: Check)}{#if !check.enabled}<State state="disabled" label={t('off')} />{:else}<State state={check.state} label={check.state === 'unknown' ? t('waiting') : undefined} />{/if}{/snippet}
+{#snippet available(check: Check)}
+  {const text = $derived(check.availability === undefined ? t('history') : `${percent(check.availability)} %`)}
+  <button type="button" class="link" aria-label="{text}, {t('historyOf', { url: check.url })}" onclick={() => (looking = check)}>{text}</button>
+  {#if check.watched_since && shortHistory(check.watched_since)}<p class="text-xs text-muted">{t('shortSince', { date: date(check.watched_since) })}</p>{/if}
+{/snippet}
 {#snippet answer(check: Check)}{check.last_ms ? t('ms', { ms: number(check.last_ms) }) : '–'}{/snippet}
 {#snippet every(check: Check)}{period(check.interval_s)}{/snippet}
 {#snippet checked(check: Check)}<Time at={check.checked_at} />{/snippet}
@@ -102,3 +111,4 @@
   {/snippet}
 </Load>
 {#if editing || (wanted && allowed('createUptime'))}<UptimeForm check={editing?.check} site={editing ? undefined : wanted} onclose={close} />{/if}
+{#if looking}<UptimeHistory check={looking} onclose={() => (looking = undefined)} />{/if}

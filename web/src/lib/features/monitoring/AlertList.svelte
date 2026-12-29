@@ -14,6 +14,8 @@
   import AlertAction from './AlertAction.svelte';
   import AlertItem from './AlertItem.svelte';
   import AlertRead from './AlertRead.svelte';
+  import MuteButton from './MuteButton.svelte';
+  import MuteNotice from './MuteNotice.svelte';
   import { alertsOptions, markRead, type Alert } from './alerts.ts';
 
   const t = messages('monitoring.alerts', {
@@ -36,11 +38,12 @@
 {#snippet opened(alert: Alert)}<Time at={alert.opened_at} />{/snippet}
 {#snippet lasted(alert: Alert)}{duration(alert.resolved_at - alert.opened_at)}{/snippet}
 
+<MuteNotice />
 <Load {query}>
   {#snippet children(alerts)}
     {const current = $derived(urgent(alerts))}
     <Section title={t('open')}>
-      {#snippet actions()}{#if current.some((alert) => !alert.read)}<button type="button" class="btn btn-sm" onclick={() => markRead(current)}><Icon name="check" />{t('readAll')}</button>{/if}{#if allowed('listChannels')}<a class="link text-[13px]" href="/monitoring/channels">{t('channels')}</a>{/if}{/snippet}
+      {#snippet actions()}{#if current.some((alert) => !alert.read)}<button type="button" class="btn btn-sm" onclick={() => markRead(current)}><Icon name="check" />{t('readAll')}</button>{/if}<MuteButton />{#if allowed('listChannels')}<a class="link text-[13px]" href="/monitoring/channels">{t('channels')}</a>{/if}{/snippet}
       {#if current.length === 0}<EmptyState icon="circle-check" heading="h3" title={t('calm')} text={t('calmText')} />{/if}
       <ul class="space-y-2 p-2">
         {#each current as alert (alert.id)}

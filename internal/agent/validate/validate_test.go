@@ -21,7 +21,10 @@ func TestRules(t *testing.T) {
 		{"EnvValue", EnvValue, []string{"", "a $b %c \"d\""}, []string{"a\nb", "\x00", "\xff"}},
 		{"RedirectTarget", RedirectTarget, []string{"/new", "https://example.com/a?b=c"}, []string{"", "//evil.com", "javascript:alert(1)", "https://a.com/;x", "https://a.com/$host"}},
 		{"GitURL", GitURL, []string{"https://github.com/a/b.git", "git@github.com:a/b.git"}, []string{"", "file:///etc", "ext::sh", "http://a.com/b", "https://u:p@a.com/b", "git@-o:a", "git@a.com:-x", "--upload-pack=x"}},
-		{"BackupRepository", BackupRepository, []string{"s3:https://s3.example.com/b", "rest:https://192.168.1.5:8000/", "s3:https://[fd00::5]:9000/b", "s3:https://nas.lan/b", "b2:bucket:path", "local:main", "gdrive:My Backups", "onedrive:a"}, []string{
+		{"BackupRepository", BackupRepository, []string{"s3:https://s3.example.com/b", "rest:https://192.168.1.5:8000/", "s3:https://[fd00::5]:9000/b", "s3:https://nas.lan/b", "b2:bucket:path", "local:main", "gdrive:My Backups", "onedrive:a",
+			"sftp://me@nas.lan/a", "sftp://u1-sub2@u1.your-storagebox.de:23/bulwark/web1", "sftp://me@[fd00::5]:22//srv/a/"}, []string{
+			"sftp://nas.lan/a", "sftp://me:pw@nas.lan/a", "sftp://me@nas.lan", "sftp://me@nas.lan/", "sftp://me@nas.lan/../a", "sftp://me@nas.lan/a/../b", "sftp://me@nas.lan///a", "sftp://me@nas.lan/a?x=1",
+			"sftp://me@nas.lan:0/a", "sftp://me@nas.lan:70000/a", "sftp://-o@nas.lan/a", "sftp://me@localhost/a", "sftp://me@127.0.0.1/a", "sftp://me@nas.lan/a b", "sftp:me@nas.lan:/a",
 			"rest:https://user:pass@backup.example.com/", "s3:https://key@s3.example.com/b",
 			"s3:https://127.0.0.1:9000/b", "rest:https://localhost/", "rest:https://LOCALHOST./", "rest:https://a.localhost/", "rest:https://[::1]/", "rest:https://[::ffff:127.0.0.1]/",
 			"rest:https://0.0.0.0/", "s3:https://169.254.169.254/b", "s3:https://[fe80::1%25eth0]/b", "s3:https://100.100.100.200/b", "s3:https://[fd00:a9fe:a9fe::1]/b", "s3:https://[fd00:42::42]/b",

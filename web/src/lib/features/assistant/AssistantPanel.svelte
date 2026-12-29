@@ -28,8 +28,8 @@
 <aside class="side-panel" aria-label={t('title')} tabindex="-1" {@attach (panel) => panel.focus()} out:leave|global={{ x: 24 }} onkeydown={(event) => event.key === 'Escape' && !event.defaultPrevented && onclose()}>
   <header class="flex h-14 shrink-0 items-center gap-1 border-b border-border ps-3 pe-2">
     <h2 class="me-auto text-[15px] font-semibold">{t('title')}</h2>
-    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('fresh')} title={t('fresh')} onclick={() => { chat.open(); listing = false; }}><Icon name="plus" /></button>
-    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('history')} title={t('history')} aria-pressed={listing} onclick={() => (listing = !listing)}><Icon name="history" /></button>
+    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('fresh')} onclick={() => { chat.open(); listing = false; }}><Icon name="plus" /></button>
+    <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('history')} aria-pressed={listing} onclick={() => (listing = !listing)}><Icon name="history" /></button>
     <button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('close')} onclick={onclose}><Icon name="x" /></button>
   </header>
   <div class="flex min-h-0 flex-1 flex-col overflow-y-auto">

@@ -27,6 +27,7 @@ console:
   service: palworld
   command: [bash, -c, 'read -r api text; if [ -n "$text" ]; then exec rest-cli "$api" "$text"; fi; exec rest-cli "$api"']
   stdin: true
+  say: [announce, "{{text}}"]
 env:
   SERVER_PASSWORD: "{{.server_password}}"
   ADMIN_PASSWORD: "{{.admin_password}}"

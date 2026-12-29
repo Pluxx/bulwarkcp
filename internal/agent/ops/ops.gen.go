@@ -306,6 +306,55 @@ type Finding struct {
 	Fixable bool   `json:"fixable"`
 }
 
+type CronRef struct {
+	Site    string `json:"site"`
+	ID      int64  `json:"id"`
+	History bool   `json:"history,omitempty"`
+}
+
+func (v CronRef) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if v.ID < 1 {
+		return validate.Errorf("id", "too small")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CronRef) Redact() CronRef {
+	return v
+}
+
+type CronState struct {
+	ID       int64  `json:"id"`
+	Result   string `json:"result"`
+	ExitCode int    `json:"exit_code"`
+}
+
+type FileResult struct {
+	Name  string `json:"name"`
+	Error string `json:"error"`
+}
+
+type TrashEntry struct {
+	ID      string `json:"id"`
+	Path    string `json:"path"`
+	Dir     bool   `json:"dir"`
+	Link    bool   `json:"link"`
+	Size    int64  `json:"size"`
+	Deleted int64  `json:"deleted"`
+}
+
+type SnapshotEntry struct {
+	Name     string `json:"name"`
+	Dir      bool   `json:"dir"`
+	Link     bool   `json:"link"`
+	Size     int64  `json:"size"`
+	Modified int64  `json:"modified"`
+}
+
 type SlowPage struct {
 	Path  string `json:"path"`
 	Count int64  `json:"count"`
@@ -832,6 +881,7 @@ type Snapshot struct {
 	Time string `json:"time"`
 	Size int64  `json:"size"`
 	Host string `json:"host"`
+	Kept bool   `json:"kept,omitempty"`
 }
 
 type RestorePath struct {
@@ -2218,7 +2268,9 @@ func (v SiteDeployIn) Redact() SiteDeployIn {
 }
 
 type SiteDeployOut struct {
-	Commit string `json:"commit"`
+	Commit  string `json:"commit"`
+	Subject string `json:"subject"`
+	Author  string `json:"author"`
 }
 
 type SiteReleasesIn struct {
@@ -3086,9 +3138,165 @@ type FileSearchOut struct {
 	Truncated bool     `json:"truncated"`
 }
 
-type FileArchiveIn struct {
+type FileMoveManyIn struct {
+	Site   string   `json:"site"`
+	Folder string   `json:"folder"`
+	Names  []string `json:"names"`
+	To     string   `json:"to"`
+}
+
+func (v FileMoveManyIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if err := validate.FilePath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if n := len(v.Names); n < 1 || n > 200 {
+		return validate.Errorf("names", "wrong number of entries")
+	}
+	for _, x := range v.Names {
+		if err := validate.FileName(x); err != nil {
+			return validate.Wrap("names", err)
+		}
+	}
+	if err := validate.FilePath(v.To); err != nil {
+		return validate.Wrap("to", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v FileMoveManyIn) Redact() FileMoveManyIn {
+	return v
+}
+
+type FileMoveManyOut struct {
+	Results []FileResult `json:"results"`
+}
+
+type FileRemoveManyIn struct {
+	Site      string   `json:"site"`
+	Folder    string   `json:"folder"`
+	Names     []string `json:"names"`
+	Permanent bool     `json:"permanent"`
+}
+
+func (v FileRemoveManyIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if err := validate.FilePath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if n := len(v.Names); n < 1 || n > 200 {
+		return validate.Errorf("names", "wrong number of entries")
+	}
+	for _, x := range v.Names {
+		if err := validate.FileName(x); err != nil {
+			return validate.Wrap("names", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v FileRemoveManyIn) Redact() FileRemoveManyIn {
+	return v
+}
+
+type FileRemoveManyOut struct {
+	Results []FileResult `json:"results"`
+}
+
+type FileTrashListIn struct {
 	Site string `json:"site"`
-	Path string `json:"path"`
+}
+
+func (v FileTrashListIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v FileTrashListIn) Redact() FileTrashListIn {
+	return v
+}
+
+type FileTrashListOut struct {
+	Entries   []TrashEntry `json:"entries"`
+	Truncated bool         `json:"truncated"`
+}
+
+type FileTrashRestoreIn struct {
+	Site string   `json:"site"`
+	Ids  []string `json:"ids"`
+}
+
+func (v FileTrashRestoreIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if n := len(v.Ids); n < 1 || n > 200 {
+		return validate.Errorf("ids", "wrong number of entries")
+	}
+	for _, x := range v.Ids {
+		if err := validate.TrashEntry(x); err != nil {
+			return validate.Wrap("ids", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v FileTrashRestoreIn) Redact() FileTrashRestoreIn {
+	return v
+}
+
+type FileTrashRestoreOut struct {
+	Results []FileResult `json:"results"`
+}
+
+type FileTrashDropIn struct {
+	Site   string   `json:"site"`
+	Ids    []string `json:"ids,omitempty"`
+	Before int64    `json:"before,omitempty"`
+	All    bool     `json:"all,omitempty"`
+}
+
+func (v FileTrashDropIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if n := len(v.Ids); n < 0 || n > 200 {
+		return validate.Errorf("ids", "wrong number of entries")
+	}
+	for _, x := range v.Ids {
+		if err := validate.TrashEntry(x); err != nil {
+			return validate.Wrap("ids", err)
+		}
+	}
+	if v.Before < 0 {
+		return validate.Errorf("before", "too small")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v FileTrashDropIn) Redact() FileTrashDropIn {
+	return v
+}
+
+type FileTrashDropOut struct {
+	Removed int `json:"removed"`
+}
+
+type FileArchiveIn struct {
+	Site  string   `json:"site"`
+	Path  string   `json:"path"`
+	Names []string `json:"names,omitempty"`
 }
 
 func (v FileArchiveIn) Validate() error {
@@ -3097,6 +3305,14 @@ func (v FileArchiveIn) Validate() error {
 	}
 	if err := validate.FilePath(v.Path); err != nil {
 		return validate.Wrap("path", err)
+	}
+	if n := len(v.Names); n < 0 || n > 200 {
+		return validate.Errorf("names", "wrong number of entries")
+	}
+	for _, x := range v.Names {
+		if err := validate.FileName(x); err != nil {
+			return validate.Wrap("names", err)
+		}
 	}
 	return nil
 }
@@ -3254,6 +3470,31 @@ type CronStatusOut struct {
 	NextRun  string `json:"next_run"`
 	Result   string `json:"result"`
 	ExitCode int    `json:"exit_code"`
+}
+
+type CronStatesIn struct {
+	Commands []CronRef `json:"commands"`
+}
+
+func (v CronStatesIn) Validate() error {
+	if n := len(v.Commands); n < 0 || n > 2000 {
+		return validate.Errorf("commands", "wrong number of entries")
+	}
+	for _, x := range v.Commands {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("commands", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CronStatesIn) Redact() CronStatesIn {
+	return v
+}
+
+type CronStatesOut struct {
+	States []CronState `json:"states"`
 }
 
 type FirewallApplyIn struct {
@@ -3700,6 +3941,7 @@ type BackupRestoreIn struct {
 	Cloud      []CloudAccount `json:"cloud,omitempty"`
 	Snapshot   string         `json:"snapshot"`
 	InPlace    bool           `json:"in_place"`
+	Path       string         `json:"path,omitempty"`
 	MaxBytes   int64          `json:"max_bytes,omitempty"`
 }
 
@@ -3732,6 +3974,11 @@ func (v BackupRestoreIn) Validate() error {
 	if err := validate.SnapshotID(v.Snapshot); err != nil {
 		return validate.Wrap("snapshot", err)
 	}
+	if v.Path != "" {
+		if err := validate.FilePath(v.Path); err != nil {
+			return validate.Wrap("path", err)
+		}
+	}
 	if v.MaxBytes < 0 {
 		return validate.Errorf("max_bytes", "too small")
 	}
@@ -3758,6 +4005,143 @@ func (v BackupRestoreIn) Redact() BackupRestoreIn {
 }
 
 type BackupRestoreOut struct {
+}
+
+type BackupBrowseIn struct {
+	Site       string         `json:"site"`
+	Repository string         `json:"repository"`
+	Password   string         `json:"password"`
+	Env        []Env          `json:"env,omitempty"`
+	Cloud      []CloudAccount `json:"cloud,omitempty"`
+	Snapshot   string         `json:"snapshot"`
+	Path       string         `json:"path"`
+	Offset     int            `json:"offset,omitempty"`
+}
+
+func (v BackupBrowseIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	if err := validate.SnapshotID(v.Snapshot); err != nil {
+		return validate.Wrap("snapshot", err)
+	}
+	if err := validate.FilePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	if v.Offset < 0 {
+		return validate.Errorf("offset", "too small")
+	}
+	if v.Offset > 1000000 {
+		return validate.Errorf("offset", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v BackupBrowseIn) Redact() BackupBrowseIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type BackupBrowseOut struct {
+	Entries []SnapshotEntry `json:"entries"`
+	Next    int             `json:"next"`
+	Token   string          `json:"token,omitempty"`
+}
+
+type BackupKeepIn struct {
+	Site       string         `json:"site"`
+	Repository string         `json:"repository"`
+	Password   string         `json:"password"`
+	Env        []Env          `json:"env,omitempty"`
+	Cloud      []CloudAccount `json:"cloud,omitempty"`
+	Snapshot   string         `json:"snapshot"`
+	Keep       bool           `json:"keep"`
+}
+
+func (v BackupKeepIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	if err := validate.SnapshotID(v.Snapshot); err != nil {
+		return validate.Wrap("snapshot", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v BackupKeepIn) Redact() BackupKeepIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type BackupKeepOut struct {
+	Snapshot string `json:"snapshot"`
+	Token    string `json:"token,omitempty"`
 }
 
 type BackupZipIn struct {
@@ -4444,6 +4828,48 @@ func (v StackDropOldImagesIn) Redact() StackDropOldImagesIn {
 }
 
 type StackDropOldImagesOut struct {
+}
+
+type StackDiskIn struct {
+	Name string `json:"name"`
+}
+
+func (v StackDiskIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackDiskIn) Redact() StackDiskIn {
+	return v
+}
+
+type StackDiskOut struct {
+	Volumes int64 `json:"volumes"`
+	Images  int64 `json:"images"`
+	Project int64 `json:"project"`
+}
+
+type StackCleanIn struct {
+	Name string `json:"name"`
+}
+
+func (v StackCleanIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackCleanIn) Redact() StackCleanIn {
+	return v
+}
+
+type StackCleanOut struct {
+	Freed int64 `json:"freed"`
 }
 
 type StackBackupIn struct {
@@ -6089,7 +6515,17 @@ type Handler interface {
 	FileChmod(ctx context.Context, in FileChmodIn) (FileChmodOut, error)
 	// FileSearch: Find text in a site's files.
 	FileSearch(ctx context.Context, in FileSearchIn) (FileSearchOut, error)
-	// FileArchive: Pack a file or folder into a zip next to it.
+	// FileMoveMany: Move several entries of one folder into another. Nothing is replaced.
+	FileMoveMany(ctx context.Context, in FileMoveManyIn) (FileMoveManyOut, error)
+	// FileRemoveMany: Move several entries of one folder into the site's trash, or delete them for good.
+	FileRemoveMany(ctx context.Context, in FileRemoveManyIn) (FileRemoveManyOut, error)
+	// FileTrashList: What is in the trash of a site, newest first.
+	FileTrashList(ctx context.Context, in FileTrashListIn) (FileTrashListOut, error)
+	// FileTrashRestore: Put entries of the trash back where they were. Nothing is replaced.
+	FileTrashRestore(ctx context.Context, in FileTrashRestoreIn) (FileTrashRestoreOut, error)
+	// FileTrashDrop: Delete entries of the trash for good, those named, those older than a time, or all.
+	FileTrashDrop(ctx context.Context, in FileTrashDropIn) (FileTrashDropOut, error)
+	// FileArchive: Pack a file or folder into a zip next to it, or several entries of a folder into one zip inside it.
 	FileArchive(ctx context.Context, in FileArchiveIn) (FileArchiveOut, error)
 	// FileExtract: Unpack a zip into a new folder next to it. Links and paths outside are refused.
 	FileExtract(ctx context.Context, in FileExtractIn) (FileExtractOut, error)
@@ -6101,6 +6537,8 @@ type Handler interface {
 	CronRun(ctx context.Context, in CronRunIn) (CronRunOut, error)
 	// CronStatus: Last and next run.
 	CronStatus(ctx context.Context, in CronStatusIn) (CronStatusOut, error)
+	// CronStates: How the last run of many scheduled commands ended.
+	CronStates(ctx context.Context, in CronStatesIn) (CronStatesOut, error)
 	// FirewallApply: Load the firewall rules. They revert after 60 seconds unless firewall.confirm is called.
 	FirewallApply(ctx context.Context, in FirewallApplyIn) (FirewallApplyOut, error)
 	// FirewallConfirm: Keep the rules loaded last.
@@ -6121,6 +6559,10 @@ type Handler interface {
 	BackupTrial(ctx context.Context, in BackupTrialIn) (BackupTrialOut, error)
 	// BackupRestore: Restore a snapshot into the site's backups folder, or over the live files.
 	BackupRestore(ctx context.Context, in BackupRestoreIn) (BackupRestoreOut, error)
+	// BackupBrowse: One folder of the site's files in a snapshot, a part at a time.
+	BackupBrowse(ctx context.Context, in BackupBrowseIn) (BackupBrowseOut, error)
+	// BackupKeep: Mark a snapshot to be kept for good, or lift that. Nothing is deleted. The snapshot gets a new ID.
+	BackupKeep(ctx context.Context, in BackupKeepIn) (BackupKeepOut, error)
 	// BackupZip: Pack the files and database dumps of a site into one ZIP, which waits in a folder of the agent until backup.zip_drop.
 	BackupZip(ctx context.Context, in BackupZipIn) (BackupZipOut, error)
 	// BackupZipStore: Copy the waiting ZIP to a target.
@@ -6159,6 +6601,10 @@ type Handler interface {
 	StackConfigWrite(ctx context.Context, in StackConfigWriteIn) (StackConfigWriteOut, error)
 	// StackDropOldImages: Delete the images of a stack that no container uses. Images with a tag stay.
 	StackDropOldImages(ctx context.Context, in StackDropOldImagesIn) (StackDropOldImagesOut, error)
+	// StackDisk: Count what the volumes, the images and the project folder of a stack take on the disk. Works without its Docker.
+	StackDisk(ctx context.Context, in StackDiskIn) (StackDiskOut, error)
+	// StackClean: Delete the images of a stack that no container and no line of its project needs, and its build cache. Never volumes.
+	StackClean(ctx context.Context, in StackCleanIn) (StackCleanOut, error)
 	// StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
 	StackBackup(ctx context.Context, in StackBackupIn) (StackBackupOut, error)
 	// StackBackupList: Snapshots of a stack.
@@ -6336,12 +6782,18 @@ func Table(h Handler) map[string]Op {
 		"file.delete":               define(true, 300*time.Second, h.FileDelete),
 		"file.chmod":                define(true, 30*time.Second, h.FileChmod),
 		"file.search":               define(false, 60*time.Second, h.FileSearch),
+		"file.move_many":            define(true, 120*time.Second, h.FileMoveMany),
+		"file.remove_many":          define(true, 900*time.Second, h.FileRemoveMany),
+		"file.trash_list":           define(false, 30*time.Second, h.FileTrashList),
+		"file.trash_restore":        define(true, 300*time.Second, h.FileTrashRestore),
+		"file.trash_drop":           define(true, 1800*time.Second, h.FileTrashDrop),
 		"file.archive":              define(true, 900*time.Second, h.FileArchive),
 		"file.extract":              define(true, 900*time.Second, h.FileExtract),
 		"cron.apply":                define(true, 30*time.Second, h.CronApply),
 		"cron.delete":               define(true, 30*time.Second, h.CronDelete),
 		"cron.run":                  define(true, 30*time.Second, h.CronRun),
 		"cron.status":               define(false, 30*time.Second, h.CronStatus),
+		"cron.states":               define(false, 30*time.Second, h.CronStates),
 		"firewall.apply":            define(true, 30*time.Second, h.FirewallApply),
 		"firewall.confirm":          define(true, 30*time.Second, h.FirewallConfirm),
 		"firewall.block":            define(true, 700*time.Second, h.FirewallBlock),
@@ -6352,6 +6804,8 @@ func Table(h Handler) map[string]Op {
 		"backup.check":              define(true, 14400*time.Second, h.BackupCheck),
 		"backup.trial":              define(false, 14400*time.Second, h.BackupTrial),
 		"backup.restore":            define(true, 14400*time.Second, h.BackupRestore),
+		"backup.browse":             define(false, 120*time.Second, h.BackupBrowse),
+		"backup.keep":               define(true, 1800*time.Second, h.BackupKeep),
 		"backup.zip":                define(true, 14400*time.Second, h.BackupZip),
 		"backup.zip_store":          define(true, 14400*time.Second, h.BackupZipStore),
 		"backup.zip_list":           define(false, 120*time.Second, h.BackupZipList),
@@ -6371,6 +6825,8 @@ func Table(h Handler) map[string]Op {
 		"stack.config_read":         define(false, 30*time.Second, h.StackConfigRead),
 		"stack.config_write":        define(true, 30*time.Second, h.StackConfigWrite),
 		"stack.drop_old_images":     define(true, 300*time.Second, h.StackDropOldImages),
+		"stack.disk":                define(false, 900*time.Second, h.StackDisk),
+		"stack.clean":               define(true, 900*time.Second, h.StackClean),
 		"stack.backup":              define(true, 14400*time.Second, h.StackBackup),
 		"stack.backup_list":         define(false, 120*time.Second, h.StackBackupList),
 		"stack.restore":             define(true, 14400*time.Second, h.StackRestore),
@@ -6847,7 +7303,32 @@ func (c *Client) FileSearch(ctx context.Context, in FileSearchIn) (FileSearchOut
 	return call[FileSearchIn, FileSearchOut](ctx, c, "file.search", 60*time.Second, in)
 }
 
-// FileArchive: Pack a file or folder into a zip next to it.
+// FileMoveMany: Move several entries of one folder into another. Nothing is replaced.
+func (c *Client) FileMoveMany(ctx context.Context, in FileMoveManyIn) (FileMoveManyOut, error) {
+	return call[FileMoveManyIn, FileMoveManyOut](ctx, c, "file.move_many", 120*time.Second, in)
+}
+
+// FileRemoveMany: Move several entries of one folder into the site's trash, or delete them for good.
+func (c *Client) FileRemoveMany(ctx context.Context, in FileRemoveManyIn) (FileRemoveManyOut, error) {
+	return call[FileRemoveManyIn, FileRemoveManyOut](ctx, c, "file.remove_many", 900*time.Second, in)
+}
+
+// FileTrashList: What is in the trash of a site, newest first.
+func (c *Client) FileTrashList(ctx context.Context, in FileTrashListIn) (FileTrashListOut, error) {
+	return call[FileTrashListIn, FileTrashListOut](ctx, c, "file.trash_list", 30*time.Second, in)
+}
+
+// FileTrashRestore: Put entries of the trash back where they were. Nothing is replaced.
+func (c *Client) FileTrashRestore(ctx context.Context, in FileTrashRestoreIn) (FileTrashRestoreOut, error) {
+	return call[FileTrashRestoreIn, FileTrashRestoreOut](ctx, c, "file.trash_restore", 300*time.Second, in)
+}
+
+// FileTrashDrop: Delete entries of the trash for good, those named, those older than a time, or all.
+func (c *Client) FileTrashDrop(ctx context.Context, in FileTrashDropIn) (FileTrashDropOut, error) {
+	return call[FileTrashDropIn, FileTrashDropOut](ctx, c, "file.trash_drop", 1800*time.Second, in)
+}
+
+// FileArchive: Pack a file or folder into a zip next to it, or several entries of a folder into one zip inside it.
 func (c *Client) FileArchive(ctx context.Context, in FileArchiveIn) (FileArchiveOut, error) {
 	return call[FileArchiveIn, FileArchiveOut](ctx, c, "file.archive", 900*time.Second, in)
 }
@@ -6875,6 +7356,11 @@ func (c *Client) CronRun(ctx context.Context, in CronRunIn) (CronRunOut, error) 
 // CronStatus: Last and next run.
 func (c *Client) CronStatus(ctx context.Context, in CronStatusIn) (CronStatusOut, error) {
 	return call[CronStatusIn, CronStatusOut](ctx, c, "cron.status", 30*time.Second, in)
+}
+
+// CronStates: How the last run of many scheduled commands ended.
+func (c *Client) CronStates(ctx context.Context, in CronStatesIn) (CronStatesOut, error) {
+	return call[CronStatesIn, CronStatesOut](ctx, c, "cron.states", 30*time.Second, in)
 }
 
 // FirewallApply: Load the firewall rules. They revert after 60 seconds unless firewall.confirm is called.
@@ -6925,6 +7411,16 @@ func (c *Client) BackupTrial(ctx context.Context, in BackupTrialIn) (BackupTrial
 // BackupRestore: Restore a snapshot into the site's backups folder, or over the live files.
 func (c *Client) BackupRestore(ctx context.Context, in BackupRestoreIn) (BackupRestoreOut, error) {
 	return call[BackupRestoreIn, BackupRestoreOut](ctx, c, "backup.restore", 14400*time.Second, in)
+}
+
+// BackupBrowse: One folder of the site's files in a snapshot, a part at a time.
+func (c *Client) BackupBrowse(ctx context.Context, in BackupBrowseIn) (BackupBrowseOut, error) {
+	return call[BackupBrowseIn, BackupBrowseOut](ctx, c, "backup.browse", 120*time.Second, in)
+}
+
+// BackupKeep: Mark a snapshot to be kept for good, or lift that. Nothing is deleted. The snapshot gets a new ID.
+func (c *Client) BackupKeep(ctx context.Context, in BackupKeepIn) (BackupKeepOut, error) {
+	return call[BackupKeepIn, BackupKeepOut](ctx, c, "backup.keep", 1800*time.Second, in)
 }
 
 // BackupZip: Pack the files and database dumps of a site into one ZIP, which waits in a folder of the agent until backup.zip_drop.
@@ -7020,6 +7516,16 @@ func (c *Client) StackConfigWrite(ctx context.Context, in StackConfigWriteIn) (S
 // StackDropOldImages: Delete the images of a stack that no container uses. Images with a tag stay.
 func (c *Client) StackDropOldImages(ctx context.Context, in StackDropOldImagesIn) (StackDropOldImagesOut, error) {
 	return call[StackDropOldImagesIn, StackDropOldImagesOut](ctx, c, "stack.drop_old_images", 300*time.Second, in)
+}
+
+// StackDisk: Count what the volumes, the images and the project folder of a stack take on the disk. Works without its Docker.
+func (c *Client) StackDisk(ctx context.Context, in StackDiskIn) (StackDiskOut, error) {
+	return call[StackDiskIn, StackDiskOut](ctx, c, "stack.disk", 900*time.Second, in)
+}
+
+// StackClean: Delete the images of a stack that no container and no line of its project needs, and its build cache. Never volumes.
+func (c *Client) StackClean(ctx context.Context, in StackCleanIn) (StackCleanOut, error) {
+	return call[StackCleanIn, StackCleanOut](ctx, c, "stack.clean", 900*time.Second, in)
 }
 
 // StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.

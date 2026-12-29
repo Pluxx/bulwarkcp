@@ -13,6 +13,7 @@
   import { fieldName } from './fields.ts';
   import { kindName, KINDS, type Filter, type Revision } from './history.ts';
   import RevisionDialog from './RevisionDialog.svelte';
+  import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('history', {
     label: 'History of settings', about: 'Changes of the last 180 days, without passwords and other secrets.', what: 'What', who: 'Who', when: 'When', details: 'Show the change of {name}', created: 'New', deleted: 'Deleted', and: '{names} and one more|{names} and {count} more', undone: 'Undone',
@@ -48,7 +49,7 @@
   <span class="flex items-start gap-2">
     <Icon name={KINDS[entry.kind]} class="mt-1 text-muted" />
     <span class="min-w-0">
-      <button type="button" class="link min-h-6 text-start font-medium [overflow-wrap:anywhere]" title={t('details', { name: nameOf(entry) })} onclick={() => (open = entry)}>{nameOf(entry)}</button>
+      <button type="button" class="link min-h-6 text-start font-medium [overflow-wrap:anywhere]" {...tip(t('details', { name: nameOf(entry) }))} onclick={() => (open = entry)}>{nameOf(entry)}</button>
       {#if entry.name}<span class="text-xs text-muted">{kindName(entry.kind)}</span>{/if}
       {#if entry.undone}<State state="undone" label={t('undone')} />{/if}
       <span class="block text-xs [overflow-wrap:anywhere]">{fieldsOf(entry)}</span>

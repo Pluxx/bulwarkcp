@@ -14,7 +14,7 @@
 
   type Row = Schemas['Quota']['sites'][number];
   const t = messages('system.quota', {
-    active: 'The file system enforces the limits', activeText: 'A site that has reached its limit can’t write any more files. The limit comes from the storage of its customer; a site without a customer has none.', inactive: 'The file system does not enforce the limits', inactiveText: 'The panel still counts the storage every hour and stops new uploads and sites of a customer who is over the limit.',
+    active: 'Limits are enforced', activeText: 'A site that has reached its limit can’t write any more files. The limit comes from the storage of its customer; a site without a customer has none.', inactive: 'Limits are not enforced', inactiveText: 'The panel still counts the storage every hour and stops new uploads and sites of a customer who is over the limit.',
     problem_filesystem: 'The file system of this server can’t limit users. This needs ext4 or XFS.', problem_kernel: 'The running kernel has no support for limits. On a virtual server the standard kernel of your Linux distribution usually has it; install that and restart the server.',
     problem_package: 'The package “quota” is missing. Switch the feature off and on again to install it.', problem_restart: 'The limits start with the next restart of the server.',
     label: 'Storage of the sites', site: 'Site', used: 'Used', limit: 'Limit', share: 'Share', none: 'None', empty: 'No sites yet',

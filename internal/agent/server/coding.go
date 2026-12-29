@@ -300,7 +300,7 @@ func consolesBelow(slice string) ([]ops.CodingConsole, error) {
 		if err != nil {
 			return nil, err
 		}
-		name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(filepath.Dir(group)), "bulwarkcpcoding-"), ".slice")
+		name := siteops.SliceWorkspace(filepath.Base(filepath.Dir(group)))
 		found = append(found, ops.CodingConsole{ID: id, Workspace: name, MemoryMB: int(ownMemory(string(stat)) >> 20)})
 	}
 	return found, nil

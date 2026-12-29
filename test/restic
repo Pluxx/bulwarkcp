@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Listing, single restores and keeping of snapshots with a real restic, in RAM. Takes about a minute.
+#   test/restic [version ...]     default: the ones of Ubuntu 24.04 and Debian 13
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+(($#)) || set -- 0.16.4 0.18.0
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+for version in "$@"; do
+    container=$(docker create "restic/restic:$version")
+    docker cp -q "$container:/usr/bin/restic" "$work/restic"
+    docker rm "$container" >/dev/null
+    echo "restic $version"
+    # As root, because the test writes to /srv/sites.
+    docker run --rm --tmpfs /tmp:rw,exec,size=3g --tmpfs /srv --tmpfs /var/cache -e REAL_RESTIC=1 -e GOCACHE=/tmp/go-build \
+        -v "$root:/work:ro" -v bulwarkcp-cache:/cache:ro -v "$work/restic:/usr/bin/restic:ro" \
+        bulwarkcp-dev go test ./internal/agent/server -run TestRealRestic -count=1
+done

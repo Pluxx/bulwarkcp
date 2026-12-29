@@ -33,8 +33,8 @@ func recipe(t *testing.T, id string) Recipe {
 
 func TestCatalog(t *testing.T) {
 	want := []string{
-		"factorio", "forgejo", "grafana", "matomo", "minecraft-bedrock", "minecraft-java", "n8n", "nextcloud", "palworld",
-		"plausible", "terraria", "umami", "uptime-kuma", "valheim", "vaultwarden",
+		"actual-budget", "audiobookshelf", "factorio", "forgejo", "freshrss", "grafana", "immich", "jellyfin", "matomo", "minecraft-bedrock", "minecraft-java", "n8n", "nextcloud", "palworld",
+		"paperless-ngx", "plausible", "terraria", "umami", "uptime-kuma", "valheim", "vaultwarden",
 	}
 	var got []string
 	hosts := map[int]string{}

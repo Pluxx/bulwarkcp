@@ -45,21 +45,25 @@ func fetchJob(ctx context.Context, in siteops.FetchIn) error {
 }
 
 // fetchRelease gives the files to a process of the site's user, which has neither network nor deploy key.
-func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (commit string, err error) {
+func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (out ops.SiteDeployOut, err error) {
 	username, err := siteUserOf(in.Name)
 	if err != nil {
-		return "", err
+		return out, err
 	}
 	props, err := fetchProperties(in.Name, in.KeyOf, in.Repository)
 	if err != nil {
-		return "", err
+		return out, err
 	}
-	return codeFetch{
-		FetchIn: siteops.FetchIn{Repository: in.Repository, Ref: in.Ref}, props: props, site: in.Name,
+	var about siteops.FetchReport
+	out.Commit, err = codeFetch{
+		FetchIn: siteops.FetchIn{Repository: in.Repository, Ref: in.Ref}, props: props, site: in.Name, about: &about,
 		receive: func(ctx context.Context, r *os.File) error {
 			return receiveRelease(ctx, in.Name, username, in.Release, r)
 		},
 	}.run(ctx)
+	// Cleaned again: the report comes from the process that reads the repository.
+	out.Subject, out.Author = siteops.CommitText(about.Subject), siteops.CommitText(about.Author)
+	return out, err
 }
 
 // codeFetch connects two processes: a service with network and deploy key but without access to anything else, and one that receives
@@ -67,7 +71,8 @@ func fetchRelease(ctx context.Context, in ops.SiteDeployIn) (commit string, err 
 type codeFetch struct {
 	siteops.FetchIn
 	props   []string
-	site    string // remembers a new host; empty: nobody does
+	site    string               // remembers a new host; empty: nobody does
+	about   *siteops.FetchReport // gets the report that names the commit, for who wants more than that
 	receive func(ctx context.Context, r *os.File) error
 }
 
@@ -97,6 +102,9 @@ func (f codeFetch) run(ctx context.Context) (commit string, err error) {
 			got.Error = part.Error
 		case part.Commit != "":
 			got.Commit = part.Commit
+			if f.about != nil {
+				*f.about = part
+			}
 			open()
 		}
 	}

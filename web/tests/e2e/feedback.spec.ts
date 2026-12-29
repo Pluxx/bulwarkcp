@@ -213,6 +213,7 @@ test('live charts start with the history, also when a live value comes first', a
 test('a chart stays the same one when a new value comes in', async ({ page, start }) => {
   await start();
   await page.goto('/monitoring?range=live');
+  await page.locator('.metric').first().scrollIntoViewIfNeeded(); // a chart is drawn only near the visible part
   const chart = page.locator('.metric canvas').first();
   await expect(chart).toBeVisible({ timeout: 10_000 });
   const first = await chart.elementHandle();

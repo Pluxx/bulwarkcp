@@ -19,7 +19,7 @@
       <li class="flex gap-2">
         <input class="input min-w-0 flex-1 font-mono" aria-label={t('name', { n: i + 1 })} placeholder="data" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} aria-describedby={described} bind:value={volume.name} />
         <input class="input min-w-0 flex-2 font-mono" aria-label={t('path', { n: i + 1 })} placeholder="/data" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" aria-invalid={error ? 'true' : undefined} aria-describedby={described} bind:value={volume.path} />
-        <button type="button" class="btn btn-ghost btn-icon shrink-0" aria-label={t('remove', { n: i + 1 })} title={t('remove', { n: i + 1 })} onclick={() => (volumes = volumes.filter((one) => one !== volume))}><Icon name="trash" /></button>
+        <button type="button" class="btn btn-ghost btn-icon shrink-0" aria-label={t('remove', { n: i + 1 })} onclick={() => (volumes = volumes.filter((one) => one !== volume))}><Icon name="trash" /></button>
       </li>
     {/each}
   </ul>

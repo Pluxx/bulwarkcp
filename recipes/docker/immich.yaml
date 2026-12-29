@@ -1,0 +1,86 @@
+id: immich
+name: Immich
+category: web
+description: Photos and videos with apps for the phone, albums and a search.
+docs: https://docs.immich.app/overview/quick-start
+image: ghcr.io/immich-app/immich-server:v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
+notes:
+  - The first visitor becomes the admin. Finish the setup through an SSH tunnel to the web port before you connect a domain.
+  - "Needs much memory: 6 GB are recommended. Without the recognition of faces and objects it gets by with less."
+  - "The photos lie in the volume library. Back them up as well: a backup of this stack holds them."
+first_login: first_visitor
+fields:
+  - {name: recognition, label: Recognise faces and objects, type: bool, default: "true", help: "Runs on this server. Immich downloads the models for it from Hugging Face when it needs them first."}
+  - {name: db_password, label: Database password, type: password, length: 32, internal: true}
+ports:
+  - {id: web, label: Website, container: 2283, protocol: tcp, host: 12283, http: true}
+resources: {memory_mb: 6144, min_memory_mb: 4608, cpu_percent: 300, tasks: 1024}
+env:
+  DB_PASSWORD: "{{.db_password}}"
+compose: |
+  services:
+    immich:
+      image: ghcr.io/immich-app/immich-server:v4.0.1@sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907
+      restart: unless-stopped
+      mem_limit: {{memory 36}}m
+      cap_drop: [ALL]
+      depends_on: {db: {condition: service_healthy}, redis: {condition: service_healthy}}
+      ports:
+        - {{port "web"}}
+      volumes:
+        - library:/data
+        - cache:/cache
+      environment:
+        DB_HOSTNAME: db
+        DB_USERNAME: immich
+        DB_PASSWORD: ${DB_PASSWORD}
+        DB_DATABASE_NAME: immich
+        REDIS_HOSTNAME: redis
+        IMMICH_TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+        IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: "{{.recognition}}"
+        IMMICH_CONFIG_MACHINE_LEARNING_URLS: http://recognition:3003
+      healthcheck: # the image brings the test
+        start_period: 5m
+        interval: 30s
+    recognition:
+      image: ghcr.io/immich-app/immich-machine-learning:v4.0.1@sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5
+      restart: unless-stopped
+      mem_limit: {{memory 26}}m
+      cap_drop: [ALL]
+      volumes:
+        - models:/cache
+      healthcheck:
+        start_period: 3m
+        interval: 60s
+    db:
+      image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0@sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3
+      restart: unless-stopped
+      mem_limit: {{memory 34}}m
+      shm_size: 128mb
+      cap_drop: [ALL]
+      cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+      volumes:
+        - db:/var/lib/postgresql/data
+      environment:
+        POSTGRES_DB: immich
+        POSTGRES_USER: immich
+        POSTGRES_PASSWORD: ${DB_PASSWORD}
+        POSTGRES_INITDB_ARGS: --data-checksums
+      healthcheck:
+        test: ["CMD", "pg_isready", "--username=immich", "--dbname=immich"]
+        start_period: 2m
+        interval: 10s
+    redis:
+      image: redis:8.8.6-alpine@sha256:4b830f6ad71812b89ad3b7763b41db50258020b466deed3be33cfd60b40a0180
+      restart: unless-stopped
+      mem_limit: {{memory 4}}m
+      cap_drop: [ALL]
+      cap_add: [SETUID, SETGID, CHOWN]
+      healthcheck:
+        test: ["CMD", "redis-cli", "ping"]
+        interval: 10s
+  volumes:
+    library:
+    cache:
+    models:
+    db:

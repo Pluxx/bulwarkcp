@@ -1,0 +1,242 @@
+# Changelog
+
+What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
+written afterwards from the commit history.
+
+## 0.1.13 (2026-12-29)
+
+### General
+- Backups to your own SFTP server, DNS records that follow the server, six more apps, a trash for deleted files, planned restarts for game servers, and this version history inside the panel.
+
+### Changes
+- Backups: SFTP servers as a target, such as a Hetzner Storage Box or a NAS, with a password or a key that the panel makes. You confirm the key of the server once, and the panel then connects to no other
+- Automatic DNS: the panel creates missing A and AAAA records at the six supported providers and changes them when the address of the server changes. Records that lead somewhere else stay as they are. For a connection at home, it can look up the public address
+- Six more apps: Immich, Jellyfin, Paperless-ngx, Audiobookshelf, FreshRSS and Actual Budget
+- Shorter labels and descriptions in the whole panel
+- The bell also reports waiting updates of the system, security updates by name
+- Fast tooltips for all buttons and shortened texts, also with the keyboard
+- Monitoring shows the hardware of the server on top, with the hosting provider and plan if the server names them
+- Files: choose several to move, zip or delete at once, and upload whole folders. Deleted files stay in a trash for 7 days
+- Backups: restore a single file or folder from a snapshot, write a note on a backup, or keep it for good
+- Docker: planned restarts, and most games can warn their players beforehand. Minecraft Java can choose whether an empty server pauses
+- Docker: disk use of each stack, and a clean-up of images and build cache that nothing needs
+- Git deploys show the commit, the first line of its message and the author
+- Sites and stacks: notes, tags with a filter, and favourites
+- Restart, back up or switch maintenance mode for several sites at once
+- Alerts when a scheduled command fails, a Docker stack keeps crashing or a disk will be full within a week, and on request before a domain registration ends
+- Alerts can be muted for 1, 8 or 24 hours, for everything or for one site
+- Uptime checks show the availability of the last 30 days and a list of outages
+- Names of agent workspaces may contain - and _
+- The panel can be added to the home screen of a phone as an app
+- About page with the version and a searchable changelog. The logo leads to the overview, the name and version below it to the changelog
+
+### Bug fixes
+- Coding agents and Node.js could not be installed on Ubuntu 26.04 with its newest tar ("Function not implemented")
+
+## 0.1.12 (2026-12-29)
+
+### General
+- Coding agents can work on the server in consoles that stay open. Off by default.
+
+### Changes
+- Claude Code, Codex and OpenCode run in workspaces with a user of their own, each installed on its own
+- Consoles go on without the browser and the panel, and sleep when nobody needs them
+- "AI & agents" is now called "AI access"
+
+## 0.1.11 (2026-12-29)
+
+### General
+- Apps from the catalog stay up to date with one click, and game servers are easier to set up.
+
+### Changes
+- Catalog apps show newer versions and update after a backup, with a check and a way back. Automatic updates are off by default
+- Savegames can be uploaded, and settings files of catalog apps edited in the panel
+- Factorio: with or without Space Age, account, autosaves and more
+- New app: Palworld
+- "bulwarkcp access" shows or replaces who may open the sign-in page
+- Sign-ins last 30 days
+- Wider window for the logs of jobs
+
+### Bug fixes
+- The limit of the setup link to one address stayed after the first account was complete, and locked out people whose address changes
+
+## 0.1.10 (2026-12-29)
+
+### General
+- Backups are checked before you need them, and Ubuntu 26.04 LTS is supported.
+
+### Changes
+- Backup targets can be checked every week, every month or by hand: for damage, by reading a part of the data back, and by reading the newest snapshot of each site in full. An alert tells if something is wrong. Off by default
+- Runs on Ubuntu 26.04 LTS as well
+- Running the setup again shows the address of the panel with its secret part
+
+### Bug fixes
+- Backup targets fit on narrow screens
+
+### Security
+- The setup link opens the panel at the address of the server with HTTPS, only for the address that is signed in over SSH
+- LDB: a way around its second factor is closed. Everybody signs in to LDB once more
+
+## 0.1.9 (2026-12-27)
+
+### General
+- Go applications run in containers, from a prebuilt image or a Git repository.
+
+### Changes
+- Apps with a domain, their own PostgreSQL, volumes, variables and secrets
+- Updates save the database, migrate, wait for the health check and go back by themselves. Five earlier releases stay on the server
+- nginx keeps connections to apps, Node.js and proxy sites open. Go and PostgreSQL are told the limits of their containers
+
+### Security
+- Builds run as a user of their own on a disk of their own, with limits, without secrets and without a way to this server or its network
+- What a build or a registry delivers goes through a filter before Docker unpacks it
+- Docker: ports published on 127.0.0.1 could be reached from outside. A port without a number of the server is refused now
+
+## 0.1.8 (2026-12-27)
+
+### General
+- Tools for daily work: finding faults, safer deploys and repairs.
+
+### Changes
+- Logs with search and filters, slow pages and slow queries on demand, a check of a domain's DNS, certificate and mail records, optionally an overview of errors with alerts
+- Git deploys: a page check with a way back, optionally a site of its own for each branch
+- Sites: queue workers, error pages, a password for single folders, Composer updates with a way back
+- WordPress: list, switch off and delete plugins, optionally known holes from Wordfence
+- Docker: look for newer images and update them after a backup, with a way back
+- Repair compares services, files, rights and sites with the settings of the panel, also as "bulwarkcp repair"
+
+### Security
+- A tag with the name of the live branch was deployed instead of the branch, so whoever may push tags could get code live
+
+## 0.1.7 (2026-12-27)
+
+### General
+- Attacks on the sign-in and searches for security holes are blocked.
+
+### Changes
+- Databases: MariaDB and PostgreSQL as subtabs
+- The accent is the red of the logo with a lighter second tone instead of blue. Numbers change without animation
+
+### Security
+- fail2ban also blocks addresses that keep failing to sign in to the panel, and those that search websites for holes. Both close only the web ports for 30 minutes. The second can be switched off under Firewall
+- Overview: a notice for owners and admins without a second factor
+- Whole email addresses are hidden again by themselves, after 5 minutes unless the account says 1 to 10
+
+## 0.1.6 (2026-12-27)
+
+### General
+- A new look with smoother motion, and a cleanup of the code.
+
+### Changes
+- One accent colour, tighter corners and soft shadows in the whole panel, light and dark
+- Charts glide to new values, sections fold, and the theme spreads from its button. All of it stops with reduced motion
+- Overview: load of the processor as a bar, temperature now and on average in 30 minutes
+
+### Bug fixes
+- Every second row of a long table had no highlight under the pointer
+
+### Security
+- Answers of helper programs could grow past their limit in the memory of the root agent
+
+## 0.1.5 (2026-12-27)
+
+### General
+- The overview updates itself, and the panel can hide behind a secret address.
+
+### Changes
+- The overview updates every 1, 3, 5 or 10 seconds, or not at all
+- Charts and small lines are curved and never leave the real values
+- The account menu shows whole email addresses until the page is reloaded
+
+### Security
+- Optional: a secret address hides the panel from strangers, who get a 404 page. SSH tunnel, webhooks, API tokens and updates keep working. Also as "bulwarkcp entrance"
+
+## 0.1.4 (2026-12-27)
+
+### General
+- Alerts can be marked as read, and checks need less of the server.
+
+### Changes
+- The bell counts only unread alerts. The overview shows the last visit and failed sign-ins since then
+- New versions are looked for every 30 minutes instead of every 6 hours, without apt writing its cache files each time
+- The updates page asks apt once, and helper programs start faster
+
+### Bug fixes
+- The check for idle sites filled the system log
+
+### Security
+- Email addresses are shortened in all views, so that screenshots don't give them away
+
+## 0.1.3 (2026-12-26)
+
+### General
+- Sites are better protected from attacks.
+
+### Changes
+- Room for more connections, by the memory of the server
+
+### Security
+- WordPress: PHP runs only from WordPress itself, its plugins and themes. New sites get the rule, the security report offers it for others
+- Limits for sign-in forms, for each site, and for PHP requests of one visitor at the same time
+- Optional daily look for known holes in Composer packages
+
+## 0.1.2 (2026-12-26)
+
+### General
+- The panel shows whether the host of a virtual server is overloaded, and counts traffic by month.
+
+### Changes
+- Metrics that warn without setup, and more of them on virtual servers
+- Traffic of the server by month with an optional limit, off by default
+- Benchmark: measure disk and network again and again for up to 30 days
+- Usage bars with the percentage inside
+- Certificates for new sites can be switched off, and HTTPS for each site
+
+### Bug fixes
+- Failed certificate requests were repeated every hour. Now it is once a day, and never for names of private networks
+- A panel that moves to another server no longer takes the traffic and the measurements of the old one along
+
+## 0.1.1 (2026-12-26)
+
+### General
+- Care for the whole server, backups of Docker stacks, modules, and the fixes of a second audit.
+
+### Changes
+- Backups of Docker stacks, and modules as scripts, with Minecraft mods and players as the first ones
+- SSH settings with a way back, disk health, swap file, time zone, system log, held packages and storage limits
+- Mail of sites through a provider, a history of settings, files fetched from an address, more kinds of uptime checks
+- Backup of the panel itself, and moving everything to a new server
+- Alerts are boxes in the colour of their severity
+
+### Bug fixes
+- Lowered limits of a customer were lost when a later change failed
+- Large logs are rotated early, and searching logs has a limit
+- A restore that was cut off blocked the next backup
+
+### Security
+- The firewall is on by default on a new server, except where it could cut off a VPN
+- fail2ban is installed by default on a new server
+- nginx rules of a site could read the files of other sites
+- A site could swap in links while a backup was restored over it
+- Sites no longer reach the SSH server, and downloads and the benchmark reach only the ports 22, 80 and 443 of the server
+- Viewers could see the commands of cron jobs
+- Old API tokens and AI connections kept working after the panel was restored
+
+## 0.1.0 (2026-12-25)
+
+### General
+- First version: a hosting panel for one Ubuntu 24.04 or Debian 13 server, under the Apache License 2.0.
+
+### Changes
+- LLM Module: the AI features as the first optional package, with Claude, OpenAI, Gemini, Mistral, DeepSeek or a server of your own
+- Log check: a daily report about errors and attacks, with a summary by AI if wanted
+- LDB as the database tool
+
+### Security
+- The second factor at sign-in and the confirmation of risky actions are choices. Passwords need upper and lower case, a digit and a special character
+- A site could freeze the root agent by stopping a process that the agent had just started as its user
+- Commands of a site, database imports and backup storages run in tighter sandboxes
+- Compose files are also checked the way Docker Compose reads them
+- Numbers of deleted users could be given out again, and the audit log could be used to hide a command
+- New commands from AI agents always need a person, and the filter for secrets knows more formats
+- Accounts with access to some sites could see disks and network cards of the server

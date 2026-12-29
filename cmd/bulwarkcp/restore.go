@@ -25,6 +25,7 @@ import (
 	"bulwarkcp/internal/panelrestore"
 	"bulwarkcp/internal/panelupdate"
 	"bulwarkcp/internal/secrets"
+	"bulwarkcp/internal/sftplink"
 	"bulwarkcp/internal/store"
 )
 
@@ -38,14 +39,16 @@ Brings accounts, settings and secrets of the panel back from its backup. Address
 Sites and stacks follow afterwards, when you start the setup in the panel.
 
   --repository <address>  address of the backup target as the panel shows it, without the folder "panel" that the panel's own backups are in:
-                          s3:https://…, b2:bucket:path, rest:https://… or local:<name> for /var/lib/bulwarkcp-backups/<name>
+                          s3:https://…, b2:bucket:path, rest:https://…, sftp://user@host/folder or
+                          local:<name> for /var/lib/bulwarkcp-backups/<name>
   --snapshot <id>         the backup to take instead of the newest
   --replace               also if this panel has sites or stacks already
   --yes                   don't ask before the panel is replaced
   --undo                  go back to the panel from before the last restore
 
 Passwords are never arguments. Without a terminal, the answers come from the standard input, one per line: the repository unless it is an
-option, the access data (S3: key ID, secret key, region or an empty line; B2: key ID, key; REST: user or an empty line, then the password if there is a user), the password of the panel's backup, which is not that of the target.
+option, the access data (S3: key ID, secret key, region or an empty line; B2: key ID, key; REST: user or an empty line, then the password if there is a user;
+SFTP: yes to the key of the server, then the password, or an empty line to get a key and another once it is in authorized_keys), the password of the panel's backup, which is not that of the target.
 That needs --yes. It takes the newest backup only if it is at most two days old and all recent ones come from one panel. Otherwise
 choose one with --snapshot.
 `
@@ -430,7 +433,7 @@ var accessData = map[string][]question{
 // storage asks for everything but the password of the repository.
 func (p *prompter) storage(repository string) (place server.PanelStorage, err error) {
 	if repository == "" {
-		if repository, err = p.line("Address of the backup target (s3:https://…, b2:bucket:path, rest:https://…, local:name)"); err != nil {
+		if repository, err = p.line("Address of the backup target (s3:https://…, b2:bucket:path, rest:https://…, sftp://user@host/folder, local:name)"); err != nil {
 			return place, err
 		}
 	}
@@ -440,6 +443,10 @@ func (p *prompter) storage(repository string) (place server.PanelStorage, err er
 		return place, errors.New("the panel itself is what signs in to Google Drive and OneDrive, so they can't be read before it is back. Copy the folder panel of the target to /var/lib/bulwarkcp-backups/<name>/panel on this server and use local:<name>")
 	}
 	if err := validate.BackupRepository(place.Repository); err != nil {
+		return place, err
+	}
+	if kind == "sftp" {
+		place.Env, err = p.sftp(place.Repository, sftplink.New())
 		return place, err
 	}
 	for _, q := range accessData[kind] {
@@ -462,6 +469,38 @@ func (p *prompter) storage(repository string) (place server.PanelStorage, err er
 		}
 	}
 	return place, nil
+}
+
+// sftp: the key of the lost panel is gone with it, so without a password it makes a new one.
+func (p *prompter) sftp(repository string, link sftplink.Link) ([]ops.Env, error) {
+	key, fingerprint, err := link.HostKey(context.Background(), repository)
+	if err != nil {
+		return nil, fmt.Errorf("ask the SFTP server for its key: %w", err)
+	}
+	answer, err := p.line("The server shows the key " + fingerprint + ". Is that the right one? Type yes")
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(answer) != "yes" {
+		return nil, errors.New("the key of the server was not accepted, nothing was changed")
+	}
+	env := []ops.Env{{Name: sftplink.HostKeyVar, Value: key}}
+	password, err := p.secret("Password of this user, or nothing to use a key")
+	if err != nil {
+		return nil, err
+	}
+	if password != "" {
+		return append(env, ops.Env{Name: sftplink.PasswordVar, Value: password}), nil
+	}
+	seed, public, err := sftplink.NewKey()
+	if err != nil {
+		return nil, err
+	}
+	fmt.Fprintln(p.out, "Add this line to authorized_keys of the storage:\n"+public) // also for a script, which nobody could tell it later
+	if _, err := p.line("Then press Enter"); err != nil {
+		return nil, err
+	}
+	return append(env, ops.Env{Name: sftplink.KeyVar, Value: seed}), nil
 }
 
 func (p *prompter) snapshot(list []ops.Snapshot, o restoreOptions) (ops.Snapshot, error) {

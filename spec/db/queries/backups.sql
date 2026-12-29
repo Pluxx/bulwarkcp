@@ -102,3 +102,23 @@ SELECT site_id FROM jobs WHERE state = 'running' AND kind = 'backup.run';
 SELECT EXISTS (SELECT 1 FROM jobs WHERE site_id = ? AND kind = 'backup.run' AND state IN ('queued', 'running'));
 -- name: DeleteBackupNotes :exec
 DELETE FROM settings WHERE key = ?;
+
+-- name: ListBackupMarks :many
+SELECT * FROM backup_marks WHERE site_id = ? AND target_id = ?;
+-- name: CountBackupMarks :one
+SELECT count(*) FROM backup_marks WHERE site_id = ?;
+-- name: SetBackupNote :exec
+INSERT INTO backup_marks (site_id, target_id, backup_id, note) VALUES (?, ?, ?, ?)
+ON CONFLICT (site_id, target_id, backup_id) DO UPDATE SET note = excluded.note;
+-- name: ClearBackupNote :exec
+UPDATE backup_marks SET note = '' WHERE site_id = ? AND target_id = ? AND backup_id = ?;
+-- name: SetBackupKeep :exec
+INSERT INTO backup_marks (site_id, target_id, backup_id, keep) VALUES (?, ?, ?, ?)
+ON CONFLICT (site_id, target_id, backup_id) DO UPDATE SET keep = excluded.keep;
+-- name: MoveBackupMark :exec
+-- restic gives a tagged snapshot a new ID.
+UPDATE backup_marks SET backup_id = sqlc.arg(to_id) WHERE site_id = sqlc.arg(site_id) AND target_id = sqlc.arg(target_id) AND backup_id = sqlc.arg(from_id);
+-- name: DeleteBackupMark :exec
+DELETE FROM backup_marks WHERE site_id = ? AND target_id = ? AND backup_id = ?;
+-- name: DropEmptyBackupMarks :exec
+DELETE FROM backup_marks WHERE site_id = ? AND note = '' AND keep = 0;

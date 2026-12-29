@@ -652,6 +652,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Note and tags of a site */
+        get: operations["getSiteNotes"];
+        /** Change the note and tags of a site */
+        put: operations["setSiteNotes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/favourite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a site as a favourite of your own */
+        put: operations["setSiteFavourite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Note and tags of a stack */
+        get: operations["getStackNotes"];
+        /** Change the note and tags of a stack */
+        put: operations["setStackNotes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/favourite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a stack as a favourite of your own */
+        put: operations["setStackFavourite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart, back up or switch maintenance mode for several sites
+         * @description One job per site. A site that can't take part is left out with the reason.
+         */
+        post: operations["runSiteAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/php-version": {
         parameters: {
             query?: never;
@@ -1488,6 +1578,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{site_id}/files/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move several entries of a folder, without replacing anything */
+        post: operations["moveFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/files/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move several entries of a folder to the trash, or delete them for good */
+        post: operations["removeFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/files/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files in the trash of a site, newest first */
+        get: operations["listTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/files/trash/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put files from the trash back where they were */
+        post: operations["restoreTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/files/trash/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete files of the trash for good */
+        post: operations["deleteTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/files/trash/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete everything in the trash for good */
+        post: operations["emptyTrash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/files/chmod": {
         parameters: {
             query?: never;
@@ -1531,7 +1723,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Pack into a zip */
+        /** Pack a file, folder or several entries of a folder into a zip */
         post: operations["archiveFiles"];
         delete?: never;
         options?: never;
@@ -2294,6 +2486,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stacks/{id}/restart-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose when a stack restarts by itself, and whether players are warned */
+        put: operations["setStackRestart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/disk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Count now what a stack takes on the disk */
+        post: operations["measureStackDisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete the images and build cache that a stack does not need. Volumes stay */
+        post: operations["cleanStack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/wordpress-holes": {
         parameters: {
             query?: never;
@@ -2360,6 +2603,62 @@ export interface paths {
         post?: never;
         /** Remove a DNS provider account */
         delete: operations["deleteDnsAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Domains whose address records the panel keeps at a DNS provider */
+        get: operations["listDnsRecords"];
+        put?: never;
+        /**
+         * Create the missing address records of a domain and keep them up to date
+         * @description Records that already lead somewhere else are never changed; the job says so instead.
+         */
+        post: operations["addDnsRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns-records/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Ask Cloudflare every 5 minutes for the public IPv4 address of this server, for a connection whose address changes */
+        put: operations["setAddressLookup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns-records/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Look at the records of a domain again */
+        post: operations["syncDnsRecord"];
+        /** Stop keeping the records of a domain. They stay at the provider */
+        delete: operations["forgetDnsRecord"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2855,6 +3154,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/backup-targets/sftp-host-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask an SFTP server for its key, so that a person can compare the fingerprint before a target is added */
+        post: operations["getSftpHostKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backup-targets/sign-in": {
         parameters: {
             query?: never;
@@ -2962,6 +3278,57 @@ export interface paths {
         put?: never;
         /** Restore a snapshot */
         post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/backups/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One folder of the site's files in a snapshot */
+        get: operations["browseBackup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/backups/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write a short note on a backup */
+        post: operations["setBackupNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/backups/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Keep a backup for good, or lift that. Lifting it asks for the password */
+        post: operations["setBackupKeep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3780,6 +4147,93 @@ export interface paths {
         put?: never;
         /** Mark alerts as read, for this account only */
         post: operations["readAlerts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alerts/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which alerts are muted and until when */
+        get: operations["getAlertMutes"];
+        /** Hold back the messages of all alerts for a while */
+        put: operations["setAlertMute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{site_id}/alert-mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Hold back the messages of the alerts of one site for a while */
+        put: operations["setSiteAlertMute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/disk-forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When disks will be full, going by the last two weeks */
+        get: operations["getDiskForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domain-expiry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** When the registrations of the domains end */
+        get: operations["getDomainExpiry"];
+        /** Look up the end of domain registrations, or stop */
+        put: operations["setDomainExpiry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/uptime/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Availability and outages of a check */
+        get: operations["getUptimeHistory"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5063,6 +5517,30 @@ export interface components {
             enabled: boolean;
             hour: number;
         };
+        StackRestart: {
+            enabled: boolean;
+            /** @description Weekdays, 0 is Sunday. All seven mean every day */
+            days: number[];
+            hour: number;
+            minute: number;
+            /** @description Tell the players 15, 5 and 1 minutes before. Only for apps with can_warn */
+            warn: boolean;
+            /** @description What the players read. {minutes} stands for the minutes that are left */
+            message: string;
+        };
+        StackDisk: {
+            /** Format: int64 */
+            volumes: number;
+            /**
+             * Format: int64
+             * @description Images, layers, build cache and containers
+             */
+            images: number;
+            /** Format: int64 */
+            project: number;
+            /** Format: int64 */
+            measured_at: number;
+        };
         StackImages: {
             images: components["schemas"]["StackImage"][];
             /**
@@ -5187,6 +5665,9 @@ export interface components {
             parent_id?: number;
             /** @description An app in containers belongs to this site, see /sites/{site_id}/container-app */
             container_app?: boolean;
+            tags?: string[];
+            /** @description Of the person who asks */
+            favourite?: boolean;
         };
         SiteCreate: {
             name: string;
@@ -5415,9 +5896,19 @@ export interface components {
             webhook_secret_set: boolean;
             releases: string[];
             current: string;
+            /** @description What the releases were made from, as far as the panel knows */
+            versions?: components["schemas"]["GitRelease"][];
             /** @description Empty = no check */
             check_path?: string;
             previews?: components["schemas"]["PreviewSettings"];
+        };
+        GitRelease: {
+            release: string;
+            commit: string;
+            /** @description First line of the commit message. Text of the repository: show it only as text */
+            subject: string;
+            /** @description Name of the author */
+            author: string;
         };
         GitDeployInput: {
             repository: string;
@@ -5467,6 +5958,77 @@ export interface components {
         PathInput: {
             path: string;
         };
+        ArchiveInput: {
+            /** @description What to pack. With names, the folder they are in */
+            path: string;
+            /** @description Entries of the folder, packed into files.zip inside it */
+            names?: string[];
+        };
+        MoveFilesInput: {
+            folder: string;
+            names: string[];
+            /** @description The folder to move into, "." for the top */
+            to: string;
+        };
+        RemoveFilesInput: {
+            folder: string;
+            names: string[];
+            /** @description Delete for good instead of moving to the trash */
+            permanent?: boolean;
+        };
+        FileResults: {
+            results: components["schemas"]["FileResult"][];
+        };
+        FileResult: {
+            /** @description The name, or for the trash the ID */
+            name: string;
+            /** @description Empty if it worked */
+            error: string;
+        };
+        TrashList: {
+            entries: components["schemas"]["TrashedFile"][];
+            truncated: boolean;
+        };
+        TrashedFile: {
+            id: string;
+            path: string;
+            dir: boolean;
+            link: boolean;
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            deleted: number;
+        };
+        TrashIds: {
+            ids: string[];
+        };
+        BackupFolder: {
+            entries: components["schemas"]["BackupEntry"][];
+            /** @description Offset of the next part, 0 if this is the last */
+            next: number;
+        };
+        BackupEntry: {
+            name: string;
+            dir: boolean;
+            link: boolean;
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            modified: number;
+        };
+        BackupNoteInput: {
+            id: string;
+            /** @enum {string} */
+            place?: "first" | "second";
+            /** @description Empty removes it */
+            note: string;
+        };
+        BackupKeepInput: {
+            id: string;
+            /** @enum {string} */
+            place?: "first" | "second";
+            keep: boolean;
+        };
         RenameInput: {
             from: string;
             to: string;
@@ -5489,6 +6051,8 @@ export interface components {
             command: string[];
             timeout_s: number;
             enabled: boolean;
+            /** @description Raise an alert when a run fails */
+            alert?: boolean;
             /** @description Make up for a run that was missed while the server was off */
             catch_up?: boolean;
             /**
@@ -5513,6 +6077,8 @@ export interface components {
             command: string[];
             timeout_s: number;
             enabled: boolean;
+            /** @description Raise an alert when a run fails. Left out: as before, on for a new command */
+            alert?: boolean;
             /** @description Make up for a run that was missed while the server was off */
             catch_up?: boolean;
             /**
@@ -5567,6 +6133,24 @@ export interface components {
             /** Format: int64 */
             site_id: number;
             reason: string;
+        };
+        SiteActionInput: {
+            site_ids: number[];
+            /** @enum {string} */
+            action: "restart" | "backup" | "maintenance_on" | "maintenance_off";
+        };
+        SiteActionResult: {
+            jobs: components["schemas"]["JobRef"][];
+            skipped: components["schemas"]["SkippedSite"][];
+        };
+        Notes: {
+            /** @description Plain text */
+            note: string;
+            /** @description Letters, digits, - and _; stored in lower case */
+            tags: string[];
+        };
+        FavouriteInput: {
+            favourite: boolean;
         };
         UptimeAdded: {
             /** @description The sites that got a check */
@@ -5639,6 +6223,35 @@ export interface components {
             /** Format: int64 */
             created_at: number;
         };
+        DnsRecords: {
+            records: components["schemas"]["DnsRecord"][];
+            /** @description The panel asks Cloudflare for its public address */
+            lookup: boolean;
+            /** @description Where the records should lead */
+            addresses: string[];
+        };
+        DnsRecord: {
+            /** Format: int64 */
+            id: number;
+            domain: string;
+            /** Format: int64 */
+            dns_account_id: number;
+            /** @enum {string} */
+            state: "pending" | "ok" | "failed";
+            /** @description What the panel last saw or wrote at the provider */
+            addresses: string[];
+            last_error: string;
+            /** Format: int64 */
+            changed_at: number;
+        };
+        DnsRecordInput: {
+            domain: string;
+            /** Format: int64 */
+            dns_account_id: number;
+        };
+        AddressLookupInput: {
+            enabled: boolean;
+        };
         DnsAccountInput: {
             name: string;
             /** @enum {string} */
@@ -5648,6 +6261,9 @@ export interface components {
             };
         };
         Stack: {
+            tags?: string[];
+            /** @description Of the person who asks */
+            favourite?: boolean;
             /** Format: int64 */
             id: number;
             name: string;
@@ -5666,6 +6282,10 @@ export interface components {
             newer_images?: boolean;
             app_update?: components["schemas"]["StackAppUpdate"];
             auto_update?: components["schemas"]["StackAutoUpdate"];
+            restart?: components["schemas"]["StackRestart"];
+            /** @description The app has a command that shows a text to its players, only in getStack */
+            can_warn?: boolean;
+            disk?: components["schemas"]["StackDisk"];
             console?: boolean;
             /** @description Modules that have a page for this stack, only in getStack */
             modules?: {
@@ -6316,7 +6936,7 @@ export interface components {
             name: string;
             repository: string;
             /** @enum {string} */
-            kind: "local" | "s3" | "b2" | "rest" | "gdrive" | "onedrive";
+            kind: "local" | "s3" | "b2" | "rest" | "sftp" | "gdrive" | "onedrive";
             /** @description Google or Microsoft no longer accepts the sign-in; connect the target again */
             signed_out: boolean;
             /**
@@ -6354,6 +6974,16 @@ export interface components {
             /** Format: int64 */
             id: number;
             password: string;
+            /** @description For SFTP without a password: the key of the panel, which has to be added to authorized_keys of the storage */
+            public_key?: string;
+        };
+        SftpHostKeyInput: {
+            repository: string;
+        };
+        SftpHostKey: {
+            /** @description Goes back as SFTP_HOST_KEY when the target is created */
+            host_key: string;
+            fingerprint: string;
         };
         /** @description For a new target give kind, name, folder, client_id and client_secret. With target_id, client_id and client_secret are only needed if they changed. */
         CloudSignInInput: {
@@ -6495,6 +7125,9 @@ export interface components {
             file?: string;
             /** @description Whether downloadBackup works, which needs a ZIP on this server */
             download: boolean;
+            /** @description Retention never removes it */
+            kept?: boolean;
+            note?: string;
         };
         RestoreInput: {
             snapshot: string;
@@ -6509,6 +7142,8 @@ export interface components {
             files?: boolean;
             /** @description With in_place: restore the databases. Default false */
             databases?: boolean;
+            /** @description Only this file or folder below the site's files, into the copy folder. Snapshots only, not with in_place */
+            path?: string;
         };
         Job: {
             /** Format: int64 */
@@ -6548,6 +7183,9 @@ export interface components {
             sites: number;
             sites_failed: number;
             stacks: number;
+            stacks_running?: number;
+            /** @description Stacks that failed or keep crashing */
+            stacks_troubled?: number;
             databases: number;
             certificates_expiring: number;
             updates: number;
@@ -6571,6 +7209,69 @@ export interface components {
         };
         AlertsReadInput: {
             ids: number[];
+        };
+        AlertMutes: {
+            /**
+             * Format: int64
+             * @description All alerts are muted until then, 0 when they are not
+             */
+            until: number;
+            sites: components["schemas"]["SiteMute"][];
+        };
+        SiteMute: {
+            /** Format: int64 */
+            site_id: number;
+            /** Format: int64 */
+            until: number;
+        };
+        AlertMuteInput: {
+            /**
+             * @description 0 ends the mute
+             * @enum {integer}
+             */
+            hours: 0 | 1 | 8 | 24;
+        };
+        DiskForecast: {
+            mount: string;
+            used_percent: number;
+            /** @description Until it is full */
+            days: number;
+        };
+        DomainExpiry: {
+            enabled: boolean;
+            domains: components["schemas"]["DomainRegistration"][];
+        };
+        DomainRegistration: {
+            domain: string;
+            /**
+             * Format: int64
+             * @description 0: unknown
+             */
+            expires_at: number;
+            /** Format: int64 */
+            checked_at: number;
+        };
+        DomainExpiryInput: {
+            enabled: boolean;
+        };
+        UptimeHistory: {
+            /**
+             * Format: int64
+             * @description Start of the watched time within the last 30 days, 0 without any
+             */
+            since: number;
+            availability?: number;
+            outages: components["schemas"]["Outage"][];
+        };
+        Outage: {
+            /** Format: int64 */
+            started_at: number;
+            /**
+             * Format: int64
+             * @description 0: still down
+             */
+            ended_at: number;
+            reason: string;
         };
         Alert: {
             /** Format: int64 */
@@ -6663,6 +7364,8 @@ export interface components {
             arch: string;
             /** @description Maker and model */
             machine: string;
+            /** @description Hosting provider and plan, if the firmware names them */
+            provider: string;
             /** @description A virtual machine */
             virtual: boolean;
             /** Format: int64 */
@@ -7053,6 +7756,13 @@ export interface components {
             /** @enum {string} */
             state: "unknown" | "up" | "down";
             last_ms: number;
+            /** @description Percent of the watched time of the last 30 days in which it worked. Missing: not watched yet */
+            availability?: number;
+            /**
+             * Format: int64
+             * @description Start of the history within the last 30 days
+             */
+            watched_since?: number;
             last_error: string;
             /** Format: int64 */
             checked_at: number;
@@ -8540,6 +9250,181 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSiteNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSiteNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Notes"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSiteFavourite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavouriteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getStackNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setStackNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Notes"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setStackFavourite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavouriteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runSiteAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteActionInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteActionResult"];
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -10166,6 +11051,158 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    moveFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveFilesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileResults"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoveFilesInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileResults"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashIds"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileResults"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrashIds"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    emptyTrash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     chmodFile: {
         parameters: {
             query?: never;
@@ -10228,7 +11265,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PathInput"];
+                "application/json": components["schemas"]["ArchiveInput"];
             };
         };
         responses: {
@@ -11725,6 +12762,77 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    setStackRestart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackRestart"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    measureStackDisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cleanStack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getWordPressHoles: {
         parameters: {
             query?: never;
@@ -11860,6 +12968,119 @@ export interface operations {
         };
     };
     deleteDnsAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDnsRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecords"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addDnsRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setAddressLookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddressLookupInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncDnsRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    forgetDnsRecord: {
         parameters: {
             query?: never;
             header?: never;
@@ -12806,6 +14027,31 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getSftpHostKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SftpHostKeyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SftpHostKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     startCloudSignIn: {
         parameters: {
             query?: never;
@@ -12986,6 +14232,88 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RestoreInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    browseBackup: {
+        parameters: {
+            query: {
+                snapshot: string;
+                /** @description Folder below the site's files, "." for the top */
+                path: string;
+                offset?: number;
+                /** @description The first or the second target of the plan. Default first */
+                place?: "first" | "second";
+            };
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFolder"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setBackupNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupNoteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setBackupKeep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupKeepInput"];
             };
         };
         responses: {
@@ -14518,6 +15846,163 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAlertMutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertMutes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setAlertMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertMuteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setSiteAlertMute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertMuteInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDiskForecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiskForecast"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDomainExpiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainExpiry"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setDomainExpiry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DomainExpiryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUptimeHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UptimeHistory"];
+                };
             };
             default: components["responses"]["Error"];
         };

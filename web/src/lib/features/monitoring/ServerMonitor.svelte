@@ -11,6 +11,7 @@
   import Icon from '#lib/ui/Icon.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import { causeOf } from './causes.ts';
+  import DiskForecast from './DiskForecast.svelte';
   import { metricHistory } from './history.svelte.ts';
   import MetricChart from './MetricChart.svelte';
   import { catalogOptions, RANGES, type Range } from './queries.ts';
@@ -52,6 +53,7 @@
   {#if groups.length === 0}
     <div class="card"><EmptyState icon="activity" title={t('none')} text={t('noneText')} /></div>
   {:else}
+    <DiskForecast />
     <SummaryRow catalog={catalog.data} data={history.data} />
     <div class="grid grid-cols-12 gap-x-3 gap-y-4" {@attach measure}>
       {#each groups as { group, charts }, i (group)}

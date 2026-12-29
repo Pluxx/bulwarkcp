@@ -13,7 +13,7 @@
   import DeployKey from './DeployKey.svelte';
 
   const t = messages('sites.gitAccess', {
-    hook: 'Deploy on every push', hookText: 'Your Git host tells this server about new commits through a webhook', url: 'Webhook URL', copyUrl: 'Copy the webhook URL', newSecret: 'Create a secret', secret: 'Webhook secret', secretText: 'The secret proves that a call really comes from your Git host. Add a webhook for push events there with this URL and the secret. It is shown only once.', hookGithub: 'GitHub, Gitea, Forgejo: field “Secret”, content type application/json.', hookGitlab: 'GitLab: field “Secret token”.', hookBitbucket: 'Bitbucket Cloud: field “Secret”.', secretTitle: 'Create a new webhook secret?', secretBody: 'If a webhook is already set up, its old secret stops working until you enter the new one there.',
+    hook: 'Deploy on every push', hookText: 'Your Git host reports new commits by webhook', url: 'Webhook URL', copyUrl: 'Copy the webhook URL', newSecret: 'Create a secret', secret: 'Webhook secret', secretText: 'The secret proves that a call really comes from your Git host. Add a webhook for push events there with this URL and the secret. It is shown only once.', hookGithub: 'GitHub, Gitea, Forgejo: field “Secret”, content type application/json.', hookGitlab: 'GitLab: field “Secret token”.', hookBitbucket: 'Bitbucket Cloud: field “Secret”.', secretTitle: 'Create a new webhook secret?', secretBody: 'If a webhook is already set up, its old secret stops working until you enter the new one there.',
   });
   /** What the Git host has to know: the key for a private repository and the webhook. */
   let { siteId: id, git }: { siteId: number; git: Schemas['GitDeploy'] } = $props();

@@ -259,6 +259,44 @@ func (q *Queries) GetStackBackupPlan(ctx context.Context, stackID int64) (StackB
 	return i, err
 }
 
+const getStackDisk = `-- name: GetStackDisk :one
+SELECT stack_id, volumes, images, project, measured_at FROM stack_disk WHERE stack_id = ?
+`
+
+func (q *Queries) GetStackDisk(ctx context.Context, stackID int64) (StackDisk, error) {
+	row := q.db.QueryRowContext(ctx, getStackDisk, stackID)
+	var i StackDisk
+	err := row.Scan(
+		&i.StackID,
+		&i.Volumes,
+		&i.Images,
+		&i.Project,
+		&i.MeasuredAt,
+	)
+	return i, err
+}
+
+const getStackRestart = `-- name: GetStackRestart :one
+SELECT stack_id, enabled, days, minute, warn, message, done_at, warned_for, warned_min FROM stack_restarts WHERE stack_id = ?
+`
+
+func (q *Queries) GetStackRestart(ctx context.Context, stackID int64) (StackRestart, error) {
+	row := q.db.QueryRowContext(ctx, getStackRestart, stackID)
+	var i StackRestart
+	err := row.Scan(
+		&i.StackID,
+		&i.Enabled,
+		&i.Days,
+		&i.Minute,
+		&i.Warn,
+		&i.Message,
+		&i.DoneAt,
+		&i.WarnedFor,
+		&i.WarnedMin,
+	)
+	return i, err
+}
+
 const lastSafetyBackup = `-- name: LastSafetyBackup :one
 SELECT snapshot, target_id, stack_id, reason, recipe, compose, fields_enc, env_enc, limits, ports, modules, created_at FROM stack_backups WHERE stack_id = ? AND reason <> '' ORDER BY created_at DESC, rowid DESC LIMIT 1
 `
@@ -349,6 +387,54 @@ func (q *Queries) ListActiveStackPlanTargets(ctx context.Context) ([]string, err
 			return nil, err
 		}
 		items = append(items, repository)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActiveStackRestarts = `-- name: ListActiveStackRestarts :many
+SELECT stack_restarts.stack_id, stack_restarts.enabled, stack_restarts.days, stack_restarts.minute, stack_restarts.warn, stack_restarts.message, stack_restarts.done_at, stack_restarts.warned_for, stack_restarts.warned_min, stacks.name, stacks.recipe FROM stack_restarts JOIN stacks ON stacks.id = stack_restarts.stack_id
+WHERE stack_restarts.enabled = 1 AND stacks.state = 'active'
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'stack' AND i.name = stacks.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY stack_restarts.stack_id
+`
+
+type ListActiveStackRestartsRow struct {
+	StackRestart StackRestart
+	Name         string
+	Recipe       string
+}
+
+func (q *Queries) ListActiveStackRestarts(ctx context.Context) ([]ListActiveStackRestartsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveStackRestarts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveStackRestartsRow{}
+	for rows.Next() {
+		var i ListActiveStackRestartsRow
+		if err := rows.Scan(
+			&i.StackRestart.StackID,
+			&i.StackRestart.Enabled,
+			&i.StackRestart.Days,
+			&i.StackRestart.Minute,
+			&i.StackRestart.Warn,
+			&i.StackRestart.Message,
+			&i.StackRestart.DoneAt,
+			&i.StackRestart.WarnedFor,
+			&i.StackRestart.WarnedMin,
+			&i.Name,
+			&i.Recipe,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -487,6 +573,76 @@ func (q *Queries) ListStackBackups(ctx context.Context, arg ListStackBackupsPara
 			&i.Ports,
 			&i.Modules,
 			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStackDisks = `-- name: ListStackDisks :many
+SELECT stack_id, volumes, images, project, measured_at FROM stack_disk
+`
+
+func (q *Queries) ListStackDisks(ctx context.Context) ([]StackDisk, error) {
+	rows, err := q.db.QueryContext(ctx, listStackDisks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StackDisk{}
+	for rows.Next() {
+		var i StackDisk
+		if err := rows.Scan(
+			&i.StackID,
+			&i.Volumes,
+			&i.Images,
+			&i.Project,
+			&i.MeasuredAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStackRestarts = `-- name: ListStackRestarts :many
+SELECT stack_id, enabled, days, minute, warn, message, done_at, warned_for, warned_min FROM stack_restarts
+`
+
+func (q *Queries) ListStackRestarts(ctx context.Context) ([]StackRestart, error) {
+	rows, err := q.db.QueryContext(ctx, listStackRestarts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StackRestart{}
+	for rows.Next() {
+		var i StackRestart
+		if err := rows.Scan(
+			&i.StackID,
+			&i.Enabled,
+			&i.Days,
+			&i.Minute,
+			&i.Warn,
+			&i.Message,
+			&i.DoneAt,
+			&i.WarnedFor,
+			&i.WarnedMin,
 		); err != nil {
 			return nil, err
 		}
@@ -660,6 +816,30 @@ func (q *Queries) SetStackBackupStarted(ctx context.Context, arg SetStackBackupS
 	return err
 }
 
+const setStackDisk = `-- name: SetStackDisk :exec
+INSERT INTO stack_disk (stack_id, volumes, images, project, measured_at) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (stack_id) DO UPDATE SET volumes = excluded.volumes, images = excluded.images, project = excluded.project, measured_at = excluded.measured_at
+`
+
+type SetStackDiskParams struct {
+	StackID    int64
+	Volumes    int64
+	Images     int64
+	Project    int64
+	MeasuredAt int64
+}
+
+func (q *Queries) SetStackDisk(ctx context.Context, arg SetStackDiskParams) error {
+	_, err := q.db.ExecContext(ctx, setStackDisk,
+		arg.StackID,
+		arg.Volumes,
+		arg.Images,
+		arg.Project,
+		arg.MeasuredAt,
+	)
+	return err
+}
+
 const setStackFailedUpdate = `-- name: SetStackFailedUpdate :exec
 UPDATE stacks SET failed_update = ? WHERE id = ?
 `
@@ -701,6 +881,64 @@ type SetStackModulesParams struct {
 
 func (q *Queries) SetStackModules(ctx context.Context, arg SetStackModulesParams) error {
 	_, err := q.db.ExecContext(ctx, setStackModules, arg.Modules, arg.Background, arg.ID)
+	return err
+}
+
+const setStackRestart = `-- name: SetStackRestart :exec
+INSERT INTO stack_restarts (stack_id, enabled, days, minute, warn, message, done_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (stack_id) DO UPDATE SET enabled = excluded.enabled, days = excluded.days, minute = excluded.minute, warn = excluded.warn,
+    message = excluded.message, done_at = excluded.done_at, warned_for = 0, warned_min = 0
+`
+
+type SetStackRestartParams struct {
+	StackID int64
+	Enabled int64
+	Days    int64
+	Minute  int64
+	Warn    int64
+	Message string
+	DoneAt  int64
+}
+
+func (q *Queries) SetStackRestart(ctx context.Context, arg SetStackRestartParams) error {
+	_, err := q.db.ExecContext(ctx, setStackRestart,
+		arg.StackID,
+		arg.Enabled,
+		arg.Days,
+		arg.Minute,
+		arg.Warn,
+		arg.Message,
+		arg.DoneAt,
+	)
+	return err
+}
+
+const setStackRestartDone = `-- name: SetStackRestartDone :exec
+UPDATE stack_restarts SET done_at = ? WHERE stack_id = ?
+`
+
+type SetStackRestartDoneParams struct {
+	DoneAt  int64
+	StackID int64
+}
+
+func (q *Queries) SetStackRestartDone(ctx context.Context, arg SetStackRestartDoneParams) error {
+	_, err := q.db.ExecContext(ctx, setStackRestartDone, arg.DoneAt, arg.StackID)
+	return err
+}
+
+const setStackRestartWarned = `-- name: SetStackRestartWarned :exec
+UPDATE stack_restarts SET warned_for = ?, warned_min = ? WHERE stack_id = ?
+`
+
+type SetStackRestartWarnedParams struct {
+	WarnedFor int64
+	WarnedMin int64
+	StackID   int64
+}
+
+func (q *Queries) SetStackRestartWarned(ctx context.Context, arg SetStackRestartWarnedParams) error {
+	_, err := q.db.ExecContext(ctx, setStackRestartWarned, arg.WarnedFor, arg.WarnedMin, arg.StackID)
 	return err
 }
 

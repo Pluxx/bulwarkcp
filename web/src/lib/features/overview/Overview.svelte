@@ -19,6 +19,8 @@
   import { fold } from '#lib/ui/motion.ts';
   import AlertAction from '#lib/features/monitoring/AlertAction.svelte';
   import AlertItem from '#lib/features/monitoring/AlertItem.svelte';
+  import DiskForecast from '#lib/features/monitoring/DiskForecast.svelte';
+  import MuteNotice from '#lib/features/monitoring/MuteNotice.svelte';
   import { channelsOptions } from '#lib/features/monitoring/channels.ts';
   import CreateSite from '#lib/features/sites/CreateSite.svelte';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
@@ -34,7 +36,7 @@
   import SoftwareVersions from './SoftwareVersions.svelte';
 
   const t = messages('overview', {
-    title: 'Overview', server: 'Server', sites: 'Sites', sitesFailed: 'one failed|{count} failed', allFine: 'All running', noSites: 'None yet', noAccess: 'You have no access to a site yet', noAccessText: 'An admin can grant it.', stacks: 'Stacks', databases: 'Databases', renewed: 'All renewed in time',
+    title: 'Overview', server: 'Server', running: '{count} running', troubled: '{count} with trouble', sites: 'Sites', sitesFailed: 'one failed|{count} failed', allFine: 'All running', noSites: 'None yet', noAccess: 'You have no access to a site yet', noAccessText: 'An admin can grant it.', stacks: 'Stacks', databases: 'Databases', renewed: 'All renewed in time',
     updates: 'Updates', security: 'one for security|{count} for security', noSecurity: 'None for security', reboot: 'Restart needed', alerts: 'Open alerts', noAlerts: 'No open alerts', panelOnly: 'Without a notification channel you only see alerts here.', channels: 'Add a notification channel', allAlerts: 'All alerts',
     lastVisit: 'Your last visit:', noneFailed: 'No failed sign-ins since then', signInsFailed: '1 failed sign-in since then|{count} failed sign-ins since then',
     jobs: 'Recent jobs', noJobs: 'No jobs yet', allJobs: 'All jobs', expiringLabel: 'Expiring certificates', monitoring: 'All metrics', lastMinutes: 'Last 5 minutes', lastHour: 'Last hour',
@@ -50,7 +52,7 @@
 
   const tiles = (d: Schemas['Dashboard']): Tile[] => [
     { label: t('sites'), icon: 'globe', value: d.sites, note: d.sites_failed ? t('sitesFailed', { count: d.sites_failed }) : d.sites ? t('allFine') : t('noSites'), bad: d.sites_failed > 0, href: d.sites_failed === 1 && failed ? `/sites/${failed.id}` : '/sites' },
-    ...(allowed('listStacks') ? [{ label: t('stacks'), icon: 'docker' as const, value: d.stacks, href: '/docker' }] : []),
+    ...(allowed('listStacks') ? [{ label: t('stacks'), icon: 'docker' as const, value: d.stacks, note: d.stacks_troubled ? t('troubled', { count: d.stacks_troubled }) : d.stacks ? t('running', { count: d.stacks_running ?? 0 }) : undefined, bad: (d.stacks_troubled ?? 0) > 0, href: '/docker' }] : []),
     ...(feature('databases') ? [{ label: t('databases'), icon: 'database' as const, value: d.databases, href: '/databases' }] : []),
     { label: t('expiringLabel'), icon: 'certificate', value: d.certificates_expiring, note: d.certificates_expiring ? undefined : t('renewed'), bad: d.certificates_expiring > 0, href: '/certificates' },
     ...(allowed('listPackages') ? [{ label: t('updates'), icon: 'refresh' as const, value: d.updates, note: d.reboot_required ? t('reboot') : d.security_updates ? t('security', { count: d.security_updates }) : t('noSecurity'), bad: d.reboot_required || d.security_updates > 0, href: d.reboot_required ? '/system' : '/system/updates' }] : []),
@@ -63,6 +65,7 @@
 <Page>
   <RebuildNotice />
   <SecondFactorHint />
+  <MuteNotice />
   <Load {query}>
     {#snippet loading()}<Skeleton class="h-20" /><Skeleton class="h-48" /><Skeleton class="h-48" />{/snippet}
     {#snippet children(dashboard)}
@@ -106,6 +109,7 @@
       {#if allowed('getHardware')}<ServerHardware />{/if}
       {#if allowed('getMetrics')}<section aria-labelledby="overview-server">
         <div class="mb-2 flex items-baseline justify-between"><h2 id="overview-server" class="text-[15px] font-semibold">{t('server')} <span class="ms-1 text-xs font-normal text-muted">{refresh.every ? t('lastMinutes') : t('lastHour')}</span></h2><a class="link text-[13px]" href="/monitoring">{t('monitoring')}</a></div>
+        <div class="mb-2 grid gap-2 empty:hidden"><DiskForecast /></div>
         <ServerCharts />
       </section>{/if}
       <div class="grid gap-4 {allowed('getSoftware') ? 'lg:grid-cols-2' : ''}">

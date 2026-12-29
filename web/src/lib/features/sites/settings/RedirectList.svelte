@@ -47,7 +47,7 @@
         <TextField label={t('to')} bind:value={redirect.to} placeholder="/new-page" mono maxlength={1000} autocomplete="off" autocapitalize="off" spellcheck={false} error={error(`redirects.${i}.to`)} />
         <Select label={t('kind')} bind:value={redirect.code} options={KINDS} />
         {const name = $derived(redirect.from ? t('remove', { from: redirect.from }) : t('removeEmpty'))}
-        <button type="button" class="btn btn-ghost btn-icon max-md:justify-self-end md:mt-[1.55rem]" aria-label={name} title={name} onclick={() => remove(i)}><Icon name="trash" /></button>
+        <button type="button" class="btn btn-ghost btn-icon max-md:justify-self-end md:mt-[1.55rem]" aria-label={name} onclick={() => remove(i)}><Icon name="trash" /></button>
       </li>
     {/each}
   </ul>

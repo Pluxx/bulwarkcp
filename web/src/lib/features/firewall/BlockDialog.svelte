@@ -17,7 +17,7 @@
     title: 'Block countries and networks', countries: 'Countries', search: 'Find a country', found: 'one country|{count} countries', nothing: 'No country has this name.', chosen: 'Blocked: {names}', noneChosen: 'No country is chosen.',
     countriesHelp: 'Uses the public list of the address registries, loaded again every week. It says where a network is registered, which is not always where the person is; a VPN gets around it.',
     networks: 'Networks', networksHelp: 'IP addresses or networks such as 203.0.113.0/24, one per line.', allow: 'Exceptions', allowHelp: 'These are never blocked, for example your office or a payment provider.', bad: '{address} is not an IP address or network.',
-    web: 'Block websites and this panel, too', webHelp: 'Otherwise SSH and all other ports are blocked, and websites stay open.',
+    web: 'Also block websites and panel', webHelp: 'Otherwise SSH and all other ports are blocked, and websites stay open.',
     webWarning: 'Certificates of your sites may not renew: Let’s Encrypt checks them from several countries, the USA among them. Search engines and payment services can also be shut out.',
     save: 'Save', cancel: 'Cancel',
   });

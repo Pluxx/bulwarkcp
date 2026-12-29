@@ -73,7 +73,7 @@
 {#snippet nameCell(one: Key)}<span class="font-medium">{one.name}</span>{#if one.shell}{' '}<span class="badge">{t('shell')}</span>{/if}{/snippet}
 {#snippet fingerprint(one: Key)}<span class="font-mono text-xs break-all">{one.fingerprint}</span>{/snippet}
 {#snippet added(one: Key)}<Time at={one.created_at} />{/snippet}
-{#snippet actionCell(one: Key)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: one.name })} title={t('remove', { name: one.name })} onclick={() => remove(one)}><Icon name="trash" /></button>{/snippet}
+{#snippet actionCell(one: Key)}<button type="button" class="btn btn-ghost btn-sm btn-icon" aria-label={t('remove', { name: one.name })} onclick={() => remove(one)}><Icon name="trash" /></button>{/snippet}
 
 <Section title={t('connect')} text={t('connectText')}>
   <dl class="grid gap-x-8 gap-y-2 px-4 py-3 text-[13px] sm:grid-cols-2 lg:grid-cols-4">

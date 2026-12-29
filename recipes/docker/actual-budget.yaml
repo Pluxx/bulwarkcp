@@ -1,0 +1,32 @@
+id: actual-budget
+name: Actual Budget
+category: web
+description: Household budget that works offline and syncs between your devices.
+docs: https://actualbudget.org/docs/
+image: actualbudget/actual-server:26.12.0-alpine@sha256:a846c0e2696fb80ef7778def4997bdc906a85356148d4a38f62293b16d01b8bd
+notes:
+  - Works only over HTTPS.
+  - The first visitor sets the password. Open the domain right after you have connected it, or do it through an SSH tunnel to the web port before.
+first_login: first_visitor
+fields: []
+ports:
+  - {id: web, label: Website, container: 5006, protocol: tcp, host: 15006, http: true}
+resources: {memory_mb: 512, min_memory_mb: 320, cpu_percent: 100, tasks: 128}
+compose: |
+  services:
+    actual:
+      image: actualbudget/actual-server:26.12.0-alpine@sha256:a846c0e2696fb80ef7778def4997bdc906a85356148d4a38f62293b16d01b8bd
+      restart: unless-stopped
+      mem_limit: {{memory 100}}m
+      user: "1001:1001" # as in the image, whose data folder belongs to this user
+      cap_drop: [ALL]
+      ports:
+        - {{port "web"}}
+      volumes:
+        - data:/data
+      healthcheck:
+        test: ["CMD", "node", "scripts/health-check.js"]
+        start_period: 1m
+        interval: 60s
+  volumes:
+    data:

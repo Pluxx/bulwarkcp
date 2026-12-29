@@ -1,5 +1,5 @@
 // Writes the icon sprite and the type of its names from the Lucide icons listed in icons.txt ("name" or "name=lucide-name").
-// Marks that Lucide lacks are filled shapes in icons/, from Simple Icons (CC0).
+// Marks that Lucide lacks are filled shapes in icons/, from Simple Icons (CC0), and the filled star of Lucide.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 /** @param {string} path */
