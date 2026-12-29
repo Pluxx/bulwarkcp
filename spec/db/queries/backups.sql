@@ -18,6 +18,30 @@ UPDATE backup_targets SET cloud_enc = sqlc.arg(cloud_enc), signed_out = 0 WHERE 
 UPDATE backup_targets SET cloud_enc = ?, signed_out = 0 WHERE id = ?;
 -- name: SetSignedOut :execrows
 UPDATE backup_targets SET signed_out = 1 WHERE id = sqlc.arg(id) AND cloud_enc = sqlc.arg(old);
+-- name: SetTargetCheckDays :execrows
+UPDATE backup_targets SET check_days = ?, check_next_at = ? WHERE id = ?;
+-- name: SetTargetCheckNext :exec
+UPDATE backup_targets SET check_next_at = ? WHERE id = ?;
+-- name: SetTargetCheckStarted :exec
+UPDATE backup_targets SET check_run_at = ? WHERE id = ?;
+-- name: SetTargetPartRead :exec
+UPDATE backup_targets SET check_part = ? WHERE id = ?;
+-- name: SetTargetCheckOk :exec
+UPDATE backup_targets SET check_ok_at = ? WHERE id = ?;
+-- name: ListSitesOfTarget :many
+SELECT sqlc.embed(sites), sqlc.embed(backup_plans) FROM sites JOIN backup_plans ON backup_plans.site_id = sites.id
+WHERE (backup_plans.target_id = sqlc.arg(target_id) OR backup_plans.second_target_id = sqlc.arg(target_id)) AND backup_plans.format = 'snapshots'
+  AND backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed')
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'site' AND i.name = sites.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY sites.name;
+-- name: SetBackupTried :exec
+UPDATE backup_plans SET tried_at = CASE WHEN target_id = sqlc.arg(target_id) THEN sqlc.arg(at) ELSE tried_at END,
+    second_tried_at = CASE WHEN second_target_id = sqlc.arg(target_id) THEN sqlc.arg(at) ELSE second_tried_at END
+WHERE site_id = sqlc.arg(site_id);
+-- name: ListBackupNotes :many
+SELECT value FROM settings WHERE key GLOB 'backup.notes.*';
+-- name: CountStackBackupsAt :one
+SELECT count(*) FROM stack_backups WHERE target_id = ?;
 -- name: ListActivePlanTargets :many
 SELECT backup_targets.repository, backup_plans.format FROM backup_plans JOIN backup_targets ON backup_targets.id IN (backup_plans.target_id, backup_plans.second_target_id)
 WHERE backup_plans.enabled = 1;
@@ -34,6 +58,8 @@ ON CONFLICT (site_id) DO UPDATE SET target_id = excluded.target_id, hour = exclu
     second_run_at = CASE WHEN second_target_id IS excluded.second_target_id THEN second_run_at ELSE 0 END,
     second_ok_at = CASE WHEN second_target_id IS excluded.second_target_id THEN second_ok_at ELSE 0 END,
     second_stored_bytes = CASE WHEN second_target_id IS excluded.second_target_id THEN second_stored_bytes ELSE 0 END,
+    tried_at = CASE WHEN target_id = excluded.target_id THEN tried_at ELSE 0 END,
+    second_tried_at = CASE WHEN second_target_id IS excluded.second_target_id THEN second_tried_at ELSE 0 END,
     second_target_id = excluded.second_target_id;
 -- name: ListActiveBackupPlans :many
 -- Without sites that wait for their data after a move: backups of an empty site would push out the good ones.

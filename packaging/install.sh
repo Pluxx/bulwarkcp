@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs BulwarkCP on a fresh Ubuntu 24.04 or Debian 13 server.
+# Installs BulwarkCP on a fresh Ubuntu 24.04, Ubuntu 26.04 or Debian 13 server.
 #   sudo sh install.sh [package.deb] [options of "bulwarkcp setup"]
 # Without a package it adds the signed apt repository in BULWARKCP_REPO first.
 set -eu
@@ -15,8 +15,8 @@ fail() { echo "install: $*" >&2; exit 1; }
 # shellcheck disable=SC1091
 . /etc/os-release
 case $ID:${VERSION_ID:-} in
-ubuntu:24.04 | debian:13) ;;
-*) fail "BulwarkCP supports Ubuntu 24.04 LTS and Debian 13; this is $PRETTY_NAME" ;;
+ubuntu:24.04 | ubuntu:26.04 | debian:13) ;;
+*) fail "BulwarkCP supports Ubuntu 24.04 LTS, Ubuntu 26.04 LTS and Debian 13; this is $PRETTY_NAME" ;;
 esac
 for other in /usr/local/cpanel /usr/local/psa /www/server/panel /usr/local/hestia; do
     [ ! -e "$other" ] || fail "another hosting panel is installed in $other; use a fresh server"

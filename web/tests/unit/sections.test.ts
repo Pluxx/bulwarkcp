@@ -26,7 +26,7 @@ describe('backups', () => {
     expect([1, 2, 3, 4, 5, 6, 7].map((id) => planState(plans, id))).toEqual(['good', 'failed', 'off', 'never', 'none', 'second', 'good']);
   });
   test('what a target can take', () => {
-    const target = (kind: Target['kind']): Target => ({ id: 1, name: '', repository: '', kind, signed_out: false, created_at: 0 });
+    const target = (kind: Target['kind']): Target => ({ id: 1, name: '', repository: '', kind, signed_out: false, created_at: 0, check_days: 0, last_check_at: 0, last_check_ok_at: 0 });
     const off = (['local', 's3', 'b2', 'rest', 'gdrive', 'onedrive'] as const).map((kind) => [refusal(target(kind), 'snapshots', false), refusal(target(kind), 'zip', false)]);
     expect(off).toEqual([[undefined, undefined], [undefined, 'cloudOff'], [undefined, 'cloudOff'], [undefined, 'snapshotsOnly'], ['cloudOff', 'cloudOff'], ['cloudOff', 'cloudOff']]);
     expect([refusal(target('gdrive'), 'zip', true), refusal(target('rest'), 'zip', true)]).toEqual([undefined, 'snapshotsOnly']);

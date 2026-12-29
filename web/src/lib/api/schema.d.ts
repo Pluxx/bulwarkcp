@@ -2681,6 +2681,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/backup-targets/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose how often a target is checked */
+        put: operations["setBackupCheck"];
+        /**
+         * Check a target now
+         * @description Checks the repository for damage, reads a part of its data back, and reads the newest snapshot of each site in full, as a restore would. Nothing is restored.
+         */
+        post: operations["runBackupCheck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sites/{site_id}/backups": {
         parameters: {
             query?: never;
@@ -5976,8 +5997,30 @@ export interface components {
             kind: "local" | "s3" | "b2" | "rest" | "gdrive" | "onedrive";
             /** @description Google or Microsoft no longer accepts the sign-in; connect the target again */
             signed_out: boolean;
+            /**
+             * @description Days between two checks
+             * @enum {integer}
+             */
+            check_days: 0 | 7 | 30;
+            /**
+             * Format: int64
+             * @description Start of the last check
+             */
+            last_check_at: number;
+            /**
+             * Format: int64
+             * @description End of the last check without a fault
+             */
+            last_check_ok_at: number;
             /** Format: int64 */
             created_at: number;
+        };
+        BackupCheckInput: {
+            /**
+             * @description Days between two checks
+             * @enum {integer}
+             */
+            days: 0 | 7 | 30;
         };
         BackupTargetInput: {
             name: string;
@@ -12090,6 +12133,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setBackupCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupCheckInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    runBackupCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
             };
             default: components["responses"]["Error"];
         };

@@ -607,7 +607,7 @@
    "noTargetsText": "サイトはターゲット（例：S3 ストレージ）にバックアップされます。",
    "add": "ターゲットへ移動",
    "ask": "管理者は「バックアップ」の「ターゲット」で追加できます。",
-   "unverified": "パネルはバックアップを作成しますが、復元できるかはテストしません。ときどきコピーフォルダーに展開して確認してください。",
+   "unverified": "バックアップは自動では検査されません。管理者は「バックアップ」の「保存先」で定期検査を有効にできます。検査では各サイトの最新スナップショットをすべて読み取ります。それでも、ときどきコピー用フォルダーに展開して中身を確認してください。",
    "backups": "{site} のバックアップ",
    "unplannedAsk": "このサイトにはバックアップがありません。管理者が設定できます。",
    "places": "バックアップの保存先",
@@ -663,7 +663,9 @@
    "ended": "アクセス終了",
    "again": "再接続",
    "againOf": "{name} を再接続",
-   "reconnected": "再接続しました"
+   "reconnected": "再接続しました",
+   "check": "検査",
+   "checkText": "検査では、破損を探し、データの一部を読み戻し、各サイトの最新スナップショットを復元時と同じようにすべて読み取ります。復元は行いません。ストレージ事業者によってはダウンロード料金がかかります。"
   },
   "certificates.table": {
    "label": "証明書",
@@ -5676,6 +5678,17 @@
    "fresh": "最初からビルドする",
    "freshHelp": "時間がかかります。信頼できなくなったコミットの後や、ビルドの動作がおかしいときに選んでください。",
    "cancel": "キャンセル"
+  },
+  "backups.check": {
+   "off": "手動のみ",
+   "weekly": "毎週",
+   "monthly": "毎月",
+   "often": "{name} を検査する頻度",
+   "now": "{name} を今すぐ検査",
+   "saved": "保存しました",
+   "never": "未検査",
+   "good": "{date} に合格",
+   "open": "不合格または未完了"
   }
  },
  "server": {
@@ -8418,6 +8431,26 @@
   "{0}; the previous command could not be brought back: {1}": "{0}。以前のコマンドに戻せませんでした：{1}",
   "{0}; the previous release could not be noted again: {1}": "{0}。以前のリリースを再度記録できませんでした：{1}",
   "{0}; the previous settings could not be stored back: {1}": "{0}。以前の設定を書き戻せませんでした：{1}",
-  "{0}[cut off]": "{0}［以下省略］"
+  "{0}[cut off]": "{0}［以下省略］",
+  "A check of backups is waiting or running already.": "バックアップの検査がすでに待機中または実行中です。",
+  "Check the backups at {0}": "{0} のバックアップを検査",
+  "Checking the repository and reading part {0} of {1} of its data": "リポジトリを検査し、データの {1} 分の {0} を読み取っています",
+  "Choose 0, 7 or 30 days.": "0、7、30 日のいずれかを選んでください。",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB": "データの {1} 分割中 {0} 番目を読み取りました。最新スナップショットをすべて読み取ったサイト: {2}、{3} MB",
+  "Reading snapshot {0} of {1}, database dumps: {2}": "{1} のスナップショット {0} を読み取っています。データベースダンプ: {2}",
+  "Site {0}: {1}": "サイト {0}: {1}",
+  "Snapshot {0}: {1}": "スナップショット {0}: {1}",
+  "The backups at {0} did not pass their check": "{0} のバックアップは検査に合格しませんでした",
+  "The repository: {0}": "リポジトリ: {0}",
+  "The target has no snapshot of it, although the panel stored some there.": "パネルが保存したはずのスナップショットが保存先にありません。",
+  "The time is up. Sites that the next check begins with: {0}": "時間切れです。次の検査で最初に調べるサイト: {0}",
+  "Site {0} could not be checked: {1}": "サイト {0} を検査できませんでした: {1}",
+  "The check found faults and runs once more": "検査で問題が見つかったため、もう一度実行します",
+  "The panel doesn't know which database dumps belong to its newest snapshot.": "最新スナップショットに含まれるデータベースダンプの記録がパネルにありません。",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB. Sites that could not be checked: {4}": "データの {1} 分割中 {0} 番目を読み取りました。最新スナップショットをすべて読み取ったサイト: {2}、{3} MB。検査できなかったサイト: {4}",
+  "Either some are damaged, or the target could not be read. Open the job list to see why.": "一部が破損しているか、保存先を読み取れませんでした。理由はジョブ一覧で確認してください。",
+  "Nothing is stored there yet": "まだ何も保存されていません",
+  "The time was up before the repository was checked to its end": "リポジトリの検査が終わる前に時間切れになりました",
+  "The repository was not checked to its end. Sites whose newest snapshot was read in full: {0}, {1} MB. Sites that could not be checked: {2}": "リポジトリの検査は最後まで終わりませんでした。最新スナップショットをすべて読み取ったサイト: {0}、{1} MB。検査できなかったサイト: {2}"
  }
 }

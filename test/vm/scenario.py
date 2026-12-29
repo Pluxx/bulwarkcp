@@ -568,7 +568,7 @@ def terminal_cannot_harm_the_system():
     owner.job("POST", "/sites", {"name": "wiped", "certificate": False, "config": config("php", "wiped.test", php_version="8.4")})
     site = sites["wiped"] = next(s["id"] for s in owner.call("GET", "/sites") if s["name"] == "wiped")
     write("wiped", "public/mine.txt", "mine")
-    files = lambda: set(sh("find", "/boot", "/etc", "/home", "/root", "/usr", "/srv/sites/alpha", "/var/lib/mysql/mysql", "/var/backups").splitlines())
+    files = lambda: set(sh("find", "/boot", "/etc", "/home", "/root", "/usr", "/srv/sites/alpha", sh("mariadb", "-Ne", "SELECT @@datadir").strip() + "mysql", "/var/backups").splitlines())
     before = files()
     shell = Terminal(owner, site)
     shell.type("rm -rf --no-preserve-root / 2>/dev/null; echo wi''ped\r")
@@ -638,6 +638,32 @@ def backup_and_restore():
     owner.job("POST", site + "/backups/restore", {"snapshot": snapshot, "in_place": True, "files": True, "databases": True})
     assert visit("shop.test", "/env.php")[0].startswith("hello"), visit("shop.test", "/env.php")
     assert visit("shop.test") == [f"visits {before + 1}", "200"], (before, visit("shop.test"))
+
+
+@step
+def backups_are_checked():
+    target = next(t for t in owner.call("GET", "/backup-targets") if t["name"] == "Test")
+    assert target["check_days"] == 0 and target["last_check_at"] == 0, target
+    path = f"/backup-targets/{target['id']}/check"
+    look = lambda: next(t for t in owner.call("GET", "/backup-targets") if t["id"] == target["id"])
+    result = owner.job("POST", path, timeout=600)["result"]
+    assert "read in full: 1," in result and look()["last_check_ok_at"], (result, look())
+
+    packs = [p for p in pathlib.Path("/var/lib/bulwarkcp-backups/test/data").glob("*/*") if p.is_file()]
+    whole = {p: p.read_bytes() for p in packs}
+    for p, data in whole.items():  # one wrong byte in each
+        p.chmod(0o600)
+        p.write_bytes(data[:len(data) // 2] + bytes([data[len(data) // 2] ^ 1]) + data[len(data) // 2 + 1:])
+    failed = wait(owner.call("POST", path)["job_id"])["job"]
+    assert failed["state"] == "failed" and "repository" in failed["error"] and "site shop" in failed["error"], failed
+    alert = lambda: [a for a in owner.call("GET", "/alerts") if "did not pass" in a["title"] and not a["resolved_at"]]
+    assert alert() and look()["last_check_at"] > look()["last_check_ok_at"], (owner.call("GET", "/alerts"), look())
+    for p, data in whole.items():
+        p.write_bytes(data)
+    owner.job("POST", path, timeout=600)
+    assert not alert(), alert()
+    owner.call("PUT", path, {"days": 7}, want=204)  # last: earlier, the panel could start one by itself
+    assert look()["check_days"] == 7, look()
 
 
 def download(path):
@@ -1043,7 +1069,10 @@ def sites_send_mail():
 def fill(site, mb):
     """Writes as the user of the site, as SFTP or its own code would. Returns what the program said."""
     file = f"/srv/sites/{site}/app/fill-{mb}"
-    return subprocess.run(["runuser", "-u", f"s_{site}", "--", "dd", "if=/dev/zero", f"of={file}", "bs=1M", f"count={mb}"], capture_output=True, text=True).stderr
+    says = subprocess.run(["runuser", "-u", f"s_{site}", "--", "dd", "if=/dev/zero", f"of={file}", "bs=1M", f"count={mb}"], capture_output=True, text=True).stderr
+    if "exceeded" in says:  # dd of Ubuntu 26.04 leaves up to a megabyte free
+        subprocess.run(["runuser", "-u", f"s_{site}", "--", "sh", "-c", f"dd if=/dev/zero bs=4k count=300 >>{file}"], capture_output=True)
+    return says
 
 
 def quota_module():

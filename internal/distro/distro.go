@@ -11,7 +11,7 @@ type Release struct {
 }
 
 // php is the version each distribution maintains itself; the others come from an extra repository.
-var php = map[string]string{"ubuntu24.04": "8.3", "debian13": "8.4"}
+var php = map[string]string{"ubuntu24.04": "8.3", "ubuntu26.04": "8.5", "debian13": "8.4"}
 
 func (r Release) PHP() string { return php[r.ID+r.Version] }
 

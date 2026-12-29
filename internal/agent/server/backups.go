@@ -44,6 +44,8 @@ type resticJob struct {
 	NewPassword string
 	Snapshot    string
 	Folder      string
+	Dumps       []string // that a trial must find
+	Part, Parts int      // which part of the data a check reads
 	Cloud       []ops.CloudAccount
 	stdin       io.Reader // what follows the job on the helper's stdin, and in the helper what restic reads
 }
@@ -147,7 +149,7 @@ func (j resticJob) ended(err error) error {
 	if err != nil && !lockedByOthers(err) {
 		return err
 	}
-	if err == nil && j.CutOff && slices.Contains([]string{"dump", "list", "load"}, j.Action) { // these leave the old lock where it is
+	if err == nil && j.CutOff && slices.Contains([]string{"dump", "list", "load", "trial"}, j.Action) { // these leave the old lock where it is
 		return nil
 	}
 	if gone := os.Remove(j.unfinishedMark()); gone != nil && !errors.Is(gone, fs.ErrNotExist) { // a restore can end at the same time

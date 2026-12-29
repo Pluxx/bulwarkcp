@@ -37,6 +37,8 @@ func (p *alertPages) of(ctx context.Context, a db.Alert) (string, error) {
 		return p.allowed(ctx, "GetPanelUpdate", "/system/updates"), nil
 	case "backup-login":
 		return p.allowed(ctx, "StartCloudSignIn", "/backups"), nil
+	case "backup-check":
+		return p.allowed(ctx, "RunBackupCheck", "/backups/targets"), nil
 	case "backup", "backup-second":
 		return p.allowed(ctx, "ListBackupTargets", fmt.Sprintf("/backups?site=%d", topic.ID())), nil
 	case "stack-backup":

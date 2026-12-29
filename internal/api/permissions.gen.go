@@ -243,6 +243,7 @@ var permissions = map[string]Permission{
 	"RevokeInvite":             {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Make an invitation link useless", Route: "DELETE /invites/{id}"},
 	"RollbackSite":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Switch to an earlier release", Route: "POST /sites/{site_id}/git/rollback", Body: shapeReleaseInput},
 	"RunBackup":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "reversible", Feature: "", Summary: "Back up now", Route: "POST /sites/{site_id}/backups"},
+	"RunBackupCheck":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Check a target now", Route: "POST /backup-targets/{id}/check"},
 	"RunBenchmark":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Measure disk, network and processor with YABS", Route: "POST /system/benchmarks", Body: shapeBenchmarkInput},
 	"RunCron":                  {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Run now", Route: "POST /sites/{site_id}/cron/{id}/run"},
 	"RunLogCheck":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "logcheck", Summary: "Check the logs now", Route: "POST /log-check"},
@@ -253,6 +254,7 @@ var permissions = map[string]Permission{
 	"Search":                   {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Search everything", Route: "GET /search"},
 	"SearchFiles":              {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Find text", Route: "GET /sites/{site_id}/files/search"},
 	"SelectMetrics":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Choose which metrics are recorded", Route: "PUT /metrics/catalog", Body: shapeMetricSelection},
+	"SetBackupCheck":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Choose how often a target is checked", Route: "PUT /backup-targets/{id}/check", Body: shapeBackupCheckInput},
 	"SetBackupPlan":            {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Set the backup schedule", Route: "PUT /sites/{site_id}/backup-plan", Body: shapeBackupPlan},
 	"SetBanProbes":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Whether fail2ban also blocks who searches websites for holes", Route: "PUT /firewall/bans/probes", Body: shapeProbesInput},
 	"SetBasicAuth":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Add or change a password-protected user", Route: "PUT /sites/{site_id}/basic-auth", Body: shapeBasicAuthInput},
@@ -361,6 +363,8 @@ var shapeAppSetup = &shape{Fields: map[string]*shape{"admin_email": {Max: 100}, 
 var shapeAppUpdate = &shape{Fields: map[string]*shape{"fresh": {}}}
 
 var shapeAppVolume = &shape{Fields: map[string]*shape{"name": {Max: 24}, "path": {Max: 200}}}
+
+var shapeBackupCheckInput = &shape{Fields: map[string]*shape{"days": {Enum: []string{"0", "7", "30"}}}}
 
 var shapeBackupFormat = &shape{Enum: []string{"snapshots", "zip"}}
 

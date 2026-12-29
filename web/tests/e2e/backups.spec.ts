@@ -78,6 +78,23 @@ test('the backups of both places, each with its result, download and restore', a
   await expect(page.getByRole('row').filter({ hasText: 'Second backup failed' })).toContainText(/shop\.example\.com.*On this server, Drive/);
 });
 
+test('a target is checked on a schedule and at once', async ({ page, start }) => {
+  await start();
+  await page.goto('/backups/targets');
+  await settled(page);
+  const row = page.getByRole('row').filter({ hasText: 'Storage box' });
+  await expect(row).toContainText('Passed on');
+  const often = row.getByLabel('How often to check Storage box');
+  await expect(often).toHaveValue('7');
+  await often.selectOption('Every month');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(often).toHaveValue('30');
+  await expectAccessible(page);
+  await page.screenshot({ path: '/tmp/bcp-targets.png' });
+  await row.getByRole('button', { name: 'Check Storage box now' }).click();
+  await expect(page.getByText('Check the backups at Storage box').first()).toBeVisible();
+});
+
 test('Google Drive: an app of one’s own, the sign-in, and the address that doesn’t load', async ({ page, start }) => {
   await start();
   await page.goto('/backups/targets');

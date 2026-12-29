@@ -96,6 +96,10 @@
   hourly count. A full site can still delete files, but saving one may need space that isn't there.
 - Mail for sites has no queue: while the provider is down, messages fail and the site is told so. Without the panel's package, sites can't send this way (ADR 033).
 - Backups cover sites with their databases and Docker stacks, not the panel itself.
+- The check of a target reads the newest snapshot of each site that still backs up there as a restore would, but starts no site and loads no dump into a database. ZIP files, stacks and the backup of the panel aren't
+  tried; the data of stacks is only part of the check for damage. While a check runs, other backups wait. The repository gets three hours, so a very large or slow one may never be checked to its end, and all sites together get three
+  hours; the next check begins with the others, and until all sites
+  fit into that time, the check counts as not finished.
 - A backup of a stack stops its containers while the files are read, unless you switch that off; then a database or game world can be damaged in the copy. Volumes without a name aren't
   included. Restoring replaces the data completely: volumes that didn't exist at that time are emptied. A power cut in the short moment of the swap can leave some volumes new and others old.
 - Modules: nobody checks a script that comes from others. It can't reach the server, but it can propose bad software for its stack. Backups of stacks weren't tried with cloud targets.

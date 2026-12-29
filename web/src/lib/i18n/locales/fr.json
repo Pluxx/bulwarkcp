@@ -607,7 +607,7 @@
    "noTargetsText": "Les sites sont sauvegardés vers une cible, par exemple un stockage S3.",
    "add": "Aller aux cibles",
    "ask": "Un administrateur peut en ajouter dans Sauvegardes, Cibles.",
-   "unverified": "Le panneau crée des sauvegardes mais ne teste pas leur restauration. Décompressez-en une dans un dossier de copie de temps en temps et vérifiez-la.",
+   "unverified": "Les sauvegardes ne sont pas vérifiées d’elles-mêmes. Un administrateur peut activer une vérification régulière sous Sauvegardes, Destinations : elle lit en entier l’instantané le plus récent de chaque site. Décompressez-en tout de même un de temps en temps dans un dossier de copie et regardez-le.",
    "backups": "Sauvegardes de {site}",
    "unplannedAsk": "Ce site n’a pas de sauvegarde. Un administrateur peut les configurer.",
    "places": "Où se trouvent les sauvegardes",
@@ -663,7 +663,9 @@
    "ended": "Accès terminé",
    "again": "Reconnecter",
    "againOf": "Reconnecter {name}",
-   "reconnected": "De nouveau connecté"
+   "reconnected": "De nouveau connecté",
+   "check": "Vérification",
+   "checkText": "Une vérification cherche des dommages, relit une partie des données et lit en entier l’instantané le plus récent de chaque site, comme le ferait une restauration. Rien n’est restauré. Le fournisseur de stockage peut facturer le téléchargement."
   },
   "certificates.table": {
    "label": "Certificats",
@@ -5676,6 +5678,17 @@
    "fresh": "Refaire le build de zéro",
    "freshHelp": "Prend plus de temps. À choisir après un commit auquel vous ne faites plus confiance ou quand un build se comporte bizarrement.",
    "cancel": "Annuler"
+  },
+  "backups.check": {
+   "off": "Seulement à la main",
+   "weekly": "Chaque semaine",
+   "monthly": "Chaque mois",
+   "often": "Fréquence de vérification de {name}",
+   "now": "Vérifier {name} maintenant",
+   "saved": "Enregistré",
+   "never": "Non vérifié",
+   "good": "Réussie le {date}",
+   "open": "Échouée ou non terminée"
   }
  },
  "server": {
@@ -8418,6 +8431,26 @@
   "{0}; the previous command could not be brought back: {1}": "{0} ; la commande précédente n’a pas pu être rétablie : {1}",
   "{0}; the previous release could not be noted again: {1}": "{0} ; la version précédente n’a pas pu être notée de nouveau : {1}",
   "{0}; the previous settings could not be stored back: {1}": "{0} ; les paramètres précédents n’ont pas pu être réenregistrés : {1}",
-  "{0}[cut off]": "{0}[coupé]"
+  "{0}[cut off]": "{0}[coupé]",
+  "A check of backups is waiting or running already.": "Une vérification des sauvegardes est déjà en attente ou en cours.",
+  "Check the backups at {0}": "Vérifier les sauvegardes sur {0}",
+  "Checking the repository and reading part {0} of {1} of its data": "Vérification du dépôt et lecture de la partie {0} sur {1} de ses données",
+  "Choose 0, 7 or 30 days.": "Choisissez 0, 7 ou 30 jours.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB": "Partie {0} sur {1} des données lue. Sites dont l’instantané le plus récent a été lu en entier : {2}, {3} Mo",
+  "Reading snapshot {0} of {1}, database dumps: {2}": "Lecture de l’instantané {0} de {1}, exports de bases de données : {2}",
+  "Site {0}: {1}": "Site {0} : {1}",
+  "Snapshot {0}: {1}": "Instantané {0} : {1}",
+  "The backups at {0} did not pass their check": "Les sauvegardes sur {0} n’ont pas réussi leur vérification",
+  "The repository: {0}": "Le dépôt : {0}",
+  "The target has no snapshot of it, although the panel stored some there.": "La destination n’en a aucun instantané, alors que le panneau y en a enregistré.",
+  "The time is up. Sites that the next check begins with: {0}": "Le temps est écoulé. Sites par lesquels commencera la prochaine vérification : {0}",
+  "Site {0} could not be checked: {1}": "Le site {0} n’a pas pu être vérifié : {1}",
+  "The check found faults and runs once more": "La vérification a trouvé des erreurs et recommence une fois",
+  "The panel doesn't know which database dumps belong to its newest snapshot.": "Le panneau ne sait pas quels exports de bases de données appartiennent à son instantané le plus récent.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB. Sites that could not be checked: {4}": "Partie {0} sur {1} des données lue. Sites dont l’instantané le plus récent a été lu en entier : {2}, {3} Mo. Sites qui n’ont pas pu être vérifiés : {4}",
+  "Either some are damaged, or the target could not be read. Open the job list to see why.": "Soit certaines sont endommagées, soit la destination n’a pas pu être lue. Ouvrez la liste des tâches pour en voir la raison.",
+  "Nothing is stored there yet": "Rien n’y est encore enregistré",
+  "The time was up before the repository was checked to its end": "Le temps s’est écoulé avant la fin de la vérification du dépôt",
+  "The repository was not checked to its end. Sites whose newest snapshot was read in full: {0}, {1} MB. Sites that could not be checked: {2}": "Le dépôt n’a pas été vérifié jusqu’au bout. Sites dont l’instantané le plus récent a été lu en entier : {0}, {1} Mo. Sites qui n’ont pas pu être vérifiés : {2}"
  }
 }

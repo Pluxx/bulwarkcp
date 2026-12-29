@@ -607,7 +607,7 @@
    "noTargetsText": "사이트는 S3 스토리지 같은 대상에 백업됩니다.",
    "add": "대상으로 이동",
    "ask": "관리자가 백업 > 대상에서 추가할 수 있습니다.",
-   "unverified": "패널은 백업을 만들지만 복원 가능 여부는 테스트하지 않습니다. 때때로 하나를 복사 폴더에 압축 해제해 확인합니다.",
+   "unverified": "백업은 저절로 검사되지 않습니다. 관리자는 백업, 대상에서 정기 검사를 켤 수 있습니다. 검사는 각 사이트의 최신 스냅샷을 전부 읽습니다. 그래도 가끔 하나를 복사 폴더에 풀어 내용을 살펴보세요.",
    "backups": "{site} 백업",
    "unplannedAsk": "이 사이트에는 백업이 없습니다. 관리자가 설정할 수 있습니다.",
    "places": "백업 위치",
@@ -663,7 +663,9 @@
    "ended": "접근 종료됨",
    "again": "다시 연결",
    "againOf": "{name} 다시 연결",
-   "reconnected": "다시 연결했습니다"
+   "reconnected": "다시 연결했습니다",
+   "check": "검사",
+   "checkText": "검사는 손상을 찾고, 데이터 일부를 다시 읽고, 각 사이트의 최신 스냅샷을 복원할 때처럼 전부 읽습니다. 아무것도 복원하지 않습니다. 저장소 제공업체가 다운로드 요금을 부과할 수 있습니다."
   },
   "certificates.table": {
    "label": "인증서",
@@ -5676,6 +5678,17 @@
    "fresh": "처음부터 빌드",
    "freshHelp": "시간이 더 걸립니다. 더 이상 신뢰할 수 없는 커밋 이후나 빌드가 이상하게 동작할 때 선택하십시오.",
    "cancel": "취소"
+  },
+  "backups.check": {
+   "off": "수동으로만",
+   "weekly": "매주",
+   "monthly": "매월",
+   "often": "{name} 검사 주기",
+   "now": "지금 {name} 검사",
+   "saved": "저장됨",
+   "never": "검사 안 됨",
+   "good": "{date} 통과",
+   "open": "통과하지 못했거나 끝나지 않음"
   }
  },
  "server": {
@@ -8418,6 +8431,26 @@
   "{0}; the previous command could not be brought back: {1}": "{0}; 이전 명령을 되돌리지 못했습니다: {1}",
   "{0}; the previous release could not be noted again: {1}": "{0}; 이전 릴리스를 다시 기록하지 못했습니다: {1}",
   "{0}; the previous settings could not be stored back: {1}": "{0}; 이전 설정을 다시 저장하지 못했습니다: {1}",
-  "{0}[cut off]": "{0}[잘림]"
+  "{0}[cut off]": "{0}[잘림]",
+  "A check of backups is waiting or running already.": "백업 검사가 이미 대기 중이거나 실행 중입니다.",
+  "Check the backups at {0}": "{0}의 백업 검사",
+  "Checking the repository and reading part {0} of {1} of its data": "저장소를 검사하고 데이터의 {1}개 부분 중 {0}번째를 읽는 중",
+  "Choose 0, 7 or 30 days.": "0일, 7일, 30일 중에서 선택하세요.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB": "데이터의 {1}개 부분 중 {0}번째를 읽었습니다. 최신 스냅샷을 전부 읽은 사이트: {2}, {3} MB",
+  "Reading snapshot {0} of {1}, database dumps: {2}": "{1}의 스냅샷 {0} 읽는 중, 데이터베이스 덤프: {2}",
+  "Site {0}: {1}": "사이트 {0}: {1}",
+  "Snapshot {0}: {1}": "스냅샷 {0}: {1}",
+  "The backups at {0} did not pass their check": "{0}의 백업이 검사를 통과하지 못했습니다",
+  "The repository: {0}": "저장소: {0}",
+  "The target has no snapshot of it, although the panel stored some there.": "패널이 저장했는데도 대상에 이 사이트의 스냅샷이 없습니다.",
+  "The time is up. Sites that the next check begins with: {0}": "시간이 다 되었습니다. 다음 검사가 먼저 시작할 사이트: {0}",
+  "Site {0} could not be checked: {1}": "사이트 {0}을(를) 검사하지 못했습니다: {1}",
+  "The check found faults and runs once more": "검사에서 오류가 발견되어 한 번 더 실행합니다",
+  "The panel doesn't know which database dumps belong to its newest snapshot.": "패널은 최신 스냅샷에 어떤 데이터베이스 덤프가 속하는지 알지 못합니다.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB. Sites that could not be checked: {4}": "데이터의 {1}개 부분 중 {0}번째를 읽었습니다. 최신 스냅샷을 전부 읽은 사이트: {2}, {3} MB. 검사하지 못한 사이트: {4}",
+  "Either some are damaged, or the target could not be read. Open the job list to see why.": "일부가 손상되었거나 대상을 읽지 못했습니다. 이유는 작업 목록에서 확인하세요.",
+  "Nothing is stored there yet": "아직 저장된 것이 없습니다",
+  "The time was up before the repository was checked to its end": "저장소 검사가 끝나기 전에 시간이 다 되었습니다",
+  "The repository was not checked to its end. Sites whose newest snapshot was read in full: {0}, {1} MB. Sites that could not be checked: {2}": "저장소를 끝까지 검사하지 못했습니다. 최신 스냅샷을 전부 읽은 사이트: {0}, {1} MB. 검사하지 못한 사이트: {2}"
  }
 }

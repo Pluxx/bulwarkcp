@@ -62,6 +62,12 @@ func pickUp(ctx context.Context, d *Deps, job db.Job) error {
 		return alertPHPStays(ctx, d, a, interruptedText)
 	case panelBackup:
 		return alertInterruptedPanelBackup(ctx, d)
+	case backupCheck:
+		var a backupCheckArgs
+		if err := d.Box.OpenJSON(argsLabel, job.ArgsEnc, &a); err != nil {
+			return err
+		}
+		return checkTonight(ctx, d, a.TargetID)
 	case "alert.notify":
 		var a noticeArgs
 		if err := d.Box.OpenJSON(argsLabel, job.ArgsEnc, &a); err != nil {

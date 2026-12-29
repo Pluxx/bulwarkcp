@@ -607,7 +607,7 @@
    "noTargetsText": "Los sitios se copian en un destino, por ejemplo, almacenamiento S3.",
    "add": "Ir a destinos",
    "ask": "Un administrador puede añadir uno en Copias de seguridad, Destinos.",
-   "unverified": "El panel hace copias de seguridad, pero no prueba si se pueden restaurar. Descomprima una en una carpeta de copia de vez en cuando y revísela.",
+   "unverified": "Las copias de seguridad no se comprueban solas. Un administrador puede activar una comprobación periódica en Copias de seguridad, Destinos: lee por completo la instantánea más reciente de cada sitio. Aun así, desempaquete una de vez en cuando en una carpeta de copia y revísela.",
    "backups": "Copias de seguridad de {site}",
    "unplannedAsk": "Este sitio no tiene copias de seguridad. Un administrador puede configurarlas.",
    "places": "Dónde están las copias de seguridad",
@@ -663,7 +663,9 @@
    "ended": "Acceso terminado",
    "again": "Volver a conectar",
    "againOf": "Volver a conectar {name}",
-   "reconnected": "Conectado de nuevo"
+   "reconnected": "Conectado de nuevo",
+   "check": "Comprobación",
+   "checkText": "Una comprobación busca daños, vuelve a leer una parte de los datos y lee por completo la instantánea más reciente de cada sitio, como en una restauración. No se restaura nada. El proveedor de almacenamiento puede cobrar la descarga."
   },
   "certificates.table": {
    "label": "Certificados",
@@ -5676,6 +5678,17 @@
    "fresh": "Compilar desde cero",
    "freshHelp": "Tarda más. Elíjalo después de un commit en el que ya no confía o cuando una compilación se comporta de forma extraña.",
    "cancel": "Cancelar"
+  },
+  "backups.check": {
+   "off": "Solo a mano",
+   "weekly": "Cada semana",
+   "monthly": "Cada mes",
+   "often": "Frecuencia de comprobación de {name}",
+   "now": "Comprobar {name} ahora",
+   "saved": "Guardado",
+   "never": "Sin comprobar",
+   "good": "Superada el {date}",
+   "open": "No superada o no terminada"
   }
  },
  "server": {
@@ -8418,6 +8431,26 @@
   "{0}; the previous command could not be brought back: {1}": "{0}; no se pudo restablecer el comando anterior: {1}",
   "{0}; the previous release could not be noted again: {1}": "{0}; no se pudo volver a registrar la versión anterior: {1}",
   "{0}; the previous settings could not be stored back: {1}": "{0}; no se pudieron volver a guardar los ajustes anteriores: {1}",
-  "{0}[cut off]": "{0}[cortado]"
+  "{0}[cut off]": "{0}[cortado]",
+  "A check of backups is waiting or running already.": "Ya hay una comprobación de copias de seguridad en espera o en curso.",
+  "Check the backups at {0}": "Comprobar las copias de seguridad en {0}",
+  "Checking the repository and reading part {0} of {1} of its data": "Comprobando el repositorio y leyendo la parte {0} de {1} de sus datos",
+  "Choose 0, 7 or 30 days.": "Elija 0, 7 o 30 días.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB": "Parte {0} de {1} de los datos leída. Sitios cuya instantánea más reciente se leyó por completo: {2}, {3} MB",
+  "Reading snapshot {0} of {1}, database dumps: {2}": "Leyendo la instantánea {0} de {1}, volcados de bases de datos: {2}",
+  "Site {0}: {1}": "Sitio {0}: {1}",
+  "Snapshot {0}: {1}": "Instantánea {0}: {1}",
+  "The backups at {0} did not pass their check": "Las copias de seguridad en {0} no superaron la comprobación",
+  "The repository: {0}": "El repositorio: {0}",
+  "The target has no snapshot of it, although the panel stored some there.": "El destino no tiene ninguna instantánea del sitio, aunque el panel guardó algunas allí.",
+  "The time is up. Sites that the next check begins with: {0}": "Se acabó el tiempo. Sitios con los que empieza la próxima comprobación: {0}",
+  "Site {0} could not be checked: {1}": "No se pudo comprobar el sitio {0}: {1}",
+  "The check found faults and runs once more": "La comprobación encontró errores y se ejecuta una vez más",
+  "The panel doesn't know which database dumps belong to its newest snapshot.": "El panel no sabe qué volcados de bases de datos pertenecen a su instantánea más reciente.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB. Sites that could not be checked: {4}": "Parte {0} de {1} de los datos leída. Sitios cuya instantánea más reciente se leyó por completo: {2}, {3} MB. Sitios que no se pudieron comprobar: {4}",
+  "Either some are damaged, or the target could not be read. Open the job list to see why.": "O algunas están dañadas, o no se pudo leer el destino. Abra la lista de tareas para ver el motivo.",
+  "Nothing is stored there yet": "Todavía no hay nada guardado allí",
+  "The time was up before the repository was checked to its end": "El tiempo se acabó antes de comprobar el repositorio por completo",
+  "The repository was not checked to its end. Sites whose newest snapshot was read in full: {0}, {1} MB. Sites that could not be checked: {2}": "El repositorio no se comprobó por completo. Sitios cuya instantánea más reciente se leyó por completo: {0}, {1} MB. Sitios que no se pudieron comprobar: {2}"
  }
 }

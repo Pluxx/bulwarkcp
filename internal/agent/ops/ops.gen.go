@@ -3542,6 +3542,145 @@ type BackupListOut struct {
 	Token     string     `json:"token,omitempty"`
 }
 
+type BackupCheckIn struct {
+	Repository string         `json:"repository"`
+	Password   string         `json:"password"`
+	Env        []Env          `json:"env,omitempty"`
+	Cloud      []CloudAccount `json:"cloud,omitempty"`
+	Part       int            `json:"part"`
+	Parts      int            `json:"parts"`
+}
+
+func (v BackupCheckIn) Validate() error {
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	if v.Part < 1 {
+		return validate.Errorf("part", "too small")
+	}
+	if v.Part > 52 {
+		return validate.Errorf("part", "too large")
+	}
+	if v.Parts < 1 {
+		return validate.Errorf("parts", "too small")
+	}
+	if v.Parts > 52 {
+		return validate.Errorf("parts", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v BackupCheckIn) Redact() BackupCheckIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type BackupCheckOut struct {
+	Token string `json:"token,omitempty"`
+}
+
+type BackupTrialIn struct {
+	Site       string         `json:"site"`
+	Repository string         `json:"repository"`
+	Password   string         `json:"password"`
+	Env        []Env          `json:"env,omitempty"`
+	Cloud      []CloudAccount `json:"cloud,omitempty"`
+	Snapshot   string         `json:"snapshot"`
+	Dumps      []string       `json:"dumps"`
+}
+
+func (v BackupTrialIn) Validate() error {
+	if err := validate.SiteName(v.Site); err != nil {
+		return validate.Wrap("site", err)
+	}
+	if err := validate.BackupRepository(v.Repository); err != nil {
+		return validate.Wrap("repository", err)
+	}
+	if err := validate.Secret(v.Password); err != nil {
+		return validate.Wrap("password", err)
+	}
+	if n := len(v.Env); n < 0 || n > 10 {
+		return validate.Errorf("env", "wrong number of entries")
+	}
+	for _, x := range v.Env {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("env", err)
+		}
+	}
+	if n := len(v.Cloud); n < 0 || n > 1 {
+		return validate.Errorf("cloud", "wrong number of entries")
+	}
+	for _, x := range v.Cloud {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("cloud", err)
+		}
+	}
+	if err := validate.SnapshotID(v.Snapshot); err != nil {
+		return validate.Wrap("snapshot", err)
+	}
+	if n := len(v.Dumps); n < 0 || n > 200 {
+		return validate.Errorf("dumps", "wrong number of entries")
+	}
+	for _, x := range v.Dumps {
+		if err := validate.FilePath(x); err != nil {
+			return validate.Wrap("dumps", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v BackupTrialIn) Redact() BackupTrialIn {
+	if v.Password != "" {
+		v.Password = redacted
+	}
+	v.Env = append([]Env(nil), v.Env...)
+	for i := range v.Env {
+		v.Env[i] = v.Env[i].Redact()
+	}
+	v.Cloud = append([]CloudAccount(nil), v.Cloud...)
+	for i := range v.Cloud {
+		v.Cloud[i] = v.Cloud[i].Redact()
+	}
+	return v
+}
+
+type BackupTrialOut struct {
+	Files int64  `json:"files"`
+	Bytes int64  `json:"bytes"`
+	Token string `json:"token,omitempty"`
+}
+
 type BackupRestoreIn struct {
 	Site       string         `json:"site"`
 	Repository string         `json:"repository"`
@@ -5583,6 +5722,10 @@ type Handler interface {
 	BackupClean(ctx context.Context, in BackupCleanIn) (BackupCleanOut, error)
 	// BackupList: Snapshots of a site.
 	BackupList(ctx context.Context, in BackupListIn) (BackupListOut, error)
+	// BackupCheck: Check the structure of a backup repository, and read one part of its data back.
+	BackupCheck(ctx context.Context, in BackupCheckIn) (BackupCheckOut, error)
+	// BackupTrial: Read a whole snapshot of a site back as a restore would, and unpack its database dumps. Nothing is written.
+	BackupTrial(ctx context.Context, in BackupTrialIn) (BackupTrialOut, error)
 	// BackupRestore: Restore a snapshot into the site's backups folder, or over the live files.
 	BackupRestore(ctx context.Context, in BackupRestoreIn) (BackupRestoreOut, error)
 	// BackupZip: Pack the files and database dumps of a site into one ZIP, which waits in a folder of the agent until backup.zip_drop.
@@ -5783,6 +5926,8 @@ func Table(h Handler) map[string]Op {
 		"backup.run":                define(true, 14400*time.Second, h.BackupRun),
 		"backup.clean":              define(true, 300*time.Second, h.BackupClean),
 		"backup.list":               define(false, 120*time.Second, h.BackupList),
+		"backup.check":              define(true, 14400*time.Second, h.BackupCheck),
+		"backup.trial":              define(false, 14400*time.Second, h.BackupTrial),
 		"backup.restore":            define(true, 14400*time.Second, h.BackupRestore),
 		"backup.zip":                define(true, 14400*time.Second, h.BackupZip),
 		"backup.zip_store":          define(true, 14400*time.Second, h.BackupZipStore),
@@ -6327,6 +6472,16 @@ func (c *Client) BackupClean(ctx context.Context, in BackupCleanIn) (BackupClean
 // BackupList: Snapshots of a site.
 func (c *Client) BackupList(ctx context.Context, in BackupListIn) (BackupListOut, error) {
 	return call[BackupListIn, BackupListOut](ctx, c, "backup.list", 120*time.Second, in)
+}
+
+// BackupCheck: Check the structure of a backup repository, and read one part of its data back.
+func (c *Client) BackupCheck(ctx context.Context, in BackupCheckIn) (BackupCheckOut, error) {
+	return call[BackupCheckIn, BackupCheckOut](ctx, c, "backup.check", 14400*time.Second, in)
+}
+
+// BackupTrial: Read a whole snapshot of a site back as a restore would, and unpack its database dumps. Nothing is written.
+func (c *Client) BackupTrial(ctx context.Context, in BackupTrialIn) (BackupTrialOut, error) {
+	return call[BackupTrialIn, BackupTrialOut](ctx, c, "backup.trial", 14400*time.Second, in)
 }
 
 // BackupRestore: Restore a snapshot into the site's backups folder, or over the live files.

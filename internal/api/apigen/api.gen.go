@@ -274,6 +274,27 @@ func (e AppReleaseState) Valid() bool {
 	}
 }
 
+// Defines values for BackupCheckInputDays.
+const (
+	BackupCheckInputDaysN0  BackupCheckInputDays = 0
+	BackupCheckInputDaysN30 BackupCheckInputDays = 30
+	BackupCheckInputDaysN7  BackupCheckInputDays = 7
+)
+
+// Valid indicates whether the value is a known member of the BackupCheckInputDays enum.
+func (e BackupCheckInputDays) Valid() bool {
+	switch e {
+	case BackupCheckInputDaysN0:
+		return true
+	case BackupCheckInputDaysN30:
+		return true
+	case BackupCheckInputDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupFormat.
 const (
 	Snapshots BackupFormat = "snapshots"
@@ -337,6 +358,27 @@ func (e BackupStatusState) Valid() bool {
 	case BackupStatusStateOk:
 		return true
 	case BackupStatusStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupTargetCheckDays.
+const (
+	BackupTargetCheckDaysN0  BackupTargetCheckDays = 0
+	BackupTargetCheckDaysN30 BackupTargetCheckDays = 30
+	BackupTargetCheckDaysN7  BackupTargetCheckDays = 7
+)
+
+// Valid indicates whether the value is a known member of the BackupTargetCheckDays enum.
+func (e BackupTargetCheckDays) Valid() bool {
+	switch e {
+	case BackupTargetCheckDaysN0:
+		return true
+	case BackupTargetCheckDaysN30:
+		return true
+	case BackupTargetCheckDaysN7:
 		return true
 	default:
 		return false
@@ -3436,6 +3478,15 @@ type AuditEntry struct {
 	Target    string         `json:"target"`
 }
 
+// BackupCheckInput defines model for BackupCheckInput.
+type BackupCheckInput struct {
+	// Days Days between two checks
+	Days BackupCheckInputDays `json:"days"`
+}
+
+// BackupCheckInputDays Days between two checks
+type BackupCheckInputDays int
+
 // BackupFormat snapshots = encrypted, only changes are stored; zip = one file for each backup with files and databases
 type BackupFormat string
 
@@ -3513,15 +3564,26 @@ type BackupStatusState string
 
 // BackupTarget defines model for BackupTarget.
 type BackupTarget struct {
-	CreatedAt  int64            `json:"created_at"`
-	ID         int64            `json:"id"`
-	Kind       BackupTargetKind `json:"kind"`
-	Name       string           `json:"name"`
-	Repository string           `json:"repository"`
+	// CheckDays Days between two checks
+	CheckDays BackupTargetCheckDays `json:"check_days"`
+	CreatedAt int64                 `json:"created_at"`
+	ID        int64                 `json:"id"`
+	Kind      BackupTargetKind      `json:"kind"`
+
+	// LastCheckAt Start of the last check
+	LastCheckAt int64 `json:"last_check_at"`
+
+	// LastCheckOkAt End of the last check without a fault
+	LastCheckOkAt int64  `json:"last_check_ok_at"`
+	Name          string `json:"name"`
+	Repository    string `json:"repository"`
 
 	// SignedOut Google or Microsoft no longer accepts the sign-in; connect the target again
 	SignedOut bool `json:"signed_out"`
 }
+
+// BackupTargetCheckDays Days between two checks
+type BackupTargetCheckDays int
 
 // BackupTargetKind defines model for BackupTarget.Kind.
 type BackupTargetKind string
@@ -7163,6 +7225,9 @@ type StartCloudSignInJSONRequestBody = CloudSignInInput
 // FinishCloudSignInJSONRequestBody defines body for FinishCloudSignIn for application/json ContentType.
 type FinishCloudSignInJSONRequestBody = CloudSignInResult
 
+// SetBackupCheckJSONRequestBody defines body for SetBackupCheck for application/json ContentType.
+type SetBackupCheckJSONRequestBody = BackupCheckInput
+
 // RequestCertificateJSONRequestBody defines body for RequestCertificate for application/json ContentType.
 type RequestCertificateJSONRequestBody = CertificateInput
 
@@ -7612,6 +7677,12 @@ type ServerInterface interface {
 	// DeleteBackupTarget Remove a target; its data stays
 	// (DELETE /backup-targets/{id})
 	DeleteBackupTarget(w http.ResponseWriter, r *http.Request, id int64)
+	// RunBackupCheck Check a target now
+	// (POST /backup-targets/{id}/check)
+	RunBackupCheck(w http.ResponseWriter, r *http.Request, id int64)
+	// SetBackupCheck Choose how often a target is checked
+	// (PUT /backup-targets/{id}/check)
+	SetBackupCheck(w http.ResponseWriter, r *http.Request, id int64)
 	// ListCertificates Certificates
 	// (GET /certificates)
 	ListCertificates(w http.ResponseWriter, r *http.Request)
@@ -9335,6 +9406,58 @@ func (siw *ServerInterfaceWrapper) DeleteBackupTarget(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteBackupTarget(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RunBackupCheck operation middleware
+func (siw *ServerInterfaceWrapper) RunBackupCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RunBackupCheck(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBackupCheck operation middleware
+func (siw *ServerInterfaceWrapper) SetBackupCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBackupCheck(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16312,6 +16435,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backup-targets/sign-in", wrapper.StartCloudSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backup-targets/sign-in/finish", wrapper.FinishCloudSignIn)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/backup-targets/{id}", wrapper.DeleteBackupTarget)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backup-targets/{id}/check", wrapper.RunBackupCheck)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/backup-targets/{id}/check", wrapper.SetBackupCheck)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sites/{site_id}/backups", wrapper.ListBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/backups", wrapper.RunBackup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sites/{site_id}/backups/restore", wrapper.RestoreBackup)
@@ -18134,6 +18259,79 @@ type DeleteBackupTargetdefaultJSONResponse struct {
 }
 
 func (response DeleteBackupTargetdefaultJSONResponse) VisitDeleteBackupTargetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunBackupCheckRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type RunBackupCheckResponseObject interface {
+	VisitRunBackupCheckResponse(w http.ResponseWriter) error
+}
+
+type RunBackupCheck202JSONResponse JobRef
+
+func (response RunBackupCheck202JSONResponse) VisitRunBackupCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RunBackupCheckdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RunBackupCheckdefaultJSONResponse) VisitRunBackupCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBackupCheckRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetBackupCheckJSONRequestBody
+}
+
+type SetBackupCheckResponseObject interface {
+	VisitSetBackupCheckResponse(w http.ResponseWriter) error
+}
+
+type SetBackupCheck204Response struct {
+}
+
+func (response SetBackupCheck204Response) VisitSetBackupCheckResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetBackupCheckdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetBackupCheckdefaultJSONResponse) VisitSetBackupCheckResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -28655,6 +28853,12 @@ type StrictServerInterface interface {
 	// DeleteBackupTarget Remove a target; its data stays
 	// (DELETE /backup-targets/{id})
 	DeleteBackupTarget(ctx context.Context, request DeleteBackupTargetRequestObject) (DeleteBackupTargetResponseObject, error)
+	// RunBackupCheck Check a target now
+	// (POST /backup-targets/{id}/check)
+	RunBackupCheck(ctx context.Context, request RunBackupCheckRequestObject) (RunBackupCheckResponseObject, error)
+	// SetBackupCheck Choose how often a target is checked
+	// (PUT /backup-targets/{id}/check)
+	SetBackupCheck(ctx context.Context, request SetBackupCheckRequestObject) (SetBackupCheckResponseObject, error)
 	// ListCertificates Certificates
 	// (GET /certificates)
 	ListCertificates(ctx context.Context, request ListCertificatesRequestObject) (ListCertificatesResponseObject, error)
@@ -30776,6 +30980,65 @@ func (sh *strictHandler) DeleteBackupTarget(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteBackupTargetResponseObject); ok {
 		if err := validResponse.VisitDeleteBackupTargetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RunBackupCheck operation middleware
+func (sh *strictHandler) RunBackupCheck(w http.ResponseWriter, r *http.Request, id int64) {
+	var request RunBackupCheckRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RunBackupCheck(ctx, request.(RunBackupCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RunBackupCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RunBackupCheckResponseObject); ok {
+		if err := validResponse.VisitRunBackupCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetBackupCheck operation middleware
+func (sh *strictHandler) SetBackupCheck(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetBackupCheckRequestObject
+
+	request.ID = id
+
+	var body SetBackupCheckJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetBackupCheck(ctx, request.(SetBackupCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetBackupCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetBackupCheckResponseObject); ok {
+		if err := validResponse.VisitSetBackupCheckResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

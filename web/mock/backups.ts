@@ -19,8 +19,8 @@ const { get: snapshotsOf } = perWorld((world) => {
 export function twoPlaces(world: World): void {
   const at = world.now() - 9 * 86_400;
   world.backupTargets.push(
-    { id: 2, name: 'On this server', repository: 'local:main', kind: 'local', signed_out: false, created_at: at }, { id: 3, name: 'Drive', repository: 'gdrive:BulwarkCP', kind: 'gdrive', signed_out: false, created_at: at },
-    { id: 4, name: 'Office', repository: 'onedrive:BulwarkCP', kind: 'onedrive', signed_out: true, created_at: at }, { id: 5, name: 'Old box', repository: 'rest:https://backup.example.net/web1/', kind: 'rest', signed_out: false, created_at: at },
+    { id: 2, name: 'On this server', repository: 'local:main', kind: 'local', signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at }, { id: 3, name: 'Drive', repository: 'gdrive:BulwarkCP', kind: 'gdrive', signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at },
+    { id: 4, name: 'Office', repository: 'onedrive:BulwarkCP', kind: 'onedrive', signed_out: true, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at }, { id: 5, name: 'Old box', repository: 'rest:https://backup.example.net/web1/', kind: 'rest', signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at },
   );
   Object.assign(world.backupPlan, { target_id: 2, second_target_id: 3, second_last_ok_at: world.now() - 170_000, format: 'zip', zip_encrypted: true });
 }
@@ -89,7 +89,7 @@ export const backupHandlers = {
     world.cloudSignIn = undefined;
     if (wait.target_id) return (find(world.backupTargets, wait.target_id).signed_out = false), { id: wait.target_id };
     const id = world.id();
-    world.backupTargets.push({ id, name: wait.name!, repository: `${wait.kind}:${wait.folder}`, kind: wait.kind!, signed_out: false, created_at: world.now() });
+    world.backupTargets.push({ id, name: wait.name!, repository: `${wait.kind}:${wait.folder}`, kind: wait.kind!, signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: world.now() });
     return { id, password: 'correct-horse-battery-staple-7741' };
   },
   runBackup({ world, params }) {
@@ -102,6 +102,12 @@ export const backupHandlers = {
       onDone: () => body.in_place || (unpackCopy(world, params.site_id!, `.restore-${body.snapshot.slice(0, 8)}`), Object.assign(find(world.jobs, job.job_id), { folder: `.restore-${body.snapshot.slice(0, 8)}`, result: 'The backup is unpacked in the site’s files. The panel removes it after 7 days.' })),
     });
     return job;
+  },
+  setBackupCheck: ({ world, params, body }) => void (find(world.backupTargets, params.id).check_days = body.days),
+  runBackupCheck({ world, params }) {
+    const target = find(world.backupTargets, params.id);
+    target.last_check_at = world.now();
+    return startJob(world, 'backup.check', `Check the backups at ${target.name}`, { onDone: () => void (target.last_check_ok_at = world.now()) });
   },
   deleteBackupTarget({ world, params }) {
     if (world.backupPlan.enabled && world.backupPlan.target_id === Number(params.id)) throw new MockError(409, 'in_use', 'Sites that still back up to this target: 1. Choose another target for them or switch their backups off first.');

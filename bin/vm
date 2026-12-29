@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Disposable VMs for running BulwarkCP: Ubuntu 24.04 or Debian 13.
+# Disposable VMs for running BulwarkCP: Ubuntu 24.04, Ubuntu 26.04 or Debian 13.
 set -euo pipefail
 
 usage() {
@@ -12,7 +12,7 @@ bin/vm shell   NAME                 root shell
 bin/vm start|stop NAME
 bin/vm list
 
-NAME: test, test-debian             for tests
+NAME: test, test-2604, test-debian  for tests
       clean, debian                 demos with sites on them: don't reset
       dev, client, t1 to t9
 One VM runs at a time, and only while 4 GB of memory stay free. MORE_VMS=1 allows a second one.
@@ -70,6 +70,7 @@ image=images:ubuntu/24.04/cloud
 case ${2:-} in
     dev) cpus=2 memory=4GiB ;;
     test) cpus=2 memory=3GiB address=41 ;;
+    test-2604) cpus=2 memory=3GiB address=43 image=images:ubuntu/26.04/cloud agent_drive=1 ;;
     test-debian) cpus=2 memory=3GiB address=42 image=images:debian/13/cloud ;;
     clean) cpus=2 memory=2GiB ;;
     debian) cpus=2 memory=2GiB image=images:debian/13/cloud ;;
@@ -81,8 +82,11 @@ vm=bcp-$2
 
 case $action in
     create)
+        [[ -z ${agent_drive:-} ]] || command -v genisoimage mkisofs >/dev/null || { echo "$2 needs: sudo apt install genisoimage" >&2; exit 1; }
         incus create "$image" "$vm" --vm \
             -c limits.cpu="$cpus" -c limits.memory="$memory" </dev/null # incus waits for YAML on an open stdin
+        # This image doesn't find the agent of Incus by itself.
+        [[ -z ${agent_drive:-} ]] || incus config device add "$vm" agent disk source=agent:config
         [[ -z ${address:-} ]] || incus config set "$vm" cloud-init.network-config="$(network_config "$address")"
         start_vm "$vm"
         wait_ready "$vm"

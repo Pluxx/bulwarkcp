@@ -29,6 +29,8 @@ export function planState(plans: readonly SitePlan[], siteId: number): PlanState
   if (secondFailed(plan)) return 'second';
   return plan.last_ok_at ? 'good' : 'never';
 }
+/** The panel notes the start and the good end of a check. A start without an end is a fault, a cancelled check or one that still runs. */
+export const checkState = ({ last_check_at: run, last_check_ok_at: good }: Pick<Target, 'last_check_at' | 'last_check_ok_at'>) => (run > good ? 'open' : good ? 'good' : 'never');
 /** Choices for the time of a schedule. */
 export const HOURS = Array.from({ length: 24 }, (_, value) => ({ value, label: `${String(value).padStart(2, '0')}:00` }));
 /** Reads the target, which can take a while. */

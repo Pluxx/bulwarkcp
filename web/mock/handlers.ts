@@ -290,7 +290,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   listBackupTargets: ({ world }) => world.backupTargets,
   createBackupTarget({ world, body }) {
     const id = world.id();
-    world.backupTargets.push({ id, name: body.name, repository: body.repository, kind: body.repository.split(':')[0], signed_out: false, created_at: world.now() });
+    world.backupTargets.push({ id, name: body.name, repository: body.repository, kind: body.repository.split(':')[0], signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: world.now() });
     return { id, password: 'correct-horse-battery-staple-7741' };
   },
   getSystem: ({ world }): S['System'] => world.user.role === 'customer' ? {

@@ -607,7 +607,7 @@
    "noTargetsText": "Van sites wordt een back-up gemaakt naar een doel, bijvoorbeeld S3-opslag.",
    "add": "Naar doelen",
    "ask": "Een beheerder kan er een toevoegen onder Back-ups, Doelen.",
-   "unverified": "Het paneel maakt back-ups, maar test niet of ze kunnen worden hersteld. Pak er af en toe een uit in een kopiemap en bekijk deze.",
+   "unverified": "Back-ups worden niet vanzelf gecontroleerd. Een beheerder kan onder Back-ups, Doelen een regelmatige controle inschakelen: die leest de nieuwste snapshot van elke website volledig. Pak er toch af en toe een uit in een kopiemap en bekijk die.",
    "backups": "Back-ups van {site}",
    "unplannedAsk": "Deze site heeft geen back-ups. Een beheerder kan ze instellen.",
    "places": "Waar de back-ups staan",
@@ -663,7 +663,9 @@
    "ended": "Toegang beëindigd",
    "again": "Opnieuw verbinden",
    "againOf": "{name} opnieuw verbinden",
-   "reconnected": "Weer verbonden"
+   "reconnected": "Weer verbonden",
+   "check": "Controle",
+   "checkText": "Een controle zoekt naar schade, leest een deel van de gegevens terug en leest de nieuwste snapshot van elke website volledig, zoals bij een herstel. Er wordt niets hersteld. Opslagproviders kunnen kosten rekenen voor de download."
   },
   "certificates.table": {
    "label": "Certificaten",
@@ -5676,6 +5678,17 @@
    "fresh": "Helemaal opnieuw bouwen",
    "freshHelp": "Duurt langer. Kies dit na een commit die u niet meer vertrouwt of als een build zich vreemd gedraagt.",
    "cancel": "Annuleren"
+  },
+  "backups.check": {
+   "off": "Alleen handmatig",
+   "weekly": "Elke week",
+   "monthly": "Elke maand",
+   "often": "Hoe vaak {name} wordt gecontroleerd",
+   "now": "{name} nu controleren",
+   "saved": "Opgeslagen",
+   "never": "Niet gecontroleerd",
+   "good": "Geslaagd op {date}",
+   "open": "Niet geslaagd of niet afgerond"
   }
  },
  "server": {
@@ -8418,6 +8431,26 @@
   "{0}; the previous command could not be brought back: {1}": "{0}; de vorige opdracht kon niet worden teruggezet: {1}",
   "{0}; the previous release could not be noted again: {1}": "{0}; de vorige release kon niet opnieuw worden vastgelegd: {1}",
   "{0}; the previous settings could not be stored back: {1}": "{0}; de vorige instellingen konden niet worden teruggezet: {1}",
-  "{0}[cut off]": "{0}[afgebroken]"
+  "{0}[cut off]": "{0}[afgebroken]",
+  "A check of backups is waiting or running already.": "Er wacht of loopt al een controle van back-ups.",
+  "Check the backups at {0}": "Back-ups op {0} controleren",
+  "Checking the repository and reading part {0} of {1} of its data": "Repository controleren en deel {0} van {1} van de gegevens lezen",
+  "Choose 0, 7 or 30 days.": "Kies 0, 7 of 30 dagen.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB": "Deel {0} van {1} van de gegevens gelezen. Websites waarvan de nieuwste snapshot volledig is gelezen: {2}, {3} MB",
+  "Reading snapshot {0} of {1}, database dumps: {2}": "Snapshot {0} van {1} lezen, databasedumps: {2}",
+  "Site {0}: {1}": "Website {0}: {1}",
+  "Snapshot {0}: {1}": "Snapshot {0}: {1}",
+  "The backups at {0} did not pass their check": "De back-ups op {0} zijn niet door de controle gekomen",
+  "The repository: {0}": "De repository: {0}",
+  "The target has no snapshot of it, although the panel stored some there.": "Het doel heeft er geen snapshot van, hoewel het paneel er wel heeft opgeslagen.",
+  "The time is up. Sites that the next check begins with: {0}": "De tijd is om. Websites waarmee de volgende controle begint: {0}",
+  "Site {0} could not be checked: {1}": "Website {0} kon niet worden gecontroleerd: {1}",
+  "The check found faults and runs once more": "De controle vond fouten en wordt nog één keer uitgevoerd",
+  "The panel doesn't know which database dumps belong to its newest snapshot.": "Het paneel weet niet welke databasedumps bij de nieuwste snapshot horen.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB. Sites that could not be checked: {4}": "Deel {0} van {1} van de gegevens gelezen. Websites waarvan de nieuwste snapshot volledig is gelezen: {2}, {3} MB. Websites die niet konden worden gecontroleerd: {4}",
+  "Either some are damaged, or the target could not be read. Open the job list to see why.": "Of sommige zijn beschadigd, of het doel kon niet worden gelezen. Open de takenlijst om te zien waarom.",
+  "Nothing is stored there yet": "Daar is nog niets opgeslagen",
+  "The time was up before the repository was checked to its end": "De tijd was om voordat de repository volledig was gecontroleerd",
+  "The repository was not checked to its end. Sites whose newest snapshot was read in full: {0}, {1} MB. Sites that could not be checked: {2}": "De repository is niet volledig gecontroleerd. Websites waarvan de nieuwste snapshot volledig is gelezen: {0}, {1} MB. Websites die niet konden worden gecontroleerd: {2}"
  }
 }

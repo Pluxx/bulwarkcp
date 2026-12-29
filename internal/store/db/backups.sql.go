@@ -70,6 +70,17 @@ func (q *Queries) CountActivePlansOfTarget(ctx context.Context, targetID int64) 
 	return count, err
 }
 
+const countStackBackupsAt = `-- name: CountStackBackupsAt :one
+SELECT count(*) FROM stack_backups WHERE target_id = ?
+`
+
+func (q *Queries) CountStackBackupsAt(ctx context.Context, targetID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countStackBackupsAt, targetID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createBackupTarget = `-- name: CreateBackupTarget :one
 INSERT INTO backup_targets (id, name, repository, password_enc, env_enc, cloud_enc, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'backup_targets'), ?, ?, ?, ?, ?, ?) RETURNING id
 `
@@ -128,7 +139,7 @@ func (q *Queries) DeleteBackupTarget(ctx context.Context, id int64) (int64, erro
 }
 
 const getBackupPlan = `-- name: GetBackupPlan :one
-SELECT site_id, target_id, hour, keep_daily, keep_weekly, keep_monthly, enabled, last_run_at, last_ok_at, stored_bytes, format, zip_password_enc, second_target_id, second_run_at, second_ok_at, second_stored_bytes FROM backup_plans WHERE site_id = ?
+SELECT site_id, target_id, hour, keep_daily, keep_weekly, keep_monthly, enabled, last_run_at, last_ok_at, stored_bytes, format, zip_password_enc, second_target_id, second_run_at, second_ok_at, second_stored_bytes, tried_at, second_tried_at FROM backup_plans WHERE site_id = ?
 `
 
 func (q *Queries) GetBackupPlan(ctx context.Context, siteID int64) (BackupPlan, error) {
@@ -151,12 +162,14 @@ func (q *Queries) GetBackupPlan(ctx context.Context, siteID int64) (BackupPlan, 
 		&i.SecondRunAt,
 		&i.SecondOkAt,
 		&i.SecondStoredBytes,
+		&i.TriedAt,
+		&i.SecondTriedAt,
 	)
 	return i, err
 }
 
 const getBackupTarget = `-- name: GetBackupTarget :one
-SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out FROM backup_targets WHERE id = ?
+SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out, check_days, check_next_at, check_run_at, check_ok_at, check_part FROM backup_targets WHERE id = ?
 `
 
 func (q *Queries) GetBackupTarget(ctx context.Context, id int64) (BackupTarget, error) {
@@ -171,6 +184,11 @@ func (q *Queries) GetBackupTarget(ctx context.Context, id int64) (BackupTarget, 
 		&i.CreatedAt,
 		&i.CloudEnc,
 		&i.SignedOut,
+		&i.CheckDays,
+		&i.CheckNextAt,
+		&i.CheckRunAt,
+		&i.CheckOkAt,
+		&i.CheckPart,
 	)
 	return i, err
 }
@@ -203,7 +221,7 @@ func (q *Queries) InterruptedBackups(ctx context.Context) ([]*int64, error) {
 }
 
 const listActiveBackupPlans = `-- name: ListActiveBackupPlans :many
-SELECT backup_plans.site_id, backup_plans.target_id, backup_plans.hour, backup_plans.keep_daily, backup_plans.keep_weekly, backup_plans.keep_monthly, backup_plans.enabled, backup_plans.last_run_at, backup_plans.last_ok_at, backup_plans.stored_bytes, backup_plans.format, backup_plans.zip_password_enc, backup_plans.second_target_id, backup_plans.second_run_at, backup_plans.second_ok_at, backup_plans.second_stored_bytes, sites.name FROM backup_plans JOIN sites ON sites.id = backup_plans.site_id
+SELECT backup_plans.site_id, backup_plans.target_id, backup_plans.hour, backup_plans.keep_daily, backup_plans.keep_weekly, backup_plans.keep_monthly, backup_plans.enabled, backup_plans.last_run_at, backup_plans.last_ok_at, backup_plans.stored_bytes, backup_plans.format, backup_plans.zip_password_enc, backup_plans.second_target_id, backup_plans.second_run_at, backup_plans.second_ok_at, backup_plans.second_stored_bytes, backup_plans.tried_at, backup_plans.second_tried_at, sites.name FROM backup_plans JOIN sites ON sites.id = backup_plans.site_id
 WHERE backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed')
   AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'site' AND i.name = sites.name AND i.state NOT IN ('done', 'skipped'))
 ORDER BY backup_plans.site_id
@@ -241,6 +259,8 @@ func (q *Queries) ListActiveBackupPlans(ctx context.Context) ([]ListActiveBackup
 			&i.BackupPlan.SecondRunAt,
 			&i.BackupPlan.SecondOkAt,
 			&i.BackupPlan.SecondStoredBytes,
+			&i.BackupPlan.TriedAt,
+			&i.BackupPlan.SecondTriedAt,
 			&i.Name,
 		); err != nil {
 			return nil, err
@@ -393,8 +413,35 @@ func (q *Queries) ListBackupFiles(ctx context.Context, arg ListBackupFilesParams
 	return items, nil
 }
 
+const listBackupNotes = `-- name: ListBackupNotes :many
+SELECT value FROM settings WHERE key GLOB 'backup.notes.*'
+`
+
+func (q *Queries) ListBackupNotes(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listBackupNotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		items = append(items, value)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBackupPlans = `-- name: ListBackupPlans :many
-SELECT backup_plans.site_id, backup_plans.target_id, backup_plans.hour, backup_plans.keep_daily, backup_plans.keep_weekly, backup_plans.keep_monthly, backup_plans.enabled, backup_plans.last_run_at, backup_plans.last_ok_at, backup_plans.stored_bytes, backup_plans.format, backup_plans.zip_password_enc, backup_plans.second_target_id, backup_plans.second_run_at, backup_plans.second_ok_at, backup_plans.second_stored_bytes FROM backup_plans JOIN sites ON sites.id = backup_plans.site_id WHERE sites.state != 'trashed' ORDER BY backup_plans.site_id
+SELECT backup_plans.site_id, backup_plans.target_id, backup_plans.hour, backup_plans.keep_daily, backup_plans.keep_weekly, backup_plans.keep_monthly, backup_plans.enabled, backup_plans.last_run_at, backup_plans.last_ok_at, backup_plans.stored_bytes, backup_plans.format, backup_plans.zip_password_enc, backup_plans.second_target_id, backup_plans.second_run_at, backup_plans.second_ok_at, backup_plans.second_stored_bytes, backup_plans.tried_at, backup_plans.second_tried_at FROM backup_plans JOIN sites ON sites.id = backup_plans.site_id WHERE sites.state != 'trashed' ORDER BY backup_plans.site_id
 `
 
 func (q *Queries) ListBackupPlans(ctx context.Context) ([]BackupPlan, error) {
@@ -423,6 +470,8 @@ func (q *Queries) ListBackupPlans(ctx context.Context) ([]BackupPlan, error) {
 			&i.SecondRunAt,
 			&i.SecondOkAt,
 			&i.SecondStoredBytes,
+			&i.TriedAt,
+			&i.SecondTriedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -438,7 +487,7 @@ func (q *Queries) ListBackupPlans(ctx context.Context) ([]BackupPlan, error) {
 }
 
 const listBackupTargets = `-- name: ListBackupTargets :many
-SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out FROM backup_targets ORDER BY name
+SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out, check_days, check_next_at, check_run_at, check_ok_at, check_part FROM backup_targets ORDER BY name
 `
 
 func (q *Queries) ListBackupTargets(ctx context.Context) ([]BackupTarget, error) {
@@ -459,6 +508,79 @@ func (q *Queries) ListBackupTargets(ctx context.Context) ([]BackupTarget, error)
 			&i.CreatedAt,
 			&i.CloudEnc,
 			&i.SignedOut,
+			&i.CheckDays,
+			&i.CheckNextAt,
+			&i.CheckRunAt,
+			&i.CheckOkAt,
+			&i.CheckPart,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSitesOfTarget = `-- name: ListSitesOfTarget :many
+SELECT sites.id, sites.name, sites.config, sites.state, sites.last_error, sites.certificate_id, sites.parent_id, sites.app, sites.disk_bytes, sites.trash_id, sites.trashed_at, sites.created_at, sites.suspended, backup_plans.site_id, backup_plans.target_id, backup_plans.hour, backup_plans.keep_daily, backup_plans.keep_weekly, backup_plans.keep_monthly, backup_plans.enabled, backup_plans.last_run_at, backup_plans.last_ok_at, backup_plans.stored_bytes, backup_plans.format, backup_plans.zip_password_enc, backup_plans.second_target_id, backup_plans.second_run_at, backup_plans.second_ok_at, backup_plans.second_stored_bytes, backup_plans.tried_at, backup_plans.second_tried_at FROM sites JOIN backup_plans ON backup_plans.site_id = sites.id
+WHERE (backup_plans.target_id = ?1 OR backup_plans.second_target_id = ?1) AND backup_plans.format = 'snapshots'
+  AND backup_plans.enabled = 1 AND sites.state IN ('active', 'suspended', 'failed')
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'site' AND i.name = sites.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY sites.name
+`
+
+type ListSitesOfTargetRow struct {
+	Site       Site
+	BackupPlan BackupPlan
+}
+
+func (q *Queries) ListSitesOfTarget(ctx context.Context, targetID int64) ([]ListSitesOfTargetRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSitesOfTarget, targetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSitesOfTargetRow{}
+	for rows.Next() {
+		var i ListSitesOfTargetRow
+		if err := rows.Scan(
+			&i.Site.ID,
+			&i.Site.Name,
+			&i.Site.Config,
+			&i.Site.State,
+			&i.Site.LastError,
+			&i.Site.CertificateID,
+			&i.Site.ParentID,
+			&i.Site.App,
+			&i.Site.DiskBytes,
+			&i.Site.TrashID,
+			&i.Site.TrashedAt,
+			&i.Site.CreatedAt,
+			&i.Site.Suspended,
+			&i.BackupPlan.SiteID,
+			&i.BackupPlan.TargetID,
+			&i.BackupPlan.Hour,
+			&i.BackupPlan.KeepDaily,
+			&i.BackupPlan.KeepWeekly,
+			&i.BackupPlan.KeepMonthly,
+			&i.BackupPlan.Enabled,
+			&i.BackupPlan.LastRunAt,
+			&i.BackupPlan.LastOkAt,
+			&i.BackupPlan.StoredBytes,
+			&i.BackupPlan.Format,
+			&i.BackupPlan.ZipPasswordEnc,
+			&i.BackupPlan.SecondTargetID,
+			&i.BackupPlan.SecondRunAt,
+			&i.BackupPlan.SecondOkAt,
+			&i.BackupPlan.SecondStoredBytes,
+			&i.BackupPlan.TriedAt,
+			&i.BackupPlan.SecondTriedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -510,6 +632,8 @@ ON CONFLICT (site_id) DO UPDATE SET target_id = excluded.target_id, hour = exclu
     second_run_at = CASE WHEN second_target_id IS excluded.second_target_id THEN second_run_at ELSE 0 END,
     second_ok_at = CASE WHEN second_target_id IS excluded.second_target_id THEN second_ok_at ELSE 0 END,
     second_stored_bytes = CASE WHEN second_target_id IS excluded.second_target_id THEN second_stored_bytes ELSE 0 END,
+    tried_at = CASE WHEN target_id = excluded.target_id THEN tried_at ELSE 0 END,
+    second_tried_at = CASE WHEN second_target_id IS excluded.second_target_id THEN second_tried_at ELSE 0 END,
     second_target_id = excluded.second_target_id
 `
 
@@ -567,6 +691,23 @@ type SetBackupStoredParams struct {
 
 func (q *Queries) SetBackupStored(ctx context.Context, arg SetBackupStoredParams) error {
 	_, err := q.db.ExecContext(ctx, setBackupStored, arg.StoredBytes, arg.SiteID)
+	return err
+}
+
+const setBackupTried = `-- name: SetBackupTried :exec
+UPDATE backup_plans SET tried_at = CASE WHEN target_id = ?1 THEN ?2 ELSE tried_at END,
+    second_tried_at = CASE WHEN second_target_id = ?1 THEN ?2 ELSE second_tried_at END
+WHERE site_id = ?3
+`
+
+type SetBackupTriedParams struct {
+	TargetID int64
+	At       int64
+	SiteID   int64
+}
+
+func (q *Queries) SetBackupTried(ctx context.Context, arg SetBackupTriedParams) error {
+	_, err := q.db.ExecContext(ctx, setBackupTried, arg.TargetID, arg.At, arg.SiteID)
 	return err
 }
 
@@ -663,4 +804,78 @@ func (q *Queries) SetSignedOut(ctx context.Context, arg SetSignedOutParams) (int
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setTargetCheckDays = `-- name: SetTargetCheckDays :execrows
+UPDATE backup_targets SET check_days = ?, check_next_at = ? WHERE id = ?
+`
+
+type SetTargetCheckDaysParams struct {
+	CheckDays   int64
+	CheckNextAt int64
+	ID          int64
+}
+
+func (q *Queries) SetTargetCheckDays(ctx context.Context, arg SetTargetCheckDaysParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setTargetCheckDays, arg.CheckDays, arg.CheckNextAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setTargetCheckNext = `-- name: SetTargetCheckNext :exec
+UPDATE backup_targets SET check_next_at = ? WHERE id = ?
+`
+
+type SetTargetCheckNextParams struct {
+	CheckNextAt int64
+	ID          int64
+}
+
+func (q *Queries) SetTargetCheckNext(ctx context.Context, arg SetTargetCheckNextParams) error {
+	_, err := q.db.ExecContext(ctx, setTargetCheckNext, arg.CheckNextAt, arg.ID)
+	return err
+}
+
+const setTargetCheckOk = `-- name: SetTargetCheckOk :exec
+UPDATE backup_targets SET check_ok_at = ? WHERE id = ?
+`
+
+type SetTargetCheckOkParams struct {
+	CheckOkAt int64
+	ID        int64
+}
+
+func (q *Queries) SetTargetCheckOk(ctx context.Context, arg SetTargetCheckOkParams) error {
+	_, err := q.db.ExecContext(ctx, setTargetCheckOk, arg.CheckOkAt, arg.ID)
+	return err
+}
+
+const setTargetCheckStarted = `-- name: SetTargetCheckStarted :exec
+UPDATE backup_targets SET check_run_at = ? WHERE id = ?
+`
+
+type SetTargetCheckStartedParams struct {
+	CheckRunAt int64
+	ID         int64
+}
+
+func (q *Queries) SetTargetCheckStarted(ctx context.Context, arg SetTargetCheckStartedParams) error {
+	_, err := q.db.ExecContext(ctx, setTargetCheckStarted, arg.CheckRunAt, arg.ID)
+	return err
+}
+
+const setTargetPartRead = `-- name: SetTargetPartRead :exec
+UPDATE backup_targets SET check_part = ? WHERE id = ?
+`
+
+type SetTargetPartReadParams struct {
+	CheckPart int64
+	ID        int64
+}
+
+func (q *Queries) SetTargetPartRead(ctx context.Context, arg SetTargetPartReadParams) error {
+	_, err := q.db.ExecContext(ctx, setTargetPartRead, arg.CheckPart, arg.ID)
+	return err
 }

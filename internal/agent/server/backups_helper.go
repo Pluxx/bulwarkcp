@@ -77,7 +77,14 @@ func resticHelper([]string) error {
 		}
 		return json.NewEncoder(os.Stdout).Encode(ops.BackupListOut{Snapshots: list, Token: changedToken(j.Cloud)})
 	case "dump":
-		return j.dump(ctx)
+		return j.dump(ctx, os.Stdout)
+	case "check":
+		if err := j.checkRepository(ctx); err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(ops.BackupCheckOut{Token: changedToken(j.Cloud)})
+	case "trial":
+		return j.trial(ctx)
 	case "save":
 		return j.save(ctx, io.MultiReader(input.Buffered(), os.Stdin))
 	case "load":
@@ -422,8 +429,8 @@ func knownSize(id string) int64 {
 	return size
 }
 
-// dump writes a folder of a snapshot to stdout as tar, after checking that the snapshot belongs to the site.
-func (j resticJob) dump(ctx context.Context) error {
+// dump writes a folder of a snapshot as tar, after checking that the snapshot belongs to the site.
+func (j resticJob) dump(ctx context.Context, to io.Writer) error {
 	list, err := j.snapshots(ctx)
 	if err != nil {
 		return err
@@ -436,7 +443,7 @@ func (j resticJob) dump(ctx context.Context) error {
 	err = pipe(func(w io.Writer) error {
 		return j.restic(ctx, w, nil, "dump", "--archive", "tar", id+":"+j.Folder, "/")
 	}, func(r io.Reader) (err error) {
-		dropped, err = withoutBrokenLinks(os.Stdout, r)
+		dropped, err = withoutBrokenLinks(to, r)
 		return err
 	})
 	if dropped > 0 {

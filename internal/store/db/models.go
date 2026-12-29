@@ -175,6 +175,8 @@ type BackupPlan struct {
 	SecondRunAt       int64
 	SecondOkAt        int64
 	SecondStoredBytes int64
+	TriedAt           int64
+	SecondTriedAt     int64
 }
 
 type BackupTarget struct {
@@ -186,6 +188,11 @@ type BackupTarget struct {
 	CreatedAt   int64
 	CloudEnc    []byte
 	SignedOut   int64
+	CheckDays   int64
+	CheckNextAt int64
+	CheckRunAt  int64
+	CheckOkAt   int64
+	CheckPart   int64
 }
 
 type Certificate struct {

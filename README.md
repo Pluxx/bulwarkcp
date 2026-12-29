@@ -1,9 +1,9 @@
 # BulwarkCP
 
-A hosting panel for one Ubuntu 24.04 or Debian 13 server. It puts security first, then low memory use, then features.
+A hosting panel for one Ubuntu 24.04, Ubuntu 26.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.9).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.10).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -85,18 +85,18 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 
 ## Install
 
-**You need** a fresh server with Ubuntu 24.04 or Debian 13 (Intel or AMD, 64-bit), SSH access with `sudo`, and no other hosting panel on it.
+**You need** a fresh server with Ubuntu 24.04, Ubuntu 26.04 or Debian 13 (Intel or AMD, 64-bit), SSH access with `sudo`, and no other hosting panel on it.
 
 1. Get the package and `install.sh` from the [releases](https://github.com/Pluxx/bulwarkcp/releases), or build them (see [Develop](#develop)). Copy both to the server:
 
    ```sh
-   scp bulwarkcp_0.1.9_amd64.deb install.sh user@server:
+   scp bulwarkcp_0.1.10_amd64.deb install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.9_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.10_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.

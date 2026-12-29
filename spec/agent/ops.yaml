@@ -1074,6 +1074,34 @@ ops:
     output:
       snapshots: {type: "[]Snapshot"}
       token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.check:
+    doc: Check the structure of a backup repository, and read one part of its data back.
+    mutates: true
+    timeout: 14400
+    input:
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      part: {type: int, min: 1, max: 52}
+      parts: {type: int, min: 1, max: 52}
+    output:
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.trial:
+    doc: Read a whole snapshot of a site back as a restore would, and unpack its database dumps. Nothing is written.
+    timeout: 14400
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      snapshot: {type: string, rule: SnapshotID}
+      dumps: {type: "[]string", rule: FilePath, max_items: 200, doc: "Files that must be there, below the site's folder"}
+    output:
+      files: {type: int64}
+      bytes: {type: int64}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
   backup.restore:
     doc: Restore a snapshot into the site's backups folder, or over the live files.
     mutates: true

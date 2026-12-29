@@ -129,8 +129,8 @@ UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
     SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= ?1
       AND (j.lock_key = '' OR NOT EXISTS (
         SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= ?1))))
-      AND (j.kind NOT IN ('backup.run', 'stack.backup', 'panel.backup') OR NOT EXISTS (
-        SELECT 1 FROM jobs b WHERE b.kind IN ('backup.run', 'stack.backup', 'panel.backup') AND b.state = 'running'))
+      AND (j.kind NOT IN ('backup.run', 'stack.backup', 'panel.backup', 'backup.check') OR NOT EXISTS (
+        SELECT 1 FROM jobs b WHERE b.kind IN ('backup.run', 'stack.backup', 'panel.backup', 'backup.check') AND b.state = 'running'))
       AND (j.kind NOT IN ('app.source', 'app.create', 'app.update')
         OR j.kind <> 'app.source' AND NOT EXISTS (SELECT 1 FROM apps a WHERE a.site_id = j.site_id AND json_extract(a.config, '$.source') = 'git')
         OR NOT EXISTS (SELECT 1 FROM jobs b WHERE b.state = 'running' AND (b.kind = 'app.source' OR b.kind IN ('app.create', 'app.update')

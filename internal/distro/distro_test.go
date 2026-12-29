@@ -10,4 +10,7 @@ func TestParse(t *testing.T) {
 	if r = parse("ID=ubuntu\nVERSION_ID=\"24.04\"\n"); r.PHP() != "8.3" || r.Name() != "Ubuntu" {
 		t.Errorf("%+v", r)
 	}
+	if r = parse("ID=ubuntu\nVERSION_ID=\"26.04\"\n"); r.PHP() != "8.5" {
+		t.Errorf("%+v", r)
+	}
 }

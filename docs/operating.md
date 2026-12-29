@@ -15,6 +15,8 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
   `sudo bulwarkcp restore-panel`, then start the setup of sites and stacks in the panel.
 - The backup password is shown once. Without it nobody can open the backups.
 - A backup on the same server is lost with the server. Try a restore before you need one.
+- Under Backups, Targets, a target can be checked every week or every month, off by default. A check looks for damage, reads a part of the data back (all of it in
+  about three months), and reads the newest snapshot of each site in full, its database dumps included. If something is wrong, there is an alert. A storage provider may charge for the download.
 - A ZIP without a password can be read by anybody who gets the file, database included. Set one before you send ZIPs to a cloud drive. Windows itself can't open
   the encrypted ones; 7-Zip can. From version 25 on it leaves out links to other folders of the site unless you add `-snld`; a restore in the panel brings them back.
 - Every ZIP is a full backup and takes that much space each time. Snapshots need far less.

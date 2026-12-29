@@ -607,7 +607,7 @@
    "noTargetsText": "网站会备份到目标，例如 S3 存储。",
    "add": "前往目标",
    "ask": "管理员可在“备份 > 目标”中添加。",
-   "unverified": "面板会创建备份，但不会测试其能否恢复。请不时将一个备份解压到复制文件夹进行检查。",
+   "unverified": "备份不会自动检查。管理员可以在“备份”的“目标”中开启定期检查：它会完整读取每个网站的最新快照。即便如此，也请不时将一个快照解压到副本文件夹中查看。",
    "backups": "{site} 的备份",
    "unplannedAsk": "此网站尚无备份。管理员可以进行设置。",
    "places": "备份的位置",
@@ -663,7 +663,9 @@
    "ended": "访问已终止",
    "again": "重新连接",
    "againOf": "重新连接 {name}",
-   "reconnected": "已重新连接"
+   "reconnected": "已重新连接",
+   "check": "检查",
+   "checkText": "检查会查找损坏，读回一部分数据，并像恢复时一样完整读取每个网站的最新快照。不会恢复任何内容。存储服务商可能会收取下载费用。"
   },
   "certificates.table": {
    "label": "证书",
@@ -5676,6 +5678,17 @@
    "fresh": "从头构建",
    "freshHelp": "耗时较长。在不再信任某次提交或构建行为异常时选择。",
    "cancel": "取消"
+  },
+  "backups.check": {
+   "off": "仅手动",
+   "weekly": "每周",
+   "monthly": "每月",
+   "often": "检查 {name} 的频率",
+   "now": "立即检查 {name}",
+   "saved": "已保存",
+   "never": "未检查",
+   "good": "{date} 通过",
+   "open": "未通过或未完成"
   }
  },
  "server": {
@@ -8418,6 +8431,26 @@
   "{0}; the previous command could not be brought back: {1}": "{0}；无法还原之前的命令：{1}",
   "{0}; the previous release could not be noted again: {1}": "{0}；无法重新记录之前的版本：{1}",
   "{0}; the previous settings could not be stored back: {1}": "{0}；无法写回之前的设置：{1}",
-  "{0}[cut off]": "{0}[已截断]"
+  "{0}[cut off]": "{0}[已截断]",
+  "A check of backups is waiting or running already.": "已有备份检查正在等待或运行。",
+  "Check the backups at {0}": "检查 {0} 上的备份",
+  "Checking the repository and reading part {0} of {1} of its data": "正在检查存储库并读取其数据的第 {0} 部分，共 {1} 部分",
+  "Choose 0, 7 or 30 days.": "请选择 0、7 或 30 天。",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB": "已读取数据的第 {0} 部分，共 {1} 部分。已完整读取最新快照的网站：{2}，{3} MB",
+  "Reading snapshot {0} of {1}, database dumps: {2}": "正在读取 {1} 的快照 {0}，数据库转储：{2}",
+  "Site {0}: {1}": "网站 {0}：{1}",
+  "Snapshot {0}: {1}": "快照 {0}：{1}",
+  "The backups at {0} did not pass their check": "{0} 上的备份未通过检查",
+  "The repository: {0}": "存储库：{0}",
+  "The target has no snapshot of it, although the panel stored some there.": "目标上没有该网站的快照，尽管面板曾在那里存储过。",
+  "The time is up. Sites that the next check begins with: {0}": "时间已到。下次检查首先处理的网站数：{0}",
+  "Site {0} could not be checked: {1}": "无法检查网站 {0}：{1}",
+  "The check found faults and runs once more": "检查发现错误，正在再次运行",
+  "The panel doesn't know which database dumps belong to its newest snapshot.": "面板不知道哪些数据库转储属于其最新快照。",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB. Sites that could not be checked: {4}": "已读取数据的第 {0} 部分，共 {1} 部分。已完整读取最新快照的网站：{2}，{3} MB。无法检查的网站：{4}",
+  "Either some are damaged, or the target could not be read. Open the job list to see why.": "可能有些备份已损坏，也可能无法读取目标。请打开任务列表查看原因。",
+  "Nothing is stored there yet": "那里尚未存储任何内容",
+  "The time was up before the repository was checked to its end": "在完整检查存储库之前时间已到",
+  "The repository was not checked to its end. Sites whose newest snapshot was read in full: {0}, {1} MB. Sites that could not be checked: {2}": "存储库未完整检查。已完整读取最新快照的网站：{0}，{1} MB。无法检查的网站：{2}"
  }
 }

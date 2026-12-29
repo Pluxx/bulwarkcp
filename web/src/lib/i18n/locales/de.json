@@ -607,7 +607,7 @@
    "noTargetsText": "Websites werden in einem Ziel gesichert, z. B. S3-Speicher.",
    "add": "Zu den Zielen",
    "ask": "Ein Administrator kann unter Backups, Ziele eines hinzufügen.",
-   "unverified": "Das Panel erstellt Backups, testet aber nicht, ob sie wiederhergestellt werden können. Hin und wieder eines in einen Kopierordner entpacken und ansehen.",
+   "unverified": "Backups werden nicht von selbst geprüft. Ein Administrator kann unter Backups, Ziele eine regelmäßige Prüfung einschalten: Sie liest den neuesten Snapshot jeder Website vollständig. Entpacken Sie trotzdem ab und zu einen in einen Kopierordner und sehen Sie ihn sich an.",
    "backups": "Backups von {site}",
    "unplannedAsk": "Diese Website hat keine Backups. Ein Administrator kann sie einrichten.",
    "places": "Wo die Backups liegen",
@@ -663,7 +663,9 @@
    "ended": "Zugriff beendet",
    "again": "Erneut verbinden",
    "againOf": "{name} erneut verbinden",
-   "reconnected": "Wieder verbunden"
+   "reconnected": "Wieder verbunden",
+   "check": "Prüfung",
+   "checkText": "Eine Prüfung sucht nach Schäden, liest einen Teil der Daten zurück und liest den neuesten Snapshot jeder Website vollständig, wie bei einer Wiederherstellung. Es wird nichts wiederhergestellt. Speicheranbieter können den Download berechnen."
   },
   "certificates.table": {
    "label": "Zertifikate",
@@ -5676,6 +5678,17 @@
    "fresh": "Komplett neu bauen",
    "freshHelp": "Dauert länger. Wählen Sie dies nach einem Commit, dem Sie nicht mehr vertrauen, oder wenn sich ein Build merkwürdig verhält.",
    "cancel": "Abbrechen"
+  },
+  "backups.check": {
+   "off": "Nur von Hand",
+   "weekly": "Jede Woche",
+   "monthly": "Jeden Monat",
+   "often": "Wie oft {name} geprüft wird",
+   "now": "{name} jetzt prüfen",
+   "saved": "Gespeichert",
+   "never": "Nicht geprüft",
+   "good": "Bestanden am {date}",
+   "open": "Nicht bestanden oder nicht beendet"
   }
  },
  "server": {
@@ -8418,6 +8431,26 @@
   "{0}; the previous command could not be brought back: {1}": "{0}; der bisherige Befehl konnte nicht wiederhergestellt werden: {1}",
   "{0}; the previous release could not be noted again: {1}": "{0}; das vorherige Release konnte nicht wieder vermerkt werden: {1}",
   "{0}; the previous settings could not be stored back: {1}": "{0}; die bisherigen Einstellungen konnten nicht wieder gespeichert werden: {1}",
-  "{0}[cut off]": "{0}[abgeschnitten]"
+  "{0}[cut off]": "{0}[abgeschnitten]",
+  "A check of backups is waiting or running already.": "Eine Prüfung der Backups wartet oder läuft bereits.",
+  "Check the backups at {0}": "Backups bei {0} prüfen",
+  "Checking the repository and reading part {0} of {1} of its data": "Repository wird geprüft und Teil {0} von {1} der Daten gelesen",
+  "Choose 0, 7 or 30 days.": "Wählen Sie 0, 7 oder 30 Tage.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB": "Teil {0} von {1} der Daten gelesen. Websites, deren neuester Snapshot vollständig gelesen wurde: {2}, {3} MB",
+  "Reading snapshot {0} of {1}, database dumps: {2}": "Snapshot {0} von {1} wird gelesen, Datenbank-Dumps: {2}",
+  "Site {0}: {1}": "Website {0}: {1}",
+  "Snapshot {0}: {1}": "Snapshot {0}: {1}",
+  "The backups at {0} did not pass their check": "Die Backups bei {0} haben die Prüfung nicht bestanden",
+  "The repository: {0}": "Das Repository: {0}",
+  "The target has no snapshot of it, although the panel stored some there.": "Das Ziel hat keinen Snapshot davon, obwohl das Panel dort welche gespeichert hat.",
+  "The time is up. Sites that the next check begins with: {0}": "Die Zeit ist um. Websites, mit denen die nächste Prüfung beginnt: {0}",
+  "Site {0} could not be checked: {1}": "Website {0} konnte nicht geprüft werden: {1}",
+  "The check found faults and runs once more": "Die Prüfung hat Fehler gefunden und läuft noch einmal",
+  "The panel doesn't know which database dumps belong to its newest snapshot.": "Das Panel weiß nicht, welche Datenbank-Dumps zu ihrem neuesten Snapshot gehören.",
+  "Part {0} of {1} of the data read. Sites whose newest snapshot was read in full: {2}, {3} MB. Sites that could not be checked: {4}": "Teil {0} von {1} der Daten gelesen. Websites, deren neuester Snapshot vollständig gelesen wurde: {2}, {3} MB. Websites, die nicht geprüft werden konnten: {4}",
+  "Either some are damaged, or the target could not be read. Open the job list to see why.": "Entweder sind einige beschädigt, oder das Ziel konnte nicht gelesen werden. Den Grund zeigt die Auftragsliste.",
+  "Nothing is stored there yet": "Dort ist noch nichts gespeichert",
+  "The time was up before the repository was checked to its end": "Die Zeit war um, bevor das Repository vollständig geprüft war",
+  "The repository was not checked to its end. Sites whose newest snapshot was read in full: {0}, {1} MB. Sites that could not be checked: {2}": "Das Repository wurde nicht vollständig geprüft. Websites, deren neuester Snapshot vollständig gelesen wurde: {0}, {1} MB. Websites, die nicht geprüft werden konnten: {2}"
  }
 }

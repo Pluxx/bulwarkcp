@@ -135,6 +135,10 @@ func TestPHPComponent(t *testing.T) {
 	if c := phpComponent("8.3", noble); c.repo != nil || !slices.Contains(c.packages, "php8.3-opcache") {
 		t.Errorf("%+v", c)
 	}
+	resolute := distro.Release{ID: "ubuntu", Version: "26.04", Codename: "resolute"}
+	if own, extra := phpComponent("8.5", resolute), phpComponent("8.4", resolute); own.repo != nil || extra.repo == nil || extra.repo.Suite != "resolute" {
+		t.Errorf("%+v, %+v", own, extra)
+	}
 	if c := phpComponent("8.5", noble); c.repo == nil || c.repo.Preferences == "" || slices.Contains(c.packages, "php8.5-opcache") {
 		t.Errorf("%+v", c)
 	}

@@ -14,6 +14,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/secrets"
@@ -35,6 +36,7 @@ func (s *Server) ListBackupTargets(ctx context.Context, _ apigen.ListBackupTarge
 	return apigen.ListBackupTargets200JSONResponse(mapAll(rows, func(t db.BackupTarget) apigen.BackupTarget {
 		out := apigen.BackupTarget{
 			ID: t.ID, Name: t.Name, Repository: t.Repository, Kind: apigen.BackupTargetKind(validate.RepositoryKind(t.Repository)), SignedOut: t.SignedOut != 0, CreatedAt: t.CreatedAt,
+			CheckDays: apigen.BackupTargetCheckDays(t.CheckDays), LastCheckAt: t.CheckRunAt, LastCheckOkAt: t.CheckOkAt,
 		}
 		if !all { // to choose one, its name is enough
 			out.Repository = ""
@@ -199,7 +201,32 @@ func (s *Server) DeleteBackupTarget(ctx context.Context, in apigen.DeleteBackupT
 	if err != nil {
 		return nil, err
 	}
-	return apigen.DeleteBackupTarget204Response{}, jobs.ForgetSignInAlert(ctx, s.deps(), in.ID)
+	return apigen.DeleteBackupTarget204Response{}, errors.Join(jobs.ForgetSignInAlert(ctx, s.deps(), in.ID), jobs.ForgetCheckAlert(ctx, s.deps(), in.ID))
+}
+
+var errBackupCheckRuns = &Problem{Status: http.StatusConflict, Code: "running", Message: "A check of backups is waiting or running already."}
+
+func (s *Server) SetBackupCheck(ctx context.Context, in apigen.SetBackupCheckRequestObject) (apigen.SetBackupCheckResponseObject, error) {
+	if !slices.Contains([]int{0, 7, 30}, int(in.Body.Days)) {
+		return nil, badInput("days", "Choose 0, 7 or 30 days.")
+	}
+	note(ctx, "days", in.Body.Days)
+	return apigen.SetBackupCheck204Response{}, found(s.Store.SetTargetCheckDays(ctx, db.SetTargetCheckDaysParams{
+		CheckDays: int64(in.Body.Days), CheckNextAt: jobs.NextCheck(clock.Now(), 1).Unix(), ID: in.ID,
+	}))
+}
+
+func (s *Server) RunBackupCheck(ctx context.Context, in apigen.RunBackupCheckRequestObject) (apigen.RunBackupCheckResponseObject, error) {
+	target, err := s.Store.GetBackupTarget(ctx, in.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	note(ctx, "name", target.Name)
+	ref, err := s.enqueueOnce(ctx, jobs.BackupCheckSpec(target), errBackupCheckRuns, func(*db.Queries) error { return nil })
+	return apigen.RunBackupCheck202JSONResponse(ref), err
 }
 
 // GetBackupPlan returns a switched-off suggestion with target 0 for a site without a plan.
