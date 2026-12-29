@@ -15,3 +15,10 @@ export const toolName = (tools: Tool[], id: string) => tools.find((tool) => tool
 export const awake = (workspaces: Workspace[]) => workspaces.flatMap(({ consoles }) => consoles).filter((console) => console.awake);
 /** "." is the folder of all projects. */
 export const consoleName = (tools: Tool[], { tool, folder }: Console) => (folder === '.' ? toolName(tools, tool) : `${toolName(tools, tool)} · ${folder}`);
+
+/** The awake console before or after this one, round in a circle. Undefined if there is no other. */
+export function nextAwake(consoles: Console[], current: number, step: 1 | -1): number | undefined {
+  const at = consoles.findIndex(({ id }) => id === current);
+  const others = [...consoles.slice(at + 1), ...consoles.slice(0, Math.max(at, 0))].filter((console) => console.awake);
+  return others.at(step === 1 ? 0 : -1)?.id;
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { api, ok } from '#lib/api/client.ts';
   import { attempt } from '#lib/attempt.ts';
@@ -17,11 +18,12 @@
     label: 'Console {name}', awake: 'Awake', asleep: 'Asleep', memory: '{memory} of memory', open: 'Open', wake: 'Wake up', goesOn: 'The program goes on when you leave this page or close the browser.', sleeps: 'It uses no memory now. An agent takes up its last conversation, a shell starts anew.',
     sleep: 'Put to sleep', sleepTitle: 'Put this console to sleep?', sleepText: 'Its program and everything started in it end now. Files stay.', remove: 'Remove', removeTitle: 'Remove this console?', removeText: 'Its program ends. The files of the project stay, and so do the conversations of an agent.',
   });
-  let { console, tools }: { console: Console; tools: Tool[] } = $props();
+  type Props = { console: Console; tools: Tool[]; /** Shows the terminal at once. */ opened?: boolean };
+  let { console, tools, opened = false }: Props = $props();
   const client = useQueryClient();
   const name = $derived(consoleName(tools, console));
   const line = $derived(consoleLine(console.id));
-  let shown = $state(false);
+  let shown = $state(untrack(() => opened));
   let phase = $state<'opening' | 'open' | 'closed'>('opening');
   const refresh = () => void client.invalidateQueries({ queryKey: keys.coding });
   // The program ended, or the console went to sleep.
@@ -50,7 +52,7 @@
   </div>
 </div>
 {#if shown}
-  <TerminalPanel bind:phase title={name} label={t('label', { name })} {line} onclose={close} />
+  <TerminalPanel bind:phase title={name} label={t('label', { name })} {line} programsCopy onclose={close} />
 {:else}
   <div class="card">
     <EmptyState icon="terminal" title={name} text={console.awake ? t('goesOn') : t('sleeps')}>

@@ -41,6 +41,72 @@ test('a new workspace gets a console that goes on after leaving it', async ({ pa
   await expect(page.getByText('Asleep', { exact: true })).toBeVisible();
 });
 
+test('a program copies by itself, and links open', async ({ page, start, context }) => {
+  await start();
+  await context.route(/^https:\/\/example\.(com|org)\//, (route) => route.fulfill({ body: 'there' }));
+  await page.addInitScript(() => {
+    const written: string[] = [];
+    Object.assign(window, { written });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => void written.push(text) } });
+  });
+  await page.goto('/coding/1');
+  await page.getByRole('button', { name: /^(Open|Wake up)$/ }).first().click();
+  await confirmIdentity(page);
+  await expect(rows(page)).toContainText('current$');
+  await page.keyboard.type('mouse\r');
+  await expect.poll(() => page.evaluate(() => (window as never as { written: string[] }).written)).toEqual(['größe from a program']);
+  await page.keyboard.type('link\r'); // the program still has the mouse
+  const line = rows(page).locator('div').filter({ hasText: 'see https' }).last();
+  await expect(line).toContainText('this page');
+  const click = async (text: string) => {
+    const [x, y] = await line.evaluate((row, wanted) => {
+      const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        const at = walk.currentNode.textContent!.indexOf(wanted);
+        if (at < 0) continue;
+        const range = document.createRange();
+        range.setStart(walk.currentNode, at + 2);
+        range.setEnd(walk.currentNode, at + 3);
+        const { left, top, width, height } = range.getBoundingClientRect();
+        return [left + width / 2, top + height / 2];
+      }
+      throw new Error(`no ${wanted}`);
+    }, text) as [number, number];
+    await page.mouse.move(x, y, { steps: 3 });
+    await page.mouse.click(x, y);
+  };
+  const shown = context.waitForEvent('page');
+  await click('https://example.com');
+  await expect(await shown).toHaveURL('https://example.com/a?b=1');
+  await page.bringToFront();
+  await click('page');
+  const ask = page.getByRole('dialog', { name: 'Open this address?' });
+  await expect(ask).toContainText('https://example.org/other');
+  const hidden = context.waitForEvent('page');
+  await ask.getByRole('button', { name: 'Open' }).click();
+  await expect(await hidden).toHaveURL('https://example.org/other');
+});
+
+test('keys switch between the consoles that are awake', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1');
+  const [agent, shell] = [page.getByRole('tab', { name: 'Claude Code' }), page.getByRole('tab', { name: 'Shell' })];
+  await page.keyboard.press('Control+Shift+ArrowRight'); // only one is awake
+  await expect(agent).toHaveAttribute('aria-selected', 'true');
+  await shell.click();
+  await page.getByRole('button', { name: 'Wake up' }).click();
+  await confirmIdentity(page);
+  await expect(rows(page)).toContainText('current$');
+  await expect(page.getByText('switches between the consoles')).toBeVisible();
+  await page.locator('.xterm-helper-textarea').press('Control+Shift+ArrowRight');
+  await expect(agent).toHaveAttribute('aria-selected', 'true');
+  await expect(rows(page)).toContainText('current$');
+  await expect(page.locator('.xterm-helper-textarea')).toBeFocused();
+  await page.keyboard.press('Control+Alt+ArrowLeft');
+  await expect(shell).toHaveAttribute('aria-selected', 'true');
+  await expect(rows(page)).toContainText('current$');
+});
+
 test('tools come and go', async ({ page, start }) => {
   await start();
   await page.goto('/coding');

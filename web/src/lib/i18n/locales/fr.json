@@ -3724,7 +3724,10 @@
    "linesTitle": "Coller {n} lignes ?",
    "lines": "Le programme du terminal exécute chaque ligne immédiatement.",
    "again": "Rouvrir",
-   "close": "Fermer"
+   "close": "Fermer",
+   "mouse": "Un clic ouvre un lien. Si un programme utilise lui-même la souris, maintenez Maj pour sélectionner du texte, sur un Mac la touche Option.",
+   "linkTitle": "Ouvrir cette adresse ?",
+   "openLink": "Ouvrir"
   },
   "overview.hardware": {
    "title": "Matériel",
@@ -5892,7 +5895,8 @@
    "consoles": "Consoles",
    "none": "Aucune console pour l’instant",
    "noneText": "Une console maintient son programme en cours lorsque vous êtes absent. Lancez-la avec un shell pour cloner un projet, ou avec un agent.",
-   "gone": "Cet espace de travail n’existe pas, ou il n’est pas encore prêt."
+   "gone": "Cet espace de travail n’existe pas, ou il n’est pas encore prêt.",
+   "switch": "Ctrl+Maj+← ou → passe d’une console éveillée à l’autre, tout comme Ctrl+Alt si votre bureau ne l’utilise pas."
   },
   "coding.remove": {
    "title": "Supprimer l’espace de travail {name} ?",

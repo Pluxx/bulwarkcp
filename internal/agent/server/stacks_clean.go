@@ -1,12 +1,12 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,76 +27,47 @@ func (a *Agent) StackDisk(ctx context.Context, in ops.StackDiskIn) (out ops.Stac
 	return diskOfStack(ctx, s.home)
 }
 
-// diskOfStack asks du once: it counts a file only for the first folder that has it, so the parts add up to the whole.
+// diskOfStack lets du walk the project folder once and picks out the two folders in it. du follows no link there, also none that the
+// stack's user puts in place meanwhile: a path of their own as an argument would have to be resolved by root.
 func diskOfStack(ctx context.Context, home string) (out ops.StackDiskOut, err error) {
-	root, err := os.OpenRoot(home)
+	sizes := map[string]int64{home: -1, home + "/" + stackDocker: 0, home + "/" + stackVolumes: 0}
+	depth := strings.Count(stackVolumes, "/") + 1
+	args := []string{"--null", "--max-depth=" + strconv.Itoa(depth), "--one-file-system", "--no-dereference", "--block-size=1", "--", home}
+	err = pipe(func(w io.Writer) error {
+		_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Du, Args: args, Stdout: w, OKExit: map[int]bool{1: true}}) // 1: a running game removed a file meanwhile
+		return err
+	}, func(r io.Reader) error { return readSizes(r, sizes) })
+	if err == nil && sizes[home] < 0 {
+		err = errors.New("du gave no size for the project folder")
+	}
 	if err != nil {
 		return out, err
 	}
-	defer root.Close()
-	folders := []string{}
-	parts := []*int64{}
-	for _, part := range []struct {
-		path  string
-		bytes *int64
-	}{{stackVolumes, &out.Volumes}, {stackDocker, &out.Images}} {
-		real, err := plainFolders(root, part.path)
+	docker := sizes[home+"/"+stackDocker]
+	out.Volumes = sizes[home+"/"+stackVolumes]
+	out.Images, out.Project = docker-out.Volumes, sizes[home]-docker
+	return out, nil
+}
+
+// readSizes fills in the wanted folders from what du writes: "bytes<tab>folder", each ended by a zero byte, as names may hold a line break.
+func readSizes(from io.Reader, wanted map[string]int64) error {
+	lines := bufio.NewReader(from)
+	for {
+		line, err := lines.ReadString(0)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
 		if err != nil {
-			return out, err
+			return err
 		}
-		if real {
-			folders, parts = append(folders, home+"/"+part.path), append(parts, part.bytes)
-		}
-	}
-	folders, parts = append(folders, home), append(parts, &out.Project)
-	args := append([]string{"--summarize", "--one-file-system", "--no-dereference", "--block-size=1", "--"}, folders...)
-	text, err := exec.Run(ctx, exec.Cmd{Bin: exec.Du, Args: args, OKExit: map[int]bool{1: true}}) // 1: a running game removed a file meanwhile
-	if err != nil {
-		return out, err
-	}
-	return out, readSizes(text, folders, parts)
-}
-
-// plainFolders is false if a part of the path is missing or a link: the stack's user must not make root count elsewhere.
-func plainFolders(root *os.Root, path string) (bool, error) {
-	for end := 0; end < len(path); {
-		next := strings.IndexByte(path[end+1:], '/')
-		if next < 0 {
-			end = len(path)
-		} else {
-			end += next + 1
-		}
-		st, err := root.Lstat(path[:end])
-		if errors.Is(err, fs.ErrNotExist) {
-			return false, nil
-		}
-		if err != nil || !st.IsDir() {
-			return false, err
-		}
-	}
-	return true, nil
-}
-
-// readSizes takes the lines "bytes<tab>folder" of du, among whatever it warned about.
-func readSizes(text string, folders []string, parts []*int64) error {
-	found := 0
-	for line := range strings.Lines(text) {
-		number, folder, ok := strings.Cut(strings.TrimSuffix(line, "\n"), "\t")
-		i := slices.Index(folders, folder)
-		if !ok || i < 0 {
+		number, folder, _ := strings.Cut(strings.TrimSuffix(line, "\x00"), "\t")
+		if _, ok := wanted[folder]; !ok {
 			continue
 		}
-		size, err := strconv.ParseInt(number, 10, 64)
-		if err != nil {
+		if wanted[folder], err = strconv.ParseInt(number, 10, 64); err != nil {
 			return fmt.Errorf("read the size of %s: %w", folder, err)
 		}
-		*parts[i] = size
-		found++
 	}
-	if found != len(folders) {
-		return errors.New("du gave no size for every folder")
-	}
-	return nil
 }
 
 // StackClean never touches volumes or containers.

@@ -3724,7 +3724,10 @@
    "linesTitle": "粘贴 {n} 行？",
    "lines": "终端中的程序会立即逐行执行。",
    "again": "再次打开",
-   "close": "关闭"
+   "close": "关闭",
+   "mouse": "单击可打开链接。如果程序自己使用鼠标，请按住 Shift 键（Mac 上为 Option 键）选择文本。",
+   "linkTitle": "打开此地址？",
+   "openLink": "打开"
   },
   "overview.hardware": {
    "title": "硬件",
@@ -5892,7 +5895,8 @@
    "consoles": "控制台",
    "none": "还没有控制台",
    "noneText": "控制台会在您离开时让程序继续运行。可以用 Shell 克隆项目，或用智能体开始。",
-   "gone": "此工作区不存在，或尚未就绪。"
+   "gone": "此工作区不存在，或尚未就绪。",
+   "switch": "按 Ctrl+Shift+← 或 → 可在唤醒的控制台之间切换；如果桌面没有占用，Ctrl+Alt 也可以。"
   },
   "coding.remove": {
    "title": "删除工作区 {name}？",

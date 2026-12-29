@@ -103,6 +103,10 @@ func TestStackTroubleNeedsTime(t *testing.T) {
 		{12 * time.Minute, fine, false, false},
 		{14 * time.Minute, fine, false, true},
 		{16 * time.Minute, []ops.Container{{Name: "web", State: "exited", Status: "Exited (1) 1 second ago"}}, false, false},
+		{40 * time.Minute, fine, false, false},
+		{42 * time.Minute, fine, false, true},
+		{44 * time.Minute, []ops.Container{{Name: "web", State: "exited", Status: "Exited (0) 1 second ago"}}, false, false},
+		{50 * time.Minute, []ops.Container{{Name: "web", State: "exited", Status: "Exited (0) 6 minutes ago"}}, true, false},
 	} {
 		reason, over := w.look(1, step.list, start.Add(step.after))
 		if (reason != "") != step.raised || over != step.over {

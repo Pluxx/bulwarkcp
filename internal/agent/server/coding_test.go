@@ -70,6 +70,18 @@ func TestAwakeConsoles(t *testing.T) {
 	}
 }
 
+func TestSSHFindsTheKeysOfAWorkspace(t *testing.T) {
+	w := workspace{dir: t.TempDir()}
+	for range 2 {
+		if err := w.linkKeys(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if to, err := os.Readlink(w.dir + "/.ssh"); err != nil || to != "home/.ssh" {
+		t.Errorf("%q %v", to, err)
+	}
+}
+
 // What a hijacked agent must not get at.
 func TestWorkspaceSandbox(t *testing.T) {
 	props := strings.Join(siteops.WorkspaceSandbox("demo", consoleLimits(t)), "\n")

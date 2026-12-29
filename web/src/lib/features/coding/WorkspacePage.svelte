@@ -10,20 +10,36 @@
   import SubTabs from '#lib/ui/SubTabs.svelte';
   import AddConsole from './AddConsole.svelte';
   import ConsoleView from './ConsoleView.svelte';
-  import { codingOptions, consoleName } from './queries.ts';
+  import { awake, codingOptions, consoleName, nextAwake } from './queries.ts';
   import { removeWorkspace } from './remove.ts';
 
-  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.' });
+  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.', switch: 'Ctrl+Shift+← or → switches between the consoles that are awake, and so does Ctrl+Alt unless your desktop uses it.' });
   let { id }: { id: number } = $props();
   const query = createQuery(() => codingOptions());
   const workspace = $derived(query.data?.workspaces.find((one) => one.id === id && one.state === 'ready'));
   let adding = $state(false);
   let current = $state<string>();
+  /** Reached with the keys: it opens at once. */
+  let switchedTo = $state<string>();
+  const several = $derived(workspace !== undefined && awake([workspace]).length > 1);
+  function switchConsole(event: KeyboardEvent) {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : undefined;
+    if (!step || !several || !event.ctrlKey || event.metaKey || event.altKey === event.shiftKey) return;
+    const target = event.target as Element;
+    if (target.closest('dialog, input, select, textarea:not(.xterm-helper-textarea)')) return; // there, the keys select words
+    const { consoles } = workspace!;
+    const next = nextAwake(consoles, Number(current ?? consoles[0]!.id), step);
+    if (next === undefined) return;
+    event.preventDefault();
+    event.stopPropagation(); // the program in the console doesn't get them
+    current = switchedTo = String(next);
+  }
   async function remove() {
     if (workspace && (await removeWorkspace(workspace))) await goto('/coding');
   }
 </script>
 
+<svelte:window onkeydowncapture={switchConsole} />
 <PageHeader title={workspace?.name ?? t('coding')} parents={[{ label: t('coding'), href: '/coding' }]}>
   {#snippet actions()}
     {#if workspace}
@@ -41,9 +57,10 @@
         <SubTabs label={t('consoles')} items={workspace.consoles.map((console) => ({ id: String(console.id), label: consoleName(tools, console) }))} bind:current>
           {#snippet children(tab)}
             {const console = $derived(workspace.consoles.find((one) => String(one.id) === tab))}
-            {#key tab}{#if console}<ConsoleView {console} {tools} />{/if}{/key}
+            {#key tab}{#if console}<ConsoleView {console} {tools} opened={tab === switchedTo} />{/if}{/key}
           {/snippet}
         </SubTabs>
+        {#if several}<p class="text-xs text-subtle pointer-coarse:hidden">{t('switch')}</p>{/if}
       {:else}
         <div class="card"><EmptyState icon="terminal" title={t('none')} text={t('noneText')}><button type="button" class="btn btn-sm" onclick={() => (adding = true)}>{t('add')}</button></EmptyState></div>
       {/if}

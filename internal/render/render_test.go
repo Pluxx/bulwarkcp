@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -205,6 +206,24 @@ func TestSharedFiles(t *testing.T) {
 	panel, _ := Panel(ops.PanelExposeIn{Hostname: "panel.example.com"}, ubuntu, false)
 	if strings.Contains(panel.Content, "844 ssl") {
 		t.Error("LDB is exposed although it is not set up")
+	}
+}
+
+// Every other path is cut off after a minute without output.
+func TestPanelLeavesTerminalsOpen(t *testing.T) {
+	panel, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com"}, ubuntu, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`location ~ "([^"]+)" \{\s+proxy_buffering off;\s+proxy_read_timeout 24h;`).FindStringSubmatch(panel.Content)
+	if found == nil {
+		t.Fatal(panel.Content)
+	}
+	open := regexp.MustCompile(found[1])
+	for path, want := range map[string]bool{"/api/events": true, "/api/sites/3/terminal/AB": true, "/api/coding/consoles/12/terminal/AB": true, "/api/coding/consoles/12/sleep": false, "/api/sites": false} {
+		if open.MatchString(path) != want {
+			t.Errorf("%s: %v", path, !want)
+		}
 	}
 }
 

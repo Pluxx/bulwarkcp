@@ -5,7 +5,7 @@ import type { World } from './world.ts';
 
 type S = components['schemas'];
 
-/** A shell that knows "colours", "size", "raw" (takes pasted lines as typed) and "exit", and repeats everything else. */
+/** A shell that knows "colours", "size", "mouse" (a program that uses the mouse and copies), "link", "raw" (takes pasted lines as typed) and "exit", and repeats everything else. */
 type Shell = { line: string; size: string; site: number; name: string; opened: number; session: object; keep: boolean; past: string; out?: ServerResponse };
 const shells = new Map<string, Shell>();
 const PROMPT = '\x1b[1mshop\x1b[0m:~/current$ ';
@@ -36,7 +36,7 @@ function run(shell: Shell): string {
     shell.out?.end('\r\n');
     return '';
   }
-  const answer = line === 'size' ? shell.size : line === 'colours' ? '\x1b[33myellow \x1b[38;2;250;250;250mpale\x1b[0m' : line === 'raw' ? '\x1b[?2004lraw' : line && `you typed: ${line}`;
+  const answer = line === 'size' ? shell.size : line === 'colours' ? '\x1b[33myellow \x1b[38;2;250;250;250mpale\x1b[0m' : line === 'raw' ? '\x1b[?2004lraw' : line === 'mouse' ? `\x1b[?1000h\x1b[?1006h\x1b]52;c;${Buffer.from('größe from a program').toString('base64')}\x07` : line === 'link' ? 'see https://example.com/a?b=1 or \x1b]8;;https://example.org/other\x1b\\this page\x1b]8;;\x1b\\' : line && `you typed: ${line}`;
   return `\r\n${answer}${answer && '\r\n'}${PROMPT}`;
 }
 

@@ -3724,7 +3724,10 @@
    "linesTitle": "¿Pegar {n} líneas?",
    "lines": "El programa del terminal ejecuta cada línea de inmediato.",
    "again": "Abrir de nuevo",
-   "close": "Cerrar"
+   "close": "Cerrar",
+   "mouse": "Un clic abre un enlace. Si un programa usa el ratón, mantenga pulsada Mayús para seleccionar texto, en un Mac la tecla Opción.",
+   "linkTitle": "¿Abrir esta dirección?",
+   "openLink": "Abrir"
   },
   "overview.hardware": {
    "title": "Hardware",
@@ -5892,7 +5895,8 @@
    "consoles": "Consolas",
    "none": "Aún no hay ninguna consola",
    "noneText": "Una consola mantiene su programa en ejecución mientras usted está fuera. Iníciela con una shell para clonar un proyecto, o con un agente.",
-   "gone": "Este espacio de trabajo no existe o aún no está listo."
+   "gone": "Este espacio de trabajo no existe o aún no está listo.",
+   "switch": "Ctrl+Mayús+← o → cambia entre las consolas despiertas, y también Ctrl+Alt si su escritorio no lo usa."
   },
   "coding.remove": {
    "title": "¿Eliminar el espacio de trabajo {name}?",

@@ -3724,7 +3724,10 @@
    "linesTitle": "{n} regels plakken?",
    "lines": "Het programma in de terminal voert elke regel direct uit.",
    "again": "Opnieuw openen",
-   "close": "Sluiten"
+   "close": "Sluiten",
+   "mouse": "Een klik opent een link. Gebruikt een programma zelf de muis, houd dan Shift ingedrukt om tekst te selecteren, op een Mac Option.",
+   "linkTitle": "Dit adres openen?",
+   "openLink": "Openen"
   },
   "overview.hardware": {
    "title": "Hardware",
@@ -5892,7 +5895,8 @@
    "consoles": "Consoles",
    "none": "Nog geen console",
    "noneText": "Een console houdt zijn programma draaiend terwijl u weg bent. Begin met een shell om een project te klonen, of met een agent.",
-   "gone": "Deze werkruimte bestaat niet of is nog niet klaar."
+   "gone": "Deze werkruimte bestaat niet of is nog niet klaar.",
+   "switch": "Ctrl+Shift+← of → wisselt tussen de consoles die wakker zijn, net als Ctrl+Alt als uw bureaublad dat niet gebruikt."
   },
   "coding.remove": {
    "title": "De werkruimte {name} verwijderen?",

@@ -3724,7 +3724,10 @@
    "linesTitle": "{n} Zeilen einfügen?",
    "lines": "Das Programm im Terminal führt jede Zeile sofort aus.",
    "again": "Erneut öffnen",
-   "close": "Schließen"
+   "close": "Schließen",
+   "mouse": "Ein Klick öffnet einen Link. Nutzt ein Programm die Maus selbst, markieren Sie Text mit gedrückter Umschalttaste, am Mac mit der Wahltaste.",
+   "linkTitle": "Diese Adresse öffnen?",
+   "openLink": "Öffnen"
   },
   "overview.hardware": {
    "title": "Hardware",
@@ -5892,7 +5895,8 @@
    "consoles": "Konsolen",
    "none": "Noch keine Konsole",
    "noneText": "Eine Konsole hält ihr Programm am Laufen, während Sie nicht da sind. Starten Sie sie mit einer Shell, um ein Projekt zu klonen, oder mit einem Agenten.",
-   "gone": "Diesen Arbeitsbereich gibt es nicht, oder er ist noch nicht bereit."
+   "gone": "Diesen Arbeitsbereich gibt es nicht, oder er ist noch nicht bereit.",
+   "switch": "Strg+Umschalt+← oder → wechselt zwischen den wachen Konsolen, Strg+Alt ebenso, falls Ihr Desktop es nicht selbst nutzt."
   },
   "coding.remove": {
    "title": "Den Arbeitsbereich {name} löschen?",

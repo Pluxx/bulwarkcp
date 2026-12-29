@@ -3,6 +3,23 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.14 (2026-12-29)
+
+### General
+- Consoles of coding agents: they stay open while nothing happens, and links, copying, SSH keys and switching with the keyboard work.
+
+### Changes
+- Consoles and terminals: a click on a web address opens it. Programs that use the mouse themselves, such as OpenCode, can copy to your clipboard
+- Agents: Ctrl+Shift or Ctrl+Alt with the left and right arrow keys switches between the consoles of a workspace that are awake
+- An alert when a Docker stack should run but none of its containers does, also after they ended without an error
+
+### Bug fixes
+- Consoles of coding agents no longer close after a minute without output
+- SSH in a workspace of a coding agent now finds its keys in the folder .ssh, so that Git can use them
+
+### Security
+- The user of a Docker stack can no longer lead the count of its disk use to another folder of the server
+
 ## 0.1.13 (2026-12-29)
 
 ### General

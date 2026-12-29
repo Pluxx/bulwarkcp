@@ -3724,7 +3724,10 @@
    "linesTitle": "Incollare {n} righe?",
    "lines": "Il programma nel terminale esegue ogni riga subito.",
    "again": "Apri di nuovo",
-   "close": "Chiudi"
+   "close": "Chiudi",
+   "mouse": "Un clic apre un link. Se un programma usa il mouse, tenga premuto Maiusc per selezionare il testo, su Mac il tasto Opzione.",
+   "linkTitle": "Aprire questo indirizzo?",
+   "openLink": "Apri"
   },
   "overview.hardware": {
    "title": "Hardware",
@@ -5892,7 +5895,8 @@
    "consoles": "Console",
    "none": "Ancora nessuna console",
    "noneText": "Una console mantiene in esecuzione il suo programma mentre sei via. Inizia con una shell per clonare un progetto, o con un agente.",
-   "gone": "Questo spazio di lavoro non esiste o non è ancora pronto."
+   "gone": "Questo spazio di lavoro non esiste o non è ancora pronto.",
+   "switch": "Ctrl+Maiusc+← o → passa da una console attiva all’altra, e così Ctrl+Alt se il desktop non lo usa."
   },
   "coding.remove": {
    "title": "Eliminare lo spazio di lavoro {name}?",

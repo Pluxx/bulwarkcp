@@ -10,6 +10,7 @@ start)
     export HOME="/srv/agents/$2/home" LANG=C.UTF-8 SHELL=/bin/bash COLORTERM=truecolor
     export PATH="$HOME/.local/bin:$6" BCP_FOLDER="/srv/agents/$2/work/$4" BCP_SILENCE=$(($5 * 60)) BCP_COMMAND="$7" BCP_AGAIN="$8"
     mkdir -p "$BCP_FOLDER" "$HOME/.consoles"
+    mkdir -p -m 700 "$HOME/.ssh"
     socket="$HOME/.consoles/$3"
     rm -f "$socket"
     # With -D, tmux reads its settings and starts the program only when the first client asks for something.

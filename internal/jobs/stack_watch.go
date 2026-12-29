@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,11 +35,9 @@ type stackWatch struct{ seen map[int64]*stackSeen }
 
 func newStackWatch() *stackWatch { return &stackWatch{seen: map[int64]*stackSeen{}} }
 
-// trouble is empty when all containers are as they should be. A clean exit is one: some steps of a setup end that way.
+// trouble is empty when all containers are as they should be. A clean exit is fine while others run: some
+// steps of a setup end that way.
 func (s *stackSeen) trouble(list []ops.Container, now time.Time) string {
-	if len(list) == 0 {
-		return "No container runs, or Docker of this stack doesn't run."
-	}
 	problem := ""
 	for _, c := range list {
 		reason := ""
@@ -57,6 +56,10 @@ func (s *stackSeen) trouble(list []ops.Container, now time.Time) string {
 		if reason != "" && problem == "" {
 			problem = "The container " + clip(plainAnswer(c.Name, ""), 80) + " " + reason + "."
 		}
+	}
+	runs := func(c ops.Container) bool { return c.State == "running" }
+	if problem == "" && !slices.ContainsFunc(list, runs) {
+		return "No container runs, or Docker of this stack doesn't run."
 	}
 	return problem
 }

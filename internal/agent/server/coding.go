@@ -96,7 +96,17 @@ func (w workspace) makeFolders() error {
 		ensureFolder(w.dir, 0o750, 0, w.gid),
 		ensureFolder(w.dir+"/home", 0o700, w.uid, w.gid),
 		ensureFolder(w.dir+"/work", 0o700, w.uid, w.gid),
+		w.linkKeys(),
 	)
+}
+
+// linkKeys: ssh looks for its keys in the home folder of the account, whatever HOME says, and that one belongs to root.
+func (w workspace) linkKeys() error {
+	err := os.Symlink("home/.ssh", w.dir+"/.ssh")
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	return err
 }
 
 // CodingWorkspaceDelete can run again after it was cut off: the user goes last.
@@ -173,6 +183,9 @@ func (a *Agent) CodingConsoleStart(ctx context.Context, in ops.CodingConsoleStar
 	defer unlock()
 	w, err := findWorkspace(in.Workspace)
 	if err != nil {
+		return out, err
+	}
+	if err := w.linkKeys(); err != nil { // for workspaces from before 0.1.14
 		return out, err
 	}
 	tool, _ := coding.Find(in.Tool)

@@ -12,6 +12,7 @@
 
   const t = messages('terminal.panel', {
     opening: 'Opening…', on: 'Open', off: 'Closed', copy: 'Copy', paste: 'Paste', copied: 'Copied', noCopy: 'The browser did not allow copying.', noPaste: 'The browser did not allow reading the clipboard. Press Ctrl+V instead.', reader: 'Screen reader', keys: 'Ctrl+C copies the selection, or stops a program when nothing is selected. Ctrl+V pastes. Ctrl+Shift+X leaves the terminal.', extra: 'Extra keys', up: 'Arrow up', down: 'Arrow down', left: 'Arrow left', right: 'Arrow right', linesTitle: 'Paste {n} lines?', lines: 'The program in the terminal runs each line at once.', again: 'Open again', close: 'Close',
+    mouse: 'A click opens a link. If a program uses the mouse itself, hold Shift to select text, on a Mac Option.', linkTitle: 'Open this address?', openLink: 'Open',
   });
   type Phase = 'opening' | 'open' | 'closed';
   const READER = 'bcp.terminal-reader';
@@ -30,15 +31,19 @@
     /** One that goes on: its old output comes first. */
     kept?: string;
     phase?: Phase;
+    /** Programs may copy to the clipboard, right after a key or click. */
+    programsCopy?: boolean;
     onopened?: () => void;
     /** Without it, leaving is all that closing means. */
     onclose: () => void;
   };
   /** The screen of a terminal with its buttons. It connects as soon as it is there. */
-  let { title, label, line, kept, phase = $bindable('opening'), onopened, onclose }: Props = $props();
+  let { title, label, line, kept, phase = $bindable('opening'), programsCopy = false, onopened, onclose }: Props = $props();
   let host = $state<HTMLElement>();
   let copyButton = $state<HTMLButtonElement>();
   let selected = $state(false);
+  /** What a program wanted to copy and the browser refused: the button copies it. */
+  let offered = $state('');
   /** Ctrl was tapped and holds for the next letter. */
   let ctrl = $state(false);
   const KEYS: { label: string; name?: 'up' | 'down' | 'left' | 'right'; run: () => void }[] = [
@@ -79,15 +84,25 @@
   const hold = (event: Event) => event.preventDefault();
 
   async function copy() {
-    const text = screen?.selection();
+    const text = screen?.selection() || offered;
     if (!text) return;
+    if (await toClipboard(text)) offered = '';
+    screen?.focus();
+  }
+  async function toClipboard(text: string) {
     try {
       await navigator.clipboard.writeText(text);
       toast(t('copied'), { type: 'success' });
+      return true;
     } catch {
       toast(t('noCopy'), { type: 'error' });
+      return false;
     }
-    screen?.focus();
+  }
+  /** Only for a person who is at it: a program must not change the clipboard behind their back. */
+  async function programCopies(text: string) {
+    if (!document.hasFocus() || navigator.userActivation?.isActive === false) return;
+    offered = (await toClipboard(text)) ? '' : text;
   }
   async function paste() {
     let text: string;
@@ -114,12 +129,15 @@
     shut();
     phase = 'opening';
     selected = ctrl = false;
+    offered = '';
     try {
       const { openScreen } = await import('./xterm.ts');
       const next = await openScreen(host!, {
         label, describedBy: 'terminal-keys', reader,
         type, resize: () => connection?.resize(next.size()), selected: (any) => (selected = any), copy: () => void copy(), leave: () => copyButton?.focus(),
         confirmLines: (n) => confirmAction({ title: t('linesTitle', { n }), body: t('lines'), action: t('paste') }),
+        confirmLink: (body) => confirmAction({ title: t('linkTitle'), body, action: t('openLink') }),
+        programCopies: programsCopy ? (text) => void programCopies(text) : undefined,
       });
       if (gone) return next.destroy();
       screen = next;
@@ -150,7 +168,7 @@
   <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
     <span class="me-auto text-xs text-muted" role="status">{phase === 'opening' ? t('opening') : phase === 'open' ? t('on') : t('off')}</span>
     <label class="inline-flex min-h-6 items-center gap-2 text-[13px]"><input type="checkbox" checked={reader} onchange={(event) => setReader(event.currentTarget.checked)} />{t('reader')}</label>
-    <button bind:this={copyButton} type="button" class="btn btn-sm" aria-disabled={!selected} onclick={copy}><Icon name="copy" /><span class="max-sm:sr-only">{t('copy')}</span></button>
+    <button bind:this={copyButton} type="button" class="btn btn-sm" aria-disabled={!selected && !offered} onclick={copy}><Icon name="copy" /><span class="max-sm:sr-only">{t('copy')}</span></button>
     <button type="button" class="btn btn-sm" disabled={phase !== 'open'} onclick={paste}><Icon name="clipboard-paste" /><span class="max-sm:sr-only">{t('paste')}</span></button>
     {#if phase === 'closed'}<button type="button" class="btn btn-sm btn-primary" onclick={() => open()}>{t('again')}</button>
     {:else}<button type="button" class="btn btn-sm" disabled={phase !== 'open'} onclick={onclose}><Icon name="x" />{t('close')}</button>{/if}
@@ -164,4 +182,4 @@
     </div>
   {/if}
 </section>
-<p id="terminal-keys" class="text-xs text-subtle pointer-coarse:sr-only">{t('keys')}</p>
+<p id="terminal-keys" class="text-xs text-subtle pointer-coarse:sr-only">{t('keys')} {t('mouse')}</p>

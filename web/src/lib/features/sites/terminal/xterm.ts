@@ -1,6 +1,8 @@
 import { FitAddon } from '@xterm/addon-fit';
+import { WebLinksAddon } from '@xterm/addon-web-links';
 import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
+import { copiedBy, harmless } from './clipboard.ts';
 import { stepsTo } from './cursor.ts';
 import './terminal.css';
 
@@ -45,9 +47,6 @@ function allowStyles(): () => void {
   };
 }
 
-/** Text without control characters: pasted ones could end the paste early and run as if typed. */
-export const harmless = (text: string): string => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '');
-
 export type Screen = {
   write: (data: Uint8Array) => Promise<void>;
   /** Asks first when the program would run the lines at once. */
@@ -72,6 +71,10 @@ type Options = {
   copy: () => void;
   leave: () => void;
   confirmLines: (lines: number) => Promise<boolean>;
+  /** Asks first: the text of such a link may name another address. */
+  confirmLink: (address: string) => Promise<boolean>;
+  /** A program copies by itself. Without it, that is ignored. */
+  programCopies: ((text: string) => void) | undefined;
 };
 
 const DOUBLE_CLICK_MS = 250;
@@ -98,12 +101,22 @@ const fontFamily = () => `"JetBrains Mono", ${getComputedStyle(document.document
 const loadFont = () => Promise.all(['13px', 'bold 13px'].map((font) => document.fonts.load(`${font} ${fontFamily()}`))).catch(() => undefined);
 
 function createScreen(host: HTMLElement, options: Options, stylesDone: () => void): Screen {
+  const openLink = (address: string) => {
+    if (/^https?:/i.test(address)) window.open(address, '_blank', 'noopener,noreferrer');
+  };
   const term = new Terminal({
     fontFamily: fontFamily(), fontSize: 13, lineHeight: 1.25, scrollback: 5000, theme: palette(),
     minimumContrastRatio: 4.5, screenReaderMode: options.reader, macOptionClickForcesSelection: true,
+    linkHandler: { activate: (_, address) => void options.confirmLink(address).then((yes) => yes && openLink(address)) },
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
+  term.loadAddon(new WebLinksAddon((_, address) => openLink(address)));
+  term.parser.registerOscHandler(52, (sequence) => {
+    const text = copiedBy(sequence);
+    if (text) options.programCopies?.(text);
+    return true;
+  });
   term.open(host);
   term.textarea!.setAttribute('aria-label', options.label);
   term.textarea!.setAttribute('aria-describedby', options.describedBy);

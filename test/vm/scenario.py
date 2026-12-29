@@ -692,6 +692,58 @@ def hostile_link():
 
 
 @step
+def files_come_back_from_the_trash():
+    site = f"/sites/{sites['shop']}"
+    owner.call("POST", site + "/files/mkdir", {"path": "public/bin-test"})
+    for name in ("one.txt", "two.txt"):
+        write("shop", f"public/bin-test/{name}", name)
+    entries = lambda: [e for e in owner.call("GET", site + "/files/trash")["entries"] if e["path"].startswith("public/bin-test/")]
+    answer = owner.call("POST", site + "/files/remove", {"folder": "public/bin-test", "names": ["one.txt", "two.txt", "none.txt"]})["results"]
+    assert [bool(r["error"]) for r in answer] == [False, False, True], answer
+    assert visit("shop.test", "/bin-test/one.txt")[1] == "404" and len(entries()) == 2, entries()
+    owner.call("POST", site + "/files/trash/restore", {"ids": [e["id"] for e in entries() if e["path"].endswith("one.txt")]})
+    assert visit("shop.test", "/bin-test/one.txt") == ["one.txt", "200"] and len(entries()) == 1, entries()
+    back = "/srv/sites/shop/app/public/bin-test/one.txt"
+    assert sh("stat", "-c", "%U", back) == "s_shop", sh("stat", back)
+    owner.job("POST", site + "/files/trash/empty")
+    assert not entries(), entries()
+    owner.call("POST", site + "/files/remove", {"folder": "public", "names": ["bin-test"], "permanent": True})
+    assert not entries() and not os.path.exists(os.path.dirname(back))
+
+
+@step
+def one_file_from_a_backup():
+    site = f"/sites/{sites['shop']}"
+    owner.call("POST", site + "/files/mkdir", {"path": "public/single"})
+    write("shop", "public/single/note.txt", "from the backup")
+    owner.job("POST", site + "/backups")
+    backup = owner.call("GET", site + "/backups")[0]["id"]
+    names = lambda path: {e["name"]: e for e in owner.call("GET", f"{site}/backups/files?snapshot={backup}&path={path}")["entries"]}
+    assert names(".")["public"]["dir"] and "note.txt" in names("public/single"), names(".")
+    owner.call("GET", f"{site}/backups/files?snapshot={backup}&path=../../../etc", want=422)
+    write("shop", "public/single/note.txt", "changed")
+    owner.job("POST", site + "/backups/restore", {"snapshot": backup, "in_place": False, "path": "public/single/note.txt"})
+    copies = [p for p in sh("find", "/srv/sites/shop", "-name", "note.txt").splitlines() if pathlib.Path(p).read_text() == "from the backup"]
+    assert len(copies) == 1 and pathlib.Path("/srv/sites/shop/app/public/single/note.txt").read_text() == "changed", copies
+    owner.call("POST", site + "/backups/note", {"id": backup, "note": "before the change"})
+    owner.job("POST", site + "/backups/keep", {"id": backup, "keep": True})
+    kept = [b for b in owner.call("GET", site + "/backups") if b.get("kept")]
+    assert len(kept) == 1 and kept[0]["note"] == "before the change", kept
+
+
+@step
+def failing_command_raises_an_alert():
+    site = f"/sites/{sites['shop']}/cron"
+    owner.job("POST", site, {"name": "breaks", "schedule": "*-*-* 03:00:00", "command": ["php", "-r", "exit(3);"], "timeout_s": 30, "enabled": True, "alert": True})
+    job = next(c for c in owner.call("GET", site) if c["name"] == "breaks")
+    alerts = lambda: [a for a in owner.call("GET", "/alerts") if "breaks" in a["title"] + a["detail"] and not a["resolved_at"]]
+    owner.job("POST", f"{site}/{job['id']}/run")
+    until(alerts, 200)  # the panel looks every 2 minutes
+    owner.job("DELETE", f"{site}/{job['id']}")
+    until(lambda: not alerts(), 200)
+
+
+@step
 def second_backup_and_zip():
     site = f"/sites/{sites['shop']}"
     second = owner.call("POST", "/backup-targets", {"name": "Second", "repository": "local:second"})["id"]
@@ -2129,11 +2181,26 @@ def coding_agents():
     owner.job("PUT", "/features/coding", {"enabled": True}, timeout=600)
     if not pathlib.Path("/usr/bin/tmux").exists():
         raise AssertionError("tmux is missing")
-    for name in ("demo", "other"):
+    for name in ("demo", "other", "my-shop_2"):
         owner.job("POST", "/coding/workspaces", {"name": name})
     find = lambda: {w["name"]: w for w in owner.call("GET", "/coding")["workspaces"]}
     demo, other = find()["demo"], find()["other"]
     assert demo["state"] == "ready", demo
+    dashed = find()["my-shop_2"]
+    number = owner.call("POST", f"/coding/workspaces/{dashed['id']}/consoles", {"tool": "shell", "folder": ".", "sleep_minutes": 0})["id"]
+    shell = Terminal(owner, number, place="coding/consoles")
+    time.sleep(1)
+    assert "a_my-shop_2" in shell.run("id -un"), shell.text[-600:]
+    assert "yes" in shell.run("ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519; ssh -G github.com | grep -q identityfile; test -f /srv/agents/my-shop_2/.ssh/id_ed25519.pub && echo y''es"), shell.text[-900:]
+    shell.type("ssh -o StrictHostKeyChecking=accept-new -T git@github.com\r")
+    shell.until(lambda: "Permission denied (publickey)" in shell.text, "answer of GitHub")
+    assert shell.run("grep -c github.com ~/.ssh/known_hosts").strip()[-1:].isdigit() and "Could not create" not in shell.text, shell.text[-900:]
+    shell.run("printf '\\033]52;c;aGFsbG8=\\a'")
+    shell.until(lambda: "]52;" in shell.text and "aGFsbG8=" in shell.text.split("]52;", 1)[1], "copy of a program")
+    shell.run("printf '\\033Ptmux;\\033\\033]52;c;d3JhcHBlZA==\\a\\033\\\\'")
+    shell.until(lambda: re.search(r"\x1b\]52;c;d3JhcHBlZA==", shell.text), "wrapped copy of a program")
+    owner.job("DELETE", f"/coding/workspaces/{dashed['id']}")
+    assert not sh("getent", "passwd", "a_my-shop_2", check=False)
     add = lambda workspace, tool, folder=".", sleep=0: owner.call("POST", f"/coding/workspaces/{workspace['id']}/consoles", {"tool": tool, "folder": folder, "sleep_minutes": sleep})["id"]
     show = lambda number: Terminal(owner, number, place="coding/consoles")
     stop = lambda number: owner.call("POST", f"/coding/consoles/{number}/sleep", want=204)
@@ -2398,6 +2465,31 @@ def stack_backup_and_restore():
     owner.job("POST", path + "/backups")  # stops the containers and starts them again
     assert owner.call("GET", path)["state"] == "active" and answers(port)
     assert not os.path.isdir("/var/lib/bulwarkcp-paused") or not os.listdir("/var/lib/bulwarkcp-paused")
+    owner.job("DELETE", path)
+
+
+@extra
+def stack_care():
+    """Disk use, clean-up and a planned restart."""
+    owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
+    stack = new_stack("cared", "uptime-kuma", {})
+    path = f"/stacks/{stack}"
+    owner.job("POST", path + "/disk")
+    disk = owner.call("GET", path)["disk"]
+    assert disk["images"] > 50_000_000 and disk["volumes"] > 0 and disk["measured_at"], disk
+    volume = stack_data("cared", "")
+    owner.job("POST", path + "/cleanup", timeout=600)
+    assert ready(stack) and os.path.isdir(volume), "the clean-up took something that is in use"
+
+    started = lambda: [c["status"] for c in owner.call("GET", path).get("containers") or []]
+    time.sleep(65)  # so that the uptime tells the two starts apart
+    assert "minute" in started()[0], started()
+    soon = time.localtime(time.time() + 90)
+    owner.call("PUT", path + "/restart-plan", {"enabled": True, "days": [0, 1, 2, 3, 4, 5, 6], "hour": soon.tm_hour, "minute": soon.tm_min, "warn": False, "message": ""})
+    until(lambda: any("second" in s for s in started()), 300)
+    ready(stack)
+    owner.call("PUT", path + "/restart-plan", {"enabled": False, "days": [0], "hour": 4, "minute": 0, "warn": False, "message": ""})
+
     owner.job("DELETE", path)
 
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IBuffer } from '@xterm/xterm';
+import { copiedBy } from '../../src/lib/features/sites/terminal/clipboard.ts';
 import { stepsTo, withCtrl } from '../../src/lib/features/sites/terminal/cursor.ts';
 import { nextPiece } from '../../src/lib/features/sites/terminal/connection.ts';
 
@@ -8,6 +9,12 @@ describe('terminal input', () => {
     expect(nextPiece('abc', 5)).toBe('abc');
     expect(nextPiece('abcdef', 4)).toBe('abcd');
     expect(nextPiece('abc😀d', 4)).toBe('abc');
+  });
+  it('takes text that a program copies, and tells it nothing', () => {
+    const encoded = (text: string) => Buffer.from(text).toString('base64');
+    expect(copiedBy(`c;${encoded('größe 😀\nzwei')}`)).toBe('größe 😀\nzwei');
+    expect(copiedBy(`;${encoded('ls\u001b[201~\u0003')}`)).toBe('ls[201~');
+    expect([copiedBy('c;?'), copiedBy('c;***'), copiedBy('c;'), copiedBy(`c;${'A'.repeat(1_500_000)}`)]).toEqual(['', '', '', '']);
   });
   it('makes a control character of one letter only', () => {
     expect([withCtrl('c'), withCtrl('R'), withCtrl('['), withCtrl('\\')]).toEqual(['\u0003', '\u0012', '\u001b', '\u001c']);

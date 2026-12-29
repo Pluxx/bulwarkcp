@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"slices"
@@ -76,16 +77,20 @@ func TestDiskOfStackAddsUp(t *testing.T) {
 }
 
 func TestDiskOfStackFollowsNoLink(t *testing.T) {
-	home := t.TempDir()
-	if err := os.Symlink("/usr", home+"/.local"); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(exec.Du.String()); err != nil {
+		t.Skip("no du")
 	}
-	root, err := os.OpenRoot(home)
+	home, other := t.TempDir(), t.TempDir()
+	err := errors.Join(
+		os.MkdirAll(other+"/share/docker/volumes", 0o700), os.WriteFile(other+"/share/docker/volumes/big", make([]byte, 4<<20), 0o600),
+		os.Symlink(other, home+"/.local"),
+		os.Mkdir(home+"/x\n9\t"+"y", 0o700), // a name that looks like a line of du
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
-	if real, _ := plainFolders(root, stackDocker); real {
-		t.Error("a link counts as the folder of Docker")
+	out, err := diskOfStack(t.Context(), home)
+	if err != nil || out.Volumes != 0 || out.Images != 0 || out.Project > 1<<20 {
+		t.Errorf("%+v %v", out, err)
 	}
 }
