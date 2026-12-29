@@ -49,6 +49,22 @@ module:
       - "(minecraft:)?(kick|tell) [A-Za-z0-9_]{1,16} [\\p{L}\\p{Nd}][\\p{L}\\p{Nd} .,:;!?()'+-]{0,99}"
 env:
   RCON_PASSWORD: "{{.rcon_password}}"
+savegame:
+  volume: data
+  path: world
+  marker: level.dat
+  siblings: [_nether, _the_end]
+  extensions: [.zip]
+  help: A ZIP file of the folder of the world, which has the file level.dat in it.
+configs:
+  - {volume: data, path: server.properties, help: "Settings that the form has too are set again at each start"}
+  - {volume: data, path: ops.json, help: "Operators"}
+  - {volume: data, path: whitelist.json, help: "Players who may join if the whitelist is on"}
+  - {volume: data, path: banned-players.json, help: "Banned players"}
+  - {volume: data, path: bukkit.yml, help: "Only with Paper and similar servers"}
+  - {volume: data, path: spigot.yml, help: "Only with Paper and similar servers"}
+  - {volume: data, path: config/paper-global.yml, help: "Only with Paper and similar servers"}
+  - {volume: data, path: config/paper-world-defaults.yml, help: "Only with Paper and similar servers"}
 compose: |
   services:
     minecraft:

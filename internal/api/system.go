@@ -415,7 +415,7 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 		if next.Hostname == "" {
 			title = "Make the panel local only"
 		}
-		jobID, err = s.enqueueIn(ctx, q, jobs.Spec{Kind: "panel.apply", Title: title, Lock: jobs.CertificateLock, Args: struct{}{}})
+		jobID, err = s.enqueueIn(ctx, q, jobs.ApplyPanelSpec(title))
 		return err
 	})
 	if err != nil {

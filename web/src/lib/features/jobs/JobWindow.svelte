@@ -9,7 +9,7 @@
   const close = () => (jobWindow.id = undefined);
 </script>
 
-<Dialog title={jobWindow.title ?? t('title')} size="lg" onclose={close}>
+<Dialog title={jobWindow.title ?? t('title')} size="log" onclose={close}>
   <div class="flex h-[60dvh] flex-col"><JobView {id} /></div>
   {#snippet footer()}
     <p class="me-auto self-center text-xs text-muted">{t('background')}</p>

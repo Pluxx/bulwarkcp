@@ -57,7 +57,7 @@ type imageLook struct {
 }
 
 type imagesCall struct {
-	Action   string // look, wait, tag or remove
+	Action   string // look, wait, tag, remove or drop
 	Project  string
 	Images   []projectImage
 	Ask      bool     // the registries, too
@@ -143,6 +143,23 @@ func (a *Agent) StackUpdate(ctx context.Context, in ops.StackUpdateIn) (out ops.
 	}
 	s.removeUnused(ctx, old)
 	return out, a.settleStackPorts(ctx, s.user)
+}
+
+// StackDropOldImages is for the images that a stack names by their digest: after a change of the project nothing leads to the old ones.
+func (a *Agent) StackDropOldImages(ctx context.Context, in ops.StackDropOldImagesIn) (out ops.StackDropOldImagesOut, err error) {
+	s, err := readyStack(in.Name)
+	if err != nil {
+		return out, err
+	}
+	unlock, err := a.locks.lock(ctx, "stack:"+in.Name)
+	if err != nil {
+		return out, err
+	}
+	defer unlock()
+	if !s.daemonRuns(ctx) {
+		return out, errStackOff(in.Name)
+	}
+	return out, s.callImages(ctx, imagesCall{Action: "drop"}, nil)
 }
 
 func (s stack) goBack(ctx context.Context, out ops.StackUpdateOut, cause error, running []string, old, next []imageTag) (ops.StackUpdateOut, error) {
@@ -494,6 +511,8 @@ func stackImagesHelper([]string) error {
 		ctx, cancel := context.WithTimeout(ctx, updatePatience)
 		defer cancel()
 		return waitForServices(ctx, call.Project, call.Services, updateSettle, updatePoll)
+	case "drop":
+		return dropOldImages(ctx)
 	case "remove":
 		return removeImages(ctx, call.IDs)
 	}
@@ -622,6 +641,25 @@ func removeImages(ctx context.Context, ids []string) error {
 		failed = append(failed, err)
 	}
 	return errors.Join(failed...)
+}
+
+// dropOldImages removes what an earlier version of the project named by its digest. Docker refuses to delete what a container uses.
+func dropOldImages(ctx context.Context) error {
+	var images []localImage
+	if err := dockerJSON(ctx, "GET", "/images/json", nil, &images); err != nil {
+		return err
+	}
+	var used []projectContainer
+	if err := dockerJSON(ctx, "GET", "/containers/json?all=1", nil, &used); err != nil {
+		return err
+	}
+	old := []string{}
+	for _, image := range images {
+		if !slices.ContainsFunc(used, func(c projectContainer) bool { return c.ImageID == image.ID }) {
+			old = append(old, image.ID)
+		}
+	}
+	return removeImages(ctx, old)
 }
 
 // errEnded: waiting longer won't help.

@@ -163,3 +163,30 @@ func TestPanelAtAnAddress(t *testing.T) {
 		t.Errorf("another address: %d", w.Code)
 	}
 }
+
+// setup-link lets in only the address of whoever installs; that ends with the first account, but a list from the settings stays.
+func TestSetupLimitEndsWithTheFirstAccount(t *testing.T) {
+	const limit, chosen = `["198.51.100.7"]`, `["203.0.113.0/24"]`
+	for _, c := range []struct{ now, want string }{{limit, `["0.0.0.0/0","::/0"]`}, {chosen, chosen}} {
+		a := newTestAPI(t)
+		for key, value := range map[string]string{jobs.SettingOptional2FA: "1", jobs.SettingSetupIPs: limit, jobs.SettingPanelIPs: c.now} {
+			if err := a.Store.SetSetting(t.Context(), db.SetSettingParams{Key: key, Value: value}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		token, _, err := a.Auth.Invite(t.Context(), "", auth.RoleOwner, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := a.from("198.51.100.7", "/setup", fmt.Sprintf(`{"token":%q,"name":"Anna","email":"anna@example.com","password":%q}`, token, testPassword), nil); w.Code != 200 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		got, err := a.Store.Setting(t.Context(), jobs.SettingPanelIPs)
+		if err != nil || got != c.want {
+			t.Errorf("%s became %s, %v", c.now, got, err)
+		}
+		if jobsMade := a.number("SELECT count(*) FROM jobs WHERE kind = 'panel.apply'"); (jobsMade == 1) != (c.now == limit) {
+			t.Errorf("%s: %d jobs", c.now, jobsMade)
+		}
+	}
+}

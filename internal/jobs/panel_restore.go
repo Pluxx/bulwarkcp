@@ -23,7 +23,7 @@ const settingPanelApplied = "panel_applied" // see AppliedPanel
 
 // machineSettings describe the server and not what people want from the panel, so they stay those of the server.
 var machineSettings = []string{
-	SettingHostname, SettingHostnameWanted, SettingPanelIPs, settingPanelApplied, SettingServerIPs, settingFirewallKept, settingFirewallPending, settingBlocks,
+	SettingHostname, SettingHostnameWanted, SettingPanelIPs, SettingSetupIPs, settingPanelApplied, SettingServerIPs, settingFirewallKept, settingFirewallPending, settingBlocks,
 	SettingHTTP2Off, SettingHTTP3Off, settingRestartFor, settingPanelRelease, settingPanelTried, settingRolloutID, settingBenchmarks, SettingPHPWayBack,
 	settingPacksChanged, settingSSHMove, settingProbePlan, settingProbeResults, metrics.TrafficPlanKey, metrics.TrafficMonthsKey,
 }

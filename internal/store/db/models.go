@@ -623,21 +623,25 @@ type SshKey struct {
 }
 
 type Stack struct {
-	ID         int64
-	Name       string
-	Recipe     string
-	Compose    string
-	FieldsEnc  []byte
-	EnvEnc     []byte
-	Limits     string
-	Ports      string
-	State      string
-	LastError  string
-	CreatedAt  int64
-	Modules    string
-	Background int64
-	Images     string
-	ImagesAt   int64
+	ID             int64
+	Name           string
+	Recipe         string
+	Compose        string
+	FieldsEnc      []byte
+	EnvEnc         []byte
+	Limits         string
+	Ports          string
+	State          string
+	LastError      string
+	CreatedAt      int64
+	Modules        string
+	Background     int64
+	Images         string
+	ImagesAt       int64
+	AutoUpdate     int64
+	AutoUpdateHour int64
+	AutoUpdateAt   int64
+	FailedUpdate   string
 }
 
 type StackBackup struct {

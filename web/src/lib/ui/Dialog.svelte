@@ -9,7 +9,7 @@
   type Props = {
     title: string;
     onclose: () => void;
-    size?: 'sm' | 'md' | 'lg' | 'xl';
+    size?: 'sm' | 'md' | 'lg' | 'xl' | 'log';
     /** Wraps body and footer in a form, so Enter submits. */
     onsubmit?: (event: SubmitEvent) => void;
     /** While true the dialog cannot be closed. */
@@ -22,7 +22,7 @@
   /** Open as long as it is rendered: `{#if open}<Dialog …>{/if}`. Focus returns to where it was. */
   let { title, onclose, size = 'md', onsubmit, busy = false, disposable = false, children, footer }: Props = $props();
   const id = $props.id();
-  const width = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' };
+  const width = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl', log: 'max-w-[68rem]' };
 
   /** Every field somebody typed in, with what it held before. */
   const before = new Map<HTMLInputElement | HTMLTextAreaElement, string>();

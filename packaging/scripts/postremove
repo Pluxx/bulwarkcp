@@ -36,6 +36,7 @@ if [ "$1" = purge ]; then
     rm -rf /var/lib/bulwarkcp-php # packages for the way back after an update of PHP
     rm -rf /var/lib/bulwarkcp-update # only the old package and the state of the last update
     rm -rf /var/lib/bulwarkcp-restore /var/lib/bulwarkcp-panel-backup # copies of the database and the key
+    rm -rf /var/lib/bulwarkcp-savegames # uploads that were not loaded
     rm -rf /run/bulwarkcp # made by the agent
     rm -rf /var/log/bulwarkcp # the log of what the panel did
     # Sites in /srv, their certificates and the key stay: deleting them must be a decision, not a side effect.

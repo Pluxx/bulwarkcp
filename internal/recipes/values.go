@@ -34,7 +34,7 @@ func (f Field) Check(value string) error {
 			return fmt.Errorf("%s: %q is not one of the options", f.Label, value)
 		}
 	case "password":
-		if len(value) < 8 {
+		if len(value) < 8 && (!f.Optional || value != "") {
 			return fmt.Errorf("%s needs at least 8 characters", f.Label)
 		}
 	default:

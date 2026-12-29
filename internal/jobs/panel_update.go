@@ -44,7 +44,7 @@ const (
 // site.deploy, aren't here: they would keep updates away.
 var worthWaiting = []string{
 	"backup.run", "backup.restore", "database.import", "feature.set", "component.install", "system.upgrade", "php.rollback", "php.extension", "stack.apply", "stack.delete",
-	stackBackup, stackRestore, stackModule, panelBackup, panelRebuild,
+	stackBackup, stackRestore, stackModule, stackUpgrade, stackSave, panelBackup, panelRebuild,
 	"site.create", "site.clone", "site.push", "site.restore", "site.purge", "site.wordpress", wordPressUpdates, "nginx.protocols", "site.app", benchmarkKind,
 	packInstall, packRemove, AppCreate, AppSetUp, AppSettings, AppSource, AppActivate, AppDelete, AppForget, appRecover,
 }

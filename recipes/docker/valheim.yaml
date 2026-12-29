@@ -20,6 +20,10 @@ ports:
 resources: {memory_mb: 6144, min_memory_mb: 3072, cpu_percent: 300, tasks: 512}
 env:
   SERVER_PASS: "{{.password}}"
+configs:
+  - {volume: config, path: adminlist.txt, help: "Admins"}
+  - {volume: config, path: permittedlist.txt, help: "If there are numbers in it, only these players may join"}
+  - {volume: config, path: bannedlist.txt, help: "Banned players"}
 compose: |
   services:
     valheim:

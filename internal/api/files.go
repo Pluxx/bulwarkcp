@@ -157,35 +157,43 @@ func (s *Server) UploadFile(ctx context.Context, in apigen.UploadFileRequestObje
 			return nil, err
 		}
 	}
-	body := bufio.NewReaderSize(in.Body, 4096)
 	customer := who(ctx).Customer
+	err = eachPiece(in.Body, p.Offset, func(offset int64, data []byte, last bool) error {
+		if customer != nil && last { // what was uploaded before counts only once it is measured
+			if err := s.hasStorage(ctx, customer, offset+int64(len(data))); err != nil {
+				return err
+			}
+		}
+		_, err := s.Agent.FileWrite(agentCtx(ctx), ops.FileWriteIn{
+			Site: site, Path: p.Path, Offset: offset, Final: last && p.Final, Exclusive: !deref(p.Overwrite), Data: data,
+		})
+		if ops.ErrorCode(err) == "conflict" && !deref(p.Overwrite) { // maybe somebody made the file meanwhile
+			return cmp.Or(s.newFile(ctx, site, p.Path), err)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return apigen.UploadFile204Response{}, nil
+}
+
+// eachPiece cuts a request into what the agent takes in one call.
+func eachPiece(from io.Reader, offset int64, send func(offset int64, data []byte, last bool) error) error {
+	body := bufio.NewReaderSize(from, 4096)
 	buf := make([]byte, chunkSize)
-	for offset := p.Offset; ; {
+	for {
 		n, err := io.ReadFull(body, buf)
 		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-			return nil, uploadError(err)
+			return uploadError(err)
 		}
 		_, peek := body.Peek(1)
 		if peek != nil && !errors.Is(peek, io.EOF) {
-			return nil, uploadError(peek)
+			return uploadError(peek)
 		}
 		last := errors.Is(peek, io.EOF)
-		if customer != nil && last { // what was uploaded before counts only once it is measured
-			if err := s.hasStorage(ctx, customer, offset+int64(n)); err != nil {
-				return nil, err
-			}
-		}
-		_, err = s.Agent.FileWrite(agentCtx(ctx), ops.FileWriteIn{
-			Site: site, Path: p.Path, Offset: offset, Final: last && p.Final, Exclusive: !deref(p.Overwrite), Data: buf[:n],
-		})
-		if ops.ErrorCode(err) == "conflict" && !deref(p.Overwrite) { // maybe somebody made the file meanwhile
-			return nil, cmp.Or(s.newFile(ctx, site, p.Path), err)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if last {
-			return apigen.UploadFile204Response{}, nil
+		if err := send(offset, buf[:n], last); err != nil || last {
+			return err
 		}
 		offset += int64(n)
 	}

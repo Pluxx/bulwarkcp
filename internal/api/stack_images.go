@@ -6,6 +6,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
 )
@@ -30,6 +31,46 @@ func (s *Server) CheckStackImages(ctx context.Context, in apigen.CheckStackImage
 func (s *Server) UpdateStackImages(ctx context.Context, in apigen.UpdateStackImagesRequestObject) (apigen.UpdateStackImagesResponseObject, error) {
 	ref, err := s.enqueueForRunning(ctx, in.ID, jobs.StackImagesUpdateSpec)
 	return apigen.UpdateStackImages202JSONResponse(ref), err
+}
+
+func (s *Server) UpdateStackApp(ctx context.Context, in apigen.UpdateStackAppRequestObject) (apigen.UpdateStackAppResponseObject, error) {
+	row, err := s.stack(ctx, s.Store.Queries, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	if s.appUpdate(row) == nil {
+		return nil, problem(http.StatusConflict, "up_to_date", "The catalog has no newer version for this stack.")
+	}
+	ref, err := s.enqueueForRunning(ctx, in.ID, jobs.StackUpgradeSpec)
+	return apigen.UpdateStackApp202JSONResponse(ref), err
+}
+
+func (s *Server) SetStackAutoUpdate(ctx context.Context, in apigen.SetStackAutoUpdateRequestObject) (apigen.SetStackAutoUpdateResponseObject, error) {
+	if in.Body.Hour < 0 || in.Body.Hour > 23 {
+		return nil, badInput("hour", "Choose an hour from 0 to 23.")
+	}
+	row, err := s.stack(ctx, s.Store.Queries, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	note(ctx, "name", row.Name)
+	note(ctx, "enabled", in.Body.Enabled)
+	if _, known, err := findRecipe(row.Recipe); err != nil {
+		return nil, err
+	} else if !known {
+		return nil, badInput("enabled", "Only apps of the catalog can update themselves.")
+	}
+	if in.Body.Enabled {
+		if works, err := jobs.StackBackupWorks(ctx, s.Store.Queries, row.ID); err != nil {
+			return nil, err
+		} else if !works {
+			return nil, errNoStackPlan
+		}
+	}
+	// The first look waits for the chosen hour, because an update interrupts the app.
+	return apigen.SetStackAutoUpdate204Response{}, found(s.Store.SetStackAutoUpdate(ctx, db.SetStackAutoUpdateParams{
+		AutoUpdate: flag(in.Body.Enabled), AutoUpdateHour: int64(in.Body.Hour), AutoUpdateAt: clock.Now().Unix(), ID: row.ID,
+	}))
 }
 
 // enqueueForRunning refuses a stopped stack: its Docker is off, and nobody could say if new images work.

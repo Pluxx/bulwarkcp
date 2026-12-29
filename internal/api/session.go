@@ -97,6 +97,24 @@ func (s *Server) userOut(ctx context.Context, u db.User) (apigen.User, error) {
 	return out, err
 }
 
+// endSetupLimit must not spoil the sign-in: the next one tries again.
+func (s *Server) endSetupLimit(ctx context.Context) {
+	var id int64
+	err := s.Store.Tx(ctx, func(q *db.Queries) error {
+		spec, ended, err := jobs.EndSetupLimit(ctx, q)
+		if err != nil || !ended {
+			return err
+		}
+		id, err = s.enqueueIn(ctx, q, spec)
+		return err
+	})
+	if err != nil {
+		s.Log.Error("open the panel after its setup", "error", err)
+	} else if id != 0 {
+		s.announce(ctx, id)
+	}
+}
+
 // signIn starts a session, sets the cookie and returns the new state.
 func (s *Server) signIn(ctx context.Context, user db.User, state string) (apigen.SessionInfo, error) {
 	req := from(ctx)
@@ -122,6 +140,9 @@ func (s *Server) signIn(ctx context.Context, user db.User, state string) (apigen
 		return apigen.SessionInfo{}, err
 	}
 	req.who.Session = &session
+	if state == auth.StateFull && auth.Role(user.Role) == auth.RoleOwner {
+		s.endSetupLimit(ctx)
+	}
 	return s.sessionInfo(ctx)
 }
 

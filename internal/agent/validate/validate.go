@@ -107,6 +107,41 @@ func Domain(s string) error {
 	return nil
 }
 
+// SavePath is a place in a volume, from a recipe. Its last part may be "*".
+func SavePath(s string) error {
+	if err := FilePath(s); err != nil || s == "." || strings.Contains(strings.TrimSuffix(s, "/*"), "*") {
+		return errors.New("not a place in the volume")
+	}
+	return nil
+}
+
+var (
+	saveMarker = lazyre.New(`\A[A-Za-z0-9][A-Za-z0-9._-]{0,60}\z`)
+	saveEnding = lazyre.New(`\A_[a-z_]{1,30}\z`)
+	saveVolume = lazyre.New(`\A[a-z0-9][a-z0-9_-]{0,60}\z`)
+)
+
+func SaveMarker(s string) error {
+	if s != "" && !saveMarker.MatchString(s) {
+		return errors.New("not a file name")
+	}
+	return nil
+}
+
+func SaveEnding(s string) error {
+	if !saveEnding.MatchString(s) {
+		return errors.New("not the ending of a folder")
+	}
+	return nil
+}
+
+func SaveVolume(s string) error {
+	if !saveVolume.MatchString(s) {
+		return errors.New("not the name of a volume")
+	}
+	return nil
+}
+
 // FilePath accepts a clean path below a site's folder; "." is the folder itself. It is for paths that only reach the file system, where
 // every name people use must work.
 func FilePath(s string) error {

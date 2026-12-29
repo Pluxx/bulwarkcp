@@ -134,10 +134,13 @@ func addRecipes(texts map[string]bool) error {
 			Description string
 			Notes       []string
 			Fields      []struct {
-				Label, Help string
-				Internal    bool
+				Label, Help  string
+				Internal     bool
+				OptionLabels []string `yaml:"option_labels"`
 			}
-			Ports []struct{ Label string }
+			Ports    []struct{ Label string }
+			Savegame struct{ Help string }
+			Configs  []struct{ Help string }
 		}
 		data, err := os.ReadFile(path)
 		if err == nil {
@@ -146,11 +149,14 @@ func addRecipes(texts map[string]bool) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", path, err)
 		}
-		shown := append(recipe.Notes, recipe.Description)
+		shown := append(recipe.Notes, recipe.Description, recipe.Savegame.Help)
 		for _, field := range recipe.Fields {
 			if !field.Internal {
-				shown = append(shown, field.Label, field.Help)
+				shown = append(append(shown, field.Label, field.Help), field.OptionLabels...)
 			}
+		}
+		for _, config := range recipe.Configs {
+			shown = append(shown, config.Help)
 		}
 		for _, port := range recipe.Ports {
 			shown = append(shown, port.Label)

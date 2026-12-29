@@ -24,8 +24,9 @@ const (
 	StateEnroll       = "enroll"        // signed in, must set up a second factor first
 	StateFull         = "full"
 
-	idleTimeout    = 12 * time.Hour
-	maxSessionAge  = 7 * 24 * time.Hour
+	// Both, or a pause of some days would sign people out earlier. What is dangerous still asks again after reauthWindow.
+	idleTimeout    = 30 * 24 * time.Hour
+	maxSessionAge  = 30 * 24 * time.Hour
 	pendingTimeout = 10 * time.Minute
 	reauthWindow   = 10 * time.Minute
 	inviteLifetime = 48 * time.Hour

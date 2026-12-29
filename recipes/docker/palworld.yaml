@@ -1,0 +1,71 @@
+id: palworld
+name: Palworld
+category: game
+description: Palworld server that updates the game when it starts, for up to 32 players.
+docs: https://palworld-server-docker.loef.dev/
+image: thijsvanloef/palworld-server-docker:v2.8.4@sha256:4f79f47b646aff8058c223f78caa7444967a2b6568357b90b5278a9ba3f240d8
+notes:
+  - The first start downloads the server from Steam (several GB) and takes many minutes. Plan about 20 GB of disk space.
+  - "The game needs a lot of memory: its makers recommend 16 GB and more. With less than that, only few players fit."
+  - "Console commands: info, players, save, announce with a text, kick or ban with a player ID."
+  - "Console commands and the admin password can show in the process list for a moment, where every user of this server can read them."
+first_login: none
+fields:
+  - {name: server_name, label: Server name, type: text, required: true, default: Palworld on BulwarkCP, max: 80, pattern: '[^"]+'}
+  - {name: description, label: Description, type: text, max: 200, pattern: '[^"]+'}
+  - {name: max_players, label: Players, type: int, default: "16", min: 1, max: 32}
+  - {name: server_password, label: Server password, help: Players need it to join, type: password, length: 16}
+  - {name: admin_password, label: Admin password, help: For admin commands in the game, type: password, length: 24}
+  - {name: community, label: Show in the community server list, type: bool, default: "false"}
+  - {name: difficulty, label: Difficulty, type: select, default: None, options: [None, Normal, Difficult]}
+  - {name: death_penalty, label: Lost when a player dies, type: select, default: Item, options: [None, Item, ItemAndEquipment, All]}
+  - {name: exp_rate, label: Experience, help: 1 is normal and 2 twice as fast, type: text, default: "1", pattern: "[0-9]{1,2}(\\.[0-9]{1,2})?"}
+ports:
+  - {id: game, label: Game, container: 8211, protocol: udp, host: 8211}
+resources: {memory_mb: 16384, min_memory_mb: 8192, cpu_percent: 400, tasks: 1024}
+console:
+  service: palworld
+  command: [bash, -c, 'read -r api text; if [ -n "$text" ]; then exec rest-cli "$api" "$text"; fi; exec rest-cli "$api"']
+  stdin: true
+env:
+  SERVER_PASSWORD: "{{.server_password}}"
+  ADMIN_PASSWORD: "{{.admin_password}}"
+savegame:
+  volume: data
+  path: Pal/Saved/SaveGames/0/*
+  marker: Level.sav
+  extensions: [.zip]
+  help: A ZIP file of the folder of the world, which has the file Level.sav in it. The person who hosted a co-op world gets a new character on a server.
+compose: |
+  services:
+    palworld:
+      image: thijsvanloef/palworld-server-docker:v2.8.4@sha256:4f79f47b646aff8058c223f78caa7444967a2b6568357b90b5278a9ba3f240d8
+      restart: unless-stopped
+      stop_grace_period: 2m
+      mem_limit: {{memory 100}}m
+      cap_drop: [NET_RAW, MKNOD, SETFCAP, SETPCAP, SYS_CHROOT, AUDIT_WRITE] # root starts the game as another user and must be able to stop it
+      ports:
+        - {{port "game"}}
+      volumes:
+        - data:/palworld
+      environment:
+        SERVER_NAME: {{.server_name}}
+        SERVER_DESCRIPTION: {{.description}}
+        SERVER_PASSWORD: ${SERVER_PASSWORD}
+        ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+        PLAYERS: "{{.max_players}}"
+        PORT: "8211"
+        PUBLIC_PORT: "{{hostport "game"}}"
+        COMMUNITY: "{{.community}}"
+        DIFFICULTY: {{.difficulty}}
+        DEATH_PENALTY: {{.death_penalty}}
+        EXP_RATE: {{.exp_rate}}
+        REST_API_ENABLED: "true" # stays in the container: it saves the world before the server stops
+        UPDATE_ON_BOOT: "true"
+        DELETE_OLD_BACKUPS: "true"
+        OLD_BACKUP_DAYS: "7"
+      healthcheck: # the image brings the test
+        start_period: 45m
+        interval: 30s
+  volumes:
+    data:

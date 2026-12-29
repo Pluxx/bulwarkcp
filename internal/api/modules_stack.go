@@ -71,24 +71,6 @@ func (s *Server) modulesFor(ctx context.Context, recipe string) (*[]moduleLink, 
 	return &out, nil
 }
 
-// storedModuleEnv joins the variables that modules have set. What a newer recipe no longer allows is left out, or nobody could change
-// the stack any more.
-func storedModuleEnv(recipe recipes.Recipe, stored string) (map[string]string, error) {
-	set, err := jobs.StackModules(stored)
-	if err != nil {
-		return nil, err
-	}
-	env := map[string]string{}
-	for _, module := range slices.Sorted(maps.Keys(set)) {
-		for name, value := range set[module].Env {
-			if recipe.CheckModuleEnv(map[string]string{name: value}) == nil {
-				env[name] = value
-			}
-		}
-	}
-	return env, nil
-}
-
 // moduleCall is one question to a module, with what the answer is about.
 type moduleCall struct {
 	stack  db.Stack

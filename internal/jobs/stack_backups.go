@@ -20,12 +20,14 @@ const (
 	stackBackup  = "stack.backup"
 	stackRestore = "stack.restore"
 	stackModule  = "stack.module"
+	stackUpgrade = "stack.upgrade"
+	stackSave    = "stack.savegame"
 )
 
 // Why a snapshot of a stack was made, besides planned and manual ones.
 const (
 	beforeRestore = "restore"
-	beforeModule  = "module"
+	beforeModule  = "module" // and an update of the app; the database allows no other word
 )
 
 type StackBackupArgs struct {
@@ -308,7 +310,7 @@ func enqueueDueStackBackups(ctx context.Context, d *Deps, now time.Time) error {
 // pickUpStack is for jobs that the end of the worker cut off. A stack that a change left as pending may have containers and data of
 // either version. The database still has the settings from before.
 func pickUpStack(ctx context.Context, d *Deps, job db.Job) error {
-	if job.Kind != stackBackup && job.Kind != stackRestore && job.Kind != stackModule {
+	if job.Kind != stackBackup && job.Kind != stackRestore && job.Kind != stackModule && job.Kind != stackUpgrade && job.Kind != stackSave {
 		return nil
 	}
 	stack, err := d.Store.GetStack(ctx, *job.StackID)
@@ -334,6 +336,11 @@ func pickUpStack(ctx context.Context, d *Deps, job db.Job) error {
 		}
 		if safety.CreatedAt < job.StartedAt {
 			safety.Snapshot = ""
+		}
+		if job.Kind == stackSave {
+			if _, err := d.Agent.StackSaveEnd(ctx, ops.StackSaveEndIn{Name: stack.Name}); err != nil {
+				d.Log.Warn("bring back the world from before", "stack", stack.Name, "error", err)
+			}
 		}
 		stack.State = StackFailed
 		stack.LastError = "The panel restarted while this stack was changed. Its settings are those from before. Start it to go on with them." + safetyText(safety.Snapshot)

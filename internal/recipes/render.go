@@ -137,7 +137,7 @@ func (r *Recipe) values(given map[string]string) (map[string]string, error) {
 	for _, f := range r.Fields {
 		v, ok := given[f.Name]
 		switch {
-		case f.Type == "password" && v == "":
+		case f.Type == "password" && v == "" && !f.Optional:
 			v = generate(f.Format, f.Length)
 		case !ok:
 			v = f.Default

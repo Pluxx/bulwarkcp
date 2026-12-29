@@ -70,6 +70,11 @@ class Browser:
             self.csrf = data["csrf"]
         return data
 
+    def send(self, path, data):
+        """One piece of an upload."""
+        request = urllib.request.Request(BASE + "/api" + path, method="PUT", data=data, headers={"Content-Type": "application/octet-stream", "X-CSRF-Token": self.csrf})
+        self.open(request, timeout=60).close()
+
     def job(self, method, path, body=None, timeout=300):
         job = self.call(method, path, body)["job_id"]
         end = time.time() + timeout
@@ -2118,6 +2123,80 @@ def answers(port):
 
 
 @extra
+def game_server():
+    """Savegame, settings files and the update of an app from the catalog, with a real Factorio."""
+    owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
+    fields = {"admins": "Ann,bob", "autosave_interval": "7", "autosave_slots": "3", "space_age": "false"}
+    stack = new_stack("factory", "factorio", fields, {"memory_mb": 1024, "cpu_percent": 200, "tasks": 256})
+    path = f"/stacks/{stack}"
+    data = stack_data("factory", "data")
+    world = pathlib.Path(data, "saves/world.zip")
+    first = world.read_bytes()
+
+    def settings():
+        return owner.call("POST", path + "/config-file", {"path": "config/server-settings.json"})
+
+    now = json.loads(settings()["text"])
+    assert (now["autosave_interval"], now["autosave_slots"], now["visibility"]["public"]) == (7, 3, False), now
+    assert json.loads(pathlib.Path(data, "config/server-adminlist.json").read_text()) == ["Ann", "bob"]
+    file = settings()
+    now["tags"] = ["kept"]
+    saved = {"path": "config/server-settings.json", "text": json.dumps(now), "etag": file["etag"]}
+    owner.call("PUT", path + "/config-file", saved)
+    assert owner.call("PUT", path + "/config-file", saved, want=409)["code"] == "conflict"
+    owner.job("POST", path + "/action", {"action": "restart"})
+    ready(stack)
+    assert json.loads(settings()["text"])["tags"] == ["kept"]
+    owner.call("POST", path + "/config-file", {"path": "config/rconpw"}, want=422)
+
+    def load(content, works):
+        sent = 0
+        while sent < len(content):
+            piece = content[sent:sent + 3 * 2**20]
+            owner.send(f"{path}/savegame?offset={sent}", piece)
+            sent += len(piece)
+        try:
+            owner.job("POST", path + "/savegame", timeout=900)
+            assert works, "a broken savegame was loaded"
+        except AssertionError as error:
+            assert not works and "world from before" in str(error), error
+
+    owner_before = (world.stat().st_uid, world.stat().st_gid)
+    load(b"no archive", works=False)
+    load(empty_zip(), works=False)  # a ZIP, but no savegame: Factorio doesn't start with it
+    ready(stack)
+    assert zipfile.is_zipfile(world) and len(world.read_bytes()) > 10_000, "the world from before is gone"
+    plan_backups(stack)
+    load(first, works=True)
+    ready(stack)
+    assert (world.stat().st_uid, world.stat().st_gid) == owner_before
+    assert "world.zip" in sh("bash", "-c", 'grep -rhs "Loading map" "$1"/factorio-current.log | tail -1', "-", data), "another map runs"
+    assert not list(pathlib.Path("/srv/stacks/factory/.bulwarkcp").glob("savegame")), "the world from before still takes room"
+    assert not os.listdir("/var/lib/bulwarkcp-savegames")
+
+    assert "app_update" not in owner.call("GET", path)
+    with contextlib.closing(sqlite3.connect("/var/lib/bulwarkcp/panel.db", timeout=10)) as base, base:  # as if an older panel had made it
+        base.execute("UPDATE stacks SET compose = replace(compose, 'factorio:stable-2.1.', 'factorio:stable-2.0.') WHERE name = 'factory'")
+    offer = owner.call("GET", path)["app_update"]
+    assert offer["small"], offer
+    owner.call("PUT", path + "/app/auto-update", {"enabled": True, "hour": time.localtime().tm_hour})
+    owner.job("POST", path + "/app/update", timeout=900)
+    ready(stack)
+    after = owner.call("GET", path)
+    assert "app_update" not in after and after["auto_update"]["enabled"] and after["ports"][0]["port"] == 34297, after
+    assert json.loads(settings()["text"])["tags"] == ["kept"]
+    assert owner.call("GET", path + "/backups")[0]["reason"] == "module"
+    owner.job("DELETE", path)
+
+
+def empty_zip():
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("world/readme.txt", "nothing")
+    return out.getvalue()
+
+
+@extra
 def docker_app():
     owner.job("PUT", "/features/docker", {"enabled": True}, timeout=600)
     recipe = next(r for r in owner.call("GET", "/recipes") if r["id"] == "uptime-kuma")
@@ -2149,7 +2228,10 @@ def new_stack(name, recipe, fields, limits=None):
     recipe = next(r for r in owner.call("GET", "/recipes") if r["id"] == recipe)
     ports = [p | {"port": p["port"] + 100} for p in recipe["ports"]]  # not those of other scenarios
     owner.job("POST", "/stacks", {"name": name, "recipe": recipe["id"], "fields": fields, "limits": limits or recipe["limits"], "ports": ports}, timeout=900)
-    stack = next(s["id"] for s in owner.call("GET", "/stacks") if s["name"] == name)
+    return ready(next(s["id"] for s in owner.call("GET", "/stacks") if s["name"] == name))
+
+
+def ready(stack):
     end = time.time() + 600
     while True:
         containers = owner.call("GET", f"/stacks/{stack}").get("containers")  # missing while Docker is too busy to answer

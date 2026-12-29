@@ -1242,6 +1242,56 @@ ops:
     output:
       changed: {type: "[]string"} # images
       went_back: {type: bool}
+  stack.save_write:
+    doc: Take one piece of an uploaded savegame. offset 0 starts it.
+    mutates: true
+    input:
+      name: {type: string, rule: StackName}
+      offset: {type: int64, min: 0}
+      data: {type: bytes, max: 524288, secret: true}
+  stack.save_load:
+    doc: Put the uploaded savegame into a volume of the stack. The containers stop meanwhile and what was there before is kept until stack.save_end.
+    mutates: true
+    timeout: 3600
+    input:
+      name: {type: string, rule: StackName}
+      volume: {type: string, rule: SaveVolume}
+      path: {type: string, rule: SavePath}
+      marker: {type: string, rule: SaveMarker, optional: true, doc: "File in the ZIP whose folder replaces the one at path. Empty: the upload is the file at path"}
+      siblings: {type: "[]string", rule: SaveEnding, max_items: 4, optional: true, doc: Endings of folders next to it that belong to the world}
+  stack.save_end:
+    doc: Keep the savegame or bring back what was there before it.
+    mutates: true
+    timeout: 3600
+    input:
+      name: {type: string, rule: StackName}
+      keep: {type: bool}
+  stack.config_read:
+    doc: Read a settings file of an app from a volume. It may contain passwords.
+    input:
+      name: {type: string, rule: StackName}
+      volume: {type: string, rule: SaveVolume}
+      path: {type: string, rule: SavePath}
+    output:
+      text: {type: bytes, secret: true}
+      etag: {type: string}
+  stack.config_write:
+    doc: Replace a settings file of an app, if it still has this etag.
+    mutates: true
+    input:
+      name: {type: string, rule: StackName}
+      volume: {type: string, rule: SaveVolume}
+      path: {type: string, rule: SavePath}
+      etag: {type: string, rule: ETag}
+      text: {type: bytes, max: 1048576, secret: true}
+    output:
+      etag: {type: string}
+  stack.drop_old_images:
+    doc: Delete the images of a stack that no container uses. Images with a tag stay.
+    mutates: true
+    timeout: 300
+    input:
+      name: {type: string, rule: StackName}
   stack.backup:
     doc: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
     mutates: true

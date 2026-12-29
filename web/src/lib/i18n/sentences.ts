@@ -70,7 +70,7 @@ function lookUp(text: string, line: boolean, depth: number): string | undefined 
 }
 
 /** Fields that hold sentences of the server. Names, contents and everything else that people write are not among them. */
-const FIELDS = new Set(['title', 'detail', 'message', 'why', 'fix', 'help', 'chart_title', 'label', 'labels', 'cost', 'summary', 'description', 'notes', 'reason', 'paused_reason', 'last_error', 'error', 'warnings', 'problem', 'result', 'notice', 'sends', 'ai_sends']);
+const FIELDS = new Set(['title', 'detail', 'message', 'why', 'fix', 'help', 'chart_title', 'label', 'labels', 'option_labels', 'cost', 'summary', 'description', 'notes', 'reason', 'paused_reason', 'last_error', 'error', 'warnings', 'problem', 'result', 'notice', 'sends', 'ai_sends']);
 
 /** Fields that name a person by the address of the account, next to other names. */
 const PEOPLE = new Set(['actor', 'owner', 'target']);

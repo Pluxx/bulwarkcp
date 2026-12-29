@@ -349,6 +349,8 @@ func (s *Server) panelChecks(ctx context.Context) ([]securityCheck, error) {
 	switch {
 	case set.Hostname == "":
 		exposure = exposure.is(stateOK, "The panel is reachable only through an SSH tunnel.")
+	case everyone && set.Require2Fa && without == 0:
+		exposure = exposure.is(stateOK, "Everyone can open the sign-in page at %s; a second factor protects every account.", set.Hostname)
 	case everyone:
 		exposure = exposure.is(stateWarning, "Everyone can open the panel at %s. Limit it to your own networks under Settings.", set.Hostname)
 	default:

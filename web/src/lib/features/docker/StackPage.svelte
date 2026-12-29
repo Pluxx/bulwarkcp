@@ -25,6 +25,8 @@
   import { appsOptions } from '#lib/features/apps/app.ts';
   import { updateImages } from './images.ts';
   import { recipesOptions, stackOptions, type Stack } from './stack.ts';
+  import ConfigFiles from './ConfigFiles.svelte';
+  import SavegameUpload from './SavegameUpload.svelte';
   import StackBackups from './StackBackups.svelte';
   import StackConsole from './StackConsole.svelte';
   import StackLogs from './StackLogs.svelte';
@@ -33,7 +35,7 @@
   import { stackState } from './words.ts';
 
   const t = messages('docker.stack', {
-    docker: 'Docker', stack: 'Stack', tabs: 'Parts of the stack', overview: 'Overview', logs: 'Logs', console: 'Console', backups: 'Backups', settings: 'Settings', start: 'Start', stop: 'Stop', restart: 'Restart', restartHelp: 'Restarts the containers, and the Docker service of the stack after an update of Docker', more: 'More actions', update: 'Update images', passwords: 'Show passwords', docs: 'Documentation', history: 'History of settings', remove: 'Delete stack', outdated: 'Docker was updated, but this stack still runs the old version. Restart it to switch over.',
+    docker: 'Docker', stack: 'Stack', tabs: 'Parts of the stack', overview: 'Overview', logs: 'Logs', console: 'Console', backups: 'Backups', files: 'Files', settings: 'Settings', start: 'Start', stop: 'Stop', restart: 'Restart', restartHelp: 'Restarts the containers, and the Docker service of the stack after an update of Docker', more: 'More actions', update: 'Update images', passwords: 'Show passwords', docs: 'Documentation', history: 'History of settings', remove: 'Delete stack', outdated: 'Docker was updated, but this stack still runs the old version. Restart it to switch over.',
     stopTitle: 'Stop {name}?', stopBody: 'Its containers stop and nobody can use it until you start it again. Data stays.', stopAction: 'Stop stack',
     removeTitle: 'Delete the stack {name}?', removeOne: 'Its containers and the volume {volumes} are deleted with all data. Backups of it stay at their target, but the panel can no longer restore them.', removeMany: 'Its containers and the volumes {volumes} are deleted with all data. Backups of them stay at their target, but the panel can no longer restore them.', removeAll: 'Its containers and all its volumes are deleted with all data. Backups of them stay at their target, but the panel can no longer restore them.', removeAction: 'Delete stack and data',
     owned: 'This stack runs the app {name}. Update, start, stop, settings and deleting are there.', openApp: 'Open the app',
@@ -62,12 +64,13 @@
     if (!(await confirmAction({ title: t('removeTitle', { name }), body, action: t('removeAction'), danger: true, typed: name }))) return;
     if (await attempt(() => startJob(ok(api.DELETE('/stacks/{id}', { params: { path: { id } } }))))) await goto('/docker');
   }
-  const TABS = ['overview', 'logs', 'console', 'backups', 'settings'] as const;
-  const ICONS = { overview: 'container', logs: 'logs', console: 'terminal', backups: 'archive', settings: 'sliders' } as const;
+  const TABS = ['overview', 'logs', 'console', 'backups', 'files', 'settings'] as const;
+  const ICONS = { overview: 'container', logs: 'logs', console: 'terminal', backups: 'archive', files: 'folder', settings: 'sliders' } as const;
+  const hasFiles = $derived(Boolean(recipe && ((recipe.savegame && allowed('loadSavegame')) || (recipe.configs?.length && allowed('openStackConfig')))));
   /** With a prefix, because a module may have the name of another tab. */
   const moduleTab = (name: string) => `module-${name}`;
   const items = $derived([
-    ...TABS.filter((item) => (item !== 'console' || stack?.console) && !(owned && (item === 'console' || item === 'settings'))).map((item) => ({ id: item as string, href: item === 'overview' ? `/docker/${id}` : `/docker/${id}?tab=${item}`, label: t(item), icon: ICONS[item] })),
+    ...TABS.filter((item) => (item !== 'console' || stack?.console) && (item !== 'files' || (!owned && hasFiles)) && !(owned && (item === 'console' || item === 'settings'))).map((item) => ({ id: item as string, href: item === 'overview' ? `/docker/${id}` : `/docker/${id}?tab=${item}`, label: t(item), icon: ICONS[item] })),
     ...(stack?.modules ?? []).map(({ name, title }) => ({ id: moduleTab(name), href: `/docker/${id}?tab=${moduleTab(name)}`, label: title, icon: 'plug' as const })),
   ]);
 </script>
@@ -83,7 +86,7 @@
         <button type="button" class="btn btn-sm btn-primary" onclick={() => control('start')}><Icon name="play" />{t('start')}</button>
       {/if}
       <Menu label={t('more')} class="btn btn-sm btn-icon" items={[
-        ...((stack.state === 'active' || stack.state === 'stopped') && allowed('updateStackImages') ? [{ label: t('update'), icon: 'download' as const, run: () => void updateImages(stack) }] : []),
+        ...(!stack.recipe && (stack.state === 'active' || stack.state === 'stopped') && allowed('updateStackImages') ? [{ label: t('update'), icon: 'download' as const, run: () => void updateImages(stack) }] : []),
         { label: t('passwords'), icon: 'eye', run: () => void showSecrets() },
         ...(allowed('listRevisions') ? [{ label: t('history'), icon: 'history' as const, href: historyOf('stack', id) }] : []),
         { label: t('remove'), icon: 'trash', danger: true, separated: true, run: () => void remove(stack) },
@@ -100,6 +103,9 @@
       {#if tab === 'logs'}<StackLogs stack={current} />
       {:else if tab === 'console' && current.console && !owned}<StackConsole stack={current} />
       {:else if tab === 'backups'}<StackBackups stack={current} />
+      {:else if tab === 'files' && hasFiles}
+        {#if recipe?.savegame && allowed('loadSavegame')}<SavegameUpload stack={current} savegame={recipe.savegame} />{/if}
+        {#if recipe?.configs?.length && allowed('openStackConfig')}<ConfigFiles stack={current} configs={recipe.configs} />{/if}
       {:else if module}{#key module.name}<ModulePage stack={current} {module} />{/key}
       {:else if tab === 'settings' && !owned}{#if current.recipe && recipes.isPending}<Skeleton />
       {:else}<StackSettings stack={current} app={recipe?.name ?? current.recipe} {recipe} />{/if}

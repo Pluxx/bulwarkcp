@@ -28,6 +28,16 @@ console:
   service: bedrock
   command: [bash, -c, 'read -r line; set -- "$line"; . "$(command -v send-command)"']
   stdin: true
+savegame:
+  volume: data
+  path: worlds/Bedrock level
+  marker: level.dat
+  extensions: [.mcworld, .zip]
+  help: A world that was exported from the game as .mcworld, or a ZIP file of its folder.
+configs:
+  - {volume: data, path: server.properties, help: "Settings that the form has too are set again at each start"}
+  - {volume: data, path: allowlist.json, help: "Players who may join if the whitelist is on"}
+  - {volume: data, path: permissions.json, help: "Operators"}
 compose: |
   services:
     bedrock:

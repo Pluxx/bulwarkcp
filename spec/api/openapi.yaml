@@ -3020,6 +3020,143 @@ paths:
               schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
       x-feature: docker
+  /stacks/{id}/savegame:
+    put:
+      operationId: uploadSavegame
+      summary: Upload one piece of a savegame; the pieces have to follow each other
+      x-role: admin
+      x-max-body: 16777216  # one piece of a file, passed on without decoding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: offset
+        in: query
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+    post:
+      operationId: loadSavegame
+      summary: Load the uploaded savegame into the game
+      description: Backs the stack up if it has a backup plan, stops the game, puts the savegame in its place and starts the game again. If it doesn't get ready, the world before comes back.
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /stacks/{id}/config-file:
+    post:
+      operationId: openStackConfig
+      summary: Read a settings file of an app. It may contain passwords
+      x-role: admin
+      x-reauth: true
+      x-feature: docker
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StackConfigInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [text, etag]
+                properties:
+                  text: {type: string}
+                  etag: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: saveStackConfig
+      summary: Replace a settings file of an app. 409 if it was changed since it was read
+      x-role: admin
+      x-reauth: true
+      x-feature: docker
+      x-max-body: 2097152
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StackConfigChange'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [etag]
+                properties:
+                  etag: {type: string}
+        default: {$ref: '#/components/responses/Error'}
+  /stacks/{id}/app/update:
+    post:
+      operationId: updateStackApp
+      summary: Update a catalog app to the version of the catalog
+      description: Backs the stack up if it has a backup plan, starts the new version and waits until it is ready. If it isn't, the version before comes back, with its data if there is a backup.
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
+  /stacks/{id}/app/auto-update:
+    put:
+      operationId: setStackAutoUpdate
+      summary: Choose whether small updates of a catalog app are installed at night
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StackAutoUpdate'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
   /security/wordpress-holes:
     get:
       operationId: getWordPressHoles
@@ -6437,6 +6574,22 @@ components:
       required: [load_dump]
       properties:
         load_dump: {type: boolean, description: Replace the database with the dump of this release. What came after is lost. Only for admins}
+    StackAppUpdate:
+      description: A newer version of the app in the catalog. Missing for a stack that has the newest one or no app
+      type: object
+      required: [image, from, to, small, failed]
+      properties:
+        image: {type: string, description: Name of the image that changes}
+        from: {type: string}
+        to: {type: string, description: The same as from if only the build is new}
+        small: {type: boolean, description: Within the same release series}
+        failed: {type: boolean, description: This version was tried automatically and did not work}
+    StackAutoUpdate:
+      type: object
+      required: [enabled, hour]
+      properties:
+        enabled: {type: boolean}
+        hour: {type: integer, minimum: 0, maximum: 23}
     StackImages:
       type: object
       required: [images, checked_at]
@@ -7182,6 +7335,8 @@ components:
           items: {$ref: '#/components/schemas/Container'}
         memory: {type: integer, format: int64}
         newer_images: {type: boolean, description: 'The last look found newer images. Missing: none known'}
+        app_update: {$ref: '#/components/schemas/StackAppUpdate'}
+        auto_update: {$ref: '#/components/schemas/StackAutoUpdate'}
         console: {type: boolean}
         modules:
           description: Modules that have a page for this stack, only in getStack
@@ -7712,9 +7867,41 @@ components:
         options:
           type: array
           items: {type: string}
+        option_labels:
+          description: What people see instead of the options, in the same order
+          type: array
+          items: {type: string}
         min: {type: integer}
         max: {type: integer}
         required: {type: boolean}
+    StackConfigInput:
+      type: object
+      required: [path]
+      properties:
+        path: {type: string, maxLength: 300}
+    StackConfigChange:
+      type: object
+      required: [path, text, etag]
+      properties:
+        path: {type: string, maxLength: 300}
+        text: {type: string, maxLength: 1048576}
+        etag: {type: string, maxLength: 64}
+    RecipeConfig:
+      description: A settings file of the app that can be edited
+      type: object
+      required: [path]
+      properties:
+        path: {type: string}
+        help: {type: string}
+    RecipeSavegame:
+      description: The game takes a savegame as an upload
+      type: object
+      required: [extensions, help]
+      properties:
+        extensions:
+          type: array
+          items: {type: string}
+        help: {type: string}
     Recipe:
       type: object
       required: [id, name, category, description, docs, notes, first_login, fields, ports, limits, min_memory_mb, console]
@@ -7740,6 +7927,10 @@ components:
           type: array
           items: {$ref: '#/components/schemas/StackPort'}
         limits: {$ref: '#/components/schemas/Limits'}
+        savegame: {$ref: '#/components/schemas/RecipeSavegame'}
+        configs:
+          type: array
+          items: {$ref: '#/components/schemas/RecipeConfig'}
         min_memory_mb: {type: integer}
         console: {type: boolean}
     FirewallRule:

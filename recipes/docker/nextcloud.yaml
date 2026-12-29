@@ -24,6 +24,8 @@ env:
   ADMIN_PASSWORD: "{{.admin_password}}"
   DB_PASSWORD: "{{.db_password}}"
   DB_ROOT_PASSWORD: "{{.db_root_password}}"
+configs:
+  - {volume: app, path: config/config.php, help: "A mistake in this file takes Nextcloud offline"}
 compose: |
   services:
     nextcloud:

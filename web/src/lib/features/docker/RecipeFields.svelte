@@ -21,7 +21,7 @@
         <Checkbox label={field.label} help={link ? undefined : field.help} bind:checked={() => values[field.name] === 'true', (checked) => (values[field.name] = String(checked))} />
         {#if problem}<p class="mt-1 text-xs text-danger" role="alert">{problem}</p>{/if}
       {:else if field.type === 'select'}
-        <Select label={field.label} help={field.help} bind:value={values[field.name]!} options={(field.options ?? []).map((value) => ({ value, label: value }))} error={problem} />
+        <Select label={field.label} help={field.help} bind:value={values[field.name]!} options={(field.options ?? []).map((value, i) => ({ value, label: field.option_labels?.[i] ?? value }))} error={problem} />
       {:else if field.type === 'password'}
         <PasswordField label={field.label} name="field-{field.name}" autocomplete="new-password" required={false} help={stored.includes(field.name) ? t('keep') : (field.help ?? t('generate'))} bind:value={values[field.name]!} error={problem} />
       {:else}

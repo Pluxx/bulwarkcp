@@ -36,6 +36,8 @@ type Recipe struct {
 	Resources   Resources `yaml:"resources" json:"resources"`
 	Console     *Console  `yaml:"console" json:"console,omitempty"`
 	Module      *Module   `yaml:"module" json:"-"` // nil: no script can change this app
+	Savegame    *Savegame `yaml:"savegame" json:"-"`
+	Configs     []Config  `yaml:"configs" json:"-"`
 	// Env goes to the stack's .env file. The values are templates too; secrets are only available here.
 	Env     map[string]string `yaml:"env" json:"-"`
 	Compose string            `yaml:"compose" json:"-"`
@@ -53,9 +55,13 @@ type Field struct {
 	Min      *int     `yaml:"min" json:"min,omitempty"`
 	Max      *int     `yaml:"max" json:"max,omitempty"`
 	Options  []string `yaml:"options" json:"options,omitempty"`
+	// OptionLabels are what people see instead of the options, in the same order.
+	OptionLabels []string `yaml:"option_labels" json:"option_labels,omitempty"`
 	// Format and Length describe a generated password: alnum (default), hex or base64, where Length counts bytes.
 	Format string `yaml:"format" json:"-"`
 	Length int    `yaml:"length" json:"-"`
+	// Optional passwords belong to an account elsewhere, so the panel doesn't make them up.
+	Optional bool `yaml:"optional" json:"optional,omitempty"`
 	// Internal secrets are generated once and never need to be shown.
 	Internal bool `yaml:"internal" json:"internal,omitempty"`
 
@@ -169,7 +175,7 @@ func (r *Recipe) check() error {
 	case r.Resources.MinMemoryMB < 256 || r.Resources.MemoryMB < r.Resources.MinMemoryMB || r.Resources.CPUPercent < 5 || r.Resources.Tasks < 64:
 		return errors.New("resources are missing or too small")
 	}
-	for _, check := range []func() error{r.checkFields, r.checkPorts, r.checkLogin, r.checkModule} {
+	for _, check := range []func() error{r.checkFields, r.checkPorts, r.checkLogin, r.checkModule, r.checkSavegame, r.checkConfigs} {
 		if err := check(); err != nil {
 			return err
 		}
@@ -256,9 +262,15 @@ func (f *Field) check() (err error) {
 		if len(f.Options) < 2 {
 			return errors.New("needs options")
 		}
+		if len(f.OptionLabels) > 0 && len(f.OptionLabels) != len(f.Options) {
+			return errors.New("needs a label for each option")
+		}
 	case "password":
 		if f.Default != "" || f.Pattern != "" {
 			return errors.New("a password is generated and has no default or pattern")
+		}
+		if f.Optional {
+			return nil
 		}
 		if f.Length < 16 || f.Length > 128 {
 			return errors.New("length must be between 16 and 128")

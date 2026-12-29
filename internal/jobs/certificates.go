@@ -833,6 +833,37 @@ func WantedPanel(ctx context.Context, s *store.Store) (p PanelTarget, err error)
 	return p, json.Unmarshal([]byte(ips), &p.AllowIPs)
 }
 
+// Everyone is the list that lets every address open the panel.
+func Everyone() []string { return []string{"0.0.0.0/0", "::/0"} }
+
+// ApplyPanelSpec brings the address of the panel in line with the settings.
+func ApplyPanelSpec(title string) Spec {
+	return Spec{Kind: "panel.apply", Title: title, Lock: CertificateLock, Args: struct{}{}}
+}
+
+// EndSetupLimit lets everyone open the sign-in page once the first account protects it, unless somebody has changed the list since.
+func EndSetupLimit(ctx context.Context, q *db.Queries) (spec Spec, ended bool, err error) {
+	limit, err := q.GetSetting(ctx, SettingSetupIPs)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && limit == "") {
+		return spec, false, nil
+	}
+	if err != nil {
+		return spec, false, err
+	}
+	if err := q.SetSetting(ctx, db.SetSettingParams{Key: SettingSetupIPs, Value: ""}); err != nil {
+		return spec, false, err
+	}
+	now, err := q.GetSetting(ctx, SettingPanelIPs)
+	if err != nil || now != limit {
+		return spec, false, err
+	}
+	everyone, err := json.Marshal(Everyone())
+	if err != nil {
+		return spec, false, err
+	}
+	return ApplyPanelSpec("Open the sign-in page for every address"), true, q.SetSetting(ctx, db.SetSettingParams{Key: SettingPanelIPs, Value: string(everyone)})
+}
+
 // applyPanel makes the panel reachable under the wanted name. The old name works until the new one does, localhost always.
 func applyPanel(ctx context.Context, r *Run, _ struct{}) error {
 	want, err := WantedPanel(ctx, r.Store)

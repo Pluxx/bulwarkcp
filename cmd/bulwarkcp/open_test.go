@@ -57,7 +57,7 @@ func TestPanelWithAccountsStaysAsItIs(t *testing.T) {
 
 func TestFailedOpeningIsTakenBack(t *testing.T) {
 	p := newPanel(t)
-	if _, err := wantAddress(t.Context(), p, "203.0.113.5", []string{"198.51.100.7"}); err != nil {
+	if _, err := wantAddress(t.Context(), p, "203.0.113.5", []string{"198.51.100.7"}, true); err != nil {
 		t.Fatal(err)
 	}
 	if want, err := jobs.WantedPanel(t.Context(), p.st); err != nil || want.Hostname != "203.0.113.5" || len(want.AllowIPs) != 1 {
@@ -99,5 +99,14 @@ func TestPanelAddressHasTheSecretPart(t *testing.T) {
 	}
 	if got, err := panelAddress(t.Context(), p); err != nil || !strings.Contains(got, secret) {
 		t.Errorf("the secret part is missing: %v", err)
+	}
+}
+
+func TestAccessList(t *testing.T) {
+	for text, want := range map[string]string{"everyone": "0.0.0.0/0 ::/0", "203.0.113.9/24 2001:db8::1": "203.0.113.0/24 2001:db8::1", "everyone 1.2.3.4": "", "fe80::1%eth0": "", "x; deny all": ""} {
+		got, err := accessList(strings.Fields(text))
+		if strings.Join(got, " ") != want || (err == nil) != (want != "") {
+			t.Errorf("%s: %v, %v", text, got, err)
+		}
 	}
 }

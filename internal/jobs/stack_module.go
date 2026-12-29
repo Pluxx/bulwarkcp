@@ -119,7 +119,11 @@ func (r *Run) addResult(text string) {
 }
 
 func (c *stackChange) apply(ctx context.Context, a StackModuleArgs) error {
-	const failed = "The change failed"
+	return c.replace(ctx, "The change failed", &a)
+}
+
+// replace starts the next version and goes back if it doesn't get ready. a is nil without a module.
+func (c *stackChange) replace(ctx context.Context, failed string, a *StackModuleArgs) error {
 	if err := c.begin(ctx); err != nil {
 		return c.untouched(ctx, "nothing was changed: %v", err)
 	}
@@ -134,8 +138,11 @@ func (c *stackChange) apply(ctx context.Context, a StackModuleArgs) error {
 			return c.goBack(ctx, failed, err, c.safety != "")
 		}
 	}
+	if a == nil {
+		return c.finish(ctx)
+	}
 	failure := c.sendCommands(ctx, c.next, a.Commands)
-	if err := errors.Join(allowTicks(context.WithoutCancel(ctx), c.Run, a), c.finish(ctx)); err != nil || failure == nil {
+	if err := errors.Join(allowTicks(context.WithoutCancel(ctx), c.Run, *a), c.finish(ctx)); err != nil || failure == nil {
 		return errors.Join(err, failure)
 	}
 	return fmt.Errorf("the settings were changed and the app runs with them, but %w", failure)

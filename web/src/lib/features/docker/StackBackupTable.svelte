@@ -11,7 +11,7 @@
   import Time from '#lib/ui/Time.svelte';
   import { stackBackupsOptions, type StackBackup } from './stack.ts';
 
-  const t = messages('docker.snapshots', { reason: 'Made', planned: 'By the schedule or by hand', restore: 'Before a restore', module: 'Before a change by a module', unknown: 'Unknown' });
+  const t = messages('docker.snapshots', { reason: 'Made', planned: 'By the schedule or by hand', restore: 'Before a restore', module: 'Before an update or another change', unknown: 'Unknown' });
   let { stackId, onrestore }: { stackId: number; onrestore: (backup: StackBackup) => void } = $props();
   const query = createQuery(() => stackBackupsOptions(stackId));
   const columns: Column<StackBackup>[] = [

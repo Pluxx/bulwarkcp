@@ -208,6 +208,24 @@ func StackModules(stored string) (map[string]StackModule, error) {
 	return list, nil
 }
 
+// StoredModuleEnv joins the variables that modules have set. What a newer recipe no longer allows is left out, or nobody could change
+// the stack any more.
+func StoredModuleEnv(recipe recipes.Recipe, stored string) (map[string]string, error) {
+	set, err := StackModules(stored)
+	if err != nil {
+		return nil, err
+	}
+	env := map[string]string{}
+	for _, module := range slices.Sorted(maps.Keys(set)) {
+		for name, value := range set[module].Env {
+			if recipe.CheckModuleEnv(map[string]string{name: value}) == nil {
+				env[name] = value
+			}
+		}
+	}
+	return env, nil
+}
+
 func encodeModules(set map[string]StackModule) (string, error) {
 	raw, err := json.Marshal(set)
 	if err != nil {

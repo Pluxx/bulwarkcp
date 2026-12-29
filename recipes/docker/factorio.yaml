@@ -5,7 +5,8 @@ description: Headless Factorio server, with or without the Space Age expansion.
 docs: https://github.com/factoriotools/factorio-docker
 image: factoriotools/factorio:stable-2.1.28@sha256:0c4bba99edee394dd026fa1518f56a2496c3048b23b7b5885d7b9858a5104c7c
 notes:
-  - Mods, admins and the map settings are files in the data volume.
+  - The settings of the map are only used for a new map.
+  - The panel fills in the settings of this form again at each start. Everything else in the settings files stays as you save it.
   - "Console commands and the internal RCON password are on a command line: every user of this server can read them in the process list. The RCON port is not published."
 first_login: none
 fields:
@@ -13,15 +14,38 @@ fields:
   - {name: description, label: Description, type: text, max: 200}
   - {name: max_players, label: Players, help: 0 means no limit, type: int, default: "0", min: 0, max: 1000}
   - {name: game_password, label: Game password, help: Players need it to join, type: password, length: 16}
-  - {name: space_age, label: Space Age, help: Every player needs the expansion then, type: bool, default: "false"}
+  - {name: space_age, label: Edition, help: Every player needs the Space Age expansion to join a server with it. Don't switch a running map back, type: select, default: "false", options: ["false", "true"], option_labels: [Factorio without Space Age, Factorio with Space Age]}
   - {name: preset, label: Map preset, help: Only for a new map, type: select, default: default, options: [default, rich-resources, marathon, death-world, death-world-marathon, rail-world, ribbon-world]}
+  - {name: admins, label: Admins, help: Names of players separated by commas. They are added at each start, type: text, max: 1000, pattern: "[A-Za-z0-9_.-]{1,60}(,[A-Za-z0-9_.-]{1,60})*"}
+  - {name: autosave_interval, label: Minutes between autosaves, type: int, default: "10", min: 1, max: 1440}
+  - {name: autosave_slots, label: Number of autosaves, help: The oldest one is overwritten, type: int, default: "5", min: 1, max: 100}
+  - {name: auto_pause, label: Pause while nobody plays, type: bool, default: "true"}
+  - {name: afk_minutes, label: Minutes until idle players are kicked, help: 0 means never, type: int, default: "0", min: 0, max: 1440}
+  - {name: username, label: Name of your Factorio account, help: Only needed for the public list and for updates of mods, type: text, pattern: "[A-Za-z0-9_.-]{1,60}"}
+  - {name: token, label: Token of your Factorio account, help: You find it in your profile on factorio.com, type: password, optional: true}
+  - {name: public, label: Show in the public server list, help: Needs the name and the token of your account, type: bool, default: "false"}
+  - {name: update_mods, label: Update mods at each start, help: Needs the name and the token of your account, type: bool, default: "false"}
 ports:
   - {id: game, label: Game, container: 34197, protocol: udp, host: 34197}
 resources: {memory_mb: 2048, min_memory_mb: 1024, cpu_percent: 200, tasks: 256}
 console: {service: factorio, command: [rcon]}
 env:
   GAME_PASSWORD: "{{.game_password}}"
+  TOKEN: "{{.token}}"
 # The image reads its settings from a JSON file only. This start script fills it in the way the image's docs show.
+savegame:
+  volume: data
+  path: saves/world.zip
+  extensions: [.zip]
+  help: The ZIP file from the folder saves of the game. The edition of the server has to fit to it.
+configs:
+  - {volume: data, path: config/server-settings.json, help: "All settings of the server"}
+  - {volume: data, path: config/server-adminlist.json, help: "Admins"}
+  - {volume: data, path: config/server-whitelist.json, help: "If there are names in it, only these players may join"}
+  - {volume: data, path: config/server-banlist.json, help: "Banned players"}
+  - {volume: data, path: config/map-gen-settings.json, help: "How a new map is made"}
+  - {volume: data, path: config/map-settings.json, help: "Rules of a new map such as enemies and pollution"}
+  - {volume: data, path: mods/mod-list.json, help: "Which mods are on"}
 compose: |
   services:
     factorio:
@@ -40,7 +64,16 @@ compose: |
         SERVER_DESCRIPTION: {{.description}}
         MAX_PLAYERS: "{{.max_players}}"
         GAME_PASSWORD: ${GAME_PASSWORD}
-        DLC_SPACE_AGE: "{{.space_age}}"
+        USERNAME: {{.username}}
+        TOKEN: ${TOKEN}
+        LISTED: "{{.public}}"
+        UPDATE_MODS: "{{.update_mods}}"
+        ADMINS: {{.admins}}
+        AUTOSAVE_INTERVAL: "{{.autosave_interval}}"
+        AUTOSAVE_SLOTS: "{{.autosave_slots}}"
+        AUTO_PAUSE: "{{.auto_pause}}"
+        AFK_MINUTES: "{{.afk_minutes}}"
+        DLC_SPACE_AGE: {{.space_age}}
         SAVE_NAME: world
         GENERATE_NEW_SAVE: "true"
         LOAD_LATEST_SAVE: "true"
@@ -52,8 +85,16 @@ compose: |
           mkdir -p /factorio/config
           [ -f "$$file" ] || cp /opt/factorio/data/server-settings.example.json "$$file"
           jq '.name = env.SERVER_NAME | .description = env.SERVER_DESCRIPTION | .max_players = (env.MAX_PLAYERS | tonumber)
-            | .game_password = env.GAME_PASSWORD | .visibility.public = false' "$$file" > "$$file.new"
+            | .game_password = env.GAME_PASSWORD | .username = env.USERNAME | .token = env.TOKEN
+            | .visibility.public = (env.LISTED == "true" and env.USERNAME != "" and env.TOKEN != "")
+            | .autosave_interval = (env.AUTOSAVE_INTERVAL | tonumber) | .autosave_slots = (env.AUTOSAVE_SLOTS | tonumber)
+            | .auto_pause = (env.AUTO_PAUSE == "true") | .afk_autokick_interval = (env.AFK_MINUTES | tonumber)' "$$file" > "$$file.new"
           mv "$$file.new" "$$file"
+          admins=/factorio/config/server-adminlist.json
+          [ -s "$$admins" ] || echo '[]' > "$$admins"
+          jq '. + (env.ADMINS | split(",")) | unique' "$$admins" > "$$admins.new"
+          mv "$$admins.new" "$$admins"
+          if [ "$$UPDATE_MODS" = true ] && [ -n "$$USERNAME" ] && [ -n "$$TOKEN" ]; then export UPDATE_MODS_ON_START=true; fi
           exec /docker-entrypoint.sh
       healthcheck: # the image brings the test
         start_period: 5m

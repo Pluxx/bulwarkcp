@@ -15,6 +15,8 @@ ports:
   - {id: web, label: Website, container: 3000, protocol: tcp, host: 13000, http: true}
   - {id: ssh, label: Git over SSH, container: 22, protocol: tcp, host: 2222}
 resources: {memory_mb: 1024, min_memory_mb: 512, cpu_percent: 200, tasks: 512}
+configs:
+  - {volume: data, path: gitea/conf/app.ini}
 compose: |
   services:
     forgejo:

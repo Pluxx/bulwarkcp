@@ -95,7 +95,7 @@ func (q *Queries) CountStackJobs(ctx context.Context, stackID *int64) (int64, er
 }
 
 const createStack = `-- name: CreateStack :one
-INSERT INTO stacks (id, name, recipe, compose, fields_enc, env_enc, limits, ports, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'stacks'), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at
+INSERT INTO stacks (id, name, recipe, compose, fields_enc, env_enc, limits, ports, created_at) VALUES ((SELECT u.id + 1 FROM used_ids u WHERE u.name = 'stacks'), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at, auto_update, auto_update_hour, auto_update_at, failed_update
 `
 
 type CreateStackParams struct {
@@ -138,6 +138,10 @@ func (q *Queries) CreateStack(ctx context.Context, arg CreateStackParams) (Stack
 		&i.Background,
 		&i.Images,
 		&i.ImagesAt,
+		&i.AutoUpdate,
+		&i.AutoUpdateHour,
+		&i.AutoUpdateAt,
+		&i.FailedUpdate,
 	)
 	return i, err
 }
@@ -201,7 +205,7 @@ func (q *Queries) EnableStackRules(ctx context.Context, arg EnableStackRulesPara
 }
 
 const getStack = `-- name: GetStack :one
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at FROM stacks WHERE id = ?
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at, auto_update, auto_update_hour, auto_update_at, failed_update FROM stacks WHERE id = ?
 `
 
 func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
@@ -223,6 +227,10 @@ func (q *Queries) GetStack(ctx context.Context, id int64) (Stack, error) {
 		&i.Background,
 		&i.Images,
 		&i.ImagesAt,
+		&i.AutoUpdate,
+		&i.AutoUpdateHour,
+		&i.AutoUpdateAt,
+		&i.FailedUpdate,
 	)
 	return i, err
 }
@@ -351,8 +359,57 @@ func (q *Queries) ListActiveStackPlanTargets(ctx context.Context) ([]string, err
 	return items, nil
 }
 
+const listAutoUpdateStacks = `-- name: ListAutoUpdateStacks :many
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at, auto_update, auto_update_hour, auto_update_at, failed_update FROM stacks WHERE auto_update = 1 AND state = 'active' AND recipe <> ''
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'stack' AND i.name = stacks.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY auto_update_at, id
+`
+
+func (q *Queries) ListAutoUpdateStacks(ctx context.Context) ([]Stack, error) {
+	rows, err := q.db.QueryContext(ctx, listAutoUpdateStacks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Stack{}
+	for rows.Next() {
+		var i Stack
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Recipe,
+			&i.Compose,
+			&i.FieldsEnc,
+			&i.EnvEnc,
+			&i.Limits,
+			&i.Ports,
+			&i.State,
+			&i.LastError,
+			&i.CreatedAt,
+			&i.Modules,
+			&i.Background,
+			&i.Images,
+			&i.ImagesAt,
+			&i.AutoUpdate,
+			&i.AutoUpdateHour,
+			&i.AutoUpdateAt,
+			&i.FailedUpdate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBackgroundStacks = `-- name: ListBackgroundStacks :many
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at FROM stacks WHERE background = 1 ORDER BY id
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at, auto_update, auto_update_hour, auto_update_at, failed_update FROM stacks WHERE background = 1 ORDER BY id
 `
 
 // Stacks that a module looks after, whatever their state.
@@ -381,6 +438,10 @@ func (q *Queries) ListBackgroundStacks(ctx context.Context) ([]Stack, error) {
 			&i.Background,
 			&i.Images,
 			&i.ImagesAt,
+			&i.AutoUpdate,
+			&i.AutoUpdateHour,
+			&i.AutoUpdateAt,
+			&i.FailedUpdate,
 		); err != nil {
 			return nil, err
 		}
@@ -441,7 +502,7 @@ func (q *Queries) ListStackBackups(ctx context.Context, arg ListStackBackupsPara
 }
 
 const listStacks = `-- name: ListStacks :many
-SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at FROM stacks ORDER BY name
+SELECT id, name, recipe, compose, fields_enc, env_enc, limits, ports, state, last_error, created_at, modules, background, images, images_at, auto_update, auto_update_hour, auto_update_at, failed_update FROM stacks ORDER BY name
 `
 
 func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
@@ -469,6 +530,10 @@ func (q *Queries) ListStacks(ctx context.Context) ([]Stack, error) {
 			&i.Background,
 			&i.Images,
 			&i.ImagesAt,
+			&i.AutoUpdate,
+			&i.AutoUpdateHour,
+			&i.AutoUpdateAt,
+			&i.FailedUpdate,
 		); err != nil {
 			return nil, err
 		}
@@ -492,6 +557,44 @@ func (q *Queries) OpenStackBackupJobs(ctx context.Context) (int64, error) {
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const setStackAutoUpdate = `-- name: SetStackAutoUpdate :execrows
+UPDATE stacks SET auto_update = ?, auto_update_hour = ?, auto_update_at = ? WHERE id = ?
+`
+
+type SetStackAutoUpdateParams struct {
+	AutoUpdate     int64
+	AutoUpdateHour int64
+	AutoUpdateAt   int64
+	ID             int64
+}
+
+func (q *Queries) SetStackAutoUpdate(ctx context.Context, arg SetStackAutoUpdateParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setStackAutoUpdate,
+		arg.AutoUpdate,
+		arg.AutoUpdateHour,
+		arg.AutoUpdateAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setStackAutoUpdateLooked = `-- name: SetStackAutoUpdateLooked :exec
+UPDATE stacks SET auto_update_at = ? WHERE id = ?
+`
+
+type SetStackAutoUpdateLookedParams struct {
+	AutoUpdateAt int64
+	ID           int64
+}
+
+func (q *Queries) SetStackAutoUpdateLooked(ctx context.Context, arg SetStackAutoUpdateLookedParams) error {
+	_, err := q.db.ExecContext(ctx, setStackAutoUpdateLooked, arg.AutoUpdateAt, arg.ID)
+	return err
 }
 
 const setStackBackupOk = `-- name: SetStackBackupOk :exec
@@ -554,6 +657,20 @@ type SetStackBackupStartedParams struct {
 
 func (q *Queries) SetStackBackupStarted(ctx context.Context, arg SetStackBackupStartedParams) error {
 	_, err := q.db.ExecContext(ctx, setStackBackupStarted, arg.LastRunAt, arg.StackID)
+	return err
+}
+
+const setStackFailedUpdate = `-- name: SetStackFailedUpdate :exec
+UPDATE stacks SET failed_update = ? WHERE id = ?
+`
+
+type SetStackFailedUpdateParams struct {
+	FailedUpdate string
+	ID           int64
+}
+
+func (q *Queries) SetStackFailedUpdate(ctx context.Context, arg SetStackFailedUpdateParams) error {
+	_, err := q.db.ExecContext(ctx, setStackFailedUpdate, arg.FailedUpdate, arg.ID)
 	return err
 }
 

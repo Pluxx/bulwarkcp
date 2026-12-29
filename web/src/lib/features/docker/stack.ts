@@ -27,7 +27,7 @@ export const recipesOptions = () => ({ queryKey: keys.recipes, queryFn: () => ok
 
 const ICONS: Record<string, IconName> = {
   'minecraft-java': 'box', 'minecraft-bedrock': 'smartphone', factorio: 'wrench', terraria: 'layers', valheim: 'shield', nextcloud: 'folder', matomo: 'chart', plausible: 'chart', umami: 'chart',
-  forgejo: 'git-branch', grafana: 'gauge', n8n: 'zap', 'uptime-kuma': 'activity', vaultwarden: 'key',
+  palworld: 'globe', forgejo: 'git-branch', grafana: 'gauge', n8n: 'zap', 'uptime-kuma': 'activity', vaultwarden: 'key',
 };
 const CATEGORY_ICONS: Record<Recipe['category'], IconName> = { game: 'box', web: 'globe', tool: 'wrench' };
 export const recipeIcon = ({ id, category }: Pick<Recipe, 'id' | 'category'>): IconName => ICONS[id] ?? CATEGORY_ICONS[category] ?? 'container';

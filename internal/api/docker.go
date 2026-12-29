@@ -76,10 +76,23 @@ func recipeOut(r recipes.Recipe) apigen.Recipe {
 		if len(f.Options) > 0 {
 			field.Options = new(f.Options)
 		}
+		if len(f.OptionLabels) > 0 {
+			field.OptionLabels = new(f.OptionLabels)
+		}
 		fields = append(fields, field)
 	}
+	var configs *[]apigen.RecipeConfig
+	if len(r.Configs) > 0 {
+		configs = new(mapAll(r.Configs, func(c recipes.Config) apigen.RecipeConfig {
+			return apigen.RecipeConfig{Path: c.Path, Help: some(c.Help)}
+		}))
+	}
+	var savegame *apigen.RecipeSavegame
+	if r.Savegame != nil {
+		savegame = &apigen.RecipeSavegame{Extensions: r.Savegame.Extensions, Help: r.Savegame.Help}
+	}
 	return apigen.Recipe{
-		ID: r.ID, Name: r.Name, MinMemoryMb: r.Resources.MinMemoryMB, Category: apigen.RecipeCategory(r.Category), Description: r.Description, Docs: r.Docs, Fields: fields,
+		Savegame: savegame, Configs: configs, ID: r.ID, Name: r.Name, MinMemoryMb: r.Resources.MinMemoryMB, Category: apigen.RecipeCategory(r.Category), Description: r.Description, Docs: r.Docs, Fields: fields,
 		Console: r.Console != nil, Notes: append([]string{}, r.Notes...), FirstLogin: apigen.RecipeFirstLogin(r.FirstLogin),
 		Limits: apigen.Limits{MemoryMb: r.Resources.MemoryMB, CPUPercent: r.Resources.CPUPercent, Tasks: r.Resources.Tasks},
 		Ports: mapAll(r.Ports, func(p recipes.Port) apigen.StackPort {
@@ -92,7 +105,8 @@ func stackOut(row db.Stack) apigen.Stack {
 	limits := fromJSON[ops.Limits](row.Limits)
 	return apigen.Stack{
 		ID: row.ID, Name: row.Name, Recipe: row.Recipe, State: row.State, LastError: row.LastError, CreatedAt: row.CreatedAt, NewerImages: newerImages(row),
-		Limits: apigen.Limits{MemoryMb: limits.MemoryMB, CPUPercent: limits.CPUPercent, Tasks: limits.Tasks},
+		AutoUpdate: &apigen.StackAutoUpdate{Enabled: row.AutoUpdate == 1, Hour: int(row.AutoUpdateHour)},
+		Limits:     apigen.Limits{MemoryMb: limits.MemoryMB, CPUPercent: limits.CPUPercent, Tasks: limits.Tasks},
 		Ports: mapAll(jobs.StackPorts(row.Ports), func(p jobs.StackPort) apigen.StackPort {
 			out := apigen.StackPort{Port: p.Port, ContainerPort: p.ContainerPort, Protocol: apigen.StackPortProtocol(p.Protocol), Open: p.Open, HTTP: p.HTTP}
 			if len(p.Sources) > 0 {
@@ -103,9 +117,31 @@ func stackOut(row db.Stack) apigen.Stack {
 	}
 }
 
+// appUpdate is nil for a stack that has the newest version of its app, or none. A recipe that can't be read is no reason to hide the stack.
+func (s *Server) appUpdate(row db.Stack) *apigen.StackAppUpdate {
+	recipe, known, err := findRecipe(row.Recipe)
+	if err != nil || !known {
+		return nil
+	}
+	update, err := recipe.Update(row.Compose)
+	if err != nil {
+		s.Log.Warn("compare with the catalog", "stack", row.Name, "error", err)
+	}
+	if update == nil {
+		return nil
+	}
+	return &apigen.StackAppUpdate{Image: update.Image, From: update.From, To: update.To, Small: update.Small, Failed: update.Images == row.FailedUpdate}
+}
+
+func (s *Server) stackWithUpdate(row db.Stack) apigen.Stack {
+	out := stackOut(row)
+	out.AppUpdate = s.appUpdate(row)
+	return out
+}
+
 func (s *Server) ListStacks(ctx context.Context, _ apigen.ListStacksRequestObject) (apigen.ListStacksResponseObject, error) {
 	rows, err := s.Store.ListStacks(ctx)
-	return apigen.ListStacks200JSONResponse(mapAll(rows, stackOut)), err
+	return apigen.ListStacks200JSONResponse(mapAll(rows, s.stackWithUpdate)), err
 }
 
 func (s *Server) stack(ctx context.Context, q *db.Queries, id int64) (db.Stack, error) {
@@ -132,7 +168,7 @@ func (s *Server) GetStack(ctx context.Context, in apigen.GetStackRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	out := stackOut(row)
+	out := s.stackWithUpdate(row)
 	out.Console = new(row.Recipe == "" || known && recipe.Console != nil)
 	out.Volumes = new(composeVolumes(row.Compose))
 	if out.Modules, err = s.modulesFor(ctx, row.Recipe); err != nil {
@@ -332,7 +368,7 @@ func (s *Server) buildRecipe(spec *stackSpec, in apigen.StackInput, oldEnv []ops
 	if err != nil {
 		return err
 	}
-	moduleEnv, err := storedModuleEnv(recipe, spec.modules)
+	moduleEnv, err := jobs.StoredModuleEnv(recipe, spec.modules)
 	if err != nil {
 		return err
 	}

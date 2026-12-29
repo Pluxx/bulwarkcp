@@ -17,6 +17,16 @@ DELETE FROM stacks WHERE id = ?;
 SELECT * FROM stacks WHERE background = 1 ORDER BY id;
 -- name: SetStackModules :exec
 UPDATE stacks SET modules = ?, background = ? WHERE id = ?;
+-- name: SetStackAutoUpdate :execrows
+UPDATE stacks SET auto_update = ?, auto_update_hour = ?, auto_update_at = ? WHERE id = ?;
+-- name: ListAutoUpdateStacks :many
+SELECT * FROM stacks WHERE auto_update = 1 AND state = 'active' AND recipe <> ''
+  AND NOT EXISTS (SELECT 1 FROM rebuild_items i WHERE i.kind = 'stack' AND i.name = stacks.name AND i.state NOT IN ('done', 'skipped'))
+ORDER BY auto_update_at, id;
+-- name: SetStackAutoUpdateLooked :exec
+UPDATE stacks SET auto_update_at = ? WHERE id = ?;
+-- name: SetStackFailedUpdate :exec
+UPDATE stacks SET failed_update = ? WHERE id = ?;
 -- name: CountStackJobs :one
 SELECT count(*) FROM jobs WHERE stack_id = ? AND state IN ('queued', 'running');
 -- name: AddStackRule :exec

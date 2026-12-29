@@ -126,6 +126,11 @@
   switched features, and the settings of AI, alerts and backups are only in the audit log. The history of a site ends when it is deleted for good (ADR 033).
   Settings of more than 64 KB are only compared, too. A site keeps at most 8 MB of each kind, and so do the stacks together: the oldest changes go first.
 - Docker stacks have limits for memory, CPU and processes, but none for the disk: a stack can fill it.
+- Updates of catalog apps arrive only with updates of the panel. An update without a backup plan can't bring back data that the new version has changed.
+- Savegames can be loaded for Minecraft (Java and Bedrock), Factorio, Terraria and Palworld, not for Valheim, up to 4 GB. The panel only checks that the file looks like a world; whether it fits shows when the game starts.
+- A stored token of a Factorio account can be replaced, but not removed. Without the name of the account it isn't used.
+- Settings files: the panel doesn't check what is saved. If the app no longer starts, correct the file and restart it.
+- Palworld runs with most of Docker's usual rights, because its start script can't stop the game otherwise. Its image downloads the server from Steam.
 - A log of a site is rotated early once it passes 100 MB, checked every two minutes. At most 100 such files stay, so a long flood shortens the 14 days that logs are kept.
 - While a backup replaces the files of a site, the site is offline and its scheduled commands wait.
 - The backup of the panel has the keys that sites use for their private Git repositories. Whoever took over the panel's own processes could send such a backup to a place of

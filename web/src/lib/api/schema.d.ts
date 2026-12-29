@@ -2063,6 +2063,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stacks/{id}/savegame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload one piece of a savegame; the pieces have to follow each other */
+        put: operations["uploadSavegame"];
+        /**
+         * Load the uploaded savegame into the game
+         * @description Backs the stack up if it has a backup plan, stops the game, puts the savegame in its place and starts the game again. If it doesn't get ready, the world before comes back.
+         */
+        post: operations["loadSavegame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/config-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a settings file of an app. 409 if it was changed since it was read */
+        put: operations["saveStackConfig"];
+        /** Read a settings file of an app. It may contain passwords */
+        post: operations["openStackConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/app/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update a catalog app to the version of the catalog
+         * @description Backs the stack up if it has a backup plan, starts the new version and waits until it is ready. If it isn't, the version before comes back, with its data if there is a backup.
+         */
+        post: operations["updateStackApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/app/auto-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose whether small updates of a catalog app are installed at night */
+        put: operations["setStackAutoUpdate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/wordpress-holes": {
         parameters: {
             query?: never;
@@ -4765,6 +4841,22 @@ export interface components {
             /** @description Replace the database with the dump of this release. What came after is lost. Only for admins */
             load_dump: boolean;
         };
+        /** @description A newer version of the app in the catalog. Missing for a stack that has the newest one or no app */
+        StackAppUpdate: {
+            /** @description Name of the image that changes */
+            image: string;
+            from: string;
+            /** @description The same as from if only the build is new */
+            to: string;
+            /** @description Within the same release series */
+            small: boolean;
+            /** @description This version was tried automatically and did not work */
+            failed: boolean;
+        };
+        StackAutoUpdate: {
+            enabled: boolean;
+            hour: number;
+        };
         StackImages: {
             images: components["schemas"]["StackImage"][];
             /**
@@ -5366,6 +5458,8 @@ export interface components {
             memory?: number;
             /** @description The last look found newer images. Missing: none known */
             newer_images?: boolean;
+            app_update?: components["schemas"]["StackAppUpdate"];
+            auto_update?: components["schemas"]["StackAutoUpdate"];
             console?: boolean;
             /** @description Modules that have a page for this stack, only in getStack */
             modules?: {
@@ -5878,9 +5972,29 @@ export interface components {
             default: string;
             help?: string;
             options?: string[];
+            /** @description What people see instead of the options, in the same order */
+            option_labels?: string[];
             min?: number;
             max?: number;
             required?: boolean;
+        };
+        StackConfigInput: {
+            path: string;
+        };
+        StackConfigChange: {
+            path: string;
+            text: string;
+            etag: string;
+        };
+        /** @description A settings file of the app that can be edited */
+        RecipeConfig: {
+            path: string;
+            help?: string;
+        };
+        /** @description The game takes a savegame as an upload */
+        RecipeSavegame: {
+            extensions: string[];
+            help: string;
         };
         Recipe: {
             id: string;
@@ -5898,6 +6012,8 @@ export interface components {
             fields: components["schemas"]["RecipeField"][];
             ports: components["schemas"]["StackPort"][];
             limits: components["schemas"]["Limits"];
+            savegame?: components["schemas"]["RecipeSavegame"];
+            configs?: components["schemas"]["RecipeConfig"][];
             min_memory_mb: number;
             console: boolean;
         };
@@ -10981,6 +11097,163 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["JobRef"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadSavegame: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    loadSavegame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    saveStackConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackConfigChange"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        etag: string;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    openStackConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackConfigInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text: string;
+                        etag: string;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateStackApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setStackAutoUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StackAutoUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

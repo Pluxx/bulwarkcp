@@ -100,7 +100,8 @@ func openForFirstOwner(ctx context.Context, p *panel) error {
 	// Asked again from another place: the earlier one may stay.
 	sources := append(slices.Clone(now.AllowIPs), source)
 	fmt.Fprintf(os.Stderr, "Opening the panel at %s for %s. This takes up to a minute …\n", address, source)
-	if err := applyAddress(ctx, p, address, sources); err != nil {
+	fmt.Fprintln(os.Stderr, "The limit ends when your account is complete; from then on, password and second factor protect the panel.")
+	if err := applyAddress(ctx, p, address, sources, true); err != nil {
 		if undo := goBack(context.WithoutCancel(ctx), p, now); undo != nil {
 			return errors.Join(err, undo)
 		}
@@ -110,10 +111,10 @@ func openForFirstOwner(ctx context.Context, p *panel) error {
 	return p.audit(ctx, "panel-open", address+" for "+source)
 }
 
-func applyAddress(ctx context.Context, p *panel, address string, sources []string) error {
+func applyAddress(ctx context.Context, p *panel, address string, sources []string, setup bool) error {
 	ctx, cancel := context.WithTimeout(ctx, openTime)
 	defer cancel()
-	id, err := wantAddress(ctx, p, address, sources)
+	id, err := wantAddress(ctx, p, address, sources, setup)
 	if err != nil {
 		return err
 	}
@@ -138,11 +139,12 @@ func applyAddress(ctx context.Context, p *panel, address string, sources []strin
 
 // goBack to a panel without an address also deletes the certificate that didn't work out, so that it isn't tried again later.
 func goBack(ctx context.Context, p *panel, before jobs.PanelTarget) error {
-	_, err := wantAddress(ctx, p, before.Hostname, append([]string{}, before.AllowIPs...))
+	_, err := wantAddress(ctx, p, before.Hostname, append([]string{}, before.AllowIPs...), true)
 	return err
 }
 
-func wantAddress(ctx context.Context, p *panel, address string, sources []string) (id int64, err error) {
+// wantAddress remembers with setup that the list is only for the time until there is an account.
+func wantAddress(ctx context.Context, p *panel, address string, sources []string, setup bool) (id int64, err error) {
 	title := "Open the panel at " + address
 	if address == "" {
 		title = "Make the panel local only"
@@ -151,13 +153,19 @@ func wantAddress(ctx context.Context, p *panel, address string, sources []string
 	if err != nil {
 		return 0, err
 	}
+	limit := ""
+	if setup && len(sources) > 0 {
+		limit = string(list)
+	}
 	err = p.st.Tx(ctx, func(q *db.Queries) error {
-		for key, value := range map[string]string{jobs.SettingHostnameWanted: address, jobs.SettingPanelIPs: string(list)} {
+		for key, value := range map[string]string{jobs.SettingHostnameWanted: address, jobs.SettingPanelIPs: string(list), jobs.SettingSetupIPs: limit} {
 			if err := q.SetSetting(ctx, db.SetSettingParams{Key: key, Value: value}); err != nil {
 				return err
 			}
 		}
-		id, err = jobs.Enqueue(ctx, q, p.box, jobs.Spec{Kind: "panel.apply", Title: title, Lock: jobs.CertificateLock, Actor: commandLine, Args: struct{}{}})
+		spec := jobs.ApplyPanelSpec(title)
+		spec.Actor = commandLine
+		id, err = jobs.Enqueue(ctx, q, p.box, spec)
 		return err
 	})
 	if err == nil {

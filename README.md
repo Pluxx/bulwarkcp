@@ -3,7 +3,7 @@
 A hosting panel for one Ubuntu 24.04, Ubuntu 26.04 or Debian 13 server. It puts security first, then low memory use, then features.
 
 > [!WARNING]
-> **In development (0.1.10).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
+> **In development (0.1.11).** There has been no external security audit yet. Don't use it for a server you can't afford to lose.
 
 ![Overview with alerts, sites and live charts](docs/screenshots/overview.png)
 
@@ -27,7 +27,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 | **Git deploys** | On every push, with a check of the page and a way back. ○ Previews: each branch gets a site of its own with a password |
 | **Finding faults** | Logs with search and filters, slow pages, slow database queries on demand, ○ an overview of errors with an alert for new ones |
 | **Databases** | MariaDB or PostgreSQL, with [LDB](https://github.com/Pluxx/ldb) as the web tool. ○ Redis and Memcached for single sites |
-| **Docker** ○ | Stacks with a rootless Docker of their own: Nextcloud, Matomo, Vaultwarden, Grafana, n8n, Forgejo, Minecraft and more, or your own Compose file. Image updates that go back if the stack doesn't start |
+| **Docker** ○ | Stacks with a rootless Docker of their own: Nextcloud, Matomo, Vaultwarden, Grafana, n8n, Forgejo, Minecraft, Factorio, Palworld and more, or your own Compose file. Updates that go back if the app doesn't start, on request at night by themselves. Savegame upload and an editor for the settings files of the apps |
 | **Go applications** ○ | From an image or a Git repository, built apart from everything else, with PostgreSQL, updates that go back by themselves, and earlier releases one click away. [How it works](docs/apps.md) |
 | **Speed** ○ | Page cache in nginx, PHP that stays ready, more memory for the database |
 | **Shell** ○ | A terminal in the browser and SSH for single sites, always as the user of that site |
@@ -90,13 +90,13 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 1. Get the package and `install.sh` from the [releases](https://github.com/Pluxx/bulwarkcp/releases), or build them (see [Develop](#develop)). Copy both to the server:
 
    ```sh
-   scp bulwarkcp_0.1.10_amd64.deb install.sh user@server:
+   scp bulwarkcp_0.1.11_amd64.deb install.sh user@server:
    ```
 
 2. Run the installer on the server. It asks what you want:
 
    ```sh
-   sudo sh install.sh bulwarkcp_0.1.10_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.11_amd64.deb
    ```
 
    Or without questions: add `--yes --php=8.4 --database=mariadb --ldb`. `bulwarkcp setup --help` lists all options.
@@ -151,6 +151,7 @@ More: [details for running a server](docs/operating.md), [Go applications](docs/
 | `sudo bulwarkcp unlock <email>` | Lift a sign-in lock and end all sessions |
 | `sudo bulwarkcp reset-2fa <email>` | Remove a lost second factor. Replaces the password, too, if somebody else has it and guesses codes |
 | `sudo bulwarkcp repair` | Compare services, files and sites with the settings of the panel. `--fix` puts right what differs |
+| `sudo bulwarkcp access [everyone\|<address>…]` | Show or replace who may open the sign-in page: the way back in after your address has changed |
 | `sudo bulwarkcp clear-blocks` | Let blocked countries and networks in again |
 | `sudo bulwarkcp restore-panel` | Bring accounts, settings and secrets of the panel back from its backup, also on a new server. `--undo` goes back |
 | `sudo bulwarkcp update` | Update the panel, once a signed repository is set up. It goes back if the new version doesn't work |

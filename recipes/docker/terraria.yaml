@@ -23,6 +23,11 @@ console:
   stdin: true
 env:
   SERVER_PASSWORD: "{{.password}}"
+savegame:
+  volume: worlds
+  path: "{{.world}}.wld"
+  extensions: [.wld]
+  help: The .wld file from the folder Worlds of the game.
 compose: |
   services:
     terraria:

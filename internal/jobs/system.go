@@ -15,8 +15,10 @@ const (
 	SettingHostname       = "hostname"
 	SettingHostnameWanted = "hostname_wanted"
 	SettingPanelIPs       = "panel_ips"
-	SettingACMEEmail      = "acme_email"
-	SettingACMEStaging    = "acme_staging"
+	// SettingSetupIPs is the list that setup-link made, only until the first account is complete.
+	SettingSetupIPs    = "panel_ips_setup"
+	SettingACMEEmail   = "acme_email"
+	SettingACMEStaging = "acme_staging"
 	// SettingCertificatesOff is "1" while sites get no certificate by themselves. Those that work are still renewed.
 	SettingCertificatesOff = "certificates_off"
 	SettingAutoUpdates     = "auto_security_updates"

@@ -4260,6 +4260,181 @@ type StackUpdateOut struct {
 	WentBack bool     `json:"went_back"`
 }
 
+type StackSaveWriteIn struct {
+	Name   string `json:"name"`
+	Offset int64  `json:"offset"`
+	Data   []byte `json:"data"`
+}
+
+func (v StackSaveWriteIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if v.Offset < 0 {
+		return validate.Errorf("offset", "too small")
+	}
+	if len(v.Data) > 524288 {
+		return validate.Errorf("data", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackSaveWriteIn) Redact() StackSaveWriteIn {
+	v.Data = nil
+	return v
+}
+
+type StackSaveWriteOut struct {
+}
+
+type StackSaveLoadIn struct {
+	Name     string   `json:"name"`
+	Volume   string   `json:"volume"`
+	Path     string   `json:"path"`
+	Marker   string   `json:"marker,omitempty"`
+	Siblings []string `json:"siblings,omitempty"`
+}
+
+func (v StackSaveLoadIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.SaveVolume(v.Volume); err != nil {
+		return validate.Wrap("volume", err)
+	}
+	if err := validate.SavePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	if v.Marker != "" {
+		if err := validate.SaveMarker(v.Marker); err != nil {
+			return validate.Wrap("marker", err)
+		}
+	}
+	if n := len(v.Siblings); n < 0 || n > 4 {
+		return validate.Errorf("siblings", "wrong number of entries")
+	}
+	for _, x := range v.Siblings {
+		if err := validate.SaveEnding(x); err != nil {
+			return validate.Wrap("siblings", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackSaveLoadIn) Redact() StackSaveLoadIn {
+	return v
+}
+
+type StackSaveLoadOut struct {
+}
+
+type StackSaveEndIn struct {
+	Name string `json:"name"`
+	Keep bool   `json:"keep"`
+}
+
+func (v StackSaveEndIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackSaveEndIn) Redact() StackSaveEndIn {
+	return v
+}
+
+type StackSaveEndOut struct {
+}
+
+type StackConfigReadIn struct {
+	Name   string `json:"name"`
+	Volume string `json:"volume"`
+	Path   string `json:"path"`
+}
+
+func (v StackConfigReadIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.SaveVolume(v.Volume); err != nil {
+		return validate.Wrap("volume", err)
+	}
+	if err := validate.SavePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackConfigReadIn) Redact() StackConfigReadIn {
+	return v
+}
+
+type StackConfigReadOut struct {
+	Text []byte `json:"text"`
+	ETag string `json:"etag"`
+}
+
+type StackConfigWriteIn struct {
+	Name   string `json:"name"`
+	Volume string `json:"volume"`
+	Path   string `json:"path"`
+	ETag   string `json:"etag"`
+	Text   []byte `json:"text"`
+}
+
+func (v StackConfigWriteIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.SaveVolume(v.Volume); err != nil {
+		return validate.Wrap("volume", err)
+	}
+	if err := validate.SavePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	if err := validate.ETag(v.ETag); err != nil {
+		return validate.Wrap("etag", err)
+	}
+	if len(v.Text) > 1048576 {
+		return validate.Errorf("text", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackConfigWriteIn) Redact() StackConfigWriteIn {
+	v.Text = nil
+	return v
+}
+
+type StackConfigWriteOut struct {
+	ETag string `json:"etag"`
+}
+
+type StackDropOldImagesIn struct {
+	Name string `json:"name"`
+}
+
+func (v StackDropOldImagesIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackDropOldImagesIn) Redact() StackDropOldImagesIn {
+	return v
+}
+
+type StackDropOldImagesOut struct {
+}
+
 type StackBackupIn struct {
 	Name        string         `json:"name"`
 	Repository  string         `json:"repository"`
@@ -5754,6 +5929,18 @@ type Handler interface {
 	StackImages(ctx context.Context, in StackImagesIn) (StackImagesOut, error)
 	// StackUpdate: Pull newer images, start the stack with them and go back to the old ones if it does not run.
 	StackUpdate(ctx context.Context, in StackUpdateIn) (StackUpdateOut, error)
+	// StackSaveWrite: Take one piece of an uploaded savegame. offset 0 starts it.
+	StackSaveWrite(ctx context.Context, in StackSaveWriteIn) (StackSaveWriteOut, error)
+	// StackSaveLoad: Put the uploaded savegame into a volume of the stack. The containers stop meanwhile and what was there before is kept until stack.save_end.
+	StackSaveLoad(ctx context.Context, in StackSaveLoadIn) (StackSaveLoadOut, error)
+	// StackSaveEnd: Keep the savegame or bring back what was there before it.
+	StackSaveEnd(ctx context.Context, in StackSaveEndIn) (StackSaveEndOut, error)
+	// StackConfigRead: Read a settings file of an app from a volume. It may contain passwords.
+	StackConfigRead(ctx context.Context, in StackConfigReadIn) (StackConfigReadOut, error)
+	// StackConfigWrite: Replace a settings file of an app, if it still has this etag.
+	StackConfigWrite(ctx context.Context, in StackConfigWriteIn) (StackConfigWriteOut, error)
+	// StackDropOldImages: Delete the images of a stack that no container uses. Images with a tag stay.
+	StackDropOldImages(ctx context.Context, in StackDropOldImagesIn) (StackDropOldImagesOut, error)
 	// StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.
 	StackBackup(ctx context.Context, in StackBackupIn) (StackBackupOut, error)
 	// StackBackupList: Snapshots of a stack.
@@ -5942,6 +6129,12 @@ func Table(h Handler) map[string]Op {
 		"stack.logs":                define(false, 30*time.Second, h.StackLogs),
 		"stack.images":              define(false, 300*time.Second, h.StackImages),
 		"stack.update":              define(true, 3000*time.Second, h.StackUpdate),
+		"stack.save_write":          define(true, 30*time.Second, h.StackSaveWrite),
+		"stack.save_load":           define(true, 3600*time.Second, h.StackSaveLoad),
+		"stack.save_end":            define(true, 3600*time.Second, h.StackSaveEnd),
+		"stack.config_read":         define(false, 30*time.Second, h.StackConfigRead),
+		"stack.config_write":        define(true, 30*time.Second, h.StackConfigWrite),
+		"stack.drop_old_images":     define(true, 300*time.Second, h.StackDropOldImages),
 		"stack.backup":              define(true, 14400*time.Second, h.StackBackup),
 		"stack.backup_list":         define(false, 120*time.Second, h.StackBackupList),
 		"stack.restore":             define(true, 14400*time.Second, h.StackRestore),
@@ -6552,6 +6745,36 @@ func (c *Client) StackImages(ctx context.Context, in StackImagesIn) (StackImages
 // StackUpdate: Pull newer images, start the stack with them and go back to the old ones if it does not run.
 func (c *Client) StackUpdate(ctx context.Context, in StackUpdateIn) (StackUpdateOut, error) {
 	return call[StackUpdateIn, StackUpdateOut](ctx, c, "stack.update", 3000*time.Second, in)
+}
+
+// StackSaveWrite: Take one piece of an uploaded savegame. offset 0 starts it.
+func (c *Client) StackSaveWrite(ctx context.Context, in StackSaveWriteIn) (StackSaveWriteOut, error) {
+	return call[StackSaveWriteIn, StackSaveWriteOut](ctx, c, "stack.save_write", 30*time.Second, in)
+}
+
+// StackSaveLoad: Put the uploaded savegame into a volume of the stack. The containers stop meanwhile and what was there before is kept until stack.save_end.
+func (c *Client) StackSaveLoad(ctx context.Context, in StackSaveLoadIn) (StackSaveLoadOut, error) {
+	return call[StackSaveLoadIn, StackSaveLoadOut](ctx, c, "stack.save_load", 3600*time.Second, in)
+}
+
+// StackSaveEnd: Keep the savegame or bring back what was there before it.
+func (c *Client) StackSaveEnd(ctx context.Context, in StackSaveEndIn) (StackSaveEndOut, error) {
+	return call[StackSaveEndIn, StackSaveEndOut](ctx, c, "stack.save_end", 3600*time.Second, in)
+}
+
+// StackConfigRead: Read a settings file of an app from a volume. It may contain passwords.
+func (c *Client) StackConfigRead(ctx context.Context, in StackConfigReadIn) (StackConfigReadOut, error) {
+	return call[StackConfigReadIn, StackConfigReadOut](ctx, c, "stack.config_read", 30*time.Second, in)
+}
+
+// StackConfigWrite: Replace a settings file of an app, if it still has this etag.
+func (c *Client) StackConfigWrite(ctx context.Context, in StackConfigWriteIn) (StackConfigWriteOut, error) {
+	return call[StackConfigWriteIn, StackConfigWriteOut](ctx, c, "stack.config_write", 30*time.Second, in)
+}
+
+// StackDropOldImages: Delete the images of a stack that no container uses. Images with a tag stay.
+func (c *Client) StackDropOldImages(ctx context.Context, in StackDropOldImagesIn) (StackDropOldImagesOut, error) {
+	return call[StackDropOldImagesIn, StackDropOldImagesOut](ctx, c, "stack.drop_old_images", 300*time.Second, in)
 }
 
 // StackBackup: Encrypted restic snapshot of the volumes and project files of a stack. Containers that it stops run again afterwards, also after an error.

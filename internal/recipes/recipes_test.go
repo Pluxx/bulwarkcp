@@ -33,7 +33,7 @@ func recipe(t *testing.T, id string) Recipe {
 
 func TestCatalog(t *testing.T) {
 	want := []string{
-		"factorio", "forgejo", "grafana", "matomo", "minecraft-bedrock", "minecraft-java", "n8n", "nextcloud",
+		"factorio", "forgejo", "grafana", "matomo", "minecraft-bedrock", "minecraft-java", "n8n", "nextcloud", "palworld",
 		"plausible", "terraria", "umami", "uptime-kuma", "valheim", "vaultwarden",
 	}
 	var got []string
@@ -150,7 +150,7 @@ func TestSecretsStayOutOfCompose(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range r.Fields {
-			if f.Type != "password" {
+			if f.Type != "password" || f.Optional {
 				continue
 			}
 			secret := p.Values[f.Name]

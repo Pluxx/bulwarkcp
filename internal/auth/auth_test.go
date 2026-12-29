@@ -144,9 +144,13 @@ func TestSessionLifetime(t *testing.T) {
 	if p, err := s.Session(t.Context(), next, ""); err == nil && p != nil && s.RecentlyConfirmed(p.Session) {
 		t.Fatal("still confirmed after an hour")
 	}
-	*now = now.Add(365 * 24 * time.Hour)
+	*now = now.Add(29 * 24 * time.Hour)
+	if p, err := s.Session(t.Context(), next, ""); err != nil || p == nil {
+		t.Fatalf("signed out within 30 days: %v %v", p, err)
+	}
+	*now = now.Add(24 * time.Hour)
 	if p, err := s.Session(t.Context(), next, ""); err != nil || p != nil {
-		t.Fatalf("a session lives for a year: %v %v", p, err)
+		t.Fatalf("a session lives longer than 30 days, even though it is used: %v %v", p, err)
 	}
 }
 

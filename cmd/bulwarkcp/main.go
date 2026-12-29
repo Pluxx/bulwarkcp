@@ -30,6 +30,7 @@ const usage = `Usage: bulwarkcp <command>
   unlock <email>         lift a sign-in lock and end all sessions of an account
   reset-2fa <email>      remove the second factor and the API tokens of an account; replaces the password if somebody guesses codes behind it
   entrance [on|off|new]  show, switch or replace the secret address of the panel
+  access [everyone|<address>…]  show or replace who may open the sign-in page
   clear-blocks           let blocked countries and networks in again
   update [--check]       update BulwarkCP, and go back if the new version doesn't work
   repair [--fix]         compare services, files and sites with the settings of the panel, and put right what differs
@@ -68,6 +69,7 @@ var commands = map[string]command{
 	"unlock":       {1, time.Minute, unlock},
 	"reset-2fa":    {1, time.Minute, resetSecondFactor},
 	"entrance":     {-1, time.Minute, changeEntrance},
+	"access":       {-1, openTime + time.Minute, changeAccess},
 	"clear-blocks": {0, time.Minute, clearBlocks},
 	"update":       {-1, updateTimeout, update},
 	"repair":       {-1, repairTimeout, repair},

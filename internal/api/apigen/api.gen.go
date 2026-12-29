@@ -5649,11 +5649,12 @@ type RebuildItemState string
 
 // Recipe defines model for Recipe.
 type Recipe struct {
-	Category    RecipeCategory `json:"category"`
-	Console     bool           `json:"console"`
-	Description string         `json:"description"`
-	Docs        string         `json:"docs"`
-	Fields      []RecipeField  `json:"fields"`
+	Category    RecipeCategory  `json:"category"`
+	Configs     *[]RecipeConfig `json:"configs,omitempty"`
+	Console     bool            `json:"console"`
+	Description string          `json:"description"`
+	Docs        string          `json:"docs"`
+	Fields      []RecipeField   `json:"fields"`
 
 	// FirstLogin first_visitor: whoever opens the app first becomes its admin, so set it up before connecting a domain
 	FirstLogin  RecipeFirstLogin `json:"first_login"`
@@ -5663,6 +5664,9 @@ type Recipe struct {
 	Name        string           `json:"name"`
 	Notes       []string         `json:"notes"`
 	Ports       []StackPort      `json:"ports"`
+
+	// Savegame The game takes a savegame as an upload
+	Savegame *RecipeSavegame `json:"savegame,omitempty"`
 }
 
 // RecipeCategory defines model for Recipe.Category.
@@ -5671,21 +5675,36 @@ type RecipeCategory string
 // RecipeFirstLogin first_visitor: whoever opens the app first becomes its admin, so set it up before connecting a domain
 type RecipeFirstLogin string
 
+// RecipeConfig A settings file of the app that can be edited
+type RecipeConfig struct {
+	Help *string `json:"help,omitempty"`
+	Path string  `json:"path"`
+}
+
 // RecipeField defines model for RecipeField.
 type RecipeField struct {
-	Default  string          `json:"default"`
-	Help     *string         `json:"help,omitempty"`
-	Label    string          `json:"label"`
-	Max      *int            `json:"max,omitempty"`
-	Min      *int            `json:"min,omitempty"`
-	Name     string          `json:"name"`
-	Options  *[]string       `json:"options,omitempty"`
-	Required *bool           `json:"required,omitempty"`
-	Type     RecipeFieldType `json:"type"`
+	Default string  `json:"default"`
+	Help    *string `json:"help,omitempty"`
+	Label   string  `json:"label"`
+	Max     *int    `json:"max,omitempty"`
+	Min     *int    `json:"min,omitempty"`
+	Name    string  `json:"name"`
+
+	// OptionLabels What people see instead of the options, in the same order
+	OptionLabels *[]string       `json:"option_labels,omitempty"`
+	Options      *[]string       `json:"options,omitempty"`
+	Required     *bool           `json:"required,omitempty"`
+	Type         RecipeFieldType `json:"type"`
 }
 
 // RecipeFieldType defines model for RecipeField.Type.
 type RecipeFieldType string
+
+// RecipeSavegame The game takes a savegame as an upload
+type RecipeSavegame struct {
+	Extensions []string `json:"extensions"`
+	Help       string   `json:"help"`
+}
 
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
@@ -6334,10 +6353,13 @@ type SSHSettingsRootLogin string
 
 // Stack defines model for Stack.
 type Stack struct {
-	Compose    *string      `json:"compose,omitempty"`
-	Console    *bool        `json:"console,omitempty"`
-	Containers *[]Container `json:"containers,omitempty"`
-	CreatedAt  int64        `json:"created_at"`
+	// AppUpdate A newer version of the app in the catalog. Missing for a stack that has the newest one or no app
+	AppUpdate  *StackAppUpdate  `json:"app_update,omitempty"`
+	AutoUpdate *StackAutoUpdate `json:"auto_update,omitempty"`
+	Compose    *string          `json:"compose,omitempty"`
+	Console    *bool            `json:"console,omitempty"`
+	Containers *[]Container     `json:"containers,omitempty"`
+	CreatedAt  int64            `json:"created_at"`
 
 	// Env Names of the stored variables; values are never returned
 	Env *[]EnvVar `json:"env,omitempty"`
@@ -6380,6 +6402,28 @@ type StackAction struct {
 // StackActionAction defines model for StackAction.Action.
 type StackActionAction string
 
+// StackAppUpdate A newer version of the app in the catalog. Missing for a stack that has the newest one or no app
+type StackAppUpdate struct {
+	// Failed This version was tried automatically and did not work
+	Failed bool   `json:"failed"`
+	From   string `json:"from"`
+
+	// Image Name of the image that changes
+	Image string `json:"image"`
+
+	// Small Within the same release series
+	Small bool `json:"small"`
+
+	// To The same as from if only the build is new
+	To string `json:"to"`
+}
+
+// StackAutoUpdate defines model for StackAutoUpdate.
+type StackAutoUpdate struct {
+	Enabled bool `json:"enabled"`
+	Hour    int  `json:"hour"`
+}
+
 // StackBackup defines model for StackBackup.
 type StackBackup struct {
 	ID string `json:"id"`
@@ -6412,6 +6456,18 @@ type StackBackupPlan struct {
 	Stop        bool   `json:"stop"`
 	StoredBytes *int64 `json:"stored_bytes,omitempty"`
 	TargetID    int64  `json:"target_id"`
+}
+
+// StackConfigChange defines model for StackConfigChange.
+type StackConfigChange struct {
+	Etag string `json:"etag"`
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
+// StackConfigInput defines model for StackConfigInput.
+type StackConfigInput struct {
+	Path string `json:"path"`
 }
 
 // StackField defines model for StackField.
@@ -7151,6 +7207,11 @@ type GetStackLogsParams struct {
 	Q     *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// UploadSavegameParams defines parameters for UploadSavegame.
+type UploadSavegameParams struct {
+	Offset int64 `form:"offset" json:"offset"`
+}
+
 // ReadSystemLogParams defines parameters for ReadSystemLog.
 type ReadSystemLogParams struct {
 	Source   *string                      `form:"source,omitempty" json:"source,omitempty"`
@@ -7462,11 +7523,20 @@ type UpdateStackJSONRequestBody = StackInput
 // ControlStackJSONRequestBody defines body for ControlStack for application/json ContentType.
 type ControlStackJSONRequestBody = StackAction
 
+// SetStackAutoUpdateJSONRequestBody defines body for SetStackAutoUpdate for application/json ContentType.
+type SetStackAutoUpdateJSONRequestBody = StackAutoUpdate
+
 // SetStackBackupPlanJSONRequestBody defines body for SetStackBackupPlan for application/json ContentType.
 type SetStackBackupPlanJSONRequestBody = StackBackupPlan
 
 // RestoreStackBackupJSONRequestBody defines body for RestoreStackBackup for application/json ContentType.
 type RestoreStackBackupJSONRequestBody = StackRestoreInput
+
+// OpenStackConfigJSONRequestBody defines body for OpenStackConfig for application/json ContentType.
+type OpenStackConfigJSONRequestBody = StackConfigInput
+
+// SaveStackConfigJSONRequestBody defines body for SaveStackConfig for application/json ContentType.
+type SaveStackConfigJSONRequestBody = StackConfigChange
 
 // StackConsoleJSONRequestBody defines body for StackConsole for application/json ContentType.
 type StackConsoleJSONRequestBody = ConsoleInput
@@ -8316,6 +8386,12 @@ type ServerInterface interface {
 	// ControlStack Start, stop, restart or update
 	// (POST /stacks/{id}/action)
 	ControlStack(w http.ResponseWriter, r *http.Request, id int64)
+	// SetStackAutoUpdate Choose whether small updates of a catalog app are installed at night
+	// (PUT /stacks/{id}/app/auto-update)
+	SetStackAutoUpdate(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateStackApp Update a catalog app to the version of the catalog
+	// (POST /stacks/{id}/app/update)
+	UpdateStackApp(w http.ResponseWriter, r *http.Request, id int64)
 	// DeleteStackBackupPlan Remove the backup schedule of a stack. Its snapshots stay at the target
 	// (DELETE /stacks/{id}/backup-plan)
 	DeleteStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64)
@@ -8334,6 +8410,12 @@ type ServerInterface interface {
 	// RestoreStackBackup Replace the data of a stack with a snapshot
 	// (POST /stacks/{id}/backups/restore)
 	RestoreStackBackup(w http.ResponseWriter, r *http.Request, id int64)
+	// OpenStackConfig Read a settings file of an app. It may contain passwords
+	// (POST /stacks/{id}/config-file)
+	OpenStackConfig(w http.ResponseWriter, r *http.Request, id int64)
+	// SaveStackConfig Replace a settings file of an app. 409 if it was changed since it was read
+	// (PUT /stacks/{id}/config-file)
+	SaveStackConfig(w http.ResponseWriter, r *http.Request, id int64)
 	// StackConsole Send a command to the console
 	// (POST /stacks/{id}/console)
 	StackConsole(w http.ResponseWriter, r *http.Request, id int64)
@@ -8355,6 +8437,12 @@ type ServerInterface interface {
 	// ApplyStackModule Carry out a change that showStackModule returned
 	// (POST /stacks/{id}/modules/{module}/apply)
 	ApplyStackModule(w http.ResponseWriter, r *http.Request, id int64, module ModuleName)
+	// LoadSavegame Load the uploaded savegame into the game
+	// (POST /stacks/{id}/savegame)
+	LoadSavegame(w http.ResponseWriter, r *http.Request, id int64)
+	// UploadSavegame Upload one piece of a savegame; the pieces have to follow each other
+	// (PUT /stacks/{id}/savegame)
+	UploadSavegame(w http.ResponseWriter, r *http.Request, id int64, params UploadSavegameParams)
 	// ShowStackSecrets Show the variables of a stack with their values, generated passwords included
 	// (POST /stacks/{id}/secrets)
 	ShowStackSecrets(w http.ResponseWriter, r *http.Request, id int64)
@@ -14885,6 +14973,58 @@ func (siw *ServerInterfaceWrapper) ControlStack(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// SetStackAutoUpdate operation middleware
+func (siw *ServerInterfaceWrapper) SetStackAutoUpdate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetStackAutoUpdate(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateStackApp operation middleware
+func (siw *ServerInterfaceWrapper) UpdateStackApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateStackApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteStackBackupPlan operation middleware
 func (siw *ServerInterfaceWrapper) DeleteStackBackupPlan(w http.ResponseWriter, r *http.Request) {
 
@@ -15032,6 +15172,58 @@ func (siw *ServerInterfaceWrapper) RestoreStackBackup(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreStackBackup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenStackConfig operation middleware
+func (siw *ServerInterfaceWrapper) OpenStackConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenStackConfig(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveStackConfig operation middleware
+func (siw *ServerInterfaceWrapper) SaveStackConfig(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveStackConfig(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15261,6 +15453,74 @@ func (siw *ServerInterfaceWrapper) ApplyStackModule(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ApplyStackModule(w, r, id, module)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoadSavegame operation middleware
+func (siw *ServerInterfaceWrapper) LoadSavegame(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoadSavegame(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadSavegame operation middleware
+func (siw *ServerInterfaceWrapper) UploadSavegame(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UploadSavegameParams
+
+	// ------------- Required query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadSavegame(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16386,6 +16646,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/images", wrapper.GetStackImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images", wrapper.CheckStackImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images/update", wrapper.UpdateStackImages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/savegame", wrapper.LoadSavegame)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/stacks/{id}/savegame", wrapper.UploadSavegame)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/config-file", wrapper.OpenStackConfig)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/stacks/{id}/config-file", wrapper.SaveStackConfig)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/app/update", wrapper.UpdateStackApp)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/stacks/{id}/app/auto-update", wrapper.SetStackAutoUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security/wordpress-holes", wrapper.GetWordPressHoles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/security/wordpress-holes", wrapper.CheckWordPressHoles)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/security/wordpress-holes", wrapper.SetWordPressHoles)
@@ -26466,6 +26732,79 @@ func (response ControlStackdefaultJSONResponse) VisitControlStackResponse(w http
 	return err
 }
 
+type SetStackAutoUpdateRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetStackAutoUpdateJSONRequestBody
+}
+
+type SetStackAutoUpdateResponseObject interface {
+	VisitSetStackAutoUpdateResponse(w http.ResponseWriter) error
+}
+
+type SetStackAutoUpdate204Response struct {
+}
+
+func (response SetStackAutoUpdate204Response) VisitSetStackAutoUpdateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetStackAutoUpdatedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetStackAutoUpdatedefaultJSONResponse) VisitSetStackAutoUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStackAppRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type UpdateStackAppResponseObject interface {
+	VisitUpdateStackAppResponse(w http.ResponseWriter) error
+}
+
+type UpdateStackApp202JSONResponse JobRef
+
+func (response UpdateStackApp202JSONResponse) VisitUpdateStackAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStackAppdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateStackAppdefaultJSONResponse) VisitUpdateStackAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteStackBackupPlanRequestObject struct {
 	ID int64 `json:"id"`
 }
@@ -26685,6 +27024,91 @@ type RestoreStackBackupdefaultJSONResponse struct {
 }
 
 func (response RestoreStackBackupdefaultJSONResponse) VisitRestoreStackBackupResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenStackConfigRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *OpenStackConfigJSONRequestBody
+}
+
+type OpenStackConfigResponseObject interface {
+	VisitOpenStackConfigResponse(w http.ResponseWriter) error
+}
+
+type OpenStackConfig200JSONResponse struct {
+	Etag string `json:"etag"`
+	Text string `json:"text"`
+}
+
+func (response OpenStackConfig200JSONResponse) VisitOpenStackConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenStackConfigdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response OpenStackConfigdefaultJSONResponse) VisitOpenStackConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStackConfigRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SaveStackConfigJSONRequestBody
+}
+
+type SaveStackConfigResponseObject interface {
+	VisitSaveStackConfigResponse(w http.ResponseWriter) error
+}
+
+type SaveStackConfig200JSONResponse struct {
+	Etag string `json:"etag"`
+}
+
+func (response SaveStackConfig200JSONResponse) VisitSaveStackConfigResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStackConfigdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SaveStackConfigdefaultJSONResponse) VisitSaveStackConfigResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -26964,6 +27388,80 @@ type ApplyStackModuledefaultJSONResponse struct {
 }
 
 func (response ApplyStackModuledefaultJSONResponse) VisitApplyStackModuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadSavegameRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type LoadSavegameResponseObject interface {
+	VisitLoadSavegameResponse(w http.ResponseWriter) error
+}
+
+type LoadSavegame202JSONResponse JobRef
+
+func (response LoadSavegame202JSONResponse) VisitLoadSavegameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadSavegamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response LoadSavegamedefaultJSONResponse) VisitLoadSavegameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadSavegameRequestObject struct {
+	ID     int64 `json:"id"`
+	Params UploadSavegameParams
+	Body   io.Reader
+}
+
+type UploadSavegameResponseObject interface {
+	VisitUploadSavegameResponse(w http.ResponseWriter) error
+}
+
+type UploadSavegame204Response struct {
+}
+
+func (response UploadSavegame204Response) VisitUploadSavegameResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UploadSavegamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UploadSavegamedefaultJSONResponse) VisitUploadSavegameResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -29492,6 +29990,12 @@ type StrictServerInterface interface {
 	// ControlStack Start, stop, restart or update
 	// (POST /stacks/{id}/action)
 	ControlStack(ctx context.Context, request ControlStackRequestObject) (ControlStackResponseObject, error)
+	// SetStackAutoUpdate Choose whether small updates of a catalog app are installed at night
+	// (PUT /stacks/{id}/app/auto-update)
+	SetStackAutoUpdate(ctx context.Context, request SetStackAutoUpdateRequestObject) (SetStackAutoUpdateResponseObject, error)
+	// UpdateStackApp Update a catalog app to the version of the catalog
+	// (POST /stacks/{id}/app/update)
+	UpdateStackApp(ctx context.Context, request UpdateStackAppRequestObject) (UpdateStackAppResponseObject, error)
 	// DeleteStackBackupPlan Remove the backup schedule of a stack. Its snapshots stay at the target
 	// (DELETE /stacks/{id}/backup-plan)
 	DeleteStackBackupPlan(ctx context.Context, request DeleteStackBackupPlanRequestObject) (DeleteStackBackupPlanResponseObject, error)
@@ -29510,6 +30014,12 @@ type StrictServerInterface interface {
 	// RestoreStackBackup Replace the data of a stack with a snapshot
 	// (POST /stacks/{id}/backups/restore)
 	RestoreStackBackup(ctx context.Context, request RestoreStackBackupRequestObject) (RestoreStackBackupResponseObject, error)
+	// OpenStackConfig Read a settings file of an app. It may contain passwords
+	// (POST /stacks/{id}/config-file)
+	OpenStackConfig(ctx context.Context, request OpenStackConfigRequestObject) (OpenStackConfigResponseObject, error)
+	// SaveStackConfig Replace a settings file of an app. 409 if it was changed since it was read
+	// (PUT /stacks/{id}/config-file)
+	SaveStackConfig(ctx context.Context, request SaveStackConfigRequestObject) (SaveStackConfigResponseObject, error)
 	// StackConsole Send a command to the console
 	// (POST /stacks/{id}/console)
 	StackConsole(ctx context.Context, request StackConsoleRequestObject) (StackConsoleResponseObject, error)
@@ -29531,6 +30041,12 @@ type StrictServerInterface interface {
 	// ApplyStackModule Carry out a change that showStackModule returned
 	// (POST /stacks/{id}/modules/{module}/apply)
 	ApplyStackModule(ctx context.Context, request ApplyStackModuleRequestObject) (ApplyStackModuleResponseObject, error)
+	// LoadSavegame Load the uploaded savegame into the game
+	// (POST /stacks/{id}/savegame)
+	LoadSavegame(ctx context.Context, request LoadSavegameRequestObject) (LoadSavegameResponseObject, error)
+	// UploadSavegame Upload one piece of a savegame; the pieces have to follow each other
+	// (PUT /stacks/{id}/savegame)
+	UploadSavegame(ctx context.Context, request UploadSavegameRequestObject) (UploadSavegameResponseObject, error)
 	// ShowStackSecrets Show the variables of a stack with their values, generated passwords included
 	// (POST /stacks/{id}/secrets)
 	ShowStackSecrets(ctx context.Context, request ShowStackSecretsRequestObject) (ShowStackSecretsResponseObject, error)
@@ -36962,6 +37478,65 @@ func (sh *strictHandler) ControlStack(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// SetStackAutoUpdate operation middleware
+func (sh *strictHandler) SetStackAutoUpdate(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetStackAutoUpdateRequestObject
+
+	request.ID = id
+
+	var body SetStackAutoUpdateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetStackAutoUpdate(ctx, request.(SetStackAutoUpdateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetStackAutoUpdate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetStackAutoUpdateResponseObject); ok {
+		if err := validResponse.VisitSetStackAutoUpdateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateStackApp operation middleware
+func (sh *strictHandler) UpdateStackApp(w http.ResponseWriter, r *http.Request, id int64) {
+	var request UpdateStackAppRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateStackApp(ctx, request.(UpdateStackAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateStackApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateStackAppResponseObject); ok {
+		if err := validResponse.VisitUpdateStackAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteStackBackupPlan operation middleware
 func (sh *strictHandler) DeleteStackBackupPlan(w http.ResponseWriter, r *http.Request, id int64) {
 	var request DeleteStackBackupPlanRequestObject
@@ -37125,6 +37700,72 @@ func (sh *strictHandler) RestoreStackBackup(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreStackBackupResponseObject); ok {
 		if err := validResponse.VisitRestoreStackBackupResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenStackConfig operation middleware
+func (sh *strictHandler) OpenStackConfig(w http.ResponseWriter, r *http.Request, id int64) {
+	var request OpenStackConfigRequestObject
+
+	request.ID = id
+
+	var body OpenStackConfigJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OpenStackConfig(ctx, request.(OpenStackConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenStackConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenStackConfigResponseObject); ok {
+		if err := validResponse.VisitOpenStackConfigResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveStackConfig operation middleware
+func (sh *strictHandler) SaveStackConfig(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SaveStackConfigRequestObject
+
+	request.ID = id
+
+	var body SaveStackConfigJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveStackConfig(ctx, request.(SaveStackConfigRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveStackConfig")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveStackConfigResponseObject); ok {
+		if err := validResponse.VisitSaveStackConfigResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -37331,6 +37972,61 @@ func (sh *strictHandler) ApplyStackModule(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApplyStackModuleResponseObject); ok {
 		if err := validResponse.VisitApplyStackModuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoadSavegame operation middleware
+func (sh *strictHandler) LoadSavegame(w http.ResponseWriter, r *http.Request, id int64) {
+	var request LoadSavegameRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoadSavegame(ctx, request.(LoadSavegameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoadSavegame")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoadSavegameResponseObject); ok {
+		if err := validResponse.VisitLoadSavegameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadSavegame operation middleware
+func (sh *strictHandler) UploadSavegame(w http.ResponseWriter, r *http.Request, id int64, params UploadSavegameParams) {
+	var request UploadSavegameRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadSavegame(ctx, request.(UploadSavegameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadSavegame")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadSavegameResponseObject); ok {
+		if err := validResponse.VisitUploadSavegameResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

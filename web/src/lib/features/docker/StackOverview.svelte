@@ -12,6 +12,7 @@
   import State from '#lib/ui/State.svelte';
   import RecipeNotes from './RecipeNotes.svelte';
   import StackImages from './StackImages.svelte';
+  import StackUpdate from './StackUpdate.svelte';
   import type { Recipe, Stack } from './stack.ts';
   import { coresText, memoryText, portName, reach } from './words.ts';
 
@@ -43,6 +44,7 @@
         <p class="px-4 py-3 text-[13px] text-muted">{stack.containers || stack.state !== 'active' ? t('noContainers') : t('unknown')}</p>
       {/if}
     </Section>
+    {#if recipe && !owned}<StackUpdate {stack} />{/if}
     {#if allowed('getStackImages') && !owned}<StackImages {stack} />{/if}
   </div>
   <div class="grid gap-4">

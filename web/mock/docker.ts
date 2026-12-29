@@ -1,4 +1,5 @@
 import type { components } from '../src/lib/api/schema.d.ts';
+import { perWorld } from './shared.ts';
 import { find, MockError, startJob, type Handler } from './handlers.ts';
 
 type S = components['schemas'];
@@ -12,7 +13,7 @@ const RECIPES = [
   recipe('minecraft-java', 'Minecraft Java', 'game', 'Minecraft server for the Java Edition, with Paper, Fabric, Forge and other server types.', 3072, [game(25565, 'tcp')], [
     { name: 'eula', label: 'I accept the Minecraft EULA', type: 'bool', default: '', required: true, help: 'https://www.minecraft.net/eula' },
     { name: 'motd', label: 'Message of the day', type: 'text', default: 'A Minecraft server on BulwarkCP', max: 100 },
-    { name: 'type', label: 'Server type', type: 'select', default: 'PAPER', options: ['VANILLA', 'PAPER', 'FABRIC'] },
+    { name: 'type', label: 'Server type', type: 'select', default: 'PAPER', options: ['VANILLA', 'PAPER', 'FABRIC'], option_labels: ['Vanilla', 'Paper', 'Fabric'] },
     { name: 'max_players', label: 'Players', type: 'int', default: '20', min: 1, max: 500 },
   ], true),
   recipe('valheim', 'Valheim', 'game', 'Valheim server that updates itself and saves its world every hour.', 6144, [game(2456, 'udp')], [{ name: 'password', label: 'Password', type: 'password', default: '' }]),
@@ -33,7 +34,32 @@ function lint(compose: string): S['ComposeFinding'][] {
   ];
 }
 
+const { get: filesOf } = perWorld(() => new Map([['server.properties', 'difficulty=normal\nview-distance=10\n']]));
+Object.assign(RECIPES[0]!, { savegame: { extensions: ['.zip'], help: 'A ZIP file of the folder of the world, which has the file level.dat in it.' }, configs: [{ path: 'server.properties', help: 'Settings that the form has too are set again at each start' }, { path: 'bukkit.yml', help: 'Only with Paper and similar servers' }] } satisfies Partial<S['Recipe']>);
 export const dockerHandlers = {
+  updateStackApp({ world, params }) {
+    const stack = find(world.stacks, params.id);
+    return startJob(world, 'stack.upgrade', `Update the app of stack ${stack.name}`, { stackId: stack.id, onDone: () => (delete stack.app_update, world.emit('stack', { id: stack.id })) });
+  },
+  setStackAutoUpdate({ world, params, body }) {
+    find(world.stacks, params.id).auto_update = body;
+  },
+  uploadSavegame: () => undefined,
+  loadSavegame({ world, params }) {
+    const stack = find(world.stacks, params.id);
+    return startJob(world, 'stack.savegame', `Load a savegame into stack ${stack.name}`, { stackId: stack.id, onDone: () => world.emit('stack', { id: stack.id }) });
+  },
+  openStackConfig({ world, body }) {
+    const text = filesOf(world).get(body.path);
+    if (text === undefined) throw new MockError(404, 'not_found', 'The app has not made this file yet.');
+    return { text, etag: String(text.length) };
+  },
+  saveStackConfig({ world, body }) {
+    const files = filesOf(world);
+    if (body.etag !== String(files.get(body.path)?.length)) throw new MockError(409, 'conflict', 'The file was changed meanwhile.');
+    files.set(body.path, body.text);
+    return { etag: String(body.text.length) };
+  },
   listRecipes: () => RECIPES,
   createStack({ world, body }) {
     if (world.stacks.some((s) => s.name === body.name)) throw new MockError(422, 'invalid', 'A stack with this name exists already.', 'name');
