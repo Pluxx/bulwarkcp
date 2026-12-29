@@ -45,10 +45,26 @@ types:
   CodingTool:
     id: {type: string}
     version: {type: string} # empty: not installed
+  ProjectKey: # a key for the Git repository of one project of a workspace
+    name: {type: string}
+    public: {type: string}
+  CodingUsage: # how much of a subscription is used, as the tool itself has noted it
+    tool: {type: string}
+    name: {type: string} # of the limit, if the tool gives it one
+    minutes: {type: int} # length of the window; 0: unknown
+    percent: {type: int}
+    resets_at: {type: int64}
+  CodingScreen: # what a console showed within the last minute
+    id: {type: int64}
+    at: {type: int64}
+    text: {type: string} # with the escape sequences of its colours
   CodingConsole: # one that is awake
     id: {type: int64}
     workspace: {type: string}
     memory_mb: {type: int}
+    usage: {type: "[]CodingUsage"} # of all tools in its workspace
+    started_at: {type: int64} # 0: unknown
+    waiting_at: {type: int64} # when its program last asked for a person; 0: never
   Finding: # something that is not as the panel left it
     area: {type: string, enum: [service, file, unit, rights, user, database]}
     name: {type: string}
@@ -919,10 +935,32 @@ ops:
       site: {type: string, rule: SiteName}
       path: {type: string, rule: RelPath}
 
+  coding.key_list:
+    doc: The public halves of the project keys of a workspace.
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+    output:
+      keys: {type: "[]ProjectKey"}
+  coding.key_create:
+    doc: Make a project key as the user of the workspace. An existing one is not replaced.
+    mutates: true
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      name: {type: string, rule: ProjectKeyName}
+    output:
+      public: {type: string}
+  coding.key_delete:
+    doc: Delete a project key.
+    mutates: true
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      name: {type: string, rule: ProjectKeyName}
+
+  # In all file operations, site is the name of a site, or @name for the "work" folder of a workspace.
   file.list:
     doc: List a folder as the site user.
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
     output:
       entries: {type: "[]FileEntry"}
@@ -930,7 +968,7 @@ ops:
   file.read:
     doc: Read part of a file as the site user.
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
       offset: {type: int64, min: 0}
       length: {type: int, min: 1, max: 524288}
@@ -943,7 +981,7 @@ ops:
     doc: Write a chunk. offset 0 starts a new temporary file, final renames it into place.
     mutates: true
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
       offset: {type: int64, min: 0}
       final: {type: bool}
@@ -956,13 +994,13 @@ ops:
     doc: Create a folder.
     mutates: true
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
   file.rename:
     doc: Move or rename.
     mutates: true
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       from: {type: string, rule: FilePath}
       to: {type: string, rule: FilePath}
       overwrite: {type: bool}
@@ -971,20 +1009,20 @@ ops:
     mutates: true
     timeout: 300
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
   file.chmod:
     doc: Set permission bits, without setuid, setgid or sticky.
     mutates: true
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
       mode: {type: string, rule: FileMode}
   file.search:
     doc: Find text in a site's files.
     timeout: 60
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
       text: {type: string, rule: SearchText}
     output:
@@ -995,7 +1033,7 @@ ops:
     mutates: true
     timeout: 120
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       folder: {type: string, rule: FilePath}
       names: {type: "[]string", rule: FileName, min_items: 1, max_items: 200}
       to: {type: string, rule: FilePath}
@@ -1006,7 +1044,7 @@ ops:
     mutates: true
     timeout: 900
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       folder: {type: string, rule: FilePath}
       names: {type: "[]string", rule: FileName, min_items: 1, max_items: 200}
       permanent: {type: bool}
@@ -1015,7 +1053,7 @@ ops:
   file.trash_list:
     doc: What is in the trash of a site, newest first.
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
     output:
       entries: {type: "[]TrashEntry"}
       truncated: {type: bool}
@@ -1024,7 +1062,7 @@ ops:
     mutates: true
     timeout: 300
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       ids: {type: "[]string", rule: TrashEntry, min_items: 1, max_items: 200}
     output:
       results: {type: "[]FileResult"}
@@ -1033,7 +1071,7 @@ ops:
     mutates: true
     timeout: 1800
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       ids: {type: "[]string", rule: TrashEntry, max_items: 200, optional: true}
       before: {type: int64, min: 0, optional: true} # entries deleted before this time
       all: {type: bool, optional: true}
@@ -1044,7 +1082,7 @@ ops:
     mutates: true
     timeout: 900
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
       names: {type: "[]string", rule: FileName, max_items: 200, optional: true} # of the folder path
   file.extract:
@@ -1052,7 +1090,7 @@ ops:
     mutates: true
     timeout: 900
     input:
-      site: {type: string, rule: SiteName}
+      site: {type: string, rule: FilePlace}
       path: {type: string, rule: FilePath}
 
   cron.apply:
@@ -1775,6 +1813,10 @@ ops:
       consoles: {type: "[]CodingConsole"}
       total_mb: {type: int}
       available_mb: {type: int}
+  coding.screens:
+    doc: The screens of the consoles that are awake, as they wrote them down themselves.
+    output:
+      screens: {type: "[]CodingScreen"}
   coding.tool_install:
     doc: Install the newest version of a coding agent, or update it. Consoles go on with the old one until they start again.
     mutates: true

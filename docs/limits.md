@@ -182,11 +182,15 @@
 ## Coding agents
 - Workspaces aren't in any backup, because sign-ins lie in them. Push your work. After a move to a new server, make them anew.
 - After a restart of the server all consoles sleep. An agent goes on with its last conversation when you open it; a shell starts anew.
+- Antigravity comes from a server of Google that signs nothing: its checksum and HTTPS are the only proof of where it is from. Mistral Vibe comes from PyPI with some 80 packages it needs, where also only HTTPS proves the origin; nothing younger than 3 days is taken, and no package runs code while it is installed. Pi comes from the releases of its project on GitHub, checked by the checksum that GitHub names and also after 3 days. Packages from npm are checked by signature and age, Claude Code by the signature of its repository.
+- Notifications reach a browser only over the push service of its vendor (Google, Mozilla, Apple or Microsoft). The text is encrypted; the vendor sees when one is sent and from which server. They need a certificate that the browser trusts, and on an iPhone or iPad the panel on the home screen. OpenCode calls only if it rings the terminal bell.
+- The use of a subscription is what the agent itself noted last. It is missing until the first answer, for OpenCode, Mistral Vibe and Pi, and if you have set a status line of your own in Claude Code or Antigravity.
 - A console goes to sleep only by silence. A program that waits quietly for a long time counts as silent: choose "Never" for it.
-- An update of Codex or OpenCode deletes the old version. Consoles that are awake keep running with it, but helper programs of the old version are gone: wake them again.
+- Pi asks for no permission before it runs a command or changes a file, by its own design. What it can reach is the workspace. At its first start it loads two search programs, `fd` and `rg`, from GitHub into the workspace.
+- An update of Codex, OpenCode, Antigravity, Mistral Vibe or Pi deletes the old version. Consoles that are awake keep running with it, but helper programs of the old version are gone: wake them again.
 - The sandbox that Codex and Claude Code can build themselves doesn't work inside a workspace, because it needs parts of the kernel that stay closed. The workspace is the sandbox.
 - Programs in a workspace reach each other over TCP, not over UDP: nothing could tell which program of the server gets a datagram.
-- A workspace has no limit for the disk. Workspaces have no database, Docker, preview address or deploy key yet.
+- A workspace has no limit for the disk. Workspaces have no database, Docker or preview address yet.
 - Every administrator can open every console. Who loses that right is cut off, but the console goes on.
 - Tried without an account only: start, sleep, waking, updates and removal. Signing in, long work and arm64 were never tried.
 

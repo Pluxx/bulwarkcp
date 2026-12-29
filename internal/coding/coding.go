@@ -9,8 +9,13 @@ type Tool struct {
 	ID, Name, Vendor, License string
 	// Command starts it and Continue takes up the last conversation of its folder. Words may not contain spaces.
 	Command, Continue []string
-	// Npm is where it comes from; nil: from its vendor's apt repository.
-	Npm *NpmPackage
+	// AnyModel: it comes from nobody who makes models, and the person chooses the provider.
+	AnyModel bool
+	// Npm, Direct, Github or Python is where it comes from; all nil: from its vendor's apt repository.
+	Npm    *NpmPackage
+	Direct *DirectPackage
+	Github *GithubPackage
+	Python *PythonPackage
 	// DiskMB and MemoryMB are measured, the second one at the start screen. December 2026.
 	DiskMB, MemoryMB int
 }
@@ -23,6 +28,31 @@ type NpmPackage struct {
 	// MaxMB is the limit of the download.
 	MaxMB int
 }
+
+// DirectPackage comes from the vendor's own server, with nothing but its checksum and HTTPS to prove it. The archive holds the program alone.
+type DirectPackage struct {
+	// Manifests name the newest version, its address and its SHA-512, for each architecture of Go.
+	Manifests map[string]string
+	// Files is how that address has to begin.
+	Files string
+	MaxMB int
+}
+
+// Unpacked tells whether the panel keeps the program below ToolsDir.
+func (t Tool) Unpacked() bool {
+	return t.Npm != nil || t.Direct != nil || t.Github != nil || t.Python != nil
+}
+
+// GithubPackage is a file of the project's releases on GitHub, whose checksum GitHub names. One folder lies above the files.
+type GithubPackage struct {
+	Repo string
+	// Files are the names for each architecture of Go.
+	Files map[string]string
+	MaxMB int
+}
+
+// PythonPackage comes from PyPI with everything it needs, also its own Python of the given version.
+type PythonPackage struct{ Package, Version string }
 
 type NpmBuild struct {
 	Package string
@@ -42,12 +72,20 @@ func program(id, name string) string { return ToolsDir + id + "/current/bin/" + 
 
 const claude = "/usr/bin/claude"
 
+// antigravityManifests is what https://antigravity.google/cli/install.sh asks.
+const antigravityManifests = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/"
+
 // The tools' own updaters stay off: files of root can't be changed from a workspace. Telemetry is off where that is possible.
 var (
-	claudeCommand = []string{"env", "DISABLE_UPDATES=1", "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1", claude}
+	claudeCommand = []string{"env", "DISABLE_UPDATES=1", "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1", claude, "--settings", "/usr/lib/bulwarkcp/coding/claude.json"}
 	// Its rules for sandbox and approval stay as they are: turning them off is up to the person at the console.
-	codexOptions    = []string{"-c", "check_for_update_on_startup=false", "-c", "analytics.enabled=false"}
+	codexOptions    = []string{"-c", "check_for_update_on_startup=false", "-c", "analytics.enabled=false", "-c", "tui.notifications=true", "-c", "tui.notification_method=bel", "-c", "tui.notification_condition=always"}
 	opencodeCommand = []string{"env", "OPENCODE_DISABLE_AUTOUPDATE=1", program("opencode", "opencode"), "--standalone"}
+	// Each console has a server of its own, or the sleep of one would end the others.
+	// Pi has no bell of its own. It asks for no permission before it runs a command: the user of the workspace is the limit.
+	piCommand          = []string{"env", "PI_SKIP_VERSION_CHECK=1", ToolsDir + "pi/current/pi", "--extension", "/usr/lib/bulwarkcp/coding/pi.js"}
+	vibeCommand        = []string{"env", "VIBE_ENABLE_AUTO_UPDATE=false", "VIBE_ENABLE_UPDATE_CHECKS=false", "VIBE_ENABLE_TELEMETRY=false", "VIBE_ENABLE_NOTIFICATIONS=true", ToolsDir + "mistral-vibe/current/tools/mistral-vibe/bin/vibe"}
+	antigravityCommand = []string{"env", "AGY_CLI_DISABLE_AUTO_UPDATE=1", program("antigravity", "antigravity"), "--no-server", "--settings", "/usr/lib/bulwarkcp/coding/antigravity.json"}
 )
 
 var Tools = []Tool{
@@ -65,11 +103,28 @@ var Tools = []Tool{
 		}},
 	},
 	{
-		ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", License: "MIT", DiskMB: 275, MemoryMB: 371,
+		ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", License: "MIT", AnyModel: true, DiskMB: 275, MemoryMB: 371,
 		Command: opencodeCommand, Continue: slices.Concat(opencodeCommand, []string{"--continue"}),
 		Npm: &NpmPackage{Strip: 1, MaxMB: 300, Builds: map[string]NpmBuild{
 			"amd64": {Package: "@opencode/cli-linux-x64", Baseline: "@opencode/cli-linux-x64-baseline"}, "arm64": {Package: "@opencode/cli-linux-arm64"},
 		}},
+	},
+	{
+		ID: "antigravity", Name: "Antigravity", Vendor: "Google", License: "proprietary", DiskMB: 360, MemoryMB: 123,
+		Command: antigravityCommand, Continue: slices.Concat(antigravityCommand, []string{"--continue"}),
+		Direct: &DirectPackage{MaxMB: 300, Files: "https://storage.googleapis.com/antigravity-public/antigravity-cli/", Manifests: map[string]string{
+			"amd64": antigravityManifests + "linux_amd64.json", "arm64": antigravityManifests + "linux_arm64.json",
+		}},
+	},
+	{
+		ID: "mistral-vibe", Name: "Mistral Vibe", Vendor: "Mistral AI", License: "Apache-2.0", DiskMB: 600, MemoryMB: 240,
+		Command: vibeCommand, Continue: slices.Concat(vibeCommand, []string{"--continue"}),
+		Python: &PythonPackage{Package: "mistral-vibe", Version: "3.13"},
+	},
+	{
+		ID: "pi", Name: "Pi", Vendor: "Earendil Works", License: "MIT", AnyModel: true, DiskMB: 126, MemoryMB: 114,
+		Command: piCommand, Continue: slices.Concat(piCommand, []string{"--continue"}),
+		Github: &GithubPackage{Repo: "earendil-works/pi", MaxMB: 200, Files: map[string]string{"amd64": "pi-linux-x64.tar.gz", "arm64": "pi-linux-arm64.tar.gz"}},
 	},
 }
 

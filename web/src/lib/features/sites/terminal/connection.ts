@@ -46,6 +46,8 @@ export class Connection {
   #input = '';
   #sizes: Size[] = [];
   #sending = false;
+  /** Enter follows once the input is out. */
+  #enter = false;
   /** Old output is on its way: the screen answers questions that programs asked back then, and nobody waits for that any more. */
   #replaying: boolean;
 
@@ -103,6 +105,13 @@ export class Connection {
     void this.#send();
   }
 
+  /** Enter goes in a write of its own: programs take one that comes with a paste as part of the text. */
+  submit(text: string): void {
+    if (this.#replaying) return;
+    this.#enter = true;
+    this.type(text);
+  }
+
   resize(size: Size): void {
     this.#sizes = [size];
     void this.#send();
@@ -122,6 +131,7 @@ export class Connection {
 
   close(): void {
     this.#input = '';
+    this.#enter = false;
     this.#sizes = [];
     this.#abort.abort();
   }
@@ -134,6 +144,10 @@ export class Connection {
         const [data, size] = [nextPiece(this.#input), this.#sizes.shift()];
         this.#input = this.#input.slice(data.length);
         await this.#line.write(this.#id, { ...(data && { data }), ...(size && { size }) });
+        if (this.#enter && !this.#input) {
+          this.#enter = false;
+          this.#input = '\r';
+        }
       }
     } catch (error) {
       this.#input = '';

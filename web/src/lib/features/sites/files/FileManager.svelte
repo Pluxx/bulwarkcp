@@ -3,14 +3,13 @@
   import { tick } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { api, ApiError, ok } from '#lib/api/client.ts';
+  import { ApiError } from '#lib/api/client.ts';
   import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { queryClient } from '#lib/query.ts';
   import { errorText, toast, toastError } from '#lib/toast.svelte.ts';
-  import { keys } from '#lib/keys.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import ErrorState from '#lib/ui/ErrorState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -28,10 +27,11 @@
   import { droppedTree, leaves, MAX_FILES, pickedTree, TooMany, type Tree } from './tree.ts';
   import FetchDialog from './FetchDialog.svelte';
   import FileSearch from './FileSearch.svelte';
-  import { folderKey, folderOptions, readAhead, siteId } from './folders.ts';
+  import { folderKey, folderOptions, readAhead } from './folders.ts';
   import { editable, isZip, join, nameOf, originOf, parentOf, ROOT, trailOf, viewable, type Entry } from './paths.ts';
   import { letters, octal, presetOf, tooOpen } from './permissions.ts';
   import PermissionsDialog from './PermissionsDialog.svelte';
+  import { fileSource } from './source.ts';
   import type { Uploads } from './uploads.svelte.ts';
   import { tip } from '#lib/ui/tip.ts';
 
@@ -40,7 +40,7 @@
     edit: 'Edit', view: 'View', open: 'Open', download: 'Download', rename: 'Rename or move', permissions: 'Change access', zip: 'Pack into a zip', unzip: 'Unpack', remove: 'Delete',
     normal: 'Normal', private: 'Private', readonly: 'Read only', executable: 'Executable', tooOpen: 'Everyone may change it', link: 'Link',
     empty: 'This folder is empty', emptyText: 'Upload files or drop them here.', drop: 'Drop the files to upload them to this folder', truncated: 'This folder has more entries than can be shown. Use “Find text” or SFTP for the rest.',
-    gone: 'This folder does not exist', goneText: 'It was moved or deleted.', toRoot: 'Open the site files',
+    gone: 'This folder does not exist', goneText: 'It was moved or deleted.', toRoot: 'Open the site files', projects: 'Projects', toProjects: 'Open the projects',
     putBack: 'Put back', putBackTitle: 'Replace “{path}”?', putBackBody: 'The site has something there already. It is replaced by the one from the backup and cannot be brought back.', putBackDone: '“{path}” is back in its place', putBackNoFolder: 'The folder “{folder}” no longer exists in the site. Create it first, or put the whole folder back.', openFolder: 'Open folder',
     removeTitle: 'Delete “{name}”?', removeFile: 'The file goes to the trash and can be restored for 7 days.', removeFolder: 'The folder and everything in it go to the trash and can be restored for 7 days.', removed: '“{name}” moved to the trash',
     removeManyTitle: 'Delete {count} entries?', removeManyBody: 'They go to the trash and can be restored for 7 days.', removedMany: '{count} entries moved to the trash', forever: 'Delete for good', foreverTitle: 'Delete for good?', foreverBody: 'What you chose is deleted now and cannot be brought back.', deletedForever: 'One entry deleted|{count} entries deleted', trash: 'Trash', notTrashed: 'Some entries could not go to the trash, for example because the disk is full.', deleteAnyway: 'Delete them for good',
@@ -49,14 +49,14 @@
     keys: 'Keyboard: arrow keys move, Enter opens, Space chooses, Ctrl+A chooses all, Backspace goes up, F2 renames, Delete deletes, Shift+Delete deletes for good.',
   });
   let { folder: wanted, uploads }: { folder: string; uploads: Uploads } = $props();
-  const id = siteId();
-  const site = { path: { site_id: id } };
+  const source = fileSource();
+  const rootName = t(source.kind === 'site' ? 'root' : 'projects');
   // The old list stays until the next one is there, but nobody can act on it any more.
-  const query = createQuery(() => ({ ...folderOptions(id, wanted), placeholderData: keepPreviousData }));
+  const query = createQuery(() => ({ ...folderOptions(source, wanted), placeholderData: keepPreviousData }));
   const loading = $derived(query.isPlaceholderData);
   /** The folder of the list on screen. */
   const folder = $derived(query.data?.folder ?? wanted);
-  const ahead = readAhead(id);
+  const ahead = readAhead(source);
   const missing = $derived(query.error instanceof ApiError && query.error.status === 404);
 
   /** With the folder it was opened in: "Back" changes the list behind a dialog. */
@@ -86,19 +86,19 @@
   const here = $derived(page.url.pathname);
   const folderUrl = (path: string) => (path === ROOT ? here : `${here}?path=${encodeURIComponent(path)}`);
   const editUrl = (path: string) => `${here}?edit=${encodeURIComponent(path)}`;
-  const rawUrl = (path: string) => `/api/sites/${id}/files/raw?path=${encodeURIComponent(path)}`;
+  const { rawUrl } = source;
   function download(path: string) {
     const link = document.createElement('a');
     link.href = rawUrl(path);
     link.download = nameOf(path);
     link.click();
   }
-  const refresh = (path = folder) => queryClient.invalidateQueries({ queryKey: folderKey(id, path) });
+  const refresh = (path = folder) => queryClient.invalidateQueries({ queryKey: folderKey(source, path) });
 
   /** To the trash, or with `permanent` for good. */
   async function removeNames(names: string[], at: string, permanent: boolean): Promise<void> {
     await attempt(async () => {
-      const { results } = await ok(api.POST('/sites/{site_id}/files/remove', { params: site, body: { folder: at, names, permanent } }));
+      const { results } = await source.remove({ folder: at, names, permanent });
       const failed = failuresOf(results);
       const done = results.length - failed.length;
       failures = failed;
@@ -131,11 +131,11 @@
     void refresh(to);
     void refresh(folder);
   }
-  const pack = (names: string[]) => run(ok(api.POST('/sites/{site_id}/files/archive', { params: site, body: { path: folder, names } })));
+  const pack = (names: string[]) => run(source.archive({ path: folder, names }));
   /** From an unpacked backup to where it was. */
   async function putBack(entry: Entry, to: string) {
     const from = join(folder, entry.name);
-    const move = (overwrite: boolean) => ok(api.POST('/sites/{site_id}/files/rename', { params: site, body: { from, to, overwrite } }));
+    const move = (overwrite: boolean) => source.rename({ from, to, overwrite });
     const isStatus = (error: unknown, code: number) => error instanceof ApiError && error.status === code;
     const next = neighbour(entry.name);
     try {
@@ -155,10 +155,10 @@
       else toastError(error);
     }
   }
-  const body = (entry: Entry) => ({ params: site, body: { path: join(folder, entry.name) } });
+  const body = (entry: Entry) => ({ path: join(folder, entry.name) });
 
   const items = (entry: Entry): MenuItem[] => {
-    const origin = originOf(join(folder, entry.name));
+    const origin = source.canPutBack ? originOf(join(folder, entry.name)) : undefined;
     return [
       ...(origin ? [{ label: t('putBack'), icon: 'rotate-ccw' as const, hint: origin, run: () => void putBack(entry, origin) }] : []),
       entry.dir ? { label: t('open'), icon: 'folder', href: folderUrl(join(folder, entry.name)) } : { label: t('edit'), icon: 'pencil', disabled: !editable(entry), run: () => void goto(editUrl(join(folder, entry.name))) },
@@ -166,8 +166,8 @@
       ...(entry.dir ? [] : [{ label: t('download'), icon: 'download' as const, run: () => download(join(folder, entry.name)) }]),
       { label: t('rename'), icon: 'arrow-right', hint: 'F2', run: () => ask('rename', entry), separated: true },
       ...(entry.link ? [] : [{ label: t('permissions'), icon: 'lock' as const, run: () => (dialog = { kind: 'access', folder, entry }) }]),
-      ...(entry.link ? [] : [{ label: t('zip'), icon: 'archive' as const, run: () => void run(ok(api.POST('/sites/{site_id}/files/archive', body(entry)))) }]),
-      ...(isZip(entry) ? [{ label: t('unzip'), icon: 'box' as const, run: () => void run(ok(api.POST('/sites/{site_id}/files/extract', body(entry)))) }] : []),
+      ...(entry.link ? [] : [{ label: t('zip'), icon: 'archive' as const, run: () => void run(source.archive(body(entry))) }]),
+      ...(isZip(entry) ? [{ label: t('unzip'), icon: 'box' as const, run: () => void run(source.extract(body(entry))) }] : []),
       { label: t('remove'), icon: 'trash', hint: 'Del', danger: true, run: () => void remove([entry.name], folder, false), separated: true },
       { label: t('forever'), icon: 'x', hint: 'Shift+Del', danger: true, run: () => void remove([entry.name], folder, true) },
     ];
@@ -199,7 +199,7 @@
     const failed: Failure[] = [];
     for (const path of leaves(tree.folders)) {
       try {
-        await ok(api.POST('/sites/{site_id}/files/mkdir', { params: site, body: { path: join(target, path) } }));
+        await source.makeFolder({ path: join(target, path) });
       } catch (error) {
         failed.push({ name: path, error: t('noFolder', { name: path, reason: errorText(error) ?? '' }) });
       }
@@ -315,7 +315,7 @@
 <div class="flex flex-wrap items-center gap-2">
   <nav class="me-auto min-w-0" aria-label={t('path')} {@attach ahead}>
     <ol class="flex flex-wrap items-center text-[13px]">
-      <li class="flex items-center">{#if wanted === ROOT}<span class="px-1.5 font-semibold" aria-current="location">{t('root')}</span>{:else}<a class="link px-1.5 py-0.5" data-folder={ROOT} href={here}>{t('root')}</a>{/if}</li>
+      <li class="flex items-center">{#if wanted === ROOT}<span class="px-1.5 font-semibold" aria-current="location">{rootName}</span>{:else}<a class="link px-1.5 py-0.5" data-folder={ROOT} href={here}>{rootName}</a>{/if}</li>
       {#each trailOf(wanted) as step (step.path)}
         <li class="flex min-w-0 items-center"><Icon name="chevron-right" class="size-3.5 text-subtle" />{#if step.path === wanted}<span class="px-1.5 font-semibold break-all" aria-current="location">{step.name}</span>{:else}<a class="link px-1.5 py-0.5 break-all" data-folder={step.path} href={folderUrl(step.path)}>{step.name}</a>{/if}</li>
       {/each}
@@ -325,7 +325,7 @@
   <Menu label={t('newItem')} class="btn btn-sm" items={[{ label: t('folder'), icon: 'folder', run: () => ask('folder') }, { label: t('file'), icon: 'file', run: () => ask('file') }]}>
     {#snippet trigger()}<Icon name="plus" />{t('newItem')}<Icon name="chevron-down" />{/snippet}
   </Menu>
-  {#if allowed('fetchFile')}<button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={() => (fetching = { folder, taken: query.data?.entries.map(({ name }) => name) ?? [] })}><Icon name="link" />{t('fromUrl')}</button>{/if}
+  {#if source.fetch && allowed('fetchFile')}<button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={() => (fetching = { folder, taken: query.data?.entries.map(({ name }) => name) ?? [] })}><Icon name="link" />{t('fromUrl')}</button>{/if}
   <button type="button" class="btn btn-sm" onclick={() => (trash = true)}><Icon name="trash" />{t('trash')}</button>
   <button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={() => folderPicker.click()}><Icon name="folder" />{t('uploadFolder')}</button>
   <button type="button" class="btn btn-sm btn-primary" disabled={!query.data || loading} onclick={() => picker.click()}><Icon name="upload" />{t('upload')}</button>
@@ -358,7 +358,7 @@
     {/key}
     <p class="mt-2 text-xs text-subtle max-md:hidden">{t('keys')}</p>
   {:else if missing}
-    <div class="card"><EmptyState icon="folder" title={t('gone')} text={t('goneText')}><a class="btn" href={here}>{t('toRoot')}</a></EmptyState></div>
+    <div class="card"><EmptyState icon="folder" title={t('gone')} text={t('goneText')}><a class="btn" href={here}>{t(source.kind === 'site' ? 'toRoot' : 'toProjects')}</a></EmptyState></div>
   {:else if query.isError}
     <div class="card"><ErrorState error={query.error} retry={() => query.refetch()} /></div>
   {:else}<div class="card"><Skeleton rows={8} /></div>{/if}
@@ -379,7 +379,7 @@
     }} />
 {/if}
 {#if moving}{const { folder: at, names } = $derived(moving)}<MoveDialog folder={at} {names} onclose={() => (moving = undefined)} ondone={moved} />{/if}
-{#if trash}<TrashDialog onclose={() => (trash = false)} onrestored={() => void queryClient.invalidateQueries({ queryKey: keys.sites.sub(id, 'files') })} />{/if}
+{#if trash}<TrashDialog onclose={() => (trash = false)} onrestored={() => void queryClient.invalidateQueries({ queryKey: source.key('files') })} />{/if}
 {#if viewing}{const { entry, path } = $derived(viewing)}{#await import('./ImageView.svelte') then { default: ImageView }}<ImageView name={entry.name} size={entry.size} src={rawUrl(path)} onclose={() => (viewing = undefined)} />{/await}{/if}
 {#if fetching}{const { folder: at, taken } = $derived(fetching)}<FetchDialog folder={at} {taken} onclose={() => (fetching = undefined)} ondone={() => refresh(at)} />{/if}
 {#if searching !== undefined}<FileSearch folder={searching} {editUrl} onclose={() => (searching = undefined)} />{/if}

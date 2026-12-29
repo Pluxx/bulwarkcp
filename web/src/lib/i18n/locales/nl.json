@@ -2471,7 +2471,9 @@
    "createFolder": "Map aanmaken",
    "createFile": "Bestand aanmaken",
    "save": "Opslaan",
-   "cancel": "Annuleren"
+   "cancel": "Annuleren",
+   "projectsHelp": "Binnen de projecten, bijv. shop/src. Leeg betekent de bovenste map. De map moet bestaan.",
+   "badProjectsFolder": "Geef een map binnen de projecten op."
   },
   "sites.editor": {
    "back": "Terug naar de map",
@@ -2497,7 +2499,8 @@
    "theirs": "Versie van de server laden",
    "diff": "Van de serverversie naar de eigen versie",
    "loaded": "Versie van de server geladen",
-   "keys": "Ctrl+S slaat op, Ctrl+F zoekt. Tab gaat verder; Ctrl+] springt in."
+   "keys": "Ctrl+S slaat op, Ctrl+F zoekt. Tab gaat verder; Ctrl+] springt in.",
+   "projectsConflictText": "Iemand anders of een programma in een console heeft een andere versie opgeslagen. Er is nog niets overschreven."
   },
   "sites.fileManager": {
    "label": "Bestanden",
@@ -2572,7 +2575,9 @@
    "uploadFolder": "Map uploaden",
    "skipped": "Eén naam is niet toegestaan en is overgeslagen: {names}|{count} namen zijn niet toegestaan en zijn overgeslagen, zoals {names}",
    "tooLarge": "Een map mag maximaal {count} bestanden en mappen bevatten. Upload de map als zip.",
-   "noFolder": "De map {name} kon niet worden aangemaakt: {reason}"
+   "noFolder": "De map {name} kon niet worden aangemaakt: {reason}",
+   "projects": "Projecten",
+   "toProjects": "Projecten openen"
   },
   "sites.fileSearch": {
    "title": "Tekst zoeken in bestanden",
@@ -2586,7 +2591,8 @@
    "noneText": "Controleer hoofdletters en kleine letters of zoek vanuit een hogere map.",
    "count": "één regel gevonden|{count} regels gevonden",
    "truncated": "Er zijn meer resultaten. Zoek naar een langere tekst of in een kleinere map.",
-   "line": "Regel {line}"
+   "line": "Regel {line}",
+   "projectsRoot": "alle projecten"
   },
   "sites.permissions": {
    "title": "Toegang tot ‘{name}’",
@@ -3290,7 +3296,7 @@
    "settings": "algemeen e-mail rapport",
    "files": "bestandsbeheer editor uploaden mappen",
    "terminal": "shell console ssh opdrachtregel",
-   "coding": "coderen claude code codex opencode ai werkruimte console tmux"
+   "coding": "coderen claude code codex opencode ai werkruimte console tmux antigravity google gemini"
   },
   "palette.places": {
    "updates": "Updates",
@@ -5821,11 +5827,7 @@
    "tool": "Programma",
    "folder": "Map van het project",
    "folderHelp": "Onder “work”. Wordt aangemaakt als het niet bestaat. Een punt staat voor “work” zelf.",
-   "sleep": "Gaat in slaapstand na",
    "sleepHelp": "Telt zolang het programma niets schrijft en niemand kijkt. In slaapstand gebruikt het geen geheugen, en een agent gaat verder met zijn laatste gesprek wanneer u hem opent.",
-   "minutes": "{count} minuten",
-   "hours": "één uur|{count} uur",
-   "never": "Nooit",
    "missing": "Installeer een agent op de pagina Agents om hem hier te kiezen.",
    "cancel": "Annuleren"
   },
@@ -5833,7 +5835,9 @@
    "title": "Agents",
    "create": "Werkruimte aanmaken",
    "small": "Deze server heeft minder dan 2 GB geheugen. Codeeragents hebben meer nodig, dus hier start geen enkele console.",
-   "room": "{awake} van maximaal {most} consoles zijn wakker. Elk mag tot {each} geheugen gebruiken en er is {free} beschikbaar."
+   "settings": "Programma’s en instellingen",
+   "noAgent": "Er is nog geen agent geïnstalleerd.",
+   "choose": "Kies er een"
   },
   "coding.console": {
    "label": "Console {name}",
@@ -5849,7 +5853,11 @@
    "sleepText": "Het programma en alles wat erin is gestart, stoppen nu. Bestanden blijven.",
    "remove": "Verwijderen",
    "removeTitle": "Deze console verwijderen?",
-   "removeText": "Het programma stopt. De bestanden van het project blijven, en de gesprekken van een agent ook."
+   "removeText": "Het programma stopt. De bestanden van het project blijven, en de gesprekken van een agent ook.",
+   "settings": "Instellingen",
+   "restart": "Herstarten",
+   "restartTitle": "Deze console herstarten?",
+   "restartText": "Wat erin draait, stopt. Een agent gaat verder met het laatste gesprek."
   },
   "coding.create": {
    "title": "Werkruimte aanmaken",
@@ -5874,7 +5882,9 @@
    "data": "Wat het leest, gaat naar {vendor}.",
    "dataChoice": "Wat het leest, gaat naar de AI-provider die u erin kiest.",
    "removeTitle": "{name} verwijderen?",
-   "removeText": "De consoles stoppen. Projecten, aanmeldingen en gesprekken blijven in de werkruimten."
+   "removeText": "De consoles stoppen. Projecten, aanmeldingen en gesprekken blijven in de werkruimten.",
+   "makers": "Van modelmakers",
+   "any": "Voor elk model"
   },
   "coding.workspaces": {
    "title": "Werkruimten",
@@ -5896,7 +5906,9 @@
    "none": "Nog geen console",
    "noneText": "Een console houdt zijn programma draaiend terwijl u weg bent. Begin met een shell om een project te klonen, of met een agent.",
    "gone": "Deze werkruimte bestaat niet of is nog niet klaar.",
-   "switch": "Ctrl+Shift+← of → wisselt tussen de consoles die wakker zijn, net als Ctrl+Alt als uw bureaublad dat niet gebruikt."
+   "switch": "Ctrl+Shift+← of → wisselt tussen de consoles die wakker zijn, net als Ctrl+Alt als uw bureaublad dat niet gebruikt.",
+   "keys": "Deploysleutels",
+   "files": "Bestanden"
   },
   "coding.remove": {
    "title": "De werkruimte {name} verwijderen?",
@@ -6103,7 +6115,9 @@
    "noFolder": "Deze map bestaat niet.",
    "same": "Hier staan ze al in.",
    "move": "Verplaatsen",
-   "cancel": "Annuleren"
+   "cancel": "Annuleren",
+   "projectsHelp": "Binnen de projecten, bijv. shop/src. Leeg betekent de bovenste map. Er wordt niets vervangen.",
+   "badProjectsFolder": "Geef een map binnen de projecten op."
   },
   "sites.trashedFiles": {
    "title": "Verwijderde bestanden",
@@ -6126,7 +6140,98 @@
    "emptyBody": "Alles in de prullenbak wordt definitief verwijderd.",
    "removeTitle": "Definitief verwijderen?",
    "removeBody": "Wat u hebt gekozen, kan niet worden teruggezet.",
-   "tooMany": "Kies maximaal 200 tegelijk."
+   "tooMany": "Kies maximaal 200 tegelijk.",
+   "projectsIntro": "Hier verwijderde bestanden blijven 7 dagen. In een console verwijderde bestanden zijn direct weg."
+  },
+  "coding.keys": {
+   "title": "Deploysleutels",
+   "intro": "Met een sleutel bereikt Git in deze werkruimte één repository. Voeg hem daar toe, bij GitHub onder Settings, Deploy keys. Elke agent van de werkruimte kan hem gebruiken.",
+   "name": "Project",
+   "help": "Bijvoorbeeld de naam van de repository.",
+   "bad": "Gebruik 1 tot 40 letters, cijfers, - en _, beginnend met een letter of cijfer.",
+   "create": "Sleutel maken",
+   "close": "Sluiten",
+   "public": "Openbare sleutel",
+   "clone": "Klonen in een shell",
+   "existing": "Voor een project dat er al is, in de map ervan",
+   "copy": "Kopiëren: {what} van {name}",
+   "remove": "Sleutel {name} verwijderen",
+   "removeTitle": "Sleutel {name} verwijderen?",
+   "removeText": "Git kan de repository er niet meer mee bereiken. Verwijder hem ook uit de repository.",
+   "removeAction": "Sleutel verwijderen"
+  },
+  "sites.permissionsProjects": {
+   "normalFile": "De werkruimte kan het wijzigen, andere gebruikers van deze server kunnen het lezen.",
+   "privateFile": "Alleen de werkruimte zelf kan het lezen. Goed voor bestanden met wachtwoorden.",
+   "readonlyFile": "Niemand kan het wijzigen, ook de werkruimte niet, tot u dit hier weer verandert.",
+   "executableFile": "Als Normaal, en het kan als programma worden gestart.",
+   "normalDir": "De werkruimte kan de inhoud wijzigen, andere gebruikers van deze server kunnen die lezen.",
+   "privateDir": "Alleen de werkruimte zelf kan erin kijken.",
+   "site": "De werkruimte",
+   "open": "Alle anderen mogen het wijzigen. Andere programma’s op deze server kunnen dan inhoud in uw projecten plaatsen."
+  },
+  "coding.files": {
+   "coding": "Agents",
+   "title": "Bestanden",
+   "consoles": "Consoles",
+   "gone": "Deze werkruimte bestaat niet of is nog niet klaar."
+  },
+  "coding.settings": {
+   "title": "Instellingen van de console",
+   "name": "Naam",
+   "nameHelp": "Zonder naam heet deze naar programma en map.",
+   "sleepHelp": "Telt zolang het programma niets schrijft en niemand kijkt. Een nieuwe tijd geldt vanaf de volgende keer dat de console wakker wordt.",
+   "save": "Opslaan",
+   "cancel": "Annuleren"
+  },
+  "coding.terminal": {
+   "attach": "Bestanden bijvoegen"
+  },
+  "coding.message": {
+   "toggle": "Bericht",
+   "label": "Bericht aan het programma",
+   "help": "Ctrl+Enter verstuurt.",
+   "send": "Versturen",
+   "save": "Opslaan",
+   "saved": "Opgeslagen prompts",
+   "remove": "Opgeslagen prompt verwijderen: {prompt}"
+  },
+  "coding.push": {
+   "label": "Melden wanneer een agent wacht",
+   "waiting": "Wacht op u",
+   "help": "Versleuteld verstuurd via de pushdienst van de maker van uw browser, en alleen naar browsers waarin u dit aanzet. Stopt wanneer u zich afmeldt.",
+   "impossible": "Hiervoor is een certificaat nodig dat de browser vertrouwt. Zet het paneel op een iPhone of iPad eerst op het beginscherm.",
+   "denied": "De browser blokkeert meldingen van dit paneel. Sta ze toe in de site-instellingen naast het adres en zet dit weer aan."
+  },
+  "coding.usage": {
+   "week": "Week",
+   "days": "{count} d",
+   "hours": "{count} u",
+   "share": "{label}: {percent} %"
+  },
+  "coding.meters": {
+   "resets": "Begint opnieuw: {time}",
+   "high": "Bijna op",
+   "critical": "Bijna niets meer over"
+  },
+  "coding.sleep": {
+   "label": "Gaat in slaapstand na",
+   "minutes": "{count} minuten",
+   "hours": "één uur|{count} uur",
+   "never": "Nooit"
+  },
+  "coding.setup": {
+   "coding": "Agents",
+   "title": "Programma’s en instellingen",
+   "room": "{awake} van maximaal {most} consoles zijn wakker. Elk mag tot {each} geheugen gebruiken en er is {free} beschikbaar."
+  },
+  "coding.box": {
+   "open": "{name} in {workspace} openen",
+   "runs": "Draait al {time}",
+   "soon": "Het beeld komt zo."
+  },
+  "coding.running": {
+   "title": "Draait nu"
   }
  },
  "server": {
@@ -6477,7 +6582,7 @@
   "Choose the web or the DNS check.": "Kies de web- of de DNS-controle.",
   "Choose what to check: http, tcp, certificate or file.": "Kies wat er wordt gecontroleerd: http, tcp, certificate of file.",
   "Choose where the backups of the panel go first.": "Kies eerst waar de back-ups van het paneel naartoe gaan.",
-  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex en OpenCode in permanente consoles, elke werkruimte onder een eigen gebruiker. U installeert alleen wat u wilt en logt in met uw eigen account.",
+  "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe en Pi in permanente consoles, elke werkruimte onder een eigen gebruiker. U installeert alleen wat u wilt en logt in met uw eigen account.",
   "Claude Fable 5.2": "Claude Fable 5.2",
   "Claude Haiku 5.5": "Claude Haiku 5.5",
   "Claude Opus 5.6": "Claude Opus 5.6",
@@ -7242,6 +7347,7 @@
   "Only Google Drive and OneDrive have a sign-in.": "Alleen Google Drive en OneDrive hebben een login.",
   "Only Ubuntu and Debian are supported.": "Alleen Ubuntu en Debian worden ondersteund.",
   "Only a PHP site has this option.": "Alleen een PHP-website heeft deze optie.",
+  "Only a browser can show notifications.": "Alleen een browser kan meldingen tonen.",
   "Only a key opens the server.": "Alleen een sleutel opent de server.",
   "Only a server of your own has an address.": "Alleen een eigen server heeft een adres.",
   "Only an action can return a change.": "Alleen een actie kan een wijziging teruggeven.",
@@ -8381,6 +8487,7 @@
   "The web server may still have access to files of the site that aren't public: {0}": "De webserver heeft mogelijk nog toegang tot bestanden van de site die niet openbaar zijn: {0}",
   "The webhook signature is not valid.": "De handtekening van de webhook is ongeldig.",
   "The work stood still for {0} minutes, so it was ended.": "Het werk stond {0} minuten stil en is daarom beëindigd.",
+  "The workspace {0} is not ready.": "De werkruimte {0} is niet klaar.",
   "The world before could not be deleted: {0}": "De vorige wereld kon niet worden verwijderd: {0}",
   "The {0} doesn't fit this version of the panel": "{0} past niet bij deze versie van het paneel",
   "The {0} doesn't work": "{0} werkt niet",
@@ -8395,6 +8502,7 @@
   "There are {0} previews already, as many as the settings allow. Delete one, or its branch, then push again.": "Er zijn al {0} previews, zo veel als de instellingen toestaan. Verwijder er een, of de branch ervan, en push opnieuw.",
   "There are {0} rules already, which is the limit. Combine some of them.": "Er zijn al {0} regels, het maximum. Combineer er een paar.",
   "There are {0} uptime checks already, which is the maximum. Delete one first.": "Er zijn al {0} beschikbaarheidscontroles, het maximum. Verwijder er eerst één.",
+  "There is a key with this name already.": "Er is al een sleutel met deze naam.",
   "There is a new site {0}": "Er is een nieuwe site {0}",
   "There is a private key among the certificates. It belongs in its own field.": "Er zit een privésleutel tussen de certificaten. Die hoort in een eigen veld.",
   "There is a valid certificate for these names already. It renews by itself.": "Er is al een geldig certificaat voor deze namen. Het wordt automatisch verlengd.",
@@ -8689,6 +8797,7 @@
   "Use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end.": "Gebruik 1 tot 24 kleine letters, cijfers, - en _, beginnend met een letter en niet eindigend op - of _.",
   "Use 1 to 30 lowercase letters and digits, starting with a letter.": "Gebruik 1 tot 30 kleine letters en cijfers, beginnend met een letter.",
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "Gebruik 1 tot 32 kleine letters, cijfers en underscores, beginnend met een letter.",
+  "Use 1 to 40 letters, digits, - and _, not - or _ first.": "Gebruik 1 tot 40 letters, cijfers, - en _, niet beginnend met - of _.",
   "Use 1 to 60 letters, digits and . _ @ -.": "Gebruik 1 tot 60 letters, cijfers en . _ @ -.",
   "Use 12 to 512 characters without line breaks.": "Gebruik 12 tot 512 tekens zonder regeleinden.",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "Gebruik 12 tot 64 letters, cijfers en tekens, zonder accenten: ZIP-programma’s gaan verschillend om met andere tekens.",
@@ -8698,6 +8807,7 @@
   "Use a file that ends in .php.": "Gebruik een bestand dat eindigt op .php.",
   "Use a folder inside the workspace, such as shop or clients/shop.": "Gebruik een map in de werkruimte, zoals shop of clients/shop.",
   "Use a folder name with up to 60 letters, digits, spaces and . _ -.": "Gebruik een mapnaam met maximaal 60 letters, cijfers, spaties en . _ -.",
+  "Use a name in one line.": "Gebruik een naam op één regel.",
   "Use a number from 1 to 65535.": "Gebruik een getal van 1 tot 65535.",
   "Use a path such as /old-page.": "Gebruik een pad zoals /old-page.",
   "Use a path such as /shop.": "Gebruik een pad zoals /shop.",

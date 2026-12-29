@@ -7,11 +7,12 @@
   import Select from '#lib/ui/Select.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextField from '#lib/ui/TextField.svelte';
+  import SleepSelect from './SleepSelect.svelte';
   import { isReady, type Tool, type Workspace } from './queries.ts';
 
   const t = messages('coding.add', {
-    title: 'Add console', tool: 'Program', folder: 'Folder of the project', folderHelp: 'Below “work”. It is created if it doesn’t exist. A dot stands for “work” itself.', sleep: 'Goes to sleep after',
-    sleepHelp: 'Counts while the program writes nothing and nobody looks. Sleeping uses no memory, and an agent goes on with its last conversation when you open it.', minutes: '{count} minutes', hours: 'one hour|{count} hours', never: 'Never', missing: 'Install an agent on the page Agents to choose it here.', cancel: 'Cancel',
+    title: 'Add console', tool: 'Program', folder: 'Folder of the project', folderHelp: 'Below “work”. It is created if it doesn’t exist. A dot stands for “work” itself.',
+    sleepHelp: 'Counts while the program writes nothing and nobody looks. Sleeping uses no memory, and an agent goes on with its last conversation when you open it.', missing: 'Install an agent on the page Agents to choose it here.', cancel: 'Cancel',
   });
   let { workspace, tools, onadded, onclose }: { workspace: Workspace; tools: Tool[]; onadded: (id: number) => void; onclose: () => void } = $props();
   const ready = $derived(tools.filter(isReady));
@@ -34,7 +35,7 @@
     {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
     <Select label={t('tool')} help={ready.length === 1 ? t('missing') : undefined} bind:value={tool} options={ready.map(({ id, name }) => ({ value: id, label: name }))} error={form.field('tool')} />
     <TextField label={t('folder')} help={t('folderHelp')} bind:value={folder} mono maxlength={200} autocomplete="off" autocapitalize="off" spellcheck={false} required error={form.field('folder')} />
-    <Select label={t('sleep')} help={t('sleepHelp')} bind:value={() => chosen ?? usual, (minutes) => (chosen = minutes)} options={[{ value: 15, label: t('minutes', { count: 15 }) }, ...[1, 4, 12].map((count) => ({ value: count * 60, label: t('hours', { count }) })), { value: 0, label: t('never') }]} />
+    <SleepSelect help={t('sleepHelp')} bind:value={() => chosen ?? usual, (minutes) => (chosen = minutes)} />
   </div>
   {#snippet footer()}
     <button type="button" class="btn" onclick={onclose}>{t('cancel')}</button>

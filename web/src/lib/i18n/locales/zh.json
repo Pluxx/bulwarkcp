@@ -2471,7 +2471,9 @@
    "createFolder": "创建文件夹",
    "createFile": "创建文件",
    "save": "保存",
-   "cancel": "取消"
+   "cancel": "取消",
+   "projectsHelp": "项目内的文件夹，例如 shop/src。留空表示顶层文件夹。文件夹必须存在。",
+   "badProjectsFolder": "请输入项目内的文件夹。"
   },
   "sites.editor": {
    "back": "返回文件夹",
@@ -2497,7 +2499,8 @@
    "theirs": "加载服务器版本",
    "diff": "从服务器版本到您的版本",
    "loaded": "已加载服务器版本",
-   "keys": "Ctrl+S 保存，Ctrl+F 搜索。Tab 继续输入；Ctrl+] 缩进。"
+   "keys": "Ctrl+S 保存，Ctrl+F 搜索。Tab 继续输入；Ctrl+] 缩进。",
+   "projectsConflictText": "其他人或控制台中的程序保存了另一个版本。尚未覆盖任何内容。"
   },
   "sites.fileManager": {
    "label": "文件",
@@ -2572,7 +2575,9 @@
    "uploadFolder": "上传文件夹",
    "skipped": "有 {count} 个名称不被允许，已跳过：{names}",
    "tooLarge": "一个文件夹最多只能有 {count} 个文件和文件夹。请改为以 zip 上传。",
-   "noFolder": "无法创建文件夹“{name}”：{reason}"
+   "noFolder": "无法创建文件夹“{name}”：{reason}",
+   "projects": "项目",
+   "toProjects": "打开项目"
   },
   "sites.fileSearch": {
    "title": "在文件中查找文本",
@@ -2586,7 +2591,8 @@
    "noneText": "请检查大小写，或从上层文件夹搜索。",
    "count": "找到 {count} 行",
    "truncated": "还有更多结果。请搜索更长的文本或缩小文件夹范围。",
-   "line": "第 {line} 行"
+   "line": "第 {line} 行",
+   "projectsRoot": "所有项目"
   },
   "sites.permissions": {
    "title": "“{name}”的访问权限",
@@ -3290,7 +3296,7 @@
    "settings": "常规 电子邮件 报告 设置",
    "files": "文件 编辑器 上传 文件夹",
    "terminal": "终端 命令行 控制台 shell ssh",
-   "coding": "编程 claude code codex opencode ai 工作区 控制台 tmux"
+   "coding": "编程 claude code codex opencode ai 工作区 控制台 tmux antigravity google gemini"
   },
   "palette.places": {
    "updates": "更新",
@@ -5821,11 +5827,7 @@
    "tool": "程序",
    "folder": "项目文件夹",
    "folderHelp": "位于“work”下。如果不存在则会创建。点号表示“work”本身。",
-   "sleep": "在以下时间后休眠",
    "sleepHelp": "程序没有输出且无人查看时也会计时。休眠时不占用内存，打开智能体后会接着上次的对话继续。",
-   "minutes": "{count} 分钟",
-   "hours": "{count} 小时",
-   "never": "不休眠",
    "missing": "请先在“智能体”页面安装智能体，然后在此选择。",
    "cancel": "取消"
   },
@@ -5833,7 +5835,9 @@
    "title": "智能体",
    "create": "创建工作区",
    "small": "此服务器的内存不足 2 GB。编程智能体需要更多内存，因此无法在此启动控制台。",
-   "room": "最多 {most} 个控制台中，有 {awake} 个处于唤醒状态。每个最多可使用 {each} 内存，当前可用 {free}。"
+   "settings": "程序和设置",
+   "noAgent": "尚未安装任何代理。",
+   "choose": "选择一个"
   },
   "coding.console": {
    "label": "控制台 {name}",
@@ -5849,7 +5853,11 @@
    "sleepText": "其中的程序及启动的所有内容都会立即结束。文件会保留。",
    "remove": "删除",
    "removeTitle": "删除此控制台？",
-   "removeText": "其程序会结束。项目文件和智能体的对话都会保留。"
+   "removeText": "其程序会结束。项目文件和智能体的对话都会保留。",
+   "settings": "设置",
+   "restart": "重新启动",
+   "restartTitle": "重新启动此控制台？",
+   "restartText": "其中运行的内容会结束。代理会继续上一次对话。"
   },
   "coding.create": {
    "title": "创建工作区",
@@ -5874,7 +5882,9 @@
    "data": "它读取的内容会发送给 {vendor}。",
    "dataChoice": "它读取的内容会发送给您在其中选择的 AI 服务商。",
    "removeTitle": "删除 {name}？",
-   "removeText": "其控制台会结束。项目、登录信息和对话会保留在工作区中。"
+   "removeText": "其控制台会结束。项目、登录信息和对话会保留在工作区中。",
+   "makers": "来自模型开发商",
+   "any": "适用于任何模型"
   },
   "coding.workspaces": {
    "title": "工作区",
@@ -5896,7 +5906,9 @@
    "none": "还没有控制台",
    "noneText": "控制台会在您离开时让程序继续运行。可以用 Shell 克隆项目，或用智能体开始。",
    "gone": "此工作区不存在，或尚未就绪。",
-   "switch": "按 Ctrl+Shift+← 或 → 可在唤醒的控制台之间切换；如果桌面没有占用，Ctrl+Alt 也可以。"
+   "switch": "按 Ctrl+Shift+← 或 → 可在唤醒的控制台之间切换；如果桌面没有占用，Ctrl+Alt 也可以。",
+   "keys": "部署密钥",
+   "files": "文件"
   },
   "coding.remove": {
    "title": "删除工作区 {name}？",
@@ -6103,7 +6115,9 @@
    "noFolder": "此文件夹不存在。",
    "same": "这是它们所在的文件夹。",
    "move": "移动",
-   "cancel": "取消"
+   "cancel": "取消",
+   "projectsHelp": "项目内的文件夹，例如 shop/src。留空表示顶层文件夹。不会替换任何内容。",
+   "badProjectsFolder": "请输入项目内的文件夹。"
   },
   "sites.trashedFiles": {
    "title": "已删除的文件",
@@ -6126,7 +6140,98 @@
    "emptyBody": "回收站中的所有内容都将被永久删除。",
    "removeTitle": "永久删除？",
    "removeBody": "所选内容无法找回。",
-   "tooMany": "一次最多选择 200 个。"
+   "tooMany": "一次最多选择 200 个。",
+   "projectsIntro": "在此删除的文件保留 7 天。在控制台中删除的文件会立即消失。"
+  },
+  "coding.keys": {
+   "title": "部署密钥",
+   "intro": "密钥让此工作区中的 Git 可以访问一个仓库。请在仓库中添加它，在 GitHub 上位于 Settings 的 Deploy keys。工作区的所有代理都可以使用它。",
+   "name": "项目",
+   "help": "例如仓库的名称。",
+   "bad": "请使用 1 到 40 个字母、数字、- 和 _，并以字母或数字开头。",
+   "create": "创建密钥",
+   "close": "关闭",
+   "public": "公钥",
+   "clone": "在 Shell 中克隆",
+   "existing": "对于已有的项目，在其文件夹中",
+   "copy": "复制：{name} 的{what}",
+   "remove": "删除密钥 {name}",
+   "removeTitle": "删除密钥 {name}？",
+   "removeText": "Git 将无法再用它访问仓库。请同时从仓库中删除它。",
+   "removeAction": "删除密钥"
+  },
+  "sites.permissionsProjects": {
+   "normalFile": "工作区可以更改，此服务器的其他用户可以读取。",
+   "privateFile": "只有工作区自身可以读取。适合包含密码的文件。",
+   "readonlyFile": "任何人都不能更改，包括工作区，直到您在此重新更改。",
+   "executableFile": "与“普通”相同，并且可以作为程序启动。",
+   "normalDir": "工作区可以更改其内容，此服务器的其他用户可以读取。",
+   "privateDir": "只有工作区自身可以查看其中内容。",
+   "site": "工作区",
+   "open": "其他所有人都可以更改。此服务器上的其他程序可能会在您的项目中植入内容。"
+  },
+  "coding.files": {
+   "coding": "代理",
+   "title": "文件",
+   "consoles": "控制台",
+   "gone": "此工作区不存在，或尚未就绪。"
+  },
+  "coding.settings": {
+   "title": "控制台设置",
+   "name": "名称",
+   "nameHelp": "留空则以程序和文件夹命名。",
+   "sleepHelp": "在程序没有输出且无人查看时计时。新的时间从控制台下次唤醒时生效。",
+   "save": "保存",
+   "cancel": "取消"
+  },
+  "coding.terminal": {
+   "attach": "附加文件"
+  },
+  "coding.message": {
+   "toggle": "消息",
+   "label": "发给程序的消息",
+   "help": "Ctrl+Enter 发送。",
+   "send": "发送",
+   "save": "保存",
+   "saved": "已保存的提示词",
+   "remove": "删除已保存的提示词：{prompt}"
+  },
+  "coding.push": {
+   "label": "代理等待时通知我",
+   "waiting": "正在等您",
+   "help": "通过浏览器厂商的推送服务加密发送，且仅发送到您启用的浏览器。退出登录后停止。",
+   "impossible": "需要浏览器信任的证书。在 iPhone 或 iPad 上，请先将面板添加到主屏幕。",
+   "denied": "浏览器阻止了此面板的通知。请在地址旁的网站设置中允许，然后重新开启。"
+  },
+  "coding.usage": {
+   "week": "每周",
+   "days": "{count} 天",
+   "hours": "{count} 小时",
+   "share": "{label}：{percent} %"
+  },
+  "coding.meters": {
+   "resets": "重置：{time}",
+   "high": "即将用完",
+   "critical": "几乎没有剩余"
+  },
+  "coding.sleep": {
+   "label": "在以下时间后休眠",
+   "minutes": "{count} 分钟",
+   "hours": "{count} 小时",
+   "never": "不休眠"
+  },
+  "coding.setup": {
+   "coding": "智能体",
+   "title": "程序和设置",
+   "room": "最多 {most} 个控制台中，有 {awake} 个处于唤醒状态。每个最多可使用 {each} 内存，当前可用 {free}。"
+  },
+  "coding.box": {
+   "open": "打开 {workspace} 中的 {name}",
+   "runs": "已运行 {time}",
+   "soon": "画面即将显示。"
+  },
+  "coding.running": {
+   "title": "正在运行"
   }
  },
  "server": {
@@ -6477,7 +6582,7 @@
   "Choose the web or the DNS check.": "选择 Web 检查或 DNS 检查。",
   "Choose what to check: http, tcp, certificate or file.": "请选择检查对象：http、tcp、certificate 或 file。",
   "Choose where the backups of the panel go first.": "请先选择面板备份的存放位置。",
-  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code、Codex 和 OpenCode 运行在常驻控制台中，每个工作区都位于独立的用户下。您只需安装想要的内容，并使用自己的账户登录。",
+  "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code、Codex、OpenCode、Antigravity、Mistral Vibe 和 Pi 运行在常驻控制台中，每个工作区都位于独立的用户下。您只需安装想要的内容，并使用自己的账户登录。",
   "Claude Fable 5.2": "Claude Fable 5.2",
   "Claude Haiku 5.5": "Claude Haiku 5.5",
   "Claude Opus 5.6": "Claude Opus 5.6",
@@ -7242,6 +7347,7 @@
   "Only Google Drive and OneDrive have a sign-in.": "只有 Google Drive 和 OneDrive 需要登录。",
   "Only Ubuntu and Debian are supported.": "仅支持 Ubuntu 和 Debian。",
   "Only a PHP site has this option.": "只有 PHP 网站有此选项。",
+  "Only a browser can show notifications.": "只有浏览器可以显示通知。",
   "Only a key opens the server.": "只有密钥才能打开服务器。",
   "Only a server of your own has an address.": "只有自有服务器才有地址。",
   "Only an action can return a change.": "只有操作才能返回更改。",
@@ -8381,6 +8487,7 @@
   "The web server may still have access to files of the site that aren't public: {0}": "Web 服务器可能仍可访问网站的非公开文件：{0}",
   "The webhook signature is not valid.": "Webhook 签名无效。",
   "The work stood still for {0} minutes, so it was ended.": "操作停滞了 {0} 分钟，因此已终止。",
+  "The workspace {0} is not ready.": "工作区 {0} 尚未就绪。",
   "The world before could not be deleted: {0}": "无法删除之前的世界：{0}",
   "The {0} doesn't fit this version of the panel": "{0} 与此版本的面板不兼容",
   "The {0} doesn't work": "{0} 无法工作",
@@ -8395,6 +8502,7 @@
   "There are {0} previews already, as many as the settings allow. Delete one, or its branch, then push again.": "已有 {0} 个预览，达到设置允许的上限。请删除一个预览或其分支，然后重新推送。",
   "There are {0} rules already, which is the limit. Combine some of them.": "已有 {0} 条规则，达到上限。请合并其中一些。",
   "There are {0} uptime checks already, which is the maximum. Delete one first.": "已有 {0} 个可用性检查，达到上限。请先删除一个。",
+  "There is a key with this name already.": "已有同名的密钥。",
   "There is a new site {0}": "有一个新网站 {0}",
   "There is a private key among the certificates. It belongs in its own field.": "证书中混有私钥，应放入单独的字段。",
   "There is a valid certificate for these names already. It renews by itself.": "这些名称已有有效证书，会自动续期。",
@@ -8689,6 +8797,7 @@
   "Use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end.": "请使用 1 到 24 个小写字母、数字、- 和 _，以字母开头，且不能以 - 或 _ 结尾。",
   "Use 1 to 30 lowercase letters and digits, starting with a letter.": "请使用 1 到 30 个小写字母和数字，并以字母开头。",
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "请使用 1 至 32 个小写字母、数字和下划线，并以字母开头。",
+  "Use 1 to 40 letters, digits, - and _, not - or _ first.": "请使用 1 到 40 个字母、数字、- 和 _，且不要以 - 或 _ 开头。",
   "Use 1 to 60 letters, digits and . _ @ -.": "请使用 1 至 60 个字符，仅限字母、数字及 . _ @ -。",
   "Use 12 to 512 characters without line breaks.": "请使用 12 至 512 个不含换行符的字符。",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "请使用 12 到 64 个不带重音的字母、数字和符号：不同 ZIP 程序对其他字符的处理不一致。",
@@ -8698,6 +8807,7 @@
   "Use a file that ends in .php.": "请使用以 .php 结尾的文件。",
   "Use a folder inside the workspace, such as shop or clients/shop.": "请使用工作区内的文件夹，例如 shop 或 clients/shop。",
   "Use a folder name with up to 60 letters, digits, spaces and . _ -.": "请使用不超过 60 个字母、数字、空格以及 . _ - 的文件夹名称。",
+  "Use a name in one line.": "请使用单行名称。",
   "Use a number from 1 to 65535.": "请使用 1 到 65535 的数字。",
   "Use a path such as /old-page.": "请使用类似 /old-page 的路径。",
   "Use a path such as /shop.": "请使用路径，例如 /shop。",

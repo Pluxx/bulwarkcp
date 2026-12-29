@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"path"
+	"strings"
 	"time"
+	"unicode"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
@@ -63,14 +65,19 @@ func codingTools(installed []ops.CodingTool) []apigen.CodingTool {
 		versions[t.ID] = t.Version
 	}
 	return mapAll(coding.Tools, func(t coding.Tool) apigen.CodingTool {
-		return apigen.CodingTool{ID: t.ID, Name: t.Name, Vendor: t.Vendor, License: t.License, DiskMb: t.DiskMB, MemoryMb: t.MemoryMB, Version: versions[t.ID], Builtin: t.ID == coding.Shell}
+		return apigen.CodingTool{ID: t.ID, Name: t.Name, Vendor: t.Vendor, AnyModel: t.AnyModel, License: t.License, DiskMb: t.DiskMB, MemoryMb: t.MemoryMB, Version: versions[t.ID], Builtin: t.ID == coding.Shell}
 	})
 }
 
 func consoleOut(c db.CodingConsole, awake *ops.CodingConsole) apigen.CodingConsole {
-	out := apigen.CodingConsole{ID: c.ID, Tool: c.Tool, Folder: c.Folder, SleepMinutes: int(c.SleepMinutes)}
+	out := apigen.CodingConsole{ID: c.ID, Title: c.Title, Tool: c.Tool, Folder: c.Folder, SleepMinutes: int(c.SleepMinutes), Usage: []apigen.CodingUsage{}}
 	if awake != nil {
-		out.Awake, out.MemoryMb = true, awake.MemoryMB
+		for _, u := range awake.Usage {
+			if u.Tool == c.Tool {
+				out.Usage = append(out.Usage, apigen.CodingUsage{Name: u.Name, Minutes: u.Minutes, Percent: u.Percent, ResetsAt: u.ResetsAt})
+			}
+		}
+		out.Awake, out.StartedAt, out.MemoryMb = true, awake.StartedAt, awake.MemoryMB
 	}
 	return out
 }
@@ -199,6 +206,36 @@ func (s *Server) console(ctx context.Context, id int64) (db.GetConsoleRow, error
 	note(ctx, "name", row.Workspace)
 	note(ctx, "tool", row.Tool)
 	return row, nil
+}
+
+func (s *Server) ListConsoleScreens(ctx context.Context, _ apigen.ListConsoleScreensRequestObject) (apigen.ListConsoleScreensResponseObject, error) {
+	out, err := s.Agent.CodingScreens(agentCtx(ctx), ops.CodingScreensIn{})
+	if err != nil {
+		return nil, err
+	}
+	return apigen.ListConsoleScreens200JSONResponse(mapAll(out.Screens, func(c ops.CodingScreen) apigen.ConsoleScreen {
+		return apigen.ConsoleScreen{ID: c.ID, At: c.At, Text: c.Text}
+	})), nil
+}
+
+func (s *Server) UpdateConsole(ctx context.Context, in apigen.UpdateConsoleRequestObject) (apigen.UpdateConsoleResponseObject, error) {
+	row, err := s.console(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	title := strings.TrimSpace(in.Body.Title)
+	if strings.ContainsFunc(title, func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp) }) {
+		return nil, badInput("title", "Use a name in one line.")
+	}
+	n, err := s.Store.UpdateConsole(ctx, db.UpdateConsoleParams{Title: title, SleepMinutes: int64(in.Body.SleepMinutes), ID: row.ID})
+	if err != nil {
+		return nil, err
+	}
+	if n == 0 {
+		return nil, errNotFound
+	}
+	s.codingChanged(ctx)
+	return apigen.UpdateConsole204Response{}, nil
 }
 
 func (s *Server) DeleteConsole(ctx context.Context, in apigen.DeleteConsoleRequestObject) (apigen.DeleteConsoleResponseObject, error) {

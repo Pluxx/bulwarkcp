@@ -1,7 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import FeatureGate from '#lib/features/settings/FeatureGate.svelte';
-  import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { allowed, feature } from '#lib/session.svelte.ts';
   import Forbidden from '#lib/ui/Forbidden.svelte';
@@ -11,30 +10,33 @@
   import Page from '#lib/ui/Page.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import CreateWorkspace from './CreateWorkspace.svelte';
-  import { awake, codingOptions } from './queries.ts';
-  import ToolList from './ToolList.svelte';
+  import { awake, codingOptions, isReady } from './queries.ts';
+  import RunningConsoles from './RunningConsoles.svelte';
   import WorkspaceList from './WorkspaceList.svelte';
 
   const t = messages('coding', {
     title: 'Agents', create: 'Create workspace', small: 'This server has less than 2 GB of memory. Coding agents need more, so no console starts here.',
-    room: '{awake} of at most {most} consoles are awake. Each may use up to {each} of memory, and {free} are available.',
+    settings: 'Programs and settings', noAgent: 'No agent is installed yet.', choose: 'Choose one',
   });
-  const query = createQuery(() => ({ ...codingOptions(), enabled: allowed('getCoding') }));
+  const query = createQuery(() => ({ ...codingOptions(), enabled: allowed('getCoding'), refetchInterval: ({ state }) => (state.data && awake(state.data.workspaces).length ? 60_000 : false) }));
   let creating = $state(false);
 </script>
 
 <PageHeader title={t('title')}>
-  {#snippet actions()}{#if allowed('createWorkspace')}<button type="button" class="btn btn-sm btn-primary" onclick={() => (creating = true)}><Icon name="plus" />{t('create')}</button>{/if}{/snippet}
+  {#snippet actions()}
+    {#if allowed('getCoding')}<a class="btn btn-sm btn-icon" href="/coding/settings" aria-label={t('settings')}><Icon name="settings" /></a>{/if}
+    {#if allowed('createWorkspace')}<button type="button" class="btn btn-sm btn-primary" onclick={() => (creating = true)}><Icon name="plus" />{t('create')}</button>{/if}
+  {/snippet}
 </PageHeader>
 <Page>
   {#if allowed('getCoding')}
     <Load {query}>
-      {#snippet children({ tools, workspaces, enough_memory, available_mb, console_mb, max_awake })}
-        <div class="grid gap-8">
-          {#if enough_memory}<p class="text-[13px] text-muted">{t('room', { awake: awake(workspaces).length, most: max_awake, each: bytes(console_mb * 1024 ** 2), free: bytes(available_mb * 1024 ** 2) })}</p>
-          {:else}<Notice type="warning">{t('small')}</Notice>{/if}
+      {#snippet children({ tools, workspaces, enough_memory })}
+        <div class="grid gap-6">
+          {#if !enough_memory}<Notice type="warning">{t('small')}</Notice>
+          {:else if !tools.some((tool) => !tool.builtin && isReady(tool))}<Notice type="info">{t('noAgent')} <a class="link" href="/coding/settings">{t('choose')}</a></Notice>{/if}
+          <RunningConsoles {workspaces} {tools} />
           <WorkspaceList {workspaces} oncreate={() => (creating = true)} />
-          <ToolList {tools} />
         </div>
       {/snippet}
     </Load>

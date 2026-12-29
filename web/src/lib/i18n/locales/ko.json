@@ -2471,7 +2471,9 @@
    "createFolder": "폴더 만들기",
    "createFile": "파일 만들기",
    "save": "저장",
-   "cancel": "취소"
+   "cancel": "취소",
+   "projectsHelp": "프로젝트 안의 폴더, 예: shop/src. 비워 두면 최상위 폴더입니다. 폴더가 있어야 합니다.",
+   "badProjectsFolder": "프로젝트 안의 폴더를 입력하세요."
   },
   "sites.editor": {
    "back": "폴더로 돌아가기",
@@ -2497,7 +2499,8 @@
    "theirs": "서버 버전 불러오기",
    "diff": "서버 버전에서 내 버전으로",
    "loaded": "서버에서 버전을 불러왔습니다",
-   "keys": "Ctrl+S는 저장, Ctrl+F는 검색입니다. Tab은 다음으로 이동하고 Ctrl+]는 들여쓰기입니다."
+   "keys": "Ctrl+S는 저장, Ctrl+F는 검색입니다. Tab은 다음으로 이동하고 Ctrl+]는 들여쓰기입니다.",
+   "projectsConflictText": "다른 사람이나 콘솔의 프로그램이 다른 버전을 저장했습니다. 아직 아무것도 덮어쓰지 않았습니다."
   },
   "sites.fileManager": {
    "label": "파일",
@@ -2572,7 +2575,9 @@
    "uploadFolder": "폴더 업로드",
    "skipped": "사용할 수 없는 이름 {count}개가 제외되었습니다: {names}",
    "tooLarge": "폴더에는 최대 {count}개의 파일과 폴더만 둘 수 있습니다. 대신 ZIP으로 업로드하십시오.",
-   "noFolder": "‘{name}’ 폴더를 만들지 못했습니다: {reason}"
+   "noFolder": "‘{name}’ 폴더를 만들지 못했습니다: {reason}",
+   "projects": "프로젝트",
+   "toProjects": "프로젝트 열기"
   },
   "sites.fileSearch": {
    "title": "파일에서 텍스트 찾기",
@@ -2586,7 +2591,8 @@
    "noneText": "대소문자를 확인하거나 상위 폴더에서 검색하십시오.",
    "count": "{count}줄 찾음",
    "truncated": "결과가 더 있습니다. 더 긴 텍스트로 검색하거나 더 작은 폴더에서 검색하십시오.",
-   "line": "{line}줄"
+   "line": "{line}줄",
+   "projectsRoot": "모든 프로젝트"
   },
   "sites.permissions": {
    "title": "‘{name}’ 접근 권한",
@@ -3290,7 +3296,7 @@
    "settings": "일반 이메일 보고서",
    "files": "파일 편집기 업로드 폴더",
    "terminal": "터미널 셸 콘솔 ssh",
-   "coding": "코딩 claude code codex opencode ai 워크스페이스 콘솔 tmux"
+   "coding": "코딩 claude code codex opencode ai 워크스페이스 콘솔 tmux antigravity google gemini"
   },
   "palette.places": {
    "updates": "업데이트",
@@ -5821,11 +5827,7 @@
    "tool": "프로그램",
    "folder": "프로젝트 폴더",
    "folderHelp": "“work” 아래입니다. 없으면 생성됩니다. 점(.)은 “work” 자체를 뜻합니다.",
-   "sleep": "절전까지의 시간",
    "sleepHelp": "프로그램이 아무것도 쓰지 않고 아무도 보지 않는 동안에도 시간이 흐릅니다. 절전 중에는 메모리를 사용하지 않으며, 에이전트를 열면 마지막 대화를 이어서 진행합니다.",
-   "minutes": "{count}분",
-   "hours": "{count}시간",
-   "never": "절전 안 함",
    "missing": "여기에서 선택하려면 “에이전트” 페이지에서 에이전트를 설치하십시오.",
    "cancel": "취소"
   },
@@ -5833,7 +5835,9 @@
    "title": "에이전트",
    "create": "워크스페이스 만들기",
    "small": "이 서버에는 2 GB 미만의 메모리가 있습니다. 코딩 에이전트에는 더 많은 메모리가 필요하므로 여기에서는 콘솔을 시작할 수 없습니다.",
-   "room": "최대 {most}개 콘솔 중 {awake}개가 깨어 있습니다. 각 콘솔은 최대 {each}의 메모리를 사용할 수 있으며 {free}가 남아 있습니다."
+   "settings": "프로그램 및 설정",
+   "noAgent": "아직 설치된 에이전트가 없습니다.",
+   "choose": "선택하기"
   },
   "coding.console": {
    "label": "콘솔 {name}",
@@ -5849,7 +5853,11 @@
    "sleepText": "프로그램과 그 안에서 시작된 모든 것은 지금 종료됩니다. 파일은 유지됩니다.",
    "remove": "삭제",
    "removeTitle": "이 콘솔을 삭제할까요?",
-   "removeText": "프로그램은 종료됩니다. 프로젝트 파일과 에이전트의 대화는 유지됩니다."
+   "removeText": "프로그램은 종료됩니다. 프로젝트 파일과 에이전트의 대화는 유지됩니다.",
+   "settings": "설정",
+   "restart": "다시 시작",
+   "restartTitle": "이 콘솔을 다시 시작할까요?",
+   "restartText": "실행 중인 것이 종료됩니다. 에이전트는 마지막 대화를 이어 갑니다."
   },
   "coding.create": {
    "title": "워크스페이스 만들기",
@@ -5874,7 +5882,9 @@
    "data": "읽는 내용은 {vendor}(으)로 전송됩니다.",
    "dataChoice": "읽는 내용은 그 안에서 선택한 AI 제공업체로 전송됩니다.",
    "removeTitle": "{name}을(를) 삭제할까요?",
-   "removeText": "콘솔은 종료됩니다. 프로젝트, 로그인, 대화는 워크스페이스에 그대로 남습니다."
+   "removeText": "콘솔은 종료됩니다. 프로젝트, 로그인, 대화는 워크스페이스에 그대로 남습니다.",
+   "makers": "모델 개발사 제공",
+   "any": "모든 모델용"
   },
   "coding.workspaces": {
    "title": "워크스페이스",
@@ -5896,7 +5906,9 @@
    "none": "아직 콘솔이 없습니다",
    "noneText": "콘솔은 자리를 비운 동안에도 프로그램을 계속 실행합니다. 프로젝트를 복제하려면 Shell로 시작하거나 에이전트로 시작하십시오.",
    "gone": "이 워크스페이스는 존재하지 않거나 아직 준비되지 않았습니다.",
-   "switch": "Ctrl+Shift+← 또는 →로 깨어 있는 콘솔 사이를 전환합니다. 데스크톱에서 사용하지 않으면 Ctrl+Alt도 됩니다."
+   "switch": "Ctrl+Shift+← 또는 →로 깨어 있는 콘솔 사이를 전환합니다. 데스크톱에서 사용하지 않으면 Ctrl+Alt도 됩니다.",
+   "keys": "배포 키",
+   "files": "파일"
   },
   "coding.remove": {
    "title": "워크스페이스 {name}을(를) 삭제할까요?",
@@ -6103,7 +6115,9 @@
    "noFolder": "이 폴더는 존재하지 않습니다.",
    "same": "현재 항목이 있는 폴더입니다.",
    "move": "이동",
-   "cancel": "취소"
+   "cancel": "취소",
+   "projectsHelp": "프로젝트 안의 폴더, 예: shop/src. 비워 두면 최상위 폴더입니다. 아무것도 바꾸지 않습니다.",
+   "badProjectsFolder": "프로젝트 안의 폴더를 입력하세요."
   },
   "sites.trashedFiles": {
    "title": "삭제된 파일",
@@ -6126,7 +6140,98 @@
    "emptyBody": "휴지통의 모든 항목이 영구 삭제됩니다.",
    "removeTitle": "영구 삭제할까요?",
    "removeBody": "선택한 항목은 되돌릴 수 없습니다.",
-   "tooMany": "한 번에 최대 200개까지 선택할 수 있습니다."
+   "tooMany": "한 번에 최대 200개까지 선택할 수 있습니다.",
+   "projectsIntro": "여기서 삭제한 파일은 7일 동안 남습니다. 콘솔에서 삭제한 파일은 바로 사라집니다."
+  },
+  "coding.keys": {
+   "title": "배포 키",
+   "intro": "키를 사용하면 이 워크스페이스의 Git이 저장소 하나에 접근할 수 있습니다. GitHub에서는 Settings의 Deploy keys에 추가하세요. 워크스페이스의 모든 에이전트가 사용할 수 있습니다.",
+   "name": "프로젝트",
+   "help": "예: 저장소 이름.",
+   "bad": "영문자, 숫자, -, _를 1~40자로 사용하고 영문자나 숫자로 시작하세요.",
+   "create": "키 만들기",
+   "close": "닫기",
+   "public": "공개 키",
+   "clone": "셸에서 복제",
+   "existing": "이미 있는 프로젝트의 경우 해당 폴더에서",
+   "copy": "복사: {name}의 {what}",
+   "remove": "키 {name} 삭제",
+   "removeTitle": "키 {name}을(를) 삭제할까요?",
+   "removeText": "Git이 이 키로 저장소에 더 이상 접근할 수 없습니다. 저장소에서도 삭제하세요.",
+   "removeAction": "키 삭제"
+  },
+  "sites.permissionsProjects": {
+   "normalFile": "워크스페이스가 변경할 수 있고, 이 서버의 다른 사용자는 읽을 수 있습니다.",
+   "privateFile": "워크스페이스만 읽을 수 있습니다. 비밀번호가 있는 파일에 적합합니다.",
+   "readonlyFile": "여기서 다시 바꿀 때까지 워크스페이스를 포함해 아무도 변경할 수 없습니다.",
+   "executableFile": "일반과 같으며 프로그램으로 시작할 수 있습니다.",
+   "normalDir": "워크스페이스가 내용을 변경할 수 있고, 이 서버의 다른 사용자는 읽을 수 있습니다.",
+   "privateDir": "워크스페이스만 안을 볼 수 있습니다.",
+   "site": "워크스페이스",
+   "open": "다른 모두가 변경할 수 있습니다. 그러면 이 서버의 다른 프로그램이 프로젝트에 내용을 심을 수 있습니다."
+  },
+  "coding.files": {
+   "coding": "에이전트",
+   "title": "파일",
+   "consoles": "콘솔",
+   "gone": "이 워크스페이스가 없거나 아직 준비되지 않았습니다."
+  },
+  "coding.settings": {
+   "title": "콘솔 설정",
+   "name": "이름",
+   "nameHelp": "비워 두면 프로그램과 폴더 이름을 씁니다.",
+   "sleepHelp": "프로그램이 아무것도 출력하지 않고 아무도 보지 않는 동안 계산합니다. 새 시간은 콘솔이 다음에 깨어날 때부터 적용됩니다.",
+   "save": "저장",
+   "cancel": "취소"
+  },
+  "coding.terminal": {
+   "attach": "파일 첨부"
+  },
+  "coding.message": {
+   "toggle": "메시지",
+   "label": "프로그램에 보낼 메시지",
+   "help": "Ctrl+Enter로 보냅니다.",
+   "send": "보내기",
+   "save": "저장",
+   "saved": "저장한 프롬프트",
+   "remove": "저장한 프롬프트 삭제: {prompt}"
+  },
+  "coding.push": {
+   "label": "에이전트가 기다릴 때 알림",
+   "waiting": "기다리고 있습니다",
+   "help": "브라우저 제조사의 푸시 서비스를 통해 암호화되어, 켜 둔 브라우저에만 전송됩니다. 로그아웃하면 끝납니다.",
+   "impossible": "브라우저가 신뢰하는 인증서가 필요합니다. iPhone이나 iPad에서는 먼저 패널을 홈 화면에 추가하세요.",
+   "denied": "브라우저가 이 패널의 알림을 차단합니다. 주소 옆의 사이트 설정에서 허용한 뒤 다시 켜세요."
+  },
+  "coding.usage": {
+   "week": "주간",
+   "days": "{count}일",
+   "hours": "{count}시간",
+   "share": "{label}: {percent} %"
+  },
+  "coding.meters": {
+   "resets": "초기화: {time}",
+   "high": "거의 다 사용함",
+   "critical": "거의 남지 않음"
+  },
+  "coding.sleep": {
+   "label": "절전까지의 시간",
+   "minutes": "{count}분",
+   "hours": "{count}시간",
+   "never": "절전 안 함"
+  },
+  "coding.setup": {
+   "coding": "에이전트",
+   "title": "프로그램 및 설정",
+   "room": "최대 {most}개 콘솔 중 {awake}개가 깨어 있습니다. 각 콘솔은 최대 {each}의 메모리를 사용할 수 있으며 {free}가 남아 있습니다."
+  },
+  "coding.box": {
+   "open": "{workspace}의 {name} 열기",
+   "runs": "{time} 동안 실행 중",
+   "soon": "곧 화면이 표시됩니다."
+  },
+  "coding.running": {
+   "title": "실행 중"
   }
  },
  "server": {
@@ -6477,7 +6582,7 @@
   "Choose the web or the DNS check.": "웹 확인 또는 DNS 확인을 선택하십시오.",
   "Choose what to check: http, tcp, certificate or file.": "확인할 대상을 선택하십시오: http, tcp, certificate 또는 file.",
   "Choose where the backups of the panel go first.": "먼저 패널 백업을 저장할 위치를 선택하세요.",
-  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex, OpenCode를 상시 콘솔에서 사용합니다. 각 워크스페이스는 자체 사용자 아래에 있습니다. 원하는 것만 설치하고 자신의 계정으로 로그인합니다.",
+  "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe, Pi를 상시 콘솔에서 사용합니다. 각 워크스페이스는 자체 사용자 아래에 있습니다. 원하는 것만 설치하고 자신의 계정으로 로그인합니다.",
   "Claude Fable 5.2": "Claude Fable 5.2",
   "Claude Haiku 5.5": "Claude Haiku 5.5",
   "Claude Opus 5.6": "Claude Opus 5.6",
@@ -7242,6 +7347,7 @@
   "Only Google Drive and OneDrive have a sign-in.": "Google Drive와 OneDrive에만 로그인이 있습니다.",
   "Only Ubuntu and Debian are supported.": "Ubuntu와 Debian만 지원됩니다.",
   "Only a PHP site has this option.": "이 옵션은 PHP 사이트에만 있습니다.",
+  "Only a browser can show notifications.": "브라우저만 알림을 표시할 수 있습니다.",
   "Only a key opens the server.": "키로만 서버를 열 수 있습니다.",
   "Only a server of your own has an address.": "주소는 자체 서버에만 있습니다.",
   "Only an action can return a change.": "작업만 변경을 반환할 수 있습니다.",
@@ -8381,6 +8487,7 @@
   "The web server may still have access to files of the site that aren't public: {0}": "웹 서버가 사이트의 비공개 파일에 계속 접근할 수 있습니다: {0}",
   "The webhook signature is not valid.": "웹훅 서명이 유효하지 않습니다.",
   "The work stood still for {0} minutes, so it was ended.": "작업이 {0}분 동안 멈춰 있어 종료했습니다.",
+  "The workspace {0} is not ready.": "워크스페이스 {0}이(가) 준비되지 않았습니다.",
   "The world before could not be deleted: {0}": "이전 월드를 삭제할 수 없었습니다: {0}",
   "The {0} doesn't fit this version of the panel": "{0}이(가) 이 패널 버전과 맞지 않습니다",
   "The {0} doesn't work": "{0}이(가) 작동하지 않습니다",
@@ -8395,6 +8502,7 @@
   "There are {0} previews already, as many as the settings allow. Delete one, or its branch, then push again.": "미리 보기가 이미 {0}개로 설정의 한도에 도달했습니다. 미리 보기나 해당 브랜치를 삭제한 후 다시 푸시하세요.",
   "There are {0} rules already, which is the limit. Combine some of them.": "규칙이 이미 한도인 {0}개 있습니다. 일부를 합치세요.",
   "There are {0} uptime checks already, which is the maximum. Delete one first.": "가동 확인이 이미 최대인 {0}개 있습니다. 먼저 하나 삭제하세요.",
+  "There is a key with this name already.": "이 이름의 키가 이미 있습니다.",
   "There is a new site {0}": "새 사이트 {0}이(가) 있습니다",
   "There is a private key among the certificates. It belongs in its own field.": "인증서 사이에 비밀 키가 있습니다. 비밀 키는 별도 필드에 입력해야 합니다.",
   "There is a valid certificate for these names already. It renews by itself.": "이 이름들에 대한 유효한 인증서가 이미 있습니다. 자동으로 갱신됩니다.",
@@ -8689,6 +8797,7 @@
   "Use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end.": "영문 소문자, 숫자, -, _ 1~24자를 사용하고 영문자로 시작하며 - 또는 _로 끝나지 않아야 합니다.",
   "Use 1 to 30 lowercase letters and digits, starting with a letter.": "영문 소문자와 숫자 1~30자를 사용하고 영문자로 시작하세요.",
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "영문 소문자, 숫자, 밑줄로 1~32자이며, 영문자로 시작해야 합니다.",
+  "Use 1 to 40 letters, digits, - and _, not - or _ first.": "영문자, 숫자, -, _를 1~40자로 사용하고 -나 _로 시작하지 마세요.",
   "Use 1 to 60 letters, digits and . _ @ -.": "영문자, 숫자, . _ @ - 기호를 사용해 1~60자로 입력하십시오.",
   "Use 12 to 512 characters without line breaks.": "줄 바꿈 없이 12~512자로 입력하십시오.",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "악센트 없는 영문자, 숫자, 기호를 12~64자로 사용하세요. 다른 문자는 ZIP 프로그램마다 다르게 처리합니다.",
@@ -8698,6 +8807,7 @@
   "Use a file that ends in .php.": ".php로 끝나는 파일을 사용하십시오.",
   "Use a folder inside the workspace, such as shop or clients/shop.": "워크스페이스 안의 폴더를 사용하십시오(예: shop, clients/shop).",
   "Use a folder name with up to 60 letters, digits, spaces and . _ -.": "폴더 이름에는 문자, 숫자, 공백, . _ -를 최대 60자까지 사용하세요.",
+  "Use a name in one line.": "이름을 한 줄로 입력하세요.",
   "Use a number from 1 to 65535.": "1에서 65535 사이의 숫자를 사용하십시오.",
   "Use a path such as /old-page.": "/old-page 같은 경로를 사용하십시오.",
   "Use a path such as /shop.": "/shop 같은 경로를 사용하세요.",

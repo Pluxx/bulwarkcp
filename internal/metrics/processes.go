@@ -5,7 +5,9 @@ import (
 	"cmp"
 	"context"
 	"encoding/binary"
+	"io"
 	"net/netip"
+	"os"
 	"os/user"
 	"path"
 	"slices"
@@ -26,6 +28,8 @@ const (
 	topProcesses = 50
 	ticks        = 100 // USER_HZ, the same on every architecture Ubuntu supports
 	pageSize     = 4096
+	kernelName   = 15 // the kernel cuts names here
+	maxName      = 80
 )
 
 // TopProcesses measures for a moment and returns the busiest processes. It shows program names without arguments,
@@ -55,7 +59,11 @@ func TopProcesses(ctx context.Context, root string, interval time.Duration) ([]P
 	})
 	all = all[:min(len(all), topProcesses)]
 	for i := range all {
-		r.lines("/proc/"+strconv.Itoa(all[i].PID)+"/status", func(line []byte) {
+		dir := "/proc/" + strconv.Itoa(all[i].PID)
+		if len(all[i].Command) >= kernelName {
+			all[i].Command = fullName(all[i].Command, r.start(dir+"/cmdline"))
+		}
+		r.lines(dir+"/status", func(line []byte) {
 			if uid, ok := bytes.CutPrefix(line, []byte("Uid:")); ok {
 				_, effective := field(uid)
 				word, _ := field(effective)
@@ -64,6 +72,30 @@ func TopProcesses(ctx context.Context, root string, interval time.Duration) ([]P
 		})
 	}
 	return all, nil
+}
+
+// start is the beginning of a file.
+func (r *reader) start(name string) []byte {
+	f, err := os.Open(r.root + name)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	data := make([]byte, 4096)
+	n, _ := io.ReadFull(f, data) // most are shorter
+	return data[:n]
+}
+
+// fullName finds the whole name of a program in its command line: there it is the program or, for a script, the word after the
+// interpreter. Nothing else of the line is shown, because arguments may hold passwords.
+func fullName(short string, commandLine []byte) string {
+	for i, word := range bytes.SplitN(commandLine, []byte{0}, 4) {
+		name := plain([]byte(path.Base(string(word))))
+		if i < 3 && len(name) <= maxName && strings.HasPrefix(name, short) && !strings.ContainsAny(name, " =:") {
+			return name
+		}
+	}
+	return short
 }
 
 // scan reads "pid (command) state ..." of every process. CPU is in ticks here.

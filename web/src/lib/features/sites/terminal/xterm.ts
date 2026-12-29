@@ -54,6 +54,8 @@ export type Screen = {
   selection: () => string;
   /** As if typed: for keys that the keyboard of a phone doesn't have. */
   press: (data: string) => void;
+  /** The program takes pasted text as one piece. */
+  bracketed: () => boolean;
   arrow: (to: 'A' | 'B' | 'C' | 'D') => void;
   focus: () => void;
   colours: () => void;
@@ -189,6 +191,7 @@ function createScreen(host: HTMLElement, options: Options, stylesDone: () => voi
     paste,
     selection: () => term.getSelection(),
     press: (data) => term.input(data),
+    bracketed: () => term.modes.bracketedPasteMode,
     arrow: (to) => term.input(`\u001b${term.modes.applicationCursorKeysMode ? 'O' : '['}${to}`),
     focus: () => term.focus(),
     colours: () => (term.options.theme = palette()),

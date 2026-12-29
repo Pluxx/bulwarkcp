@@ -2471,7 +2471,9 @@
    "createFolder": "Créer le dossier",
    "createFile": "Créer le fichier",
    "save": "Enregistrer",
-   "cancel": "Annuler"
+   "cancel": "Annuler",
+   "projectsHelp": "Dans les projets, par ex. shop/src. Vide signifie le dossier supérieur. Le dossier doit exister.",
+   "badProjectsFolder": "Indiquez un dossier dans les projets."
   },
   "sites.editor": {
    "back": "Retour au dossier",
@@ -2497,7 +2499,8 @@
    "theirs": "Charger la version du serveur",
    "diff": "De la version du serveur à la vôtre",
    "loaded": "Version du serveur chargée",
-   "keys": "Ctrl+S enregistre, Ctrl+F recherche. Tab passe à la suite ; Ctrl+] indente."
+   "keys": "Ctrl+S enregistre, Ctrl+F recherche. Tab passe à la suite ; Ctrl+] indente.",
+   "projectsConflictText": "Une autre personne ou un programme d’une console a enregistré une autre version. Rien n’a encore été écrasé."
   },
   "sites.fileManager": {
    "label": "Fichiers",
@@ -2572,7 +2575,9 @@
    "uploadFolder": "Téléverser un dossier",
    "skipped": "Un nom n’est pas autorisé et a été ignoré : {names}|{count} noms ne sont pas autorisés et ont été ignorés, par exemple {names}",
    "tooLarge": "Un dossier peut contenir au plus {count} fichiers et dossiers. Téléversez-le plutôt en zip.",
-   "noFolder": "Le dossier {name} n’a pas pu être créé : {reason}"
+   "noFolder": "Le dossier {name} n’a pas pu être créé : {reason}",
+   "projects": "Projets",
+   "toProjects": "Ouvrir les projets"
   },
   "sites.fileSearch": {
    "title": "Rechercher du texte dans les fichiers",
@@ -2586,7 +2591,8 @@
    "noneText": "Vérifiez les majuscules et minuscules ou recherchez depuis un dossier parent.",
    "count": "une ligne trouvée|{count} lignes trouvées",
    "truncated": "Il y en a d’autres. Recherchez un texte plus long ou dans un dossier plus petit.",
-   "line": "Ligne {line}"
+   "line": "Ligne {line}",
+   "projectsRoot": "tous les projets"
   },
   "sites.permissions": {
    "title": "Accès à « {name} »",
@@ -3290,7 +3296,7 @@
    "settings": "paramètres général e-mail rapport",
    "files": "gestionnaire de fichiers explorateur éditeur téléverser dossiers",
    "terminal": "shell console ssh ligne de commande",
-   "coding": "programmation claude code codex opencode ia espace de travail console tmux"
+   "coding": "programmation claude code codex opencode ia espace de travail console tmux antigravity google gemini"
   },
   "palette.places": {
    "updates": "Mises à jour",
@@ -5821,11 +5827,7 @@
    "tool": "Programme",
    "folder": "Dossier du projet",
    "folderHelp": "Sous « work ». Il est créé s’il n’existe pas. Un point désigne « work » lui-même.",
-   "sleep": "Passe en veille après",
    "sleepHelp": "Le délai court tant que le programme n’écrit rien et que personne ne le regarde. La veille n’utilise aucune mémoire, et un agent reprend sa dernière conversation quand vous l’ouvrez.",
-   "minutes": "{count} minutes",
-   "hours": "une heure|{count} heures",
-   "never": "Jamais",
    "missing": "Installez un agent sur la page Agents pour le choisir ici.",
    "cancel": "Annuler"
   },
@@ -5833,7 +5835,9 @@
    "title": "Agents",
    "create": "Créer un espace de travail",
    "small": "Ce serveur a moins de 2 GB de mémoire. Les agents de codage en ont besoin de davantage, aucune console ne démarre donc ici.",
-   "room": "{awake} sur au plus {most} consoles sont éveillées. Chacune peut utiliser jusqu’à {each} de mémoire, et {free} sont disponibles."
+   "settings": "Programmes et réglages",
+   "noAgent": "Aucun agent n’est encore installé.",
+   "choose": "En choisir un"
   },
   "coding.console": {
    "label": "Console {name}",
@@ -5849,7 +5853,11 @@
    "sleepText": "Son programme et tout ce qui y a été lancé s’arrêtent maintenant. Les fichiers sont conservés.",
    "remove": "Supprimer",
    "removeTitle": "Supprimer cette console ?",
-   "removeText": "Son programme s’arrête. Les fichiers du projet sont conservés, ainsi que les conversations d’un agent."
+   "removeText": "Son programme s’arrête. Les fichiers du projet sont conservés, ainsi que les conversations d’un agent.",
+   "settings": "Réglages",
+   "restart": "Redémarrer",
+   "restartTitle": "Redémarrer cette console ?",
+   "restartText": "Ce qui s’y exécute se termine. Un agent reprend sa dernière conversation."
   },
   "coding.create": {
    "title": "Créer un espace de travail",
@@ -5874,7 +5882,9 @@
    "data": "Ce qu’il lit est envoyé à {vendor}.",
    "dataChoice": "Ce qu’il lit est envoyé au fournisseur d’IA que vous y choisissez.",
    "removeTitle": "Supprimer {name} ?",
-   "removeText": "Ses consoles s’arrêtent. Les projets, connexions et conversations restent dans les espaces de travail."
+   "removeText": "Ses consoles s’arrêtent. Les projets, connexions et conversations restent dans les espaces de travail.",
+   "makers": "Des créateurs de modèles",
+   "any": "Pour tout modèle"
   },
   "coding.workspaces": {
    "title": "Espaces de travail",
@@ -5896,7 +5906,9 @@
    "none": "Aucune console pour l’instant",
    "noneText": "Une console maintient son programme en cours lorsque vous êtes absent. Lancez-la avec un shell pour cloner un projet, ou avec un agent.",
    "gone": "Cet espace de travail n’existe pas, ou il n’est pas encore prêt.",
-   "switch": "Ctrl+Maj+← ou → passe d’une console éveillée à l’autre, tout comme Ctrl+Alt si votre bureau ne l’utilise pas."
+   "switch": "Ctrl+Maj+← ou → passe d’une console éveillée à l’autre, tout comme Ctrl+Alt si votre bureau ne l’utilise pas.",
+   "keys": "Clés de déploiement",
+   "files": "Fichiers"
   },
   "coding.remove": {
    "title": "Supprimer l’espace de travail {name} ?",
@@ -6103,7 +6115,9 @@
    "noFolder": "Ce dossier n’existe pas.",
    "same": "C’est le dossier où ils se trouvent.",
    "move": "Déplacer",
-   "cancel": "Annuler"
+   "cancel": "Annuler",
+   "projectsHelp": "Dans les projets, par ex. shop/src. Vide signifie le dossier supérieur. Rien n’est remplacé.",
+   "badProjectsFolder": "Indiquez un dossier dans les projets."
   },
   "sites.trashedFiles": {
    "title": "Fichiers supprimés",
@@ -6126,7 +6140,98 @@
    "emptyBody": "Tout ce qui est dans la corbeille est supprimé définitivement.",
    "removeTitle": "Supprimer définitivement ?",
    "removeBody": "Ce que vous avez choisi ne peut pas être rétabli.",
-   "tooMany": "Choisissez au plus 200 à la fois."
+   "tooMany": "Choisissez au plus 200 à la fois.",
+   "projectsIntro": "Les fichiers supprimés ici restent 7 jours. Ceux supprimés dans une console disparaissent aussitôt."
+  },
+  "coding.keys": {
+   "title": "Clés de déploiement",
+   "intro": "Une clé permet à Git dans cet espace de travail d’accéder à un dépôt. Ajoutez-la dans celui-ci, sur GitHub sous Settings, Deploy keys. Tous les agents de l’espace peuvent l’utiliser.",
+   "name": "Projet",
+   "help": "Par exemple le nom du dépôt.",
+   "bad": "Utilisez 1 à 40 lettres, chiffres, - et _, en commençant par une lettre ou un chiffre.",
+   "create": "Créer une clé",
+   "close": "Fermer",
+   "public": "Clé publique",
+   "clone": "Cloner dans un shell",
+   "existing": "Pour un projet déjà présent, dans son dossier",
+   "copy": "Copier : {what} de {name}",
+   "remove": "Supprimer la clé {name}",
+   "removeTitle": "Supprimer la clé {name} ?",
+   "removeText": "Git ne pourra plus accéder au dépôt avec elle. Retirez-la aussi du dépôt.",
+   "removeAction": "Supprimer la clé"
+  },
+  "sites.permissionsProjects": {
+   "normalFile": "L’espace de travail peut le modifier, les autres utilisateurs de ce serveur peuvent le lire.",
+   "privateFile": "Seul l’espace de travail peut le lire. Convient aux fichiers contenant des mots de passe.",
+   "readonlyFile": "Personne ne peut le modifier, pas même l’espace de travail, jusqu’à ce que vous changiez cela ici.",
+   "executableFile": "Comme Normal, et il peut être lancé comme programme.",
+   "normalDir": "L’espace de travail peut modifier son contenu, les autres utilisateurs de ce serveur peuvent le lire.",
+   "privateDir": "Seul l’espace de travail peut voir l’intérieur.",
+   "site": "L’espace de travail",
+   "open": "Tous les autres peuvent le modifier. D’autres programmes de ce serveur pourraient alors introduire du contenu dans vos projets."
+  },
+  "coding.files": {
+   "coding": "Agents",
+   "title": "Fichiers",
+   "consoles": "Consoles",
+   "gone": "Cet espace de travail n’existe pas ou n’est pas encore prêt."
+  },
+  "coding.settings": {
+   "title": "Réglages de la console",
+   "name": "Nom",
+   "nameHelp": "Sans nom, elle porte celui du programme et du dossier.",
+   "sleepHelp": "Compte tant que le programme n’écrit rien et que personne ne regarde. Une nouvelle durée vaut dès le prochain réveil de la console.",
+   "save": "Enregistrer",
+   "cancel": "Annuler"
+  },
+  "coding.terminal": {
+   "attach": "Joindre des fichiers"
+  },
+  "coding.message": {
+   "toggle": "Message",
+   "label": "Message au programme",
+   "help": "Ctrl+Entrée envoie.",
+   "send": "Envoyer",
+   "save": "Enregistrer",
+   "saved": "Prompts enregistrés",
+   "remove": "Supprimer le prompt enregistré : {prompt}"
+  },
+  "coding.push": {
+   "label": "M’avertir quand un agent attend",
+   "waiting": "Vous attend",
+   "help": "Envoyé chiffré par le service push de l’éditeur de votre navigateur, et seulement aux navigateurs où vous l’activez. S’arrête à la déconnexion.",
+   "impossible": "Il faut un certificat auquel le navigateur fait confiance. Sur un iPhone ou un iPad, ajoutez d’abord le panneau à l’écran d’accueil.",
+   "denied": "Le navigateur bloque les notifications de ce panneau. Autorisez-les dans les réglages du site, à côté de l’adresse, puis réactivez cette option."
+  },
+  "coding.usage": {
+   "week": "Semaine",
+   "days": "{count} j",
+   "hours": "{count} h",
+   "share": "{label} : {percent} %"
+  },
+  "coding.meters": {
+   "resets": "Se renouvelle : {time}",
+   "high": "Presque épuisé",
+   "critical": "Il ne reste presque rien"
+  },
+  "coding.sleep": {
+   "label": "Passe en veille après",
+   "minutes": "{count} minutes",
+   "hours": "une heure|{count} heures",
+   "never": "Jamais"
+  },
+  "coding.setup": {
+   "coding": "Agents",
+   "title": "Programmes et réglages",
+   "room": "{awake} sur au plus {most} consoles sont éveillées. Chacune peut utiliser jusqu’à {each} de mémoire, et {free} sont disponibles."
+  },
+  "coding.box": {
+   "open": "Ouvrir {name} dans {workspace}",
+   "runs": "En cours depuis {time}",
+   "soon": "L’image arrive dans un instant."
+  },
+  "coding.running": {
+   "title": "En cours"
   }
  },
  "server": {
@@ -6477,7 +6582,7 @@
   "Choose the web or the DNS check.": "Choisissez la vérification web ou DNS.",
   "Choose what to check: http, tcp, certificate or file.": "Choisissez ce qu’il faut contrôler : http, tcp, certificate ou file.",
   "Choose where the backups of the panel go first.": "Choisissez d’abord où vont les sauvegardes du panneau.",
-  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex et OpenCode dans des consoles permanentes, chaque espace de travail sous un utilisateur qui lui est propre. Vous n’installez que ceux que vous voulez, et vous vous connectez avec votre propre compte.",
+  "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe et Pi dans des consoles permanentes, chaque espace de travail sous un utilisateur qui lui est propre. Vous n’installez que ceux que vous voulez, et vous vous connectez avec votre propre compte.",
   "Claude Fable 5.2": "Claude Fable 5.2",
   "Claude Haiku 5.5": "Claude Haiku 5.5",
   "Claude Opus 5.6": "Claude Opus 5.6",
@@ -7242,6 +7347,7 @@
   "Only Google Drive and OneDrive have a sign-in.": "Seuls Google Drive et OneDrive ont une connexion.",
   "Only Ubuntu and Debian are supported.": "Seuls Ubuntu et Debian sont pris en charge.",
   "Only a PHP site has this option.": "Seul un site PHP dispose de cette option.",
+  "Only a browser can show notifications.": "Seul un navigateur peut afficher des notifications.",
   "Only a key opens the server.": "Seule une clé ouvre le serveur.",
   "Only a server of your own has an address.": "Seul votre propre serveur a une adresse.",
   "Only an action can return a change.": "Seule une action peut renvoyer une modification.",
@@ -8381,6 +8487,7 @@
   "The web server may still have access to files of the site that aren't public: {0}": "Le serveur web peut encore accéder à des fichiers non publics du site : {0}",
   "The webhook signature is not valid.": "La signature du webhook n’est pas valide.",
   "The work stood still for {0} minutes, so it was ended.": "Le travail n’a pas avancé pendant {0} minutes, il a donc été arrêté.",
+  "The workspace {0} is not ready.": "L’espace de travail {0} n’est pas prêt.",
   "The world before could not be deleted: {0}": "Le monde précédent n’a pas pu être supprimé : {0}",
   "The {0} doesn't fit this version of the panel": "Le {0} ne convient pas à cette version du panneau",
   "The {0} doesn't work": "Le {0} ne fonctionne pas",
@@ -8395,6 +8502,7 @@
   "There are {0} previews already, as many as the settings allow. Delete one, or its branch, then push again.": "Il y a déjà {0} aperçus, le maximum permis par les paramètres. Supprimez-en un, ou sa branche, puis poussez à nouveau.",
   "There are {0} rules already, which is the limit. Combine some of them.": "Il y a déjà {0} règles, soit la limite. Regroupez-en quelques-unes.",
   "There are {0} uptime checks already, which is the maximum. Delete one first.": "Il y a déjà {0} contrôles de disponibilité, soit le maximum. Supprimez-en un d’abord.",
+  "There is a key with this name already.": "Il existe déjà une clé de ce nom.",
   "There is a new site {0}": "Il y a un nouveau site {0}",
   "There is a private key among the certificates. It belongs in its own field.": "Une clé privée se trouve parmi les certificats. Elle va dans son propre champ.",
   "There is a valid certificate for these names already. It renews by itself.": "Un certificat valide existe déjà pour ces noms. Il se renouvelle automatiquement.",
@@ -8689,6 +8797,7 @@
   "Use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end.": "Utilisez 1 à 24 lettres minuscules, chiffres, - et _, en commençant par une lettre et sans - ni _ à la fin.",
   "Use 1 to 30 lowercase letters and digits, starting with a letter.": "Utilisez de 1 à 30 lettres minuscules et chiffres, en commençant par une lettre.",
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "Utilisez 1 à 32 lettres minuscules, chiffres et tirets bas, en commençant par une lettre.",
+  "Use 1 to 40 letters, digits, - and _, not - or _ first.": "Utilisez 1 à 40 lettres, chiffres, - et _, sans commencer par - ou _.",
   "Use 1 to 60 letters, digits and . _ @ -.": "Utilisez 1 à 60 lettres, chiffres et . _ @ -.",
   "Use 12 to 512 characters without line breaks.": "Utilisez 12 à 512 caractères sans saut de ligne.",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "Utilisez 12 à 64 lettres, chiffres et signes, sans accents : les programmes pour fichiers ZIP divergent sur les autres.",
@@ -8698,6 +8807,7 @@
   "Use a file that ends in .php.": "Utilisez un fichier dont le nom se termine par .php.",
   "Use a folder inside the workspace, such as shop or clients/shop.": "Utilisez un dossier dans l’espace de travail, par exemple shop ou clients/shop.",
   "Use a folder name with up to 60 letters, digits, spaces and . _ -.": "Utilisez un nom de dossier de 60 lettres, chiffres, espaces et . _ - au maximum.",
+  "Use a name in one line.": "Utilisez un nom sur une seule ligne.",
   "Use a number from 1 to 65535.": "Utilisez un nombre de 1 à 65535.",
   "Use a path such as /old-page.": "Utilisez un chemin comme /old-page.",
   "Use a path such as /shop.": "Utilisez un chemin tel que /shop.",

@@ -7,6 +7,7 @@ import { terminalHandlers } from './terminal.ts';
 import { benchmark } from './benchmark.ts';
 import { backupHandlers } from './backups.ts';
 import { codingHandlers } from './coding.ts';
+import type { FileTree } from './sites.ts';
 import { careHandlers, catalogOf } from './care.ts';
 import { dailyServerHandlers } from './daily-server.ts';
 import { certificateHandlers } from './certificates.ts';
@@ -35,7 +36,8 @@ export class MockError extends Error {
     this.field = field;
   }
 }
-export type Call = { world: World; params: Record<string, string>; query: URLSearchParams; body: any };
+/** `tree`: the files of a workspace, for the handlers it shares with sites. */
+export type Call = { world: World; params: Record<string, string>; query: URLSearchParams; body: any; tree?: FileTree };
 export type Handler = (call: Call) => unknown;
 
 export function find<T extends { id: number }>(list: T[], id: string | number | undefined): T {

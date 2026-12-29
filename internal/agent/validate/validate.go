@@ -76,6 +76,8 @@ var (
 	GoPackage         = pattern(`\.(?:/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}){0,10}`, "use the folder of the program, such as ./cmd/server")
 	URLPath           = pattern(`/[A-Za-z0-9._~/%+@-]{0,500}`, "use a path such as /old-page")
 	ManagedService    = pattern(`nginx|mariadb|postgresql|docker|crowdsec|fail2ban|ssh|php[78]\.[0-9]{1,2}-fpm`, "not a managed service")
+	// ProjectKeyName is a part of a file name and of a command that people copy.
+	ProjectKeyName = pattern(`[A-Za-z0-9][A-Za-z0-9_-]{0,39}`, "use 1 to 40 letters, digits, - and _, not - or _ first")
 	// WorkspaceName is also a part of the name of a systemd slice, see siteops.WorkspaceSlice.
 	WorkspaceName  = pattern(`[a-z](?:[a-z0-9_-]{0,22}[a-z0-9])?`, "use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end")
 	Component      = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|tmux|smartmontools|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
@@ -154,6 +156,17 @@ func FilePath(s string) error {
 		return errors.New("not a path inside the site")
 	}
 	return nil
+}
+
+// WorkspaceMark goes before the name of a workspace where a site could be meant as well. No name of a site can begin like that.
+const WorkspaceMark = "@"
+
+// FilePlace is a site, or a workspace with its mark.
+func FilePlace(s string) error {
+	if name, ok := strings.CutPrefix(s, WorkspaceMark); ok {
+		return WorkspaceName(name)
+	}
+	return SiteName(s)
 }
 
 // FileName is one entry of a folder.

@@ -112,7 +112,7 @@ func (w workspace) leadToKeys() error {
 	if err := ensureFolder(dir, 0o750, 0, w.gid); err != nil {
 		return err
 	}
-	for _, key := range []string{"id_ed25519", "id_rsa"} {
+	for _, key := range []string{"id_ed25519", "id_ecdsa", "id_rsa"} {
 		for _, name := range []string{key, key + ".pub"} {
 			if err := os.Symlink("../home/.ssh/"+name, dir+"/"+name); err != nil && !errors.Is(err, fs.ErrExist) {
 				return err
@@ -121,6 +121,28 @@ func (w workspace) leadToKeys() error {
 	}
 	config := "# Managed by BulwarkCP. Your own settings belong in the included file.\nInclude " + own + "/config\nHost *\n    UserKnownHostsFile " + own + "/known_hosts\n"
 	return fsx.WriteFile(dir+"/config", []byte(config), 0o640, w.gid)
+}
+
+// closeKeyLinks replaces the links of 0.1.14 on an update: consoles go on meanwhile, so no start of one would do it.
+func closeKeyLinks() error {
+	links, err := filepath.Glob(siteops.WorkspaceDir("*") + "/.ssh")
+	if err != nil {
+		return err
+	}
+	var problems []error
+	for _, link := range links {
+		if st, err := os.Lstat(link); err != nil || st.IsDir() {
+			continue
+		}
+		w, err := findWorkspace(filepath.Base(filepath.Dir(link)))
+		if err == nil {
+			err = w.leadToKeys()
+		} else { // left behind by a workspace that is gone
+			err = os.Remove(link)
+		}
+		problems = append(problems, err)
+	}
+	return errors.Join(problems...)
 }
 
 // CodingWorkspaceDelete can run again after it was cut off: the user goes last.
@@ -301,6 +323,10 @@ func (a *Agent) CodingStatus(ctx context.Context, _ ops.CodingStatusIn) (out ops
 	}
 	out.TotalMB, out.AvailableMB = int(memory.total>>20), int(memory.available>>20)
 	out.Consoles, err = awakeConsoles()
+	for i := range out.Consoles {
+		c := &out.Consoles[i]
+		readNotes(siteops.WorkspaceDir(c.Workspace)+"/home", c, time.Now())
+	}
 	return out, err
 }
 

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
@@ -8,7 +7,6 @@
   import { bytes } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { isOver } from '#lib/jobs.svelte.ts';
-  import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import Dialog from '#lib/ui/Dialog.svelte';
   import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -17,23 +15,23 @@
   import Table, { type Column } from '#lib/ui/Table.svelte';
   import Time from '#lib/ui/Time.svelte';
   import { run } from '../actions.ts';
-  import { siteId } from './folders.ts';
+  import { fileSource } from './source.ts';
   import Failures, { failuresOf, type Failure } from './Failures.svelte';
 
   const t = messages('sites.trashedFiles', {
     title: 'Deleted files', intro: 'Files deleted here stay for 7 days. Files deleted over SFTP or by the site are gone at once.',
+    projectsIntro: 'Files deleted here stay for 7 days. Files deleted in a console are gone at once.',
     label: 'Trash', path: 'Where it was', deleted: 'Deleted', size: 'Size', actions: 'Actions', restore: 'Restore', restoreOf: 'Restore {name}', remove: 'Delete for good', removeOf: 'Delete for good: {name}',
     empty: 'Empty the trash', none: 'The trash is empty', noneText: 'Deleted files appear here.', more: 'Only the newest entries are shown.', close: 'Close',
     emptyTitle: 'Empty the trash?', emptyBody: 'Everything in the trash is deleted for good.', removeTitle: 'Delete for good?', removeBody: 'What you chose cannot be brought back.',
     tooMany: 'Choose at most 200 at once.',
   });
   let { onclose, onrestored }: { onclose: () => void; onrestored: () => void } = $props();
-  const id = siteId();
-  const site = { path: { site_id: id } };
-  const queryKey = keys.sites.sub(id, 'trash');
-  const query = createQuery(() => ({ queryKey, queryFn: () => ok(api.GET('/sites/{site_id}/files/trash', { params: site })), staleTime: 0 }));
+  const source = fileSource();
+  const queryKey = source.key('trash');
+  const query = createQuery(() => ({ queryKey, queryFn: source.trash, staleTime: 0 }));
   const reload = () => queryClient.invalidateQueries({ queryKey });
-  $effect(() => onEvent('job', ({ data }) => data.site_id === id && data.kind === 'file.trash_empty' && isOver(data.state) && void reload()));
+  $effect(() => onEvent('job', ({ data }) => source.ownsJob(data.site_id) && data.kind === 'file.trash_empty' && isOver(data.state) && void reload()));
 
   type Trashed = Schemas['TrashedFile'];
   let chosen = $state<(string | number)[]>([]);
@@ -43,7 +41,7 @@
   const pathOf = (entryId: string) => entries.find((entry) => entry.id === entryId)?.path ?? entryId;
 
   const restore = (ids: string[]) => attempt(async () => {
-    const { results } = await ok(api.POST('/sites/{site_id}/files/trash/restore', { params: site, body: { ids } }));
+    const { results } = await source.restore({ ids });
     failures = failuresOf(results).map(({ name, error }) => ({ name: pathOf(name), error }));
     chosen = [];
     onrestored();
@@ -52,14 +50,14 @@
   async function remove(ids: string[]) {
     if (!(await confirmAction({ title: t('removeTitle'), body: t('removeBody'), action: t('remove'), danger: true }))) return;
     await attempt(async () => {
-      await ok(api.POST('/sites/{site_id}/files/trash/delete', { params: site, body: { ids } }));
+      await source.deleteTrash({ ids });
       chosen = [];
       await reload();
     });
   }
   async function emptyAll() {
     if (!(await confirmAction({ title: t('emptyTitle'), body: t('emptyBody'), action: t('empty'), danger: true }))) return;
-    await run(ok(api.POST('/sites/{site_id}/files/trash/empty', { params: site })));
+    await run(source.emptyTrash());
     chosen = [];
   }
 
@@ -91,7 +89,7 @@
 
 <Dialog title={t('title')} size="lg" {onclose}>
   <div class="grid gap-3">
-    <p class="text-[13px] text-muted">{t('intro')}</p>
+    <p class="text-[13px] text-muted">{t(source.kind === 'site' ? 'intro' : 'projectsIntro')}</p>
     <Failures {failures} />
     <Load {query} rows={4}>
       {#snippet children(data)}

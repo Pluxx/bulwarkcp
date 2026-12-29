@@ -3,6 +3,28 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.16 (2026-12-30)
+
+### General
+- Coding agents: Antigravity from Google, Mistral Vibe, Pi, notifications of the browser when an agent waits for you, the use of your subscription at a glance, a file manager for the projects, deploy keys, and consoles that are easier to work with, also on a phone.
+
+### Changes
+- Agents: Antigravity from Google, Mistral Vibe and Pi as further agents. The list has two groups: those from the makers of models, and those for any model
+- Agents: the page shows the workspaces only. Programs and notifications are behind the cogwheel next to "Create workspace"
+- Agents: turn on notifications in a browser, and it tells you when an agent has finished or needs an answer, also while the panel is closed. A click opens the console. Claude Code, Codex, Antigravity, Mistral Vibe and Pi call by themselves, and so does every program that rings the terminal bell. It needs a certificate that the browser trusts
+- Agents: consoles show how much of a subscription is used and when it starts anew, for Claude Code, Codex and Antigravity
+- Agents: the file manager works in the project folder of a workspace, with editor, search, zip files and trash
+- Agents: make a deploy key per project and copy its public half, with the Git commands to go with it
+- Agents: every console that runs has a box on the page with a small picture of its screen, renewed each minute, and how long it has been running
+- Processes: the names of programs are no longer cut after 15 letters
+- Consoles: attach files, drop them on the terminal or paste a screenshot. The agent gets the path of the file
+- Consoles: a box for longer messages, which can keep prompts that you use often
+- Consoles: give them a name, change when they go to sleep, and restart them, for example after an update of the agent
+- Consoles: the address of the page leads back to the console that was open
+
+### Security
+- The update itself now closes the hole of 0.1.14 in existing workspaces. With 0.1.15 that happened only when somebody opened a console
+
 ## 0.1.15 (2026-12-29)
 
 ### General

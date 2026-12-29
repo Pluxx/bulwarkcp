@@ -1,17 +1,12 @@
-import { createContext } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
-import { api, ok } from '#lib/api/client.ts';
-import { keys } from '#lib/keys.ts';
 import { queryClient } from '#lib/query.ts';
+import type { FileSource } from './source.ts';
 
-/** Id of the site whose files are shown, set by SiteFiles. */
-export const [siteId, setSiteId] = createContext<number>();
-
-export const folderKey = (site: number, folder: string) => keys.sites.sub(site, 'files', folder);
+export const folderKey = (source: FileSource, folder: string) => source.key('files', folder);
 /** The answer carries its folder: while the next one loads the old list stays, and its entries must keep their paths. */
-export const folderOptions = (site: number, folder: string) => ({
-  queryKey: folderKey(site, folder),
-  queryFn: async ({ signal }: { signal: AbortSignal }) => ({ folder, ...(await ok(api.GET('/sites/{site_id}/files', { params: { path: { site_id: site }, query: { path: folder } }, signal }))) }),
+export const folderOptions = (source: FileSource, folder: string) => ({
+  queryKey: folderKey(source, folder),
+  queryFn: async ({ signal }: { signal: AbortSignal }) => ({ folder, ...(await source.list(folder, signal)) }),
   staleTime: 5000,
 });
 
@@ -22,7 +17,7 @@ const RESTS = 120;
  * Reads a folder ahead while the pointer or the keyboard rests on its link (data-folder). Every listing is a process on the server,
  * so there is one at a time, it stops when the link is left, and what was read a minute ago is good enough until it is opened.
  */
-export function readAhead(site: number): Attachment<HTMLElement> {
+export function readAhead(source: FileSource): Attachment<HTMLElement> {
   let link: HTMLElement | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let reading: string | undefined;
@@ -31,7 +26,7 @@ export function readAhead(site: number): Attachment<HTMLElement> {
     clearTimeout(timer);
     link = undefined;
     if (reading === undefined) return;
-    const queryKey = folderKey(site, reading);
+    const queryKey = folderKey(source, reading);
     reading = undefined;
     // Once it is open the page itself waits for the answer.
     if (!queryClient.getQueryCache().find({ queryKey, exact: true })?.isActive()) void queryClient.cancelQueries({ queryKey, exact: true });
@@ -44,7 +39,7 @@ export function readAhead(site: number): Attachment<HTMLElement> {
     link = next;
     timer = setTimeout(() => {
       reading = next.dataset.folder!;
-      void queryClient.prefetchQuery({ ...folderOptions(site, reading), staleTime: 60_000, retry: false });
+      void queryClient.prefetchQuery({ ...folderOptions(source, reading), staleTime: 60_000, retry: false });
     }, RESTS);
   }
   const over = (event: PointerEvent) => event.pointerType !== 'touch' && start(event.target);

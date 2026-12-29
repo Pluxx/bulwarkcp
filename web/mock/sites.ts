@@ -37,6 +37,17 @@ function newParts(world: World, { id, name, config }: S['Site']) {
       : []) as S['CronJob'][],
   };
 }
+export type FileTree = Pick<Parts, 'files' | 'trash'>;
+export function newTree(world: World, folders: string[], texts: Record<string, string>): FileTree {
+  const node = { link: false, modified: world.now() - 900 };
+  return {
+    files: new Map<string, Node>([
+      ...folders.map((path): [string, Node] => [path, { ...node, dir: true, text: '', size: 4096, mode: '0755' }]),
+      ...Object.entries(texts).map(([path, text]): [string, Node] => [path, { ...node, dir: false, text, size: text.length, mode: '0644' }]),
+    ]),
+    trash: [],
+  };
+}
 function fillSite(add: (path: string, text?: string, more?: Partial<Node>) => void) {
   for (const dir of ['config', 'public', 'public/images', 'public/uploads', 'src', 'src/Controller', 'var', 'vendor']) add(dir, '', { dir: true, size: 4096, mode: '0755' });
   add('.env', 'APP_ENV=prod\n', { mode: '0600' });
@@ -57,6 +68,8 @@ const parts = new WeakMap<S['Site'], Parts>();
 
 const siteOf = ({ world, params }: Call) => find(world.sites, params.site_id);
 function partsOf(call: Call): Parts {
+  // A workspace brings its own tree; the file handlers need nothing else.
+  if (call.tree) return call.tree as Parts;
   const site = siteOf(call);
   return parts.get(site) ?? parts.set(site, newParts(call.world, site)).get(site)!;
 }
@@ -69,6 +82,7 @@ function cacheState({ state, config }: S['Site']): S['Site']['page_cache_state']
 }
 /** A job of the site; `done` changes the fixtures when it is over. */
 function job(call: Call, kind: string, title: string, done?: () => void) {
+  if (call.tree) return startJob(call.world, kind, title, { ...(done && { onDone: done }) });
   const site = siteOf(call);
   return startJob(call.world, kind, title, { siteId: site.id, onDone: () => (done?.(), call.world.emit('site', { id: site.id }, site.id)) });
 }
@@ -300,7 +314,7 @@ export const siteHandlers = {
   },
   readFile(call): S['FileContent'] {
     // The contract test asks without a path.
-    const node = nodeOf(partsOf(call).files, call.query.get('path') || 'README.md');
+    const node = nodeOf(partsOf(call).files, call.query.get('path') || (call.tree ? 'shop/README.md' : 'README.md'));
     return { text: node.text, etag: etagOf(node), size: node.size, binary: false };
   },
   writeFile(call): S['Etag'] {

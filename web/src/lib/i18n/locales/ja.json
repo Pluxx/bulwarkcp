@@ -2471,7 +2471,9 @@
    "createFolder": "フォルダを作成",
    "createFile": "ファイルを作成",
    "save": "保存",
-   "cancel": "キャンセル"
+   "cancel": "キャンセル",
+   "projectsHelp": "プロジェクト内のフォルダー。例: shop/src。空欄は最上位のフォルダーです。フォルダーは存在している必要があります。",
+   "badProjectsFolder": "プロジェクト内のフォルダーを入力してください。"
   },
   "sites.editor": {
    "back": "フォルダへ戻る",
@@ -2497,7 +2499,8 @@
    "theirs": "サーバーのバージョンを読み込む",
    "diff": "サーバーのバージョンから自分のバージョンまで",
    "loaded": "サーバーからバージョンを読み込みました",
-   "keys": "Ctrl+S で保存、Ctrl+F で検索します。Tab で次へ移動し、Ctrl+] でインデントします。"
+   "keys": "Ctrl+S で保存、Ctrl+F で検索します。Tab で次へ移動し、Ctrl+] でインデントします。",
+   "projectsConflictText": "ほかの人かコンソールのプログラムが別の版を保存しました。まだ何も上書きされていません。"
   },
   "sites.fileManager": {
    "label": "ファイル",
@@ -2572,7 +2575,9 @@
    "uploadFolder": "フォルダをアップロード",
    "skipped": "使用できない名前が {count} 件あり、除外されました：{names}",
    "tooLarge": "フォルダには最大 {count} 個のファイルとフォルダを入れられます。代わりに zip でアップロードしてください。",
-   "noFolder": "フォルダ「{name}」を作成できませんでした：{reason}"
+   "noFolder": "フォルダ「{name}」を作成できませんでした：{reason}",
+   "projects": "プロジェクト",
+   "toProjects": "プロジェクトを開く"
   },
   "sites.fileSearch": {
    "title": "ファイル内のテキストを検索",
@@ -2586,7 +2591,8 @@
    "noneText": "大文字と小文字を確認するか、上位のフォルダから検索してください。",
    "count": "{count} 行が見つかりました",
    "truncated": "他にも結果があります。より長いテキストで検索するか、より小さいフォルダで検索してください。",
-   "line": "{line} 行目"
+   "line": "{line} 行目",
+   "projectsRoot": "すべてのプロジェクト"
   },
   "sites.permissions": {
    "title": "「{name}」へのアクセス",
@@ -3290,7 +3296,7 @@
    "settings": "一般 メール レポート",
    "files": "ファイル エディター アップロード フォルダ",
    "terminal": "ターミナル シェル コンソール ssh",
-   "coding": "コーディング claude code codex opencode ai ワークスペース コンソール tmux"
+   "coding": "コーディング claude code codex opencode ai ワークスペース コンソール tmux antigravity google gemini"
   },
   "palette.places": {
    "updates": "更新",
@@ -5821,11 +5827,7 @@
    "tool": "プログラム",
    "folder": "プロジェクトのフォルダー",
    "folderHelp": "「work」の下です。存在しない場合は作成されます。ドットは「work」自体を表します。",
-   "sleep": "スリープまでの時間",
    "sleepHelp": "プログラムが何も書き込まず、誰も見ていない間も時間が進みます。スリープ中はメモリを使用せず、エージェントを開くと最後の会話から続けられます。",
-   "minutes": "{count} 分",
-   "hours": "{count} 時間",
-   "never": "スリープしない",
    "missing": "ここで選ぶには、「エージェント」ページでエージェントをインストールしてください。",
    "cancel": "キャンセル"
   },
@@ -5833,7 +5835,9 @@
    "title": "エージェント",
    "create": "ワークスペースを作成",
    "small": "このサーバーのメモリは 2 GB 未満です。コーディングエージェントにはより多くのメモリが必要なため、ここではコンソールを起動できません。",
-   "room": "最大 {most} 台のコンソールのうち {awake} 台が起動中です。各コンソールは最大 {each} のメモリを使用でき、{free} が空いています。"
+   "settings": "プログラムと設定",
+   "noAgent": "エージェントはまだインストールされていません。",
+   "choose": "選ぶ"
   },
   "coding.console": {
    "label": "コンソール {name}",
@@ -5849,7 +5853,11 @@
    "sleepText": "そのプログラムと、その中で起動したものはすべて終了します。ファイルは残ります。",
    "remove": "削除",
    "removeTitle": "このコンソールを削除しますか？",
-   "removeText": "プログラムは終了します。プロジェクトのファイルは残り、エージェントの会話も残ります。"
+   "removeText": "プログラムは終了します。プロジェクトのファイルは残り、エージェントの会話も残ります。",
+   "settings": "設定",
+   "restart": "再起動",
+   "restartTitle": "このコンソールを再起動しますか？",
+   "restartText": "実行中のものは終了します。エージェントは最後の会話を続けます。"
   },
   "coding.create": {
    "title": "ワークスペースを作成",
@@ -5874,7 +5882,9 @@
    "data": "読み取った内容は {vendor} に送信されます。",
    "dataChoice": "読み取った内容は、その中で選択した AI プロバイダーに送信されます。",
    "removeTitle": "{name} を削除しますか？",
-   "removeText": "そのコンソールは終了します。プロジェクト、サインイン、会話はワークスペースに残ります。"
+   "removeText": "そのコンソールは終了します。プロジェクト、サインイン、会話はワークスペースに残ります。",
+   "makers": "モデル開発元のもの",
+   "any": "どのモデルでも"
   },
   "coding.workspaces": {
    "title": "ワークスペース",
@@ -5896,7 +5906,9 @@
    "none": "コンソールはまだありません",
    "noneText": "コンソールは離席中もプログラムを実行し続けます。プロジェクトをクローンするには Shell で、エージェントを使うにはエージェントで始めてください。",
    "gone": "このワークスペースは存在しないか、まだ準備ができていません。",
-   "switch": "Ctrl+Shift+← または → で、起動中のコンソールを切り替えます。デスクトップが使っていなければ Ctrl+Alt でも切り替えられます。"
+   "switch": "Ctrl+Shift+← または → で、起動中のコンソールを切り替えます。デスクトップが使っていなければ Ctrl+Alt でも切り替えられます。",
+   "keys": "デプロイキー",
+   "files": "ファイル"
   },
   "coding.remove": {
    "title": "ワークスペース {name} を削除しますか？",
@@ -6103,7 +6115,9 @@
    "noFolder": "このフォルダは存在しません。",
    "same": "現在のフォルダです。",
    "move": "移動",
-   "cancel": "キャンセル"
+   "cancel": "キャンセル",
+   "projectsHelp": "プロジェクト内のフォルダー。例: shop/src。空欄は最上位のフォルダーです。何も置き換えません。",
+   "badProjectsFolder": "プロジェクト内のフォルダーを入力してください。"
   },
   "sites.trashedFiles": {
    "title": "削除されたファイル",
@@ -6126,7 +6140,98 @@
    "emptyBody": "ゴミ箱内のすべてが完全に削除されます。",
    "removeTitle": "完全に削除しますか？",
    "removeBody": "選択したものは元に戻せません。",
-   "tooMany": "一度に選択できるのは最大 200 件です。"
+   "tooMany": "一度に選択できるのは最大 200 件です。",
+   "projectsIntro": "ここで削除したファイルは 7 日間残ります。コンソールで削除したファイルはすぐに消えます。"
+  },
+  "coding.keys": {
+   "title": "デプロイキー",
+   "intro": "キーを使うと、このワークスペースの Git から 1 つのリポジトリに接続できます。GitHub では Settings の Deploy keys に追加してください。ワークスペースのすべてのエージェントが使えます。",
+   "name": "プロジェクト",
+   "help": "リポジトリの名前など。",
+   "bad": "英字、数字、-、_ を 1～40 文字で、先頭は英字か数字にしてください。",
+   "create": "キーを作成",
+   "close": "閉じる",
+   "public": "公開キー",
+   "clone": "シェルでクローン",
+   "existing": "既存のプロジェクトの場合、そのフォルダーで",
+   "copy": "コピー: {name} の{what}",
+   "remove": "キー {name} を削除",
+   "removeTitle": "キー {name} を削除しますか？",
+   "removeText": "Git はこのキーでリポジトリに接続できなくなります。リポジトリからも削除してください。",
+   "removeAction": "キーを削除"
+  },
+  "sites.permissionsProjects": {
+   "normalFile": "ワークスペースが変更でき、このサーバーのほかのユーザーは読み取れます。",
+   "privateFile": "ワークスペース自身だけが読み取れます。パスワードを含むファイルに適しています。",
+   "readonlyFile": "ここで再び変更するまで、ワークスペースも含めて誰も変更できません。",
+   "executableFile": "「標準」と同じで、プログラムとして起動もできます。",
+   "normalDir": "ワークスペースが中身を変更でき、このサーバーのほかのユーザーは読み取れます。",
+   "privateDir": "ワークスペース自身だけが中を見られます。",
+   "site": "ワークスペース",
+   "open": "ほかの全員が変更できます。このサーバーのほかのプログラムがプロジェクトに内容を紛れ込ませるおそれがあります。"
+  },
+  "coding.files": {
+   "coding": "エージェント",
+   "title": "ファイル",
+   "consoles": "コンソール",
+   "gone": "このワークスペースは存在しないか、まだ準備ができていません。"
+  },
+  "coding.settings": {
+   "title": "コンソールの設定",
+   "name": "名前",
+   "nameHelp": "空欄ではプログラムとフォルダーの名前になります。",
+   "sleepHelp": "プログラムが何も出力せず、誰も見ていない間に数えます。新しい時間は、次にコンソールが起きたときから有効です。",
+   "save": "保存",
+   "cancel": "キャンセル"
+  },
+  "coding.terminal": {
+   "attach": "ファイルを添付"
+  },
+  "coding.message": {
+   "toggle": "メッセージ",
+   "label": "プログラムへのメッセージ",
+   "help": "Ctrl+Enter で送信します。",
+   "send": "送信",
+   "save": "保存",
+   "saved": "保存したプロンプト",
+   "remove": "保存したプロンプトを削除: {prompt}"
+  },
+  "coding.push": {
+   "label": "エージェントが待っているときに通知",
+   "waiting": "あなたを待っています",
+   "help": "ブラウザーのメーカーのプッシュサービスを通じて暗号化して送られ、オンにしたブラウザーにだけ届きます。サインアウトすると終わります。",
+   "impossible": "ブラウザーが信頼する証明書が必要です。iPhone や iPad では、先にパネルをホーム画面に追加してください。",
+   "denied": "ブラウザーがこのパネルの通知をブロックしています。アドレスの横のサイト設定で許可し、もう一度オンにしてください。"
+  },
+  "coding.usage": {
+   "week": "週",
+   "days": "{count} 日",
+   "hours": "{count} 時間",
+   "share": "{label}: {percent} %"
+  },
+  "coding.meters": {
+   "resets": "リセット: {time}",
+   "high": "もうすぐ上限",
+   "critical": "ほとんど残っていません"
+  },
+  "coding.sleep": {
+   "label": "スリープまでの時間",
+   "minutes": "{count} 分",
+   "hours": "{count} 時間",
+   "never": "スリープしない"
+  },
+  "coding.setup": {
+   "coding": "エージェント",
+   "title": "プログラムと設定",
+   "room": "最大 {most} 台のコンソールのうち {awake} 台が起動中です。各コンソールは最大 {each} のメモリを使用でき、{free} が空いています。"
+  },
+  "coding.box": {
+   "open": "{workspace} の {name} を開く",
+   "runs": "稼働時間 {time}",
+   "soon": "まもなく画面が表示されます。"
+  },
+  "coding.running": {
+   "title": "実行中"
   }
  },
  "server": {
@@ -6477,7 +6582,7 @@
   "Choose the web or the DNS check.": "Web チェックまたは DNS チェックを選択してください。",
   "Choose what to check: http, tcp, certificate or file.": "チェックする対象を選択してください：http、tcp、certificate、file。",
   "Choose where the backups of the panel go first.": "先にパネルのバックアップ先を選んでください。",
-  "Claude Code, Codex and OpenCode in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code、Codex、OpenCode を常設のコンソールで使えます。各ワークスペースは専用のユーザーの下に置かれます。必要なものだけをインストールし、ご自身のアカウントでサインインします。",
+  "Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in permanent consoles, each workspace under a user of its own. You install only the ones you want, and sign in with your own account.": "Claude Code、Codex、OpenCode、Antigravity、Mistral Vibe、Pi を常設のコンソールで使えます。各ワークスペースは専用のユーザーの下に置かれます。必要なものだけをインストールし、ご自身のアカウントでサインインします。",
   "Claude Fable 5.2": "Claude Fable 5.2",
   "Claude Haiku 5.5": "Claude Haiku 5.5",
   "Claude Opus 5.6": "Claude Opus 5.6",
@@ -7242,6 +7347,7 @@
   "Only Google Drive and OneDrive have a sign-in.": "サインインがあるのは Google Drive と OneDrive だけです。",
   "Only Ubuntu and Debian are supported.": "対応しているのは Ubuntu と Debian のみです。",
   "Only a PHP site has this option.": "このオプションは PHP サイトでのみ使えます。",
+  "Only a browser can show notifications.": "通知を表示できるのはブラウザーだけです。",
   "Only a key opens the server.": "サーバーは鍵でのみ開けます。",
   "Only a server of your own has an address.": "アドレスを指定できるのは自分のサーバーのみです。",
   "Only an action can return a change.": "変更を返せるのはアクションだけです。",
@@ -8381,6 +8487,7 @@
   "The web server may still have access to files of the site that aren't public: {0}": "Web サーバーが、公開されていないサイトのファイルにまだアクセスできる可能性があります：{0}",
   "The webhook signature is not valid.": "Webhook の署名が無効です。",
   "The work stood still for {0} minutes, so it was ended.": "{0} 分間進展がなかったため、処理を終了しました。",
+  "The workspace {0} is not ready.": "ワークスペース {0} は準備ができていません。",
   "The world before could not be deleted: {0}": "前のワールドを削除できませんでした：{0}",
   "The {0} doesn't fit this version of the panel": "{0} がこのバージョンのパネルに適合しません",
   "The {0} doesn't work": "{0} が動作していません",
@@ -8395,6 +8502,7 @@
   "There are {0} previews already, as many as the settings allow. Delete one, or its branch, then push again.": "プレビューはすでに {0} 個あり、設定の上限に達しています。プレビューかそのブランチを削除してから、もう一度プッシュしてください。",
   "There are {0} rules already, which is the limit. Combine some of them.": "すでに {0} 件のルールがあり、上限です。いくつか統合してください。",
   "There are {0} uptime checks already, which is the maximum. Delete one first.": "すでに {0} 件の稼働チェックがあり、上限です。先に 1 件削除してください。",
+  "There is a key with this name already.": "この名前のキーはすでにあります。",
   "There is a new site {0}": "新しいサイト {0} があります",
   "There is a private key among the certificates. It belongs in its own field.": "証明書の中に秘密鍵が含まれています。秘密鍵は専用の欄に入力してください。",
   "There is a valid certificate for these names already. It renews by itself.": "これらの名前には有効な証明書がすでにあります。自動で更新されます。",
@@ -8689,6 +8797,7 @@
   "Use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end.": "1～24 文字の英小文字、数字、-、_ を使用し、先頭は英字、末尾は - と _ 以外にしてください。",
   "Use 1 to 30 lowercase letters and digits, starting with a letter.": "英小文字と数字で 1～30 文字、先頭は英字にしてください。",
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "英小文字、数字、アンダースコアで 1～32 文字、先頭は英字にしてください。",
+  "Use 1 to 40 letters, digits, - and _, not - or _ first.": "英字、数字、-、_ を 1～40 文字で使い、先頭を - や _ にしないでください。",
   "Use 1 to 60 letters, digits and . _ @ -.": "英字、数字、. _ @ - で 1～60 文字にしてください。",
   "Use 12 to 512 characters without line breaks.": "改行を含めず、12～512 文字で入力してください。",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "アクセント記号のない英数字と記号を 12～64 文字で使用してください。他の文字は ZIP ソフトによって扱いが異なります。",
@@ -8698,6 +8807,7 @@
   "Use a file that ends in .php.": ".php で終わるファイルを使用してください。",
   "Use a folder inside the workspace, such as shop or clients/shop.": "ワークスペース内のフォルダー（例: shop、clients/shop）を使用してください。",
   "Use a folder name with up to 60 letters, digits, spaces and . _ -.": "フォルダ名には、文字、数字、空白、. _ - を 60 文字以内で使用してください。",
+  "Use a name in one line.": "名前は 1 行で入力してください。",
   "Use a number from 1 to 65535.": "1 から 65535 の数値を使用してください。",
   "Use a path such as /old-page.": "/old-page のようなパスを使用してください。",
   "Use a path such as /shop.": "/shop のようなパスを指定してください。",

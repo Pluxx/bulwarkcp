@@ -2632,7 +2632,516 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CodingConsole'}
         default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/keys:
+    get:
+      operationId: listProjectKeys
+      summary: Public halves of the project keys of a workspace
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ProjectKey'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createProjectKey
+      summary: Make a key for the Git repository of a project
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProjectKeyInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectKey'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/keys/{name}:
+    delete:
+      operationId: deleteProjectKey
+      summary: Delete a project key
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: name
+        in: path
+        required: true
+        schema: {type: string, maxLength: 40}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files:
+    get:
+      operationId: workspaceListFiles
+      summary: List a folder
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: path
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1024}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileList'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/content:
+    get:
+      operationId: workspaceReadFile
+      summary: Text file for the editor, up to 2 MB
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: path
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1024}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileContent'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: workspaceWriteFile
+      summary: Save a text file
+      x-role: admin
+      x-feature: coding
+      x-max-body: 12648448  # a file of 2 MiB can grow sixfold when JSON escapes it
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/FileWrite'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Etag'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/raw:
+    get:
+      operationId: workspaceDownloadFile
+      summary: Download a file
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: path
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1024}
+      responses:
+        '200':
+          description: File
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: workspaceUploadFile
+      summary: Upload one chunk; final=true completes the file
+      x-role: admin
+      x-feature: coding
+      x-max-body: 16777216  # one piece of a file, passed on without decoding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: path
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1024}
+      - name: offset
+        in: query
+        required: true
+        schema: {type: integer, format: int64}
+      - name: final
+        in: query
+        required: true
+        schema: {type: boolean}
+      - name: overwrite
+        in: query
+        description: Without it, the first and the final chunk are refused with 409 and code "exists" if the file exists. Send it with every chunk
+        schema: {type: boolean}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/mkdir:
+    post:
+      operationId: workspaceMakeFolder
+      summary: Create a folder
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PathInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/rename:
+    post:
+      operationId: workspaceRenameFile
+      summary: Move or rename
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RenameInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/move:
+    post:
+      operationId: workspaceMoveFiles
+      summary: Move several entries of a folder, without replacing anything
+      x-role: admin
+      x-feature: coding
+      x-max-body: 262144
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MoveFilesInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileResults'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/remove:
+    post:
+      operationId: workspaceRemoveFiles
+      summary: Move several entries of a folder to the trash, or delete them for good
+      x-role: admin
+      x-feature: coding
+      x-max-body: 262144
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RemoveFilesInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileResults'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/trash:
+    get:
+      operationId: workspaceListTrash
+      summary: Files in the trash of a workspace, newest first
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrashList'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/trash/restore:
+    post:
+      operationId: workspaceRestoreTrash
+      summary: Put files from the trash back where they were
+      x-role: admin
+      x-feature: coding
+      x-max-body: 262144
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrashIds'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FileResults'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/trash/delete:
+    post:
+      operationId: workspaceDeleteTrash
+      summary: Delete files of the trash for good
+      x-role: admin
+      x-feature: coding
+      x-max-body: 262144
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrashIds'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/trash/empty:
+    post:
+      operationId: workspaceEmptyTrash
+      summary: Delete everything in the trash for good
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/chmod:
+    post:
+      operationId: workspaceChmodFile
+      summary: Change permissions
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChmodInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/search:
+    get:
+      operationId: workspaceSearchFiles
+      summary: Find text
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: path
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1024}
+      - name: text
+        in: query
+        required: true
+        schema: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SearchResult'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/archive:
+    post:
+      operationId: workspaceArchiveFiles
+      summary: Pack a file, folder or several entries of a folder into a zip
+      x-role: admin
+      x-feature: coding
+      x-max-body: 262144
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ArchiveInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/files/extract:
+    post:
+      operationId: workspaceExtractFile
+      summary: Unpack a zip
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PathInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/screens:
+    get:
+      operationId: listConsoleScreens
+      summary: What the awake consoles showed within the last minute
+      x-role: admin
+      x-feature: coding
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ConsoleScreen'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/notifications:
+    get:
+      operationId: getPushKey
+      summary: Key with which a browser subscribes to notifications of coding agents
+      x-role: admin
+      x-feature: coding
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PushKey'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: subscribePush
+      summary: Send a notification to this browser when a coding agent waits; ends with the session
+      x-role: admin
+      x-feature: coding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PushSubscription'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: unsubscribePush
+      summary: End the notifications of this browser
+      x-role: admin
+      x-feature: coding
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
   /coding/consoles/{id}:
+    put:
+      operationId: updateConsole
+      summary: Change the name of a console and when it goes to sleep
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CodingConsoleSettings'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
     delete:
       operationId: deleteConsole
       summary: End a console and take it off the list; files stay
@@ -6723,11 +7232,12 @@ components:
         keep: {type: boolean, description: Goes on when no page shows it, until it is opened again}
     CodingTool:
       type: object
-      required: [id, name, vendor, license, disk_mb, memory_mb, version, builtin]
+      required: [id, name, vendor, any_model, license, disk_mb, memory_mb, version, builtin]
       properties:
         id: {type: string}
         name: {type: string}
         vendor: {type: string}
+        any_model: {type: boolean, description: Independent of those who make models}
         license: {type: string}
         disk_mb: {type: integer}
         memory_mb: {type: integer, description: At its start screen}
@@ -6735,14 +7245,31 @@ components:
         builtin: {type: boolean, description: Always there}
     CodingConsole:
       type: object
-      required: [id, tool, folder, sleep_minutes, awake, memory_mb]
+      required: [id, title, tool, folder, sleep_minutes, awake, started_at, memory_mb, usage]
       properties:
+        started_at: {type: integer, format: int64, description: 'When it last woke up; 0: asleep or unknown'}
+        usage:
+          type: array
+          description: How much of the subscription is used, as the agent noted it; empty if it says nothing
+          items: {$ref: '#/components/schemas/CodingUsage'}
         id: {type: integer, format: int64}
+        title: {type: string, description: 'Chosen by a person; empty: tool and folder name it'}
         tool: {type: string}
         folder: {type: string}
         sleep_minutes: {type: integer}
         awake: {type: boolean}
         memory_mb: {type: integer}
+    ProjectKey:
+      type: object
+      required: [name, public]
+      properties:
+        name: {type: string}
+        public: {type: string, description: 'For the deploy keys of the repository. The private half stays in the workspace, as ~/.ssh/project_ and the name'}
+    ProjectKeyInput:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 40}
     CodingWorkspace:
       type: object
       required: [id, name, state, last_error, consoles]
@@ -6775,6 +7302,40 @@ components:
       required: [name]
       properties:
         name: {type: string, maxLength: 24}
+    ConsoleScreen:
+      type: object
+      required: [id, at, text]
+      properties:
+        id: {type: integer, format: int64}
+        at: {type: integer, format: int64}
+        text: {type: string, description: With the escape sequences of its colours}
+    PushKey:
+      type: object
+      required: [key]
+      properties:
+        key: {type: string}
+    PushSubscription:
+      type: object
+      required: [endpoint, key, auth, text]
+      properties:
+        endpoint: {type: string, maxLength: 1000}
+        key: {type: string, maxLength: 200}
+        auth: {type: string, maxLength: 100}
+        text: {type: string, maxLength: 200, description: 'What the notification says, in the language of the browser'}
+    CodingUsage:
+      type: object
+      required: [name, minutes, percent, resets_at]
+      properties:
+        name: {type: string, description: Of the limit; empty if the agent gives it none}
+        minutes: {type: integer, description: 'Length of the window; 0: unknown'}
+        percent: {type: integer}
+        resets_at: {type: integer, format: int64}
+    CodingConsoleSettings:
+      type: object
+      required: [title, sleep_minutes]
+      properties:
+        title: {type: string, maxLength: 60}
+        sleep_minutes: {type: integer, minimum: 0, maximum: 1440, description: 'Holds from the next time it wakes up'}
     CodingConsoleInput:
       type: object
       required: [tool, folder, sleep_minutes]

@@ -5,10 +5,12 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"strings"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
+	"bulwarkcp/internal/agent/validate"
 )
 
 // Every file operation runs in a process of the site user, see files_helper.go.
@@ -90,6 +92,13 @@ func (a *Agent) FileRemoveMany(ctx context.Context, in ops.FileRemoveManyIn) (op
 
 // makeTrash creates the trash of a site next to its app folder. The parent belongs to root, so the site cannot put a link there.
 func makeTrash(site string) error {
+	if name, ok := strings.CutPrefix(site, validate.WorkspaceMark); ok {
+		w, err := findWorkspace(name)
+		if err != nil {
+			return err
+		}
+		return ensureFolder(siteops.TrashDir(site), 0o700, w.uid, w.gid)
+	}
 	account, err := lookupSite(site)
 	if err != nil {
 		return proto.Errorf("not_found", "there is no site %s", site)

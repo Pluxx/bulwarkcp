@@ -2202,6 +2202,38 @@ def coding_agents():
     shell.until(lambda: "]52;" in shell.text and "aGFsbG8=" in shell.text.split("]52;", 1)[1], "copy of a program")
     shell.run("printf '\\033Ptmux;\\033\\033]52;c;d3JhcHBlZA==\\a\\033\\\\'")
     shell.until(lambda: re.search(r"\x1b\]52;c;d3JhcHBlZA==", shell.text), "wrapped copy of a program")
+    base = f"/coding/workspaces/{dashed['id']}"
+    owner.call("POST", base + "/files/mkdir", {"path": "shop"})
+    owner.call("PUT", base + "/files/content", {"path": "shop/note.txt", "text": "from the panel"})
+    assert "from the panel" in shell.run("cat ~/../work/shop/note.txt; stat -c %U ~/../work/shop/note.txt") and "a_my-shop_2" in shell.text, shell.text[-600:]
+    shell.run("ln -s ../home ~/../work/out; ln -s /etc/shadow ~/../work/shadow; mkfifo ~/../work/pipe")
+    for path in ("out", "out/.ssh"):
+        try:
+            seen = owner.call("GET", base + f"/files?path={path}")
+        except AssertionError:
+            continue  # refused, as it should be
+        raise AssertionError(f"the file manager shows {path}: {seen}")
+    owner.call("POST", base + "/files/remove", {"folder": "shop", "names": ["note.txt"]})
+    entry = owner.call("GET", base + "/files/trash")["entries"][0]
+    owner.call("POST", base + "/files/trash/restore", {"ids": [entry["id"]]})
+    owner.job("POST", base + "/files/archive", {"path": "shop"})
+    names = {e["name"] for e in owner.call("GET", base + "/files?path=.")["entries"]}
+    assert {"shop", "shop.zip"} <= names, names
+    key = owner.call("POST", base + "/keys", {"name": "shop"})["public"]
+    assert key.startswith("ssh-ed25519 ") and owner.call("GET", base + "/keys")[0]["public"] == key
+    assert "yes" in shell.run("test $(stat -c %a:%U ~/.ssh/project_shop) = 600:a_my-shop_2 && echo y''es"), shell.text[-600:]
+    shell.type("GIT_SSH_COMMAND='ssh -i ~/.ssh/project_shop -o IdentitiesOnly=yes -v' git ls-remote git@github.com:github/docs.git 2>&1 | grep -c 'Offering public key.*project_shop'\r")
+    shell.until(lambda: re.search(r"\r\n1(\x1b\[K)?\r\n", shell.text), "Git offering the project key")
+    owner.call("DELETE", base + "/keys/shop", want=204)
+    shell.type("printf '\\a'\r")  # a bell calls the person
+    until(lambda: list(pathlib.Path("/srv/agents/my-shop_2/home/.consoles").glob("*.waiting")), 10)
+    assert len(owner.call("GET", "/coding/notifications")["key"]) == 87
+    assert owner.call("GET", base + "/keys") == []
+    old = pathlib.Path("/srv/agents/my-shop_2/.ssh")  # as 0.1.14 left it: an update has to close it, without a new console
+    shutil.rmtree(old)
+    old.symlink_to("home/.ssh")
+    sh("/usr/lib/bulwarkcp/bulwarkcp-agent", "setup")
+    assert old.is_dir() and not old.is_symlink() and old.stat().st_uid == 0, old
     owner.job("DELETE", f"/coding/workspaces/{dashed['id']}")
     assert not sh("getent", "passwd", "a_my-shop_2", check=False)
     add = lambda workspace, tool, folder=".", sleep=0: owner.call("POST", f"/coding/workspaces/{workspace['id']}/consoles", {"tool": tool, "folder": folder, "sleep_minutes": sleep})["id"]
@@ -2267,7 +2299,7 @@ def coding_agents():
     cut(shell)
     until(lambda: quiet not in awake(), 150)
 
-    for tool in ("claude-code", "codex", "opencode"):
+    for tool in ("claude-code", "codex", "opencode", "antigravity", "mistral-vibe", "pi"):
         owner.job("PUT", f"/coding/tools/{tool}", timeout=900)
         version = next(t["version"] for t in owner.call("GET", "/coding")["tools"] if t["id"] == tool)
         number = add(demo, tool, tool)

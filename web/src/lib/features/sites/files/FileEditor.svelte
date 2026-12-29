@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { api, ApiError, ok } from '#lib/api/client.ts';
+  import { ApiError } from '#lib/api/client.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { queryClient } from '#lib/query.ts';
   import { toast, toastError } from '#lib/toast.svelte.ts';
@@ -13,22 +13,22 @@
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import DiffView from '../DiffView.svelte';
   import { guardLeave } from '../leave.ts';
-  import { folderKey, siteId } from './folders.ts';
+  import { folderKey } from './folders.ts';
   import { languageOf, nameOf, parentOf, ROOT } from './paths.ts';
+  import { fileSource } from './source.ts';
 
   const t = messages('sites.editor', {
     back: 'Back to the folder', save: 'Save', saved: 'Saved', unsaved: 'Not saved', download: 'Download', label: 'Content of {name}', leave: 'Your changes to {name} are not saved and would be lost.',
     binary: 'This file is not text', binaryText: 'It can be downloaded, but not edited here.', large: 'This file is too large for the editor', largeText: 'Files up to 2 MB can be edited here. Download it instead.', gone: 'This file does not exist', goneText: 'It was moved or deleted.',
-    conflict: 'The file changed on the server while you were editing.', conflictText: 'Someone else, a deploy or the site itself saved another version. Nothing was overwritten yet.', deleted: 'The file was deleted on the server while you were editing.', deletedText: 'Save your version to create it again.',
+    conflict: 'The file changed on the server while you were editing.', conflictText: 'Someone else, a deploy or the site itself saved another version. Nothing was overwritten yet.', projectsConflictText: 'Someone else or a program in a console saved another version. Nothing was overwritten yet.', deleted: 'The file was deleted on the server while you were editing.', deletedText: 'Save your version to create it again.',
     compare: 'Show the difference', hide: 'Hide the difference', mine: 'Save my version', theirs: 'Load the server’s version', diff: 'From the server’s version to yours', loaded: 'Loaded the version from the server', keys: 'Ctrl+S saves, Ctrl+F searches. Tab moves on; Ctrl+] indents.',
   });
   let { path }: { path: string } = $props();
-  const id = siteId();
-  const params = { path: { site_id: id } };
+  const source = fileSource();
   const name = $derived(nameOf(path));
   const here = $derived(page.url.pathname);
   const back = $derived(parentOf(path) === ROOT ? here : `${here}?path=${encodeURIComponent(parentOf(path))}`);
-  const raw = $derived(`/api/sites/${id}/files/raw?path=${encodeURIComponent(path)}`);
+  const raw = $derived(source.rawUrl(path));
 
   let phase = $state<'loading' | 'ready' | 'binary' | 'error'>('loading');
   let error = $state.raw<unknown>();
@@ -44,7 +44,7 @@
   const dirty = $derived(phase === 'ready' && text !== stored);
   guardLeave(() => (dirty ? t('leave', { name }) : undefined));
 
-  const read = () => ok(api.GET('/sites/{site_id}/files/content', { params: { ...params, query: { path } } }));
+  const read = () => source.read(path);
   const normal = (content: string) => content.replace(/\r\n?/g, '\n');
 
   async function load() {
@@ -72,12 +72,12 @@
     busy = true;
     const sent = text;
     try {
-      const answer = await ok(api.PUT('/sites/{site_id}/files/content', { params, body: { path, text: lineEnd === '\n' ? sent : sent.replaceAll('\n', lineEnd), ...(etag && { etag }) } }));
+      const answer = await source.write({ path, text: lineEnd === '\n' ? sent : sent.replaceAll('\n', lineEnd), ...(etag && { etag }) });
       etag = answer.etag;
       stored = sent;
       conflict = undefined;
       comparing = false;
-      void queryClient.invalidateQueries({ queryKey: folderKey(id, parentOf(path)) });
+      void queryClient.invalidateQueries({ queryKey: folderKey(source, parentOf(path)) });
     } catch (reason) {
       if (reason instanceof ApiError && reason.status === 409) await readOther();
       else toastError(reason);
@@ -118,7 +118,7 @@
 
 {#if conflict}
   <Notice type="warning">
-    <div role="alert"><p class="font-medium">{conflict.text === undefined ? t('deleted') : t('conflict')}</p><p>{conflict.text === undefined ? t('deletedText') : t('conflictText')}</p></div>
+    <div role="alert"><p class="font-medium">{conflict.text === undefined ? t('deleted') : t('conflict')}</p><p>{conflict.text === undefined ? t('deletedText') : t(source.kind === 'site' ? 'conflictText' : 'projectsConflictText')}</p></div>
     <div class="mt-2 flex flex-wrap gap-2">
       {#if conflict.text !== undefined}
         <button type="button" class="btn btn-sm" aria-expanded={comparing} onclick={() => (comparing = !comparing)}>{comparing ? t('hide') : t('compare')}</button>

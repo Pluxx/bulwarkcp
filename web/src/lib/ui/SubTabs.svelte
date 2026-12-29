@@ -7,12 +7,14 @@
   type Props = {
     label: string;
     items: { id: Id; label: string }[];
-    /** Open tab. It is also in the address (?tab=…), so that links, "Back" and a reload lead to it. */
+    /** Open tab. It is also in the address, so that links, "Back" and a reload lead to it. */
     current?: Id;
+    /** Its name there. */
+    param?: string;
     children: Snippet<[Id]>;
   };
   /** Splits a long page into parts, of which one is shown. For the parts of a section with addresses of their own use Tabs. */
-  let { label, items, current = $bindable(), children }: Props = $props();
+  let { label, items, current = $bindable(), param = 'tab', children }: Props = $props();
   const uid = $props.id();
   const shown = $derived(items.find(({ id }) => id === current) ?? items[0]);
   let list = $state<HTMLElement>();
@@ -25,7 +27,7 @@
   }
 
   $effect.pre(() => {
-    const asked = page.url.searchParams.get('tab');
+    const asked = page.url.searchParams.get(param);
     untrack(() => (current = items.find(({ id }) => id === asked)?.id ?? current));
   });
   // Also when the page itself opens another one, for example because of an error there.
@@ -33,8 +35,8 @@
     const id = shown?.id;
     untrack(() => {
       const url = new URL(location.href);
-      if (!id || (url.searchParams.get('tab') ?? items[0]!.id) === id) return;
-      url.searchParams.set('tab', id);
+      if (!id || (url.searchParams.get(param) ?? items[0]!.id) === id) return;
+      url.searchParams.set(param, id);
       replaceState(url, page.state);
     });
   });

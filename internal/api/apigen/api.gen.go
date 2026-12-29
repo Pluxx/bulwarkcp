@@ -4147,7 +4147,16 @@ type CodingConsole struct {
 	ID           int64  `json:"id"`
 	MemoryMb     int    `json:"memory_mb"`
 	SleepMinutes int    `json:"sleep_minutes"`
-	Tool         string `json:"tool"`
+
+	// StartedAt When it last woke up; 0: asleep or unknown
+	StartedAt int64 `json:"started_at"`
+
+	// Title Chosen by a person; empty: tool and folder name it
+	Title string `json:"title"`
+	Tool  string `json:"tool"`
+
+	// Usage How much of the subscription is used, as the agent noted it; empty if it says nothing
+	Usage []CodingUsage `json:"usage"`
 }
 
 // CodingConsoleInput defines model for CodingConsoleInput.
@@ -4160,8 +4169,18 @@ type CodingConsoleInput struct {
 	Tool         string `json:"tool"`
 }
 
+// CodingConsoleSettings defines model for CodingConsoleSettings.
+type CodingConsoleSettings struct {
+	// SleepMinutes Holds from the next time it wakes up
+	SleepMinutes int    `json:"sleep_minutes"`
+	Title        string `json:"title"`
+}
+
 // CodingTool defines model for CodingTool.
 type CodingTool struct {
+	// AnyModel Independent of those who make models
+	AnyModel bool `json:"any_model"`
+
 	// Builtin Always there
 	Builtin bool   `json:"builtin"`
 	DiskMb  int    `json:"disk_mb"`
@@ -4175,6 +4194,17 @@ type CodingTool struct {
 
 	// Version Empty when it isn't installed
 	Version string `json:"version"`
+}
+
+// CodingUsage defines model for CodingUsage.
+type CodingUsage struct {
+	// Minutes Length of the window; 0: unknown
+	Minutes int `json:"minutes"`
+
+	// Name Of the limit; empty if the agent gives it none
+	Name     string `json:"name"`
+	Percent  int    `json:"percent"`
+	ResetsAt int64  `json:"resets_at"`
 }
 
 // CodingWorkspace defines model for CodingWorkspace.
@@ -4297,6 +4327,15 @@ type ConnectingApp struct {
 type ConsoleInput struct {
 	Command string  `json:"command"`
 	Service *string `json:"service,omitempty"`
+}
+
+// ConsoleScreen defines model for ConsoleScreen.
+type ConsoleScreen struct {
+	At int64 `json:"at"`
+	ID int64 `json:"id"`
+
+	// Text With the escape sequences of its colours
+	Text string `json:"text"`
 }
 
 // Container defines model for Container.
@@ -6011,6 +6050,34 @@ type Program struct {
 	Security bool `json:"security"`
 }
 
+// ProjectKey defines model for ProjectKey.
+type ProjectKey struct {
+	Name string `json:"name"`
+
+	// Public For the deploy keys of the repository. The private half stays in the workspace, as ~/.ssh/project_ and the name
+	Public string `json:"public"`
+}
+
+// ProjectKeyInput defines model for ProjectKeyInput.
+type ProjectKeyInput struct {
+	Name string `json:"name"`
+}
+
+// PushKey defines model for PushKey.
+type PushKey struct {
+	Key string `json:"key"`
+}
+
+// PushSubscription defines model for PushSubscription.
+type PushSubscription struct {
+	Auth     string `json:"auth"`
+	Endpoint string `json:"endpoint"`
+	Key      string `json:"key"`
+
+	// Text What the notification says, in the language of the browser
+	Text string `json:"text"`
+}
+
 // Quota defines model for Quota.
 type Quota struct {
 	Active  bool         `json:"active"`
@@ -7525,6 +7592,37 @@ type ListChangeSetsParams struct {
 	State *string `form:"state,omitempty" json:"state,omitempty"`
 }
 
+// WorkspaceListFilesParams defines parameters for WorkspaceListFiles.
+type WorkspaceListFilesParams struct {
+	Path string `form:"path" json:"path"`
+}
+
+// WorkspaceReadFileParams defines parameters for WorkspaceReadFile.
+type WorkspaceReadFileParams struct {
+	Path string `form:"path" json:"path"`
+}
+
+// WorkspaceDownloadFileParams defines parameters for WorkspaceDownloadFile.
+type WorkspaceDownloadFileParams struct {
+	Path string `form:"path" json:"path"`
+}
+
+// WorkspaceUploadFileParams defines parameters for WorkspaceUploadFile.
+type WorkspaceUploadFileParams struct {
+	Path   string `form:"path" json:"path"`
+	Offset int64  `form:"offset" json:"offset"`
+	Final  bool   `form:"final" json:"final"`
+
+	// Overwrite Without it, the first and the final chunk are refused with 409 and code "exists" if the file exists. Send it with every chunk
+	Overwrite *bool `form:"overwrite,omitempty" json:"overwrite,omitempty"`
+}
+
+// WorkspaceSearchFilesParams defines parameters for WorkspaceSearchFiles.
+type WorkspaceSearchFilesParams struct {
+	Path string `form:"path" json:"path"`
+	Text string `form:"text" json:"text"`
+}
+
 // ListDatabasesParams defines parameters for ListDatabases.
 type ListDatabasesParams struct {
 	SiteID *int64 `form:"site_id,omitempty" json:"site_id,omitempty"`
@@ -7873,17 +7971,56 @@ type CreateChannelJSONRequestBody = ChannelInput
 // UpdateChannelJSONRequestBody defines body for UpdateChannel for application/json ContentType.
 type UpdateChannelJSONRequestBody = ChannelInput
 
+// UpdateConsoleJSONRequestBody defines body for UpdateConsole for application/json ContentType.
+type UpdateConsoleJSONRequestBody = CodingConsoleSettings
+
 // OpenConsoleJSONRequestBody defines body for OpenConsole for application/json ContentType.
 type OpenConsoleJSONRequestBody = TerminalSize
 
 // WriteConsoleJSONRequestBody defines body for WriteConsole for application/json ContentType.
 type WriteConsoleJSONRequestBody = TerminalInput
 
+// SubscribePushJSONRequestBody defines body for SubscribePush for application/json ContentType.
+type SubscribePushJSONRequestBody = PushSubscription
+
 // CreateWorkspaceJSONRequestBody defines body for CreateWorkspace for application/json ContentType.
 type CreateWorkspaceJSONRequestBody = WorkspaceInput
 
 // CreateConsoleJSONRequestBody defines body for CreateConsole for application/json ContentType.
 type CreateConsoleJSONRequestBody = CodingConsoleInput
+
+// WorkspaceArchiveFilesJSONRequestBody defines body for WorkspaceArchiveFiles for application/json ContentType.
+type WorkspaceArchiveFilesJSONRequestBody = ArchiveInput
+
+// WorkspaceChmodFileJSONRequestBody defines body for WorkspaceChmodFile for application/json ContentType.
+type WorkspaceChmodFileJSONRequestBody = ChmodInput
+
+// WorkspaceWriteFileJSONRequestBody defines body for WorkspaceWriteFile for application/json ContentType.
+type WorkspaceWriteFileJSONRequestBody = FileWrite
+
+// WorkspaceExtractFileJSONRequestBody defines body for WorkspaceExtractFile for application/json ContentType.
+type WorkspaceExtractFileJSONRequestBody = PathInput
+
+// WorkspaceMakeFolderJSONRequestBody defines body for WorkspaceMakeFolder for application/json ContentType.
+type WorkspaceMakeFolderJSONRequestBody = PathInput
+
+// WorkspaceMoveFilesJSONRequestBody defines body for WorkspaceMoveFiles for application/json ContentType.
+type WorkspaceMoveFilesJSONRequestBody = MoveFilesInput
+
+// WorkspaceRemoveFilesJSONRequestBody defines body for WorkspaceRemoveFiles for application/json ContentType.
+type WorkspaceRemoveFilesJSONRequestBody = RemoveFilesInput
+
+// WorkspaceRenameFileJSONRequestBody defines body for WorkspaceRenameFile for application/json ContentType.
+type WorkspaceRenameFileJSONRequestBody = RenameInput
+
+// WorkspaceDeleteTrashJSONRequestBody defines body for WorkspaceDeleteTrash for application/json ContentType.
+type WorkspaceDeleteTrashJSONRequestBody = TrashIds
+
+// WorkspaceRestoreTrashJSONRequestBody defines body for WorkspaceRestoreTrash for application/json ContentType.
+type WorkspaceRestoreTrashJSONRequestBody = TrashIds
+
+// CreateProjectKeyJSONRequestBody defines body for CreateProjectKey for application/json ContentType.
+type CreateProjectKeyJSONRequestBody = ProjectKeyInput
 
 // CheckComposeJSONRequestBody defines body for CheckCompose for application/json ContentType.
 type CheckComposeJSONRequestBody = ComposeCheckInput
@@ -8439,6 +8576,9 @@ type ServerInterface interface {
 	// DeleteConsole End a console and take it off the list; files stay
 	// (DELETE /coding/consoles/{id})
 	DeleteConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateConsole Change the name of a console and when it goes to sleep
+	// (PUT /coding/consoles/{id})
+	UpdateConsole(w http.ResponseWriter, r *http.Request, id int64)
 	// SleepConsole End the program of a console; opening it goes on with the last conversation
 	// (POST /coding/consoles/{id}/sleep)
 	SleepConsole(w http.ResponseWriter, r *http.Request, id int64)
@@ -8451,6 +8591,18 @@ type ServerInterface interface {
 	// WriteConsole Type into a console or change its size
 	// (POST /coding/consoles/{id}/terminal/{terminal})
 	WriteConsole(w http.ResponseWriter, r *http.Request, id int64, terminal string)
+	// UnsubscribePush End the notifications of this browser
+	// (DELETE /coding/notifications)
+	UnsubscribePush(w http.ResponseWriter, r *http.Request)
+	// GetPushKey Key with which a browser subscribes to notifications of coding agents
+	// (GET /coding/notifications)
+	GetPushKey(w http.ResponseWriter, r *http.Request)
+	// SubscribePush Send a notification to this browser when a coding agent waits; ends with the session
+	// (PUT /coding/notifications)
+	SubscribePush(w http.ResponseWriter, r *http.Request)
+	// ListConsoleScreens What the awake consoles showed within the last minute
+	// (GET /coding/screens)
+	ListConsoleScreens(w http.ResponseWriter, r *http.Request)
 	// RemoveCodingTool Delete the program of a coding agent
 	// (DELETE /coding/tools/{tool})
 	RemoveCodingTool(w http.ResponseWriter, r *http.Request, tool string)
@@ -8466,6 +8618,66 @@ type ServerInterface interface {
 	// CreateConsole Add a console to a workspace
 	// (POST /coding/workspaces/{id}/consoles)
 	CreateConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceListFiles List a folder
+	// (GET /coding/workspaces/{id}/files)
+	WorkspaceListFiles(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceListFilesParams)
+	// WorkspaceArchiveFiles Pack a file, folder or several entries of a folder into a zip
+	// (POST /coding/workspaces/{id}/files/archive)
+	WorkspaceArchiveFiles(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceChmodFile Change permissions
+	// (POST /coding/workspaces/{id}/files/chmod)
+	WorkspaceChmodFile(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceReadFile Text file for the editor, up to 2 MB
+	// (GET /coding/workspaces/{id}/files/content)
+	WorkspaceReadFile(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceReadFileParams)
+	// WorkspaceWriteFile Save a text file
+	// (PUT /coding/workspaces/{id}/files/content)
+	WorkspaceWriteFile(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceExtractFile Unpack a zip
+	// (POST /coding/workspaces/{id}/files/extract)
+	WorkspaceExtractFile(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceMakeFolder Create a folder
+	// (POST /coding/workspaces/{id}/files/mkdir)
+	WorkspaceMakeFolder(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceMoveFiles Move several entries of a folder, without replacing anything
+	// (POST /coding/workspaces/{id}/files/move)
+	WorkspaceMoveFiles(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceDownloadFile Download a file
+	// (GET /coding/workspaces/{id}/files/raw)
+	WorkspaceDownloadFile(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceDownloadFileParams)
+	// WorkspaceUploadFile Upload one chunk; final=true completes the file
+	// (PUT /coding/workspaces/{id}/files/raw)
+	WorkspaceUploadFile(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceUploadFileParams)
+	// WorkspaceRemoveFiles Move several entries of a folder to the trash, or delete them for good
+	// (POST /coding/workspaces/{id}/files/remove)
+	WorkspaceRemoveFiles(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceRenameFile Move or rename
+	// (POST /coding/workspaces/{id}/files/rename)
+	WorkspaceRenameFile(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceSearchFiles Find text
+	// (GET /coding/workspaces/{id}/files/search)
+	WorkspaceSearchFiles(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceSearchFilesParams)
+	// WorkspaceListTrash Files in the trash of a workspace, newest first
+	// (GET /coding/workspaces/{id}/files/trash)
+	WorkspaceListTrash(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceDeleteTrash Delete files of the trash for good
+	// (POST /coding/workspaces/{id}/files/trash/delete)
+	WorkspaceDeleteTrash(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceEmptyTrash Delete everything in the trash for good
+	// (POST /coding/workspaces/{id}/files/trash/empty)
+	WorkspaceEmptyTrash(w http.ResponseWriter, r *http.Request, id int64)
+	// WorkspaceRestoreTrash Put files from the trash back where they were
+	// (POST /coding/workspaces/{id}/files/trash/restore)
+	WorkspaceRestoreTrash(w http.ResponseWriter, r *http.Request, id int64)
+	// ListProjectKeys Public halves of the project keys of a workspace
+	// (GET /coding/workspaces/{id}/keys)
+	ListProjectKeys(w http.ResponseWriter, r *http.Request, id int64)
+	// CreateProjectKey Make a key for the Git repository of a project
+	// (POST /coding/workspaces/{id}/keys)
+	CreateProjectKey(w http.ResponseWriter, r *http.Request, id int64)
+	// DeleteProjectKey Delete a project key
+	// (DELETE /coding/workspaces/{id}/keys/{name})
+	DeleteProjectKey(w http.ResponseWriter, r *http.Request, id int64, name string)
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(w http.ResponseWriter, r *http.Request)
@@ -10706,6 +10918,32 @@ func (siw *ServerInterfaceWrapper) DeleteConsole(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateConsole operation middleware
+func (siw *ServerInterfaceWrapper) UpdateConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SleepConsole operation middleware
 func (siw *ServerInterfaceWrapper) SleepConsole(w http.ResponseWriter, r *http.Request) {
 
@@ -10828,6 +11066,62 @@ func (siw *ServerInterfaceWrapper) WriteConsole(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// UnsubscribePush operation middleware
+func (siw *ServerInterfaceWrapper) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnsubscribePush(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPushKey operation middleware
+func (siw *ServerInterfaceWrapper) GetPushKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPushKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubscribePush operation middleware
+func (siw *ServerInterfaceWrapper) SubscribePush(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubscribePush(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConsoleScreens operation middleware
+func (siw *ServerInterfaceWrapper) ListConsoleScreens(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConsoleScreens(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveCodingTool operation middleware
 func (siw *ServerInterfaceWrapper) RemoveCodingTool(w http.ResponseWriter, r *http.Request) {
 
@@ -10937,6 +11231,667 @@ func (siw *ServerInterfaceWrapper) CreateConsole(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceListFiles operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceListFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WorkspaceListFilesParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceListFiles(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceArchiveFiles operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceArchiveFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceArchiveFiles(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceChmodFile operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceChmodFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceChmodFile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceReadFile operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceReadFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WorkspaceReadFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceReadFile(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceWriteFile operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceWriteFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceWriteFile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceExtractFile operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceExtractFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceExtractFile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceMakeFolder operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceMakeFolder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceMakeFolder(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceMoveFiles operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceMoveFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceMoveFiles(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceDownloadFile operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceDownloadFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WorkspaceDownloadFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceDownloadFile(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceUploadFile operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceUploadFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WorkspaceUploadFileParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "final" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "final", r.URL.Query(), &params.Final, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "final"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "final", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "overwrite" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "overwrite", r.URL.Query(), &params.Overwrite, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "overwrite"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "overwrite", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceUploadFile(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceRemoveFiles operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceRemoveFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceRemoveFiles(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceRenameFile operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceRenameFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceRenameFile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceSearchFiles operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceSearchFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WorkspaceSearchFilesParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "text" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "text", r.URL.Query(), &params.Text, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "text"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "text", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceSearchFiles(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceListTrash operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceListTrash(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceListTrash(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceDeleteTrash operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceDeleteTrash(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceDeleteTrash(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceEmptyTrash operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceEmptyTrash(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceEmptyTrash(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WorkspaceRestoreTrash operation middleware
+func (siw *ServerInterfaceWrapper) WorkspaceRestoreTrash(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WorkspaceRestoreTrash(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectKeys(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectKeys(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProjectKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateProjectKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProjectKey(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProjectKey operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProjectKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProjectKey(w, r, id, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18432,7 +19387,32 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces", wrapper.CreateWorkspace)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}", wrapper.DeleteWorkspace)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/consoles", wrapper.CreateConsole)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/keys", wrapper.ListProjectKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/keys", wrapper.CreateProjectKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}/keys/{name}", wrapper.DeleteProjectKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/files", wrapper.WorkspaceListFiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/files/content", wrapper.WorkspaceReadFile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/files/content", wrapper.WorkspaceWriteFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/files/raw", wrapper.WorkspaceDownloadFile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/files/raw", wrapper.WorkspaceUploadFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/mkdir", wrapper.WorkspaceMakeFolder)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/rename", wrapper.WorkspaceRenameFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/move", wrapper.WorkspaceMoveFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/remove", wrapper.WorkspaceRemoveFiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/files/trash", wrapper.WorkspaceListTrash)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/trash/restore", wrapper.WorkspaceRestoreTrash)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/trash/delete", wrapper.WorkspaceDeleteTrash)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/trash/empty", wrapper.WorkspaceEmptyTrash)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/chmod", wrapper.WorkspaceChmodFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/files/search", wrapper.WorkspaceSearchFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/archive", wrapper.WorkspaceArchiveFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/extract", wrapper.WorkspaceExtractFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/screens", wrapper.ListConsoleScreens)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/notifications", wrapper.UnsubscribePush)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/notifications", wrapper.GetPushKey)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/notifications", wrapper.SubscribePush)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.DeleteConsole)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.UpdateConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/sleep", wrapper.SleepConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/terminal", wrapper.OpenConsole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/consoles/{id}/terminal/{terminal}", wrapper.StreamConsole)
@@ -21166,6 +22146,40 @@ func (response DeleteConsoledefaultJSONResponse) VisitDeleteConsoleResponse(w ht
 	return err
 }
 
+type UpdateConsoleRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *UpdateConsoleJSONRequestBody
+}
+
+type UpdateConsoleResponseObject interface {
+	VisitUpdateConsoleResponse(w http.ResponseWriter) error
+}
+
+type UpdateConsole204Response struct {
+}
+
+func (response UpdateConsole204Response) VisitUpdateConsoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateConsoledefaultJSONResponse) VisitUpdateConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SleepConsoleRequestObject struct {
 	ID int64 `json:"id"`
 }
@@ -21309,6 +22323,147 @@ type WriteConsoledefaultJSONResponse struct {
 }
 
 func (response WriteConsoledefaultJSONResponse) VisitWriteConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsubscribePushRequestObject struct {
+}
+
+type UnsubscribePushResponseObject interface {
+	VisitUnsubscribePushResponse(w http.ResponseWriter) error
+}
+
+type UnsubscribePush204Response struct {
+}
+
+func (response UnsubscribePush204Response) VisitUnsubscribePushResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnsubscribePushdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UnsubscribePushdefaultJSONResponse) VisitUnsubscribePushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushKeyRequestObject struct {
+}
+
+type GetPushKeyResponseObject interface {
+	VisitGetPushKeyResponse(w http.ResponseWriter) error
+}
+
+type GetPushKey200JSONResponse PushKey
+
+func (response GetPushKey200JSONResponse) VisitGetPushKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushKeydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPushKeydefaultJSONResponse) VisitGetPushKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubscribePushRequestObject struct {
+	Body *SubscribePushJSONRequestBody
+}
+
+type SubscribePushResponseObject interface {
+	VisitSubscribePushResponse(w http.ResponseWriter) error
+}
+
+type SubscribePush204Response struct {
+}
+
+func (response SubscribePush204Response) VisitSubscribePushResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SubscribePushdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SubscribePushdefaultJSONResponse) VisitSubscribePushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsoleScreensRequestObject struct {
+}
+
+type ListConsoleScreensResponseObject interface {
+	VisitListConsoleScreensResponse(w http.ResponseWriter) error
+}
+
+type ListConsoleScreens200JSONResponse []ConsoleScreen
+
+func (response ListConsoleScreens200JSONResponse) VisitListConsoleScreensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConsoleScreensdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListConsoleScreensdefaultJSONResponse) VisitListConsoleScreensResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -21505,6 +22660,774 @@ type CreateConsoledefaultJSONResponse struct {
 }
 
 func (response CreateConsoledefaultJSONResponse) VisitCreateConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceListFilesRequestObject struct {
+	ID     int64 `json:"id"`
+	Params WorkspaceListFilesParams
+}
+
+type WorkspaceListFilesResponseObject interface {
+	VisitWorkspaceListFilesResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceListFiles200JSONResponse FileList
+
+func (response WorkspaceListFiles200JSONResponse) VisitWorkspaceListFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceListFilesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceListFilesdefaultJSONResponse) VisitWorkspaceListFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceArchiveFilesRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceArchiveFilesJSONRequestBody
+}
+
+type WorkspaceArchiveFilesResponseObject interface {
+	VisitWorkspaceArchiveFilesResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceArchiveFiles202JSONResponse JobRef
+
+func (response WorkspaceArchiveFiles202JSONResponse) VisitWorkspaceArchiveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceArchiveFilesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceArchiveFilesdefaultJSONResponse) VisitWorkspaceArchiveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceChmodFileRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceChmodFileJSONRequestBody
+}
+
+type WorkspaceChmodFileResponseObject interface {
+	VisitWorkspaceChmodFileResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceChmodFile204Response struct {
+}
+
+func (response WorkspaceChmodFile204Response) VisitWorkspaceChmodFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WorkspaceChmodFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceChmodFiledefaultJSONResponse) VisitWorkspaceChmodFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceReadFileRequestObject struct {
+	ID     int64 `json:"id"`
+	Params WorkspaceReadFileParams
+}
+
+type WorkspaceReadFileResponseObject interface {
+	VisitWorkspaceReadFileResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceReadFile200JSONResponse FileContent
+
+func (response WorkspaceReadFile200JSONResponse) VisitWorkspaceReadFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceReadFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceReadFiledefaultJSONResponse) VisitWorkspaceReadFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceWriteFileRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceWriteFileJSONRequestBody
+}
+
+type WorkspaceWriteFileResponseObject interface {
+	VisitWorkspaceWriteFileResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceWriteFile200JSONResponse Etag
+
+func (response WorkspaceWriteFile200JSONResponse) VisitWorkspaceWriteFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceWriteFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceWriteFiledefaultJSONResponse) VisitWorkspaceWriteFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceExtractFileRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceExtractFileJSONRequestBody
+}
+
+type WorkspaceExtractFileResponseObject interface {
+	VisitWorkspaceExtractFileResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceExtractFile202JSONResponse JobRef
+
+func (response WorkspaceExtractFile202JSONResponse) VisitWorkspaceExtractFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceExtractFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceExtractFiledefaultJSONResponse) VisitWorkspaceExtractFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceMakeFolderRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceMakeFolderJSONRequestBody
+}
+
+type WorkspaceMakeFolderResponseObject interface {
+	VisitWorkspaceMakeFolderResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceMakeFolder204Response struct {
+}
+
+func (response WorkspaceMakeFolder204Response) VisitWorkspaceMakeFolderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WorkspaceMakeFolderdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceMakeFolderdefaultJSONResponse) VisitWorkspaceMakeFolderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceMoveFilesRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceMoveFilesJSONRequestBody
+}
+
+type WorkspaceMoveFilesResponseObject interface {
+	VisitWorkspaceMoveFilesResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceMoveFiles200JSONResponse FileResults
+
+func (response WorkspaceMoveFiles200JSONResponse) VisitWorkspaceMoveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceMoveFilesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceMoveFilesdefaultJSONResponse) VisitWorkspaceMoveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceDownloadFileRequestObject struct {
+	ID     int64 `json:"id"`
+	Params WorkspaceDownloadFileParams
+}
+
+type WorkspaceDownloadFileResponseObject interface {
+	VisitWorkspaceDownloadFileResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceDownloadFile200ApplicationOctetStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response WorkspaceDownloadFile200ApplicationOctetStreamResponse) VisitWorkspaceDownloadFileResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type WorkspaceDownloadFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceDownloadFiledefaultJSONResponse) VisitWorkspaceDownloadFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceUploadFileRequestObject struct {
+	ID     int64 `json:"id"`
+	Params WorkspaceUploadFileParams
+	Body   io.Reader
+}
+
+type WorkspaceUploadFileResponseObject interface {
+	VisitWorkspaceUploadFileResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceUploadFile204Response struct {
+}
+
+func (response WorkspaceUploadFile204Response) VisitWorkspaceUploadFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WorkspaceUploadFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceUploadFiledefaultJSONResponse) VisitWorkspaceUploadFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceRemoveFilesRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceRemoveFilesJSONRequestBody
+}
+
+type WorkspaceRemoveFilesResponseObject interface {
+	VisitWorkspaceRemoveFilesResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceRemoveFiles200JSONResponse FileResults
+
+func (response WorkspaceRemoveFiles200JSONResponse) VisitWorkspaceRemoveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceRemoveFilesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceRemoveFilesdefaultJSONResponse) VisitWorkspaceRemoveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceRenameFileRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceRenameFileJSONRequestBody
+}
+
+type WorkspaceRenameFileResponseObject interface {
+	VisitWorkspaceRenameFileResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceRenameFile204Response struct {
+}
+
+func (response WorkspaceRenameFile204Response) VisitWorkspaceRenameFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WorkspaceRenameFiledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceRenameFiledefaultJSONResponse) VisitWorkspaceRenameFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceSearchFilesRequestObject struct {
+	ID     int64 `json:"id"`
+	Params WorkspaceSearchFilesParams
+}
+
+type WorkspaceSearchFilesResponseObject interface {
+	VisitWorkspaceSearchFilesResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceSearchFiles200JSONResponse SearchResult
+
+func (response WorkspaceSearchFiles200JSONResponse) VisitWorkspaceSearchFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceSearchFilesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceSearchFilesdefaultJSONResponse) VisitWorkspaceSearchFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceListTrashRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type WorkspaceListTrashResponseObject interface {
+	VisitWorkspaceListTrashResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceListTrash200JSONResponse TrashList
+
+func (response WorkspaceListTrash200JSONResponse) VisitWorkspaceListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceListTrashdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceListTrashdefaultJSONResponse) VisitWorkspaceListTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceDeleteTrashRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceDeleteTrashJSONRequestBody
+}
+
+type WorkspaceDeleteTrashResponseObject interface {
+	VisitWorkspaceDeleteTrashResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceDeleteTrash204Response struct {
+}
+
+func (response WorkspaceDeleteTrash204Response) VisitWorkspaceDeleteTrashResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WorkspaceDeleteTrashdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceDeleteTrashdefaultJSONResponse) VisitWorkspaceDeleteTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceEmptyTrashRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type WorkspaceEmptyTrashResponseObject interface {
+	VisitWorkspaceEmptyTrashResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceEmptyTrash202JSONResponse JobRef
+
+func (response WorkspaceEmptyTrash202JSONResponse) VisitWorkspaceEmptyTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceEmptyTrashdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceEmptyTrashdefaultJSONResponse) VisitWorkspaceEmptyTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceRestoreTrashRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *WorkspaceRestoreTrashJSONRequestBody
+}
+
+type WorkspaceRestoreTrashResponseObject interface {
+	VisitWorkspaceRestoreTrashResponse(w http.ResponseWriter) error
+}
+
+type WorkspaceRestoreTrash200JSONResponse FileResults
+
+func (response WorkspaceRestoreTrash200JSONResponse) VisitWorkspaceRestoreTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorkspaceRestoreTrashdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response WorkspaceRestoreTrashdefaultJSONResponse) VisitWorkspaceRestoreTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectKeysRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type ListProjectKeysResponseObject interface {
+	VisitListProjectKeysResponse(w http.ResponseWriter) error
+}
+
+type ListProjectKeys200JSONResponse []ProjectKey
+
+func (response ListProjectKeys200JSONResponse) VisitListProjectKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectKeysdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListProjectKeysdefaultJSONResponse) VisitListProjectKeysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectKeyRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CreateProjectKeyJSONRequestBody
+}
+
+type CreateProjectKeyResponseObject interface {
+	VisitCreateProjectKeyResponse(w http.ResponseWriter) error
+}
+
+type CreateProjectKey200JSONResponse ProjectKey
+
+func (response CreateProjectKey200JSONResponse) VisitCreateProjectKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectKeydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateProjectKeydefaultJSONResponse) VisitCreateProjectKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteProjectKeyRequestObject struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type DeleteProjectKeyResponseObject interface {
+	VisitDeleteProjectKeyResponse(w http.ResponseWriter) error
+}
+
+type DeleteProjectKey204Response struct {
+}
+
+func (response DeleteProjectKey204Response) VisitDeleteProjectKeyResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteProjectKeydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteProjectKeydefaultJSONResponse) VisitDeleteProjectKeyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -32880,6 +34803,9 @@ type StrictServerInterface interface {
 	// DeleteConsole End a console and take it off the list; files stay
 	// (DELETE /coding/consoles/{id})
 	DeleteConsole(ctx context.Context, request DeleteConsoleRequestObject) (DeleteConsoleResponseObject, error)
+	// UpdateConsole Change the name of a console and when it goes to sleep
+	// (PUT /coding/consoles/{id})
+	UpdateConsole(ctx context.Context, request UpdateConsoleRequestObject) (UpdateConsoleResponseObject, error)
 	// SleepConsole End the program of a console; opening it goes on with the last conversation
 	// (POST /coding/consoles/{id}/sleep)
 	SleepConsole(ctx context.Context, request SleepConsoleRequestObject) (SleepConsoleResponseObject, error)
@@ -32892,6 +34818,18 @@ type StrictServerInterface interface {
 	// WriteConsole Type into a console or change its size
 	// (POST /coding/consoles/{id}/terminal/{terminal})
 	WriteConsole(ctx context.Context, request WriteConsoleRequestObject) (WriteConsoleResponseObject, error)
+	// UnsubscribePush End the notifications of this browser
+	// (DELETE /coding/notifications)
+	UnsubscribePush(ctx context.Context, request UnsubscribePushRequestObject) (UnsubscribePushResponseObject, error)
+	// GetPushKey Key with which a browser subscribes to notifications of coding agents
+	// (GET /coding/notifications)
+	GetPushKey(ctx context.Context, request GetPushKeyRequestObject) (GetPushKeyResponseObject, error)
+	// SubscribePush Send a notification to this browser when a coding agent waits; ends with the session
+	// (PUT /coding/notifications)
+	SubscribePush(ctx context.Context, request SubscribePushRequestObject) (SubscribePushResponseObject, error)
+	// ListConsoleScreens What the awake consoles showed within the last minute
+	// (GET /coding/screens)
+	ListConsoleScreens(ctx context.Context, request ListConsoleScreensRequestObject) (ListConsoleScreensResponseObject, error)
 	// RemoveCodingTool Delete the program of a coding agent
 	// (DELETE /coding/tools/{tool})
 	RemoveCodingTool(ctx context.Context, request RemoveCodingToolRequestObject) (RemoveCodingToolResponseObject, error)
@@ -32907,6 +34845,66 @@ type StrictServerInterface interface {
 	// CreateConsole Add a console to a workspace
 	// (POST /coding/workspaces/{id}/consoles)
 	CreateConsole(ctx context.Context, request CreateConsoleRequestObject) (CreateConsoleResponseObject, error)
+	// WorkspaceListFiles List a folder
+	// (GET /coding/workspaces/{id}/files)
+	WorkspaceListFiles(ctx context.Context, request WorkspaceListFilesRequestObject) (WorkspaceListFilesResponseObject, error)
+	// WorkspaceArchiveFiles Pack a file, folder or several entries of a folder into a zip
+	// (POST /coding/workspaces/{id}/files/archive)
+	WorkspaceArchiveFiles(ctx context.Context, request WorkspaceArchiveFilesRequestObject) (WorkspaceArchiveFilesResponseObject, error)
+	// WorkspaceChmodFile Change permissions
+	// (POST /coding/workspaces/{id}/files/chmod)
+	WorkspaceChmodFile(ctx context.Context, request WorkspaceChmodFileRequestObject) (WorkspaceChmodFileResponseObject, error)
+	// WorkspaceReadFile Text file for the editor, up to 2 MB
+	// (GET /coding/workspaces/{id}/files/content)
+	WorkspaceReadFile(ctx context.Context, request WorkspaceReadFileRequestObject) (WorkspaceReadFileResponseObject, error)
+	// WorkspaceWriteFile Save a text file
+	// (PUT /coding/workspaces/{id}/files/content)
+	WorkspaceWriteFile(ctx context.Context, request WorkspaceWriteFileRequestObject) (WorkspaceWriteFileResponseObject, error)
+	// WorkspaceExtractFile Unpack a zip
+	// (POST /coding/workspaces/{id}/files/extract)
+	WorkspaceExtractFile(ctx context.Context, request WorkspaceExtractFileRequestObject) (WorkspaceExtractFileResponseObject, error)
+	// WorkspaceMakeFolder Create a folder
+	// (POST /coding/workspaces/{id}/files/mkdir)
+	WorkspaceMakeFolder(ctx context.Context, request WorkspaceMakeFolderRequestObject) (WorkspaceMakeFolderResponseObject, error)
+	// WorkspaceMoveFiles Move several entries of a folder, without replacing anything
+	// (POST /coding/workspaces/{id}/files/move)
+	WorkspaceMoveFiles(ctx context.Context, request WorkspaceMoveFilesRequestObject) (WorkspaceMoveFilesResponseObject, error)
+	// WorkspaceDownloadFile Download a file
+	// (GET /coding/workspaces/{id}/files/raw)
+	WorkspaceDownloadFile(ctx context.Context, request WorkspaceDownloadFileRequestObject) (WorkspaceDownloadFileResponseObject, error)
+	// WorkspaceUploadFile Upload one chunk; final=true completes the file
+	// (PUT /coding/workspaces/{id}/files/raw)
+	WorkspaceUploadFile(ctx context.Context, request WorkspaceUploadFileRequestObject) (WorkspaceUploadFileResponseObject, error)
+	// WorkspaceRemoveFiles Move several entries of a folder to the trash, or delete them for good
+	// (POST /coding/workspaces/{id}/files/remove)
+	WorkspaceRemoveFiles(ctx context.Context, request WorkspaceRemoveFilesRequestObject) (WorkspaceRemoveFilesResponseObject, error)
+	// WorkspaceRenameFile Move or rename
+	// (POST /coding/workspaces/{id}/files/rename)
+	WorkspaceRenameFile(ctx context.Context, request WorkspaceRenameFileRequestObject) (WorkspaceRenameFileResponseObject, error)
+	// WorkspaceSearchFiles Find text
+	// (GET /coding/workspaces/{id}/files/search)
+	WorkspaceSearchFiles(ctx context.Context, request WorkspaceSearchFilesRequestObject) (WorkspaceSearchFilesResponseObject, error)
+	// WorkspaceListTrash Files in the trash of a workspace, newest first
+	// (GET /coding/workspaces/{id}/files/trash)
+	WorkspaceListTrash(ctx context.Context, request WorkspaceListTrashRequestObject) (WorkspaceListTrashResponseObject, error)
+	// WorkspaceDeleteTrash Delete files of the trash for good
+	// (POST /coding/workspaces/{id}/files/trash/delete)
+	WorkspaceDeleteTrash(ctx context.Context, request WorkspaceDeleteTrashRequestObject) (WorkspaceDeleteTrashResponseObject, error)
+	// WorkspaceEmptyTrash Delete everything in the trash for good
+	// (POST /coding/workspaces/{id}/files/trash/empty)
+	WorkspaceEmptyTrash(ctx context.Context, request WorkspaceEmptyTrashRequestObject) (WorkspaceEmptyTrashResponseObject, error)
+	// WorkspaceRestoreTrash Put files from the trash back where they were
+	// (POST /coding/workspaces/{id}/files/trash/restore)
+	WorkspaceRestoreTrash(ctx context.Context, request WorkspaceRestoreTrashRequestObject) (WorkspaceRestoreTrashResponseObject, error)
+	// ListProjectKeys Public halves of the project keys of a workspace
+	// (GET /coding/workspaces/{id}/keys)
+	ListProjectKeys(ctx context.Context, request ListProjectKeysRequestObject) (ListProjectKeysResponseObject, error)
+	// CreateProjectKey Make a key for the Git repository of a project
+	// (POST /coding/workspaces/{id}/keys)
+	CreateProjectKey(ctx context.Context, request CreateProjectKeyRequestObject) (CreateProjectKeyResponseObject, error)
+	// DeleteProjectKey Delete a project key
+	// (DELETE /coding/workspaces/{id}/keys/{name})
+	DeleteProjectKey(ctx context.Context, request DeleteProjectKeyRequestObject) (DeleteProjectKeyResponseObject, error)
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(ctx context.Context, request CheckComposeRequestObject) (CheckComposeResponseObject, error)
@@ -35682,6 +37680,39 @@ func (sh *strictHandler) DeleteConsole(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// UpdateConsole operation middleware
+func (sh *strictHandler) UpdateConsole(w http.ResponseWriter, r *http.Request, id int64) {
+	var request UpdateConsoleRequestObject
+
+	request.ID = id
+
+	var body UpdateConsoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateConsole(ctx, request.(UpdateConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateConsoleResponseObject); ok {
+		if err := validResponse.VisitUpdateConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SleepConsole operation middleware
 func (sh *strictHandler) SleepConsole(w http.ResponseWriter, r *http.Request, id int64) {
 	var request SleepConsoleRequestObject
@@ -35795,6 +37826,109 @@ func (sh *strictHandler) WriteConsole(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WriteConsoleResponseObject); ok {
 		if err := validResponse.VisitWriteConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnsubscribePush operation middleware
+func (sh *strictHandler) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
+	var request UnsubscribePushRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnsubscribePush(ctx, request.(UnsubscribePushRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnsubscribePush")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnsubscribePushResponseObject); ok {
+		if err := validResponse.VisitUnsubscribePushResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPushKey operation middleware
+func (sh *strictHandler) GetPushKey(w http.ResponseWriter, r *http.Request) {
+	var request GetPushKeyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPushKey(ctx, request.(GetPushKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPushKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPushKeyResponseObject); ok {
+		if err := validResponse.VisitGetPushKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubscribePush operation middleware
+func (sh *strictHandler) SubscribePush(w http.ResponseWriter, r *http.Request) {
+	var request SubscribePushRequestObject
+
+	var body SubscribePushJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubscribePush(ctx, request.(SubscribePushRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubscribePush")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubscribePushResponseObject); ok {
+		if err := validResponse.VisitSubscribePushResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConsoleScreens operation middleware
+func (sh *strictHandler) ListConsoleScreens(w http.ResponseWriter, r *http.Request) {
+	var request ListConsoleScreensRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListConsoleScreens(ctx, request.(ListConsoleScreensRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConsoleScreens")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConsoleScreensResponseObject); ok {
+		if err := validResponse.VisitListConsoleScreensResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -35937,6 +38071,611 @@ func (sh *strictHandler) CreateConsole(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateConsoleResponseObject); ok {
 		if err := validResponse.VisitCreateConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceListFiles operation middleware
+func (sh *strictHandler) WorkspaceListFiles(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceListFilesParams) {
+	var request WorkspaceListFilesRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceListFiles(ctx, request.(WorkspaceListFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceListFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceListFilesResponseObject); ok {
+		if err := validResponse.VisitWorkspaceListFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceArchiveFiles operation middleware
+func (sh *strictHandler) WorkspaceArchiveFiles(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceArchiveFilesRequestObject
+
+	request.ID = id
+
+	var body WorkspaceArchiveFilesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceArchiveFiles(ctx, request.(WorkspaceArchiveFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceArchiveFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceArchiveFilesResponseObject); ok {
+		if err := validResponse.VisitWorkspaceArchiveFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceChmodFile operation middleware
+func (sh *strictHandler) WorkspaceChmodFile(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceChmodFileRequestObject
+
+	request.ID = id
+
+	var body WorkspaceChmodFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceChmodFile(ctx, request.(WorkspaceChmodFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceChmodFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceChmodFileResponseObject); ok {
+		if err := validResponse.VisitWorkspaceChmodFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceReadFile operation middleware
+func (sh *strictHandler) WorkspaceReadFile(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceReadFileParams) {
+	var request WorkspaceReadFileRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceReadFile(ctx, request.(WorkspaceReadFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceReadFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceReadFileResponseObject); ok {
+		if err := validResponse.VisitWorkspaceReadFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceWriteFile operation middleware
+func (sh *strictHandler) WorkspaceWriteFile(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceWriteFileRequestObject
+
+	request.ID = id
+
+	var body WorkspaceWriteFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceWriteFile(ctx, request.(WorkspaceWriteFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceWriteFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceWriteFileResponseObject); ok {
+		if err := validResponse.VisitWorkspaceWriteFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceExtractFile operation middleware
+func (sh *strictHandler) WorkspaceExtractFile(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceExtractFileRequestObject
+
+	request.ID = id
+
+	var body WorkspaceExtractFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceExtractFile(ctx, request.(WorkspaceExtractFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceExtractFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceExtractFileResponseObject); ok {
+		if err := validResponse.VisitWorkspaceExtractFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceMakeFolder operation middleware
+func (sh *strictHandler) WorkspaceMakeFolder(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceMakeFolderRequestObject
+
+	request.ID = id
+
+	var body WorkspaceMakeFolderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceMakeFolder(ctx, request.(WorkspaceMakeFolderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceMakeFolder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceMakeFolderResponseObject); ok {
+		if err := validResponse.VisitWorkspaceMakeFolderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceMoveFiles operation middleware
+func (sh *strictHandler) WorkspaceMoveFiles(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceMoveFilesRequestObject
+
+	request.ID = id
+
+	var body WorkspaceMoveFilesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceMoveFiles(ctx, request.(WorkspaceMoveFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceMoveFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceMoveFilesResponseObject); ok {
+		if err := validResponse.VisitWorkspaceMoveFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceDownloadFile operation middleware
+func (sh *strictHandler) WorkspaceDownloadFile(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceDownloadFileParams) {
+	var request WorkspaceDownloadFileRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceDownloadFile(ctx, request.(WorkspaceDownloadFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceDownloadFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceDownloadFileResponseObject); ok {
+		if err := validResponse.VisitWorkspaceDownloadFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceUploadFile operation middleware
+func (sh *strictHandler) WorkspaceUploadFile(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceUploadFileParams) {
+	var request WorkspaceUploadFileRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceUploadFile(ctx, request.(WorkspaceUploadFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceUploadFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceUploadFileResponseObject); ok {
+		if err := validResponse.VisitWorkspaceUploadFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceRemoveFiles operation middleware
+func (sh *strictHandler) WorkspaceRemoveFiles(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceRemoveFilesRequestObject
+
+	request.ID = id
+
+	var body WorkspaceRemoveFilesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceRemoveFiles(ctx, request.(WorkspaceRemoveFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceRemoveFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceRemoveFilesResponseObject); ok {
+		if err := validResponse.VisitWorkspaceRemoveFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceRenameFile operation middleware
+func (sh *strictHandler) WorkspaceRenameFile(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceRenameFileRequestObject
+
+	request.ID = id
+
+	var body WorkspaceRenameFileJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceRenameFile(ctx, request.(WorkspaceRenameFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceRenameFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceRenameFileResponseObject); ok {
+		if err := validResponse.VisitWorkspaceRenameFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceSearchFiles operation middleware
+func (sh *strictHandler) WorkspaceSearchFiles(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceSearchFilesParams) {
+	var request WorkspaceSearchFilesRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceSearchFiles(ctx, request.(WorkspaceSearchFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceSearchFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceSearchFilesResponseObject); ok {
+		if err := validResponse.VisitWorkspaceSearchFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceListTrash operation middleware
+func (sh *strictHandler) WorkspaceListTrash(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceListTrashRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceListTrash(ctx, request.(WorkspaceListTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceListTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceListTrashResponseObject); ok {
+		if err := validResponse.VisitWorkspaceListTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceDeleteTrash operation middleware
+func (sh *strictHandler) WorkspaceDeleteTrash(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceDeleteTrashRequestObject
+
+	request.ID = id
+
+	var body WorkspaceDeleteTrashJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceDeleteTrash(ctx, request.(WorkspaceDeleteTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceDeleteTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceDeleteTrashResponseObject); ok {
+		if err := validResponse.VisitWorkspaceDeleteTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceEmptyTrash operation middleware
+func (sh *strictHandler) WorkspaceEmptyTrash(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceEmptyTrashRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceEmptyTrash(ctx, request.(WorkspaceEmptyTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceEmptyTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceEmptyTrashResponseObject); ok {
+		if err := validResponse.VisitWorkspaceEmptyTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WorkspaceRestoreTrash operation middleware
+func (sh *strictHandler) WorkspaceRestoreTrash(w http.ResponseWriter, r *http.Request, id int64) {
+	var request WorkspaceRestoreTrashRequestObject
+
+	request.ID = id
+
+	var body WorkspaceRestoreTrashJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WorkspaceRestoreTrash(ctx, request.(WorkspaceRestoreTrashRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WorkspaceRestoreTrash")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WorkspaceRestoreTrashResponseObject); ok {
+		if err := validResponse.VisitWorkspaceRestoreTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProjectKeys operation middleware
+func (sh *strictHandler) ListProjectKeys(w http.ResponseWriter, r *http.Request, id int64) {
+	var request ListProjectKeysRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjectKeys(ctx, request.(ListProjectKeysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjectKeys")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectKeysResponseObject); ok {
+		if err := validResponse.VisitListProjectKeysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateProjectKey operation middleware
+func (sh *strictHandler) CreateProjectKey(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CreateProjectKeyRequestObject
+
+	request.ID = id
+
+	var body CreateProjectKeyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateProjectKey(ctx, request.(CreateProjectKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProjectKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProjectKeyResponseObject); ok {
+		if err := validResponse.VisitCreateProjectKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteProjectKey operation middleware
+func (sh *strictHandler) DeleteProjectKey(w http.ResponseWriter, r *http.Request, id int64, name string) {
+	var request DeleteProjectKeyRequestObject
+
+	request.ID = id
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteProjectKey(ctx, request.(DeleteProjectKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteProjectKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteProjectKeyResponseObject); ok {
+		if err := validResponse.VisitDeleteProjectKeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

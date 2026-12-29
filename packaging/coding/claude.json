@@ -1,0 +1,7 @@
+{
+  "statusLine": { "type": "command", "command": "/usr/lib/bulwarkcp/coding/console usage" },
+  "hooks": {
+    "Stop": [{ "hooks": [{ "type": "command", "command": "touch \"$BCP_WAITING\"" }] }],
+    "Notification": [{ "matcher": "permission_prompt|elicitation_dialog", "hooks": [{ "type": "command", "command": "touch \"$BCP_WAITING\"" }] }]
+  }
+}

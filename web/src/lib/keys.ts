@@ -18,6 +18,8 @@ export const keys = {
   siteLooks: (id: number, ...part: [string, ...unknown[]]) => ['site-looks', id, ...part],
   terminals: ['terminals'],
   coding: ['coding'],
+  /** Not below `coding`: every change of a console would read the folders again. */
+  workspaceFiles: (id: number, ...part: unknown[]) => ['workspace-files', id, ...part],
   databases: { all: ['databases'], memory: ['databases', 'memory'], slow: (engine: string) => ['databases', 'slow', engine], list: (filter: object = {}) => ['databases', 'list', filter] },
   certificates: ['certificates'],
   dnsAccounts: ['dns-accounts'],

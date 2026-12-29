@@ -268,6 +268,8 @@ type CodingConsole struct {
 	SleepMinutes int64
 	Started      int64
 	CreatedAt    int64
+	Title        string
+	SignaledAt   int64
 }
 
 type CodingWorkspace struct {
@@ -527,6 +529,15 @@ type Preview struct {
 	Branch      string
 	PasswordEnc []byte
 	PushedAt    int64
+}
+
+type PushSubscription struct {
+	ID        int64
+	SessionID int64
+	Browser   []byte
+	TargetEnc []byte
+	Text      string
+	CreatedAt int64
 }
 
 type RebuildItem struct {

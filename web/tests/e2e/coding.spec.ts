@@ -18,7 +18,7 @@ test('a new workspace gets a console that goes on after leaving it', async ({ pa
   await expect(create).toContainText('lowercase letters');
   await create.getByLabel('Name').fill('shop');
   await create.getByRole('button', { name: 'Create workspace' }).click();
-  await page.getByRole('link', { name: 'shop' }).click();
+  await page.getByRole('link', { name: 'shop', exact: true }).click();
   await page.getByRole('main').getByRole('button', { name: 'Add console' }).last().click();
   const add = page.getByRole('dialog', { name: 'Add console' });
   await expect(add.getByLabel('Program').getByRole('option')).toHaveText(['Shell', 'Claude Code']); // only what is installed
@@ -110,12 +110,22 @@ test('keys switch between the consoles that are awake', async ({ page, start }) 
 test('tools come and go', async ({ page, start }) => {
   await start();
   await page.goto('/coding');
+  await expect(page.getByText('Programs', { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Programs and settings' }).click();
+  await expect(page.getByRole('list', { name: 'From model makers' }).getByRole('listitem')).toHaveCount(4);
+  await expect(page.getByRole('list', { name: 'For any model' }).getByRole('listitem')).toHaveText([/OpenCode/, /Pi/]);
   await page.getByRole('button', { name: 'Install: Codex' }).click();
   await expect(page.getByRole('button', { name: 'Remove: Codex' })).toBeEnabled();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Remove: Claude Code' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByRole('button', { name: 'Install: Claude Code' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove: Codex' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByRole('button', { name: 'Install: Codex' })).toBeVisible();
+  await page.getByRole('main').getByRole('link', { name: 'Agents' }).first().click();
+  await page.getByRole('link', { name: 'Choose one' }).click();
+  await expect(page).toHaveURL(/\/coding\/settings$/);
 });
 
 test('a workspace is deleted only after typing its name', async ({ page, start }) => {
@@ -129,4 +139,156 @@ test('a workspace is deleted only after typing its name', async ({ page, start }
   await confirmIdentity(page);
   await expect(page).toHaveURL(/\/coding$/);
   await expect(page.getByRole('link', { name: 'demo' })).toHaveCount(0);
+});
+
+test('the projects of a workspace are managed like the files of a site', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1');
+  await page.getByRole('main').getByRole('link', { name: 'Files' }).click();
+  await expect(page).toHaveURL(/\/coding\/1\/files$/);
+  await expect(page.getByRole('navigation', { name: 'Folder' })).toContainText('Projects');
+  await expect(page.getByRole('button', { name: 'From a URL' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'shop', exact: true }).click();
+  await page.getByRole('link', { name: 'README.md' }).click();
+  const editor = page.getByRole('textbox', { name: 'Content of README.md' });
+  await editor.fill('# Changed\n');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the folder' }).click();
+  await page.getByRole('button', { name: 'New', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New folder' }).click();
+  const create = page.getByRole('dialog', { name: 'New folder' });
+  await create.getByLabel('Name').fill('docs');
+  await create.getByRole('button', { name: 'Create folder' }).click();
+  await expect(page.getByRole('link', { name: 'docs', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Actions for README.md' }).click();
+  await page.getByRole('menuitem', { name: /^Delete(?! for)/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByRole('link', { name: 'README.md' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Trash' }).click();
+  await page.getByRole('dialog', { name: 'Deleted files' }).getByRole('button', { name: 'Restore shop/README.md' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('link', { name: 'README.md' })).toBeVisible();
+  await expectAccessible(page);
+});
+
+async function openShell(page: Page) {
+  await page.goto('/coding/1?console=12');
+  await expect(page.getByRole('tab', { name: 'Shell' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('button', { name: 'Wake up' }).click();
+  await confirmIdentity(page);
+  await expect(rows(page)).toContainText('current$');
+}
+
+test('a deploy key is made, shown and deleted', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1');
+  await page.getByRole('button', { name: 'Deploy keys' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Deploy keys' });
+  await dialog.getByLabel('Project').fill('shop');
+  await dialog.getByRole('button', { name: 'Create key' }).click();
+  await expect(dialog.getByText('ssh-ed25519')).toBeVisible();
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Delete key shop' }).click();
+  await page.getByRole('dialog', { name: 'Delete the key shop?' }).getByRole('button', { name: 'Delete key' }).click();
+  await expect(dialog.getByText('ssh-ed25519')).toHaveCount(0);
+});
+
+test('a console gets a name, and starts again', async ({ page, start }) => {
+  await start();
+  await openShell(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).last().click();
+  const dialog = page.getByRole('dialog', { name: 'Console settings' });
+  await dialog.getByLabel('Name').fill('Tests');
+  await dialog.getByLabel('Goes to sleep after').selectOption('15 minutes');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('tab', { name: 'Tests' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await page.locator('.xterm-helper-textarea').pressSequentially('before\r');
+  await expect(rows(page)).toContainText('you typed: before');
+  await page.getByRole('button', { name: 'Restart' }).click();
+  await page.getByRole('dialog', { name: 'Restart this console?' }).getByRole('button', { name: 'Restart' }).click();
+  await expect(rows(page)).not.toContainText('you typed: before');
+  await expect(rows(page)).toContainText('current$');
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Tests' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('a file is attached to a console', async ({ page, start }) => {
+  await start();
+  await openShell(page);
+  await page.locator('input[type=file]').setInputFiles({ name: 'Error log.txt', mimeType: 'text/plain', buffer: Buffer.from('boom') });
+  await expect(rows(page)).toContainText(/\/srv\/agents\/demo\/work\/uploads\/Error-log-\w+\.txt/);
+  await expect(rows(page)).not.toContainText('you typed');
+});
+
+test('a message is sent to a console, and can be kept', async ({ page, start }) => {
+  await start();
+  await openShell(page);
+  await page.getByRole('button', { name: 'Message' }).click();
+  const box = page.getByLabel('Message to the program');
+  await box.fill('run the tests');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await box.press('Control+Enter');
+  await expect(rows(page)).toContainText('you typed: run the tests');
+  await expect(box).toHaveValue('');
+  await page.getByRole('button', { name: 'run the tests', exact: true }).click();
+  await expect(box).toHaveValue('run the tests');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Delete saved prompt: run the tests' }).click();
+  await expect(page.getByRole('button', { name: 'run the tests', exact: true })).toHaveCount(0);
+});
+
+test('the usage of a subscription shows by the console, on its tab and in the title', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1');
+  await expect(page.getByRole('meter', { name: '5 h: 23 %' })).toBeVisible();
+  await expect(page.getByRole('meter', { name: 'Week: 41 %' })).toHaveAttribute('aria-valuetext', /Resets /);
+  await expect(page.getByRole('tab', { name: 'Claude Code · shop · 41 %' })).toBeVisible();
+  await expect(page).toHaveTitle(/^demo · 41 % · /);
+  await expectAccessible(page);
+});
+
+test('notifications are turned on and off, within the security policy', async ({ page, start }) => {
+  await start();
+  // Headless browsers have no push service: the subscription is made up, the service worker is real.
+  await page.addInitScript(() => {
+    let current: object | null = null;
+    const made = { endpoint: 'https://push.example.com/1', getKey: () => new Uint8Array([4, 1, 2]).buffer, unsubscribe: async () => ((current = null), true) };
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
+    Notification.requestPermission = async () => 'granted';
+    PushManager.prototype.getSubscription = async () => current as PushSubscription | null;
+    PushManager.prototype.subscribe = async () => (current = made) as never;
+    // Chromium doesn't show the test what a page with a service worker sends.
+    const sent: string[] = [];
+    const send = window.fetch;
+    window.fetch = async (input, init) => {
+      if (input instanceof Request && input.method === 'PUT') sent.push(await input.clone().text());
+      return send(input, init);
+    };
+    Object.assign(window, { sent });
+  });
+  expect((await page.request.get('/sw.js')).headers()['content-type']).toContain('javascript');
+  await page.goto('/coding/settings');
+  const toggle = page.getByRole('switch', { name: 'Notify me when an agent waits' });
+  await toggle.click();
+  await expect.poll(() => page.evaluate(() => (window as never as { sent: string[] }).sent.map((body) => JSON.parse(body)))).toMatchObject([{ endpoint: 'https://push.example.com/1', text: 'Waits for you' }]);
+  await expect(toggle).toBeChecked();
+  await expectAccessible(page);
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+});
+
+test('a console that runs has a box with its screen, which opens it', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding');
+  const box = page.getByRole('listitem').filter({ hasText: 'Running for' });
+  await expect(box).toHaveCount(1);
+  await expect(box).toContainText('I changed the checkout');
+  await expect(box).toContainText(/Running for 2 h 0\d min/);
+  await expectAccessible(page);
+  await box.getByRole('link', { name: 'Open Claude Code · shop in demo' }).click();
+  await confirmIdentity(page);
+  await expect(rows(page)).toContainText('current$');
 });

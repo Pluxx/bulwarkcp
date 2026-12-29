@@ -15,13 +15,15 @@
     /** Pages above this one, for the breadcrumb: `[{ label: 'Sites', href: '/sites' }]` */
     parents?: Crumb[];
     count?: number;
+    /** Follows the title in the name of the browser tab only. */
+    note?: string;
     /** Badges next to the title. */
     extra?: Snippet;
     actions?: Snippet;
     /** A <Tabs> row; it sits on the rule below the title. */
     tabs?: Snippet;
   };
-  let { title, parents = [], count, extra, actions, tabs }: Props = $props();
+  let { title, parents = [], count, note, extra, actions, tabs }: Props = $props();
 
   $effect.pre(() => {
     place.path = [...parents.map(({ label }) => label), title].join(', ');
@@ -29,7 +31,7 @@
   const t = messages('ui.header', { path: 'Breadcrumb' });
 </script>
 
-<svelte:head><title>{title} · {session.hostname}</title></svelte:head>
+<svelte:head><title>{title}{note ? ` · ${note}` : ''} · {session.hostname}</title></svelte:head>
 
 <header class={tabs ? 'border-b border-border' : ''}>
   {#if parents.length}

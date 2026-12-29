@@ -10,7 +10,7 @@ import (
 )
 
 const createConsole = `-- name: CreateConsole :one
-INSERT INTO coding_consoles (workspace_id, tool, folder, sleep_minutes, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, workspace_id, tool, folder, sleep_minutes, started, created_at
+INSERT INTO coding_consoles (workspace_id, tool, folder, sleep_minutes, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at
 `
 
 type CreateConsoleParams struct {
@@ -38,6 +38,8 @@ func (q *Queries) CreateConsole(ctx context.Context, arg CreateConsoleParams) (C
 		&i.SleepMinutes,
 		&i.Started,
 		&i.CreatedAt,
+		&i.Title,
+		&i.SignaledAt,
 	)
 	return i, err
 }
@@ -93,7 +95,7 @@ func (q *Queries) DeleteWorkspace(ctx context.Context, id int64) error {
 }
 
 const getConsole = `-- name: GetConsole :one
-SELECT c.id, c.workspace_id, c.tool, c.folder, c.sleep_minutes, c.started, c.created_at, w.name AS workspace, w.state AS workspace_state FROM coding_consoles c JOIN coding_workspaces w ON w.id = c.workspace_id WHERE c.id = ?
+SELECT c.id, c.workspace_id, c.tool, c.folder, c.sleep_minutes, c.started, c.created_at, c.title, c.signaled_at, w.name AS workspace, w.state AS workspace_state FROM coding_consoles c JOIN coding_workspaces w ON w.id = c.workspace_id WHERE c.id = ?
 `
 
 type GetConsoleRow struct {
@@ -104,6 +106,8 @@ type GetConsoleRow struct {
 	SleepMinutes   int64
 	Started        int64
 	CreatedAt      int64
+	Title          string
+	SignaledAt     int64
 	Workspace      string
 	WorkspaceState string
 }
@@ -119,6 +123,8 @@ func (q *Queries) GetConsole(ctx context.Context, id int64) (GetConsoleRow, erro
 		&i.SleepMinutes,
 		&i.Started,
 		&i.CreatedAt,
+		&i.Title,
+		&i.SignaledAt,
 		&i.Workspace,
 		&i.WorkspaceState,
 	)
@@ -143,7 +149,7 @@ func (q *Queries) GetWorkspace(ctx context.Context, id int64) (CodingWorkspace, 
 }
 
 const keepConsole = `-- name: KeepConsole :exec
-INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type KeepConsoleParams struct {
@@ -154,6 +160,8 @@ type KeepConsoleParams struct {
 	SleepMinutes int64
 	Started      int64
 	CreatedAt    int64
+	Title        string
+	SignaledAt   int64
 }
 
 func (q *Queries) KeepConsole(ctx context.Context, arg KeepConsoleParams) error {
@@ -165,6 +173,8 @@ func (q *Queries) KeepConsole(ctx context.Context, arg KeepConsoleParams) error 
 		arg.SleepMinutes,
 		arg.Started,
 		arg.CreatedAt,
+		arg.Title,
+		arg.SignaledAt,
 	)
 	return err
 }
@@ -193,7 +203,7 @@ func (q *Queries) KeepWorkspace(ctx context.Context, arg KeepWorkspaceParams) er
 }
 
 const listConsoles = `-- name: ListConsoles :many
-SELECT id, workspace_id, tool, folder, sleep_minutes, started, created_at FROM coding_consoles ORDER BY id
+SELECT id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at FROM coding_consoles ORDER BY id
 `
 
 func (q *Queries) ListConsoles(ctx context.Context) ([]CodingConsole, error) {
@@ -213,6 +223,8 @@ func (q *Queries) ListConsoles(ctx context.Context) ([]CodingConsole, error) {
 			&i.SleepMinutes,
 			&i.Started,
 			&i.CreatedAt,
+			&i.Title,
+			&i.SignaledAt,
 		); err != nil {
 			return nil, err
 		}
@@ -284,6 +296,41 @@ type SetWorkspaceStateParams struct {
 
 func (q *Queries) SetWorkspaceState(ctx context.Context, arg SetWorkspaceStateParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setWorkspaceState, arg.State, arg.LastError, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const signalConsole = `-- name: SignalConsole :execrows
+UPDATE coding_consoles SET signaled_at = ?1 WHERE id = ?2 AND signaled_at < ?1
+`
+
+type SignalConsoleParams struct {
+	At int64
+	ID int64
+}
+
+func (q *Queries) SignalConsole(ctx context.Context, arg SignalConsoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, signalConsole, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateConsole = `-- name: UpdateConsole :execrows
+UPDATE coding_consoles SET title = ?, sleep_minutes = ? WHERE id = ?
+`
+
+type UpdateConsoleParams struct {
+	Title        string
+	SleepMinutes int64
+	ID           int64
+}
+
+func (q *Queries) UpdateConsole(ctx context.Context, arg UpdateConsoleParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateConsole, arg.Title, arg.SleepMinutes, arg.ID)
 	if err != nil {
 		return 0, err
 	}

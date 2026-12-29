@@ -2,6 +2,7 @@
 # Runs a program in a terminal that stays, and shows it. The agent starts it as the user of a workspace, inside its sandbox:
 #   console start <workspace> <console> <folder> <minutes without output until it sleeps, 0: never> <PATH> <command> <command to go on, or "">
 #   console view <workspace> <console>
+#   console usage: the status line of Claude Code and Antigravity
 # The commands come from internal/coding and are split at spaces on purpose. It is sh, because it stays in memory while a tool goes on.
 # shellcheck disable=SC2086
 set -eu
@@ -12,17 +13,32 @@ start)
     mkdir -p "$BCP_FOLDER" "$HOME/.consoles"
     mkdir -p -m 700 "$HOME/.ssh"
     socket="$HOME/.consoles/$3"
-    rm -f "$socket"
+    export BCP_WAITING="$socket.waiting" # touching it calls the person, see claude.json and tmux.conf
+    rm -f "$socket" "$socket.screen" "$BCP_WAITING"
     # With -D, tmux reads its settings and starts the program only when the first client asks for something.
     (
         tries=0
         until tmux -S "$socket" has-session 2>/dev/null || [ $((tries += 1)) -gt 100 ]; do sleep 0.1; done
+        # What is on the screen, once a minute, for the overview of the panel. It goes when the console ends.
+        trap 'rm -f "$socket.screen" "$socket.screen.new"; exit 0' TERM HUP
+        sleep 5
+        while tmux -S "$socket" capture-pane -p -e -t main >"$socket.screen.new" 2>/dev/null; do
+            if cmp -s "$socket.screen.new" "$socket.screen"; then touch "$socket.screen"; else mv "$socket.screen.new" "$socket.screen"; fi
+            sleep 60 &
+            wait $!
+        done
+        rm -f "$socket.screen" "$socket.screen.new"
     ) &
     exec tmux -S "$socket" -f /usr/lib/bulwarkcp/coding/tmux.conf -D
     ;;
 run) # inside tmux
     cd "$BCP_FOLDER"
     command=$BCP_COMMAND again=$BCP_AGAIN
+    for tool in "claude .claude/settings.json" "antigravity .gemini/antigravity-cli/settings.json"; do
+        grep -qs '"statusLine"' "$HOME/${tool#* }" || continue # a person's own line stays, and the panel then knows no usage
+        command=$(echo "$command" | sed "s|/coding/${tool%% *}\.json|/coding/${tool%% *}-own-line.json|")
+        again=$(echo "$again" | sed "s|/coding/${tool%% *}\.json|/coding/${tool%% *}-own-line.json|")
+    done
     unset BCP_FOLDER BCP_SILENCE BCP_COMMAND BCP_AGAIN
     if [ -n "$again" ]; then
         began=$(date +%s)
@@ -30,6 +46,10 @@ run) # inside tmux
         [ $(($(date +%s) - began)) -lt 5 ] || exit 0 # else there was no conversation to go on with
     fi
     exec $command
+    ;;
+usage) # Claude Code and Antigravity tell their status line how much of the subscription is used. The panel shows it, so the line stays empty.
+    note="${BCP_WAITING%.waiting}.usage"
+    head -c 200000 >"$note.new" && mv "$note.new" "$note"
     ;;
 view)
     export TERM=xterm-256color LANG=C.UTF-8

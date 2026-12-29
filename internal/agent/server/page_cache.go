@@ -95,6 +95,9 @@ func deletePages(dir string) error {
 
 // fileChanged follows a change through the file manager.
 func (a *Agent) fileChanged(ctx context.Context, name string) {
+	if validate.SiteName(name) != nil {
+		return // a workspace has no pages
+	}
 	if site, err := readSite(name); err == nil { // else it was never applied, and nothing serves it
 		pagesChanged(ctx, site)
 	}

@@ -32,6 +32,15 @@ func (s *Server) files(ctx context.Context, siteID int64) (string, error) {
 	return site.Name, err
 }
 
+// atSite runs what a request asks for in the files of a site.
+func atSite[I, O any](ctx context.Context, s *Server, id int64, in I, do func(ctx context.Context, place string, in I) (O, error)) (out O, err error) {
+	place, err := s.files(ctx, id)
+	if err != nil {
+		return out, err
+	}
+	return do(ctx, place, in)
+}
+
 // relPath refuses paths the agent would refuse, before anything is queued or read.
 func relPath(field, p string) error {
 	if err := validate.FilePath(p); err != nil {
@@ -49,10 +58,10 @@ func entryPath(field, p string) error {
 }
 
 func (s *Server) ListFiles(ctx context.Context, in apigen.ListFilesRequestObject) (apigen.ListFilesResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.listFilesIn)
+}
+
+func (s *Server) listFilesIn(ctx context.Context, site string, in apigen.ListFilesRequestObject) (apigen.ListFilesResponseObject, error) {
 	res, err := s.Agent.FileList(agentCtx(ctx), ops.FileListIn{Site: site, Path: in.Params.Path})
 	if err != nil {
 		return nil, err
@@ -63,10 +72,10 @@ func (s *Server) ListFiles(ctx context.Context, in apigen.ListFilesRequestObject
 }
 
 func (s *Server) SearchFiles(ctx context.Context, in apigen.SearchFilesRequestObject) (apigen.SearchFilesResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.searchFilesIn)
+}
+
+func (s *Server) searchFilesIn(ctx context.Context, site string, in apigen.SearchFilesRequestObject) (apigen.SearchFilesResponseObject, error) {
 	res, err := s.Agent.FileSearch(agentCtx(ctx), ops.FileSearchIn{Site: site, Path: in.Params.Path, Text: in.Params.Text})
 	return apigen.SearchFiles200JSONResponse{Matches: append([]string{}, res.Matches...), Truncated: res.Truncated}, err
 }
@@ -81,6 +90,10 @@ func (s *Server) readFile(ctx context.Context, siteID int64, name string, check 
 	if err != nil {
 		return out, err
 	}
+	return s.readFileIn(ctx, site, name, check)
+}
+
+func (s *Server) readFileIn(ctx context.Context, site, name string, check func(string) error) (out apigen.ReadFile200JSONResponse, err error) {
 	var data []byte
 	var etag string
 	for {
@@ -110,10 +123,10 @@ func (s *Server) readFile(ctx context.Context, siteID int64, name string, check 
 }
 
 func (s *Server) WriteFile(ctx context.Context, in apigen.WriteFileRequestObject) (apigen.WriteFileResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.writeFileIn)
+}
+
+func (s *Server) writeFileIn(ctx context.Context, site string, in apigen.WriteFileRequestObject) (apigen.WriteFileResponseObject, error) {
 	if err := entryPath("path", in.Body.Path); err != nil {
 		return nil, err
 	}
@@ -139,10 +152,10 @@ func (s *Server) WriteFile(ctx context.Context, in apigen.WriteFileRequestObject
 
 // UploadFile passes the body on in pieces, so memory stays flat whatever the size of the request.
 func (s *Server) UploadFile(ctx context.Context, in apigen.UploadFileRequestObject) (apigen.UploadFileResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.uploadFileIn)
+}
+
+func (s *Server) uploadFileIn(ctx context.Context, site string, in apigen.UploadFileRequestObject) (apigen.UploadFileResponseObject, error) {
 	p := in.Params
 	if err := entryPath("path", p.Path); err != nil {
 		return nil, err
@@ -158,7 +171,7 @@ func (s *Server) UploadFile(ctx context.Context, in apigen.UploadFileRequestObje
 		}
 	}
 	customer := who(ctx).Customer
-	err = eachPiece(in.Body, p.Offset, func(offset int64, data []byte, last bool) error {
+	err := eachPiece(in.Body, p.Offset, func(offset int64, data []byte, last bool) error {
 		if customer != nil && last { // what was uploaded before counts only once it is measured
 			if err := s.hasStorage(ctx, customer, offset+int64(len(data))); err != nil {
 				return err
@@ -263,6 +276,8 @@ type attachment struct {
 
 func (a attachment) VisitDownloadFileResponse(w http.ResponseWriter) error { return a.send(w) }
 
+func (a attachment) VisitWorkspaceDownloadFileResponse(w http.ResponseWriter) error { return a.send(w) }
+
 func (a attachment) VisitDownloadDumpResponse(w http.ResponseWriter) error { return a.send(w) }
 
 func (a attachment) VisitDownloadBackupResponse(w http.ResponseWriter) error { return a.send(w) }
@@ -286,10 +301,10 @@ func (a attachment) send(w http.ResponseWriter) error {
 }
 
 func (s *Server) DownloadFile(ctx context.Context, in apigen.DownloadFileRequestObject) (apigen.DownloadFileResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.downloadFileIn)
+}
+
+func (s *Server) downloadFileIn(ctx context.Context, site string, in apigen.DownloadFileRequestObject) (apigen.DownloadFileResponseObject, error) {
 	body, err := newDownload(func(offset int64) (ops.FileReadOut, error) {
 		return s.Agent.FileRead(agentCtx(ctx), ops.FileReadIn{Site: site, Path: in.Params.Path, Offset: offset, Length: chunkSize})
 	})
@@ -300,26 +315,26 @@ func (s *Server) DownloadFile(ctx context.Context, in apigen.DownloadFileRequest
 }
 
 func (s *Server) MakeFolder(ctx context.Context, in apigen.MakeFolderRequestObject) (apigen.MakeFolderResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.makeFolderIn)
+}
+
+func (s *Server) makeFolderIn(ctx context.Context, site string, in apigen.MakeFolderRequestObject) (apigen.MakeFolderResponseObject, error) {
 	note(ctx, "path", in.Body.Path)
-	_, err = s.Agent.FileMkdir(agentCtx(ctx), ops.FileMkdirIn{Site: site, Path: in.Body.Path})
+	_, err := s.Agent.FileMkdir(agentCtx(ctx), ops.FileMkdirIn{Site: site, Path: in.Body.Path})
 	return apigen.MakeFolder204Response{}, err
 }
 
 func (s *Server) RenameFile(ctx context.Context, in apigen.RenameFileRequestObject) (apigen.RenameFileResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.renameFileIn)
+}
+
+func (s *Server) renameFileIn(ctx context.Context, site string, in apigen.RenameFileRequestObject) (apigen.RenameFileResponseObject, error) {
 	if err := errors.Join(entryPath("from", in.Body.From), entryPath("to", in.Body.To)); err != nil {
 		return nil, err
 	}
 	note(ctx, "from", in.Body.From)
 	note(ctx, "to", in.Body.To)
-	_, err = s.Agent.FileRename(agentCtx(ctx), ops.FileRenameIn{Site: site, From: in.Body.From, To: in.Body.To, Overwrite: deref(in.Body.Overwrite)})
+	_, err := s.Agent.FileRename(agentCtx(ctx), ops.FileRenameIn{Site: site, From: in.Body.From, To: in.Body.To, Overwrite: deref(in.Body.Overwrite)})
 	return apigen.RenameFile204Response{}, err
 }
 
@@ -337,10 +352,10 @@ func (s *Server) DeleteFile(ctx context.Context, in apigen.DeleteFileRequestObje
 }
 
 func (s *Server) ChmodFile(ctx context.Context, in apigen.ChmodFileRequestObject) (apigen.ChmodFileResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.chmodFileIn)
+}
+
+func (s *Server) chmodFileIn(ctx context.Context, site string, in apigen.ChmodFileRequestObject) (apigen.ChmodFileResponseObject, error) {
 	if err := entryPath("path", in.Body.Path); err != nil {
 		return nil, err
 	}
@@ -349,7 +364,7 @@ func (s *Server) ChmodFile(ctx context.Context, in apigen.ChmodFileRequestObject
 	}
 	note(ctx, "path", in.Body.Path)
 	note(ctx, "mode", in.Body.Mode)
-	_, err = s.Agent.FileChmod(agentCtx(ctx), ops.FileChmodIn{Site: site, Path: in.Body.Path, Mode: in.Body.Mode})
+	_, err := s.Agent.FileChmod(agentCtx(ctx), ops.FileChmodIn{Site: site, Path: in.Body.Path, Mode: in.Body.Mode})
 	return apigen.ChmodFile204Response{}, err
 }
 
@@ -367,15 +382,28 @@ func (s *Server) fileJob(ctx context.Context, siteID int64, kind, title, p strin
 		Args: jobs.FileArgs{SiteID: siteID, Path: p, Names: names}})
 }
 
-func (s *Server) ArchiveFiles(ctx context.Context, in apigen.ArchiveFilesRequestObject) (apigen.ArchiveFilesResponseObject, error) {
-	names := deref(in.Body.Names)
-	if len(names) > 0 {
-		if err := entryNames(names); err != nil {
-			return nil, err
-		}
-		note(ctx, "names", names)
+// archiveArgs checks what is to be packed.
+func archiveArgs(ctx context.Context, in apigen.ArchiveInput) (jobs.FileArgs, error) {
+	args := jobs.FileArgs{Path: in.Path, Names: deref(in.Names)}
+	if err := relPath("path", args.Path); err != nil {
+		return args, err
 	}
-	ref, err := s.fileJob(ctx, in.SiteID, "file.archive", "Pack files in", in.Body.Path, names...)
+	note(ctx, "path", args.Path)
+	if len(args.Names) > 0 {
+		if err := entryNames(args.Names); err != nil {
+			return args, err
+		}
+		note(ctx, "names", args.Names)
+	}
+	return args, nil
+}
+
+func (s *Server) ArchiveFiles(ctx context.Context, in apigen.ArchiveFilesRequestObject) (apigen.ArchiveFilesResponseObject, error) {
+	args, err := archiveArgs(ctx, *in.Body)
+	if err != nil {
+		return nil, err
+	}
+	ref, err := s.fileJob(ctx, in.SiteID, "file.archive", "Pack files in", args.Path, args.Names...)
 	return apigen.ArchiveFiles202JSONResponse(ref), err
 }
 

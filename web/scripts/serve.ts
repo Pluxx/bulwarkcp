@@ -9,7 +9,7 @@ const build = fileURLToPath(new URL('../build/', import.meta.url));
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.html': 'text/html; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 // Keep in step with internal/webui/webui.go.
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html bcp-worker; form-action 'self' http://127.0.0.1:8444",
+  'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html bcp-worker bcp-push; form-action 'self' http://127.0.0.1:8444",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin',
 };

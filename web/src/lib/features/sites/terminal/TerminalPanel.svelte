@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from 'svelte';
+  import { onDestroy, onMount, untrack, type Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { CancelledError } from '#lib/api/client.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
@@ -34,11 +35,15 @@
     /** Programs may copy to the clipboard, right after a key or click. */
     programsCopy?: boolean;
     onopened?: () => void;
+    /** More buttons above the screen. */
+    tools?: Snippet;
+    /** Added to the whole panel, for example to take dropped files. */
+    area?: Attachment<HTMLElement>;
     /** Without it, leaving is all that closing means. */
     onclose: () => void;
   };
   /** The screen of a terminal with its buttons. It connects as soon as it is there. */
-  let { title, label, line, kept, phase = $bindable('opening'), programsCopy = false, onopened, onclose }: Props = $props();
+  let { title, label, line, kept, phase = $bindable('opening'), programsCopy = false, onopened, tools, area, onclose }: Props = $props();
   let host = $state<HTMLElement>();
   let copyButton = $state<HTMLButtonElement>();
   let selected = $state(false);
@@ -67,6 +72,13 @@
 
   /** The program goes on without this page. */
   export const putAside = () => connection?.putAside();
+  /** Types for somebody, at the cursor. */
+  export function send(text: string) {
+    connection?.type(text);
+    screen?.focus();
+  }
+  /** Types and then presses Enter, as two writes. */
+  export const submit = (words: (bracketed: boolean) => string) => screen && connection?.submit(words(screen.bracketed()));
   const shut = () => {
     connection?.close();
     screen?.destroy();
@@ -164,10 +176,11 @@
   onMount(() => void open(kept));
 </script>
 
-<section class="card overflow-hidden" data-keep-visible aria-label={title}>
+<section class="card overflow-hidden" data-keep-visible aria-label={title} {@attach area}>
   <div class="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
     <span class="me-auto text-xs text-muted" role="status">{phase === 'opening' ? t('opening') : phase === 'open' ? t('on') : t('off')}</span>
     <label class="inline-flex min-h-6 items-center gap-2 text-[13px]"><input type="checkbox" checked={reader} onchange={(event) => setReader(event.currentTarget.checked)} />{t('reader')}</label>
+    {@render tools?.()}
     <button bind:this={copyButton} type="button" class="btn btn-sm" aria-disabled={!selected && !offered} onclick={copy}><Icon name="copy" /><span class="max-sm:sr-only">{t('copy')}</span></button>
     <button type="button" class="btn btn-sm" disabled={phase !== 'open'} onclick={paste}><Icon name="clipboard-paste" /><span class="max-sm:sr-only">{t('paste')}</span></button>
     {#if phase === 'closed'}<button type="button" class="btn btn-sm btn-primary" onclick={() => open()}>{t('again')}</button>

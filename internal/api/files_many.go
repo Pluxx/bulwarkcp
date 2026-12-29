@@ -46,10 +46,10 @@ func fileResults(results []ops.FileResult) apigen.FileResults {
 }
 
 func (s *Server) MoveFiles(ctx context.Context, in apigen.MoveFilesRequestObject) (apigen.MoveFilesResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.moveFilesIn)
+}
+
+func (s *Server) moveFilesIn(ctx context.Context, site string, in apigen.MoveFilesRequestObject) (apigen.MoveFilesResponseObject, error) {
 	b := in.Body
 	if err := relPath("folder", b.Folder); err != nil {
 		return nil, err
@@ -68,10 +68,10 @@ func (s *Server) MoveFiles(ctx context.Context, in apigen.MoveFilesRequestObject
 }
 
 func (s *Server) RemoveFiles(ctx context.Context, in apigen.RemoveFilesRequestObject) (apigen.RemoveFilesResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.removeFilesIn)
+}
+
+func (s *Server) removeFilesIn(ctx context.Context, site string, in apigen.RemoveFilesRequestObject) (apigen.RemoveFilesResponseObject, error) {
 	b := in.Body
 	if err := relPath("folder", b.Folder); err != nil {
 		return nil, err
@@ -87,10 +87,10 @@ func (s *Server) RemoveFiles(ctx context.Context, in apigen.RemoveFilesRequestOb
 }
 
 func (s *Server) ListTrash(ctx context.Context, in apigen.ListTrashRequestObject) (apigen.ListTrashResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.listTrashIn)
+}
+
+func (s *Server) listTrashIn(ctx context.Context, site string, in apigen.ListTrashRequestObject) (apigen.ListTrashResponseObject, error) {
 	out, err := s.Agent.FileTrashList(agentCtx(ctx), ops.FileTrashListIn{Site: site})
 	if err != nil {
 		return nil, err
@@ -101,10 +101,10 @@ func (s *Server) ListTrash(ctx context.Context, in apigen.ListTrashRequestObject
 }
 
 func (s *Server) RestoreTrash(ctx context.Context, in apigen.RestoreTrashRequestObject) (apigen.RestoreTrashResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.restoreTrashIn)
+}
+
+func (s *Server) restoreTrashIn(ctx context.Context, site string, in apigen.RestoreTrashRequestObject) (apigen.RestoreTrashResponseObject, error) {
 	if err := trashIDs(in.Body.Ids); err != nil {
 		return nil, err
 	}
@@ -114,15 +114,15 @@ func (s *Server) RestoreTrash(ctx context.Context, in apigen.RestoreTrashRequest
 }
 
 func (s *Server) DeleteTrash(ctx context.Context, in apigen.DeleteTrashRequestObject) (apigen.DeleteTrashResponseObject, error) {
-	site, err := s.files(ctx, in.SiteID)
-	if err != nil {
-		return nil, err
-	}
+	return atSite(ctx, s, in.SiteID, in, s.deleteTrashIn)
+}
+
+func (s *Server) deleteTrashIn(ctx context.Context, site string, in apigen.DeleteTrashRequestObject) (apigen.DeleteTrashResponseObject, error) {
 	if err := trashIDs(in.Body.Ids); err != nil {
 		return nil, err
 	}
 	note(ctx, "ids", in.Body.Ids)
-	_, err = s.Agent.FileTrashDrop(agentCtx(ctx), ops.FileTrashDropIn{Site: site, Ids: in.Body.Ids})
+	_, err := s.Agent.FileTrashDrop(agentCtx(ctx), ops.FileTrashDropIn{Site: site, Ids: in.Body.Ids})
 	return apigen.DeleteTrash204Response{}, err
 }
 

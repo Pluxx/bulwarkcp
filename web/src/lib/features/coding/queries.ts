@@ -13,8 +13,8 @@ export const codingOptions = () => queryOptions({ queryKey: keys.coding, queryFn
 export const isReady = ({ version, builtin }: Tool) => builtin || version !== '';
 export const toolName = (tools: Tool[], id: string) => tools.find((tool) => tool.id === id)?.name ?? id;
 export const awake = (workspaces: Workspace[]) => workspaces.flatMap(({ consoles }) => consoles).filter((console) => console.awake);
-/** "." is the folder of all projects. */
-export const consoleName = (tools: Tool[], { tool, folder }: Console) => (folder === '.' ? toolName(tools, tool) : `${toolName(tools, tool)} · ${folder}`);
+/** The chosen title, else program and folder; "." is the folder of all projects. */
+export const consoleName = (tools: Tool[], { title, tool, folder }: Console) => title || (folder === '.' ? toolName(tools, tool) : `${toolName(tools, tool)} · ${folder}`);
 
 /** The awake console before or after this one, round in a circle. Undefined if there is no other. */
 export function nextAwake(consoles: Console[], current: number, step: 1 | -1): number | undefined {

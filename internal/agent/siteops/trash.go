@@ -27,7 +27,7 @@ const (
 )
 
 // TrashDir is the trash of a site. The agent creates it, and its parent belongs to root, so the site cannot replace it.
-func TrashDir(site string) string { return siteDir(site) + "/" + TrashName }
+func TrashDir(place string) string { return path.Dir(AppDir(place)) + "/" + TrashName }
 
 // openTrash opens the trash next to the app folder. A missing one is no error: ok is false.
 func openTrash(app *os.Root) (trash *os.Root, ok bool, err error) {

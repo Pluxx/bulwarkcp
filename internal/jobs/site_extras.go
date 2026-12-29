@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/store/db"
@@ -31,9 +32,23 @@ type DatabaseCopy struct {
 }
 
 type FileArgs struct {
-	SiteID int64    `json:"site_id"`
-	Path   string   `json:"path"`
-	Names  []string `json:"names,omitempty"` // entries of the folder Path, to pack together
+	SiteID      int64    `json:"site_id"`
+	WorkspaceID int64    `json:"workspace_id,omitempty"` // in place of a site
+	Path        string   `json:"path"`
+	Names       []string `json:"names,omitempty"` // entries of the folder Path, to pack together
+}
+
+// place is what the agent calls the site or workspace, see validate.FilePlace.
+func (a FileArgs) place(ctx context.Context, r *Run) (string, error) {
+	if a.WorkspaceID == 0 {
+		site, err := liveSite(ctx, r, a.SiteID)
+		return site.Name, err
+	}
+	w, err := r.Store.GetWorkspace(ctx, a.WorkspaceID)
+	if err == nil && w.State != WorkspaceReady {
+		err = fmt.Errorf("the workspace %s is not ready", w.Name)
+	}
+	return validate.WorkspaceMark + w.Name, err
 }
 
 // liveSite loads a site that jobs may work on.
@@ -146,19 +161,19 @@ func init() {
 	Handle("site.clone", cloneSite)
 	Handle("site.push", pushStaging)
 	Handle("file.archive", func(ctx context.Context, r *Run, a FileArgs) error {
-		site, err := liveSite(ctx, r, a.SiteID)
+		place, err := a.place(ctx, r)
 		if err != nil {
 			return err
 		}
-		_, err = r.Agent.FileArchive(ctx, ops.FileArchiveIn{Site: site.Name, Path: a.Path, Names: a.Names})
+		_, err = r.Agent.FileArchive(ctx, ops.FileArchiveIn{Site: place, Path: a.Path, Names: a.Names})
 		return err
 	})
 	Handle("file.extract", func(ctx context.Context, r *Run, a FileArgs) error {
-		site, err := liveSite(ctx, r, a.SiteID)
+		place, err := a.place(ctx, r)
 		if err != nil {
 			return err
 		}
-		_, err = r.Agent.FileExtract(ctx, ops.FileExtractIn{Site: site.Name, Path: a.Path})
+		_, err = r.Agent.FileExtract(ctx, ops.FileExtractIn{Site: place, Path: a.Path})
 		return err
 	})
 }

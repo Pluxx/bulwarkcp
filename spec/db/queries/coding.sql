@@ -17,6 +17,8 @@ SELECT * FROM coding_consoles ORDER BY id;
 SELECT c.*, w.name AS workspace, w.state AS workspace_state FROM coding_consoles c JOIN coding_workspaces w ON w.id = c.workspace_id WHERE c.id = ?;
 -- name: SetConsoleStarted :execrows
 UPDATE coding_consoles SET started = 1 WHERE id = ?;
+-- name: UpdateConsole :execrows
+UPDATE coding_consoles SET title = ?, sleep_minutes = ? WHERE id = ?;
 -- name: DeleteConsole :exec
 DELETE FROM coding_consoles WHERE id = ?;
 -- name: DeleteAllWorkspaces :exec
@@ -24,4 +26,6 @@ DELETE FROM coding_workspaces;
 -- name: KeepWorkspace :exec
 INSERT INTO coding_workspaces (id, name, state, last_error, created_at) VALUES (?, ?, ?, ?, ?);
 -- name: KeepConsole :exec
-INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at) VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+-- name: SignalConsole :execrows
+UPDATE coding_consoles SET signaled_at = sqlc.arg(at) WHERE id = sqlc.arg(id) AND signaled_at < sqlc.arg(at);

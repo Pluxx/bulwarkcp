@@ -1,8 +1,9 @@
-import { api, ApiError, CancelledError, ok } from '#lib/api/client.ts';
+import { ApiError, CancelledError } from '#lib/api/client.ts';
 import { confirmAction } from '#lib/confirm.svelte.ts';
 import { messages } from '#lib/i18n/index.ts';
 import { errorText } from '#lib/toast.svelte.ts';
 import { join } from './paths.ts';
+import type { FileSource } from './source.ts';
 
 const t = messages('sites.uploadQueue', { title: 'Replace {name}?', body: 'A file with this name exists in the folder already. Uploading replaces its content.', replace: 'Replace', kept: 'Not uploaded: the file on the server was kept.', someTitle: 'Replace existing files?', someBody: 'Some files of this folder exist already. Uploading replaces their content.', replaceAll: 'Replace all' });
 
@@ -16,16 +17,16 @@ export type Upload = { id: number; file: File; name: string; folder: string; rep
 export class Uploads {
   list = $state<Upload[]>([]);
   readonly active = $derived(this.list.some(({ state }) => state === 'waiting' || state === 'running'));
-  readonly #site: number;
-  readonly #finished: (folder: string) => void;
+  readonly #source: FileSource;
+  readonly #finished: (folder: string, upload: Upload) => void;
   #next = 1;
   /** One question about replacing for each folder upload. Not reactive: a state proxy per file would not share the answer. */
   readonly #answers = new Map<number, Promise<boolean>>();
   #running = false;
   #abort: AbortController | undefined;
 
-  constructor(site: number, finished: (folder: string) => void) {
-    this.#site = site;
+  constructor(source: FileSource, finished: (folder: string, upload: Upload) => void) {
+    this.#source = source;
     this.#finished = finished;
   }
 
@@ -79,10 +80,7 @@ export class Uploads {
       do {
         const piece = file.slice(upload.sent, upload.sent + CHUNK);
         const end = upload.sent + piece.size;
-        await ok(api.PUT('/sites/{site_id}/files/raw', {
-          params: { path: { site_id: this.#site }, query: { path: join(folder, upload.name), offset: upload.sent, final: end >= file.size, overwrite: upload.replace } },
-          headers: { 'Content-Type': 'application/octet-stream' }, body: piece as unknown as string, bodySerializer: (body) => body, signal,
-        }));
+        await this.#source.upload({ path: join(folder, upload.name), offset: upload.sent, final: end >= file.size, overwrite: upload.replace }, piece, signal);
         upload.sent = end;
       } while (upload.sent < file.size);
       upload.state = 'done';
@@ -98,8 +96,9 @@ export class Uploads {
   }
 
   /** Reading a folder again is a process on the server: for a folder upload only once, at its end, also when the last file failed. */
-  #settled({ batch, folder, state }: Upload): void {
-    if (batch === undefined ? state === 'done' : !this.list.some((other) => other.batch === batch && other.state === 'waiting')) this.#finished(folder);
+  #settled(upload: Upload): void {
+    const { batch, folder, state } = upload;
+    if (batch === undefined ? state === 'done' : !this.list.some((other) => other.batch === batch && other.state === 'waiting')) this.#finished(folder, upload);
   }
 
   async #askToReplace(upload: Upload, signal: AbortSignal): Promise<void> {

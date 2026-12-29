@@ -79,7 +79,7 @@ func fileHelper(args []string) error {
 
 // siteRoot opens the folder of a site that an operation works in. It works only in a process of that site's user.
 func siteRoot(site, op string) (*os.Root, error) {
-	if err := validate.SiteName(site); err != nil {
+	if err := validate.FilePlace(site); err != nil {
 		return nil, err
 	}
 	if os.Geteuid() == 0 {
@@ -94,6 +94,13 @@ func siteRoot(site, op string) (*os.Root, error) {
 	debug.SetMemoryLimit(helperMemory / 2) // collect garbage early instead of running into the limit
 	if op == opDumps || op == opDumpRead {
 		return os.OpenRoot(sitePath(site) + "/backups")
+	}
+	if op == opKeyList || op == opKeyCreate || op == opKeyDelete {
+		name, ok := strings.CutPrefix(site, validate.WorkspaceMark)
+		if !ok {
+			return nil, errors.New("only workspaces have project keys")
+		}
+		return os.OpenRoot(siteops.WorkspaceDir(name) + "/home")
 	}
 	return os.OpenRoot(siteops.AppDir(site))
 }
@@ -147,7 +154,7 @@ var helperLimits = map[string]helperLimit{
 	"site-prepare": {time: 2 * time.Minute}, // sets the ACL of all files the first time
 }
 
-// asSite runs one file operation as the user of a site.
+// asSite runs one file operation as the user of a site or workspace, see validate.FilePlace.
 func asSite[O any](ctx context.Context, site, op string, in any) (out O, err error) {
 	username, err := siteUserOf(site)
 	if err != nil {
@@ -230,6 +237,10 @@ func clamped(text string) string {
 const maxErrorText = 4 << 10
 
 func siteUserOf(site string) (string, error) {
+	if name, ok := strings.CutPrefix(site, validate.WorkspaceMark); ok {
+		w, err := findWorkspace(name)
+		return w.user, err
+	}
 	name := "s_" + site
 	if _, err := user.Lookup(name); err != nil {
 		return "", proto.Errorf("not_found", "there is no site %s", site)

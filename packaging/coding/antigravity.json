@@ -1,0 +1,8 @@
+{
+  "notifications": true,
+  "statusLine": {
+    "type": "command",
+    "command": "/usr/lib/bulwarkcp/coding/console usage",
+    "stack_with_default": true
+  }
+}

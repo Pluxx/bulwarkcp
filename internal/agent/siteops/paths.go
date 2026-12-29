@@ -16,6 +16,7 @@ import (
 	"unicode"
 
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/agent/validate"
 )
 
 const (
@@ -30,7 +31,14 @@ const (
 )
 
 func siteDir(site string) string { return sitesDir + "/" + site }
-func AppDir(site string) string  { return siteDir(site) + "/app" }
+
+// AppDir is the folder that people see as the files of a site, or of a workspace, see validate.FilePlace.
+func AppDir(place string) string {
+	if name, ok := strings.CutPrefix(place, validate.WorkspaceMark); ok {
+		return WorkspaceDir(name) + "/work"
+	}
+	return siteDir(place) + "/app"
+}
 
 // resolve returns the path without links. Links to an absolute path work when they stay inside the app folder.
 // The part after the first missing component is kept as it is. The result is only a name: os.Root still guards its use.

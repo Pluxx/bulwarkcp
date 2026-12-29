@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -38,10 +41,10 @@ func (a *Agent) CodingToolInstall(ctx context.Context, in ops.CodingToolInstallI
 	if err := codingRoom(tool); err != nil {
 		return out, err
 	}
-	if tool.Npm == nil {
+	if !tool.Unpacked() {
 		return out, a.installApt(ctx, tool.ID)
 	}
-	return out, installFromNpm(ctx, tool)
+	return out, installUnpacked(ctx, tool)
 }
 
 // codingRoom counts the archive as well, which lies next to the unpacked files for a while.
@@ -57,15 +60,87 @@ func codingRoom(tool coding.Tool) error {
 	return nil
 }
 
-func installFromNpm(ctx context.Context, tool coding.Tool) error {
+// toolRelease is the newest version of a tool, not downloaded yet.
+type toolRelease struct {
+	version string
+	// install puts it into an empty folder.
+	install func(target string) error
+}
+
+func newestTool(ctx context.Context, tool coding.Tool, dir string) (toolRelease, error) {
+	if tool.Direct != nil {
+		return newestDirect(ctx, tool, dir)
+	}
+	if tool.Github != nil {
+		return newestGithub(ctx, tool, dir, runtime.GOARCH)
+	}
+	if tool.Python != nil {
+		return newestPython(ctx, tool, dir, runtime.GOARCH)
+	}
 	build, ok := tool.Npm.Builds[runtime.GOARCH]
 	if !ok {
-		return proto.Errorf("conflict", "%s has no version for this processor", tool.Name)
+		return toolRelease{}, noBuild(tool)
 	}
 	name := build.Package
 	if build.Baseline != "" && !hasAVX2() {
 		name = build.Baseline
 	}
+	version, err := npmNewest(ctx, dir, name, build.Suffix)
+	return toolRelease{version, func(target string) error {
+		archive, err := npmDownload(ctx, dir, name, version+build.Suffix, tool.Npm.MaxMB)
+		if err != nil {
+			return err
+		}
+		return unpackRelease(ctx, archive, target, tool.Npm.Strip)
+	}}, err
+}
+
+func noBuild(tool coding.Tool) error {
+	return proto.Errorf("conflict", "%s has no version for this processor", tool.Name)
+}
+
+func newestDirect(ctx context.Context, tool coding.Tool, dir string) (toolRelease, error) {
+	manifest, ok := tool.Direct.Manifests[runtime.GOARCH]
+	if !ok {
+		return toolRelease{}, noBuild(tool)
+	}
+	data, err := downloadBytes(ctx, manifest, filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return toolRelease{}, err
+	}
+	version, address, sum, err := toolManifest(data, tool.Direct.Files)
+	if err != nil {
+		return toolRelease{}, fmt.Errorf("%s: %w", tool.Name, err)
+	}
+	return toolRelease{version, func(target string) error {
+		archive, folder := filepath.Join(dir, "package.tgz"), target+"/bin"
+		if err := download(ctx, address, archive, tool.Direct.MaxMB); err != nil {
+			return err
+		}
+		if err := checkIntegrity(archive, "sha512-"+base64.StdEncoding.EncodeToString(sum)); err != nil {
+			return err
+		}
+		if err := os.Mkdir(folder, 0o755); err != nil {
+			return err
+		}
+		return unpackRelease(ctx, archive, folder, 0)
+	}}, nil
+}
+
+// toolManifest lets the vendor's server name only a finished version from its usual place.
+func toolManifest(data []byte, files string) (version, address string, sum []byte, err error) {
+	var m struct{ Version, URL, SHA512 string }
+	if err := json.Unmarshal(data, &m); err != nil {
+		return "", "", nil, err
+	}
+	sum, err = hex.DecodeString(m.SHA512)
+	if err != nil || len(sum) != 64 || !finishedVersion.MatchString(m.Version) || !strings.HasPrefix(m.URL, files) {
+		return "", "", nil, errors.New("its server describes the newest version in an unexpected way")
+	}
+	return m.Version, m.URL, sum, nil
+}
+
+func installUnpacked(ctx context.Context, tool coding.Tool) (err error) {
 	base := coding.ToolsDir + tool.ID
 	if err := os.MkdirAll(base, 0o755); err != nil {
 		return err
@@ -78,43 +153,42 @@ func installFromNpm(ctx context.Context, tool coding.Tool) error {
 	if err := os.Chmod(dir, 0o755); err != nil { //nolint:gosec,forbidigo // a new folder of root; the first start in it is as another user
 		return err
 	}
-	version, err := npmNewest(ctx, dir, name, build.Suffix)
+	newest, err := newestTool(ctx, tool, dir)
 	if err != nil {
 		return err
 	}
-	current := npmToolVersion(tool)
+	version, current := newest.version, unpackedVersion(tool)
 	if current == version {
 		progress(ctx, "%s %s is the newest version already", tool.Name, version)
 		return nil
 	}
 	if current != "" && olderVersion(version, current) {
-		return fmt.Errorf("npm offers %s %s, which is older than the installed %s", tool.Name, version, current)
+		return fmt.Errorf("the newest version of %s is said to be %s, which is older than the installed %s", tool.Name, version, current)
 	}
 	progress(ctx, "Downloading %s %s", tool.Name, version)
-	archive, err := npmDownload(ctx, dir, name, version+build.Suffix, tool.Npm.MaxMB)
-	if err != nil {
+	target := filepath.Join(base, version)       // already its final place, because a Python knows its own
+	if err := os.RemoveAll(target); err != nil { // left from an installation that was cut off
 		return err
 	}
-	if err := unpackTool(ctx, tool, archive, filepath.Join(dir, "files")); err != nil {
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, os.RemoveAll(target))
+		}
+	}()
+	if err := os.Mkdir(target, 0o755); err != nil {
 		return err
 	}
-	if err := os.RemoveAll(filepath.Join(base, version)); err != nil { // left from an installation that was cut off
+	if err := newest.install(target); err != nil {
 		return err
 	}
-	if err := os.Rename(filepath.Join(dir, "files"), filepath.Join(base, version)); err != nil { //nolint:forbidigo // only root can change base
+	if err := tryTool(ctx, tool, target); err != nil {
 		return err
 	}
 	return switchTool(base, version)
 }
 
-func unpackTool(ctx context.Context, tool coding.Tool, archive, target string) error {
-	if err := os.Mkdir(target, 0o755); err != nil {
-		return err
-	}
-	if err := unpackRelease(ctx, archive, target, tool.Npm.Strip); err != nil {
-		return err
-	}
-	program := filepath.Join(target, "bin", filepath.Base(toolProgram(tool)))
+func tryTool(ctx context.Context, tool coding.Tool, target string) error {
+	program := filepath.Join(target, strings.TrimPrefix(toolProgram(tool), coding.ToolsDir+tool.ID+"/current/"))
 	st, err := os.Lstat(program)
 	if err != nil || !st.Mode().IsRegular() || st.Mode()&0o111 == 0 {
 		return fmt.Errorf("the package of %s has no program where it is expected", tool.Name)
@@ -156,8 +230,8 @@ func toolProgram(tool coding.Tool) string {
 	return ""
 }
 
-// npmToolVersion is empty when the tool isn't there.
-func npmToolVersion(tool coding.Tool) string {
+// unpackedVersion is empty when the tool isn't there.
+func unpackedVersion(tool coding.Tool) string {
 	version, _ := os.Readlink(coding.ToolsDir + tool.ID + "/current")
 	return version
 }
@@ -166,8 +240,8 @@ func toolVersion(ctx context.Context, tool coding.Tool) (string, error) {
 	if tool.ID == coding.Shell || !toolInstalled(tool) {
 		return "", nil
 	}
-	if tool.Npm != nil {
-		return npmToolVersion(tool), nil
+	if tool.Unpacked() {
+		return unpackedVersion(tool), nil
 	}
 	text, err := exec.Run(ctx, exec.Cmd{Bin: exec.DpkgQuery, Args: []string{"--show", "--showformat=${Version}", "--", tool.ID}})
 	version, _, _ := strings.Cut(strings.TrimSpace(text), "-")
@@ -186,7 +260,7 @@ func (a *Agent) CodingToolRemove(ctx context.Context, in ops.CodingToolRemoveIn)
 		return out, err
 	}
 	defer unlock()
-	if tool.Npm != nil {
+	if tool.Unpacked() {
 		return out, os.RemoveAll(coding.ToolsDir + tool.ID)
 	}
 	return out, a.removeApt(ctx, tool.ID)

@@ -1,6 +1,7 @@
 <script lang="ts">
   import CentralPage from '#lib/features/sites/central/CentralPage.svelte';
-  import SiteFiles from '#lib/features/sites/files/SiteFiles.svelte';
+  import FileBrowser from '#lib/features/sites/files/FileBrowser.svelte';
+  import { siteFiles } from '#lib/features/sites/files/source.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { allowed } from '#lib/session.svelte.ts';
   import Forbidden from '#lib/ui/Forbidden.svelte';
@@ -11,5 +12,5 @@
 </script>
 
 {#if allowed('listFiles')}
-  <CentralPage title={t('title')} section="files">{#snippet children(id)}<SiteFiles {id} />{/snippet}</CentralPage>
+  <CentralPage title={t('title')} section="files">{#snippet children(id)}<FileBrowser source={siteFiles(id)} />{/snippet}</CentralPage>
 {:else}<PageHeader title={t('title')} /><Page><Forbidden /></Page>{/if}

@@ -115,3 +115,85 @@ func TestConsoleTerminal(t *testing.T) {
 	admin.want(204, "", "DELETE", path, nil)
 	admin.want(404, "", "POST", path+"/terminal", terminalSize)
 }
+
+func TestWorkspaceFilesStayInTheirPlace(t *testing.T) {
+	a, agent, w := newCodingAPI(t)
+	admin, dev := a.as(auth.RoleAdmin), a.as(auth.RoleDeveloper)
+	base := fmt.Sprintf("/coding/workspaces/%d", w.ID)
+	agent.set("file.list", ops.FileListOut{Entries: []ops.FileEntry{{Name: "shop", Dir: true, Mode: "0755"}}})
+	if got := fmt.Sprint(admin.want(200, "", "GET", base+"/files?path=.", nil)); !strings.Contains(got, "name:shop") {
+		t.Error(got)
+	}
+	dev.want(403, "", "GET", base+"/files?path=.", nil)
+	dev.want(403, "", "POST", base+"/files/mkdir", map[string]string{"path": "x"})
+	dev.want(403, "", "GET", base+"/keys", nil)
+	dev.want(403, "", "GET", "/coding/screens", nil)
+	agent.set("coding.screens", ops.CodingScreensOut{Screens: []ops.CodingScreen{{ID: 1, At: 2, Text: "\x1b[1mhi"}}})
+	if w := admin.do("GET", "/coding/screens", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"id":1`) {
+		t.Error(w.Body)
+	}
+	admin.want(404, "", "GET", "/coding/workspaces/999/files?path=.", nil)
+	admin.want(422, "", "PUT", base+"/files/content", map[string]string{"path": "../home/.ssh/id_ed25519", "text": "x"})
+	admin.want(422, "", "POST", base+"/files/archive", map[string]string{"path": "../home"})
+	admin.want(202, "", "POST", base+"/files/extract", map[string]string{"path": "a.zip"})
+	for _, name := range []string{"", "a b", "../x", "-o", "a;id", strings.Repeat("a", 41)} {
+		admin.want(422, "", "POST", base+"/keys", map[string]string{"name": name})
+	}
+	if _, err := a.Store.SetWorkspaceState(t.Context(), db.SetWorkspaceStateParams{State: jobs.WorkspaceDeleting, ID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	admin.want(409, "", "GET", base+"/files?path=.", nil)
+	admin.want(409, "", "POST", base+"/keys", map[string]string{"name": "shop"})
+}
+
+func TestConsoleSettings(t *testing.T) {
+	a, _, w := newCodingAPI(t)
+	c, err := a.Store.CreateConsole(t.Context(), db.CreateConsoleParams{WorkspaceID: w.ID, Tool: "codex", Folder: ".", SleepMinutes: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := fmt.Sprintf("/coding/consoles/%d", c.ID)
+	admin := a.as(auth.RoleAdmin)
+	body := func(title string, minutes int) map[string]any {
+		return map[string]any{"title": title, "sleep_minutes": minutes}
+	}
+	admin.want(204, "", "PUT", path, body(" Shop review ", 240))
+	if got, err := a.Store.GetConsole(t.Context(), c.ID); err != nil || got.Title != "Shop review" || got.SleepMinutes != 240 {
+		t.Errorf("%+v %v", got, err)
+	}
+	admin.want(422, "", "PUT", path, body("two\nlines", 60))
+	admin.want(204, "", "PUT", path, body("Projet\u00a01 👩‍💻", 60))
+	admin.want(422, "", "PUT", path, body("x", 1441))
+	admin.want(404, "", "PUT", "/coding/consoles/999", body("x", 60))
+	a.as(auth.RoleDeveloper).want(403, "", "PUT", path, body("x", 60))
+}
+
+func TestPushSubscriptions(t *testing.T) {
+	a, _, _ := newCodingAPI(t)
+	admin := a.as(auth.RoleAdmin)
+	first := fmt.Sprint(admin.want(200, "", "GET", "/coding/notifications", nil))
+	if second := fmt.Sprint(admin.want(200, "", "GET", "/coding/notifications", nil)); first != second || len(first) < 80 {
+		t.Errorf("the key changes: %s %s", first, second)
+	}
+	body := map[string]string{"endpoint": "https://fcm.googleapis.com/fcm/send/x", "key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "auth": "BTBZMqHH6r4Tts7J_aSIgg", "text": "waits"}
+	count := func() int {
+		rows, err := a.Store.ListAdminPushSubscriptions(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rows)
+	}
+	admin.want(204, "", "PUT", "/coding/notifications", body)
+	admin.want(204, "", "PUT", "/coding/notifications", body)
+	if count() != 1 {
+		t.Error(count())
+	}
+	a.as(auth.RoleDeveloper).want(403, "", "PUT", "/coding/notifications", body)
+	admin.want(422, "", "PUT", "/coding/notifications", map[string]string{"endpoint": "https://127.0.0.1/x", "key": body["key"], "auth": body["auth"], "text": "waits"})
+	old := admin
+	a.exec("DELETE FROM sessions")
+	if count() != 0 {
+		t.Error("a browser that signed out still gets notifications")
+	}
+	old.want(401, "", "PUT", "/coding/notifications", body)
+}

@@ -77,6 +77,7 @@ func setup(ctx context.Context, args []string) error {
 		{"ACME folder", func() error { return prepareACME(ctx, server) }},
 		{"placeholder certificate", placeholderCertificate},
 		{"nginx", func() error { return setupNginx(ctx, server, ldb, *addLDB) }},
+		{"ssh folders of workspaces", closeKeyLinks},
 		{"rules for local ports", func() error { return setupLocalPorts(ctx) }},
 		{"CrowdSec", func() error { return setupCrowdSec(ctx) }},
 		{"fail2ban", func() error { return setupFail2ban(ctx) }},

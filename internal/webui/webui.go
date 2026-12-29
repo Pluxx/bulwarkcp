@@ -27,8 +27,8 @@ var embedded embed.FS
 
 // The UI has no inline code and loads nothing from elsewhere. Forms go to the panel and to LDB only, see
 // policyFor. web/scripts/serve.ts uses the same headers for the browser tests.
-// Trusted Types: only Svelte's templates and the event worker (web/src/lib/events/stream.ts) may turn text into markup or code.
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html bcp-worker"
+// Trusted Types: only Svelte's templates, the event worker (web/src/lib/events/stream.ts) and the one for notifications (features/coding/push.ts) may turn text into markup or code.
+const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html bcp-worker bcp-push"
 
 var plainHost = regexp.MustCompile(`^[a-z0-9.-]+$`) // anything else could add rules of its own
 

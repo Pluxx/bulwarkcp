@@ -294,6 +294,22 @@ func TestLineBreakInAProcessName(t *testing.T) {
 	}
 }
 
+func TestFullNameWithoutArguments(t *testing.T) {
+	for line, want := range map[string]string{
+		"/usr/bin/bulwarkcp-worker\x00--token\x00x\x00":                                         "bulwarkcp-worker",
+		"/usr/bin/python3\x00/usr/share/x/unattended-upgrade-shutdown\x00--wait-for-signal\x00": "unattended-upgrade-shutdown",
+		"postgres: secret-user secret-db":                                                       "a-long-name-cut",
+		"/x\x00-p\x00a\x00a-long-name-cut-secret\x00":                                           "a-long-name-cut",
+		"/x\x00a-long-name-cut=secret\x00":                                                      "a-long-name-cut",
+		"":                                                                                      "a-long-name-cut",
+	} {
+		short := want[:min(len(want), kernelName)]
+		if got := fullName(short, []byte(line)); got != want {
+			t.Errorf("%q: %s", line, got)
+		}
+	}
+}
+
 func TestTopProcesses(t *testing.T) {
 	list, err := TopProcesses(t.Context(), "", 20*time.Millisecond)
 	if err != nil || len(list) == 0 {

@@ -293,10 +293,32 @@ type CodingTool struct {
 	Version string `json:"version"`
 }
 
+type ProjectKey struct {
+	Name   string `json:"name"`
+	Public string `json:"public"`
+}
+
+type CodingUsage struct {
+	Tool     string `json:"tool"`
+	Name     string `json:"name"`
+	Minutes  int    `json:"minutes"`
+	Percent  int    `json:"percent"`
+	ResetsAt int64  `json:"resets_at"`
+}
+
+type CodingScreen struct {
+	ID   int64  `json:"id"`
+	At   int64  `json:"at"`
+	Text string `json:"text"`
+}
+
 type CodingConsole struct {
-	ID        int64  `json:"id"`
-	Workspace string `json:"workspace"`
-	MemoryMB  int    `json:"memory_mb"`
+	ID        int64         `json:"id"`
+	Workspace string        `json:"workspace"`
+	MemoryMB  int           `json:"memory_mb"`
+	Usage     []CodingUsage `json:"usage"`
+	StartedAt int64         `json:"started_at"`
+	WaitingAt int64         `json:"waiting_at"`
 }
 
 type Finding struct {
@@ -2904,13 +2926,80 @@ func (v DBImportIn) Redact() DBImportIn {
 type DBImportOut struct {
 }
 
+type CodingKeyListIn struct {
+	Workspace string `json:"workspace"`
+}
+
+func (v CodingKeyListIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingKeyListIn) Redact() CodingKeyListIn {
+	return v
+}
+
+type CodingKeyListOut struct {
+	Keys []ProjectKey `json:"keys"`
+}
+
+type CodingKeyCreateIn struct {
+	Workspace string `json:"workspace"`
+	Name      string `json:"name"`
+}
+
+func (v CodingKeyCreateIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.ProjectKeyName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingKeyCreateIn) Redact() CodingKeyCreateIn {
+	return v
+}
+
+type CodingKeyCreateOut struct {
+	Public string `json:"public"`
+}
+
+type CodingKeyDeleteIn struct {
+	Workspace string `json:"workspace"`
+	Name      string `json:"name"`
+}
+
+func (v CodingKeyDeleteIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.ProjectKeyName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingKeyDeleteIn) Redact() CodingKeyDeleteIn {
+	return v
+}
+
+type CodingKeyDeleteOut struct {
+}
+
 type FileListIn struct {
 	Site string `json:"site"`
 	Path string `json:"path"`
 }
 
 func (v FileListIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -2937,7 +3026,7 @@ type FileReadIn struct {
 }
 
 func (v FileReadIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -2978,7 +3067,7 @@ type FileWriteIn struct {
 }
 
 func (v FileWriteIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -3014,7 +3103,7 @@ type FileMkdirIn struct {
 }
 
 func (v FileMkdirIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -3039,7 +3128,7 @@ type FileRenameIn struct {
 }
 
 func (v FileRenameIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.From); err != nil {
@@ -3065,7 +3154,7 @@ type FileDeleteIn struct {
 }
 
 func (v FileDeleteIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -3089,7 +3178,7 @@ type FileChmodIn struct {
 }
 
 func (v FileChmodIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -3116,7 +3205,7 @@ type FileSearchIn struct {
 }
 
 func (v FileSearchIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -3146,7 +3235,7 @@ type FileMoveManyIn struct {
 }
 
 func (v FileMoveManyIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Folder); err != nil {
@@ -3183,7 +3272,7 @@ type FileRemoveManyIn struct {
 }
 
 func (v FileRemoveManyIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Folder); err != nil {
@@ -3214,7 +3303,7 @@ type FileTrashListIn struct {
 }
 
 func (v FileTrashListIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	return nil
@@ -3236,7 +3325,7 @@ type FileTrashRestoreIn struct {
 }
 
 func (v FileTrashRestoreIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if n := len(v.Ids); n < 1 || n > 200 {
@@ -3267,7 +3356,7 @@ type FileTrashDropIn struct {
 }
 
 func (v FileTrashDropIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if n := len(v.Ids); n < 0 || n > 200 {
@@ -3300,7 +3389,7 @@ type FileArchiveIn struct {
 }
 
 func (v FileArchiveIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -3331,7 +3420,7 @@ type FileExtractIn struct {
 }
 
 func (v FileExtractIn) Validate() error {
-	if err := validate.SiteName(v.Site); err != nil {
+	if err := validate.FilePlace(v.Site); err != nil {
 		return validate.Wrap("site", err)
 	}
 	if err := validate.FilePath(v.Path); err != nil {
@@ -6153,6 +6242,22 @@ type CodingStatusOut struct {
 	AvailableMB int             `json:"available_mb"`
 }
 
+type CodingScreensIn struct {
+}
+
+func (v CodingScreensIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingScreensIn) Redact() CodingScreensIn {
+	return v
+}
+
+type CodingScreensOut struct {
+	Screens []CodingScreen `json:"screens"`
+}
+
 type CodingToolInstallIn struct {
 	Tool string `json:"tool"`
 }
@@ -6499,6 +6604,12 @@ type Handler interface {
 	DBDumpRead(ctx context.Context, in DBDumpReadIn) (DBDumpReadOut, error)
 	// DBImport: Load a .sql or .sql.gz file from a site's files with the rights of the database's own user.
 	DBImport(ctx context.Context, in DBImportIn) (DBImportOut, error)
+	// CodingKeyList: The public halves of the project keys of a workspace.
+	CodingKeyList(ctx context.Context, in CodingKeyListIn) (CodingKeyListOut, error)
+	// CodingKeyCreate: Make a project key as the user of the workspace. An existing one is not replaced.
+	CodingKeyCreate(ctx context.Context, in CodingKeyCreateIn) (CodingKeyCreateOut, error)
+	// CodingKeyDelete: Delete a project key.
+	CodingKeyDelete(ctx context.Context, in CodingKeyDeleteIn) (CodingKeyDeleteOut, error)
 	// FileList: List a folder as the site user.
 	FileList(ctx context.Context, in FileListIn) (FileListOut, error)
 	// FileRead: Read part of a file as the site user.
@@ -6675,6 +6786,8 @@ type Handler interface {
 	QuotaSet(ctx context.Context, in QuotaSetIn) (QuotaSetOut, error)
 	// CodingStatus: Installed coding agents, and the consoles that are awake with their memory. Starts no program.
 	CodingStatus(ctx context.Context, in CodingStatusIn) (CodingStatusOut, error)
+	// CodingScreens: The screens of the consoles that are awake, as they wrote them down themselves.
+	CodingScreens(ctx context.Context, in CodingScreensIn) (CodingScreensOut, error)
 	// CodingToolInstall: Install the newest version of a coding agent, or update it. Consoles go on with the old one until they start again.
 	CodingToolInstall(ctx context.Context, in CodingToolInstallIn) (CodingToolInstallOut, error)
 	// CodingToolRemove: Delete the program of a coding agent. Workspaces keep its settings.
@@ -6774,6 +6887,9 @@ func Table(h Handler) map[string]Op {
 		"db.dumps":                  define(false, 30*time.Second, h.DBDumps),
 		"db.dump_read":              define(false, 30*time.Second, h.DBDumpRead),
 		"db.import":                 define(true, 3600*time.Second, h.DBImport),
+		"coding.key_list":           define(false, 30*time.Second, h.CodingKeyList),
+		"coding.key_create":         define(true, 30*time.Second, h.CodingKeyCreate),
+		"coding.key_delete":         define(true, 30*time.Second, h.CodingKeyDelete),
 		"file.list":                 define(false, 30*time.Second, h.FileList),
 		"file.read":                 define(false, 30*time.Second, h.FileRead),
 		"file.write":                define(true, 30*time.Second, h.FileWrite),
@@ -6862,6 +6978,7 @@ func Table(h Handler) map[string]Op {
 		"quota.switch":              define(true, 1800*time.Second, h.QuotaSwitch),
 		"quota.set":                 define(true, 30*time.Second, h.QuotaSet),
 		"coding.status":             define(false, 30*time.Second, h.CodingStatus),
+		"coding.screens":            define(false, 30*time.Second, h.CodingScreens),
 		"coding.tool_install":       define(true, 1800*time.Second, h.CodingToolInstall),
 		"coding.tool_remove":        define(true, 900*time.Second, h.CodingToolRemove),
 		"coding.workspace_create":   define(true, 60*time.Second, h.CodingWorkspaceCreate),
@@ -7261,6 +7378,21 @@ func (c *Client) DBDumpRead(ctx context.Context, in DBDumpReadIn) (DBDumpReadOut
 // DBImport: Load a .sql or .sql.gz file from a site's files with the rights of the database's own user.
 func (c *Client) DBImport(ctx context.Context, in DBImportIn) (DBImportOut, error) {
 	return call[DBImportIn, DBImportOut](ctx, c, "db.import", 3600*time.Second, in)
+}
+
+// CodingKeyList: The public halves of the project keys of a workspace.
+func (c *Client) CodingKeyList(ctx context.Context, in CodingKeyListIn) (CodingKeyListOut, error) {
+	return call[CodingKeyListIn, CodingKeyListOut](ctx, c, "coding.key_list", 30*time.Second, in)
+}
+
+// CodingKeyCreate: Make a project key as the user of the workspace. An existing one is not replaced.
+func (c *Client) CodingKeyCreate(ctx context.Context, in CodingKeyCreateIn) (CodingKeyCreateOut, error) {
+	return call[CodingKeyCreateIn, CodingKeyCreateOut](ctx, c, "coding.key_create", 30*time.Second, in)
+}
+
+// CodingKeyDelete: Delete a project key.
+func (c *Client) CodingKeyDelete(ctx context.Context, in CodingKeyDeleteIn) (CodingKeyDeleteOut, error) {
+	return call[CodingKeyDeleteIn, CodingKeyDeleteOut](ctx, c, "coding.key_delete", 30*time.Second, in)
 }
 
 // FileList: List a folder as the site user.
@@ -7701,6 +7833,11 @@ func (c *Client) QuotaSet(ctx context.Context, in QuotaSetIn) (QuotaSetOut, erro
 // CodingStatus: Installed coding agents, and the consoles that are awake with their memory. Starts no program.
 func (c *Client) CodingStatus(ctx context.Context, in CodingStatusIn) (CodingStatusOut, error) {
 	return call[CodingStatusIn, CodingStatusOut](ctx, c, "coding.status", 30*time.Second, in)
+}
+
+// CodingScreens: The screens of the consoles that are awake, as they wrote them down themselves.
+func (c *Client) CodingScreens(ctx context.Context, in CodingScreensIn) (CodingScreensOut, error) {
+	return call[CodingScreensIn, CodingScreensOut](ctx, c, "coding.screens", 30*time.Second, in)
 }
 
 // CodingToolInstall: Install the newest version of a coding agent, or update it. Consoles go on with the old one until they start again.

@@ -1,38 +1,65 @@
 import type { components } from '../src/lib/api/schema.d.ts';
 import { drop, find, MockError, startJob, type Call, type Handler } from './handlers.ts';
 import { perWorld } from './shared.ts';
+import { siteHandlers, newTree, type FileTree } from './sites.ts';
 import { openShell, typeInto } from './terminal.ts';
 import type { World } from './world.ts';
 
 type S = components['schemas'];
 
+const inHours = (hours: number) => Math.floor(Date.now() / 1000) + hours * 3600;
+
 const { get: stateOf } = perWorld((): Pick<S['Coding'], 'tools' | 'workspaces'> => ({
   tools: [
-    { id: 'shell', name: 'Shell', vendor: '', license: '', disk_mb: 0, memory_mb: 5, version: '', builtin: true },
-    { id: 'claude-code', name: 'Claude Code', vendor: 'Anthropic', license: 'proprietary', disk_mb: 312, memory_mb: 136, version: '2.1.352', builtin: false },
-    { id: 'codex', name: 'Codex', vendor: 'OpenAI', license: 'Apache-2.0', disk_mb: 436, memory_mb: 110, version: '', builtin: false },
-    { id: 'opencode', name: 'OpenCode', vendor: 'OpenCode', license: 'MIT', disk_mb: 275, memory_mb: 371, version: '', builtin: false },
+    { id: 'shell', name: 'Shell', vendor: '', any_model: false, license: '', disk_mb: 0, memory_mb: 5, version: '', builtin: true },
+    { id: 'claude-code', name: 'Claude Code', vendor: 'Anthropic', any_model: false, license: 'proprietary', disk_mb: 312, memory_mb: 136, version: '2.1.352', builtin: false },
+    { id: 'codex', name: 'Codex', vendor: 'OpenAI', any_model: false, license: 'Apache-2.0', disk_mb: 436, memory_mb: 110, version: '', builtin: false },
+    { id: 'opencode', name: 'OpenCode', vendor: 'OpenCode', any_model: true, license: 'MIT', disk_mb: 275, memory_mb: 371, version: '', builtin: false },
+    { id: 'antigravity', name: 'Antigravity', vendor: 'Google', any_model: false, license: 'proprietary', disk_mb: 360, memory_mb: 123, version: '', builtin: false },
+    { id: 'pi', name: 'Pi', vendor: 'Earendil Works', any_model: true, license: 'MIT', disk_mb: 126, memory_mb: 114, version: '', builtin: false },
+    { id: 'mistral-vibe', name: 'Mistral Vibe', vendor: 'Mistral AI', any_model: false, license: 'Apache-2.0', disk_mb: 600, memory_mb: 240, version: '', builtin: false },
   ],
   workspaces: [
     { id: 1, name: 'demo', state: 'ready', last_error: '', consoles: [
-      { id: 11, tool: 'claude-code', folder: 'shop', sleep_minutes: 60, awake: true, memory_mb: 212 },
-      { id: 12, tool: 'shell', folder: '.', sleep_minutes: 0, awake: false, memory_mb: 0 },
+      { id: 11, title: '', tool: 'claude-code', folder: 'shop', sleep_minutes: 60, awake: true, started_at: inHours(-2), memory_mb: 212, usage: [{ name: '', minutes: 300, percent: 23, resets_at: inHours(2) }, { name: '', minutes: 10_080, percent: 41, resets_at: inHours(50) }] },
+      { id: 12, title: '', tool: 'shell', folder: '.', sleep_minutes: 0, awake: false, started_at: 0, memory_mb: 0, usage: [] },
     ] },
     { id: 2, name: 'broken', state: 'failed', last_error: 'No space left on device', consoles: [] },
   ],
 }));
 
+const trees = new WeakMap<S['CodingWorkspace'], FileTree>();
+function treeOf({ world, params }: Call): FileTree {
+  const workspace = find(stateOf(world).workspaces, params.id);
+  if (workspace.state !== 'ready') throw new MockError(409, 'conflict', 'The workspace is not ready.');
+  const seeded = () => (workspace.id === 1 ? newTree(world, ['shop', 'shop/src'], { 'shop/README.md': '# Shop\n', 'shop/src/index.js': "console.log('shop');\n" }) : newTree(world, [], {}));
+  return trees.get(workspace) ?? trees.set(workspace, seeded()).get(workspace)!;
+}
+
+/** The same operations as for a site, on the tree of a workspace: listFiles answers workspaceListFiles. */
+const SHARED_FILES = ['listFiles', 'readFile', 'writeFile', 'uploadFile', 'downloadFile', 'makeFolder', 'renameFile', 'moveFiles', 'removeFiles', 'listTrash', 'restoreTrash', 'deleteTrash', 'emptyTrash', 'chmodFile', 'archiveFiles', 'extractFile', 'searchFiles'] as const;
+const workspaceFileHandlers: Record<string, Handler> = Object.fromEntries(SHARED_FILES.map((name) => [
+  `workspace${name[0]!.toUpperCase()}${name.slice(1)}`, (call: Call) => (siteHandlers[name] as Handler)({ ...call, tree: treeOf(call) }),
+]));
+
+const keys = new WeakMap<S['CodingWorkspace'], S['ProjectKey'][]>();
+function keysOf({ world, params }: Call): S['ProjectKey'][] {
+  const workspace = find(stateOf(world).workspaces, params.id);
+  return keys.get(workspace) ?? keys.set(workspace, []).get(workspace)!;
+}
+
 function consoleOf(world: World, id: string | undefined) {
   const list = stateOf(world).workspaces.find(({ consoles }) => consoles.some((one) => one.id === Number(id)))?.consoles ?? [];
   return { list, one: find(list, id) };
 }
-const wake = (one: S['CodingConsole'], awake: boolean) => Object.assign(one, { awake, memory_mb: awake ? 140 : 0 });
+const wake = (one: S['CodingConsole'], awake: boolean) => Object.assign(one, { awake, started_at: awake ? inHours(0) : 0, memory_mb: awake ? 140 : 0 });
 const setVersion = ({ world, params }: Call, version: string) => () => {
   stateOf(world).tools.find(({ id }) => id === params.tool)!.version = version;
   world.emit('coding', {});
 };
 
 export const codingHandlers = {
+  ...workspaceFileHandlers,
   getCoding: ({ world }): S['Coding'] => ({ ...stateOf(world), enough_memory: true, available_mb: 5120, console_mb: 1982, max_awake: 2 }),
   installCodingTool: (call) => startJob(call.world, 'coding.tool', `Install ${call.params.tool}`, { onDone: setVersion(call, '1.2.3') }),
   removeCodingTool: (call) => startJob(call.world, 'coding.tool', `Remove ${call.params.tool}`, { onDone: setVersion(call, '') }),
@@ -51,10 +78,35 @@ export const codingHandlers = {
   createConsole({ world, params, body }) {
     const { consoles } = find(stateOf(world).workspaces, params.id);
     if (consoles.some(({ tool, folder }) => tool === body.tool && folder === body.folder)) throw new MockError(422, 'invalid', 'This tool has a console in this folder already. Two would mix up their conversations.', 'folder');
-    const row = { id: world.id(), ...body, awake: false, memory_mb: 0 };
+    const row = { id: world.id(), title: '', ...body, awake: false, started_at: 0, memory_mb: 0, usage: [] };
     consoles.push(row);
     world.emit('coding', {});
     return row;
+  },
+  updateConsole({ world, params, body }) {
+    Object.assign(consoleOf(world, params.id).one, body);
+    world.emit('coding', {});
+  },
+  getPushKey: (): S['PushKey'] => ({ key: 'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8' }),
+  subscribePush: () => undefined,
+  unsubscribePush: () => undefined,
+  listConsoleScreens: ({ world }): S['ConsoleScreen'][] => stateOf(world).workspaces.flatMap(({ consoles }) => consoles).filter(({ awake }) => awake).map(({ id }) => ({
+    id, at: inHours(0), text: `\u001b[1mClaude Code\u001b[0m\n\n\u001b[32m●\u001b[39m I changed the checkout and ran the tests.\n  \u001b[38;5;244mnpm test: 42 passed\u001b[39m\n\n\u001b[7m Anything else? \u001b[27m\n${'─'.repeat(100)}\n>`,
+  })),
+  listProjectKeys: (call) => keysOf(call),
+  createProjectKey(call) {
+    const list = keysOf(call);
+    const { name } = call.body as S['ProjectKeyInput'];
+    if (list.some((key) => key.name === name)) throw new MockError(422, 'invalid', 'A key with this name exists already.', 'name');
+    const key = { name, public: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}` };
+    list.push(key);
+    return key;
+  },
+  deleteProjectKey(call) {
+    const list = keysOf(call);
+    const at = list.findIndex(({ name }) => name === call.params.name);
+    if (at < 0) throw new MockError(404, 'not_found', 'Not found.');
+    list.splice(at, 1);
   },
   deleteConsole({ world, params }) {
     drop(consoleOf(world, params.id).list, params.id);
