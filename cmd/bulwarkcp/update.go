@@ -146,7 +146,7 @@ func updateStep(args []string) error {
 		return err
 	}
 	defer st.Close()
-	p := &panel{st, box}
+	p := &panel{st: st, box: box}
 	ctx := context.Background()
 	switch {
 	case args[0] == "backup":

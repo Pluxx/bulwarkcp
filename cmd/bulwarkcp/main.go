@@ -59,11 +59,12 @@ const (
 type panel struct {
 	st  *store.Store
 	box *secrets.Box
+	ssh sshSession
 }
 
 var commands = map[string]command{
 	"setup":        {-1, setupTimeout, setup},
-	"setup-link":   {0, time.Minute, setupLink},
+	"setup-link":   {0, openTime + time.Minute, setupLink},
 	"unlock":       {1, time.Minute, unlock},
 	"reset-2fa":    {1, time.Minute, resetSecondFactor},
 	"entrance":     {-1, time.Minute, changeEntrance},
@@ -120,6 +121,7 @@ func run(c command, args []string) error {
 	if err != nil {
 		return err
 	}
+	ssh := currentSSH()
 	// Files root creates in the state directory would lock the panel out.
 	if err := becomePanelUser(); err != nil {
 		return err
@@ -129,7 +131,7 @@ func run(c command, args []string) error {
 		return err
 	}
 	defer st.Close()
-	return c.run(ctx, &panel{st, box}, args)
+	return c.run(ctx, &panel{st: st, box: box, ssh: ssh}, args)
 }
 
 // commandLine is who made a change with this program.
@@ -139,18 +141,34 @@ func (p *panel) audit(ctx context.Context, action, target string) error {
 	return p.st.AddAudit(ctx, db.AddAuditParams{At: time.Now().Unix(), ActorType: "system", Actor: commandLine, Action: action, Target: target, Detail: "{}", Ok: 1})
 }
 
+const tunnel = "ssh -L 8443:127.0.0.1:8443 -L 8444:127.0.0.1:844 <user>@<this server>"
+
+const localPanel = "http://localhost:8443"
+
+// panelAddress includes the secret part, without which a new browser is turned away.
+func panelAddress(ctx context.Context, p *panel) (string, error) {
+	name, err := p.st.Setting(ctx, jobs.SettingHostname)
+	if err != nil || name == "" {
+		return localPanel, err
+	}
+	secret, err := entrance.Load(ctx, p.st, p.box)
+	return entrance.Address(jobs.PanelURL(name), secret), err
+}
+
 func setupLink(ctx context.Context, p *panel, _ []string) error {
+	if err := openForFirstOwner(ctx, p); err != nil {
+		return err
+	}
+	base, err := panelAddress(ctx, p)
+	if err != nil {
+		return err
+	}
 	token, expires, err := (&auth.Service{Store: p.st, Box: p.box}).OwnerLink(ctx)
 	if err != nil {
 		return err
 	}
-	base := "http://localhost:8443"
-	if name, err := p.st.Setting(ctx, "hostname"); err == nil && name != "" {
-		secret, err := entrance.Load(ctx, p.st, p.box)
-		if err != nil {
-			return err
-		}
-		base = entrance.Address(jobs.PanelURL(name), secret)
+	if base == localPanel {
+		fmt.Fprintf(os.Stderr, "This link works only through a tunnel. Open it on your own computer first:\n\n  %s\n\n", tunnel)
 	}
 	fmt.Printf("%s/setup#%s\n", base, url.QueryEscape(token))
 	fmt.Fprintf(os.Stderr, "Valid until %s, for one use.\n", expires.Format("2006-01-02 15:04"))

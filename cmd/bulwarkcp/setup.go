@@ -98,10 +98,16 @@ func setup(ctx context.Context, p *panel, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println("\nThe panel is ready. It listens on this server only. Open a tunnel from your computer:")
-	fmt.Println("\n  ssh -L 8443:127.0.0.1:8443 -L 8444:127.0.0.1:844 <user>@<this server>")
+	fmt.Println("\nThe panel is ready.")
 	if users > 0 {
-		fmt.Println("\nThen open http://localhost:8443")
+		address, err := panelAddress(ctx, p)
+		if err != nil {
+			return err
+		}
+		if address == localPanel {
+			fmt.Println("\nIt listens on this server only. Open a tunnel from your computer:\n\n  " + tunnel)
+		}
+		fmt.Println("\nThen open " + address)
 		return nil
 	}
 	if err := offerLink(ctx, p, onTerminal(os.Stdout)); err != nil {

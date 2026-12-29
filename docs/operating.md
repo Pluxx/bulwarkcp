@@ -36,6 +36,7 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
 
 ## Not locking yourself out
 - Keep SSH access. The tunnel always works, even when the hostname or certificate of the panel doesn't.
+- Your own address has changed and the panel answers 403? Open it through an SSH tunnel and `http://localhost:8443`, then add the new address under Settings, Access.
 - Lost the secret address of the panel? `sudo bulwarkcp entrance` shows it, `sudo bulwarkcp entrance off` switches it off.
 - The panel refuses to block your own address, but your address can change. Way back on the console of your hosting provider: `sudo bulwarkcp clear-blocks`.
 - Blocking countries for websites, too, can stop certificates from renewing, because Let's Encrypt checks from several countries.

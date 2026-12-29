@@ -572,7 +572,7 @@ func restoreStep(args []string) error {
 		return err
 	}
 	defer st.Close()
-	p, ctx := &panel{st, box}, ops.WithActor(context.Background(), commandLine)
+	p, ctx := &panel{st: st, box: box}, ops.WithActor(context.Background(), commandLine)
 	switch {
 	case args[0] == "keep":
 		return st.Backup(ctx, panelrestore.OldDatabase())

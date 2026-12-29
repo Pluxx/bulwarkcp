@@ -26,7 +26,7 @@ func newPanel(t *testing.T) *panel {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &panel{st, box}
+	return &panel{st: st, box: box}
 }
 
 // Whoever guesses codes has the password. After a reset it would be all they need.

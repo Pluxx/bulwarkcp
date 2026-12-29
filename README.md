@@ -111,13 +111,17 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 
    Off by default: `--secret-address` hides the panel from strangers once it can be opened from the internet.
 
-3. The panel can't be reached from the internet at first. Open a tunnel **on your own computer** and keep it open:
+3. Open the sign-in link that the installer printed, and create your account. The link is valid for 48 hours; `sudo bulwarkcp setup-link` makes a new one.
+
+   For the first account, the link opens the panel at the public IP address of the server with HTTPS, only for the address you are signed in from over SSH. Change both later under Settings, Access.
+
+4. If the link starts with `http://localhost:8443` (the server has no public address, or port 80 or 443 is closed), or your own address has changed, open a tunnel **on your own computer** and keep it open:
 
    ```sh
    ssh -L 8443:127.0.0.1:8443 -L 8444:127.0.0.1:844 user@server
    ```
 
-4. Open the sign-in link that the installer printed, and create your account. The link is valid for 48 hours; `sudo bulwarkcp setup-link` makes a new one.
+   The panel is then at `http://localhost:8443`.
 
 ## First steps
 1. **Account:** set up a passkey or an authenticator app, and store the recovery codes outside the server.
