@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -89,5 +90,14 @@ func TestRestoreTakesNoPasswordArgument(t *testing.T) {
 	err := restorePanel([]string{"--repository", "local:main", "hunter2"})
 	if err == nil || strings.Contains(err.Error(), "hunter2") {
 		t.Fatal(err)
+	}
+}
+
+func TestRestoreWaitsForRunningWork(t *testing.T) {
+	if err := refuseWork("\n"); err != nil {
+		t.Error(err)
+	}
+	if err := refuseWork("Restore a backup of shop\n"); !errors.Is(err, errWork) || !strings.Contains(err.Error(), "Restore a backup of shop") {
+		t.Error(err)
 	}
 }

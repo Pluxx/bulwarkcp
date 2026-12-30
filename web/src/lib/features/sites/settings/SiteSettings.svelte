@@ -95,6 +95,7 @@
   }
   async function send() {
     const sent = config;
+    const typed = JSON.stringify(draft);
     try {
       await startJob(ok(api.PUT('/sites/{site_id}', { params: { path: { site_id: id } }, body: { config: sent } })));
     } catch (error) {
@@ -103,7 +104,7 @@
     }
     await refreshSite(id); // first, or the form would follow the old settings again
     base = sent;
-    draft = toDraft(sent);
+    if (JSON.stringify(draft) === typed) draft = toDraft(sent); // else somebody went on typing meanwhile
     void backToField();
   }
   type Tab = keyof typeof TABS | 'history' | 'danger';

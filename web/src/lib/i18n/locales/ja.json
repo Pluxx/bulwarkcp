@@ -2567,8 +2567,6 @@
    "removeManyBody": "ゴミ箱に移動し、7 日間は復元できます。",
    "removedMany": "{count} 件の項目をゴミ箱へ移動しました",
    "forever": "完全に削除",
-   "foreverTitle": "完全に削除しますか？",
-   "foreverBody": "選択したものは今すぐ削除され、元に戻せません。",
    "deletedForever": "{count} 件の項目を削除しました",
    "trash": "ゴミ箱",
    "notTrashed": "ディスクが満杯などの理由で、ゴミ箱へ移動できなかった項目があります。",
@@ -2585,7 +2583,10 @@
    "noFolder": "フォルダ「{name}」を作成できませんでした：{reason}",
    "projects": "プロジェクト",
    "toProjects": "プロジェクトを開く",
-   "compare": "比較"
+   "compare": "比較",
+   "foreverOne": "「{name}」を完全に削除しますか？",
+   "foreverMany": "{count} 件を完全に削除しますか？",
+   "foreverNames": "今すぐ削除され、元に戻せません: {names}"
   },
   "sites.fileSearch": {
    "title": "ファイル内のテキストを検索",
@@ -3895,7 +3896,8 @@
    "broken": "この接続リクエストは使用できません",
    "cancelled": "何も接続されませんでした。このページは閉じてかまいません。",
    "add": "エージェントを追加",
-   "cancel": "キャンセル"
+   "cancel": "キャンセル",
+   "choose": "エージェントを選択"
   },
   "assistant.ask": {
    "ask": "アシスタントに質問",
@@ -6166,10 +6168,11 @@
    "close": "閉じる",
    "emptyTitle": "ゴミ箱を空にしますか？",
    "emptyBody": "ゴミ箱内のすべてが完全に削除されます。",
-   "removeTitle": "完全に削除しますか？",
-   "removeBody": "選択したものは元に戻せません。",
    "tooMany": "一度に選択できるのは最大 200 件です。",
-   "projectsIntro": "ここで削除したファイルは 7 日間残ります。コンソールで削除したファイルはすぐに消えます。"
+   "projectsIntro": "ここで削除したファイルは 7 日間残ります。コンソールで削除したファイルはすぐに消えます。",
+   "foreverOne": "「{name}」を完全に削除しますか？",
+   "foreverMany": "{count} 件を完全に削除しますか？",
+   "foreverNames": "今すぐ削除され、元に戻せません: {names}"
   },
   "coding.keys": {
    "title": "デプロイキー",

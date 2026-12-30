@@ -22,15 +22,22 @@ describe('saved prompts', () => {
     expect(withPrompt(many, 'new')).toHaveLength(30);
     expect(withPrompt(['a'], '  ')).toEqual(['a']);
   });
+  test('belong to one person', () => {
+    const kept = new Map([['bcp.prompts', '["old"]']]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value), removeItem: (key: string) => kept.delete(key) });
+    expect([loadPrompts(1), loadPrompts(2)]).toEqual([['old'], []]);
+    storePrompts(1, ['mine']);
+    expect([loadPrompts(1), loadPrompts(2)]).toEqual([['mine'], []]);
+  });
   test('works without storage and with a broken one', () => {
     const blocked = () => {
       throw new Error('blocked');
     };
     vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
-    expect(loadPrompts()).toEqual([]);
-    expect(() => storePrompts(['a'])).not.toThrow();
-    vi.stubGlobal('localStorage', { getItem: () => '{"a":1}' });
-    expect(loadPrompts()).toEqual([]);
+    expect(loadPrompts(1)).toEqual([]);
+    expect(() => storePrompts(1, ['a'])).not.toThrow();
+    vi.stubGlobal('localStorage', { getItem: () => '{"a":1}', setItem: () => {}, removeItem: () => {} });
+    expect(loadPrompts(1)).toEqual([]);
   });
 });
 

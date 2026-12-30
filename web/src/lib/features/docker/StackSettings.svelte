@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, ok } from '#lib/api/client.ts';
-  import { Draft } from '#lib/draft.svelte.ts';
+  import { afterSaving, Draft } from '#lib/draft.svelte.ts';
   import { guardLeave } from '#lib/features/sites/leave.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
@@ -33,17 +33,22 @@
   let compose = $state<ComposeField>();
 
   const form = new Form(async () => {
+    const sent = $state.snapshot(draft);
     if (editsFile && !draft.compose.trim()) return void form.check({ compose: t('noCompose') });
     if (editsFile && !(await compose?.check())) return void form.check({ compose: t('blocked') });
     const asked = !editsFile && stack.fields ? (recipe?.fields ?? []) : [];
-    const problems = asked.map((field) => [`field-${field.name}`, fieldProblem(field, draft.values[field.name] ?? '')] as const);
+    const problems = asked.map((field) => [`field-${field.name}`, fieldProblem(field, sent.values[field.name] ?? '')] as const);
     if (!form.check(Object.fromEntries(problems.map(([name, problem]) => [name, problem && t(problem)])))) return;
-    const env = draft.env.filter((row) => row.name).map(({ name, value }) => ({ name, value }));
-    await startJob(ok(api.PUT('/stacks/{id}', { params: { path: { id: stack.id } }, body: { name: stack.name, limits: draft.limits, ports: draft.ports, env, ...(editsFile && { compose: draft.compose }), ...(asked.length && { fields: draft.values }) } })));
+    const env = sent.env.filter((row) => row.name).map(({ name, value }) => ({ name, value }));
+    await startJob(ok(api.PUT('/stacks/{id}', { params: { path: { id: stack.id } }, body: { name: stack.name, limits: sent.limits, ports: sent.ports, env, ...(editsFile && { compose: sent.compose }), ...(asked.length && { fields: sent.values }) } })));
     // Values were stored: from now on they are only kept or replaced.
-    for (const field of asked) if (field.type === 'password') draft.values[field.name] = '';
-    draft.env = draft.env.filter((row) => row.name).map(({ name }) => ({ name, value: '', stored: true }));
-    input.saved();
+    for (const { name, type } of asked) {
+      if (type !== 'password') continue;
+      if (draft.values[name] === sent.values[name]) draft.values[name] = '';
+      sent.values[name] = '';
+    }
+    draft.env = afterSaving(draft.env, sent.env);
+    input.saved({ ...sent, env: afterSaving(sent.env, sent.env) });
     await queryClient.invalidateQueries({ queryKey: keys.stacks.all });
   }, ['fields', 'limits', 'ports', 'compose', 'env']);
 </script>

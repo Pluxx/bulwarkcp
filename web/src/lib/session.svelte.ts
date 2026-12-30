@@ -22,8 +22,24 @@ class Session {
   hostname = $derived(this.info?.hostname || 'BulwarkCP');
   /** Something that is shown only once is on screen: a new state of the session must not lead away from it. */
   staying = $state(false);
+  /** Not reactive: a component that goes away would count with the value from before. */
+  #holds = 0;
   /** This page belongs to somebody who is gone: nothing of it is shown until the next one has loaded. */
   leaving = $state(false);
+
+  /** Keeps this page as it is until the answer is called. */
+  stay(): () => void {
+    this.#holds++;
+    this.staying = true;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      if (--this.#holds > 0) return;
+      this.staying = false;
+      this.info = queryClient.getQueryData<SessionInfo>(keys.session);
+    };
+  }
 }
 export const session = new Session();
 
@@ -68,6 +84,7 @@ queryClient.getQueryCache().subscribe(({ type, query }) => {
   const info = query.state.data as SessionInfo | undefined;
   // Without an id the person still owes the second factor.
   if (info?.user?.id && !claim(info.user.id)) return void startClean('/');
+  if (session.staying && !info?.user?.id) return; // the parts of the page would go with the person
   session.info = info;
   emails.minutes = info?.email_minutes ?? 5;
 });

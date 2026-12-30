@@ -1,5 +1,6 @@
 <script lang="ts">
   import { messages } from '#lib/i18n/index.ts';
+  import { session } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import TextArea from '#lib/ui/TextArea.svelte';
   import { loadPrompts, storePrompts, withPrompt } from './input.ts';
@@ -11,11 +12,12 @@
   const uid = $props.id();
   let shown = $state(false);
   let text = $state('');
-  let prompts = $state.raw(loadPrompts());
+  const user = session.user!.id;
+  let prompts = $state.raw(loadPrompts(user));
 
   function keep(list: string[]) {
     prompts = list;
-    storePrompts(list);
+    storePrompts(user, list);
   }
   function send() {
     if (disabled || !text.trim()) return;

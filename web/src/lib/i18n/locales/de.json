@@ -2567,8 +2567,6 @@
    "removeManyBody": "Sie kommen in den Papierkorb und können 7 Tage lang wiederhergestellt werden.",
    "removedMany": "{count} Einträge in den Papierkorb verschoben",
    "forever": "Endgültig löschen",
-   "foreverTitle": "Endgültig löschen?",
-   "foreverBody": "Die Auswahl wird jetzt gelöscht und kann nicht zurückgeholt werden.",
    "deletedForever": "Ein Eintrag gelöscht|{count} Einträge gelöscht",
    "trash": "Papierkorb",
    "notTrashed": "Einige Einträge konnten nicht in den Papierkorb verschoben werden, zum Beispiel weil der Datenträger voll ist.",
@@ -2585,7 +2583,10 @@
    "noFolder": "Der Ordner {name} konnte nicht erstellt werden: {reason}",
    "projects": "Projekte",
    "toProjects": "Projekte öffnen",
-   "compare": "Vergleichen"
+   "compare": "Vergleichen",
+   "foreverOne": "„{name}“ endgültig löschen?",
+   "foreverMany": "{count} Einträge endgültig löschen?",
+   "foreverNames": "Wird jetzt gelöscht und lässt sich nicht wiederherstellen: {names}"
   },
   "sites.fileSearch": {
    "title": "Text in Dateien suchen",
@@ -3895,7 +3896,8 @@
    "broken": "Diese Verbindungsanfrage kann nicht verwendet werden",
    "cancelled": "Es wurde nichts verbunden. Sie können diese Seite schließen.",
    "add": "Agent hinzufügen",
-   "cancel": "Abbrechen"
+   "cancel": "Abbrechen",
+   "choose": "Agenten wählen"
   },
   "assistant.ask": {
    "ask": "Assistenten fragen",
@@ -6166,10 +6168,11 @@
    "close": "Schließen",
    "emptyTitle": "Papierkorb leeren?",
    "emptyBody": "Alles im Papierkorb wird endgültig gelöscht.",
-   "removeTitle": "Endgültig löschen?",
-   "removeBody": "Die Auswahl kann nicht zurückgeholt werden.",
    "tooMany": "Höchstens 200 auf einmal auswählen.",
-   "projectsIntro": "Hier gelöschte Dateien bleiben 7 Tage. In einer Konsole gelöschte Dateien sind sofort weg."
+   "projectsIntro": "Hier gelöschte Dateien bleiben 7 Tage. In einer Konsole gelöschte Dateien sind sofort weg.",
+   "foreverOne": "„{name}“ endgültig löschen?",
+   "foreverMany": "{count} Einträge endgültig löschen?",
+   "foreverNames": "Wird jetzt gelöscht und lässt sich nicht wiederherstellen: {names}"
   },
   "coding.keys": {
    "title": "Deploy-Schlüssel",

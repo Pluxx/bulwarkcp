@@ -2567,8 +2567,6 @@
    "removeManyBody": "Ze gaan naar de prullenbak en kunnen 7 dagen worden hersteld.",
    "removedMany": "{count} items naar de prullenbak verplaatst",
    "forever": "Definitief verwijderen",
-   "foreverTitle": "Definitief verwijderen?",
-   "foreverBody": "Wat u hebt gekozen, wordt nu verwijderd en kan niet worden teruggezet.",
    "deletedForever": "Eén item verwijderd|{count} items verwijderd",
    "trash": "Prullenbak",
    "notTrashed": "Sommige items konden niet naar de prullenbak, bijvoorbeeld omdat de schijf vol is.",
@@ -2585,7 +2583,10 @@
    "noFolder": "De map {name} kon niet worden aangemaakt: {reason}",
    "projects": "Projecten",
    "toProjects": "Projecten openen",
-   "compare": "Vergelijken"
+   "compare": "Vergelijken",
+   "foreverOne": "“{name}” definitief verwijderen?",
+   "foreverMany": "{count} items definitief verwijderen?",
+   "foreverNames": "Wordt nu verwijderd en kan niet worden teruggehaald: {names}"
   },
   "sites.fileSearch": {
    "title": "Tekst zoeken in bestanden",
@@ -3895,7 +3896,8 @@
    "broken": "Dit verbindingsverzoek kan niet worden gebruikt",
    "cancelled": "Er is niets verbonden. U kunt deze pagina sluiten.",
    "add": "Agent toevoegen",
-   "cancel": "Annuleren"
+   "cancel": "Annuleren",
+   "choose": "Kies een agent"
   },
   "assistant.ask": {
    "ask": "Assistent vragen",
@@ -6166,10 +6168,11 @@
    "close": "Sluiten",
    "emptyTitle": "Prullenbak legen?",
    "emptyBody": "Alles in de prullenbak wordt definitief verwijderd.",
-   "removeTitle": "Definitief verwijderen?",
-   "removeBody": "Wat u hebt gekozen, kan niet worden teruggezet.",
    "tooMany": "Kies maximaal 200 tegelijk.",
-   "projectsIntro": "Hier verwijderde bestanden blijven 7 dagen. In een console verwijderde bestanden zijn direct weg."
+   "projectsIntro": "Hier verwijderde bestanden blijven 7 dagen. In een console verwijderde bestanden zijn direct weg.",
+   "foreverOne": "“{name}” definitief verwijderen?",
+   "foreverMany": "{count} items definitief verwijderen?",
+   "foreverNames": "Wordt nu verwijderd en kan niet worden teruggehaald: {names}"
   },
   "coding.keys": {
    "title": "Deploysleutels",

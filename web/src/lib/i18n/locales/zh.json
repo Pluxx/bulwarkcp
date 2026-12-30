@@ -2567,8 +2567,6 @@
    "removeManyBody": "它们会被移至回收站，可在 7 天内恢复。",
    "removedMany": "已将 {count} 个条目移至回收站",
    "forever": "永久删除",
-   "foreverTitle": "永久删除？",
-   "foreverBody": "所选内容将立即删除，且无法找回。",
    "deletedForever": "已删除 {count} 个条目",
    "trash": "回收站",
    "notTrashed": "部分条目无法移至回收站，例如因为磁盘已满。",
@@ -2585,7 +2583,10 @@
    "noFolder": "无法创建文件夹“{name}”：{reason}",
    "projects": "项目",
    "toProjects": "打开项目",
-   "compare": "比较"
+   "compare": "比较",
+   "foreverOne": "永久删除“{name}”？",
+   "foreverMany": "永久删除 {count} 个项目？",
+   "foreverNames": "将立即删除且无法恢复：{names}"
   },
   "sites.fileSearch": {
    "title": "在文件中查找文本",
@@ -3895,7 +3896,8 @@
    "broken": "无法使用此连接请求",
    "cancelled": "未建立任何连接。您可以关闭此页面。",
    "add": "添加智能体",
-   "cancel": "取消"
+   "cancel": "取消",
+   "choose": "选择代理"
   },
   "assistant.ask": {
    "ask": "询问助手",
@@ -6166,10 +6168,11 @@
    "close": "关闭",
    "emptyTitle": "清空回收站？",
    "emptyBody": "回收站中的所有内容都将被永久删除。",
-   "removeTitle": "永久删除？",
-   "removeBody": "所选内容无法找回。",
    "tooMany": "一次最多选择 200 个。",
-   "projectsIntro": "在此删除的文件保留 7 天。在控制台中删除的文件会立即消失。"
+   "projectsIntro": "在此删除的文件保留 7 天。在控制台中删除的文件会立即消失。",
+   "foreverOne": "永久删除“{name}”？",
+   "foreverMany": "永久删除 {count} 个项目？",
+   "foreverNames": "将立即删除且无法恢复：{names}"
   },
   "coding.keys": {
    "title": "部署密钥",

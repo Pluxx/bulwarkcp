@@ -2567,8 +2567,6 @@
    "removeManyBody": "Van a la papelera y se pueden restaurar durante 7 días.",
    "removedMany": "{count} entradas movidas a la papelera",
    "forever": "Eliminar definitivamente",
-   "foreverTitle": "¿Eliminar definitivamente?",
-   "foreverBody": "Lo que eligió se elimina ahora y no se puede recuperar.",
    "deletedForever": "Una entrada eliminada|{count} entradas eliminadas",
    "trash": "Papelera",
    "notTrashed": "Algunas entradas no pudieron ir a la papelera, por ejemplo porque el disco está lleno.",
@@ -2585,7 +2583,10 @@
    "noFolder": "No se pudo crear la carpeta {name}: {reason}",
    "projects": "Proyectos",
    "toProjects": "Abrir los proyectos",
-   "compare": "Comparar"
+   "compare": "Comparar",
+   "foreverOne": "¿Eliminar «{name}» definitivamente?",
+   "foreverMany": "¿Eliminar {count} elementos definitivamente?",
+   "foreverNames": "Se elimina ahora y no se puede recuperar: {names}"
   },
   "sites.fileSearch": {
    "title": "Buscar texto en archivos",
@@ -3895,7 +3896,8 @@
    "broken": "Esta solicitud de conexión no se puede usar",
    "cancelled": "No se conectó nada. Puede cerrar esta página.",
    "add": "Añadir agente",
-   "cancel": "Cancelar"
+   "cancel": "Cancelar",
+   "choose": "Elige un agente"
   },
   "assistant.ask": {
    "ask": "Preguntar al asistente",
@@ -6166,10 +6168,11 @@
    "close": "Cerrar",
    "emptyTitle": "¿Vaciar la papelera?",
    "emptyBody": "Todo lo que hay en la papelera se elimina definitivamente.",
-   "removeTitle": "¿Eliminar definitivamente?",
-   "removeBody": "Lo que eligió no se puede recuperar.",
    "tooMany": "Elija como máximo 200 a la vez.",
-   "projectsIntro": "Los archivos eliminados aquí se conservan 7 días. Los eliminados en una consola desaparecen al instante."
+   "projectsIntro": "Los archivos eliminados aquí se conservan 7 días. Los eliminados en una consola desaparecen al instante.",
+   "foreverOne": "¿Eliminar «{name}» definitivamente?",
+   "foreverMany": "¿Eliminar {count} elementos definitivamente?",
+   "foreverNames": "Se elimina ahora y no se puede recuperar: {names}"
   },
   "coding.keys": {
    "title": "Claves de despliegue",

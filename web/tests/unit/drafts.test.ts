@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Schemas, SessionInfo } from '#lib/api/types.ts';
 import { confirm } from '#lib/confirm.svelte.ts';
-import { changes, Draft } from '#lib/draft.svelte.ts';
+import { afterSaving, changes, Draft } from '#lib/draft.svelte.ts';
 import { parseInline } from '#lib/features/assistant/markdown.ts';
 import { changeAiSettings } from '#lib/features/assistant/queries.ts';
 import { settingsOf } from '#lib/features/docker/stack.ts';
@@ -101,4 +101,10 @@ test('stopping the assistant sends the newest settings and nothing that is only 
   setSession({ state: 'full', csrf: '', version: '', reauth_until: Date.now() / 1000 + 600 } as SessionInfo);
   await changeAiSettings({ enabled: false });
   expect(sent).toEqual([{ ...stored, enabled: false }]);
+});
+
+test('variables typed while the form was saved are not taken for stored', () => {
+  const sent = [{ name: 'A', value: '1', stored: false }, { name: '', value: '', stored: false }, { name: 'B', value: '2', stored: false }];
+  const now = [{ name: 'A', value: '1', stored: false }, { name: '', value: '', stored: false }, { name: 'B', value: 'newer', stored: false }, { name: 'C', value: '3', stored: false }];
+  expect(afterSaving(now, sent)).toEqual([{ name: 'A', value: '', stored: true }, { name: 'B', value: 'newer', stored: false }, { name: 'C', value: '3', stored: false }]);
 });

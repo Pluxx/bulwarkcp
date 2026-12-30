@@ -25,9 +25,10 @@
 
   const form = new Form(async () => {
     if (!form.check({ target_id: targetProblem(targets.find(({ id }) => id === draft.target_id)), ...keepProblems(draft) })) return;
+    const sent = JSON.stringify(draft);
     const { keep_daily, keep_weekly, keep_monthly, ...rest } = draft;
     await ok(api.PUT('/stacks/{id}/backup-plan', { params: { path: { id: stackId } }, body: { ...rest, keep_daily: keep_daily!, keep_weekly: keep_weekly!, keep_monthly: keep_monthly! } }));
-    saved = JSON.stringify(draft);
+    saved = sent;
     toast(planWords('saved'), { type: 'success' });
     await Promise.all([keys.stacks.backupPlan(stackId), keys.stackBackups(stackId)].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   }, ['target_id', 'hour', 'keep_daily', 'keep_weekly', 'keep_monthly']);

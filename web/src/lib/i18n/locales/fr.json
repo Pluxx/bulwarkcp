@@ -2567,8 +2567,6 @@
    "removeManyBody": "Elles vont dans la corbeille et peuvent être restaurées pendant 7 jours.",
    "removedMany": "{count} entrées déplacées dans la corbeille",
    "forever": "Supprimer définitivement",
-   "foreverTitle": "Supprimer définitivement ?",
-   "foreverBody": "Ce que vous avez choisi est supprimé maintenant et ne peut pas être rétabli.",
    "deletedForever": "Une entrée supprimée|{count} entrées supprimées",
    "trash": "Corbeille",
    "notTrashed": "Certaines entrées n’ont pas pu aller à la corbeille, par exemple parce que le disque est plein.",
@@ -2585,7 +2583,10 @@
    "noFolder": "Le dossier {name} n’a pas pu être créé : {reason}",
    "projects": "Projets",
    "toProjects": "Ouvrir les projets",
-   "compare": "Comparer"
+   "compare": "Comparer",
+   "foreverOne": "Supprimer définitivement « {name} » ?",
+   "foreverMany": "Supprimer définitivement {count} éléments ?",
+   "foreverNames": "Supprimé maintenant, sans retour possible : {names}"
   },
   "sites.fileSearch": {
    "title": "Rechercher du texte dans les fichiers",
@@ -3895,7 +3896,8 @@
    "broken": "Cette demande de connexion ne peut pas être utilisée",
    "cancelled": "Rien n’a été connecté. Vous pouvez fermer cette page.",
    "add": "Ajouter un agent",
-   "cancel": "Annuler"
+   "cancel": "Annuler",
+   "choose": "Choisir un agent"
   },
   "assistant.ask": {
    "ask": "Demander à l’assistant",
@@ -6166,10 +6168,11 @@
    "close": "Fermer",
    "emptyTitle": "Vider la corbeille ?",
    "emptyBody": "Tout ce qui est dans la corbeille est supprimé définitivement.",
-   "removeTitle": "Supprimer définitivement ?",
-   "removeBody": "Ce que vous avez choisi ne peut pas être rétabli.",
    "tooMany": "Choisissez au plus 200 à la fois.",
-   "projectsIntro": "Les fichiers supprimés ici restent 7 jours. Ceux supprimés dans une console disparaissent aussitôt."
+   "projectsIntro": "Les fichiers supprimés ici restent 7 jours. Ceux supprimés dans une console disparaissent aussitôt.",
+   "foreverOne": "Supprimer définitivement « {name} » ?",
+   "foreverMany": "Supprimer définitivement {count} éléments ?",
+   "foreverNames": "Supprimé maintenant, sans retour possible : {names}"
   },
   "coding.keys": {
    "title": "Clés de déploiement",

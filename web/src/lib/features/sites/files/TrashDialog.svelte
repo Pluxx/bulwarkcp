@@ -16,6 +16,7 @@
   import Time from '#lib/ui/Time.svelte';
   import { run } from '../actions.ts';
   import { fileSource } from './source.ts';
+  import { shortList } from './paths.ts';
   import Failures, { failuresOf, type Failure } from './Failures.svelte';
 
   const t = messages('sites.trashedFiles', {
@@ -23,7 +24,7 @@
     projectsIntro: 'Files deleted here stay for 7 days. Files deleted in a console are gone at once.',
     label: 'Trash', path: 'Where it was', deleted: 'Deleted', size: 'Size', actions: 'Actions', restore: 'Restore', restoreOf: 'Restore {name}', remove: 'Delete for good', removeOf: 'Delete for good: {name}',
     empty: 'Empty the trash', none: 'The trash is empty', noneText: 'Deleted files appear here.', more: 'Only the newest entries are shown.', close: 'Close',
-    emptyTitle: 'Empty the trash?', emptyBody: 'Everything in the trash is deleted for good.', removeTitle: 'Delete for good?', removeBody: 'What you chose cannot be brought back.',
+    emptyTitle: 'Empty the trash?', emptyBody: 'Everything in the trash is deleted for good.', foreverOne: 'Delete “{name}” for good?', foreverMany: 'Delete {count} entries for good?', foreverNames: 'Deleted now and cannot be brought back: {names}',
     tooMany: 'Choose at most 200 at once.',
   });
   let { onclose, onrestored }: { onclose: () => void; onrestored: () => void } = $props();
@@ -48,7 +49,8 @@
     await reload();
   });
   async function remove(ids: string[]) {
-    if (!(await confirmAction({ title: t('removeTitle'), body: t('removeBody'), action: t('remove'), danger: true }))) return;
+    const paths = ids.map(pathOf);
+    if (!(await confirmAction({ title: paths.length === 1 ? t('foreverOne', { name: paths[0]! }) : t('foreverMany', { count: paths.length }), body: t('foreverNames', { names: shortList(paths) }), action: t('remove'), danger: true }))) return;
     await attempt(async () => {
       await source.deleteTrash({ ids });
       chosen = [];

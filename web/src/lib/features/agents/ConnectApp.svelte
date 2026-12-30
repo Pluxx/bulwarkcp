@@ -15,7 +15,7 @@
 
   const t = messages('agents.connectApp', {
     asks: '{app} wants to work on this server', unchecked: 'The app chose this name itself. Nobody has checked it.', from: 'Described at', returns: 'Goes back to', local: 'a program on your computer', only: 'Allow it only if you started this yourself in the app just now.',
-    agent: 'Work as this agent', agentHelp: 'The rules of the agent decide what the app may do.', none: 'No agent can be used yet. Add one and choose what it may do.', add: 'Add agent', replaces: 'This agent is in use. Its token or connected app stops working at once.', allow: 'Allow', cancel: 'Cancel', leaving: 'Going back to the app…',
+    agent: 'Work as this agent', agentHelp: 'The rules of the agent decide what the app may do.', choose: 'Choose an agent', none: 'No agent can be used yet. Add one and choose what it may do.', add: 'Add agent', replaces: 'This agent is in use. Its token or connected app stops working at once.', allow: 'Allow', cancel: 'Cancel', leaving: 'Going back to the app…',
     broken: 'This request to connect can’t be used', cancelled: 'Nothing was connected. You can close this page.',
   });
   const asked = (name: string) => page.url.searchParams.get(name) ?? '';
@@ -26,7 +26,11 @@
   const agents = createQuery(agentsOptions);
   const usable = $derived((agents.data ?? []).filter((agent) => !agent.paused));
   let picked = $state<number>();
-  const chosen = $derived(usable.find(({ id }) => id === picked) ?? usable[0]);
+  // Only the first choice is made for people: when that agent goes away, no other one takes its place unasked.
+  $effect(() => {
+    picked ??= usable[0]?.id;
+  });
+  const chosen = $derived(usable.find(({ id }) => id === picked));
   let adding = $state(false);
   let working = $state(false);
   let step = $state<'asking' | 'leaving' | 'cancelled'>('asking');
@@ -62,12 +66,12 @@
         <Notice type="warning">{t('only')}</Notice>
         <Load query={agents} rows={2}>
           {#snippet children()}
-            {#if chosen}
+            {#if usable.length}
               <div>
-                <Select label={t('agent')} help={t('agentHelp')} options={usable.map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => chosen.id, (id) => (picked = id)} />
-                <div class="mt-2"><PolicySummary policy={readPolicy(chosen.policy)} /></div>
+                <Select label={t('agent')} help={t('agentHelp')} options={[...(chosen ? [] : [{ value: 0, label: t('choose'), disabled: true }]), ...usable.map(({ id, name }) => ({ value: id, label: name }))]} bind:value={() => chosen?.id ?? 0, (id) => (picked = id)} />
+                {#if chosen}<div class="mt-2"><PolicySummary policy={readPolicy(chosen.policy)} /></div>{/if}
               </div>
-              {#if chosen.has_token}<Notice>{t('replaces')}</Notice>{/if}
+              {#if chosen?.has_token}<Notice>{t('replaces')}</Notice>{/if}
             {:else}<p class="text-[13px]">{t('none')}</p>{/if}
             <div class="flex flex-wrap gap-2">
               {#if chosen}<button type="button" class="btn btn-primary" disabled={working} onclick={allow}>{t('allow')}</button>{/if}

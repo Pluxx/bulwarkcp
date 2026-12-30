@@ -57,12 +57,14 @@
       second_target_id: draft.twice && (!second ? t('noTarget') : second === draft.target_id ? t('same') : secondReason && t(`refused_${secondReason}`)), ...keepProblems(draft),
     })) return;
     const schedule = { target_id: draft.target_id, hour: draft.hour, keep_daily: draft.keep_daily!, keep_weekly: draft.keep_weekly!, keep_monthly: draft.keep_monthly!, format: draft.format, second_target_id: second };
+    const sent = $state.snapshot(draft);
     const password = zipped ? zipPasswordOf(draft.zip, chosen) : {};
     const saving = await ok(api.PUT('/sites/{site_id}/backup-plan', { params: { path: { site_id: siteId } }, body: { ...schedule, ...password, enabled: draft.enabled } }));
     made = saving.zip_password;
-    if (zipped) encrypted = draft.zip !== 'none';
-    Object.assign(draft, { zip: encrypted ? 'keep' : draft.zip, zip_password: '' });
-    saved = JSON.stringify(draft);
+    if (zipped) encrypted = sent.zip !== 'none';
+    const now = { zip: encrypted ? ('keep' as const) : sent.zip, zip_password: '' };
+    if (draft.zip === sent.zip && draft.zip_password === sent.zip_password) Object.assign(draft, now);
+    saved = JSON.stringify({ ...sent, ...now });
     const shared = made ?? password.zip_password;
     const added = everywhere && draft.enabled && without ? (await ok(api.POST('/backup-plans', { body: { ...schedule, second_target_id: second || undefined, ...(shared && { zip_password: shared }) } }))).length : 0;
     toast(added ? t('savedAll', { count: added + 1 }) : t('saved'), { type: 'success' });

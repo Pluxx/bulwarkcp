@@ -3,6 +3,22 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.26 (2026-12-30)
+
+### General
+- An audit of the pages in the browser. No way was found for content of others to run as code. What it did find is fixed.
+
+### Bug fixes
+- Files: "Delete for good" names what is deleted. Chosen files that the filter hides were deleted without a word about them
+- Settings of sites, stacks and apps, and backup schedules: what you type while they are being saved is no longer lost or taken for saved
+- Connecting an app: if the chosen agent is paused or deleted meanwhile, you choose again. The panel took another agent by itself
+- Coding consoles: changing the sleep time no longer replaces an email address in the name by its shortened form
+- Passwords and tokens that are shown only once stay on screen if you are signed out in another tab
+- `bulwarkcp restore-panel` refuses while important work runs, such as the restore of a site, which would be left half done
+
+### Security
+- Coding consoles: saved prompts belong to the person who saved them, also if several people use the same browser. Prompts from before this version go to whoever opens a console there first
+
 ## 0.1.25 (2026-12-30)
 
 ### General

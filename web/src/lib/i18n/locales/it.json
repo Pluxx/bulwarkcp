@@ -2567,8 +2567,6 @@
    "removeManyBody": "Vanno nel cestino e possono essere ripristinate per 7 giorni.",
    "removedMany": "{count} voci spostate nel cestino",
    "forever": "Eliminare definitivamente",
-   "foreverTitle": "Eliminare definitivamente?",
-   "foreverBody": "Ciò che hai scelto viene eliminato ora e non può essere recuperato.",
    "deletedForever": "Una voce eliminata|{count} voci eliminate",
    "trash": "Cestino",
    "notTrashed": "Alcune voci non sono potute andare nel cestino, ad esempio perché il disco è pieno.",
@@ -2585,7 +2583,10 @@
    "noFolder": "Non è stato possibile creare la cartella {name}: {reason}",
    "projects": "Progetti",
    "toProjects": "Apri i progetti",
-   "compare": "Confronta"
+   "compare": "Confronta",
+   "foreverOne": "Eliminare definitivamente “{name}”?",
+   "foreverMany": "Eliminare definitivamente {count} elementi?",
+   "foreverNames": "Viene eliminato ora e non si può recuperare: {names}"
   },
   "sites.fileSearch": {
    "title": "Cerca testo nei file",
@@ -3895,7 +3896,8 @@
    "broken": "Questa richiesta di connessione non può essere usata",
    "cancelled": "Non è stato connesso nulla. È possibile chiudere questa pagina.",
    "add": "Aggiungi agente",
-   "cancel": "Annulla"
+   "cancel": "Annulla",
+   "choose": "Scegli un agente"
   },
   "assistant.ask": {
    "ask": "Chiedi all’assistente",
@@ -6166,10 +6168,11 @@
    "close": "Chiudere",
    "emptyTitle": "Svuotare il cestino?",
    "emptyBody": "Tutto ciò che è nel cestino viene eliminato definitivamente.",
-   "removeTitle": "Eliminare definitivamente?",
-   "removeBody": "Ciò che hai scelto non può essere recuperato.",
    "tooMany": "Sceglierne al massimo 200 alla volta.",
-   "projectsIntro": "I file eliminati qui restano 7 giorni. Quelli eliminati in una console spariscono subito."
+   "projectsIntro": "I file eliminati qui restano 7 giorni. Quelli eliminati in una console spariscono subito.",
+   "foreverOne": "Eliminare definitivamente “{name}”?",
+   "foreverMany": "Eliminare definitivamente {count} elementi?",
+   "foreverNames": "Viene eliminato ora e non si può recuperare: {names}"
   },
   "coding.keys": {
    "title": "Chiavi di deploy",

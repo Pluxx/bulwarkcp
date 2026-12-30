@@ -152,6 +152,11 @@ func undoRestore(ctx context.Context, ask *prompter, o restoreOptions) error {
 	if !o.yes && !ask.yes("Go back to the panel from before the last restore? What was changed since is lost.") {
 		return errors.New("nothing was changed")
 	}
+	if err := noWork(ctx); errors.Is(err, errWork) {
+		return err
+	} else if err != nil { // a broken panel may be the reason to go back
+		fmt.Println("Going back without knowing whether work is running: " + oneLine(err.Error()))
+	}
 	id, err := server.UndoPanelRestore(ctx)
 	if err != nil {
 		return err
@@ -167,6 +172,25 @@ func undoRestore(ctx context.Context, ask *prompter, o restoreOptions) error {
 	return nil
 }
 
+var errWork = errors.New("nothing was changed, because this would be left half done, and the other panel wouldn't know")
+
+// noWork keeps the panel from being exchanged in the middle of a job, such as the restore of a site.
+func noWork(ctx context.Context) error {
+	out, err := server.PanelStep(ctx, "work", nil)
+	if err != nil {
+		return fmt.Errorf("look for running work: %w", err)
+	}
+	return refuseWork(out)
+}
+
+func refuseWork(titles string) error {
+	titles = strings.TrimSpace(titles)
+	if titles == "" {
+		return nil
+	}
+	return fmt.Errorf("%w:\n%s\nWait for its end or cancel it in the panel. If it hangs: systemctl restart bulwarkcp-worker", errWork, titles)
+}
+
 func bringPanelBack(ctx context.Context, ask *prompter, o restoreOptions) error {
 	if last, err := panelrestore.Last(); err != nil || last != nil && last.Outcome == panelrestore.Broken { // another one would replace the last good state
 		return errors.Join(err, fmt.Errorf("the last restore could not be undone completely. Run bulwarkcp restore-panel --undo first. If that can't help, move %s away", panelrestore.Dir))
@@ -177,6 +201,9 @@ func bringPanelBack(ctx context.Context, ask *prompter, o restoreOptions) error 
 	}
 	if used, err := strconv.Atoi(strings.TrimSpace(out)); err != nil || used > 0 && !o.replace {
 		return errors.Join(err, errors.New("this panel already has sites or stacks. The backup would replace what it knows about them; if you want that, add --replace"))
+	}
+	if err := noWork(ctx); err != nil {
+		return err
 	}
 	place, err := ask.storage(o.repository)
 	if err != nil {
@@ -212,6 +239,9 @@ func bringPanelBack(ctx context.Context, ask *prompter, o restoreOptions) error 
 	}
 	if ctx.Err() != nil {
 		return errors.New("cancelled, nothing was changed")
+	}
+	if err := noWork(ctx); err != nil { // the questions may have taken a while
+		return err
 	}
 	id, err := server.StartPanelRestore(context.WithoutCancel(ctx), version)
 	if err != nil {
@@ -619,6 +649,12 @@ func restoreStep(args []string) error {
 		return checkHealth(ctx, p, args[1])
 	case args[0] == "used":
 		return printUse(ctx, st)
+	case args[0] == "work":
+		work, err := jobs.ImportantWork(ctx, st)
+		for _, title := range work {
+			fmt.Println(oneLine(title))
+		}
+		return err
 	case args[0] == "restic":
 		_, err := p.deps().Agent.ComponentInstall(ctx, ops.ComponentInstallIn{Component: "restic"})
 		return err

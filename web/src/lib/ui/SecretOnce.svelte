@@ -1,6 +1,7 @@
 <script lang="ts">
   import { messages } from '#lib/i18n/index.ts';
   import { saveText } from '#lib/save.ts';
+  import { session } from '#lib/session.svelte.ts';
   import CopyButton from './CopyButton.svelte';
   import Icon from './Icon.svelte';
 
@@ -8,6 +9,7 @@
   /** A secret or a list of codes that the server shows only this once. With `file`, its name, it can also be saved and printed. */
   let { label, value, note = t('once'), file }: { label: string; value: string | string[]; note?: string; file?: string } = $props();
   let taken = $state(false);
+  $effect(() => (taken ? undefined : session.stay())); // the session may end meanwhile
   const text = $derived(Array.isArray(value) ? value.join('\n') : value);
 
   function download() {

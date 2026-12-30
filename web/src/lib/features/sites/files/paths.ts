@@ -66,3 +66,6 @@ export function parseMatch(match: string): Match {
   const parts = /^(.*?):(\d+):(.*)$/.exec(match);
   return parts ? { path: parts[1]!, line: Number(parts[2]), text: parts[3]!.trim() } : { path: match, line: 0, text: '' };
 }
+
+/** The first five, for questions. */
+export const shortList = (names: string[]) => names.slice(0, 5).join(', ') + (names.length > 5 ? ', …' : '');

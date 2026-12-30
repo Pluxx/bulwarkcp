@@ -52,3 +52,11 @@ export class Draft<T extends object> {
     this.#base = { ...this.#base, [key]: value };
   }
 }
+
+type Variable = { name: string; value: string; stored: boolean };
+
+/** Variables after `sent` was stored: their values are gone from the page, those typed meanwhile stay. */
+export function afterSaving(now: Variable[], sent: Variable[]): Variable[] {
+  const wasSent = (row: Variable) => sent.some(({ name, value }) => name === row.name && value === row.value);
+  return now.filter((row) => row.name || !wasSent(row)).map((row) => (wasSent(row) ? { name: row.name, value: '', stored: true } : row));
+}

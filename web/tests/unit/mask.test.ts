@@ -21,6 +21,7 @@ test('answers hide addresses in what is only shown, also in English', () => {
   expect(translateAnswer({ actor: 'owner@example.com (token x)', detail: { by: 1 }, user: { email: 'owner@example.com' }, hits: [{ href: '/users', title: 'A', detail: 'dev@example.com' }] }))
     .toEqual({ actor: 'ow***r@e***e.com (token x)', detail: { by: 1 }, user: { email: 'owner@example.com' }, hits: [{ href: '/users', title: 'A', detail: 'd***@e***e.com' }] });
   expect(translateAnswer({ buttons: [{ label: 'Ban', args: { target: 'steve@survival.example' } }] })).toEqual({ buttons: [{ label: 'Ban', args: { target: 'steve@survival.example' } }] });
+  expect(translateAnswer({ title: 'bob@example.com', sleep_minutes: 0 })).toEqual({ title: 'bob@example.com', sleep_minutes: 0 }); // a form sends it back
   expect(serverText('Somebody guesses the sign-in codes of owner@example.com')).not.toContain('owner@');
 });
 

@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { messages } from '#lib/i18n/index.ts';
   import { saveText } from '#lib/save.ts';
+  import { session } from '#lib/session.svelte.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import CopyButton from '#lib/ui/CopyButton.svelte';
   import Dialog from '#lib/ui/Dialog.svelte';
@@ -17,6 +19,7 @@
   let { name, repository, label: own, password, publicKey, ondone }: { name: string; repository?: string; label?: string; password: string; publicKey?: string; ondone: () => void } = $props();
   const label = $derived(own ?? (repository ? t('password', { name }) : t('zipPassword', { name })));
   let stored = $state(false);
+  onMount(() => session.stay()); // the session may end meanwhile
 
   const download = () => saveText(
     `backup-password-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`,

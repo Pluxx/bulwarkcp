@@ -20,6 +20,8 @@ export function asPaste(text: string, bracketed: boolean): string {
 }
 
 const PROMPTS = 'bcp.prompts';
+/** Of one person, as others may use the same browser. */
+const promptsOf = (userId: number) => `${PROMPTS}.${userId}`;
 const MAX_PROMPTS = 30;
 
 /** The newest first; one that is saved again moves to the top. */
@@ -28,18 +30,23 @@ export function withPrompt(list: readonly string[], text: string): string[] {
   return prompt ? [prompt, ...list.filter((one) => one !== prompt)].slice(0, MAX_PROMPTS) : [...list];
 }
 
-export function loadPrompts(): string[] {
+export function loadPrompts(userId: number): string[] {
   try {
-    const list: unknown = JSON.parse(localStorage.getItem(PROMPTS) ?? '[]');
+    const shared = localStorage.getItem(PROMPTS); // until 0.1.25: they go to whoever opens a console first, and to nobody else
+    if (shared !== null) {
+      if (localStorage.getItem(promptsOf(userId)) === null) localStorage.setItem(promptsOf(userId), shared);
+      localStorage.removeItem(PROMPTS);
+    }
+    const list: unknown = JSON.parse(localStorage.getItem(promptsOf(userId)) ?? '[]');
     return Array.isArray(list) ? list.filter((one) => typeof one === 'string').slice(0, MAX_PROMPTS) : [];
   } catch {
     return []; // storage is blocked or holds something else
   }
 }
 
-export function storePrompts(list: readonly string[]): void {
+export function storePrompts(userId: number, list: readonly string[]): void {
   try {
-    localStorage.setItem(PROMPTS, JSON.stringify(list));
+    localStorage.setItem(promptsOf(userId), JSON.stringify(list));
   } catch {
     // Then they hold until the page closes.
   }

@@ -2567,8 +2567,6 @@
    "removeManyBody": "휴지통으로 이동하며 7일 동안 복원할 수 있습니다.",
    "removedMany": "항목 {count}개를 휴지통으로 이동했습니다",
    "forever": "영구 삭제",
-   "foreverTitle": "영구 삭제할까요?",
-   "foreverBody": "선택한 항목은 즉시 삭제되며 되돌릴 수 없습니다.",
    "deletedForever": "항목 {count}개 삭제됨",
    "trash": "휴지통",
    "notTrashed": "디스크가 가득 찬 경우 등으로 일부 항목을 휴지통으로 보내지 못했습니다.",
@@ -2585,7 +2583,10 @@
    "noFolder": "‘{name}’ 폴더를 만들지 못했습니다: {reason}",
    "projects": "프로젝트",
    "toProjects": "프로젝트 열기",
-   "compare": "비교"
+   "compare": "비교",
+   "foreverOne": "“{name}”을(를) 영구 삭제할까요?",
+   "foreverMany": "항목 {count}개를 영구 삭제할까요?",
+   "foreverNames": "지금 삭제되며 되돌릴 수 없습니다: {names}"
   },
   "sites.fileSearch": {
    "title": "파일에서 텍스트 찾기",
@@ -3895,7 +3896,8 @@
    "broken": "이 연결 요청은 사용할 수 없습니다",
    "cancelled": "아무것도 연결되지 않았습니다. 이 페이지를 닫아도 됩니다.",
    "add": "에이전트 추가",
-   "cancel": "취소"
+   "cancel": "취소",
+   "choose": "에이전트 선택"
   },
   "assistant.ask": {
    "ask": "어시스턴트에게 질문",
@@ -6166,10 +6168,11 @@
    "close": "닫기",
    "emptyTitle": "휴지통을 비울까요?",
    "emptyBody": "휴지통의 모든 항목이 영구 삭제됩니다.",
-   "removeTitle": "영구 삭제할까요?",
-   "removeBody": "선택한 항목은 되돌릴 수 없습니다.",
    "tooMany": "한 번에 최대 200개까지 선택할 수 있습니다.",
-   "projectsIntro": "여기서 삭제한 파일은 7일 동안 남습니다. 콘솔에서 삭제한 파일은 바로 사라집니다."
+   "projectsIntro": "여기서 삭제한 파일은 7일 동안 남습니다. 콘솔에서 삭제한 파일은 바로 사라집니다.",
+   "foreverOne": "“{name}”을(를) 영구 삭제할까요?",
+   "foreverMany": "항목 {count}개를 영구 삭제할까요?",
+   "foreverNames": "지금 삭제되며 되돌릴 수 없습니다: {names}"
   },
   "coding.keys": {
    "title": "배포 키",

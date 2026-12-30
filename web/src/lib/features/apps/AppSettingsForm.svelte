@@ -2,7 +2,7 @@
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
-  import { Draft } from '#lib/draft.svelte.ts';
+  import { afterSaving, Draft } from '#lib/draft.svelte.ts';
   import { refreshSite } from '#lib/features/sites/actions.ts';
   import { guardLeave } from '#lib/features/sites/leave.ts';
   import { Form } from '#lib/form.svelte.ts';
@@ -30,7 +30,8 @@
   let oldValues = $state(false);
 
   const form = new Form(async () => {
-    const draft = input.value;
+    const now = input.value;
+    const draft = $state.snapshot(now) as typeof now;
     if (!form.check(problemsOf(draft, details.registry_password_set))) return;
     const drop = details.config.database && !draft.config.database;
     if (drop && !(await confirmAction({ title: t('dropTitle', { name: app.name }), body: t('dropBody'), action: t('drop'), danger: true, typed: app.name }))) return;
@@ -41,9 +42,9 @@
     await startJob(atField(ok(api.PUT('/sites/{site_id}/container-app', { params, body: { ...inputOf(draft), ...(drop && { delete_database: true }) } }))), { log: true });
     oldValues ||= app.release > 0 && details.env.some((name) => draft.env.find((row) => row.name === name)?.value !== '');
     // Values were stored: from now on they are only kept or replaced.
-    draft.registry_password = '';
-    draft.env = draft.env.filter(({ name }) => name).map(({ name }) => ({ name, value: '', stored: true }));
-    input.saved();
+    if (now.registry_password === draft.registry_password) now.registry_password = '';
+    now.env = afterSaving(now.env, draft.env);
+    input.saved({ ...draft, registry_password: '', env: afterSaving(draft.env, draft.env) });
     await refreshSite(app.site_id);
   }, FIELDS);
 </script>

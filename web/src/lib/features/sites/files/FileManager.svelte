@@ -29,7 +29,7 @@
   import FetchDialog from './FetchDialog.svelte';
   import FileSearch from './FileSearch.svelte';
   import { folderKey, folderOptions, readAhead } from './folders.ts';
-  import { editable, isZip, join, nameOf, originOf, parentOf, ROOT, trailOf, viewable, type Entry } from './paths.ts';
+  import { editable, isZip, join, nameOf, originOf, parentOf, ROOT, shortList, trailOf, viewable, type Entry } from './paths.ts';
   import { letters, octal, presetOf, tooOpen } from './permissions.ts';
   import PermissionsDialog from './PermissionsDialog.svelte';
   import { fileSource } from './source.ts';
@@ -44,7 +44,7 @@
     gone: 'This folder does not exist', goneText: 'It was moved or deleted.', toRoot: 'Open the site files', projects: 'Projects', toProjects: 'Open the projects',
     putBack: 'Put back', putBackTitle: 'Replace “{path}”?', putBackBody: 'The site has something there already. It is replaced by the one from the backup and cannot be brought back.', putBackDone: '“{path}” is back in its place', putBackNoFolder: 'The folder “{folder}” no longer exists in the site. Create it first, or put the whole folder back.', openFolder: 'Open folder',
     removeTitle: 'Delete “{name}”?', removeFile: 'The file goes to the trash and can be restored for 7 days.', removeFolder: 'The folder and everything in it go to the trash and can be restored for 7 days.', removed: '“{name}” moved to the trash',
-    removeManyTitle: 'Delete {count} entries?', removeManyBody: 'They go to the trash and can be restored for 7 days.', removedMany: '{count} entries moved to the trash', forever: 'Delete for good', foreverTitle: 'Delete for good?', foreverBody: 'What you chose is deleted now and cannot be brought back.', deletedForever: 'One entry deleted|{count} entries deleted', trash: 'Trash', notTrashed: 'Some entries could not go to the trash, for example because the disk is full.', deleteAnyway: 'Delete them for good',
+    removeManyTitle: 'Delete {count} entries?', removeManyBody: 'They go to the trash and can be restored for 7 days.', removedMany: '{count} entries moved to the trash', forever: 'Delete for good', foreverOne: 'Delete “{name}” for good?', foreverMany: 'Delete {count} entries for good?', foreverNames: 'Deleted now and cannot be brought back: {names}', deletedForever: 'One entry deleted|{count} entries deleted', trash: 'Trash', notTrashed: 'Some entries could not go to the trash, for example because the disk is full.', deleteAnyway: 'Delete them for good',
     chosen: 'One entry chosen|{count} entries chosen', tooMany: 'Choose at most 200 at once.', compare: 'Compare', move: 'Move', pack: 'Pack into a zip', clear: 'Choose none', moved: 'One entry moved|{count} entries moved', uploadFolder: 'Upload folder', skipped: 'One name is not allowed and was left out: {names}|{count} names are not allowed and were left out, such as {names}', tooLarge: 'A folder may have at most {count} files and folders. Upload it as a zip instead.', noFolder: 'The folder {name} could not be created: {reason}',
     replaceTitle: 'Replace existing files?', replaceBody: 'one file with the same name exists in this folder and will be replaced: {names}|{count} files with the same names exist in this folder and will be replaced: {names}', replace: 'Replace', folderClash: 'A folder named “{name}” exists here, so this file was not uploaded.',
     keys: 'Keyboard: arrow keys move, Enter opens, Space chooses, Ctrl+A chooses all, Backspace goes up, F2 renames, Delete deletes, Shift+Delete deletes for good.',
@@ -120,7 +120,7 @@
     const [name] = names;
     const entry = query.data?.entries.find((one) => one.name === name);
     const question = permanent
-      ? { title: t('foreverTitle'), body: t('foreverBody'), action: t('forever') }
+      ? { title: names.length === 1 ? t('foreverOne', { name: name! }) : t('foreverMany', { count: names.length }), body: t('foreverNames', { names: shortList(names) }), action: t('forever') }
       : names.length === 1
         ? { title: t('removeTitle', { name: name! }), body: t(entry?.dir && !entry.link ? 'removeFolder' : 'removeFile'), action: t('remove') }
         : { title: t('removeManyTitle', { count: names.length }), body: t('removeManyBody'), action: t('remove') };
@@ -189,7 +189,7 @@
       return false;
     });
     const clashes = sendable.filter(({ name }) => entries.has(name)).map(({ name }) => name);
-    if (clashes.length && !(await confirmAction({ title: t('replaceTitle'), body: t('replaceBody', { count: clashes.length, names: clashes.slice(0, 5).join(', ') + (clashes.length > 5 ? ', …' : '') }), action: t('replace'), danger: true }))) return;
+    if (clashes.length && !(await confirmAction({ title: t('replaceTitle'), body: t('replaceBody', { count: clashes.length, names: shortList(clashes) }), action: t('replace'), danger: true }))) return;
     if (sendable.length) uploads.add(sendable, target, clashes);
   }
   /** Creates the folders first, because an upload does not. */

@@ -234,3 +234,61 @@ test('a fix can be started again only when its job is over', async ({ page, star
   await expect(fix).toBeDisabled();
   await expect(fix).toBeEnabled({ timeout: 10_000 });
 });
+
+test('what is typed while the settings are saved stays', async ({ page, start }) => {
+  await start();
+  await page.goto('/sites/1/settings');
+  const domains = page.getByLabel('Domains of this site');
+  await domains.fill('shop.example.com\nfirst.example.com');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/sites/1', async (route) => {
+    if (route.request().method() === 'PUT') await held;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await domains.fill('shop.example.com\nfirst.example.com\nsecond.example.com');
+  const saved = page.waitForResponse((response) => response.request().method() === 'PUT');
+  release();
+  await saved;
+  await expect.poll(async () => (await get(page, '/sites/1')).config.domains).toEqual(['shop.example.com', 'first.example.com']);
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeEnabled();
+  await expect(domains).toHaveValue(/second\.example\.com/);
+});
+
+test('a password that is shown once stays when the session ends in another tab', async ({ page, start }) => {
+  await start();
+  await page.goto('/backups/targets');
+  await page.getByRole('button', { name: 'Add target' }).click();
+  await dialog(page).getByLabel('Name', { exact: true }).fill('Offsite');
+  await dialog(page).getByLabel('Address').fill('https://s3.example.net/offsite');
+  await dialog(page).getByLabel('Access key ID').fill('AK');
+  await dialog(page).getByLabel('Secret access key', { exact: true }).fill('SK');
+  await confirmIdentity(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/backup-targets', async (route) => {
+    if (route.request().method() === 'GET') await held;
+    await route.continue();
+  });
+  await dialog(page).getByRole('button', { name: 'Add target' }).click();
+  const once = page.getByRole('dialog', { name: 'Store this password now' });
+  await expect(once).toBeVisible();
+  await elsewhere(page, 'post', '/logout', {});
+  const noticed = page.waitForResponse('**/api/session');
+  release(); // the list of targets now gets the answer that nobody is signed in
+  expect((await (await noticed).json()).state).toBe('anonymous');
+  await expect(once).toBeVisible();
+  await once.getByRole('checkbox').check();
+  await once.getByRole('button', { name: 'Done' }).click();
+  await expect(page).toHaveURL(/login/);
+});
+
+test('deleting for good names what goes', async ({ page, start }) => {
+  await start();
+  await page.goto('/sites/1/files');
+  await settled(page);
+  await page.locator('[data-entry="README.md"]').focus();
+  await page.keyboard.press('Shift+Delete');
+  await expect(dialog(page).getByText('Delete “README.md” for good?')).toBeVisible();
+});

@@ -91,6 +91,7 @@ function walk(value: unknown): void {
   }
   for (const [key, inner] of Object.entries(object)) {
     if (key === 'args') continue; // of a module's button, which sends them back
+    if (key === 'title' && 'sleep_minutes' in object) continue; // the name of a console, which its settings send back
     if (PEOPLE.has(key) && typeof inner === 'string') object[key] = maskEmails(inner);
     else if (!FIELDS.has(key)) walk(inner);
     else if (typeof inner === 'string') object[key] = serverText(inner);

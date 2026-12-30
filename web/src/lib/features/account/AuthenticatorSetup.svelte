@@ -31,16 +31,18 @@
     setup = await ok(api.POST('/account/totp/begin'));
   });
   onMount(() => void start.submit());
-  onDestroy(() => (session.staying = false));
+  let release = () => {};
+  onDestroy(() => release());
   function finish() {
-    session.staying = false;
+    codes = setup = undefined;
+    release();
     ondone();
   }
   const form = new Form(async () => {
     const digits = code.replace(/\s/g, '');
     if (!form.check({ code: !/^\d{6}$/.test(digits) && t('none') })) return;
     const answer = await ok(api.POST('/account/totp/confirm', { body: { code: digits } }));
-    session.staying = true;
+    release = session.stay();
     codes = answer.codes;
     await refreshSession(); // new session, new CSRF token
   }, ['code']);
