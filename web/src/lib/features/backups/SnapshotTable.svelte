@@ -2,8 +2,7 @@
   import { api, ok } from '#lib/api/client.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
   import { bytes, dateTime } from '#lib/format.ts';
-  import { confirmIdentity } from '#lib/reauth.svelte.ts';
-  import { allowed, identityConfirmed } from '#lib/session.svelte.ts';
+  import { allowed, confirmDownload } from '#lib/session.svelte.ts';
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import State from '#lib/ui/State.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -41,12 +40,6 @@
   ];
 
   /** A link can't ask who is there, so that happens before the browser follows it. */
-  async function download(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
-    if (identityConfirmed()) return;
-    event.preventDefault();
-    const link = event.currentTarget;
-    if (await confirmIdentity()) link.click();
-  }
 </script>
 
 {#snippet taken(snapshot: Snapshot)}
@@ -61,7 +54,7 @@
 {#snippet actions(snapshot: Snapshot)}
   {const time = $derived(dateTime(takenAt(snapshot)))}
   <span class="inline-flex justify-end gap-2">
-    {#if snapshot.download && allowed('downloadBackup')}<a class="btn btn-sm btn-icon" href={zipUrl(siteId, snapshot, place)} download={snapshot.file ?? ''} onclick={download} aria-label={t('downloadOf', { time })}><Icon name="download" /></a>{/if}
+    {#if snapshot.download && allowed('downloadBackup')}<a class="btn btn-sm btn-icon" href={zipUrl(siteId, snapshot, place)} download={snapshot.file ?? ''} onclick={confirmDownload} aria-label={t('downloadOf', { time })}><Icon name="download" /></a>{/if}
     {#if allowed('restoreBackup')}<button type="button" class="btn btn-sm" aria-label={t('restoreOf', { time })} onclick={() => onrestore(snapshot)}>{t('restore')}</button>{/if}
     {#if items(snapshot).length}<Menu label={t('more', { time })} items={items(snapshot)} />{/if}
   </span>

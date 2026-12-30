@@ -62,6 +62,9 @@ func TestStartAfterAKill(t *testing.T) {
 	restored, copied := newSite(t, r, "restored"), newSite(t, r, "copied")
 	enqueued(t, r, Spec{Kind: "backup.restore", SiteID: &restored.ID, Args: RestoreArgs{InPlace: true, Files: true}})
 	enqueued(t, r, Spec{Kind: "backup.restore", SiteID: &copied.ID, Args: RestoreArgs{Files: true}})
+	suspended := newSite(t, r, "suspended")
+	execSQL(t, r.Deps, "UPDATE sites SET state = 'suspended' WHERE id = ?", suspended.ID)
+	enqueued(t, r, Spec{Kind: "site.suspend", SiteID: &suspended.ID, Args: SiteArgs{SiteID: suspended.ID}})
 	execSQL(t, r.Deps, "UPDATE jobs SET state = 'running'")
 
 	if err := pickUpInterrupted(t.Context(), r.Deps); err != nil {
@@ -88,10 +91,13 @@ func TestStartAfterAKill(t *testing.T) {
 			t.Errorf("%s: %s %q", got.Name, got.State, got.LastError)
 		}
 	}
+	if got := stateOf(t, r, suspended); got.State != "suspended" || got.LastError == "" { // the server may still show it
+		t.Errorf("%s %q", got.State, got.LastError)
+	}
 	if d, err := r.Store.GetDatabase(t.Context(), database.ID); err != nil || d.State != DatabaseFailed {
 		t.Errorf("%v %s", err, d.State)
 	}
-	if n, err := r.Store.FailInterruptedJobs(t.Context(), db.FailInterruptedJobsParams{Error: interruptedText, FinishedAt: 1}); err != nil || n != 8 {
+	if n, err := r.Store.FailInterruptedJobs(t.Context(), db.FailInterruptedJobsParams{Error: interruptedText, FinishedAt: 1}); err != nil || n != 9 {
 		t.Fatal(n, err)
 	}
 	for _, j := range jobsIn(t, r.Deps, "failed") {

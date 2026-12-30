@@ -125,3 +125,29 @@ func TestWorkspaceSandbox(t *testing.T) {
 		}
 	}
 }
+
+func TestOldAndUnfinishedVersionsGo(t *testing.T) {
+	base := t.TempDir()
+	for _, name := range []string{"1.0", "1.1", ".new-123"} {
+		if err := os.MkdirAll(filepath.Join(base, name, "bin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func() string {
+		entries, err := os.ReadDir(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all []string
+		for _, e := range entries {
+			all = append(all, e.Name())
+		}
+		return strings.Join(all, " ")
+	}
+	if err := errors.Join(switchTool(base, "1.1"), dropOtherVersions(base, "1.1")); err != nil || names() != ".new-123 1.1 current" {
+		t.Errorf("%s %v", names(), err)
+	}
+	if err := dropUnfinished(base, ".new-"); err != nil || names() != "1.1 current" {
+		t.Errorf("%s %v", names(), err)
+	}
+}

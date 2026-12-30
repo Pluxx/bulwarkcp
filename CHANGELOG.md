@@ -3,6 +3,27 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.23 (2026-12-30)
+
+### General
+- A security audit of the whole panel, API and root agent. It found one medium and several low problems, all fixed.
+
+### Changes
+- Downloading a database dump asks for a confirmation, like the password of a database and the download of a backup
+
+### Bug fixes
+- Sites: after two changes in a row that the server refused, the panel could show settings that the server never got, such as an IP allow list. The panel now applies the settings it goes back to, and marks the site as failed if that doesn't work
+- Sites: a refused change of domains marks the site as failed if another site took the old domain meanwhile
+- Sites: if the panel is killed while it changes or suspends a site, the site says so
+- Deploys: a refused deploy no longer undoes settings that were saved at the same moment
+- Agents: an update of a program stays installed if its old version can't be deleted
+- Leftovers of downloads that were cut off are deleted at the next installation
+
+### Security
+- Sites and workspaces could see names, commands and times of other services through systemd, and who is signed in to the server
+- Containers can't make the panel wait by swapping a settings file for a pipe
+- Agents: the rules that keep workspaces off the ports of others are checked at each start of a console
+
 ## 0.1.22 (2026-12-30)
 
 ### General

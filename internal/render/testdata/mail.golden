@@ -184,8 +184,8 @@ RemoveIPC=yes
 PrivateIPC=yes
 # PrivateDevices= still shares this folder, which every user of the server can write to.
 TemporaryFileSystem=/dev/shm:mode=1777
-# Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus.
-InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/etc/systemd/system
+# Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus and Varlink.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/run/systemd/units -/run/systemd/transient -/run/systemd/io.systemd.Manager -/run/systemd/io.systemd.Login -/etc/systemd/system
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM
@@ -246,7 +246,7 @@ CapabilityBoundingSet=
 AmbientCapabilities=
 TemporaryFileSystem=/boot:ro /etc:ro /media:ro /mnt:ro /opt:ro /run:ro /srv:ro /usr:ro /var:ro
 BindReadOnlyPaths=/usr/lib/bulwarkcp/bulwarkcp-mail -/etc/ssl/certs -/usr/share/ca-certificates -/usr/local/share/ca-certificates -/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf
-InaccessiblePaths=/sys -/etc/bulwarkcp -/var/lib/bulwarkcp -/var/log -/srv -/run/bulwarkcp -/run/bulwarkcp-api -/run/bulwarkcp-site -/run/dbus
+InaccessiblePaths=/sys -/etc/bulwarkcp -/var/lib/bulwarkcp -/var/log -/srv -/run/bulwarkcp -/run/bulwarkcp-api -/run/bulwarkcp-site -/run/dbus -/run/systemd/units -/run/systemd/transient -/run/systemd/io.systemd.Manager -/run/systemd/io.systemd.Login
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

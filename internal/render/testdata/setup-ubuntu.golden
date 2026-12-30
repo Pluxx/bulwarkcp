@@ -436,8 +436,8 @@ RemoveIPC=yes
 PrivateIPC=yes
 # PrivateDevices= still shares this folder, which every user of the server can write to.
 TemporaryFileSystem=/dev/shm:mode=1777
-# Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus.
-InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/etc/systemd/system
+# Who signed in to the server, and from where. The units of others tell their names and commands, also through D-Bus and Varlink.
+InaccessiblePaths=-/run/utmp -/var/log/wtmp -/var/log/lastlog -/var/log/btmp -/var/lib/wtmpdb -/var/lib/lastlog -/run/systemd/sessions -/run/systemd/users -/run/systemd/seats -/run/dbus -/run/systemd/units -/run/systemd/transient -/run/systemd/io.systemd.Manager -/run/systemd/io.systemd.Login -/etc/systemd/system
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallErrorNumber=EPERM

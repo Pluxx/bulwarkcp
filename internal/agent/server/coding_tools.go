@@ -145,6 +145,9 @@ func installUnpacked(ctx context.Context, tool coding.Tool) (err error) {
 	if err := os.MkdirAll(base, 0o755); err != nil {
 		return err
 	}
+	if err := dropUnfinished(base, ".new-"); err != nil {
+		return err
+	}
 	dir, err := os.MkdirTemp(base, ".new-") // not in /tmp, which can be in memory
 	if err != nil {
 		return err
@@ -184,7 +187,22 @@ func installUnpacked(ctx context.Context, tool coding.Tool) (err error) {
 	if err := tryTool(ctx, tool, target); err != nil {
 		return err
 	}
-	return switchTool(base, version)
+	if err := switchTool(base, version); err != nil {
+		return err
+	}
+	if err := dropOtherVersions(base, version); err != nil { // the new one is in use already, so this is no failure
+		progress(ctx, "An old version of %s could not be deleted: %v", tool.Name, err)
+	}
+	return nil
+}
+
+// dropUnfinished deletes what an installation left that was cut off. The caller holds the lock of these installations.
+func dropUnfinished(base, prefix string) error {
+	left, err := filepath.Glob(filepath.Join(base, prefix+"*"))
+	for _, dir := range left {
+		err = errors.Join(err, os.RemoveAll(dir))
+	}
+	return err
 }
 
 func tryTool(ctx context.Context, tool coding.Tool, target string) error {
@@ -199,7 +217,7 @@ func tryTool(ctx context.Context, tool coding.Tool, target string) error {
 	return nil
 }
 
-// switchTool lets new consoles use this version. Those that run keep the files of the old one open, also after it is deleted.
+// switchTool lets new consoles use this version. Those that run keep the files of the old one open, also after dropOtherVersions.
 func switchTool(base, version string) error {
 	next := filepath.Join(base, ".link")
 	if err := os.Remove(next); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -208,9 +226,10 @@ func switchTool(base, version string) error {
 	if err := os.Symlink(version, next); err != nil {
 		return err
 	}
-	if err := os.Rename(next, filepath.Join(base, "current")); err != nil { //nolint:forbidigo // a link in a folder of root
-		return err
-	}
+	return os.Rename(next, filepath.Join(base, "current")) //nolint:forbidigo // a link in a folder of root
+}
+
+func dropOtherVersions(base, version string) error {
 	entries, err := os.ReadDir(base)
 	for _, e := range entries {
 		if e.IsDir() && e.Name() != version && !strings.HasPrefix(e.Name(), ".new-") {

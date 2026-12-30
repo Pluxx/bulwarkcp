@@ -2159,6 +2159,7 @@ paths:
       operationId: downloadDump
       summary: Download a database dump
       x-role: developer
+      x-reauth: true
       x-customer: true
       parameters:
       - name: site_id

@@ -14,6 +14,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"bulwarkcp/internal/agent/ops"
@@ -107,11 +108,14 @@ func readConfig(home *os.Root, call configCall) (answer configAnswer, err error)
 	case !st.Mode().IsRegular(): // a link or a pipe of the container
 		return configAnswer{Odd: true}, nil
 	}
-	f, err := home.Open(at)
+	f, err := home.OpenFile(at, os.O_RDONLY|syscall.O_NONBLOCK, 0) // the container may have put a pipe there since, which would block us
 	if err != nil {
 		return answer, err
 	}
 	defer f.Close()
+	if st, err = f.Stat(); err != nil || !st.Mode().IsRegular() {
+		return configAnswer{Odd: true}, err
+	}
 	text, err := io.ReadAll(io.LimitReader(f, maxStackConfig+1))
 	if err != nil {
 		return answer, err

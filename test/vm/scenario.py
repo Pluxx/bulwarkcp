@@ -2296,6 +2296,11 @@ def coding_agents():
     time.sleep(1)
     assert "yes" not in second.run("timeout 3 bash -c 'true </dev/tcp/127.0.0.1/8099' 2>/dev/null && echo y''es"), "workspaces reach each other"
     assert "http.server" not in second.run("ps aux"), "workspaces see each other's processes"
+    for folder in ("units", "transient"):
+        assert "yes" not in second.run(f"ls /run/systemd/{folder} >/dev/null 2>&1 && echo y''es"), f"a workspace reads {folder} of systemd"
+    for name in ("Manager", "Login"):
+        ask = f"import socket; socket.socket(socket.AF_UNIX).connect('/run/systemd/io.systemd.{name}')"
+        assert "yes" not in second.run(f'python3 -c "{ask}" 2>/dev/null && echo y\'\'es'), f"a workspace asks systemd about others ({name})"
     assert awake() == {number, neighbour}, find()
     third = add(other, "shell", "third")
     owner.call("POST", f"/coding/consoles/{third}/terminal", {"cols": 80, "rows": 24}, want=409)  # the limit of a server with 3 GB

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"bulwarkcp/internal/store/db"
@@ -110,6 +111,8 @@ func failHalfDoneSite(ctx context.Context, d *Deps, id int64, kind string) error
 		failSite(ctx, d, id, errors.New("the panel restarted while this copy was made, so it is incomplete. Delete it and make a new one"))
 	case kind == "site.create" && pending:
 		failSite(ctx, d, id, errors.New("the panel restarted while it created this site. Apply its settings again, then add by hand what was to follow, such as its certificate, database or app"))
+	case slices.Contains([]string{"site.apply", "site.suspend", "site.resume"}, kind) && site.State != "trashed":
+		failSite(ctx, d, id, errors.New("the panel restarted while it changed this site, so the server may still have the previous settings. Apply its settings again"))
 	case pending:
 		failSite(ctx, d, id, errors.New("the panel restarted before this site was ready. Apply its settings again"))
 	}

@@ -134,14 +134,22 @@ func applyOrRevert(ctx context.Context, r *Run, a SiteArgs) error {
 				}
 				return nil
 			})
-			if revert != nil {
-				return fmt.Errorf("%w; the previous settings could not be stored back: %w", err, revert)
+			if revert != nil { // for example because another site has one of the old domains by now
+				err = fmt.Errorf("%w; the previous settings could not be stored back: %w", err, revert)
+				failSite(clean, r.Deps, a.SiteID, err)
+				return err
 			}
 			if newer { // its own job applies it
 				return fmt.Errorf("the change was not applied, and a newer one waits already: %w", err)
 			}
 			_ = events.Publish(clean, r.Store, events.Event{Type: "site", SiteID: &a.SiteID, Data: map[string]any{"id": a.SiteID}})
 			if down { // it didn't run before either
+				failSite(clean, r.Deps, a.SiteID, err)
+				return err
+			}
+			// Two changes in a row: the server may never have had the previous settings, because the job before this one failed, too.
+			if back := ApplySite(clean, r, a.SiteID); back != nil {
+				err = fmt.Errorf("the change was not applied: %w; the server doesn't confirm the previous settings either: %w", err, back)
 				failSite(clean, r.Deps, a.SiteID, err)
 				return err
 			}

@@ -111,11 +111,11 @@ test('dumps can be downloaded and imported', async ({ page, start }) => {
   await expectAccessible(page);
   const download = page.waitForEvent('download');
   await dialog(page).getByRole('link', { name: 'Download shop-20261223-030000.sql.gz' }).click();
+  await identify(page); // the whole database leaves the server
   expect((await download).url()).toContain('/api/sites/1/dumps/raw?path=backups%2Fshop-20261223-030000.sql.gz');
   await dialog(page).getByRole('radio').first().check();
   await expect(dialog(page).getByLabel('Path of the dump')).toHaveValue('backups/shop-20261223-030000.sql.gz');
   await dialog(page).getByRole('button', { name: 'Import dump' }).click();
-  await identify(page);
   await expect(dialog(page)).toHaveCount(0);
 });
 

@@ -238,6 +238,9 @@ func (a *Agent) CodingConsoleStart(ctx context.Context, in ops.CodingConsoleStar
 			return out, nil
 		}
 	}
+	if err := a.closeWorkspacePorts(ctx); err != nil { // in case it failed when the workspace was made
+		return out, err
+	}
 	memory, err := readMemory()
 	if err != nil {
 		return out, err

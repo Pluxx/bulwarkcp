@@ -26,7 +26,7 @@ const releaseFormat = "20060102150405"
 
 // recordDeploy stores the deployed commit. After the first deploy it also moves the document root into "current",
 // and returns the config from before so that a refused change can be undone.
-func recordDeploy(ctx context.Context, r *Run, siteID int64, commit string) (previous string, err error) {
+func recordDeploy(ctx context.Context, r *Run, siteID int64, commit string) (previous, applied string, err error) {
 	err = r.Store.Tx(ctx, func(q *db.Queries) error {
 		if err := q.SetDeployed(ctx, db.SetDeployedParams{LastCommit: commit, LastDeployAt: time.Now().Unix(), SiteID: siteID}); err != nil {
 			return err
@@ -48,9 +48,10 @@ func recordDeploy(ctx context.Context, r *Run, siteID int64, commit string) (pre
 		if err != nil {
 			return err
 		}
-		return StoreSiteConfig(ctx, q, r.Box, siteID, string(raw))
+		applied = string(raw)
+		return StoreSiteConfig(ctx, q, r.Box, siteID, applied)
 	})
-	return previous, err
+	return previous, applied, err
 }
 
 func init() {
@@ -140,13 +141,13 @@ func deploy(ctx context.Context, r *Run, a SiteArgs) error {
 	if err := recordRelease(ctx, r, a.SiteID, now, made); err != nil {
 		r.Printf("The commit of release %s is not shown: %v", now, err)
 	}
-	previous, err := recordDeploy(ctx, r, a.SiteID, commit)
+	previous, applied, err := recordDeploy(ctx, r, a.SiteID, commit)
 	if err != nil {
 		return err
 	}
 	if previous != "" {
 		r.Printf("Serving the files of the release from now on")
-		if err := applyOrRevert(ctx, r, SiteArgs{SiteID: a.SiteID, Previous: previous}); err != nil {
+		if err := applyOrRevert(ctx, r, SiteArgs{SiteID: a.SiteID, Previous: previous, Applied: applied}); err != nil {
 			return err
 		}
 		before.release = "" // the site served something else until now

@@ -122,7 +122,7 @@ func TestDeployCheck(t *testing.T) {
 				t.Fatal(err)
 			}
 			if c.current != "" {
-				if _, err := recordDeploy(t.Context(), &Run{Deps: d}, site.ID, "old"); err != nil {
+				if _, _, err := recordDeploy(t.Context(), &Run{Deps: d}, site.ID, "old"); err != nil {
 					t.Fatal(err)
 				}
 			}

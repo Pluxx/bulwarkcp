@@ -71,7 +71,7 @@ func TestFirstDeployMovesTheDocumentRoot(t *testing.T) {
 	d := newDeps(t)
 	site := staticSite(t, d, "shop")
 	r := &Run{Deps: d}
-	previous, err := recordDeploy(t.Context(), r, site.ID, "abc")
+	previous, _, err := recordDeploy(t.Context(), r, site.ID, "abc")
 	if err != nil || previous != site.Config {
 		t.Fatalf("previous: %q %v", previous, err)
 	}
@@ -79,7 +79,7 @@ func TestFirstDeployMovesTheDocumentRoot(t *testing.T) {
 	if err != nil || !strings.Contains(got.Config, `"docroot":"current/public"`) {
 		t.Fatalf("config: %s %v", got.Config, err)
 	}
-	if previous, err = recordDeploy(t.Context(), r, site.ID, "def"); err != nil || previous != "" {
+	if previous, _, err = recordDeploy(t.Context(), r, site.ID, "def"); err != nil || previous != "" {
 		t.Fatalf("second deploy: %q %v", previous, err)
 	}
 }

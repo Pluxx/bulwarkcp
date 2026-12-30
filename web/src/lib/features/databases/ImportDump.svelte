@@ -6,7 +6,7 @@
   import { messages } from '#lib/i18n/index.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
-  import { allowed } from '#lib/session.svelte.ts';
+  import { allowed, confirmDownload } from '#lib/session.svelte.ts';
   import Dialog from '#lib/ui/Dialog.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
@@ -45,7 +45,7 @@
             <input type="radio" class="checkbox" name="dump" value={dump} bind:group={path} />
             <span class="min-w-0 flex-1"><span class="block font-mono text-xs break-all">{name}</span><span class="text-xs text-muted">{dateTime(modified_at)}, {bytes(size)}</span></span>
           </label>
-          <a class="btn btn-ghost btn-sm btn-icon" href={dumpUrl(siteId, dump)} download={name} aria-label={t('download', { name })}><Icon name="download" /></a>
+          <a class="btn btn-ghost btn-sm btn-icon" href={dumpUrl(siteId, dump)} download={name} onclick={dump.startsWith('app/') ? undefined : confirmDownload} aria-label={t('download', { name })}><Icon name="download" /></a>
         </div>
       {/each}
     </div>

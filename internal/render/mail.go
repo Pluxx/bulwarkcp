@@ -55,7 +55,7 @@ func MailSandbox() []string {
 		"AmbientCapabilities=",
 		"TemporaryFileSystem=/boot:ro /etc:ro /media:ro /mnt:ro /opt:ro /run:ro /srv:ro /usr:ro /var:ro",
 		"BindReadOnlyPaths=" + sitemail.Program + " -/etc/ssl/certs -/usr/share/ca-certificates -/usr/local/share/ca-certificates -/etc/resolv.conf -/etc/hosts -/etc/nsswitch.conf",
-		"InaccessiblePaths=/sys -/etc/bulwarkcp -/var/lib/bulwarkcp -/var/log -/srv -/run/bulwarkcp -/run/bulwarkcp-api -/run/bulwarkcp-site -/run/dbus",
+		"InaccessiblePaths=/sys -/etc/bulwarkcp -/var/lib/bulwarkcp -/var/log -/srv -/run/bulwarkcp -/run/bulwarkcp-api -/run/bulwarkcp-site -/run/dbus -/run/systemd/units -/run/systemd/transient -/run/systemd/io.systemd.Manager -/run/systemd/io.systemd.Login",
 		"ProtectSystem=strict",
 		"ProtectHome=yes",
 		"PrivateTmp=yes",

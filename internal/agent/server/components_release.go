@@ -256,7 +256,12 @@ func unpackNode(ctx context.Context, archive, target string) error {
 	if err := os.MkdirAll(nodeDir, 0o755); err != nil {
 		return err
 	}
-	unpacked, err := os.MkdirTemp(nodeDir, ".new-")
+	major, _, _ := strings.Cut(filepath.Base(target), ".")
+	mine := ".new-" + major + "-" // another major version may be on its way at the same time
+	if err := dropUnfinished(nodeDir, mine); err != nil {
+		return err
+	}
+	unpacked, err := os.MkdirTemp(nodeDir, mine)
 	if err != nil {
 		return err
 	}

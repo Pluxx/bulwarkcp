@@ -65,6 +65,50 @@ func TestFailedChangeLeavesNewerSettings(t *testing.T) {
 	}
 }
 
+// The settings before a refused change may never have reached the server, if the change before was refused as well.
+func TestRefusedChangeBringsTheServerBack(t *testing.T) {
+	const refused = `{"kind":"static","domains":["refused.test"]}`
+	for name, c := range map[string]struct {
+		takesOld bool
+		taken    string // a domain of the site before, which another site has now
+		state    string
+	}{
+		"takes the old settings": {takesOld: true, state: "active"},
+		"refuses them, too":      {state: "failed"},
+		"old domain is gone":     {takesOld: true, taken: "old.test", state: "failed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, agent := newRun(t)
+			site, other := newSite(t, r, "shop"), newSite(t, r, "other")
+			if c.taken != "" {
+				if err := r.Store.AddSiteDomain(t.Context(), db.AddSiteDomainParams{Domain: c.taken, SiteID: other.ID}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := r.Store.SetSiteConfig(t.Context(), db.SetSiteConfigParams{Config: refused, ID: site.ID}); err != nil {
+				t.Fatal(err)
+			}
+			tries := 0
+			agent.reply["site.apply"] = func(map[string]any) (any, error) {
+				if tries++; tries == 1 || !c.takesOld {
+					return nil, errors.New("nginx refuses it")
+				}
+				return map[string]any{}, nil
+			}
+			if err := applyOrRevert(t.Context(), r, SiteArgs{SiteID: site.ID, Previous: `{"kind":"static","domains":["old.test"]}`, Applied: refused}); err == nil {
+				t.Fatal("no error")
+			}
+			now, err := r.Store.GetSite(t.Context(), site.ID)
+			if err != nil || now.State != c.state || (now.LastError != "") != (c.state == "failed") {
+				t.Errorf("%s %q %v", now.State, now.LastError, err)
+			}
+			if c.taken == "" && tries != 2 {
+				t.Errorf("applied %d times", tries)
+			}
+		})
+	}
+}
+
 func TestFailedChangeKeepsSuspension(t *testing.T) {
 	r, agent := newRun(t)
 	site := newSite(t, r, "shop")
