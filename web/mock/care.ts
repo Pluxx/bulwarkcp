@@ -161,7 +161,8 @@ export const careHandlers = {
   getMail: ({ world }) => careOf(world).mail,
   setMail({ world, body: { password, ...body } }) {
     const { mail } = careOf(world);
-    return Object.assign(mail, body, password !== undefined && { password_set: password !== '' });
+    Object.assign(mail, body, password !== undefined && { password_set: password !== '' });
+    return startJob(world, 'mail.apply', 'Set up mail for sites');
   },
   testMail({ world }) {
     if (careOf(world).mail.host.startsWith('wrong')) throw new MockError(502, 'send_failed', 'The mail provider refused the user name or the password.');

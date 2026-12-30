@@ -3,6 +3,7 @@
   import type { Schemas } from '#lib/api/types.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
+  import { viaTunnel } from '#lib/features/system/queries.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import Dialog from '#lib/ui/Dialog.svelte';
@@ -19,6 +20,7 @@
     networks: 'Networks', networksHelp: 'IP addresses or networks such as 203.0.113.0/24, one per line.', allow: 'Exceptions', allowHelp: 'These are never blocked, for example your office or a payment provider.', bad: '{address} is not an IP address or network.',
     web: 'Also block websites and panel', webHelp: 'Otherwise SSH and all other ports are blocked, and websites stay open.',
     webWarning: 'Certificates of your sites may not renew: Let’s Encrypt checks them from several countries, the USA among them. Search engines and payment services can also be shut out.',
+    tunnel: 'You are connected through an SSH tunnel, so the panel does not know your address and cannot refuse a change that shuts you out. Add your address to the exceptions.',
     save: 'Save', cancel: 'Cancel',
   });
   let { blocks, onclose }: { blocks: Schemas['Blocks']; onclose: () => void } = $props();
@@ -63,6 +65,7 @@
     <TextArea label={t('networks')} help={t('networksHelp')} bind:value={draft.networks} mono autocomplete="off" spellcheck={false} error={form.field('networks')} />
     <TextArea label={t('allow')} help={t('allowHelp')} bind:value={draft.allow} mono autocomplete="off" spellcheck={false} error={form.field('allow')} />
     <Checkbox label={t('web')} help={t('webHelp')} bind:checked={draft.web} />
+    {#if viaTunnel()}<Notice type="warning">{t('tunnel')}</Notice>{/if}
     {#if draft.web}<Notice type="warning">{t('webWarning')}</Notice>{/if}
   </div>
   {#snippet footer()}

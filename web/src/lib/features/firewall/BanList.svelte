@@ -34,11 +34,14 @@
       await queryClient.invalidateQueries({ queryKey: keys.bans });
     });
   let saving = $state(false);
+  /** Draws the box again, also when the answer is the same as before. */
+  let round = $state(0);
   async function block(enabled: boolean) {
     saving = true;
     if (await attempt(() => ok(api.PUT('/firewall/bans/probes', { body: { enabled } })))) toast(t(enabled ? 'blockOn' : 'blockOff'), { type: 'success' });
     await queryClient.invalidateQueries({ queryKey: keys.bans });
     saving = false;
+    round++;
   }
   const columns = $derived<Column<Ban>[]>([
     { key: 'address', label: t('address'), value: (ban) => ban.address, cell: address },
@@ -66,7 +69,7 @@
       {:else}
         <p class="text-[13px] text-muted">{t('summary', { count: report.total })}, {t('recent', { count: report.recent })}. {#if report.total > report.bans.length}{t('more', { count: report.bans.length })}{/if}</p>
         {#if report.tools.includes('fail2ban') && allowed('setBanProbes')}
-          {#key report}<Checkbox label={t('block')} help={t('blockHelp')} checked={report.probes} disabled={saving} onchange={block} />{/key}
+          {#key [report, round]}<Checkbox label={t('block')} help={t('blockHelp')} checked={report.probes} disabled={saving} onchange={block} />{/key}
         {/if}
         {#if report.bans.length}
           <Table label={t('label')} filter={t('filter')} rows={report.bans} {columns} key={(ban) => `${ban.tool} ${ban.address}`} />

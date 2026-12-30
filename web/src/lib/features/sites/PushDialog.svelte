@@ -14,7 +14,7 @@
   const t = messages('sites.push', {
     title: 'Replace the files of {live}?', from: 'The files of {staging} take the place of those on the live site.',
     offline: 'The live site is offline while the files are copied, usually for a few seconds to minutes. Its scheduled commands pause.', files: 'All files of the live site are replaced, including uploads. Whatever visitors uploaded since you made the copy is no longer on the site.', databases: 'Databases are not pushed. Posts, orders and users of the live site stay as they are, and database changes made on the staging copy have to be repeated there.', config: 'Files with access data, such as .env and wp-config.php, are kept from the live site.',
-    old: 'The old files are kept in the hidden folder .before-clone-… in the files of the live site. They use disk space until you delete them there.', type: 'Type {live} to confirm', wrong: 'This does not match.', push: 'Replace the live files', cancel: 'Cancel',
+    old: 'The old files are kept in the hidden folder .before-clone-… in the files of the live site. The panel deletes that folder after 7 days, so copy what you still need before that.', type: 'Type {live} to confirm', wrong: 'This does not match.', push: 'Replace the live files', cancel: 'Cancel',
   });
   let { site, live, onclose }: { site: Site; live: Schemas['SiteSummary']; onclose: () => void } = $props();
   let typed = $state('');

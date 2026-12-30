@@ -1167,7 +1167,8 @@
    "webHelp": "그렇지 않으면 SSH와 다른 모든 포트가 차단되고 웹사이트는 열린 상태로 유지됩니다.",
    "webWarning": "사이트 인증서가 갱신되지 않을 수 있습니다. Let’s Encrypt는 미국을 포함한 여러 국가에서 인증서를 확인합니다. 검색 엔진과 결제 서비스도 차단될 수 있습니다.",
    "save": "저장",
-   "cancel": "취소"
+   "cancel": "취소",
+   "tunnel": "SSH 터널로 연결되어 있어 패널이 사용자의 주소를 알 수 없고, 접속을 막는 변경을 거부할 수 없습니다. 자신의 주소를 예외에 추가하세요."
   },
   "firewall.blocks": {
    "title": "차단된 국가 및 네트워크",
@@ -2020,7 +2021,7 @@
    "files": "업로드를 포함한 실서비스 사이트의 모든 파일이 교체됩니다. 사본을 만든 후 방문자가 업로드한 파일은 더 이상 사이트에 없습니다.",
    "databases": "데이터베이스는 반영되지 않습니다. 실서비스 사이트의 게시물, 주문, 사용자는 그대로 유지되며, 스테이징 사본에서 변경한 데이터베이스 내용은 실서비스에서 다시 적용해야 합니다.",
    "config": ".env, wp-config.php처럼 접속 정보가 담긴 파일은 실서비스 사이트의 것을 유지합니다.",
-   "old": "이전 파일은 실서비스 사이트 파일 안의 숨김 폴더 .before-clone-…에 보관됩니다. 그곳에서 삭제할 때까지 디스크 공간을 사용합니다.",
+   "old": "이전 파일은 라이브 사이트 파일의 숨김 폴더 .before-clone-…에 보관됩니다. 패널이 7일 후 이 폴더를 삭제하므로 필요한 것은 그 전에 복사하세요.",
    "type": "확인하려면 {live} 입력",
    "wrong": "일치하지 않습니다.",
    "push": "실서비스 파일 교체",
@@ -2404,7 +2405,10 @@
    "goText": "이미지 또는 Git 저장소로 컨테이너에서 실행",
    "like": "설정 가져올 사이트",
    "usual": "기본 설정",
-   "likeHelp": "PHP 버전과 설정, 제한, 캐시, 과도한 요청 방지, 차단한 주소를 가져옵니다. 파일, 도메인, 비밀번호, 허용한 주소, 자체 nginx 규칙, 크론 작업, 변수는 가져오지 않습니다."
+   "likeHelp": "PHP 버전과 설정, 제한, 캐시, 과도한 요청 방지, 차단한 주소를 가져옵니다. 파일, 도메인, 비밀번호, 허용한 주소, 자체 nginx 규칙, 크론 작업, 변수는 가져오지 않습니다.",
+   "noBackup": "사이트를 만드는 중이지만 백업 일정을 설정하지 못했습니다. 사이트의 백업에서 설정하세요. {reason}",
+   "noUptime": "사이트를 만드는 중이지만 가동 확인을 설정하지 못했습니다. {reason}",
+   "noNext": "사이트를 만드는 중이지만 이후 서버가 응답하지 않았습니다. 백업과 가동 확인이 없을 수 있으니 확인하세요."
   },
   "sites.tile": {
    "failed": "불러올 수 없음",
@@ -4737,7 +4741,6 @@
    "badSender": "이메일 주소를 입력하세요.",
    "badLimit": "1에서 100000 사이의 숫자를 입력하세요.",
    "save": "제공업체 저장",
-   "saved": "제공업체를 저장했습니다. 테스트를 보내 작동하는지 확인하세요.",
    "onlyOwner": "소유자만 제공업체를 변경할 수 있습니다.",
    "test": "테스트",
    "testText": "저장된 설정으로 {email} 주소에 메시지를 보냅니다.",
@@ -5383,7 +5386,10 @@
    "defiant": "Wordfence (Defiant)",
    "cve": "CVE 제공:",
    "mitre": "MITRE",
-   "newTab": "(새 탭에서 열림)"
+   "newTab": "(새 탭에서 열림)",
+   "updatesTitle": "모든 업데이트를 설치할까요?",
+   "updatesBody": "모든 플러그인과 테마, 그리고 WordPress 자체를 업데이트합니다. 새 주 버전도 포함됩니다.",
+   "updatesAction": "설치"
   },
   "sites.previewCheck": {
    "domain": "preview.example.com 같은 도메인을 입력하세요.",
@@ -6615,6 +6621,7 @@
   "An update of the Docker app {0} waits for you: {1} {2}": "Docker 앱 {0}의 업데이트가 기다리고 있습니다: {1} {2}",
   "Another app is being built right now. Try again when that has ended.": "지금 다른 앱을 빌드 중입니다. 끝난 후 다시 시도하십시오.",
   "Another app is being built. This one is next": "다른 앱을 빌드 중입니다. 다음이 이 앱입니다",
+  "Another change of the blocked networks is still being loaded. Wait for its end, then open this again.": "차단된 네트워크의 다른 변경을 아직 불러오는 중입니다. 끝날 때까지 기다린 후 다시 여세요.",
   "Another file of the SSH server decides about {0}, for example with a Match block. Change it there first, in /etc/ssh/sshd_config or /etc/ssh/sshd_config.d.": "{0} 설정은 SSH 서버의 다른 파일(예: Match 블록)이 결정합니다. 먼저 /etc/ssh/sshd_config 또는 /etc/ssh/sshd_config.d에서 변경하세요.",
   "Another job is requesting the certificate for {0}. Try again when it is done.": "다른 작업에서 {0}의 인증서를 요청하고 있습니다. 완료된 후 다시 시도하십시오.",
   "Another job took care of it.": "다른 작업에서 처리했습니다.",

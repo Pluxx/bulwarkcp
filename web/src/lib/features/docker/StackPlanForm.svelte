@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { takeFresh } from '#lib/draft.svelte.ts';
   import { api, ok } from '#lib/api/client.ts';
   import type { Target } from '#lib/features/backups/backup.ts';
   import KeepFields, { keepProblems } from '#lib/features/backups/KeepFields.svelte';
@@ -16,11 +18,18 @@
   import type { StackPlan } from './stack.ts';
 
   const t = messages('docker.plan', { stop: 'Stop the stack during the backup', stopHelp: 'Nobody can use the stack during the copy. If it keeps running instead, a database or game world can be damaged in the backup.' });
-  /** The fields are a copy: a refresh never overwrites what somebody types. */
+  /** The fields are a copy: a refresh never overwrites what somebody has changed. */
   let { stackId, plan, targets }: { stackId: number; plan: StackPlan | null; targets: Target[] } = $props();
+  const fields = () => ({ ...planFields(plan, targets, 4), stop: plan?.stop ?? true });
   // svelte-ignore state_referenced_locally
-  const draft = $state({ ...planFields(plan, targets, 4), stop: plan?.stop ?? true });
+  const draft = $state(fields());
   let saved = $state(JSON.stringify(draft));
+  $effect.pre(() => {
+    const fresh = fields();
+    untrack(() => {
+      saved = takeFresh(draft, saved, fresh);
+    });
+  });
   guardLeave(() => (JSON.stringify(draft) !== saved ? planWords('leave') : undefined));
 
   const form = new Form(async () => {

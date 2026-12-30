@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Schemas, SessionInfo } from '#lib/api/types.ts';
 import { confirm } from '#lib/confirm.svelte.ts';
-import { afterSaving, changes, Draft } from '#lib/draft.svelte.ts';
+import { afterSaving, changes, Draft, takeFresh } from '#lib/draft.svelte.ts';
 import { parseInline } from '#lib/features/assistant/markdown.ts';
 import { changeAiSettings } from '#lib/features/assistant/queries.ts';
 import { settingsOf } from '#lib/features/docker/stack.ts';
@@ -107,4 +107,13 @@ test('variables typed while the form was saved are not taken for stored', () => 
   const sent = [{ name: 'A', value: '1', stored: false }, { name: '', value: '', stored: false }, { name: 'B', value: '2', stored: false }];
   const now = [{ name: 'A', value: '1', stored: false }, { name: '', value: '', stored: false }, { name: 'B', value: 'newer', stored: false }, { name: 'C', value: '3', stored: false }];
   expect(afterSaving(now, sent)).toEqual([{ name: 'A', value: '', stored: true }, { name: 'B', value: 'newer', stored: false }, { name: 'C', value: '3', stored: false }]);
+});
+
+test('a plan from an old copy follows the server until somebody changes it', () => {
+  const draft = { hour: 2 };
+  let saved = takeFresh(draft, JSON.stringify(draft), { hour: 3 });
+  expect([draft.hour, saved]).toEqual([3, '{"hour":3}']);
+  draft.hour = 5;
+  saved = takeFresh(draft, saved, { hour: 4 });
+  expect([draft.hour, saved]).toEqual([5, '{"hour":4}']);
 });

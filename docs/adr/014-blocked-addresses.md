@@ -26,7 +26,7 @@ only the web ports, so SSH stays as the way back in, and always for 30 minutes, 
 - Table of its own (`bulwarkcp_blocks`), before our rules, active also without the firewall, loaded at boot. Replies to the server's own requests always pass.
 - By default websites and the panel stay open. Blocking them, too, can stop certificates from renewing, because Let's Encrypt checks from several
   countries; the dialog says so.
-- A change that would block the person making it is refused. Way back on the server's console: `bulwarkcp clear-blocks`.
+- A change that would block the person making it is refused. Through an SSH tunnel their address is unknown, so the dialog warns instead. Way back on the server's console: `bulwarkcp clear-blocks`.
 - It says where a network is registered, not where a person is. A VPN gets around it.
 
 **The firewall** is on after the setup of a new server since 2026-12-26 (`--firewall=false` leaves it off). In the panel new rules go back unless a person

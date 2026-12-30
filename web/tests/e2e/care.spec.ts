@@ -171,6 +171,8 @@ test('time zone, swap and mail are saved', async ({ page, start }) => {
   await page.getByLabel('Sender').fill('web@example.net');
   await page.getByRole('button', { name: 'Save provider' }).click();
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+  await expect(page.getByLabel('Mail server')).toHaveValue('smtp.example.net');
+  await expect(page.getByRole('heading', { name: 'Sites that may send' })).toBeVisible();
   await page.getByRole('button', { name: 'Send test message' }).click();
   await expect(page.getByText('The provider has taken the test message.', { exact: false })).toBeVisible();
 });

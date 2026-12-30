@@ -16,7 +16,7 @@
   import { sortExtensions } from './packages.ts';
 
   const t = messages('sites.extensions', {
-    title: 'Plugins and themes', about: 'Delete what the site does not use: a plugin that is off can still be attacked. Switch a plugin off before you delete it.', look: 'Look now', checked: 'Last look:', updates: 'Install all updates',
+    title: 'Plugins and themes', about: 'Delete what the site does not use: a plugin that is off can still be attacked. Switch a plugin off before you delete it.', look: 'Look now', checked: 'Last look:', updates: 'Install all updates', updatesTitle: 'Install all updates?', updatesBody: 'This updates all plugins and themes and WordPress itself, also to a new main version.', updatesAction: 'Install',
     name: 'Name', version: 'Version', state: 'State', holes: 'Known holes', actions: 'Actions', plugin: 'Plugin', theme: 'Theme', active: 'Active', inactive: 'Off', update: 'Update to {version}', hole: 'one known hole|{count} known holes', none: 'None',
     on: 'Switch on', off: 'Switch off', onOf: 'Switch on {name}', offOf: 'Switch off {name}', remove: 'Delete {name}', removeTitle: 'Delete {name}?', removePlugin: 'Its files are deleted from the site, and it cleans up its data in the database if it can. To use it again, install it in WordPress.', removeTheme: 'Its files are deleted from the site. If the active theme builds on it, the site stops working.', removeAction: 'Delete',
     never: 'The panel has not looked at this WordPress yet', empty: 'No plugins or themes found',
@@ -29,7 +29,10 @@
   const mayChange = allowed('changeWordPressExtension');
   const change = (body: Schemas['WordPressExtensionChange']) => run(ok(api.POST('/sites/{site_id}/wordpress/extensions', { ...params, body })));
   const look = () => change({ action: 'look' });
-  const update = () => run(ok(api.POST('/sites/{site_id}/wordpress/updates', { ...params, body: { install: 'all' } })), { log: true });
+  async function update() {
+    if (!(await confirmAction({ title: t('updatesTitle'), body: t('updatesBody'), action: t('updatesAction') }))) return;
+    await run(ok(api.POST('/sites/{site_id}/wordpress/updates', { ...params, body: { install: 'all' } })), { log: true });
+  }
   async function remove({ kind, slug, name }: Extension) {
     if (await confirmAction({ title: t('removeTitle', { name }), body: t(kind === 'plugin' ? 'removePlugin' : 'removeTheme'), action: t('removeAction'), danger: true })) await change({ action: 'delete', kind, slug });
   }

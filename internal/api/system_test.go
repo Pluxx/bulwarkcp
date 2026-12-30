@@ -638,6 +638,7 @@ func TestBlocks(t *testing.T) {
 	if err != nil || job.Kind != "firewall.block" {
 		t.Fatal(job.Kind, err)
 	}
+	admin.want(409, "conflict", "PUT", "/firewall/blocks", body([]string{"US"}, []string{})) // it would undo the first
 	for name, b := range map[string]map[string]any{
 		"no country": body([]string{"R1"}, nil), "no network": body([]string{}, []string{"1 } accept"}), "everything": body([]string{}, []string{"0.0.0.0/0"}),
 	} {

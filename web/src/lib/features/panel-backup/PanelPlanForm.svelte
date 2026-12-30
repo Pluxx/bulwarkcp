@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { takeFresh } from '#lib/draft.svelte.ts';
   import { api, ok } from '#lib/api/client.ts';
   import type { Target } from '#lib/features/backups/backup.ts';
   import PasswordOnce from '#lib/features/backups/PasswordOnce.svelte';
@@ -24,14 +26,21 @@
     short: 'Use at least 12 characters, without a space at the start or end.', shown: 'Password of the panel’s backup',
   });
   type Source = 'panel' | 'typed';
-  /** The fields are a copy: a refresh never overwrites what somebody types. */
+  /** The fields are a copy: a refresh never overwrites what somebody has changed. */
   let { plan, targets, passwordSet }: { plan: PanelPlan | undefined; targets: Target[]; passwordSet: boolean } = $props();
+  const fields = () => ({ ...planFields(plan, targets, 2), source: 'panel' as Source, password: '' });
   // svelte-ignore state_referenced_locally
-  const draft = $state({ ...planFields(plan, targets, 2), source: 'panel' as Source, password: '' });
+  const draft = $state(fields());
   const target = $derived(targets.find(({ id }) => id === draft.target_id));
   /** Made by the panel, shown once. */
   let made = $state.raw<{ password: string; repository: string }>();
   let saved = $state(JSON.stringify(draft));
+  $effect.pre(() => {
+    const fresh = fields();
+    untrack(() => {
+      saved = takeFresh(draft, saved, fresh);
+    });
+  });
   guardLeave(() => (JSON.stringify(draft) !== saved ? planWords('leave') : undefined));
 
   const form = new Form(async () => {

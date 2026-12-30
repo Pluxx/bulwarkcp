@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { takeFresh } from '#lib/draft.svelte.ts';
   import { createQuery } from '@tanstack/svelte-query';
   import { page } from '$app/state';
   import { api, ok } from '#lib/api/client.ts';
@@ -19,17 +21,25 @@
   import { planWords as t } from './words.ts';
   import ZipPassword from './ZipPassword.svelte';
 
-  /** The fields are a copy: a refresh never overwrites what somebody types. */
+  /** The fields are a copy: a refresh never overwrites what somebody has changed. */
   let { siteId, site, plan, targets }: { siteId: number; site: string; plan: Plan; targets: Target[] } = $props();
   // svelte-ignore state_referenced_locally
   let encrypted = $state(plan.zip_encrypted ?? false);
-  // svelte-ignore state_referenced_locally
-  const draft = $state({
+  const fields = () => ({
     format: (plan.format ?? 'snapshots') as Format, twice: Boolean(plan.second_target_id), second_target_id: plan.second_target_id ?? 0, zip: (plan.zip_encrypted ? 'keep' : plan.format === 'zip' ? 'none' : 'make') as ZipMode, zip_password: '',
     target_id: plan.target_id || (targets.length === 1 ? targets[0]!.id : 0), hour: plan.hour, enabled: plan.enabled || !plan.target_id,
     keep_daily: plan.keep_daily as number | null, keep_weekly: plan.keep_weekly as number | null, keep_monthly: plan.keep_monthly as number | null,
   });
+  // svelte-ignore state_referenced_locally
+  const draft = $state(fields());
   let saved = $state(JSON.stringify(draft));
+  $effect.pre(() => {
+    const fresh = fields();
+    untrack(() => {
+      saved = takeFresh(draft, saved, fresh);
+      encrypted = plan.zip_encrypted ?? false;
+    });
+  });
   guardLeave(() => (JSON.stringify(draft) !== saved ? t('leave') : undefined));
   /** The panel's own password for the ZIP files, shown once. */
   let made = $state<string>();

@@ -1167,7 +1167,8 @@
    "webHelp": "オフの場合は SSH とその他のポートがブロックされ、Web サイトは開いたままです。",
    "webWarning": "サイトの証明書が更新できなくなる可能性があります。Let’s Encrypt は米国を含む複数の国から確認します。検索エンジンや決済サービスも遮断される可能性があります。",
    "save": "保存",
-   "cancel": "キャンセル"
+   "cancel": "キャンセル",
+   "tunnel": "SSH トンネル経由で接続しているため、パネルはあなたのアドレスを把握できず、自分を締め出す変更を拒否できません。自分のアドレスを例外に追加してください。"
   },
   "firewall.blocks": {
    "title": "ブロック中の国とネットワーク",
@@ -2020,7 +2021,7 @@
    "files": "アップロードを含む本番サイトのすべてのファイルが置き換えられます。コピー作成後に訪問者がアップロードしたものは、サイトから失われます。",
    "databases": "データベースは反映されません。本番サイトの投稿、注文、ユーザーはそのままで、ステージングコピーで行ったデータベースの変更は本番側で再度行う必要があります。",
    "config": ".env や wp-config.php などアクセス情報を含むファイルは、本番サイトのものが保持されます。",
-   "old": "旧ファイルは、本番サイトのファイル内にある隠しフォルダー .before-clone-… に保持されます。そこで削除するまでディスク容量を使用します。",
+   "old": "古いファイルは、本番サイトのファイル内の隠しフォルダー .before-clone-… に残ります。パネルはこのフォルダーを 7 日後に削除するため、必要なものはその前にコピーしてください。",
    "type": "確認のため {live} と入力してください",
    "wrong": "一致しません。",
    "push": "本番ファイルを置換",
@@ -2404,7 +2405,10 @@
    "goText": "イメージまたは Git リポジトリから、コンテナで実行",
    "like": "設定の引き継ぎ元",
    "usual": "通常の設定",
-   "likeHelp": "PHP のバージョンと設定、制限、キャッシュ、過剰なリクエストへの保護、ブロックしたアドレスを引き継ぎます。ファイル、ドメイン、パスワード、許可したアドレス、独自の nginx ルール、cron ジョブ、変数は引き継ぎません。"
+   "likeHelp": "PHP のバージョンと設定、制限、キャッシュ、過剰なリクエストへの保護、ブロックしたアドレスを引き継ぎます。ファイル、ドメイン、パスワード、許可したアドレス、独自の nginx ルール、cron ジョブ、変数は引き継ぎません。",
+   "noBackup": "サイトを作成していますが、バックアップのスケジュールを設定できませんでした。サイトの「バックアップ」で設定してください。{reason}",
+   "noUptime": "サイトを作成していますが、稼働確認を設定できませんでした。{reason}",
+   "noNext": "サイトを作成していますが、その後サーバーが応答しませんでした。バックアップと稼働確認が設定されていない可能性があるため、確認してください。"
   },
   "sites.tile": {
    "failed": "読み込めませんでした",
@@ -4737,7 +4741,6 @@
    "badSender": "メールアドレスを入力してください。",
    "badLimit": "1～100000 の数値を入力してください。",
    "save": "プロバイダーを保存",
-   "saved": "プロバイダーを保存しました。テストを送信して動作を確認してください。",
    "onlyOwner": "プロバイダーを変更できるのは所有者のみです。",
    "test": "テスト",
    "testText": "保存済みの設定で {email} にメッセージを送信します。",
@@ -5383,7 +5386,10 @@
    "defiant": "Wordfence (Defiant)",
    "cve": "CVE 提供：",
    "mitre": "MITRE",
-   "newTab": "（新しいタブで開きます）"
+   "newTab": "（新しいタブで開きます）",
+   "updatesTitle": "すべての更新をインストールしますか？",
+   "updatesBody": "すべてのプラグインとテーマ、および WordPress 本体を更新します。新しいメジャーバージョンへの更新も含みます。",
+   "updatesAction": "インストール"
   },
   "sites.previewCheck": {
    "domain": "preview.example.com のようなドメインを入力してください。",
@@ -6615,6 +6621,7 @@
   "An update of the Docker app {0} waits for you: {1} {2}": "Docker アプリ {0} の更新が待っています：{1} {2}",
   "Another app is being built right now. Try again when that has ended.": "別のアプリをビルド中です。完了後にもう一度お試しください。",
   "Another app is being built. This one is next": "別のアプリをビルド中です。次はこのアプリです",
+  "Another change of the blocked networks is still being loaded. Wait for its end, then open this again.": "ブロックするネットワークの別の変更をまだ読み込んでいます。終わるのを待ってから、もう一度開いてください。",
   "Another file of the SSH server decides about {0}, for example with a Match block. Change it there first, in /etc/ssh/sshd_config or /etc/ssh/sshd_config.d.": "{0} は SSH サーバーの別のファイルで決まっています（Match ブロックなど）。先に /etc/ssh/sshd_config または /etc/ssh/sshd_config.d で変更してください。",
   "Another job is requesting the certificate for {0}. Try again when it is done.": "別のジョブが {0} の証明書をリクエストしています。完了してからもう一度お試しください。",
   "Another job took care of it.": "別のジョブが処理しました。",

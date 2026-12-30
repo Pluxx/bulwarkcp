@@ -2,13 +2,16 @@ package api
 
 import (
 	"context"
+	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/jobs"
+	"bulwarkcp/internal/store/db"
 )
 
 func (s *Server) GetBlocks(ctx context.Context, _ apigen.GetBlocksRequestObject) (apigen.GetBlocksResponseObject, error) {
@@ -27,8 +30,28 @@ func (s *Server) SetBlocks(ctx context.Context, in apigen.SetBlocksRequestObject
 	note(ctx, "countries", strings.Join(b.Countries, " "))
 	note(ctx, "networks", len(b.Networks))
 	note(ctx, "web", b.Web)
-	ref, err := s.enqueue(ctx, jobs.BlocksSpec(b, callerAddress(from(ctx).client.IP)))
+	ref, err := s.enqueueTx(ctx, func(q *db.Queries) (int64, error) {
+		if err := blocksSettled(ctx, q); err != nil {
+			return 0, err
+		}
+		return s.enqueueIn(ctx, q, jobs.BlocksSpec(b, callerAddress(from(ctx).client.IP)))
+	})
 	return apigen.SetBlocks202JSONResponse(ref), err
+}
+
+// blocksSettled refuses a second change while one is on its way: its form still shows the list from before and would undo the first.
+// A delayed job only brings back what is stored, and gives way to a change.
+func blocksSettled(ctx context.Context, q *db.Queries) error {
+	for _, state := range []string{"queued", "running"} {
+		list, err := q.ListJobs(ctx, db.ListJobsParams{State: &state})
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(list, func(j db.Job) bool { return j.Kind == "firewall.block" && j.RunAfter <= time.Now().Unix() }) {
+			return problem(http.StatusConflict, "conflict", "Another change of the blocked networks is still being loaded. Wait for its end, then open this again.")
+		}
+	}
+	return nil
 }
 
 func cleanBlocks(in apigen.BlocksInput) (b jobs.Blocks, err error) {

@@ -3,6 +3,24 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.27 (2026-12-30)
+
+### General
+- The rest of the pages went through the audit as well. One fault broke a page, the others were misleading or lost something.
+
+### Changes
+- Plugins and themes: "Install all updates" asks first and says that WordPress itself is updated too
+- Blocked networks: people who come through an SSH tunnel are told that the panel can't keep them from shutting themselves out
+
+### Bug fixes
+- Mail for sites: saving the provider broke the page until it was loaded again
+- Blocked networks: a second change while the first is still being loaded is refused. It silently undid the first
+- Change of the PHP version and new sites: the chosen version or backup target no longer jumps back while the dialog is open
+- Pushing a copy to the live site: the question says that the old files are deleted after 7 days
+- New sites: if the backup schedule or the uptime check can't be set up, the message says so
+- Backup schedules: the form follows a change made elsewhere until you edit it
+- "Block scans" shows the stored state again after a failed change
+
 ## 0.1.26 (2026-12-30)
 
 ### General

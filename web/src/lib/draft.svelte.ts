@@ -60,3 +60,9 @@ export function afterSaving(now: Variable[], sent: Variable[]): Variable[] {
   const wasSent = (row: Variable) => sent.some(({ name, value }) => name === row.name && value === row.value);
   return now.filter((row) => row.name || !wasSent(row)).map((row) => (wasSent(row) ? { name: row.name, value: '', stored: true } : row));
 }
+
+/** For forms that keep `saved`, the JSON of what is stored: its new value. The draft follows while nobody has changed anything. */
+export function takeFresh(draft: object, saved: string, fresh: object): string {
+  if (JSON.stringify(draft) === saved) Object.assign(draft, fresh);
+  return JSON.stringify(fresh);
+}

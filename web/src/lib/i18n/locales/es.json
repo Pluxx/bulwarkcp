@@ -1167,7 +1167,8 @@
    "webHelp": "De lo contrario, SSH y todos los demás puertos se bloquean y los sitios web siguen abiertos.",
    "webWarning": "Los certificados de sus sitios pueden no renovarse: Let’s Encrypt los comprueba desde varios países, entre ellos EE. UU. También se puede bloquear el acceso a buscadores y servicios de pago.",
    "save": "Guardar",
-   "cancel": "Cancelar"
+   "cancel": "Cancelar",
+   "tunnel": "La conexión pasa por un túnel SSH, así que el panel no conoce tu dirección y no puede rechazar un cambio que te deje fuera. Añade tu dirección a las excepciones."
   },
   "firewall.blocks": {
    "title": "Países y redes bloqueados",
@@ -2020,7 +2021,7 @@
    "files": "Se sustituyen todos los archivos del sitio en producción, incluidos los archivos subidos. Todo lo que los visitantes hayan subido desde que hizo la copia ya no estará en el sitio.",
    "databases": "Las bases de datos no se transfieren. Las publicaciones, pedidos y usuarios del sitio en producción permanecen como están, y los cambios de base de datos realizados en la copia de preproducción deben repetirse allí.",
    "config": "Los archivos con datos de acceso, como .env y wp-config.php, se conservan del sitio en producción.",
-   "old": "Los archivos anteriores se guardan en la carpeta oculta .before-clone-… dentro de los archivos del sitio en producción. Ocupan espacio en disco hasta que los elimine allí.",
+   "old": "Los archivos antiguos se guardan en la carpeta oculta .before-clone-… entre los archivos del sitio en producción. El panel borra esa carpeta después de 7 días: copia antes lo que aún necesites.",
    "type": "Escriba {live} para confirmar",
    "wrong": "No coincide.",
    "push": "Sustituir los archivos en producción",
@@ -2404,7 +2405,10 @@
    "goText": "En un contenedor, desde una imagen o un repositorio Git",
    "like": "Ajustes como",
    "usual": "Los habituales",
-   "likeHelp": "Toma la versión de PHP y sus ajustes, los límites, las cachés, la protección contra demasiadas solicitudes y las direcciones bloqueadas. No los archivos, dominios, contraseñas, direcciones permitidas, reglas propias de nginx, tareas cron ni variables."
+   "likeHelp": "Toma la versión de PHP y sus ajustes, los límites, las cachés, la protección contra demasiadas solicitudes y las direcciones bloqueadas. No los archivos, dominios, contraseñas, direcciones permitidas, reglas propias de nginx, tareas cron ni variables.",
+   "noBackup": "El sitio se está creando, pero no se pudo configurar su plan de copias de seguridad. Configúralo en el sitio, en Copias de seguridad. {reason}",
+   "noUptime": "El sitio se está creando, pero no se pudo configurar la comprobación de disponibilidad. {reason}",
+   "noNext": "El sitio se está creando, pero el servidor no respondió después. Revisa sus copias de seguridad y la comprobación de disponibilidad, que pueden faltar."
   },
   "sites.tile": {
    "failed": "No se pudo cargar",
@@ -4737,7 +4741,6 @@
    "badSender": "Introduzca una dirección de correo electrónico.",
    "badLimit": "Introduzca un número del 1 al 100000.",
    "save": "Guardar proveedor",
-   "saved": "Proveedor guardado. Envíe una prueba para comprobar que funciona.",
    "onlyOwner": "Solo un propietario puede cambiar el proveedor.",
    "test": "Prueba",
    "testText": "Envía un mensaje a {email} con la configuración guardada.",
@@ -5383,7 +5386,10 @@
    "defiant": "Wordfence (Defiant)",
    "cve": "CVE de",
    "mitre": "MITRE",
-   "newTab": "(se abre en una pestaña nueva)"
+   "newTab": "(se abre en una pestaña nueva)",
+   "updatesTitle": "¿Instalar todas las actualizaciones?",
+   "updatesBody": "Actualiza todos los plugins y temas y el propio WordPress, también a una nueva versión principal.",
+   "updatesAction": "Instalar"
   },
   "sites.previewCheck": {
    "domain": "Introduzca un dominio como preview.example.com.",
@@ -6615,6 +6621,7 @@
   "An update of the Docker app {0} waits for you: {1} {2}": "Le espera una actualización de la aplicación Docker {0}: {1} {2}",
   "Another app is being built right now. Try again when that has ended.": "Ahora mismo se está compilando otra aplicación. Vuelva a intentarlo cuando termine.",
   "Another app is being built. This one is next": "Se está compilando otra aplicación. Esta es la siguiente",
+  "Another change of the blocked networks is still being loaded. Wait for its end, then open this again.": "Todavía se está cargando otro cambio de las redes bloqueadas. Espera a que termine y vuelve a abrir esto.",
   "Another file of the SSH server decides about {0}, for example with a Match block. Change it there first, in /etc/ssh/sshd_config or /etc/ssh/sshd_config.d.": "Otro archivo del servidor SSH decide sobre {0}, por ejemplo con un bloque Match. Cámbielo primero allí, en /etc/ssh/sshd_config o /etc/ssh/sshd_config.d.",
   "Another job is requesting the certificate for {0}. Try again when it is done.": "Otra tarea está solicitando el certificado para {0}. Inténtelo de nuevo cuando termine.",
   "Another job took care of it.": "Otra tarea se encargó de ello.",

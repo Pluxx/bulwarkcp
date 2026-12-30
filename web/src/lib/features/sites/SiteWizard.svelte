@@ -3,14 +3,13 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { api, ok } from '#lib/api/client.ts';
-  import { attempt } from '#lib/attempt.ts';
   import { Form } from '#lib/form.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { startJob } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { allowed, feature, isCustomer, session } from '#lib/session.svelte.ts';
-  import { errorText } from '#lib/toast.svelte.ts';
+  import { errorText, toast } from '#lib/toast.svelte.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import ErrorState from '#lib/ui/ErrorState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -48,7 +47,7 @@
     more: 'More options', name: 'Site name', nameHelp: 'Names the folder and the system user: lowercase letters and digits. It cannot be changed later.', nameBad: 'Use 1 to 24 lowercase letters and digits, starting with a letter.', nameTaken: 'A site with this name exists already.', phpVersion: 'PHP version', docroot: 'Public folder', docrootHelp: 'Inside the site’s code. Only this folder is served.', front: 'Route requests to index.php',
     database: 'Database', none: 'No database', databaseHelp: 'Creates an empty database with its own user.', noAuto: 'New sites get no certificate by themselves; that is switched off in the settings. You can request one under Certificates.', certificate: 'Get a free certificate', certificateHelp: 'From Let’s Encrypt, renewed automatically.', wildcard: 'A wildcard needs a DNS account. Request its certificate under Certificates once the site exists.', noWildcard: 'Enter a domain without a wildcard. An admin can set one up.',
     memory: 'Memory (MB)', cpu: 'Processor (%)', cpuHelp: '100 is one full core.', tasks: 'Processes and threads', create: 'Create site', cancel: 'Cancel',
-    uptime: 'Tell me when it is down', uptimeHelp: 'Opens the site every 5 minutes, starting now. Leave it off until the domain leads here and your code is in place.', leave: 'The site is not created yet, and what you entered would be lost.',
+    uptime: 'Tell me when it is down', uptimeHelp: 'Opens the site every 5 minutes, starting now. Leave it off until the domain leads here and your code is in place.', noBackup: 'The site is being created, but its backup schedule could not be set up. Set it up in the site under Backups. {reason}', noUptime: 'The site is being created, but the check whether it is up could not be set up. {reason}', noNext: 'The site is being created, but the server did not answer afterwards. Look at its backups and uptime check, which may be missing.', leave: 'The site is not created yet, and what you entered would be lost.',
   });
   /** Customers get websites; programs, ports, limits and wildcards are for admins. */
   const customer = isCustomer();
@@ -78,7 +77,8 @@
   let created = false;
   guardLeave(() => (!created && draft.kind !== 'go' && (draft.domain.trim() || draft.command.trim() || draft.setup.title.trim() || ownName) ? t('leave') : undefined));
   const usable = $derived(targets.data?.filter((one) => !refusal(one, 'snapshots', feature('cloud'))) ?? []);
-  let target = $derived(usable[0]?.id ?? 0);
+  let pickedTarget = $state(0);
+  const target = $derived((usable.find(({ id }) => id === pickedTarget) ?? usable[0])?.id ?? 0);
 
   const watchable = $derived(allowed('createUptime') && !isWildcard(cleanDomain(draft.domain)));
   const taken = $derived([...(sites.data ?? []), ...(trashed.data ?? [])].map((site) => site.name));
@@ -127,11 +127,14 @@
     created = true;
     // The site exists from here on: nothing below may keep the person on this form.
     const id = await ok(api.GET('/jobs/{id}', { params: { path: { id: jobId } } })).then(({ job }) => job.site_id, () => undefined);
-    if (!id) return void (await goto('/sites'));
+    if (!id) {
+      toast(t('noNext'), { type: 'warning' });
+      return void (await goto('/sites'));
+    }
     started.set(id, { job: jobId, login: loginOf(draft.kind, draft.setup) });
     void checkDns(id, body.config.domains.concat(body.config.redirect_domains));
-    if (backup && target) await attempt(() => planBackups(id));
-    if (uptime && watchable) await attempt(() => watch(id));
+    if (backup && target) await planBackups(id).catch((error) => toast(t('noBackup', { reason: errorText(error) ?? '' }), { type: 'error' }));
+    if (uptime && watchable) await watch(id).catch((error) => toast(t('noUptime', { reason: errorText(error) ?? '' }), { type: 'error' }));
     await goto(`/sites/${id}`);
   }, ['domains', 'redirect_domains', 'command', 'port', ...MORE, ...SETUP]);
 
@@ -208,7 +211,7 @@
         {#if feature('databases') && noDatabase}<p class="text-[13px] text-muted">{noDatabase}</p>{:else if feature('databases')}<Select label={t('database')} help={t('databaseHelp')} bind:value={draft.database} class="max-w-xs" options={[{ value: 'none', label: t('none') }, ...Object.entries(ENGINES).map(([value, label]) => ({ value: value as keyof typeof ENGINES, label }))]} error={form.field('database')} />{:else}{@render databaseGate()}{/if}
       {/if}
       {#if isWildcard(domain) && !customer}<p class="text-[13px] text-muted">{t('wildcard')}</p>{:else if session.info?.auto_certificates === false}<p class="text-[13px] text-muted">{t('noAuto')}</p>{:else}<Checkbox label={t('certificate')} help={t('certificateHelp')} bind:checked={draft.certificate} />{/if}
-      {#if backup && usable.length > 1}<Select label={t('target')} bind:value={target} options={usable.map(({ id, name: label }) => ({ value: id, label }))} class="max-w-xs" />{/if}
+      {#if backup && usable.length > 1}<Select label={t('target')} bind:value={() => target, (id) => (pickedTarget = id)} options={usable.map(({ id, name: label }) => ({ value: id, label }))} class="max-w-xs" />{/if}
       {#if draft.kind !== 'proxy' && !customer}
         <div class="grid items-start gap-3 sm:grid-cols-3">
           {#each LIMITS as [field, label] (field)}<TextField label={t(label)} help={field === 'cpu_percent' ? t('cpuHelp') : undefined} type="number" min={RANGES[`limits.${field}`][0]} max={RANGES[`limits.${field}`][1]} bind:value={draft.limits[field]} error={form.field(`limits.${field}`)} />{/each}

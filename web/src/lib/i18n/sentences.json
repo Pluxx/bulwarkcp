@@ -164,6 +164,7 @@
  "An update of the Docker app {0} waits for you: {1} {2}",
  "Another app is being built right now. Try again when that has ended.",
  "Another app is being built. This one is next",
+ "Another change of the blocked networks is still being loaded. Wait for its end, then open this again.",
  "Another file of the SSH server decides about {0}, for example with a Match block. Change it there first, in /etc/ssh/sshd_config or /etc/ssh/sshd_config.d.",
  "Another job is requesting the certificate for {0}. Try again when it is done.",
  "Another job took care of it.",

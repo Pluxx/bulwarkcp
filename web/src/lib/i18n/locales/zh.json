@@ -1167,7 +1167,8 @@
    "webHelp": "否则 SSH 和所有其他端口都会被阻止，网站仍保持开放。",
    "webWarning": "网站证书可能无法续期：Let's Encrypt 会从多个国家（包括美国）进行检查。搜索引擎和支付服务也可能被阻断。",
    "save": "保存",
-   "cancel": "取消"
+   "cancel": "取消",
+   "tunnel": "您通过 SSH 隧道连接，面板不知道您的地址，因此无法拒绝会将您拒之门外的更改。请将您的地址添加到例外中。"
   },
   "firewall.blocks": {
    "title": "已阻止的国家和网络",
@@ -2020,7 +2021,7 @@
    "files": "线上网站的所有文件（包括上传文件）都将被替换。自创建副本以来访客上传的所有内容都将从网站中移除。",
    "databases": "数据库不会推送。线上网站的文章、订单和用户保持不变，在预发布副本上所做的数据库更改需要在线上网站重新执行。",
    "config": "包含访问数据的文件（例如 .env 和 wp-config.php）将保留线上网站的版本。",
-   "old": "旧文件会保留在线上网站文件目录的隐藏文件夹 .before-clone-… 中。在删除之前，它们会占用磁盘空间。",
+   "old": "旧文件保存在正式网站文件中的隐藏文件夹 .before-clone-… 里。面板会在 7 天后删除该文件夹，请在此之前复制仍需要的内容。",
    "type": "输入 {live} 以确认",
    "wrong": "输入不匹配。",
    "push": "替换线上文件",
@@ -2404,7 +2405,10 @@
    "goText": "在容器中运行，来自镜像或 Git 仓库",
    "like": "设置参照",
    "usual": "默认设置",
-   "likeHelp": "沿用 PHP 版本及其设置、限制、缓存、过多请求防护和已阻止的地址。不包括文件、域名、密码、允许的地址、自定义 nginx 规则、定时任务和变量。"
+   "likeHelp": "沿用 PHP 版本及其设置、限制、缓存、过多请求防护和已阻止的地址。不包括文件、域名、密码、允许的地址、自定义 nginx 规则、定时任务和变量。",
+   "noBackup": "网站正在创建，但无法设置其备份计划。请在网站的“备份”中设置。{reason}",
+   "noUptime": "网站正在创建，但无法设置可用性检查。{reason}",
+   "noNext": "网站正在创建，但服务器随后没有响应。请查看其备份和可用性检查，它们可能缺失。"
   },
   "sites.tile": {
    "failed": "无法加载",
@@ -4737,7 +4741,6 @@
    "badSender": "请输入电子邮件地址。",
    "badLimit": "请输入 1 到 100000 之间的数字。",
    "save": "保存服务商",
-   "saved": "服务商已保存。请发送测试邮件确认其可用。",
    "onlyOwner": "只有所有者可以更改服务商。",
    "test": "测试",
    "testText": "使用已保存的设置向 {email} 发送一封邮件。",
@@ -5383,7 +5386,10 @@
    "defiant": "Wordfence (Defiant)",
    "cve": "CVE 来源：",
    "mitre": "MITRE",
-   "newTab": "（在新标签页中打开）"
+   "newTab": "（在新标签页中打开）",
+   "updatesTitle": "安装所有更新？",
+   "updatesBody": "将更新所有插件、主题以及 WordPress 本身，包括升级到新的主版本。",
+   "updatesAction": "安装"
   },
   "sites.previewCheck": {
    "domain": "请输入域名，例如 preview.example.com。",
@@ -6615,6 +6621,7 @@
   "An update of the Docker app {0} waits for you: {1} {2}": "Docker 应用 {0} 有更新等待您处理：{1} {2}",
   "Another app is being built right now. Try again when that has ended.": "另一个应用正在构建。请在其结束后重试。",
   "Another app is being built. This one is next": "另一个应用正在构建，下一个是此应用",
+  "Another change of the blocked networks is still being loaded. Wait for its end, then open this again.": "对已阻止网络的另一项更改仍在加载。请等待其结束，然后重新打开。",
   "Another file of the SSH server decides about {0}, for example with a Match block. Change it there first, in /etc/ssh/sshd_config or /etc/ssh/sshd_config.d.": "{0} 由 SSH 服务器的另一个文件决定，例如通过 Match 块。请先在 /etc/ssh/sshd_config 或 /etc/ssh/sshd_config.d 中更改。",
   "Another job is requesting the certificate for {0}. Try again when it is done.": "另一个任务正在为 {0} 申请证书。请在该任务完成后重试。",
   "Another job took care of it.": "另一个任务已处理了它。",

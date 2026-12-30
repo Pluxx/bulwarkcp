@@ -1167,7 +1167,8 @@
    "webHelp": "Anders worden SSH en alle andere poorten geblokkeerd, terwijl websites open blijven.",
    "webWarning": "Certificaten van uw sites worden mogelijk niet verlengd: Let’s Encrypt controleert ze vanuit meerdere landen, waaronder de VS. Ook zoekmachines en betaaldiensten kunnen worden buitengesloten.",
    "save": "Opslaan",
-   "cancel": "Annuleren"
+   "cancel": "Annuleren",
+   "tunnel": "De verbinding loopt via een SSH-tunnel, dus het paneel kent je adres niet en kan een wijziging die je buitensluit niet weigeren. Voeg je adres toe aan de uitzonderingen."
   },
   "firewall.blocks": {
    "title": "Geblokkeerde landen en netwerken",
@@ -2020,7 +2021,7 @@
    "files": "Alle bestanden van de live-site worden vervangen, inclusief uploads. Wat bezoekers sinds het maken van de kopie hebben geüpload, staat niet meer op de site.",
    "databases": "Databases worden niet gepusht. Berichten, bestellingen en gebruikers van de live-site blijven zoals ze zijn, en databasewijzigingen op de staging-kopie moeten daar opnieuw worden doorgevoerd.",
    "config": "Bestanden met toegangsgegevens, zoals .env en wp-config.php, worden van de live-site behouden.",
-   "old": "De oude bestanden blijven bewaard in de verborgen map .before-clone-… in de bestanden van de live-site. Ze gebruiken schijfruimte tot u ze daar verwijdert.",
+   "old": "De oude bestanden blijven in de verborgen map .before-clone-… in de bestanden van de live-site. Het paneel verwijdert die map na 7 dagen, dus kopieer eerst wat je nog nodig hebt.",
    "type": "Typ {live} om te bevestigen",
    "wrong": "Dit komt niet overeen.",
    "push": "Bestanden van live-site vervangen",
@@ -2404,7 +2405,10 @@
    "goText": "In een container, uit een image of Git-repository",
    "like": "Instellingen zoals",
    "usual": "De gebruikelijke",
-   "likeHelp": "Neemt de PHP-versie en de instellingen ervan over, limieten, caches, bescherming tegen te veel verzoeken en geblokkeerde adressen. Niet de bestanden, domeinen, wachtwoorden, toegestane adressen, eigen nginx-regels, cronjobs en variabelen."
+   "likeHelp": "Neemt de PHP-versie en de instellingen ervan over, limieten, caches, bescherming tegen te veel verzoeken en geblokkeerde adressen. Niet de bestanden, domeinen, wachtwoorden, toegestane adressen, eigen nginx-regels, cronjobs en variabelen.",
+   "noBackup": "De site wordt gemaakt, maar het back-upschema kon niet worden ingesteld. Stel het in bij de site onder Back-ups. {reason}",
+   "noUptime": "De site wordt gemaakt, maar de controle op bereikbaarheid kon niet worden ingesteld. {reason}",
+   "noNext": "De site wordt gemaakt, maar daarna antwoordde de server niet. Kijk naar de back-ups en de controle op bereikbaarheid, die kunnen ontbreken."
   },
   "sites.tile": {
    "failed": "Kan niet worden geladen",
@@ -4737,7 +4741,6 @@
    "badSender": "Vul een e-mailadres in.",
    "badLimit": "Vul een getal van 1 tot 100000 in.",
    "save": "Provider opslaan",
-   "saved": "Provider opgeslagen. Verstuur een test om zeker te zijn dat het werkt.",
    "onlyOwner": "Alleen een eigenaar kan de provider wijzigen.",
    "test": "Test",
    "testText": "Verstuurt met de opgeslagen instellingen een bericht naar {email}.",
@@ -5383,7 +5386,10 @@
    "defiant": "Wordfence (Defiant)",
    "cve": "CVE van",
    "mitre": "MITRE",
-   "newTab": "(opent in een nieuw tabblad)"
+   "newTab": "(opent in een nieuw tabblad)",
+   "updatesTitle": "Alle updates installeren?",
+   "updatesBody": "Werkt alle plugins en thema’s en WordPress zelf bij, ook naar een nieuwe hoofdversie.",
+   "updatesAction": "Installeren"
   },
   "sites.previewCheck": {
    "domain": "Voer een domein in, zoals preview.example.com.",
@@ -6615,6 +6621,7 @@
   "An update of the Docker app {0} waits for you: {1} {2}": "Een update van de Docker-app {0} wacht op u: {1} {2}",
   "Another app is being built right now. Try again when that has ended.": "Er wordt nu een andere app gebouwd. Probeer het opnieuw als dat klaar is.",
   "Another app is being built. This one is next": "Er wordt een andere app gebouwd. Deze is de volgende",
+  "Another change of the blocked networks is still being loaded. Wait for its end, then open this again.": "Een andere wijziging van de geblokkeerde netwerken wordt nog geladen. Wacht tot die klaar is en open dit opnieuw.",
   "Another file of the SSH server decides about {0}, for example with a Match block. Change it there first, in /etc/ssh/sshd_config or /etc/ssh/sshd_config.d.": "Een ander bestand van de SSH-server beslist over {0}, bijvoorbeeld met een Match-blok. Wijzig het eerst daar, in /etc/ssh/sshd_config of /etc/ssh/sshd_config.d.",
   "Another job is requesting the certificate for {0}. Try again when it is done.": "Een andere taak vraagt het certificaat voor {0} aan. Probeer het opnieuw zodra die klaar is.",
   "Another job took care of it.": "Een andere taak heeft dit afgehandeld.",

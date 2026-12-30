@@ -7,6 +7,7 @@
   import { Form } from '#lib/form.svelte.ts';
   import { number } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
+  import { startJob } from '#lib/jobs.svelte.ts';
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { allowed, session } from '#lib/session.svelte.ts';
@@ -26,7 +27,7 @@
   const t = messages('mail', {
     provider: 'Mail provider', text: 'Sites hand their messages to this server, which sends them through your provider. No site learns the password.', setUp: 'Enter your provider before sites can send.',
     host: 'Mail server', port: 'Port', security: 'Encryption', starttls: 'STARTTLS, usually port 587', tls: 'TLS from the start, usually port 465', username: 'User name', password: 'Password', keep: 'A password is stored. Leave this empty to keep it.', sender: 'Sender', senderUse: 'Used when a site names no sender, or an address that is not its own.', limit: 'Messages per hour and site', limitHelp: 'Stops a hacked site from sending spam. A message counts once for each recipient.',
-    needHost: 'Enter the mail server.', badPort: 'Enter a number from 1 to 65535.', badSender: 'Enter an email address.', badLimit: 'Enter a number from 1 to 100000.', save: 'Save provider', saved: 'Provider saved. Send a test to be sure it works.', onlyOwner: 'Only an owner can change the provider.',
+    needHost: 'Enter the mail server.', badPort: 'Enter a number from 1 to 65535.', badSender: 'Enter an email address.', badLimit: 'Enter a number from 1 to 100000.', save: 'Save provider', onlyOwner: 'Only an owner can change the provider.',
     test: 'Test', testText: 'Sends a message to {email} with the saved settings.', send: 'Send test message', unsaved: 'Save your changes first.', sent: 'The provider has taken the test message. Look in your mailbox.',
     sites: 'Sites that may send', sitesText: 'The last 24 hours. The panel stores no recipients and no texts.', site: 'Site', ok: 'Sent', failed: 'Failed', refused: 'Over the limit', error: 'Last error', none: 'No site may send yet', noneText: 'Allow it in the settings of a site.',
   });
@@ -52,11 +53,10 @@
     const sent = $state.snapshot(input);
     if (!form.check({ host: !sent.host.trim() && t('needHost'), port: !within(sent.port, 65_535) && t('badPort'), sender: !/^\S+@\S+$/.test(sent.sender.trim()) && t('badSender'), hourly_limit: !within(sent.hourly_limit, 100_000) && t('badLimit') })) return;
     const body = { ...sent, host: sent.host.trim(), username: sent.username.trim(), sender: sent.sender.trim(), port: sent.port!, hourly_limit: sent.hourly_limit!, ...(password && { password }) };
-    const fresh = await ok(api.PUT('/mail', { body }));
+    await startJob(ok(api.PUT('/mail', { body })));
     password = '';
     draft.saved(sent);
-    queryClient.setQueryData(keys.mail, fresh);
-    toast(t('saved'), { type: 'success' });
+    await queryClient.invalidateQueries({ queryKey: keys.mail });
   }, ['host', 'port', 'security', 'username', 'password', 'sender', 'hourly_limit']);
   const test = new Form(async () => {
     await ok(api.POST('/mail/test'));

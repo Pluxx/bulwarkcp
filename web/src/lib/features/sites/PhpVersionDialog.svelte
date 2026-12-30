@@ -28,7 +28,9 @@
   const sites = given;
   const system = createQuery(() => systemOptions());
   const versions = $derived((system.data?.php_versions ?? []).toSorted((a, b) => b.localeCompare(a, undefined, { numeric: true })));
-  let version = $derived(versions[0] ?? '');
+  let picked = $state('');
+  // Not a $derived to write to: each new answer about the server would take the choice back.
+  const version = $derived(versions.includes(picked) ? picked : (versions[0] ?? ''));
   let result = $state.raw<Schemas['PhpVersionChanges']>();
 
   const form = new Form(async () => {
@@ -58,7 +60,7 @@
       {#if form.message}<Notice type="error">{form.message}</Notice>{/if}
       <Load query={system} rows={2}>
         {#snippet children()}
-          {#if versions.length}<Select label={t('version')} bind:value={version} options={versions.map((value) => ({ value, label: `PHP ${value}` }))} class="max-w-xs" required error={form.field('version')} />
+          {#if versions.length}<Select label={t('version')} bind:value={() => version, (value) => (picked = value)} options={versions.map((value) => ({ value, label: `PHP ${value}` }))} class="max-w-xs" required error={form.field('version')} />
           {:else}<Notice type="warning">{t('none')} <a class="link" href="/system/components">{t('install')}</a></Notice>{/if}
         {/snippet}
       </Load>
