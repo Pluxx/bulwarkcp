@@ -3733,6 +3733,31 @@ def memory():
 
 
 @step
+def restore_waits_for_jobs():
+    """The panel is not exchanged while a deploy runs. A worker that is off runs nothing, whatever the database says."""
+    def restore():
+        run = subprocess.run(["bulwarkcp", "restore-panel", "--replace", "--yes", "--repository", "local:nowhere"], input="wrong\n", capture_output=True, text=True, timeout=300)
+        assert run.returncode == 1, run.stdout
+        return run.stdout + run.stderr
+
+    def jobs(sql, *values):
+        with sqlite3.connect("/var/lib/bulwarkcp/panel.db", timeout=20) as db:
+            return db.execute(sql, values).fetchall()
+
+    (number, kind), = jobs("SELECT id, kind FROM jobs WHERE state = 'done' ORDER BY id DESC LIMIT 1")
+    jobs("UPDATE jobs SET state = 'running', kind = 'site.deploy', title = 'Deploy alpha' WHERE id = ?", number)
+    try:
+        said = restore()
+        assert "nothing was changed" in said and "Deploy alpha" in said, said
+        sh("systemctl", "stop", "bulwarkcp-worker")
+        said = restore()
+        assert "Deploy alpha" not in said and "half done" not in said, said
+    finally:
+        jobs("UPDATE jobs SET state = 'done', kind = ? WHERE id = ?", kind, number)
+        sh("systemctl", "start", "bulwarkcp-worker")
+
+
+@step
 def no_errors_in_the_journal():
     log = sh("journalctl", "-b", "-u", "bulwarkcp-api", "-u", "bulwarkcp-worker", "-u", "bulwarkcp-agent", "-o", "cat", "--grep", "level=ERROR|panic", check=False)
     assert not log or log.startswith("-- No entries"), log

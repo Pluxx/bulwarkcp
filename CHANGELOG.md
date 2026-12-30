@@ -3,6 +3,14 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.29 (2026-12-30)
+
+### General
+- One gap closed that the audit had left open.
+
+### Bug fixes
+- `bulwarkcp restore-panel` looks for running jobs once more right before it stops the panel. One that began in the seconds before was cut off
+
 ## 0.1.28 (2026-12-30)
 
 ### General

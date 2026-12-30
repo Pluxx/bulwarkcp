@@ -18,7 +18,6 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/server"
 	"bulwarkcp/internal/agent/validate"
@@ -177,16 +176,9 @@ var errWork = errors.New("nothing was changed, because this would be left half d
 
 // noWork keeps the panel from being exchanged in the middle of a job, such as the restore of a site.
 func noWork(ctx context.Context) error {
-	state, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"show", "--property=ActiveState", "--value", "--", "bulwarkcp-worker.service"}})
+	out, err := server.PanelWork(ctx)
 	if err != nil {
-		return fmt.Errorf("look for running work: %w", err)
-	}
-	if off := strings.TrimSpace(state); off == "inactive" || off == "failed" {
-		return nil // nothing runs without it, and what it left behind must not block the way back of a broken panel
-	}
-	out, err := server.PanelStep(ctx, "work", nil)
-	if err != nil {
-		return fmt.Errorf("look for running work: %w", err)
+		return err
 	}
 	return refuseWork(out)
 }

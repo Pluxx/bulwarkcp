@@ -287,6 +287,23 @@ func PanelStep(ctx context.Context, name string, in any, args ...string) (string
 	return out.String(), err
 }
 
+// PanelWork names the running jobs, one in a line. Without the worker nothing runs, and what it left behind must not block the way back of a
+// broken panel.
+func PanelWork(ctx context.Context) (string, error) {
+	state, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"show", "--property=ActiveState", "--value", "--", "bulwarkcp-worker.service"}})
+	if err == nil && slices.Contains([]string{"inactive", "failed"}, strings.TrimSpace(state)) {
+		return "", nil
+	}
+	work := ""
+	if err == nil {
+		work, err = PanelStep(ctx, "work", nil)
+	}
+	if err != nil {
+		return "", fmt.Errorf("look for running work: %w", err)
+	}
+	return strings.TrimSpace(work), nil
+}
+
 // StartPanelRestore exchanges database and key in a unit of its own: neither a closed terminal nor a power cut leaves half of it. version
 // is the one that the backup was prepared for. The answer is the ID of the plan.
 func StartPanelRestore(ctx context.Context, version string) (string, error) {
@@ -484,6 +501,14 @@ func (p *panelReturn) startPanel(ctx context.Context) error {
 }
 
 func (p *panelReturn) swap(ctx context.Context) error {
+	// Something may have begun since the command looked. Stopped, a job counts as ended, so afterwards it would be too late.
+	work, err := PanelWork(ctx)
+	if err != nil {
+		return err
+	}
+	if work != "" {
+		return fmt.Errorf("this began meanwhile: %s", strings.ReplaceAll(work, "\n", ", "))
+	}
 	progress(ctx, "Stopping the panel")
 	if err := stopPanel(ctx); err != nil {
 		return err
