@@ -15,6 +15,7 @@ depends:
   - nginx
   - nftables
   - openssh-server
+  - rsync
   - acl
   - ca-certificates
   - git

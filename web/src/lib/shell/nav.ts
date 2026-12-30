@@ -11,7 +11,7 @@ const t = messages('nav', {
 const groupName = messages('nav.groups', { hosting: 'Hosting', server: 'Server', admin: 'Administration' });
 
 /** `label` is missing for the overview, which stands alone. */
-export type NavGroup = { label?: string; items: NavItem[] };
+type NavGroup = { label?: string; items: NavItem[] };
 export type NavItem = { id: Parameters<typeof t>[0]; href: string; label: string; icon: IconName };
 type Entry = Omit<NavItem, 'label'> & { needs?: OperationId; anyFeature?: FeatureName[]; /** While this is off, whoever can switch it on sees the entry as well. */ offers?: FeatureName };
 

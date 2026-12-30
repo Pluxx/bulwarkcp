@@ -4,7 +4,7 @@ import { keys } from '#lib/keys.ts';
 
 export type Target = Schemas['BackupTarget'];
 export type Plan = Schemas['BackupPlan'];
-export type SitePlan = Schemas['SiteBackupPlan'];
+type SitePlan = Schemas['SiteBackupPlan'];
 export type Snapshot = Schemas['Snapshot'];
 export type Format = Schemas['BackupFormat'];
 /** The two targets a plan can have. */

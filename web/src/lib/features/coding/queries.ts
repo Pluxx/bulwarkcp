@@ -11,7 +11,7 @@ export type Console = Schemas['CodingConsole'];
 export const codingOptions = () => queryOptions({ queryKey: keys.coding, queryFn: () => ok(api.GET('/coding')) });
 
 export const isReady = ({ version, builtin }: Tool) => builtin || version !== '';
-export const toolName = (tools: Tool[], id: string) => tools.find((tool) => tool.id === id)?.name ?? id;
+const toolName = (tools: Tool[], id: string) => tools.find((tool) => tool.id === id)?.name ?? id;
 export const awake = (workspaces: Workspace[]) => workspaces.flatMap(({ consoles }) => consoles).filter((console) => console.awake);
 export const waiting = (workspaces: Workspace[]) => awake(workspaces).filter(({ state }) => state === 'waiting');
 /** The chosen title, else program and folder; "." is the folder of all projects. */

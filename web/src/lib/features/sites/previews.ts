@@ -4,7 +4,7 @@ import { cleanDomain, isDomain } from './draft.ts';
 
 const t = messages('sites.previewCheck', { domain: 'Enter a domain such as preview.example.com.', range: 'Enter a whole number from {min} to {max}.' });
 
-export type PreviewSettings = Schemas['PreviewSettings'];
+type PreviewSettings = Schemas['PreviewSettings'];
 export const RANGES = { keep_days: [1, 90], max: [1, 20] } as const;
 /** `domain`: main domain of the site. */
 export const newPreviews = (domain: string): PreviewSettings => ({ enabled: true, domain: `preview.${domain.replace(/^(\*\.|www\.)/, '')}`, keep_days: 14, databases: true, max: 5 });

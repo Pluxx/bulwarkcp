@@ -126,7 +126,7 @@ const isAddress = (text: string) => {
   return (v4 || v6) && !rest.length && (bits === undefined || (/^\d{1,3}$/.test(bits) && Number(bits) <= (v4 ? 32 : 128)));
 };
 const isWorker = (path: string) => isInside(path) && /^[^"'\\$%;{}`*?#]+\.php$/.test(path) && !/(?:^|\/)\.|\.php\/|\/\//.test(path);
-export const isUrlPath = (path: string) => /^\/[\w.~/%+@-]{0,499}$/.test(path);
+const isUrlPath = (path: string) => /^\/[\w.~/%+@-]{0,499}$/.test(path);
 /** A page the panel opens: unlike the paths of a site's settings it may have a query. */
 export const isPagePath = (path: string): boolean => /^\/(?!\/)[!-~]{0,499}$/.test(path) && !/[\\#]/.test(path);
 /** Error pages are public, so nothing hidden and nothing but HTML. */

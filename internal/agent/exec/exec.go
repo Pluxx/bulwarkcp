@@ -87,6 +87,7 @@ type Cmd struct {
 	// Stdin is optional. Secrets go here, or with Run into Env, never into Args: other users can read those.
 	Stdin  io.Reader
 	Stdout io.Writer // replaces the captured output
+	Stderr io.Writer // the same
 	Env    []string
 	Dir    string
 	User   string       // run as this user with only its own groups; empty means root
@@ -209,6 +210,9 @@ func run(ctx context.Context, c Cmd, cancel func(*os.Process) error) (string, er
 	cmd.Stdout, cmd.Stderr = out, out
 	if c.Stdout != nil {
 		cmd.Stdout = c.Stdout
+	}
+	if c.Stderr != nil {
+		cmd.Stderr = c.Stderr
 	}
 	var stopped atomic.Bool
 	err := cmd.Start()

@@ -680,7 +680,7 @@ var shapeSshConfirm = &shape{Fields: map[string]*shape{"confirm_token": {Max: 10
 
 var shapeSshInput = &shape{Fields: map[string]*shape{"password_login": {}, "port": {Min: 1, Max: 65535, Number: true}, "root_login": {Enum: []string{"no", "keys", "yes"}}}}
 
-var shapeSshKeyInput = &shape{Fields: map[string]*shape{"name": {Max: 60}, "public_key": {Max: 8192}, "shell": {}}}
+var shapeSshKeyInput = &shape{Fields: map[string]*shape{"commands": {}, "name": {Max: 60}, "public_key": {Max: 8192}, "shell": {}}}
 
 var shapeStackAction = &shape{Fields: map[string]*shape{"action": {Enum: []string{"start", "stop", "restart", "update"}}}}
 

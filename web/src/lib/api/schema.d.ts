@@ -6681,6 +6681,8 @@ export interface components {
             fingerprint: string;
             /** @description The key also opens a shell over SSH */
             shell: boolean;
+            /** @description The key also runs single commands, such as rsync */
+            commands: boolean;
             /** Format: int64 */
             created_at: number;
         };
@@ -6689,6 +6691,8 @@ export interface components {
             public_key: string;
             /** @description Also for a shell over SSH, not only for SFTP. Such a key belongs to one site only. */
             shell?: boolean;
+            /** @description Also for single commands over SSH, such as rsync. Only together with a shell, and not for customers. */
+            commands?: boolean;
         };
         GitDeploy: {
             /** @description Build steps the server runs */

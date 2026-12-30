@@ -80,7 +80,12 @@ func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32
 			}
 			return err
 		}
-		slots <- struct{}{}
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			conn.Close()
+			return nil
+		}
 		running.Go(func() {
 			defer func() { <-slots }()
 			defer conn.Close()
@@ -88,6 +93,8 @@ func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32
 		})
 	}
 }
+
+const logPatience = 30 * time.Second
 
 // auditMax keeps one entry small: some inputs hold a whole snippet or thousands of networks.
 const auditMax = 4096
@@ -170,13 +177,22 @@ func serveConn(ctx context.Context, conn *net.UnixConn, table map[string]ops.Op,
 		cancel()
 	}()
 	var mu sync.Mutex
+	deaf := false
 	ctx = context.WithValue(ctx, logKey{}, func(line string) {
 		mu.Lock()
 		defer mu.Unlock()
 		if len(line) > 8192 {
 			line = line[:8192]
 		}
-		_ = proto.Write(conn, proto.Response{Log: line})
+		if deaf {
+			return
+		}
+		// A client that doesn't read must not hold up the work and its locks. After half a frame no other makes sense.
+		_ = conn.SetWriteDeadline(time.Now().Add(logPatience))
+		if proto.Write(conn, proto.Response{Log: line}) != nil {
+			deaf = true
+			cancel()
+		}
 	})
 
 	start := time.Now()
@@ -191,7 +207,9 @@ func serveConn(ctx context.Context, conn *net.UnixConn, table map[string]ops.Op,
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	reply(conn, out, err)
+	if !deaf {
+		reply(conn, out, err)
+	}
 }
 
 func safely(ctx context.Context, run func(context.Context) (any, error)) (out any, err error) {
@@ -225,7 +243,7 @@ func reply(conn net.Conn, out any, err error) {
 
 func clip(s string) string {
 	if len(s) > 16<<10 {
-		return s[:16<<10] + "…"
+		return strings.ToValidUTF8(s[:16<<10], "?") + "…"
 	}
 	return strings.ToValidUTF8(s, "?")
 }

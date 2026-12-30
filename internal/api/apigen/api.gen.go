@@ -7078,6 +7078,8 @@ type SSHInputRootLogin string
 
 // SSHKey defines model for SshKey.
 type SSHKey struct {
+	// Commands The key also runs single commands, such as rsync
+	Commands    bool   `json:"commands"`
 	CreatedAt   int64  `json:"created_at"`
 	Fingerprint string `json:"fingerprint"`
 	ID          int64  `json:"id"`
@@ -7089,6 +7091,8 @@ type SSHKey struct {
 
 // SSHKeyInput defines model for SshKeyInput.
 type SSHKeyInput struct {
+	// Commands Also for single commands over SSH, such as rsync. Only together with a shell, and not for customers.
+	Commands  *bool  `json:"commands,omitempty"`
 	Name      string `json:"name"`
 	PublicKey string `json:"public_key"`
 

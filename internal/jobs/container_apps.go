@@ -34,10 +34,9 @@ const (
 	AppForget   = "app.forget" // a release that doesn't run
 	appRecover  = "app.recover"
 
-	releaseWorking = "working"
-	releaseLive    = "live"
-	releaseReady   = "ready"
-	releaseFailed  = "failed"
+	releaseLive   = "live"
+	releaseReady  = "ready"
+	releaseFailed = "failed"
 
 	keptReleases       = 5
 	keptFailedReleases = 10

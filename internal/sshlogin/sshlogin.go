@@ -22,6 +22,8 @@ const (
 	// MaxContent limits one frame.
 	MaxContent = 16 << 10
 	header     = 3
+	// MaxCommand is below what Linux takes as one argument.
+	MaxCommand = 120 << 10
 )
 
 // Kinds of frames.
@@ -29,8 +31,16 @@ const (
 	KindHello = 'h' // the first frame, from the login
 	KindData  = 'd' // what was typed or printed
 	KindSize  = 's' // from the login, when its window changes
-	KindEnd   = 'e' // the last frame, from the panel: empty when the shell ended by itself, else the reason
+	// For a single command instead of a shell. It follows the first frame in parts, and an empty one ends it.
+	KindCommand  = 'c'
+	KindInputEnd = 'z' // from the login: nothing more to read
+	KindError    = 'x' // what the command wrote as errors
+	KindExit     = 'q' // the last frame when the command ended by itself: its exit code
+	KindEnd      = 'e' // the last frame, from the panel: empty when the shell ended by itself, else the reason
 )
+
+// CommandSocket is where the panel waits for the streams of one command.
+func CommandSocket(id string) string { return "/run/bulwarkcp-api/command-" + id + ".sock" }
 
 type Size struct {
 	Cols int `json:"cols"`
@@ -42,6 +52,8 @@ type Hello struct {
 	Key  string `json:"key"` // as sshd checked it, in the form of authorized_keys
 	IP   string `json:"ip"`
 	Size Size   `json:"size"`
+	// Command says that a command follows.
+	Command bool `json:"command,omitempty"`
 }
 
 var ErrFrame = errors.New("a message has the wrong form")

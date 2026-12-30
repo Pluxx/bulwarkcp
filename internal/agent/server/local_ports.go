@@ -45,11 +45,14 @@ type stackPorts struct {
 	Loopback []publishedPort `json:"loopback"`
 	// Open are those of Loopback that the last version offers to everybody until it is replaced.
 	Open []publishedPort `json:"open,omitempty"`
+	// OldLoopback are those of Old that only this server may reach, as long as the last version may still offer them.
+	OldLoopback []publishedPort `json:"old_loopback,omitempty"`
 }
 
 // closed lists what the table refuses from outside.
 func (p stackPorts) closed() []publishedPort {
-	return slices.DeleteFunc(slices.Clone(p.Loopback), func(port publishedPort) bool { return slices.Contains(p.Open, port) })
+	closed := slices.DeleteFunc(slices.Clone(p.Loopback), func(port publishedPort) bool { return slices.Contains(p.Open, port) })
+	return append(closed, p.OldLoopback...)
 }
 
 // portClaims maps the Linux user of a site or stack to its ports.
@@ -406,6 +409,9 @@ func (p stackPorts) next(ports, loopback []publishedPort) stackPorts {
 		switch {
 		case !slices.Contains(ports, old):
 			out.Old = append(out.Old, old)
+			if slices.Contains(closed, old) {
+				out.OldLoopback = append(out.OldLoopback, old)
+			}
 		case slices.Contains(loopback, old) && !slices.Contains(closed, old):
 			out.Open = append(out.Open, old)
 		}

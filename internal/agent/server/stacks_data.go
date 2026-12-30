@@ -69,7 +69,7 @@ func (s stack) askData(ctx context.Context, step string, stdin io.Reader, out an
 
 func stackDataHelper(args []string) error {
 	if len(args) != 1 || !inUserNamespace() {
-		return errors.New("usage, inside the user namespace of a stack: stack-data pack|pack-live|unpack|swap|clean|own|save-find|save-pack|save-stage|save-swap|save-undo|save-clean")
+		return errors.New("usage, inside the user namespace of a stack: stack-data pack|pack-live|unpack|swap|clean|own|save-find|save-pack|save-stage|save-swap|save-undo|save-unstage|save-clean")
 	}
 	ctx, cancel := helperContext()
 	defer cancel()
@@ -110,6 +110,11 @@ func stackDataHelper(args []string) error {
 	case "save-swapped":
 		swapped, err := isSwapped(home)
 		return errors.Join(err, json.NewEncoder(os.Stdout).Encode(swapped))
+	case "save-unstage": // with the mark, nobody has decided about the world from before
+		if swapped, err := isSwapped(home); err != nil || swapped {
+			return err
+		}
+		return home.RemoveAll(saveFolder)
 	case "save-clean":
 		return home.RemoveAll(saveFolder)
 	case "config-read", "config-write":

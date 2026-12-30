@@ -39,6 +39,7 @@ func (l *laterWork) do(key string, delay time.Duration, work func()) {
 		l.jobs = map[string]*laterJob{}
 	}
 	job := &laterJob{since: time.Now(), work: work}
+	l.busy.Add(1) // from now on, so that flush also waits for one that another has replaced here
 	job.timer = time.AfterFunc(delay, func() { l.run(key, job) })
 	l.jobs[key] = job
 }
@@ -53,7 +54,6 @@ func (l *laterWork) run(key string, job *laterJob) {
 		return
 	}
 	job.begun = true
-	l.busy.Add(1)
 	l.mu.Unlock()
 	defer l.busy.Done()
 	job.work()

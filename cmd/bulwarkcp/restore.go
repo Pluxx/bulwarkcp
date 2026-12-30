@@ -306,6 +306,9 @@ func prepareRestore(ctx context.Context, place server.PanelStorage, chosen ops.S
 	if err != nil {
 		return "", found, fmt.Errorf("prepare the database: %w", err)
 	}
+	if err := server.SealPanelRestore(); err != nil {
+		return "", found, err
+	}
 	if err := json.Unmarshal([]byte(out), &found); err != nil {
 		return "", found, fmt.Errorf("prepare the database: %w", err)
 	}

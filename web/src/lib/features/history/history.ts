@@ -10,7 +10,7 @@ import { fieldName } from './fields.ts';
 
 export type Revision = Schemas['Revision'];
 export type Kind = Revision['kind'];
-export type SettingChange = Schemas['RevisionDetail']['changes'][number];
+type SettingChange = Schemas['RevisionDetail']['changes'][number];
 export type Filter = { kind?: Kind; site?: number; object?: number };
 
 const t = messages('history.words', { site: 'Site', cron: 'Scheduled command', firewall: 'Firewall', stack: 'Stack', settings: 'Panel settings', on: 'On', off: 'Off', empty: 'empty', secret: 'secret, not shown' });

@@ -1,6 +1,6 @@
 import type { Schemas } from '#lib/api/types.ts';
 
-export type ChangeLine = { sign: '+' | '-' | ' '; text: string };
+type ChangeLine = { sign: '+' | '-' | ' '; text: string };
 
 /** Lines of a proposal: "- name: value" before, "+ name: value" after. */
 export const changeLines = (diff: string): ChangeLine[] =>

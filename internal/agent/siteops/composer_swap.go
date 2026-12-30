@@ -129,7 +129,11 @@ func (p *composerProject) undo(ctx context.Context, id string) (swapped bool, er
 	if swapped {
 		p.log("The packages from before are back")
 		// They worked like this before, so a problem here is only worth a line.
-		if err := errors.Join(p.read(), p.finishInPlace(ctx)); err != nil {
+		err := p.read()
+		if err == nil {
+			err = p.finishInPlace(ctx)
+		}
+		if err != nil {
 			p.log(fmt.Sprintf("After going back: %v", err))
 		}
 	}

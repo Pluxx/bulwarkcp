@@ -59,12 +59,12 @@ table inet bulwarkcp_local {
 	chain metadata {
 		meta l4proto { tcp, udp } th dport 53 accept
 		ip daddr { 100.100.100.200, 168.63.129.16, 169.254.0.0/16 } reject
-		ip6 daddr { fd00:ec2::254, fd20:ce::254, fd00:42::42, fd00:a9fe:a9fe::1 } reject
+		ip6 daddr { fd00:ec2::254, fd20:ce::254, fd00:42::42, fd00:a9fe:a9fe::1, fe80::/10 } reject
 	}
 	# Likewise, also where the DNS server is this one: of an address that a storage must not have, only DNS stays open.
 	chain storage {
 		meta l4proto { tcp, udp } th dport 53 accept
 		ip daddr { 0.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 100.100.100.200/32, 168.63.129.16/32 } reject
-		ip6 daddr { ::/127, fe80::/10, fd00:ec2::254/128, fd20:ce::254/128, fd00:42::42/128, fd00:a9fe:a9fe::1/128 } reject
+		ip6 daddr { fe80::/10, ::/96, 64:ff9b::/96, 64:ff9b:1::/48, 2002::/16, fd00:ec2::254/128, fd20:ce::254/128, fd00:42::42/128, fd00:a9fe:a9fe::1/128 } reject
 	}
 }

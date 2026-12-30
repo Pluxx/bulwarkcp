@@ -336,6 +336,14 @@ func (a *Agent) QuotaSet(ctx context.Context, in ops.QuotaSetIn) (out ops.QuotaS
 	if err != nil {
 		return out, err
 	}
+	unlock, err := a.locks.lock(ctx, "quota") // against switching the limits off at the same time
+	if err != nil {
+		return out, err
+	}
+	defer unlock()
+	if mode, err := quotaMode(); err != nil || mode == "" {
+		return out, errors.Join(err, proto.Errorf("conflict", "storage limits are not switched on"))
+	}
 	raises.Lock()
 	defer raises.Unlock()
 	if raises.of[in.Site] != nil {

@@ -67,6 +67,9 @@ func (a *Agent) SiteTrash(ctx context.Context, in ops.SiteTrashIn) (out ops.Site
 	var tx fsx.Txn
 	err = takeOffline(ctx, in.Name, &tx)
 	if err == nil {
+		err = moveDeployFiles(&tx, liveDeployFiles(in.Name), trashedDeployFiles(in.TrashID, in.Name))
+	}
+	if err == nil {
 		err = a.freePorts(ctx)
 	}
 	if err == nil {
@@ -77,6 +80,37 @@ func (a *Agent) SiteTrash(ctx context.Context, in ops.SiteTrashIn) (out ops.Site
 	}
 	tx.Commit()
 	return out, errors.Join(removeBelow(render.RunDir, in.Name), removePageCache(in.Name))
+}
+
+func liveDeployFiles(site string) []string { return []string{deployKeyFile(site), siteHostsFile(site)} }
+
+// trashedDeployFiles: a new site of the same name must not get the key of the one in the trash.
+func trashedDeployFiles(id, site string) []string {
+	at := sshDir + "/trash/" + id + "-" + site
+	return []string{at + ".key", at + ".hosts"}
+}
+
+// moveDeployFiles leaves out what isn't there.
+func moveDeployFiles(tx *fsx.Txn, from, to []string) error {
+	for i := range from {
+		data, err := os.ReadFile(from[i])
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := ensureConfigDir(filepath.Dir(to[i])); err != nil {
+			return err
+		}
+		if _, err := tx.Write(to[i], data, 0o600, 0); err != nil {
+			return err
+		}
+		if _, err := tx.Remove(from[i]); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (a *Agent) freePorts(ctx context.Context) error {
@@ -246,7 +280,16 @@ func (a *Agent) SiteRestore(ctx context.Context, in ops.SiteRestoreIn) (out ops.
 	if _, err := os.Lstat(home); !errors.Is(err, fs.ErrNotExist) {
 		return out, proto.Errorf("conflict", "there is a new site %s", in.Name)
 	}
-	return out, moveSite(source, home)
+	var tx fsx.Txn
+	err = moveDeployFiles(&tx, trashedDeployFiles(in.TrashID, in.Name), liveDeployFiles(in.Name))
+	if err == nil {
+		err = moveSite(source, home)
+	}
+	if err != nil {
+		return out, errors.Join(err, tx.Rollback())
+	}
+	tx.Commit()
+	return out, nil
 }
 
 func (a *Agent) SitePurge(ctx context.Context, in ops.SitePurgeIn) (out ops.SitePurgeOut, err error) {
@@ -272,6 +315,12 @@ func (a *Agent) SitePurge(ctx context.Context, in ops.SitePurgeIn) (out ops.Site
 	if err := removeBelow(trashDir, filepath.Base(folder)); err != nil {
 		return out, err
 	}
+	var tx fsx.Txn
+	for _, file := range trashedDeployFiles(in.TrashID, in.Name) {
+		if _, err := tx.Remove(file); err != nil {
+			return out, err
+		}
+	}
 	if kept {
 		return out, nil // a newer site or another trashed copy uses the same user
 	}
@@ -281,8 +330,7 @@ func (a *Agent) SitePurge(ctx context.Context, in ops.SitePurgeIn) (out ops.Site
 	if err := forgetQuota(ctx, in.Name); err != nil {
 		return out, err
 	}
-	var tx fsx.Txn
-	for _, file := range []string{deployKeyFile(in.Name), siteHostsFile(in.Name)} {
+	for _, file := range liveDeployFiles(in.Name) {
 		if _, err := tx.Remove(file); err != nil {
 			return out, err
 		}

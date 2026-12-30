@@ -20,7 +20,7 @@ func (s SiteInput) VisitorPHP() int {
 // LimitsLogins: each visitor may send the sign-in forms only so often.
 func (s SiteInput) LimitsLogins() bool { return s.LoginLimit > 0 && len(s.LoginPaths) > 0 }
 
-// LoginPatterns match the method and the path as nginx sees it: decoded. Some frameworks read forms from PUT, too. Frameworks also take "/index.php/login" for "/login".
+// LoginPatterns match the method and the path as nginx sees it: decoded. Some frameworks read forms from PUT, too. Frameworks also take "/index.php/login" for "/login", and some don't care about the case.
 func (s SiteInput) LoginPatterns() ([]string, error) {
 	var out []string
 	for _, p := range s.LoginPaths {
@@ -32,7 +32,7 @@ func (s SiteInput) LoginPatterns() ([]string, error) {
 		if decoded = strings.TrimRight(decoded, "/"); decoded == "" { // only the start page: a prefix would take the whole site
 			end = "/?$"
 		}
-		out = append(out, "~^(?!GET:|HEAD:|OPTIONS:)[A-Z]+:(?:/index\\.php)?"+regexp.QuoteMeta(decoded)+end)
+		out = append(out, "~*^(?!GET:|HEAD:|OPTIONS:)[A-Z]+:(?:/[^/]+\\.php)?"+regexp.QuoteMeta(decoded)+end)
 	}
 	return out, nil
 }

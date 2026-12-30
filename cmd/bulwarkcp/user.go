@@ -6,6 +6,8 @@ import (
 	"os/user"
 	"strconv"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // becomePanelUser also keeps new files, such as a copy of the database, from everyone else.
@@ -23,5 +25,6 @@ func becomePanelUser() error {
 		return err
 	}
 	syscall.Umask(0o077)
-	return errors.Join(syscall.Setgroups([]int{gid}), syscall.Setgid(gid), syscall.Setuid(uid))
+	return errors.Join(syscall.Setgroups([]int{gid}), syscall.Setgid(gid), syscall.Setuid(uid),
+		unix.Prctl(unix.PR_SET_DUMPABLE, 0, 0, 0, 0)) // the panel runs as this user, too, and must not read keys out of this process
 }

@@ -129,8 +129,14 @@ func prepareRepository(ctx context.Context, job *resticJob) (out ops.BackupRunOu
 	}
 	first := *job
 	first.Action = "prepare"
-	if err := askRestic(ctx, first, &out); err != nil || out.Token == "" {
+	if err := askRestic(ctx, first, &out); err != nil {
+		if !job.CutOff { // else the lock can be one that we left behind, and the mark has to stay
+			err = job.ended(err)
+		}
 		return out, err
+	}
+	if out.Token == "" {
+		return out, nil
 	}
 	account := job.Cloud[0]
 	account.Token = out.Token

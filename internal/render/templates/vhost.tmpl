@@ -1,6 +1,6 @@
 # Managed by BulwarkCP; changes are overwritten.
 {{- if .RateLimitRPS}}
-limit_req_zone $binary_remote_addr zone=bcp_{{.Name}}:1m rate={{.RateLimitRPS}}r/s;
+limit_req_zone $bcp_visitor zone=bcp_{{.Name}}:1m rate={{.RateLimitRPS}}r/s;
 {{- end}}
 {{- if .LimitsLogins}}
 map "$request_method:$uri" $bcp_login_{{.Name}} {
@@ -127,8 +127,8 @@ server {
     # Asked here once, so that it knows the path of the visitor and not the one after a rewrite.
     set $bcp_page_cache ${{.PageCacheZone}};
 {{- end}}
-{{- if and .LimitsLogins .FrankenPHP}}
-    # Asked here once for the same reason: before the rewrite of "/index.php/login".
+{{- if .LimitsLogins}}
+    # Asked here once for the same reason: before a rewrite of "/index.php/login" or of the snippet.
     set $bcp_login_seen $bcp_login_{{.Name}};
 {{- end}}
 {{- if .Served}}

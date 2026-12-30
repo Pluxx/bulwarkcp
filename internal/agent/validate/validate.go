@@ -65,6 +65,7 @@ var (
 	TrashID           = pattern(`[0-9]{8}-[a-z0-9]{8}`, "not a trash id")
 	ReleaseID         = pattern(`[0-9]{14}`, "not a release id")
 	SnapshotID        = pattern(`[0-9a-f]{8,64}`, "not a snapshot id")
+	CommandSocket     = pattern(`[A-Z2-7]{26}`, "not a name of a socket")
 	TrashEntry        = pattern(`[0-9]{10}-[0-9]{1,3}-[A-Z2-7]{12}`, "not an entry of the trash") // time, depth of the path, random
 	SHA256            = pattern(`[0-9a-f]{64}`, "not a SHA-256 checksum")
 	ZipName           = pattern(`[a-z][a-z0-9]{0,23}-[0-9]{8}T[0-9]{6}Z\.zip`, "not a ZIP file of the panel")
@@ -373,8 +374,9 @@ var ClosedNetworks = []netip.Prefix{
 var ClosedToStorage = func() []netip.Prefix {
 	closed := []netip.Prefix{
 		netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("169.254.0.0/16"),
-		netip.MustParsePrefix("::/127"), netip.MustParsePrefix("fe80::/10"),
+		netip.MustParsePrefix("fe80::/10"),
 	}
+	closed = append(closed, embeddingNetworks...) // "::/96" has the addresses of the server itself, too
 	for _, a := range metadataAddresses {
 		closed = append(closed, netip.PrefixFrom(a, a.BitLen()))
 	}
@@ -429,13 +431,13 @@ func EscapedPaths(paths []string) error {
 func GitURL(s string) error {
 	host, repo, ok := strings.Cut(strings.TrimPrefix(s, "git@"), ":")
 	if strings.HasPrefix(s, "git@") && ok {
-		if Domain(host) != nil || !repositoryPath.MatchString(repo) || strings.HasPrefix(repo, "-") {
+		if strings.HasPrefix(host, "*") || Domain(host) != nil || !repositoryPath.MatchString(repo) || strings.HasPrefix(repo, "-") {
 			return errors.New("not a Git address")
 		}
 		return nil
 	}
 	u, err := cleanURL(s, "https")
-	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || Domain(u.Hostname()) != nil {
+	if err != nil || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.HasPrefix(u.Hostname(), "*") || Domain(u.Hostname()) != nil {
 		return errors.New("use https://host/path or git@host:path")
 	}
 	return nil

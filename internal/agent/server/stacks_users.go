@@ -101,11 +101,10 @@ func (s stack) removeJobs() error {
 // removeLeftovers clears the folders that every user can write to. The agent has private ones, hence the way through
 // the first process.
 func (s stack) removeLeftovers() error {
-	first, count, err := subIDs("/etc/subuid", s.user)
+	owned, err := s.owns()
 	if err != nil {
 		return err
 	}
-	owned := func(uid int) bool { return uid == s.uid || uid >= first && uid < first+count }
 	for _, dir := range []string{"/tmp", "/var/tmp", "/dev/shm", "/var/spool/cron/atjobs"} {
 		if err := removeOwned("/proc/1/root"+dir, owned); err != nil {
 			return fmt.Errorf("clean %s: %w", dir, err)

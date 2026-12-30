@@ -42,6 +42,14 @@ func (a *Agent) SystemBenchmark(ctx context.Context, in ops.SystemBenchmarkIn) (
 	if err != nil {
 		return out, err
 	}
+	addresses, err := ownAddresses(ctx)
+	if err != nil {
+		return out, err
+	}
+	var own []string
+	for _, a := range addresses {
+		own = append(own, a.String())
+	}
 	text, err := exec.Host(ctx, exec.Cmd{
 		Bin: exec.Bash, Args: append([]string{yabsFile}, flags...), Dir: benchmarkFolder, Env: []string{"HOME=" + benchmarkFolder},
 		Log: func(line string) {
@@ -49,7 +57,7 @@ func (a *Agent) SystemBenchmark(ctx context.Context, in ops.SystemBenchmarkIn) (
 				progress(ctx, "%s", line)
 			}
 		},
-	}, siteops.BenchmarkSandbox(resolvers)...)
+	}, siteops.BenchmarkSandbox(resolvers, own)...)
 	if err != nil {
 		return out, err
 	}

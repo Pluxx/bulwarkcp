@@ -61,6 +61,7 @@ func TestSnippetPaths(t *testing.T) {
 		`rewrite "^/(.)((?:[^.]*\1){2})$" /$2/$2/x break;`, `rewrite "^/(?:y((?:\10){2})y|()()()()()()()()a(.)b)+$" /$1/$1/x break;`,
 		// the guards of the vhost
 		"set $bcp_outside '';", "location / { set $BCP_outside /srv; }", "set $bcpc_shop on;",
+		"set $http_origin '';", "location / { set $HTTP_Authorization ''; }", "set $upstream_http_set_cookie '';", "set $sent_http_x '';", "set $sent_trailer_x '';", "set $arg_a 1;", "set $cookie_a 1;",
 		// a name would be a variable for all sites
 		"location ~ (?<args>.*) { try_files $uri /index.php$is_args$args; }", "location ~ (?P<args>.*) { return 200; }", "location ~ (?'args'.*) { return 200; }",
 		`location ~ "^/zz(?<http_authorization>q)?(?<bcp_nosniff>q)?$" { return 204; }`, `location ~ '^/(?\'host\'q)' { return 204; }`, "location ~^/(?<x>q) { return 204; }",

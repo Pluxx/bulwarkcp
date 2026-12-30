@@ -257,7 +257,7 @@ func (s *Server) ListSSHKeys(ctx context.Context, in apigen.ListSSHKeysRequestOb
 	rows, err := s.Store.ListSshKeys(ctx, in.SiteID)
 	return apigen.ListSSHKeys200JSONResponse(mapAll(rows, func(k db.SshKey) apigen.SSHKey {
 		_, fingerprint, _ := parseSSHKey(k.PublicKey)
-		return apigen.SSHKey{ID: k.ID, Name: k.Name, Fingerprint: fingerprint, Shell: k.Shell != 0, CreatedAt: k.CreatedAt}
+		return apigen.SSHKey{ID: k.ID, Name: k.Name, Fingerprint: fingerprint, Shell: k.Shell != 0, Commands: k.Commands != 0, CreatedAt: k.CreatedAt}
 	})), err
 }
 
@@ -295,6 +295,16 @@ func (s *Server) AddSSHKey(ctx context.Context, in apigen.AddSSHKeyRequestObject
 			return nil, err
 		}
 	}
+	commands := deref(in.Body.Commands)
+	if commands {
+		note(ctx, "commands", true)
+		if !shell {
+			return nil, badInput("commands", "A key for commands is also one for a shell.")
+		}
+		if who(ctx).Customer != nil {
+			return nil, problem(http.StatusForbidden, "customer_limit", "Your account doesn't include commands over SSH. Ask your administrator.")
+		}
+	}
 	if err := s.surelyConfirmed(who(ctx)); err != nil { // the key goes on working after the session has ended
 		return nil, err
 	}
@@ -309,7 +319,7 @@ func (s *Server) AddSSHKey(ctx context.Context, in apigen.AddSSHKeyRequestObject
 		if slices.ContainsFunc(rows, func(k db.SshKey) bool { return k.PublicKey == line }) {
 			return badInput("public_key", "This key is added already.")
 		}
-		_, err = q.AddSshKey(ctx, db.AddSshKeyParams{SiteID: in.SiteID, Name: name, PublicKey: line, CreatedAt: time.Now().Unix(), Shell: flag(shell)})
+		_, err = q.AddSshKey(ctx, db.AddSshKeyParams{SiteID: in.SiteID, Name: name, PublicKey: line, CreatedAt: time.Now().Unix(), Shell: flag(shell), Commands: flag(commands)})
 		if err != nil || !shell {
 			return err
 		}

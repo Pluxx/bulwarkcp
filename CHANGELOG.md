@@ -3,6 +3,38 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.32 (2026-12-30)
+
+### General
+- Deployment tools can work with a site over SSH: single commands and rsync.
+- Fixes from an audit of the part that runs as root, and a check for code that nothing uses any more.
+
+### Changes
+- SSH for sites: a new key can also be for single commands, for example `ssh webspace@server composer install` or `rsync`. Off unless you tick it, so keys that exist go on opening a shell only. Not for customers
+- The package now needs `rsync`
+
+### Bug fixes
+- Backups: if another server held the lock of a shared repository, the next run removed that lock
+- Backups: a single folder with hard links in it can be restored
+- Game servers: a savegame that fails to load is taken back before the server starts again, and an undecided older world is never deleted
+- `bulwarkcp restore-panel`: one that stops early no longer costs the way back of the one before
+- A stack whose creation was cut off can be deleted
+- Many cleanings of the page cache at once no longer switch it off, and large settings of an app no longer block its installation
+- Backups as ZIP files work with S3 storage at an IPv6 address
+- A client that stops reading can't hold up the root agent
+
+### Security
+- nginx rules of a site can't set variables such as `$http_origin`: they became empty for every other site. Sites whose rules do this keep running, but the next save needs another name
+- The deploy key goes to the trash with its site, so a new site of the same name can't use it
+- SSH: users of coding workspaces and builds can never sign in, whatever the server's own SSH settings allow
+- Sign-in limits also count other spellings, such as `/Login`, and paths behind any PHP file. The request limit counts an IPv6 network as one visitor
+- Ports of a stack that only the server may reach stay closed to others during a change
+- The sign-in log can't be emptied by programs of a site
+- Backups and the prepared restore of the panel are out of reach of the panel's own user as soon as possible. Backups can't go to the server itself through special IPv6 addresses
+- Downloads of programs can't be led into the local network and have a firm size limit. LDB sees none of the panel's other settings
+- Settings files and restore points of untrusted projects and containers are read with fewer rights and without following links
+- A command runs as the user of its site, in the same sandbox as a shell, for an hour at most. The audit log has the key, the address and the name of the program, never the whole command, because that can hold passwords
+
 ## 0.1.31 (2026-12-30)
 
 ### General

@@ -1,5 +1,5 @@
 /** Pieces of the text of a screen that look the same. */
-export type Piece = { text: string; colour?: string; back?: string; bold?: boolean };
+type Piece = { text: string; colour?: string; back?: string; bold?: boolean };
 
 /** The first 16 colours. The picture is always dark: that is what most programs choose their colours for. */
 const COLOURS = ['#5c6370', '#e06c75', '#98c379', '#e5c07b', '#61afef', '#c678dd', '#56b6c2', '#dcdfe4', '#7f848e', '#ff7b86', '#b5e890', '#ffd787', '#82c4ff', '#e29df5', '#7fdbe6', '#ffffff'];

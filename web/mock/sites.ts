@@ -24,7 +24,7 @@ function newParts(world: World, { id, name, config }: S['Site']) {
     files,
     env: ['APP_ENV', 'DATABASE_URL', 'MAILER_DSN'],
     trash: [] as (S['TrashedFile'] & { nodes: [string, Node][] })[],
-    keys: [{ id: 1, name: 'Dana’s laptop', fingerprint: 'SHA256:7uJ0V1xq9mJpQe5bZr3kHn8sWc2yTf6gAa4dLi0oUvE', created_at: now - 20 * DAY, shell: false }] as S['SshKey'][],
+    keys: [{ id: 1, name: 'Dana’s laptop', fingerprint: 'SHA256:7uJ0V1xq9mJpQe5bZr3kHn8sWc2yTf6gAa4dLi0oUvE', created_at: now - 20 * DAY, shell: false, commands: false }] as S['SshKey'][],
     git: (id === 1
       ? { repository: 'git@github.com:example/shop.git', ref: 'main', build: ['composer-install', 'npm-ci', 'npm-build'], shared: ['.env', 'public/uploads'], keep: 5, last_commit: '4be1f0c Fix the cart total', last_deploy_at: now - 9000, deploy_key: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample ${name}`, webhook_url: `https://panel.example.com/api/hooks/${id}`, webhook_secret_set: true, releases: ['20261220090112', '20261223141500'], current: '20261223141500', versions: [{ release: '20261223141500', commit: '4be1f0c8a2b9d7e6f5a4c3b2a1908f7e6d5c4b3a', subject: 'Fix the cart total', author: 'Dana Developer' }], check_path: '/', previews: { enabled: true, domain: 'preview.shop.example.com', keep_days: 14, databases: true, max: 5 }, available_steps: BUILD_STEPS }
       : { repository: '', ref: '', build: [], shared: [], keep: 5, last_commit: '', last_deploy_at: 0, deploy_key: '', webhook_url: '', webhook_secret_set: false, releases: [], current: '', available_steps: BUILD_STEPS }) as S['GitDeploy'],
@@ -265,10 +265,10 @@ export const siteHandlers = {
   },
   listSshKeys: (call) => partsOf(call).keys,
   addSshKey(call) {
-    const { name, public_key: key, shell = false } = call.body as S['SshKeyInput'];
+    const { name, public_key: key, shell = false, commands = false } = call.body as S['SshKeyInput'];
     if (!/^ssh-ed25519 AAAA/.test(key)) throw invalid('The key cannot be read.', 'public_key');
     if (shell && key.endsWith('taken')) throw invalid('Another site has this key already. A key for a shell belongs to one site only.', 'public_key');
-    partsOf(call).keys.push({ id: call.world.id(), name, fingerprint: 'SHA256:q1Zr3kHn8sWc2yTf6gAa4dLi0oUvE7uJ0V1xq9mJpQe', created_at: call.world.now(), shell });
+    partsOf(call).keys.push({ id: call.world.id(), name, fingerprint: 'SHA256:q1Zr3kHn8sWc2yTf6gAa4dLi0oUvE7uJ0V1xq9mJpQe', created_at: call.world.now(), shell, commands });
     return job(call, 'site.ssh_keys', `Add the key ${name}`);
   },
   deleteSshKey(call) {

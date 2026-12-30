@@ -8973,12 +8973,13 @@ components:
         errors: {type: integer, format: int64}
     SshKey:
       type: object
-      required: [id, name, fingerprint, shell, created_at]
+      required: [id, name, fingerprint, shell, commands, created_at]
       properties:
         id: {type: integer, format: int64}
         name: {type: string}
         fingerprint: {type: string}
         shell: {type: boolean, description: The key also opens a shell over SSH}
+        commands: {type: boolean, description: 'The key also runs single commands, such as rsync'}
         created_at: {type: integer, format: int64}
     SshKeyInput:
       type: object
@@ -8987,6 +8988,7 @@ components:
         name: {type: string, maxLength: 60}
         public_key: {type: string, maxLength: 8192}
         shell: {type: boolean, description: 'Also for a shell over SSH, not only for SFTP. Such a key belongs to one site only.'}
+        commands: {type: boolean, description: 'Also for single commands over SSH, such as rsync. Only together with a shell, and not for customers.'}
     GitDeploy:
       type: object
       required: [repository, ref, build, shared, keep, last_commit, last_deploy_at, deploy_key, webhook_url, webhook_secret_set, releases, current, available_steps]

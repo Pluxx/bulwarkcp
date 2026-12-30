@@ -1,7 +1,7 @@
 import { badName } from './paths.ts';
 
 /** A file of a folder that is uploaded, with its place below the folder that is open. */
-export type Picked = { file: File; path: string };
+type Picked = { file: File; path: string };
 /** `folders` also holds empty ones; `skipped` are paths the server would refuse. */
 export type Tree = { files: Picked[]; folders: string[]; skipped: string[] };
 

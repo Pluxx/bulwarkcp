@@ -1,5 +1,5 @@
-export type DiffLine = { sign: ' ' | '+' | '-'; text: string };
-export type DiffPart = DiffLine | { skipped: number };
+type DiffLine = { sign: ' ' | '+' | '-'; text: string };
+type DiffPart = DiffLine | { skipped: number };
 
 /** Above this many cells the changed middle is shown as a whole, instead of freezing the page. */
 const MAX_CELLS = 4_000_000;

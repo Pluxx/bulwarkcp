@@ -201,7 +201,7 @@ func (p *composerProject) copyInput(ctx context.Context, name, to string) error 
 	if err != nil {
 		return err
 	}
-	if st.IsDir() && strings.HasPrefix(to+"/", from+"/") {
+	if st.IsDir() && (from == "." || strings.HasPrefix(to+"/", from+"/")) {
 		return proto.Errorf("invalid", "%s contains the project itself", printable(name))
 	}
 	if err := p.root.MkdirAll(path.Dir(to), dirMode); err != nil {

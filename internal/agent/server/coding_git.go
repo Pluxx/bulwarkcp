@@ -236,7 +236,7 @@ func (a *Agent) CodingGitSync(ctx context.Context, in ops.CodingGitSyncIn) (out 
 }
 
 func (a *Agent) CodingGitPoints(ctx context.Context, in ops.CodingGitPointsIn) (out ops.CodingGitPointsOut, err error) {
-	text, err := inProject(ctx, in.Workspace, in.Folder, "", nil, exec.CodingPoints.String(), "list")
+	text, err := runInProject(ctx, siteops.WorkspaceReading, in.Workspace, in.Folder, "", nil, "HOME=/tmp", exec.CodingPoints.String(), "list")
 	out.Points = gitPoints(text)
 	return out, err
 }

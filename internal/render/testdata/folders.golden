@@ -407,6 +407,10 @@ SocketUser=root
 SocketGroup=s_demo
 SocketMode=0660
 Backlog=16
+# A site that connects all the time has to wait. The other limit would close the socket for good.
+PollLimitIntervalSec=2s
+PollLimitBurst=20
+TriggerLimitIntervalSec=0
 
 [Install]
 WantedBy=sockets.target

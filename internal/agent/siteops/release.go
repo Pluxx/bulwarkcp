@@ -175,7 +175,10 @@ func Prune(root *os.Root, keep int) error {
 		return err
 	}
 	active := activeRelease(root)
-	kept := 1 // the active one
+	kept := 0
+	if active != "" {
+		kept = 1
+	}
 	var errs []error
 	for _, r := range done {
 		if r == active {

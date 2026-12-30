@@ -260,7 +260,7 @@ func runInstaller(ctx context.Context, in WordPressIn, stage string, clear bool)
 	if err == nil && strings.HasSuffix(out, "\ndone\n") {
 		return nil
 	}
-	return proto.Errorf("failed", "%s", strings.ReplaceAll(installerError(out), in.Password, "•••"))
+	return proto.Errorf("failed", "%s", hide(installerError(out), in.Password, in.Database["DB_PASSWORD"]))
 }
 
 // installerError finds the message of the script, or takes what PHP or WordPress printed last.

@@ -24,7 +24,7 @@ func (q *Queries) AddSiteDomain(ctx context.Context, arg AddSiteDomainParams) er
 }
 
 const addSshKey = `-- name: AddSshKey :one
-INSERT INTO ssh_keys (site_id, name, public_key, created_at, shell) VALUES (?, ?, ?, ?, ?) RETURNING id
+INSERT INTO ssh_keys (site_id, name, public_key, created_at, shell, commands) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type AddSshKeyParams struct {
@@ -33,6 +33,7 @@ type AddSshKeyParams struct {
 	PublicKey string
 	CreatedAt int64
 	Shell     int64
+	Commands  int64
 }
 
 func (q *Queries) AddSshKey(ctx context.Context, arg AddSshKeyParams) (int64, error) {
@@ -42,6 +43,7 @@ func (q *Queries) AddSshKey(ctx context.Context, arg AddSshKeyParams) (int64, er
 		arg.PublicKey,
 		arg.CreatedAt,
 		arg.Shell,
+		arg.Commands,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -213,19 +215,20 @@ func (q *Queries) FailSite(ctx context.Context, arg FailSiteParams) (string, err
 }
 
 const findShellKeys = `-- name: FindShellKeys :many
-SELECT k.id, k.name, s.id AS site_id, s.name AS site, s.state,
+SELECT k.id, k.name, k.commands, s.id AS site_id, s.name AS site, s.state,
     (SELECT count(*) FROM site_grants g JOIN customers c ON c.user_id = g.user_id JOIN users u ON u.id = g.user_id
         WHERE g.site_id = s.id AND (c.shell = 0 OR u.disabled <> 0)) AS barred
 FROM ssh_keys k JOIN sites s ON s.id = k.site_id WHERE k.shell = 1 AND k.public_key = ?
 `
 
 type FindShellKeysRow struct {
-	ID     int64
-	Name   string
-	SiteID int64
-	Site   string
-	State  string
-	Barred int64
+	ID       int64
+	Name     string
+	Commands int64
+	SiteID   int64
+	Site     string
+	State    string
+	Barred   int64
 }
 
 // More than one row means that the key is ambiguous and opens nothing. barred counts the customers who may not use SSH.
@@ -241,6 +244,7 @@ func (q *Queries) FindShellKeys(ctx context.Context, publicKey string) ([]FindSh
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
+			&i.Commands,
 			&i.SiteID,
 			&i.Site,
 			&i.State,
@@ -434,7 +438,7 @@ func (q *Queries) ListSites(ctx context.Context) ([]Site, error) {
 }
 
 const listSshKeys = `-- name: ListSshKeys :many
-SELECT id, site_id, name, public_key, created_at, shell FROM ssh_keys WHERE site_id = ? ORDER BY id
+SELECT id, site_id, name, public_key, created_at, shell, commands FROM ssh_keys WHERE site_id = ? ORDER BY id
 `
 
 func (q *Queries) ListSshKeys(ctx context.Context, siteID int64) ([]SshKey, error) {
@@ -453,6 +457,7 @@ func (q *Queries) ListSshKeys(ctx context.Context, siteID int64) ([]SshKey, erro
 			&i.PublicKey,
 			&i.CreatedAt,
 			&i.Shell,
+			&i.Commands,
 		); err != nil {
 			return nil, err
 		}

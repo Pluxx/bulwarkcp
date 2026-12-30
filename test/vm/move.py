@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import shutil
 import signal
 import socket
 import sqlite3
@@ -205,8 +206,9 @@ def restart_the_server(_):
 
 def begin_an_update(_):
     until((RESTORE / "new").exists, 120)
-    UPDATE_PLAN.parent.mkdir(mode=0o700, exist_ok=True)
+    UPDATE_PLAN.parent.mkdir(mode=0o755, exist_ok=True)  # the panel's user reads the plan, too
     UPDATE_PLAN.write_text('{"step": "prepare"}')
+    shutil.chown(UPDATE_PLAN, "root", "bulwarkcp")
 
 
 def crash():
@@ -242,7 +244,7 @@ def arrive():
     assert code == 1 and "nothing was changed" in said and stand() == fresh, said
     code, said = cut_off(begin_an_update)
     UPDATE_PLAN.unlink()
-    assert code == 1 and "being updated" in said and stand() == fresh, said
+    assert code == 1 and "Update of BulwarkCP" in said and stand() == fresh, said
     code, said = cut_off(kill_the_exchange)
     assert code == 1 and "as before" in said and stand() == fresh, said
     print("    refused, cancelled and killed: the panel stayed as it was")

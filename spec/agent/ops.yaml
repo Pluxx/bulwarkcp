@@ -604,6 +604,15 @@ ops:
     input:
       name: {type: string, rule: SiteName}
       terminal: {type: int, min: 0, max: 1048575}
+  site.command:
+    doc: Run one command as the site user, in the site's sandbox. It reads the command, up to a zero byte, and then its input from a socket of the panel, and writes there. Returns when it has ended.
+    mutates: true
+    timeout: 3700
+    input:
+      name: {type: string, rule: SiteName}
+      socket: {type: string, rule: CommandSocket, doc: "Random part of the socket's name"}
+    output:
+      code: {type: int, doc: "Exit code"}
   site.terminal_end:
     doc: End the shell on this terminal with everything it started. The panel closes the terminal after that.
     mutates: true

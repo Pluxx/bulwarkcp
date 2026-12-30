@@ -1,5 +1,6 @@
 #!/bin/bash -p
-# Shell of the web terminal. The agent starts it as the site user, inside the site's sandbox: site-shell <site> <php program> <PATH>
+# Shell of the web terminal. The agent starts it as the site user, inside the site's sandbox: site-shell <site> <php program> <PATH> [command]
+# With "command" it runs what it reads up to a zero byte, and that finds the rest of the input. It is no argument, because those of a unit are public.
 # Its home is new each time and private to the unit: the website can write to the site's own folders, so a .bashrc or .inputrc
 # there could run its commands with the rights of the terminal. So variables of the site (PATH, TMPDIR, BASH_ENV: -p) must not lead there either.
 PATH=/usr/bin:/bin
@@ -8,4 +9,10 @@ home=$(mktemp -d -p /tmp) && mkdir "$home/bin" || exit 1
 export HOME=$home PATH=$home/bin:$3 TERM=xterm-256color COLORTERM=truecolor LANG=C.UTF-8 SHELL=/bin/bash SITE_NAME=$1
 unset TMPDIR BASH_ENV ENV INPUTRC HISTFILE
 cd "/srv/sites/$1/app/current" 2>/dev/null || cd "/srv/sites/$1/app" || exit 1
+if [[ ${4-} == command ]]; then
+	IFS= read -r -d '' command || exit 1
+	export TERM=dumb
+	unset COLORTERM
+	exec /bin/bash --noprofile --norc -c "$command"
+fi
 exec /bin/bash --noprofile --rcfile /usr/lib/bulwarkcp/site-shell.rc -i

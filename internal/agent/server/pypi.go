@@ -9,9 +9,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"bulwarkcp/internal/agent/exec"
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/coding"
 )
 
@@ -103,7 +105,12 @@ func installPython(ctx context.Context, tool coding.Tool, version, uv, target st
 		"UV_TOOL_DIR=" + target + "/tools", "UV_TOOL_BIN_DIR=" + target + "/.bin", uv, "tool", "install", "--no-build", "--compile-bytecode",
 		"--managed-python", "--python", tool.Python.Version, "--exclude-newer", before.UTC().Format(time.RFC3339), tool.Python.Package + "==" + version,
 	}
+	resolvers, err := nameServers()
+	if err != nil {
+		return err
+	}
 	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Env, Args: args, User: "nobody"},
+		"IPAddressDeny="+joinPlain(validate.ClosedNetworks), "IPAddressAllow="+strings.Join(resolvers, " "),
 		"NoNewPrivileges=yes", "CapabilityBoundingSet=", "RestrictSUIDSGID=yes", "UMask=0022", "ProtectSystem=strict", "ReadWritePaths="+target,
 		"ProtectHome=yes", "PrivateTmp=yes", "PrivateDevices=yes", "ProtectProc=invisible", "MemoryMax=1G", "RuntimeMaxSec=900"); err != nil {
 		return fmt.Errorf("install %s: %w", tool.Name, err)

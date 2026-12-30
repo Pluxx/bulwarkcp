@@ -8,7 +8,7 @@ import { choosesSites } from './roles.ts';
 type User = Schemas['User'];
 type Access = Schemas['UserUpdate'];
 /** Only what the person changed; the rest stays as the server has it. */
-export type AccessChange = { [K in keyof Access]?: Access[K] | undefined };
+type AccessChange = { [K in keyof Access]?: Access[K] | undefined };
 
 export const usersOptions = () => ({ queryKey: keys.users, queryFn: () => ok(api.GET('/users')) });
 

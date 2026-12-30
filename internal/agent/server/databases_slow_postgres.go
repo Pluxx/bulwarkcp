@@ -100,6 +100,9 @@ func (p postgresSlow) prepare(ctx context.Context, rec *slowRecording, restart b
 		return err
 	}
 	if err := p.track(ctx, *rec, "none"); err != nil { // takes the library out of the file, too
+		if by == "" {
+			err = errors.Join(err, c.slowFile(context.WithoutCancel(ctx), "remove"))
+		}
 		return err
 	}
 	if err := p.install(ctx); err != nil {

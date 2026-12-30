@@ -1,7 +1,7 @@
 import type { FeatureName, Schemas } from '#lib/api/types.ts';
 
 export type Component = Schemas['ComponentInfo'];
-export type Group = 'php' | 'node' | 'databases' | 'caches' | 'tools' | 'other';
+type Group = 'php' | 'node' | 'databases' | 'caches' | 'tools' | 'other';
 
 const KNOWN: Record<string, { group: Group; needs?: FeatureName }> = {
   mariadb: { group: 'databases', needs: 'databases' }, postgresql: { group: 'databases', needs: 'databases' }, ldb: { group: 'databases', needs: 'databases' },

@@ -98,17 +98,22 @@ func openLog(dir *os.Root, name string) (*logFile, error) {
 	if !st.Mode().IsRegular() {
 		return nil, proto.Errorf("denied", "%s is not a file", name)
 	}
-	f, err := dir.Open(name)
-	if errors.Is(err, fs.ErrNotExist) { // rotated just now
+	f, err := dir.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0) // a pipe would block
+	if errors.Is(err, fs.ErrNotExist) {                             // rotated just now
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if st, err = f.Stat(); err != nil {
+	opened, err := f.Stat()
+	if err == nil && !opened.Mode().IsRegular() {
+		err = proto.Errorf("denied", "%s is not a file", name)
+	}
+	if err != nil {
 		f.Close()
 		return nil, err
 	}
+	st = opened
 	return &logFile{f, int64(st.Sys().(*syscall.Stat_t).Ino), st.Size()}, nil
 }
 

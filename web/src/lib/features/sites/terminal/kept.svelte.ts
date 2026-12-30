@@ -4,7 +4,7 @@ import type { Schemas } from '#lib/api/types.ts';
 import { keys } from '#lib/keys.ts';
 import { queryClient } from '#lib/query.ts';
 
-export type KeptTerminal = Schemas['KeptTerminal'];
+type KeptTerminal = Schemas['KeptTerminal'];
 
 /** Terminals that were put aside: they run on the server until this browser session ends. */
 export const keptOptions = () => ({ queryKey: keys.terminals, queryFn: () => ok(api.GET('/terminals')) });

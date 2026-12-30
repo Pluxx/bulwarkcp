@@ -15,10 +15,9 @@ import (
 	"bulwarkcp/internal/sshlogin"
 )
 
-func TestLoginRefusesEverythingButATerminal(t *testing.T) {
+func TestLoginRefusesWithoutTerminalOrKey(t *testing.T) {
 	for name, env := range map[string]map[string]string{
-		"command":  {"SSH_ORIGINAL_COMMAND": "id", "SSH_TTY": "/dev/pts/0"},
-		"sftp":     {"SSH_ORIGINAL_COMMAND": "internal-sftp"},
+		"no key":   {"SSH_ORIGINAL_COMMAND": "id", "SSH_USER_AUTH": ""},
 		"no pty":   {"SSH_ORIGINAL_COMMAND": "", "SSH_TTY": ""},
 		"not sshd": {"SSH_ORIGINAL_COMMAND": "", "SSH_TTY": "/dev/pts/0", "SSH_USER_AUTH": ""},
 	} {

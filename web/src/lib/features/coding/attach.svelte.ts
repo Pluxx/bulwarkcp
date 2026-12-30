@@ -10,7 +10,7 @@ import type { Workspace } from './queries.ts';
 const FOLDER = 'uploads';
 
 /** Files for a console: they are uploaded to the workspace, and their paths are typed for the program to read. */
-export class Attachments {
+class Attachments {
   readonly uploads: Uploads;
   readonly #source: FileSource;
   #type: ((text: string) => void) | undefined;

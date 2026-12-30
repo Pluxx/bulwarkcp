@@ -1,6 +1,6 @@
 ===== /etc/bulwarkcp/nginx/sites/demo.conf -rw-------
 # Managed by BulwarkCP; changes are overwritten.
-limit_req_zone $binary_remote_addr zone=bcp_demo:1m rate=10r/s;
+limit_req_zone $bcp_visitor zone=bcp_demo:1m rate=10r/s;
 server {
     listen 80;
     listen [::]:80;

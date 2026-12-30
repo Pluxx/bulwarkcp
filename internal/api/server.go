@@ -49,33 +49,34 @@ type Permission struct {
 type Agent = *ops.Client
 
 type Server struct {
-	Store     *store.Store
-	Box       *secrets.Box
-	Auth      *auth.Passkeys
-	Agent     Agent
-	Hub       *events.Hub
-	Log       *slog.Logger
-	Version   string
-	Scripts   jobs.ScriptRunner // nil outside of tests
-	scripts   scriptCalls
-	sources   limiter // sign-ins by where they come from; strangers can fill it
-	logins    limiter // sign-ins by account and listener; strangers can't make up a key
-	devices   limiter // sign-ins by known browser
-	passkeys  limiter // passkey sign-ins by where they come from
-	hooks     limiter // webhooks by where they come from
-	audits    limiter
-	dropped   droppedAudits
-	customers limiter // requests of each
-	logChecks limiter
-	mailTests limiter
-	streams   streamCount
-	shells    terminals
-	ssh       sshShells
-	monitor   monitor
-	facts     serverFacts
-	ai        aiState
-	clouds    cloudSignIns
-	slots     bodySlots
+	Store       *store.Store
+	Box         *secrets.Box
+	Auth        *auth.Passkeys
+	Agent       Agent
+	Hub         *events.Hub
+	Log         *slog.Logger
+	Version     string
+	Scripts     jobs.ScriptRunner // nil outside of tests
+	scripts     scriptCalls
+	sources     limiter // sign-ins by where they come from; strangers can fill it
+	logins      limiter // sign-ins by account and listener; strangers can't make up a key
+	devices     limiter // sign-ins by known browser
+	passkeys    limiter // passkey sign-ins by where they come from
+	hooks       limiter // webhooks by where they come from
+	audits      limiter
+	dropped     droppedAudits
+	customers   limiter // requests of each
+	logChecks   limiter
+	mailTests   limiter
+	streams     streamCount
+	shells      terminals
+	ssh         sshShells
+	sshCommands sshCommands
+	monitor     monitor
+	facts       serverFacts
+	ai          aiState
+	clouds      cloudSignIns
+	slots       bodySlots
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)

@@ -1796,6 +1796,30 @@ func (v SiteTerminalIn) Redact() SiteTerminalIn {
 type SiteTerminalOut struct {
 }
 
+type SiteCommandIn struct {
+	Name   string `json:"name"`
+	Socket string `json:"socket"`
+}
+
+func (v SiteCommandIn) Validate() error {
+	if err := validate.SiteName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.CommandSocket(v.Socket); err != nil {
+		return validate.Wrap("socket", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v SiteCommandIn) Redact() SiteCommandIn {
+	return v
+}
+
+type SiteCommandOut struct {
+	Code int `json:"code"`
+}
+
 type SiteTerminalEndIn struct {
 	Terminal int `json:"terminal"`
 }
@@ -7189,6 +7213,8 @@ type Handler interface {
 	SitePageCacheClear(ctx context.Context, in SitePageCacheClearIn) (SitePageCacheClearOut, error)
 	// SiteTerminal: Start a shell as the site user, in the site's sandbox, on a pseudo-terminal that the panel has opened.
 	SiteTerminal(ctx context.Context, in SiteTerminalIn) (SiteTerminalOut, error)
+	// SiteCommand: Run one command as the site user, in the site's sandbox. It reads the command, up to a zero byte, and then its input from a socket of the panel, and writes there. Returns when it has ended.
+	SiteCommand(ctx context.Context, in SiteCommandIn) (SiteCommandOut, error)
 	// SiteTerminalEnd: End the shell on this terminal with everything it started. The panel closes the terminal after that.
 	SiteTerminalEnd(ctx context.Context, in SiteTerminalEndIn) (SiteTerminalEndOut, error)
 	// SiteUsage: Memory, CPU time and state of a site's units.
@@ -7556,6 +7582,7 @@ func Table(h Handler) map[string]Op {
 		"site.restart":              define(true, 90*time.Second, h.SiteRestart),
 		"site.page_cache_clear":     define(true, 60*time.Second, h.SitePageCacheClear),
 		"site.terminal":             define(true, 30*time.Second, h.SiteTerminal),
+		"site.command":              define(true, 3700*time.Second, h.SiteCommand),
 		"site.terminal_end":         define(true, 30*time.Second, h.SiteTerminalEnd),
 		"site.usage":                define(false, 30*time.Second, h.SiteUsage),
 		"site.disk":                 define(false, 120*time.Second, h.SiteDisk),
@@ -7909,6 +7936,11 @@ func (c *Client) SitePageCacheClear(ctx context.Context, in SitePageCacheClearIn
 // SiteTerminal: Start a shell as the site user, in the site's sandbox, on a pseudo-terminal that the panel has opened.
 func (c *Client) SiteTerminal(ctx context.Context, in SiteTerminalIn) (SiteTerminalOut, error) {
 	return call[SiteTerminalIn, SiteTerminalOut](ctx, c, "site.terminal", 30*time.Second, in)
+}
+
+// SiteCommand: Run one command as the site user, in the site's sandbox. It reads the command, up to a zero byte, and then its input from a socket of the panel, and writes there. Returns when it has ended.
+func (c *Client) SiteCommand(ctx context.Context, in SiteCommandIn) (SiteCommandOut, error) {
+	return call[SiteCommandIn, SiteCommandOut](ctx, c, "site.command", 3700*time.Second, in)
 }
 
 // SiteTerminalEnd: End the shell on this terminal with everything it started. The panel closes the terminal after that.

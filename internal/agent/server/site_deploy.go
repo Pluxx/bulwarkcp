@@ -103,9 +103,7 @@ func runService(ctx context.Context, helper string, in any, stdout io.Writer, lo
 	defer r.Close()
 	defer w.Close()
 	defer context.AfterFunc(ctx, func() { w.Close() })()
-	if _, err := w.Write(append(input, '\n')); err != nil { // far smaller than the buffer of a pipe
-		return err
-	}
+	go func() { _, _ = w.Write(append(input, '\n')) }() // more than a pipe holds waits for the service. Its end closes the pipe
 	_, err = exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{helper}, Stdin: r, Stdout: stdout, Log: log}, props...)
 	return err
 }

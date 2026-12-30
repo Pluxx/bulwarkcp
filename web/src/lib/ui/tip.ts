@@ -10,7 +10,7 @@ const TARGETS = '[data-tip], .btn-icon[aria-label]';
 export const tip = (text: string | undefined) => ({ 'data-tip': text || undefined, 'aria-description': text || undefined });
 
 /** Nothing for an open menu, nor for text that can be read in full already. */
-export function tipOf(element: HTMLElement): string {
+function tipOf(element: HTMLElement): string {
   if (element.ariaExpanded === 'true') return '';
   const text = element.dataset['tip'] ?? element.ariaLabel ?? '';
   return element.textContent?.trim() === text.trim() && element.scrollWidth <= element.clientWidth ? '' : text;

@@ -26,7 +26,11 @@ var (
 )
 
 func main() {
-	if err := login(); err != nil {
+	err := login()
+	if exit, ok := errors.AsType[exitCode](err); ok {
+		os.Exit(int(exit))
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -34,18 +38,22 @@ func main() {
 
 // login ignores its arguments: sshd passes the command as it would to a shell.
 func login() error {
-	if os.Getenv("SSH_ORIGINAL_COMMAND") != "" || os.Getenv("SSH_TTY") == "" {
+	command := os.Getenv("SSH_ORIGINAL_COMMAND")
+	if command == "" && os.Getenv("SSH_TTY") == "" {
 		return errShellOnly
 	}
 	key, err := usedKey(os.Getenv("SSH_USER_AUTH"))
 	if err != nil {
 		return err
 	}
+	ip, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
+	if command != "" {
+		return runCommand(sshlogin.Hello{Key: key, IP: ip, Command: true}, command)
+	}
 	size, err := windowSize(os.Stdin)
 	if err != nil {
 		return errShellOnly
 	}
-	ip, _, _ := strings.Cut(os.Getenv("SSH_CONNECTION"), " ")
 	conn, err := net.Dial("unix", sshlogin.Socket)
 	if err != nil {
 		return errPanelGone

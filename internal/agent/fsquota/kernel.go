@@ -132,7 +132,7 @@ func (m Mount) Set(uid int, limit int64) error {
 		return fmt.Errorf("look at the file system %s: %w", m.Point, err)
 	}
 	size := fs.Blocks * uint64(fs.Bsize) //nolint:gosec // never negative
-	b := quotaBlock{hard: uint64(limit+block-1) / block, inodeHard: fileLimit(uint64(limit), size, fs.Files), valid: validLimit | validInodeLimit}
+	b := quotaBlock{hard: (uint64(limit) + block - 1) / block, inodeHard: fileLimit(uint64(limit), size, fs.Files), valid: validLimit | validInodeLimit}
 	if err := m.onFile(setQuota, uid, unsafe.Pointer(&b)); err != nil {
 		return fmt.Errorf("set the limit of user %d: %w", uid, err)
 	}

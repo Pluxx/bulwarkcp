@@ -134,7 +134,10 @@ func replaceFile(root *os.Root, name, text string) error {
 	if err := newKeyFile(root, name+".new", []byte(text), 0o600); err != nil {
 		return err
 	}
-	return root.Rename(name+".new", name)
+	if err := root.Rename(name+".new", name); err != nil {
+		return errors.Join(err, removeFile(root, name+".new"))
+	}
+	return nil
 }
 
 func removeFile(root *os.Root, name string) error {

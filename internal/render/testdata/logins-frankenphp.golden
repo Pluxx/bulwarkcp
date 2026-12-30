@@ -2,7 +2,7 @@
 # Managed by BulwarkCP; changes are overwritten.
 map "$request_method:$uri" $bcp_login_demo {
     default "";
-    "~^(?!GET:|HEAD:|OPTIONS:)[A-Z]+:(?:/index\\.php)?/login(?:/|$)" $bcp_visitor;
+    "~*^(?!GET:|HEAD:|OPTIONS:)[A-Z]+:(?:/[^/]+\\.php)?/login(?:/|$)" $bcp_visitor;
 }
 limit_req_zone $bcp_login_demo zone=bcp_login_demo:1m rate=10r/m;
 server {
@@ -19,7 +19,7 @@ server {
     if ($uri ~ "[\x00-\x1f\x7f]") {
         return 444;
     }
-    # Asked here once for the same reason: before the rewrite of "/index.php/login".
+    # Asked here once for the same reason: before a rewrite of "/index.php/login" or of the snippet.
     set $bcp_login_seen $bcp_login_demo;
     root "$bcp_outside/srv/sites/demo/app/public";
     disable_symlinks if_not_owner from=/srv/sites/demo/app;

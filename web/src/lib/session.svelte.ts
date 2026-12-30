@@ -115,7 +115,7 @@ export function allowed(operation: OperationId): boolean {
 }
 
 /** Will the server accept a sensitive action now, without asking for the password again? */
-export const identityConfirmed = () => (session.info?.reauth_until ?? 0) > Date.now() / 1000 + 5;
+const identityConfirmed = () => (session.info?.reauth_until ?? 0) > Date.now() / 1000 + 5;
 
 /** For links to files that need a confirmation: a browser would save the refusal as the file. */
 export async function confirmDownload(event: MouseEvent & { currentTarget: HTMLAnchorElement }): Promise<void> {

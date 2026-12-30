@@ -34,7 +34,13 @@ func TimeZone(s string) error {
 func DomainOrIP(s string) error {
 	ip, err := netip.ParseAddr(s)
 	if err != nil {
+		if strings.HasPrefix(s, "*") {
+			return errors.New("use one name, not a wildcard")
+		}
 		return Domain(s)
+	}
+	if slices.ContainsFunc(ClosedNetworks, func(n netip.Prefix) bool { return n.Contains(ip) }) {
+		return errors.New("not a public IP address")
 	}
 	if ip.Zone() != "" || ip.String() != s || ip.Is4In6() || !ip.IsGlobalUnicast() || ip.IsPrivate() {
 		return errors.New("not a public IP address")

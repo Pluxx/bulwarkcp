@@ -93,12 +93,52 @@ func stackConfigStep(home *os.Root, write bool) error {
 	return json.NewEncoder(os.Stdout).Encode(answer)
 }
 
+// openFolder goes down one part after the other and holds each: a running container can put links there at any moment.
+func openFolder(root *os.Root, name string) (*os.Root, error) {
+	at, err := root.OpenRoot(".")
+	if err != nil {
+		return nil, err
+	}
+	for part := range strings.SplitSeq(path.Clean(name), "/") {
+		next, err := openPart(at, part)
+		_ = at.Close()
+		if err != nil {
+			return nil, err
+		}
+		at = next
+	}
+	return at, nil
+}
+
+func openPart(at *os.Root, part string) (*os.Root, error) {
+	before, err := at.Lstat(part)
+	if err != nil {
+		return nil, err
+	}
+	if !before.IsDir() {
+		return nil, fmt.Errorf("%s is not a folder", part)
+	}
+	next, err := at.OpenRoot(part)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := next.Stat("."); err != nil || !os.SameFile(before, st) {
+		return nil, errors.Join(fmt.Errorf("%s was replaced meanwhile", part), err, next.Close())
+	}
+	return next, nil
+}
+
+func (c configCall) folder(home *os.Root) (*os.Root, error) {
+	return openFolder(home, path.Dir(path.Join(volumePath(c.Volume), c.Path)))
+}
+
 func readConfig(home *os.Root, call configCall) (answer configAnswer, err error) {
-	at := path.Join(volumePath(call.Volume), call.Path)
-	err = noLinks(home, path.Dir(at))
+	folder, err := call.folder(home)
 	var st fs.FileInfo
+	at := path.Base(call.Path)
 	if err == nil {
-		st, err = home.Lstat(at)
+		defer folder.Close()
+		st, err = folder.Lstat(at)
 	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
@@ -108,7 +148,7 @@ func readConfig(home *os.Root, call configCall) (answer configAnswer, err error)
 	case !st.Mode().IsRegular(): // a link or a pipe of the container
 		return configAnswer{Odd: true}, nil
 	}
-	f, err := home.OpenFile(at, os.O_RDONLY|syscall.O_NONBLOCK, 0) // the container may have put a pipe there since, which would block us
+	f, err := folder.OpenFile(at, os.O_RDONLY|syscall.O_NONBLOCK, 0) // the container may have put a pipe there since, which would block us
 	if err != nil {
 		return answer, err
 	}
@@ -139,24 +179,32 @@ func writeConfig(home *os.Root, call configCall, current string) (answer configA
 	if current != call.Etag {
 		return configAnswer{Changed: true}, nil
 	}
-	at := path.Join(volumePath(call.Volume), call.Path)
-	st, err := home.Lstat(at)
+	folder, err := call.folder(home)
 	if err != nil {
 		return answer, err
+	}
+	defer folder.Close()
+	at := path.Base(call.Path)
+	st, err := folder.Lstat(at)
+	if err != nil {
+		return answer, err
+	}
+	if !st.Mode().IsRegular() { // the rights of a link would let everybody write
+		return configAnswer{Odd: true}, nil
 	}
 	owner, err := ownersOf(st)
 	if err != nil {
 		return answer, err
 	}
-	next := path.Join(path.Dir(at), ".bulwarkcp-"+strings.ToLower(rand.Text())+".tmp")
-	f, err := home.OpenFile(next, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	next := ".bulwarkcp-" + strings.ToLower(rand.Text()) + ".tmp"
+	f, err := folder.OpenFile(next, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return answer, err
 	}
-	defer func() { _ = home.Remove(next) }() // no effect after the rename
+	defer func() { _ = folder.Remove(next) }() // no effect after the rename
 	_, err = f.Write(call.Text)
 	if err = errors.Join(err, f.Chown(owner.uid, owner.gid), f.Chmod(st.Mode().Perm()), f.Sync(), f.Close()); err != nil {
 		return answer, err
 	}
-	return configAnswer{Etag: contentTag(call.Text)}, home.Rename(next, at)
+	return configAnswer{Etag: contentTag(call.Text)}, folder.Rename(next, at)
 }

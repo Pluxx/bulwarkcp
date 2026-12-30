@@ -13,7 +13,7 @@ const DAY = 86_400;
 /** Renewal starts about 30 days before the end, so less than this means that something is wrong or it is an own certificate. */
 const SOON = 14;
 
-export type Expiry = { state: 'pending' | 'failed' | 'expired' | 'expiring' | 'valid'; days: number };
+type Expiry = { state: 'pending' | 'failed' | 'expired' | 'expiring' | 'valid'; days: number };
 /** `days` until it ends, negative once it is over. A failed renewal doesn't end a certificate that is still valid. */
 export function expiryOf({ state, not_after }: Pick<Certificate, 'state' | 'not_after'>, now = Date.now() / 1000): Expiry {
   if (!not_after) return { state: state === 'pending' ? 'pending' : 'failed', days: 0 };

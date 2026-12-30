@@ -6,7 +6,7 @@ const t = messages('sites.wordpressCheck', {
   noTitle: 'Enter a title for the site.', badUser: 'Use letters, digits and . _ @ - without spaces.', badEmail: 'Enter an email address.', short: 'Use at least 12 characters.', spaces: 'The password cannot start or end with a space.',
 });
 
-export type WordPressSetup = Schemas['WordPressSetup'];
+type WordPressSetup = Schemas['WordPressSetup'];
 
 /** WordPress, TYPO3 and Drupal ask for the same things. */
 export type AdminSetup = WordPressSetup;

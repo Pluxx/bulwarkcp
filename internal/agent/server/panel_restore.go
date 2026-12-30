@@ -145,10 +145,10 @@ func prepareRestoreFolders(size int64) error {
 	if err != nil {
 		return err
 	}
-	if err := letPanelThrough(panelrestore.Dir, id); err != nil {
+	if err := DropPanelRestore(); err != nil {
 		return err
 	}
-	if err := DropPanelRestore(); err != nil {
+	if err := letPanelThrough(panelrestore.Dir, id); err != nil {
 		return err
 	}
 	for _, name := range []string{panelrestore.Fresh, panelrestore.Kept, panelrestore.Databases} {
@@ -323,7 +323,7 @@ func UndoPanelRestore(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if last == nil || last.Outcome == panelrestore.RolledBack || !exists(panelrestore.OldKey()) {
+	if last == nil || !exists(panelrestore.OldKey()) {
 		return "", errors.New("there is no restore to undo")
 	}
 	version, err := installedPanel(ctx)
@@ -380,8 +380,49 @@ func DropPanelRestore() error {
 	if err := errors.Join(os.RemoveAll(returnFolder(panelrestore.Fresh)), removeRestoreDatabase(panelrestore.NewDatabase())); err != nil {
 		return err
 	}
-	return ignoreMissing(os.Lchown(returnFolder(panelrestore.Databases), 0, 0))
+	return shareRestore(owner{})
 }
+
+// shareRestore gives the databases and the way to them to the panel's user, or, with root as the owner, takes both back. While the panel runs, a
+// hijacked one could otherwise change what a restore or its undoing puts in place.
+func shareRestore(id owner) error {
+	root, err := os.OpenRoot(panelrestore.Dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	mode := fs.FileMode(0o700)
+	if id != (owner{}) {
+		mode = 0o710
+	}
+	if err := errors.Join(root.Lchown(".", 0, id.gid), root.Chmod(".", mode)); err != nil {
+		return err
+	}
+	// The files change hands only while the folder is root's: then nobody can exchange them for a link.
+	folder := panelrestore.Databases
+	if err := root.Lchown(folder, 0, 0); err != nil {
+		return ignoreMissing(err)
+	}
+	if err := root.Chmod(folder, 0o700); err != nil {
+		return err
+	}
+	for _, file := range []string{panelrestore.NewDatabase(), panelrestore.OldDatabase()} {
+		name := folder + "/" + filepath.Base(file)
+		if st, err := root.Lstat(name); errors.Is(err, fs.ErrNotExist) || err == nil && !st.Mode().IsRegular() {
+			continue
+		}
+		if err := errors.Join(root.Lchown(name, id.uid, id.gid), root.Chmod(name, 0o600)); err != nil {
+			return err
+		}
+	}
+	return root.Lchown(folder, id.uid, id.gid)
+}
+
+// SealPanelRestore: until the exchange, nobody but root needs what was prepared.
+func SealPanelRestore() error { return shareRestore(owner{}) }
 
 // removeRestoreDatabase stays inside the folder: its owner could put a link there.
 func removeRestoreDatabase(file string) error {
@@ -468,6 +509,12 @@ func (p *panelReturn) finish(outcome string) error {
 	if outcome != panelrestore.Restored {
 		result.Reason = p.plan.Reason
 	}
+	untouched := outcome == panelrestore.RolledBack && !p.plan.Kept // so the way back of the restore before this one still counts
+	if untouched {
+		if last, err := panelrestore.Last(); err == nil && last != nil {
+			result.Added = last.Added
+		}
+	}
 	if err := saveRestoreState(panelrestore.ResultFile, result); err != nil {
 		return err
 	}
@@ -475,7 +522,7 @@ func (p *panelReturn) finish(outcome string) error {
 		return err
 	}
 	// First of all: with a plan but without the way back, a run after a power cut would stop the panel and never get it going again.
-	if err := os.Remove(returnFolder(panelrestore.PlanFile)); err != nil || outcome != panelrestore.RolledBack {
+	if err := os.Remove(returnFolder(panelrestore.PlanFile)); err != nil || outcome != panelrestore.RolledBack || untouched {
 		return err
 	}
 	return errors.Join(os.RemoveAll(returnFolder(panelrestore.Kept)), os.RemoveAll(returnFolder(panelrestore.Databases))) // it is in use again
@@ -511,6 +558,13 @@ func (p *panelReturn) swap(ctx context.Context) error {
 	}
 	progress(ctx, "Stopping the panel")
 	if err := stopPanel(ctx); err != nil {
+		return err
+	}
+	id, err := panelIdentity()
+	if err != nil {
+		return err
+	}
+	if err := shareRestore(id); err != nil {
 		return err
 	}
 	progress(ctx, "Keeping what is here now")
@@ -633,7 +687,7 @@ func (p *panelReturn) goBack(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := os.Lchown(returnFolder(panelrestore.Databases), id.uid, id.gid); err != nil {
+	if err := shareRestore(id); err != nil {
 		return err
 	}
 	if err := putKey(panelrestore.OldKey()); err != nil {

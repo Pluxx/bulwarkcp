@@ -38,7 +38,7 @@ func (a *Agent) StackSaveWrite(ctx context.Context, in ops.StackSaveWriteIn) (ou
 		return out, err
 	}
 	defer unlock()
-	if in.Offset+int64(len(in.Data)) > maxSavegame {
+	if in.Offset > maxSavegame-int64(len(in.Data)) {
 		return out, proto.Errorf("invalid", "the savegame is larger than %d GB", maxSavegame>>30)
 	}
 	if in.Offset == 0 {
@@ -119,9 +119,9 @@ func (a *Agent) StackSaveLoad(ctx context.Context, in ops.StackSaveLoadIn) (out 
 	}
 	progress(ctx, "Checking the savegame")
 	if err := s.askSave(ctx, "save-stage", io.MultiReader(strings.NewReader(string(header)+"\n"), upload)); err != nil {
-		return out, errors.Join(err, s.runData(context.WithoutCancel(ctx), "save-clean", nil, nil))
+		return out, errors.Join(err, s.runData(context.WithoutCancel(ctx), "save-unstage", nil, nil))
 	}
-	if err := s.whilePaused(ctx, "save-swap"); err != nil {
+	if err := s.whilePaused(ctx, "save-swap", "save-undo"); err != nil {
 		return out, errors.Join(err, s.undoSavegame(context.WithoutCancel(ctx)))
 	}
 	return out, nil
@@ -149,7 +149,7 @@ func (s stack) undoSavegame(ctx context.Context) error {
 	if !swapped { // the game need not stop
 		return s.runData(ctx, "save-clean", nil, nil)
 	}
-	if err := s.whilePaused(ctx, "save-undo"); err != nil {
+	if err := s.whilePaused(ctx, "save-undo", ""); err != nil {
 		return fmt.Errorf("the world from before is still in %s of the stack's folder: %w", saveFolder, err)
 	}
 	return s.runData(ctx, "save-clean", nil, nil)
@@ -171,7 +171,8 @@ func (a *Agent) savegameWork(ctx context.Context, name string) (s stack, done fu
 	return s, func() { unlock(); held() }, nil
 }
 
-func (s stack) whilePaused(ctx context.Context, step string) error {
+// whilePaused takes back a failed step before the containers start again. If that fails, too, they stay stopped: a game would go on with half a world.
+func (s stack) whilePaused(ctx context.Context, step, undo string) error {
 	paused, err := s.pause(ctx, true)
 	if err != nil {
 		return err
@@ -179,6 +180,13 @@ func (s stack) whilePaused(ctx context.Context, step string) error {
 	work, cancel := context.WithTimeout(context.WithoutCancel(ctx), swapTimeout) // half a swap would help nobody
 	defer cancel()
 	if err := s.askSave(work, step, nil); err != nil {
+		if undo != "" {
+			again, cancel := context.WithTimeout(context.WithoutCancel(ctx), swapTimeout) // the first may have used up its time
+			defer cancel()
+			if failed := s.askSave(again, undo, nil); failed != nil {
+				return alsoFailed(err, failed)
+			}
+		}
 		return alsoFailed(err, paused.resume(ctx))
 	}
 	return paused.resume(ctx)
@@ -302,7 +310,7 @@ func undoMove(home *os.Root, m saveMove) error {
 	}
 	if m.New != "" { // back to where it waited, so that a second undo sees that this one is done
 		if _, err := home.Lstat(m.New); errors.Is(err, fs.ErrNotExist) {
-			if err := home.Rename(m.Target, m.New); err != nil {
+			if err := home.Rename(m.Target, m.New); err != nil && !errors.Is(err, fs.ErrNotExist) { // the game may have deleted it
 				return err
 			}
 		} else if err != nil {

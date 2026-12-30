@@ -64,6 +64,7 @@ func newSSHServer(t *testing.T) *sshServer {
 		}
 	}()
 	s.Agent = &ops.Client{Socket: agent}
+	s.sshCommands.socketOf, s.sshCommands.agent = s.commandSocket, func(*net.UnixConn) bool { return true }
 	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: s.socket, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
@@ -95,6 +96,17 @@ func (s *sshServer) agent(conn net.Conn) {
 			return
 		}
 		s.shells <- openedShell{in.Name, tty}
+	case "site.command":
+		var in ops.SiteCommandIn
+		_ = json.Unmarshal(req.Input, &in)
+		code, err := runLocally(s.commandSocket(in.Socket))
+		if err != nil {
+			_ = proto.Write(conn, proto.Response{Done: true, Error: &proto.Error{Code: "failed", Message: err.Error()}})
+			return
+		}
+		out, _ := json.Marshal(ops.SiteCommandOut{Code: code})
+		_ = proto.Write(conn, proto.Response{Done: true, Output: out})
+		return
 	case "site.terminal_end":
 		s.ended.Add(1)
 	}
@@ -426,6 +438,13 @@ func TestAddShellKey(t *testing.T) {
 	add(customer, blog, key, false, 202, "") // SFTP has one account for each site
 	other := a.site("other")
 	owner := a.as(auth.RoleOwner)
+	deploys := a.site("deploys")
+	commands := func(shell bool, status int, code string) {
+		t.Helper()
+		owner.want(status, code, "POST", sitePathOf(deploys, "/ssh-keys"), map[string]any{"name": "deploy", "public_key": newKey(t), "shell": shell, "commands": true})
+	}
+	commands(false, 422, "invalid")
+	commands(true, 202, "")
 	if message := add(owner, other, key, true, 422, "invalid"); strings.Contains(message, "shop") {
 		t.Errorf("the refusal names another site: %s", message)
 	}

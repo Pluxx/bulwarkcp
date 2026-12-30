@@ -6,7 +6,7 @@ const t = messages('coding.usage', { week: 'Week', days: '{count} d', hours: '{c
 export type Usage = Console['usage'][number];
 
 /** The window of a limit, such as "5 h" or "Week"; a length of 0 is unknown, so the agent's name for it stands. */
-export function windowOf({ name, minutes }: Usage): string {
+function windowOf({ name, minutes }: Usage): string {
   if (!minutes) return name;
   if (minutes === 10_080) return t('week');
   return minutes % 1440 === 0 ? t('days', { count: minutes / 1440 }) : t('hours', { count: Math.max(1, Math.round(minutes / 60)) });

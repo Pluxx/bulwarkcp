@@ -23,5 +23,8 @@ StateDirectory=bulwarkcp-ldb
 StateDirectoryMode=0700
 {{template "sandbox" .}}
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-InaccessiblePaths=/srv/sites
+# Only its own settings: the others tell the names and keys of sites.
+TemporaryFileSystem=/etc/bulwarkcp:ro
+BindReadOnlyPaths=/etc/bulwarkcp/ldb
+InaccessiblePaths=/srv -/etc/tmpfiles.d
 

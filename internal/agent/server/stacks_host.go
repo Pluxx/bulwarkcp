@@ -367,14 +367,27 @@ func (s stack) removeHome() error {
 	return root.RemoveAll(s.name)
 }
 
+// owns tells which user IDs are of the stack. A creation that was cut off may have left it without a range.
+func (s stack) owns() (func(uid int) bool, error) {
+	first, count, err := subIDs("/etc/subuid", s.user)
+	if err == nil {
+		return func(uid int) bool { return uid == s.uid || uid >= first && uid < first+count }, nil
+	}
+	text, readErr := os.ReadFile("/etc/subuid")
+	if readErr != nil || strings.Contains("\n"+string(text), "\n"+s.user+":") {
+		return nil, err
+	}
+	return func(uid int) bool { return uid == s.uid }, nil
+}
+
 // killAll ends every process of the user and its sub-IDs and fails if one stays.
 func (s stack) killAll(ctx context.Context) error {
-	first, count, err := subIDs("/etc/subuid", s.user)
+	owned, err := s.owns()
 	if err != nil {
 		return err
 	}
 	for range 100 {
-		pids, err := processesOf(func(uid int) bool { return uid == s.uid || uid >= first && uid < first+count })
+		pids, err := processesOf(owned)
 		if err != nil {
 			return err
 		}

@@ -165,6 +165,7 @@ test('a key can also open a shell over SSH while the feature is on', async ({ pa
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name').fill('Tower');
   await dialog.getByLabel('Also for a shell over SSH').check();
+  await expect(dialog.getByLabel('Also for single commands and rsync')).toHaveCount(0);
   await dialog.getByLabel('Public key').fill('ssh-ed25519 AAAAtaken');
   await dialog.getByRole('button', { name: 'Add key' }).click();
   await expect(dialog.getByText('Another site has this key already')).toBeVisible();
@@ -172,6 +173,17 @@ test('a key can also open a shell over SSH while the feature is on', async ({ pa
   await dialog.getByLabel('Public key').fill('ssh-ed25519 AAAAown');
   await dialog.getByRole('button', { name: 'Add key' }).click();
   await expect(page.getByRole('row', { name: /Tower/ })).toContainText('SSH');
+  await start();
+  await page.goto('/sites/1/sftp');
+  await page.getByRole('button', { name: 'Add key' }).click();
+  await dialog.getByLabel('Name').fill('Deployer');
+  await dialog.getByLabel('Also for a shell over SSH').check();
+  await dialog.getByLabel('Also for single commands and rsync').check();
+  await expectAccessible(page);
+  await dialog.getByLabel('Public key').fill('ssh-ed25519 AAAAown');
+  await dialog.getByRole('button', { name: 'Add key' }).click();
+  await expect(page.getByRole('row', { name: /Deployer/ })).toContainText('Commands');
+  await expect(page.getByText('rsync -a public/ webspace@')).toBeVisible();
   await start({ role: 'customer', features: 'databases' });
   await page.goto('/sites/1/sftp');
   await expect(page.getByRole('link', { name: 'SFTP keys' })).toBeVisible();

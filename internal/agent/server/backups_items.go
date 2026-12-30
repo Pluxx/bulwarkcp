@@ -222,6 +222,9 @@ func below(to io.Writer, from io.Reader, name string, folder resticNode) error {
 		if header.Typeflag == tar.TypeDir {
 			header.Name += "/"
 		}
+		if header.Typeflag == tar.TypeLink { // names another entry, not a path on the disk
+			header.Linkname = path.Join(name, strings.TrimPrefix(path.Clean("/"+header.Linkname), "/"))
+		}
 		header.Format = tar.FormatPAX
 		if err := out.WriteHeader(header); err != nil {
 			return fmt.Errorf("pass on %q: %w", header.Name, err)

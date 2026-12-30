@@ -47,7 +47,7 @@ var signInEntries = slices.Concat(logcount.SSHEntries, []string{
 
 func journalArgs(in ops.JournalReadIn) []string {
 	args := []string{"--no-pager", "--quiet", "--reverse", "--output=json", "--output-fields=MESSAGE,SYSLOG_IDENTIFIER,_COMM,_PID,_UID,_CAP_EFFECTIVE,_TRANSPORT"}
-	if in.Search == "" { // journalctl could only look for a pattern
+	if in.Search == "" && in.Source != "signin" { // journalctl could only look for a pattern, and would count lines of tenants that are left out later
 		args = append(args, "--lines="+strconv.Itoa(in.Lines))
 	}
 	if in.Since > 0 {

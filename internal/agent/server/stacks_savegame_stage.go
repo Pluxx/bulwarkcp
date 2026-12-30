@@ -96,10 +96,15 @@ func ownersOf(st fs.FileInfo) (fileOwner, error) {
 // locate finds the place in the volume and creates the folders on the way. The savegame gets the owner of the folder that it lands in.
 func (plan *savegame) locate(home *os.Root) (target string, owner fileOwner, err error) {
 	at := volumePath(plan.Volume)
-	st, err := home.Lstat(at)
+	volume, err := openFolder(home, at)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", owner, saveRefused("The game has not started yet, so there is no place for the savegame. Start the stack once, then try again.")
 	}
+	if err != nil {
+		return "", owner, err
+	}
+	defer func() { volume.Close() }()
+	st, err := volume.Stat(".")
 	if err != nil {
 		return "", owner, err
 	}
@@ -112,34 +117,43 @@ func (plan *savegame) locate(home *os.Root) (target string, owner fileOwner, err
 			break
 		}
 		at = path.Join(at, part)
-		if owner, err = enterFolder(home, at, owner); err != nil {
+		next, of, err := enterFolder(volume, part, owner)
+		if err != nil {
 			return "", owner, err
 		}
+		_ = volume.Close()
+		volume, owner = next, of
 	}
 	if last == "*" {
-		if last, err = newestFolder(home, at); err != nil {
+		if last, err = newestFolder(volume, "."); err != nil {
 			return "", owner, err
 		}
 	}
 	return path.Join(at, last), owner, nil
 }
 
-func enterFolder(home *os.Root, name string, owner fileOwner) (fileOwner, error) {
-	err := home.Mkdir(name, 0o755)
-	if err == nil {
-		return owner, home.Lchown(name, owner.uid, owner.gid)
+// enterFolder holds the folder that it returns, because the containers run meanwhile and could put a link in its place.
+func enterFolder(at *os.Root, part string, owner fileOwner) (*os.Root, fileOwner, error) {
+	made := at.Mkdir(part, 0o755)
+	if made != nil && !errors.Is(made, fs.ErrExist) {
+		return nil, owner, made
 	}
-	if !errors.Is(err, fs.ErrExist) {
-		return owner, err
-	}
-	st, err := home.Lstat(name)
+	next, err := openPart(at, part)
 	if err != nil {
-		return owner, err
+		return nil, owner, err
 	}
-	if !st.IsDir() { // a link of the container would lead somewhere else
-		return owner, fmt.Errorf("%s is not a folder", path.Base(name))
+	if made == nil {
+		err = next.Lchown(".", owner.uid, owner.gid)
+	} else {
+		var st fs.FileInfo
+		if st, err = next.Stat("."); err == nil {
+			owner, err = ownersOf(st)
+		}
 	}
-	return ownersOf(st)
+	if err != nil {
+		return nil, owner, errors.Join(err, next.Close())
+	}
+	return next, owner, nil
 }
 
 func newestFolder(home *os.Root, name string) (newest string, err error) {

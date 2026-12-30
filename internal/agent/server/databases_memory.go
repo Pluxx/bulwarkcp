@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -114,10 +115,17 @@ func writtenMemory(name string) int {
 		}
 		file, size = cluster.confDir()+"/"+postgresMemoryFile, sharedBuffers
 	}
-	if info, err := os.Lstat(file); err != nil || !info.Mode().IsRegular() { // postgres owns the folder of its file
+	dir, err := os.OpenRoot(filepath.Dir(file))
+	if err != nil {
 		return 0
 	}
-	content, err := os.ReadFile(file)
+	defer dir.Close()
+	f, err := openLog(dir, filepath.Base(file)) // postgres owns the folder of its file
+	if err != nil || f == nil {
+		return 0
+	}
+	defer f.Close()
+	content, err := io.ReadAll(io.LimitReader(f, 64<<10))
 	if err != nil {
 		return 0
 	}

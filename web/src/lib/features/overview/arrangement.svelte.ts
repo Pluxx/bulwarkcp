@@ -2,7 +2,7 @@ const KEY = 'bcp.overview';
 /** In their usual order. Open alerts are not among them: they always stay on top. */
 export const BLOCKS = ['numbers', 'hardware', 'server', 'jobs', 'software'] as const;
 export type Block = (typeof BLOCKS)[number];
-export type Placed = { block: Block; shown: boolean };
+type Placed = { block: Block; shown: boolean };
 
 const isBlock = (value: unknown): value is Block => BLOCKS.includes(value as Block);
 

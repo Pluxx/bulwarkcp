@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"bulwarkcp/internal/agent/exec"
@@ -249,7 +250,7 @@ func copyPanelDatabase(ctx context.Context, id owner) error {
 	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Panel, Args: []string{"copy-database"}, User: panelUser}); err != nil {
 		return err
 	}
-	if err := root.Lchown(folder, 0, 0); err != nil {
+	if err := errors.Join(root.Lchown(folder, 0, 0), root.Chmod(folder, 0o700), root.Lchown(".", 0, 0), root.Chmod(".", 0o700)); err != nil {
 		return err
 	}
 	st, err := root.Lstat(copiedDatabase)
@@ -259,7 +260,10 @@ func copyPanelDatabase(ctx context.Context, id owner) error {
 	if !st.Mode().IsRegular() || st.Size() == 0 {
 		return errors.New("the copy is not a file")
 	}
-	return root.Lchown(copiedDatabase, 0, 0)
+	if sys, ok := st.Sys().(*syscall.Stat_t); !ok || sys.Nlink != 1 { // the other name could be anywhere
+		return errors.New("the copy has a second name")
+	}
+	return errors.Join(root.Lchown(copiedDatabase, 0, 0), root.Chmod(copiedDatabase, 0o600))
 }
 
 // copyPanelFiles takes only what a restore reads, see restorableFile, and no links. Certificates, passwords of mail and the like stay

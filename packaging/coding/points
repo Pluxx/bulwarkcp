@@ -8,7 +8,7 @@
 set -eu
 refs=refs/worktree/bulwarkcp keep=30
 cd "$(git rev-parse --show-toplevel)"
-[ "$1" = unsaved ] || {
+[ "$1" = unsaved ] || [ "$1" = list ] || {
     exec 9>"$(git rev-parse --git-path bulwarkcp.lock)"
     flock -w 30 9
 }

@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	maxSSHConnections   = 32
+	maxSSHConnections   = 64
 	maxSSHShells        = 24
 	maxSSHShellsPerSite = 3
 	sshLoginsPerMinute  = 20 // of one key: each one is in the audit log
@@ -53,11 +53,11 @@ func (l *sshShells) every() time.Duration {
 	return heartbeat
 }
 
-func (l *sshShells) enter(siteID int64) error {
+func (l *sshShells) enter(siteID int64, perSite, all int, full string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.bySite[siteID] >= maxSSHShellsPerSite || l.total >= maxSSHShells {
-		return problem(http.StatusTooManyRequests, "too_many", "Too many shells are open. Close one first.")
+	if l.bySite[siteID] >= perSite || l.total >= all {
+		return problem(http.StatusTooManyRequests, "too_many", "%s", full)
 	}
 	if l.bySite == nil {
 		l.bySite = map[int64]int{}
@@ -204,6 +204,10 @@ func (s *Server) sshLogin(ctx context.Context, conn *net.UnixConn) {
 	if err != nil || kind != sshlogin.KindHello || json.Unmarshal(content, &hello) != nil {
 		return
 	}
+	if hello.Command {
+		s.sshCommand(ctx, conn, hello)
+		return
+	}
 	_ = conn.SetReadDeadline(time.Time{})
 	shell, err := s.openSSHShell(ctx, conn, hello)
 	if err != nil {
@@ -266,13 +270,13 @@ func (s *Server) openSSHShell(ctx context.Context, conn *net.UnixConn, hello ssh
 	if err == nil {
 		err = s.startSSHShell(ctx, shell, hello.Size)
 	}
-	s.auditSSH(ctx, shell, fingerprint, hello.IP, err)
+	s.auditSSH(ctx, "OpenSSHShell", shell.actor(), key, hello.IP, map[string]string{"fingerprint": fingerprint}, err)
 	return shell, err
 }
 
 func (s *Server) startSSHShell(ctx context.Context, shell *sshShell, size sshlogin.Size) (err error) {
 	siteID := shell.key.SiteID
-	if err := s.ssh.enter(siteID); err != nil {
+	if err := s.ssh.enter(siteID, maxSSHShellsPerSite, maxSSHShells, "Too many shells are open. Close one first."); err != nil {
 		return err
 	}
 	defer func() {
@@ -303,11 +307,10 @@ func possibleSize(size sshlogin.Size) apigen.TerminalSize {
 }
 
 // auditSSH records the opening, also a refused one, but never what is typed.
-func (s *Server) auditSSH(ctx context.Context, shell *sshShell, fingerprint, ip string, failure error) {
+func (s *Server) auditSSH(ctx context.Context, action, actor string, key db.FindShellKeysRow, ip string, detail map[string]string, failure error) {
 	if _, err := netip.ParseAddr(ip); err != nil {
 		ip = ""
 	}
-	detail := map[string]string{"fingerprint": fingerprint}
 	if failure != nil {
 		detail["error"] = "failed"
 		if p := new(Problem); errors.As(failure, &p) {
@@ -315,11 +318,11 @@ func (s *Server) auditSSH(ctx context.Context, shell *sshShell, fingerprint, ip 
 		}
 	}
 	err := s.Store.AddAudit(context.WithoutCancel(ctx), db.AddAuditParams{
-		At: time.Now().Unix(), ActorType: "system", Actor: shell.actor(), Action: "OpenSSHShell", Target: shell.key.Site,
-		SiteID: &shell.key.SiteID, Ip: ip, Detail: toJSON(detail), Ok: flag(failure == nil),
+		At: time.Now().Unix(), ActorType: "system", Actor: actor, Action: action, Target: key.Site,
+		SiteID: &key.SiteID, Ip: ip, Detail: toJSON(detail), Ok: flag(failure == nil),
 	})
 	if err != nil {
-		s.Log.Error("audit", "action", "OpenSSHShell", "error", err)
+		s.Log.Error("audit", "action", action, "error", err)
 	}
 }
 

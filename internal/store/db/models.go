@@ -720,6 +720,7 @@ type SshKey struct {
 	PublicKey string
 	CreatedAt int64
 	Shell     int64
+	Commands  int64
 }
 
 type Stack struct {

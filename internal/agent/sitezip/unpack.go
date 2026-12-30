@@ -87,7 +87,7 @@ func (u Unpacker) check(files []*zip.File) error {
 	}
 	for _, f := range files {
 		name := strings.TrimSuffix(f.Name, "/")
-		if !filepath.IsLocal(name) || path.Clean(name) != name || strings.Contains(name, "\x00") || seen[name] {
+		if name == "." || !filepath.IsLocal(name) || path.Clean(name) != name || strings.Contains(name, "\x00") || seen[name] {
 			return fmt.Errorf("the ZIP has an entry with a refused path: %q", f.Name)
 		}
 		seen[name] = true

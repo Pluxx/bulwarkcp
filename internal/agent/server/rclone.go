@@ -77,8 +77,8 @@ func (s storage) settings() (options [][2]string, folder string, err error) {
 		if v[1] == "" {
 			continue
 		}
-		// The token is JSON and has its own rule, and the scopes are ours.
-		if v[0] != "token" && v[0] != "access_scopes" && validate.CloudCredential(v[1]) != nil {
+		// The token is JSON and has its own rule, the scopes are ours, and the endpoint comes from an address that was read already.
+		if v[0] != "token" && v[0] != "access_scopes" && v[0] != "endpoint" && validate.CloudCredential(v[1]) != nil {
 			return nil, "", fmt.Errorf("the value for %s has signs that rclone can't take", v[0])
 		}
 		options = append(options, v)

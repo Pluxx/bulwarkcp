@@ -294,6 +294,9 @@ func (m manifest) size() (int64, error) {
 	if len(m.Layers) == 0 || len(m.Layers) > maxImageEntries {
 		return 0, proto.Errorf("invalid", "the registry has no image under this name, but something else")
 	}
+	if m.Config.Size < 0 || m.Config.Size > most {
+		return 0, proto.Errorf("invalid", "the registry gives no valid size of the image")
+	}
 	total := m.Config.Size
 	for _, l := range m.Layers {
 		if l.Size < 0 || l.Size > most {

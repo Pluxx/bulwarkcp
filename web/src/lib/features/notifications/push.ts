@@ -20,7 +20,7 @@ const base64 = (data: ArrayBuffer | null) => btoa(String.fromCharCode(...new Uin
 export type Topic = 'agents' | 'alerts' | 'jobs';
 export type Wishes = Record<Topic, boolean>;
 /** What the notifications say, in the language of this browser. */
-export type Texts = { text: string; done: string; failed: string };
+type Texts = { text: string; done: string; failed: string };
 export const NOTHING: Wishes = { agents: false, alerts: false, jobs: false };
 
 const STORE = 'bcp.push';

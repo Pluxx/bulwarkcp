@@ -259,10 +259,13 @@ def suspend_trash_restore():
     assert visit("alpha.test")[1] != "200"
     owner.job("POST", site + "/resume")
     assert visit("alpha.test")[1] == "200"
+    key = owner.call("GET", site + "/git")["deploy_key"]
+    assert "alpha" in os.listdir("/etc/bulwarkcp/ssh/deploy")
     owner.job("DELETE", site)
     assert visit("alpha.test")[1] != "200"
+    assert "alpha" not in os.listdir("/etc/bulwarkcp/ssh/deploy"), "the next site of this name would get the key"
     owner.job("POST", site + "/restore")
-    assert visit("alpha.test")[1] == "200"
+    assert visit("alpha.test")[1] == "200" and owner.call("GET", site + "/git")["deploy_key"] == key
 
 
 def write(site, path, text):
@@ -3109,7 +3112,52 @@ def uptime_kinds():
         owner.job("PUT", "/features/uptime", {"enabled": False})
 
 
-@step
+def commands_over_ssh(path, shell_only):
+    """A second key also runs commands: with rsync, exit codes, both directions, and nothing outside of the site."""
+    sh("sh", "-c", "rm -f /root/deploy /root/deploy.pub; ssh-keygen -q -t ed25519 -N '' -f /root/deploy")
+    owner.job("POST", path, {"name": "deploy", "public_key": open("/root/deploy.pub").read().strip(), "shell": True, "commands": True})
+    options = ["-i", "/root/deploy", *shell_only[2:]]
+    run = lambda command, data=b"", more=(): subprocess.run(["ssh", *options, *more, "webspace@localhost", command], input=data, capture_output=True, timeout=120)
+    answer = run("""id -un; pwd; echo "it's $((40+2)) %h ${HOME:0:5}" >&2; exit 7""")
+    assert (answer.returncode, answer.stdout.decode().split()) == (7, ["s_alpha", os.path.realpath("/srv/sites/alpha/app")]) or answer.stdout.startswith(b"s_alpha\n/srv/sites/alpha/app"), answer
+    assert answer.returncode == 7 and answer.stderr == b"it's 42 %h /tmp/\n", answer
+    for nasty in ("echo a'; id; echo '", "echo $(id -un) `id -un`\necho two", "true; ${BULWARK:-id -un} | cat", "printf '%s' \"$0\""):
+        said = run(nasty)
+        assert b"webspace" not in said.stdout + said.stderr and b"root" not in said.stdout, (nasty, said)
+    block = os.urandom(1 << 20) * 200
+    start = time.time()
+    assert run("cat", block).stdout == block, "200 MB did not come back whole"
+    print(f"    200 MB both ways: {time.time() - start:.1f} s")
+    assert run("ls /srv/sites/beta /etc/bulwarkcp /var/lib/bulwarkcp; cat /etc/shadow; ls /run/bulwarkcp-api").stdout.strip() in (b"", b"/etc/bulwarkcp:"), run("ls /srv/sites/beta /etc/bulwarkcp")
+    assert run("sleep 60 & disown; echo gone").stdout == b"gone\n" and not sh("pgrep", "-u", "s_alpha", "-x", "sleep", check=False)
+    # rsync, there and back, with deletion
+    sh("sh", "-c", "rm -rf /root/tree /root/back; mkdir -p /root/tree/deep; seq 100000 > /root/tree/deep/numbers; echo one > /root/tree/one; echo two > /root/tree/two")
+    remote = "webspace@localhost:/srv/sites/alpha/app/public/synced/"
+    sync = lambda *args: subprocess.run(["rsync", "-a", "--delete", "-e", "ssh " + " ".join(options), *args], capture_output=True, text=True, timeout=120)
+    first = sync("/root/tree/", remote)
+    assert first.returncode == 0 and visit("alpha.test", "/synced/one") == ["one\n", "200"], first
+    os.remove("/root/tree/two")
+    second = sync("/root/tree/", remote)
+    assert second.returncode == 0 and not os.path.exists("/srv/sites/alpha/app/public/synced/two"), second
+    assert sync(remote, "/root/back/").returncode == 0 and not sh("diff", "-r", "/root/tree", "/root/back")
+    assert sh("stat", "-c", "%U", "/srv/sites/alpha/app/public/synced/one") == "s_alpha"
+    assert sync("/root/tree/", "webspace@localhost:/srv/sites/beta/app/public/x/").returncode != 0 and not os.path.exists("/srv/sites/beta/app/public/x")
+    # What ends the connection ends the command, and so does the loss of the right.
+    lost = subprocess.Popen(["ssh", *options, "webspace@localhost", "exec sleep 333"], stdin=subprocess.PIPE)
+    sleeping = lambda: sh("pgrep", "-u", "s_alpha", "-f", "sleep 333", check=False)
+    until(sleeping)
+    lost.kill()
+    until(lambda: not sleeping())
+    slow = subprocess.Popen(["ssh", *options, "webspace@localhost", "exec sleep 333"], stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    until(sleeping)
+    owner.job("DELETE", f"{path}/{next(k['id'] for k in owner.call('GET', path) if k['commands'])}")
+    assert slow.wait(40) != 0 and b"key" in slow.stderr.read() and not sleeping()
+    logged = [e for e in owner.call("GET", "/audit") if e["action"] == "RunSSHCommand"]
+    assert any('"rsync"' in json.dumps(e).replace("\\", "") for e in logged) and "333" not in json.dumps(logged), logged[:3]
+    assert not sh("sh", "-c", "ls /run/bulwarkcp-api/command-* 2>/dev/null", check=False)
+
+
+@extra
 def ssh_opens_only_the_own_site():
     keys = {}
     for name in ("alpha", "beta"):
@@ -3167,6 +3215,7 @@ def ssh_opens_only_the_own_site():
         answer = quiet("curl", "-s", "-m", "3", *proxy)
         tunnel.kill()
         assert "ok" not in answer.stdout, f"{flag} reaches the panel"
+    commands_over_ssh(path("alpha"), options)
     os.environ["SSH_AUTH_SOCK"] = "/root/agent.sock"
     agent = subprocess.Popen(["ssh-agent", "-D", "-a", "/root/agent.sock"], stdout=subprocess.DEVNULL)
     forwarding = Login(keys["alpha"], "-A", "-X").prompt()

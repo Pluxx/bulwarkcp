@@ -56,10 +56,19 @@ func checkSnippetPaths(directives []nginxDirective) error {
 	return nil
 }
 
-// checkSet protects the variables of the panel, such as the guard in front of each root. nginx ignores the case of names.
+// requestVariables are families that nginx fills by itself. Once a "set" names one of them, that one is empty for every other site, too.
+var requestVariables = []string{"$http_", "$sent_http_", "$sent_trailer_", "$upstream_", "$arg_", "$cookie_"}
+
+// checkSet protects the variables of the panel, such as the guard in front of each root, and those of other sites. nginx ignores the case of names.
 func checkSet(variable string) error {
-	if strings.HasPrefix(strings.ToLower(variable), "$bcp") {
+	variable = strings.ToLower(variable)
+	if strings.HasPrefix(variable, "$bcp") {
 		return errors.New("variables that begin with bcp belong to the panel")
+	}
+	for _, family := range requestVariables {
+		if strings.HasPrefix(variable, family) {
+			return fmt.Errorf("variables that begin with %s belong to nginx", family[1:])
+		}
 	}
 	return nil
 }

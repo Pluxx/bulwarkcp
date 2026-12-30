@@ -22,6 +22,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/lazyre"
 )
 
@@ -36,6 +37,10 @@ func download(ctx context.Context, url, file string, maxMB int) error {
 	if err != nil {
 		return err
 	}
+	resolvers, err := nameServers()
+	if err != nil {
+		return errors.Join(err, f.Close())
+	}
 	_, err = exec.Host(ctx, exec.Cmd{
 		Bin: exec.Curl,
 		Args: []string{
@@ -43,7 +48,9 @@ func download(ctx context.Context, url, file string, maxMB int) error {
 			"--max-time", "900", "--retry", "2", "--max-filesize", strconv.Itoa(maxMB << 20), "--", url,
 		},
 		Stdout: f,
-	}, "DynamicUser=yes", "CapabilityBoundingSet=", "PrivateDevices=yes", "ProtectHome=yes", "MemoryMax=256M")
+	}, "DynamicUser=yes", "CapabilityBoundingSet=", "PrivateDevices=yes", "ProtectHome=yes", "MemoryMax=256M",
+		// curl doesn't know the size of every answer, and a redirect could lead into the own network.
+		"LimitFSIZE="+strconv.Itoa(maxMB<<20), "IPAddressDeny="+joinPlain(validate.ClosedNetworks), "IPAddressAllow="+strings.Join(resolvers, " "))
 	if err := errors.Join(err, f.Close()); err != nil {
 		return fmt.Errorf("download %s: %w", url, err)
 	}

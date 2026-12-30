@@ -5,7 +5,7 @@ import { recentlyOpened } from '#lib/recent.svelte.ts';
 import { allowed } from '#lib/session.svelte.ts';
 import type { IconName } from '#lib/ui/icons.ts';
 
-export type RecentLink = { id: string; href: string; title: string; icon: IconName };
+type RecentLink = { id: string; href: string; title: string; icon: IconName };
 
 /** Call it while a component starts. What is deleted or hidden from the person drops out. */
 export function recentLinks(): () => RecentLink[] {

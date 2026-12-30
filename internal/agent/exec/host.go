@@ -75,7 +75,7 @@ func Detach(ctx context.Context, unit string, c Cmd, props ...string) error {
 	defer cancel()
 	args = append([]string{"--collect", "--service-type=exec"}, args...)
 	for attempt := 1; ; attempt++ {
-		if _, err = Run(ctx, Cmd{Bin: SystemdRun, Args: args}); err == nil {
+		if _, err = Run(ctx, Cmd{Bin: SystemdRun, Args: args, Env: c.Env}); err == nil {
 			return nil
 		}
 		if stopErr := Stop(unit); stopErr != nil || attempt == 2 {
