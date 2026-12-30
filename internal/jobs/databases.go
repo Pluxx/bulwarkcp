@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/secrets"
@@ -42,6 +43,9 @@ func DatabaseLabel(engine, name string) string {
 
 // AddDatabase stores a new database with a generated password. Its user has the same name. Run it in a transaction.
 func AddDatabase(ctx context.Context, q *db.Queries, box *secrets.Box, siteID int64, engine, name string) (db.Database, error) {
+	if name == validate.TrialDatabase { // a check of backups would remove it
+		return db.Database{}, ErrDatabaseName
+	}
 	if n, err := q.CountDatabasesNamed(ctx, name); err != nil {
 		return db.Database{}, err
 	} else if n > 0 {

@@ -44,6 +44,10 @@ func pattern(expr, message string) func(string) error {
 	}
 }
 
+// TrialDatabase and its user exist only while a check of backups loads a dump. The name is fixed, so that the next check finds what a
+// crash left, and nobody else may take it.
+const TrialDatabase = "bulwarkcp_backup_trial"
+
 var (
 	SiteName          = pattern(`[a-z][a-z0-9]{0,23}`, "use 1 to 24 lowercase letters and digits, starting with a letter")
 	StackName         = SiteName

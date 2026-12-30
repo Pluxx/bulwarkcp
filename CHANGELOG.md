@@ -3,6 +3,14 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.31 (2026-12-30)
+
+### General
+- A second look at the checks that load databases.
+
+### Bug fixes
+- No database can be created with the name of the temporary one, `bulwarkcp_backup_trial`. A check that loads databases would have removed it
+
 ## 0.1.30 (2026-12-30)
 
 ### General

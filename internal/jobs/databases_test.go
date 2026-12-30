@@ -213,6 +213,14 @@ func TestCreateDatabaseFailures(t *testing.T) {
 	}
 }
 
+func TestTrialDatabaseIsTaken(t *testing.T) {
+	r, _ := newRun(t)
+	site := newSite(t, r, "shop")
+	if _, err := AddDatabase(t.Context(), r.Store.Queries, r.Box, site.ID, "mariadb", "bulwarkcp_backup_trial"); !errors.Is(err, ErrDatabaseName) {
+		t.Fatalf("a check of backups would remove it: %v", err)
+	}
+}
+
 func TestDropDatabase(t *testing.T) {
 	r, agent := newRun(t)
 	site := newSite(t, r, "shop")

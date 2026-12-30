@@ -13,10 +13,8 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
 )
-
-// trialDatabase and its user exist only while a check loads a dump. The name is fixed, so that the next check finds what a crash left.
-const trialDatabase = "bulwarkcp_backup_trial"
 
 var errDiskFilled = errors.New("the disk was filling up")
 
@@ -61,7 +59,7 @@ func (a *Agent) BackupLoad(ctx context.Context, in ops.BackupLoadIn) (out ops.Ba
 		defer cancel()
 		err = errors.Join(err, a.dropTrial(clean, in.Engine))
 	}()
-	if _, err := a.DBCreate(ctx, ops.DBCreateIn{Engine: in.Engine, Name: trialDatabase, User: trialDatabase, Password: password}); err != nil {
+	if _, err := a.DBCreate(ctx, ops.DBCreateIn{Engine: in.Engine, Name: validate.TrialDatabase, User: validate.TrialDatabase, Password: password}); err != nil {
 		return out, err
 	}
 	loading, stop := context.WithCancelCause(ctx)
@@ -81,7 +79,7 @@ func (a *Agent) BackupLoad(ctx context.Context, in ops.BackupLoadIn) (out ops.Ba
 
 // dropTrial leaves a database alone that somebody else gave this name: DBDrop refuses it.
 func (a *Agent) dropTrial(ctx context.Context, engine string) error {
-	_, err := a.DBDrop(ctx, ops.DBDropIn{Engine: engine, Name: trialDatabase, User: trialDatabase})
+	_, err := a.DBDrop(ctx, ops.DBDropIn{Engine: engine, Name: validate.TrialDatabase, User: validate.TrialDatabase})
 	return err
 }
 
@@ -103,7 +101,7 @@ func stopWhenFull(ctx context.Context, stop context.CancelCauseFunc) {
 
 // loadTrial takes the way of an import: a dump can contain client commands, so the client runs as the site's user in a sandbox.
 func loadTrial(ctx context.Context, site, engine, password string, dump io.Reader) error {
-	job, err := json.Marshal(ops.DBImportIn{Site: site, Engine: engine, Name: trialDatabase, User: trialDatabase, Password: password}) //nolint:gosec // goes to stdin of the helper
+	job, err := json.Marshal(ops.DBImportIn{Site: site, Engine: engine, Name: validate.TrialDatabase, User: validate.TrialDatabase, Password: password}) //nolint:gosec // goes to stdin of the helper
 	if err != nil {
 		return err
 	}
