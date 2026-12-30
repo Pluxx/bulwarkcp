@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -261,9 +262,11 @@ func stillBackedUp(ctx context.Context, r *Run, target, site int64) (bool, error
 
 var errNoNotes = errors.New("the panel doesn't know which database dumps belong to its newest snapshot")
 
+var errNotLoaded = errors.New("not every database dump could be loaded")
+
 // unsure errors say nothing about the backup: another server was removing old snapshots, or the panel lacks its own notes.
 func unsure(err error) bool {
-	return errors.Is(err, errNoNotes) || strings.Contains(err.Error(), "repository is already locked")
+	return errors.Is(err, errNoNotes) || errors.Is(err, errNotLoaded) || strings.Contains(err.Error(), "repository is already locked")
 }
 
 // trySite: there is false for a site that was never backed up at the target.
@@ -309,7 +312,39 @@ func trySite(ctx context.Context, r *Run, p *BackupPlace, site db.Site) (read in
 	if err = p.settle(ctx, r.Deps, out.Token, err); err != nil {
 		return 0, false, fmt.Errorf("snapshot %.8s: %w", newest.ID, err)
 	}
+	if p.Target.CheckLoad != 0 {
+		if err := loadDumps(ctx, r, p, site, newest.ID, notes.Dumps[newest.ID]); err != nil {
+			return 0, false, fmt.Errorf("snapshot %.8s: %w", newest.ID, err)
+		}
+	}
 	return out.Bytes, true, nil
+}
+
+// loadDumps goes on after a fault, so that the job names all of them.
+func loadDumps(ctx context.Context, r *Run, p *BackupPlace, site db.Site, snapshot string, dumps map[string]string) error {
+	var faults []error
+	skipped := false
+	for _, key := range slices.Sorted(maps.Keys(dumps)) {
+		engine, name, _ := strings.Cut(key, "/")
+		r.Printf("Loading the dump of %s into a temporary database", name)
+		out, err := r.Agent.BackupLoad(ctx, ops.BackupLoadIn{
+			Site: site.Name, Repository: p.Target.Repository, Password: p.Password, Env: p.Env, Cloud: p.Cloud, Snapshot: snapshot, File: dumps[key],
+			Engine: engine, Name: name,
+		})
+		if ctx.Err() != nil {
+			return errors.Join(err, ctx.Err())
+		}
+		if err = p.settle(ctx, r.Deps, "", err); err != nil {
+			faults = append(faults, fmt.Errorf("load the dump of %s: %w", name, err))
+		} else if out.Skipped != "" {
+			r.Printf("The dump of %s was not loaded: %s", name, out.Skipped)
+			skipped = true
+		}
+	}
+	if len(faults) == 0 && skipped {
+		return errNotLoaded
+	}
+	return errors.Join(faults...)
 }
 
 func init() {

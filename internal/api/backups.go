@@ -38,7 +38,7 @@ func (s *Server) ListBackupTargets(ctx context.Context, _ apigen.ListBackupTarge
 	return apigen.ListBackupTargets200JSONResponse(mapAll(rows, func(t db.BackupTarget) apigen.BackupTarget {
 		out := apigen.BackupTarget{
 			ID: t.ID, Name: t.Name, Repository: t.Repository, Kind: apigen.BackupTargetKind(validate.RepositoryKind(t.Repository)), SignedOut: t.SignedOut != 0, CreatedAt: t.CreatedAt,
-			CheckDays: apigen.BackupTargetCheckDays(t.CheckDays), LastCheckAt: t.CheckRunAt, LastCheckOkAt: t.CheckOkAt,
+			CheckDays: apigen.BackupTargetCheckDays(t.CheckDays), CheckLoad: t.CheckLoad != 0, LastCheckAt: t.CheckRunAt, LastCheckOkAt: t.CheckOkAt,
 		}
 		if !all { // to choose one, its name is enough
 			out.Repository = ""
@@ -222,9 +222,24 @@ func (s *Server) SetBackupCheck(ctx context.Context, in apigen.SetBackupCheckReq
 	if !slices.Contains([]int{0, 7, 30}, int(in.Body.Days)) {
 		return nil, badInput("days", "Choose 0, 7 or 30 days.")
 	}
+	target, err := s.Store.GetBackupTarget(ctx, in.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, errNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	load := target.CheckLoad
+	if in.Body.Load != nil {
+		load = 0
+		if *in.Body.Load {
+			load = 1
+		}
+	}
 	note(ctx, "days", in.Body.Days)
+	note(ctx, "load", load != 0)
 	return apigen.SetBackupCheck204Response{}, found(s.Store.SetTargetCheckDays(ctx, db.SetTargetCheckDaysParams{
-		CheckDays: int64(in.Body.Days), CheckNextAt: jobs.NextCheck(clock.Now(), 1).Unix(), ID: in.ID,
+		CheckDays: int64(in.Body.Days), CheckLoad: load, CheckNextAt: jobs.NextCheck(clock.Now(), 1).Unix(), ID: in.ID,
 	}))
 }
 

@@ -5589,7 +5589,7 @@ paths:
     post:
       operationId: runBackupCheck
       summary: Check a target now
-      description: Checks the repository for damage, reads a part of its data back, and reads the newest snapshot of each site in full, as a restore would. Nothing is restored.
+      description: Checks the repository for damage, reads a part of its data back, and reads the newest snapshot of each site in full, as a restore would. Nothing is restored. If the target says so, the database dumps are loaded into a temporary database.
       x-role: admin
       parameters:
       - name: id
@@ -10255,7 +10255,7 @@ components:
         token: {type: string, maxLength: 64}
     BackupTarget:
       type: object
-      required: [id, name, repository, kind, signed_out, created_at, check_days, last_check_at, last_check_ok_at]
+      required: [id, name, repository, kind, signed_out, created_at, check_days, check_load, last_check_at, last_check_ok_at]
       properties:
         id: {type: integer, format: int64}
         name: {type: string}
@@ -10263,6 +10263,7 @@ components:
         kind: {type: string, enum: [local, s3, b2, rest, sftp, gdrive, onedrive]}
         signed_out: {type: boolean, description: Google or Microsoft no longer accepts the sign-in; connect the target again}
         check_days: {type: integer, enum: [0, 7, 30], description: Days between two checks, 0 for none}
+        check_load: {type: boolean, description: A check also loads the database dumps into a temporary database}
         last_check_at: {type: integer, format: int64, description: Start of the last check, 0 for never}
         last_check_ok_at: {type: integer, format: int64, description: End of the last check without a fault, 0 for never}
         created_at: {type: integer, format: int64}
@@ -10271,6 +10272,7 @@ components:
       required: [days]
       properties:
         days: {type: integer, enum: [0, 7, 30], description: Days between two checks, 0 for none}
+        load: {type: boolean, description: Also load the database dumps into a temporary database. Without it nothing changes about that}
     BackupTargetInput:
       type: object
       required: [name, repository]

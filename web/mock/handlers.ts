@@ -300,7 +300,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   listBackupTargets: ({ world }) => world.backupTargets,
   createBackupTarget({ world, body }) {
     const id = world.id();
-    world.backupTargets.push({ id, name: body.name, repository: body.repository, kind: body.repository.split(':')[0], signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: world.now() });
+    world.backupTargets.push({ id, name: body.name, repository: body.repository, kind: body.repository.split(':')[0], signed_out: false, check_days: 0, check_load: false, last_check_at: 0, last_check_ok_at: 0, created_at: world.now() });
     const key = body.repository.startsWith('sftp:') && !body.env?.some((entry: { name: string }) => entry.name === 'SFTP_PASSWORD');
     return { id, password: 'correct-horse-battery-staple-7741', ...(key && { public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFhQ2nWbqkOr5YQh9XbqkOr5YQh9XbqkOr5YQh9Xbqk0' }) };
   },

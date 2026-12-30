@@ -15,6 +15,8 @@
     data: 'What it reads goes to {vendor}.', dataChoice: 'What it reads goes to the AI provider that you choose in it.', removeTitle: 'Remove {name}?', removeText: 'Its consoles end. Projects, sign-ins and conversations stay in the workspaces.',
   });
   let { tools }: { tools: Tool[] } = $props();
+  /** These two names alone don't tell whose they are. */
+  const fullName = ({ id, name, vendor }: Tool) => (['codex', 'antigravity'].includes(id) ? `${vendor} ${name}` : name);
   const groups = $derived([
     { id: 'makers', title: t('makers'), tools: tools.filter((tool) => !tool.builtin && !tool.any_model) },
     { id: 'any', title: t('any'), tools: tools.filter((tool) => !tool.builtin && tool.any_model) },
@@ -23,7 +25,7 @@
   const busy = new SvelteSet<string>();
 
   async function change(tool: Tool, remove: boolean) {
-    if (remove && !(await confirmAction({ title: t('removeTitle', { name: tool.name }), body: t('removeText'), action: t('remove'), danger: true }))) return;
+    if (remove && !(await confirmAction({ title: t('removeTitle', { name: fullName(tool) }), body: t('removeText'), action: t('remove'), danger: true }))) return;
     busy.add(tool.id);
     const params = { params: { path: { tool: tool.id } } };
     await attempt(async () => jobOver(await startJob(ok(remove ? api.DELETE('/coding/tools/{tool}', params) : api.PUT('/coding/tools/{tool}', params)), { log: remove ? false : 'window' })));
@@ -32,7 +34,7 @@
 </script>
 
 {#snippet button(tool: Tool, action: string, icon: 'download' | 'refresh' | 'trash', remove = false)}
-  <button type="button" class="btn btn-sm" disabled={busy.has(tool.id)} aria-label={t('of', { action, name: tool.name })} onclick={() => change(tool, remove)}><Icon name={icon} />{action}</button>
+  <button type="button" class="btn btn-sm" disabled={busy.has(tool.id)} aria-label={t('of', { action, name: fullName(tool) })} onclick={() => change(tool, remove)}><Icon name={icon} />{action}</button>
 {/snippet}
 
 <section class="grid gap-3" aria-labelledby="coding-tools">
@@ -46,7 +48,7 @@
       {#each group.tools as tool (tool.id)}
         <li class="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3">
           <div class="min-w-0 flex-1 basis-64">
-            <h4 class="text-[13px] font-medium">{tool.name} <span class="font-normal text-muted">{busy.has(tool.id) ? t('working') : isReady(tool) ? t('version', { version: tool.version }) : t('missing')}</span></h4>
+            <h4 class="text-[13px] font-medium">{fullName(tool)} <span class="font-normal text-muted">{busy.has(tool.id) ? t('working') : isReady(tool) ? t('version', { version: tool.version }) : t('missing')}</span></h4>
             <p class="text-xs text-muted">{t('size', { disk: bytes(tool.disk_mb * MIB), memory: bytes(tool.memory_mb * MIB) })}. {tool.any_model ? t('dataChoice') : t('data', { vendor: tool.vendor })}</p>
             <p class="text-xs text-subtle">{t('license', { license: tool.license === 'proprietary' ? t('proprietary') : tool.license })}</p>
           </div>

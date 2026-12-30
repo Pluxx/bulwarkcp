@@ -466,7 +466,7 @@ var shapeAppVolume = &shape{Fields: map[string]*shape{"name": {Max: 24}, "path":
 
 var shapeArchiveInput = &shape{Fields: map[string]*shape{"names": {Max: 200, Items: &shape{Max: 255}}, "path": {Max: 1024}}}
 
-var shapeBackupCheckInput = &shape{Fields: map[string]*shape{"days": {Enum: []string{"0", "7", "30"}}}}
+var shapeBackupCheckInput = &shape{Fields: map[string]*shape{"days": {Enum: []string{"0", "7", "30"}}, "load": {}}}
 
 var shapeBackupFormat = &shape{Enum: []string{"snapshots", "zip"}}
 

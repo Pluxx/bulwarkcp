@@ -25,6 +25,11 @@ func TestBackupCheck(t *testing.T) {
 	if !a.exists("backup_targets WHERE check_days = 7") {
 		t.Error("the schedule was not stored")
 	}
+	admin.want(204, "", "PUT", path, map[string]any{"days": 7, "load": true})
+	admin.want(204, "", "PUT", path, map[string]any{"days": 30})
+	if !a.exists("backup_targets WHERE check_days = 30 AND check_load = 1") {
+		t.Error("another schedule switched the loading off")
+	}
 	admin.want(202, "", "POST", path, nil)
 	admin.want(409, "running", "POST", path, nil)
 

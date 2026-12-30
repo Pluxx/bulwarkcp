@@ -3741,6 +3741,9 @@ type AuditEntry struct {
 type BackupCheckInput struct {
 	// Days Days between two checks
 	Days BackupCheckInputDays `json:"days"`
+
+	// Load Also load the database dumps into a temporary database. Without it nothing changes about that
+	Load *bool `json:"load,omitempty"`
 }
 
 // BackupCheckInputDays Days between two checks
@@ -3864,9 +3867,12 @@ type BackupStatusState string
 type BackupTarget struct {
 	// CheckDays Days between two checks
 	CheckDays BackupTargetCheckDays `json:"check_days"`
-	CreatedAt int64                 `json:"created_at"`
-	ID        int64                 `json:"id"`
-	Kind      BackupTargetKind      `json:"kind"`
+
+	// CheckLoad A check also loads the database dumps into a temporary database
+	CheckLoad bool             `json:"check_load"`
+	CreatedAt int64            `json:"created_at"`
+	ID        int64            `json:"id"`
+	Kind      BackupTargetKind `json:"kind"`
 
 	// LastCheckAt Start of the last check
 	LastCheckAt int64 `json:"last_check_at"`

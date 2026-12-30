@@ -169,16 +169,24 @@ func importSandbox(site, engine string) []string {
 
 const importedSuffix = " % imported"
 
-func importHelper([]string) error {
+func importHelper(args []string) error {
 	if err := protectHelper(); err != nil { // it gets the password
 		return err
 	}
 	var in ops.DBImportIn
-	if err := json.NewDecoder(os.Stdin).Decode(&in); err != nil {
+	input := json.NewDecoder(os.Stdin)
+	if err := input.Decode(&in); err != nil {
 		return err
 	}
 	ctx, stop := helperContext()
 	defer stop()
+	if len(args) == 1 && args[0] == "stdin" { // the dump follows the job
+		source, err := decompress(io.MultiReader(input.Buffered(), os.Stdin))
+		if err != nil {
+			return err
+		}
+		return loadDump(ctx, in, source)
+	}
 	// O_NONBLOCK: a named pipe must not block the open.
 	f, err := os.OpenFile(sitePath(in.Site)+"/"+in.Path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -198,6 +206,10 @@ func importHelper([]string) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", in.Path, err)
 	}
+	return loadDump(ctx, in, source)
+}
+
+func loadDump(ctx context.Context, in ops.DBImportIn, source io.Reader) error {
 	return pipe(func(w io.Writer) error {
 		if in.Engine == "mariadb" {
 			return stripDefiners(w, source)

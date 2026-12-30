@@ -20,8 +20,8 @@ const { get: snapshotsOf } = perWorld((world) => {
 export function twoPlaces(world: World): void {
   const at = world.now() - 9 * 86_400;
   world.backupTargets.push(
-    { id: 2, name: 'On this server', repository: 'local:main', kind: 'local', signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at }, { id: 3, name: 'Drive', repository: 'gdrive:BulwarkCP', kind: 'gdrive', signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at },
-    { id: 4, name: 'Office', repository: 'onedrive:BulwarkCP', kind: 'onedrive', signed_out: true, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at }, { id: 5, name: 'Old box', repository: 'rest:https://backup.example.net/web1/', kind: 'rest', signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: at },
+    { id: 2, name: 'On this server', repository: 'local:main', kind: 'local', signed_out: false, check_days: 0, check_load: false, last_check_at: 0, last_check_ok_at: 0, created_at: at }, { id: 3, name: 'Drive', repository: 'gdrive:BulwarkCP', kind: 'gdrive', signed_out: false, check_days: 0, check_load: false, last_check_at: 0, last_check_ok_at: 0, created_at: at },
+    { id: 4, name: 'Office', repository: 'onedrive:BulwarkCP', kind: 'onedrive', signed_out: true, check_days: 0, check_load: false, last_check_at: 0, last_check_ok_at: 0, created_at: at }, { id: 5, name: 'Old box', repository: 'rest:https://backup.example.net/web1/', kind: 'rest', signed_out: false, check_days: 0, check_load: false, last_check_at: 0, last_check_ok_at: 0, created_at: at },
   );
   Object.assign(world.backupPlan, { target_id: 2, second_target_id: 3, second_last_ok_at: world.now() - 170_000, format: 'zip', zip_encrypted: true });
 }
@@ -93,7 +93,7 @@ export const backupHandlers = {
     world.cloudSignIn = undefined;
     if (wait.target_id) return (find(world.backupTargets, wait.target_id).signed_out = false), { id: wait.target_id };
     const id = world.id();
-    world.backupTargets.push({ id, name: wait.name!, repository: `${wait.kind}:${wait.folder}`, kind: wait.kind!, signed_out: false, check_days: 0, last_check_at: 0, last_check_ok_at: 0, created_at: world.now() });
+    world.backupTargets.push({ id, name: wait.name!, repository: `${wait.kind}:${wait.folder}`, kind: wait.kind!, signed_out: false, check_days: 0, check_load: false, last_check_at: 0, last_check_ok_at: 0, created_at: world.now() });
     return { id, password: 'correct-horse-battery-staple-7741' };
   },
   runBackup({ world, params }) {
@@ -122,7 +122,7 @@ export const backupHandlers = {
     });
     return job;
   },
-  setBackupCheck: ({ world, params, body }) => void (find(world.backupTargets, params.id).check_days = body.days),
+  setBackupCheck: ({ world, params, body }) => void Object.assign(find(world.backupTargets, params.id), { check_days: body.days, ...(body.load !== undefined && { check_load: body.load }) }),
   runBackupCheck({ world, params }) {
     const target = find(world.backupTargets, params.id);
     target.last_check_at = world.now();

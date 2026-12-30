@@ -3,6 +3,15 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.30 (2026-12-30)
+
+### General
+- Checks of backups can prove that the databases in them really load.
+
+### Changes
+- Backups, Targets: "Load databases" makes a check also load each database dump into a temporary database, which is removed again. Off by default, because it needs free space and writes to the disk
+- Coding agents, Settings: Codex and Antigravity show their company, OpenAI and Google
+
 ## 0.1.29 (2026-12-30)
 
 ### General

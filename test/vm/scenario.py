@@ -1697,6 +1697,33 @@ def postgresql():
     assert size() == "128MB" and not sh("sh", "-c", "find /etc/postgresql -name '*bulwarkcp*'")
 
 
+@extra
+def backup_dumps_load():
+    """A check loads the dumps of both servers into a database that is gone afterwards. One that a restore could not load is a fault."""
+    target = next(t for t in owner.call("GET", "/backup-targets") if t["name"] == "Test")
+    path, site = f"/backup-targets/{target['id']}/check", f"/sites/{sites['beta']}"
+    owner.call("PUT", site + "/backup-plan", {"target_id": target["id"], "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "enabled": True})
+    owner.job("POST", site + "/backups")
+    owner.call("PUT", path, {"days": 0, "load": True}, want=204)
+
+    def check():
+        answer = wait(owner.call("POST", path)["job_id"])
+        assert "dump of pgshop into a temporary" in json.dumps(answer), answer
+        names = sh("mariadb", "-NBe", "SHOW DATABASES; SELECT User FROM mysql.user") + sh("runuser", "-u", "postgres", "--", "psql", "-Atc", "SELECT datname FROM pg_database UNION SELECT rolname FROM pg_roles")
+        assert "bulwarkcp_backup_trial" not in names, names
+        return answer
+
+    good = check()
+    assert good["job"]["state"] == "done" and "dump of shop into a temporary" in json.dumps(good) and "not loaded" not in json.dumps(good), good
+    sh("runuser", "-u", "postgres", "--", "psql", "-d", "pgshop", "-c", "CREATE EXTENSION file_fdw")  # only an administrator may
+    owner.job("POST", site + "/backups")
+    bad = check()
+    assert bad["job"]["state"] == "failed" and "load the dump of pgshop" in bad["job"]["error"] and "permission denied" in bad["job"]["error"], bad
+    sh("runuser", "-u", "postgres", "--", "psql", "-d", "pgshop", "-c", "DROP EXTENSION file_fdw")
+    owner.job("POST", site + "/backups")
+    assert check()["job"]["state"] == "done"
+
+
 def checks():
     return {c["id"]: c for c in owner.call("GET", "/security")["checks"]}
 

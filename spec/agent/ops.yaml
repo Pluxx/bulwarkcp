@@ -1240,6 +1240,22 @@ ops:
       files: {type: int64}
       bytes: {type: int64}
       token: {type: string, optional: true, secret: true, doc: "The new token of the cloud account, if it changed"}
+  backup.load:
+    doc: Load one database dump of a site's snapshot into a temporary database, which is removed again.
+    mutates: true
+    timeout: 14400
+    input:
+      site: {type: string, rule: SiteName}
+      repository: {type: string, rule: BackupRepository}
+      password: {type: string, rule: Secret, secret: true}
+      env: {type: "[]Env", max_items: 10, optional: true}
+      cloud: {type: "[]CloudAccount", max_items: 1, optional: true} # for gdrive: and onedrive:
+      snapshot: {type: string, rule: SnapshotID}
+      file: {type: string, rule: FilePath, doc: "Below the site's folder"}
+      engine: {type: string, enum: [mariadb, postgresql]}
+      name: {type: string, rule: DBName, doc: "The database that was dumped. Its size tells how much room this needs"}
+    output:
+      skipped: {type: string, optional: true, doc: "Why the dump was not loaded, if that says nothing about the backup"}
   backup.restore:
     doc: Restore a snapshot into the site's backups folder, or over the live files.
     mutates: true

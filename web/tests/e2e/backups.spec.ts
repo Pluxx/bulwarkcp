@@ -89,6 +89,10 @@ test('a target is checked on a schedule and at once', async ({ page, start }) =>
   await often.selectOption('Every month');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await expect(often).toHaveValue('30');
+  await row.getByLabel('Load databases when checking Storage box').check();
+  await page.reload();
+  await expect(row.getByLabel('Load databases when checking Storage box')).toBeChecked();
+  await expect(often).toHaveValue('30');
   await expectAccessible(page);
   await page.screenshot({ path: '/tmp/bcp-targets.png' });
   await row.getByRole('button', { name: 'Check Storage box now' }).click();

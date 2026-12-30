@@ -3879,7 +3879,7 @@ export interface paths {
         put: operations["setBackupCheck"];
         /**
          * Check a target now
-         * @description Checks the repository for damage, reads a part of its data back, and reads the newest snapshot of each site in full, as a restore would. Nothing is restored.
+         * @description Checks the repository for damage, reads a part of its data back, and reads the newest snapshot of each site in full, as a restore would. Nothing is restored. If the target says so, the database dumps are loaded into a temporary database.
          */
         post: operations["runBackupCheck"];
         delete?: never;
@@ -7755,6 +7755,8 @@ export interface components {
              * @enum {integer}
              */
             check_days: 0 | 7 | 30;
+            /** @description A check also loads the database dumps into a temporary database */
+            check_load: boolean;
             /**
              * Format: int64
              * @description Start of the last check
@@ -7774,6 +7776,8 @@ export interface components {
              * @enum {integer}
              */
             days: 0 | 7 | 30;
+            /** @description Also load the database dumps into a temporary database. Without it nothing changes about that */
+            load?: boolean;
         };
         BackupTargetInput: {
             name: string;

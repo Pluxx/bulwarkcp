@@ -219,7 +219,7 @@ func (q *Queries) GetBackupPlan(ctx context.Context, siteID int64) (BackupPlan, 
 }
 
 const getBackupTarget = `-- name: GetBackupTarget :one
-SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out, check_days, check_next_at, check_run_at, check_ok_at, check_part FROM backup_targets WHERE id = ?
+SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out, check_days, check_next_at, check_run_at, check_ok_at, check_part, check_load FROM backup_targets WHERE id = ?
 `
 
 func (q *Queries) GetBackupTarget(ctx context.Context, id int64) (BackupTarget, error) {
@@ -239,6 +239,7 @@ func (q *Queries) GetBackupTarget(ctx context.Context, id int64) (BackupTarget, 
 		&i.CheckRunAt,
 		&i.CheckOkAt,
 		&i.CheckPart,
+		&i.CheckLoad,
 	)
 	return i, err
 }
@@ -575,7 +576,7 @@ func (q *Queries) ListBackupPlans(ctx context.Context) ([]BackupPlan, error) {
 }
 
 const listBackupTargets = `-- name: ListBackupTargets :many
-SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out, check_days, check_next_at, check_run_at, check_ok_at, check_part FROM backup_targets ORDER BY name
+SELECT id, name, repository, password_enc, env_enc, created_at, cloud_enc, signed_out, check_days, check_next_at, check_run_at, check_ok_at, check_part, check_load FROM backup_targets ORDER BY name
 `
 
 func (q *Queries) ListBackupTargets(ctx context.Context) ([]BackupTarget, error) {
@@ -601,6 +602,7 @@ func (q *Queries) ListBackupTargets(ctx context.Context) ([]BackupTarget, error)
 			&i.CheckRunAt,
 			&i.CheckOkAt,
 			&i.CheckPart,
+			&i.CheckLoad,
 		); err != nil {
 			return nil, err
 		}
@@ -961,17 +963,23 @@ func (q *Queries) SetSignedOut(ctx context.Context, arg SetSignedOutParams) (int
 }
 
 const setTargetCheckDays = `-- name: SetTargetCheckDays :execrows
-UPDATE backup_targets SET check_days = ?, check_next_at = ? WHERE id = ?
+UPDATE backup_targets SET check_days = ?, check_load = ?, check_next_at = ? WHERE id = ?
 `
 
 type SetTargetCheckDaysParams struct {
 	CheckDays   int64
+	CheckLoad   int64
 	CheckNextAt int64
 	ID          int64
 }
 
 func (q *Queries) SetTargetCheckDays(ctx context.Context, arg SetTargetCheckDaysParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setTargetCheckDays, arg.CheckDays, arg.CheckNextAt, arg.ID)
+	result, err := q.db.ExecContext(ctx, setTargetCheckDays,
+		arg.CheckDays,
+		arg.CheckLoad,
+		arg.CheckNextAt,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}

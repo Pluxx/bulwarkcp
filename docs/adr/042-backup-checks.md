@@ -8,7 +8,11 @@
 2. A trial for each site: its newest snapshot goes the way of a restore, `restic dump` as a tar stream, but ends in a reader that keeps nothing. restic compares the checksum of all data on the way.
    Each database dump that the panel noted must be there, unpack without a fault and end with the last line of `mariadb-dump` or `pg_dump`.
 
-**Why not a real restore.** It would need as much room as the site, write it to the disk each time, and start code of the site a second time. Loading a dump into a scratch database could follow.
+**Why not a real restore.** It would need as much room as the site, write it to the disk each time, and start code of the site a second time.
+
+**Loading the dumps** is a choice of each target, off by default, because it writes to the disk. After the trial of a site, each of its dumps goes from restic straight into `bulwarkcp_backup_trial`, a database with a user of its own, through the same
+client and sandbox as an import. Both are dropped afterwards. The name is fixed, so the next check removes what a crash left. If the server lacks the room (one and a half times the size of the live database) or the database server, the dump is
+skipped: no fault, but not passed either.
 
 **Who does it.** The sealed unit of all restic work (one capability: reading files). It reads content that sites control, so it only counts bytes: nothing is written, run or shown.
 

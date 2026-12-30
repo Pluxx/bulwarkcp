@@ -137,6 +137,41 @@ func TestCheckBackups(t *testing.T) {
 	}
 }
 
+func TestCheckLoadsDumps(t *testing.T) {
+	r, agent := newRun(t)
+	site := newSite(t, r, "shop")
+	d := newDatabase(t, r, site, "shop", DatabaseActive)
+	newPlan(t, r, site)
+	target := theTarget(t, r)
+	if err := writeNotes(t.Context(), r, site.ID, backupNotes{Dumps: map[string]map[string]string{newSnapshot: {dumpKey(d): "backups/shop-1.sql.gz"}}, Places: map[string]int64{newSnapshot: target.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	agent.on("backup.list", func(map[string]any) (any, error) {
+		return ops.BackupListOut{Snapshots: []ops.Snapshot{snapshotAt(newSnapshot, time.Now())}}, nil
+	})
+	agent.on("backup.trial", func(map[string]any) (any, error) { return ops.BackupTrialOut{Files: 1, Bytes: 1}, nil })
+	run := func() error { return checkBackups(t.Context(), r, backupCheckArgs{target.ID}) }
+	if err := run(); err != nil || len(agent.inputs("backup.load", "file")) != 0 {
+		t.Fatalf("loaded without being asked: %v", err)
+	}
+	passed := theTarget(t, r).CheckOkAt
+	if _, err := r.Store.SetTargetCheckDays(t.Context(), db.SetTargetCheckDaysParams{CheckLoad: 1, ID: target.ID}); err != nil {
+		t.Fatal(err)
+	}
+	agent.on("backup.load", func(map[string]any) (any, error) { return ops.BackupLoadOut{Skipped: "no room"}, nil })
+	if err := run(); err != nil || openAlerts(t, r) != 0 || theTarget(t, r).CheckOkAt != passed {
+		t.Fatalf("no room is neither a fault nor a pass: %v", err)
+	}
+	agent.on("backup.load", func(map[string]any) (any, error) { return nil, errors.New("syntax error") })
+	if err := run(); err == nil || !strings.Contains(err.Error(), "load the dump of shop: ") || openAlerts(t, r) != 1 {
+		t.Fatalf("a dump that doesn't load: %v", err)
+	}
+	agent.on("backup.load", func(map[string]any) (any, error) { return ops.BackupLoadOut{}, nil })
+	if err := run(); err != nil || openAlerts(t, r) != 0 || agent.inputs("backup.load", "engine")[0] != d.Engine {
+		t.Fatalf("a good dump: %v", err)
+	}
+}
+
 // One site must not hide the others, whatever it puts in its backup.
 func TestCheckRunsOutOfTime(t *testing.T) {
 	r, agent := newRun(t)

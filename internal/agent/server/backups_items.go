@@ -159,6 +159,18 @@ func (j resticJob) dumpEntry(ctx context.Context, to io.Writer) error {
 	return fmt.Errorf("%s is a link or special file, which cannot be restored on its own", j.Path)
 }
 
+// dumpDatabase writes one database dump of the site as it is.
+func (j resticJob) dumpDatabase(ctx context.Context, to io.Writer) error {
+	if err := validate.FilePath(j.Dumps[0]); err != nil {
+		return err
+	}
+	id, err := j.snapshotID(ctx)
+	if err != nil {
+		return err
+	}
+	return j.restic(ctx, to, nil, "dump", id, path.Join(j.Folder, j.Dumps[0]))
+}
+
 // dumpFile: restic writes the content of a single file as it is, so the tar around it is made here.
 func (j resticJob) dumpFile(ctx context.Context, to io.Writer, id, name string, node resticNode) error {
 	out := tar.NewWriter(to)

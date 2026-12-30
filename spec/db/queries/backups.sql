@@ -19,7 +19,7 @@ UPDATE backup_targets SET cloud_enc = ?, signed_out = 0 WHERE id = ?;
 -- name: SetSignedOut :execrows
 UPDATE backup_targets SET signed_out = 1 WHERE id = sqlc.arg(id) AND cloud_enc = sqlc.arg(old);
 -- name: SetTargetCheckDays :execrows
-UPDATE backup_targets SET check_days = ?, check_next_at = ? WHERE id = ?;
+UPDATE backup_targets SET check_days = ?, check_load = ?, check_next_at = ? WHERE id = ?;
 -- name: SetTargetCheckNext :exec
 UPDATE backup_targets SET check_next_at = ? WHERE id = ?;
 -- name: SetTargetCheckStarted :exec

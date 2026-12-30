@@ -81,6 +81,9 @@ func resticHelper([]string) error {
 		if j.Path != "" {
 			return j.dumpEntry(ctx, os.Stdout)
 		}
+		if len(j.Dumps) == 1 {
+			return j.dumpDatabase(ctx, os.Stdout)
+		}
 		return j.dump(ctx, os.Stdout)
 	case "browse":
 		out, err := j.browse(ctx)

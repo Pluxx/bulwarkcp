@@ -208,6 +208,7 @@ type BackupTarget struct {
 	CheckRunAt  int64
 	CheckOkAt   int64
 	CheckPart   int64
+	CheckLoad   int64
 }
 
 type Certificate struct {
