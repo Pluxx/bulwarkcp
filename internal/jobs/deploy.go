@@ -67,6 +67,9 @@ func init() {
 		if err != nil {
 			return err
 		}
+		if err := backUpIfWanted(ctx, r, site); err != nil {
+			return err
+		}
 		if _, err := r.Agent.SiteRollback(ctx, ops.SiteRollbackIn{Name: site.Name, Release: a.Release}); err != nil {
 			return err
 		}
@@ -120,6 +123,9 @@ func deploy(ctx context.Context, r *Run, a SiteArgs) error {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	if err := backUpIfWanted(ctx, r, site); err != nil {
 		return err
 	}
 	before, err := beforeDeploy(ctx, r, site, d)

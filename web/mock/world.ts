@@ -142,7 +142,7 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
       { id: 1, name: 'Deploy script', read_only: false, expires_at: now + 50 * DAY, created_at: now - 40 * DAY, last_used_at: now - 9000 },
       { id: 2, name: 'Status page', read_only: true, expires_at: now - DAY, created_at: now - 91 * DAY, last_used_at: 0 },
     ] as S['ApiToken'][],
-    settings: { require_2fa: true, acme_email: 'admin@example.com', acme_staging: false, hostname: 'panel.example.com', panel_ips: ['198.51.100.0/24'], confirm_actions: true, auto_security_updates: true, php_way_back: true, auto_restart_hour: -1, http2: true, http3: true, save_memory: true, languages: ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'ru', 'zh'], report: 'weekly' } as S['PanelSettings'],
+    settings: { require_2fa: true, acme_email: 'admin@example.com', acme_staging: false, hostname: 'panel.example.com', panel_ips: ['198.51.100.0/24'], confirm_actions: true, auto_security_updates: true, php_way_back: true, back_up_first: false, auto_restart_hour: -1, http2: true, http3: true, save_memory: true, languages: ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'ru', 'zh'], report: 'weekly' } as S['PanelSettings'],
     extensions: [
       { name: 'imap', description: 'IMAP module for PHP', installed: false, needed: false }, { name: 'ldap', description: 'LDAP module for PHP', installed: false, needed: false },
       { name: 'mysql', description: 'MySQL module for PHP', installed: true, needed: true }, { name: 'solr', description: 'PHP extension for communicating with Apache Solr server', installed: false, needed: false },

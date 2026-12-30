@@ -1712,7 +1712,9 @@
    "signIn": "Оповещения о новых браузерах",
    "signInHelp": "Вы получите оповещение, когда кто-то войдёт с браузера, которого панель ещё не знает.",
    "auto": "Автоматические сертификаты",
-   "autoHelp": "Неудачный запрос повторяется раз в день в течение месяца. Если функция отключена, новые сайты используют HTTP без шифрования, пока вы не запросите сертификат или не загрузите свой. Действующие сертификаты по-прежнему продлеваются."
+   "autoHelp": "Неудачный запрос повторяется раз в день в течение месяца. Если функция отключена, новые сайты используют HTTP без шифрования, пока вы не запросите сертификат или не загрузите свой. Действующие сертификаты по-прежнему продлеваются.",
+   "backUp": "Резервная копия перед изменениями",
+   "backUpHelp": "Перед развёртыванием, откатом и переносом тестового сайта на рабочий сначала сохраняется резервная копия сайта; если это не удалось, изменение отменяется. Это занимает больше времени. Сайты без резервного копирования меняются как раньше. Обновления WordPress и Composer всегда сохраняют копию."
   },
   "settings.entrance": {
    "title": "Секретный адрес",
@@ -4614,7 +4616,8 @@
    "php_per_visitor": "Запросы PHP на посетителя",
    "protected_paths": "Пути с запросом пароля",
    "error_pages": "Свои страницы ошибок",
-   "workers": "Постоянные команды"
+   "workers": "Постоянные команды",
+   "back_up_first": "Резервная копия перед изменениями"
   },
   "history.link": {
    "history": "История"
@@ -5801,7 +5804,12 @@
    "replace": "Заменить мир на {name}?",
    "saved": "Сначала создаётся резервная копия стека. Затем игра останавливается, получает сохранение и запускается снова. Если она с ним не запустится, вернётся прежний мир.",
    "unsaved": "У этого стека нет плана резервного копирования: как только игра заработает с сохранением, прежний мир пропадёт. На время изменения игра останавливается. Если она не заработает с сохранением, вернётся прежний мир.",
-   "action": "Заменить мир"
+   "action": "Заменить мир",
+   "download": "Скачать сохранение",
+   "stops": "Игра ненадолго остановится, чтобы копия была полной. Игроки будут отключены.",
+   "copy": "Остановить и скопировать",
+   "copying": "Сохранение копируется. Скачивание начнётся само.",
+   "again": "Сохранить файл"
   },
   "docker.version": {
    "title": "Версия",
@@ -6416,6 +6424,7 @@
   "1 is small, 2 medium, 3 large": "1 — мало, 2 — средне, 3 — много",
   "A % must start a code such as %20.": "Знак % должен начинать код вроде %20.",
   "A Go module comes from a private repository, which the build can't read. Put it into your repository with \"go mod vendor\".": "Модуль Go берётся из закрытого репозитория, недоступного при сборке. Добавьте его в свой репозиторий командой \"go mod vendor\".",
+  "A ZIP file of the folder of the world, from the folder worlds_local of the game (version 1.0 or newer). The world has to have the name from the settings of this stack.": "ZIP-файл с папкой мира из папки worlds_local игры (версия 1.0 или новее). Мир должен называться так, как указано в настройках этого стека.",
   "A ZIP file of the folder of the world, which has the file Level.sav in it. The person who hosted a co-op world gets a new character on a server.": "ZIP-файл папки мира, в которой есть файл Level.sav. Тот, кто размещал кооперативный мир, получает нового персонажа на сервере.",
   "A ZIP file of the folder of the world, which has the file level.dat in it.": "ZIP-файл папки мира, в которой есть файл level.dat.",
   "A backup of the panel is waiting or running already.": "Резервное копирование панели уже ожидает или выполняется.",
@@ -6816,6 +6825,7 @@
   "Context switches": "Переключения контекста",
   "Converts videos on the processor, without a graphics card. Devices that play the original format need no conversion.": "Преобразует видео процессором, без видеокарты. Устройствам, которые воспроизводят исходный формат, преобразование не нужно.",
   "Copied {0}": "Скопировано: {0}",
+  "Copy the savegame of stack {0}": "Скопировать сохранение игры стека {0}",
   "Copy your files over SSH into the folder media of the stack, which lies in /srv/stacks/<name>, and make them readable for everyone. In Jellyfin they are at /media.": "Скопируйте файлы по SSH в папку media стека, которая находится в /srv/stacks/<name>, и сделайте их доступными для чтения всем. В Jellyfin они находятся в /media.",
   "Copy {0} to {1}": "Копировать {0} в {1}",
   "Copy {0}: {1}": "Копирование {0}: {1}",
@@ -7500,6 +7510,7 @@
   "Nothing sets the clock over the network, so it drifts away.": "Часы никто не синхронизирует по сети, поэтому они постепенно уходят.",
   "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "Ничего, пока консоль не активна, затем около 110–370 MB памяти для агента и больше для того, что он запускает.",
   "Nothing until somebody signs in, then about 6 MB of memory for each open shell.": "Ничего, пока никто не вошёл, затем около 6 МБ памяти на каждую открытую оболочку.",
+  "Nothing was changed, because the backup before it failed. Start a backup of the site to see why.": "Ничего не изменено, так как предварительная резервная копия не удалась. Запустите резервное копирование сайта, чтобы увидеть причину.",
   "Nothing was changed, because the database from before must be deleted first: {0}": "Ничего не изменено: сначала нужно удалить прежнюю базу данных: {0}",
   "Nothing was changed, because the safety snapshot failed: {0}": "Ничего не изменено, потому что не удалось создать страховочный снимок: {0}",
   "Nothing was changed, because the stack {0} is not running and its console can't be used.": "Ничего не изменено, потому что стек {0} не запущен и его консоль недоступна.",
@@ -7512,7 +7523,6 @@
   "Nothing was deleted, because the panel could not find out whether the site was restored: {0}": "Ничего не удалено, потому что панель не смогла определить, был ли сайт восстановлен: {0}",
   "Nothing was deleted, because the progress could not be stored: {0}": "Ничего не удалено: не удалось сохранить ход выполнения: {0}",
   "Nothing was imported: {0}": "Ничего не импортировано: {0}",
-  "Nothing was updated, because the backup before it failed. Start a backup of the site to see why.": "Ничего не обновлено, так как предварительная резервная копия не удалась. Запустите резервное копирование сайта, чтобы увидеть причину.",
   "Nothing was updated, because the backup before it failed: {0}": "Ничего не обновлено, так как не удалась предварительная резервная копия: {0}",
   "Number of autosaves": "Количество автосохранений",
   "Number of files and folders.": "Количество файлов и папок.",
@@ -8491,6 +8501,7 @@
   "The room that the cache of the build doesn't need could not be given back: {0}": "Не удалось освободить место, которое не нужно кэшу сборки: {0}",
   "The saved database could not be loaded, the live one is unchanged: {0}": "Не удалось загрузить сохранённую базу, рабочая не изменена: {0}",
   "The saved database could not be put back: {0}": "Не удалось вернуть сохранённую базу данных: {0}",
+  "The savegame can be downloaded for a day.": "Сохранение игры можно скачать в течение суток.",
   "The savegame doesn't work, and going back to the world before failed, too: {0}. Before that: {1}.{2}": "Сохранение не работает, и вернуться к прежнему миру тоже не удалось: {0}. До этого: {1}.{2}",
   "The savegame was not loaded: {0}. The game has the world from before.": "Сохранение не загружено: {0}. У игры остался прежний мир.",
   "The scheduled command “{0}” of {1} fails": "Команда по расписанию «{0}» сайта {1} завершается с ошибкой",
@@ -8671,6 +8682,8 @@
   "The work stood still for {0} minutes, so it was ended.": "Работа не продвигалась {0} мин., поэтому она завершена.",
   "The workspace {0} is not ready.": "Рабочее пространство {0} не готово.",
   "The world before could not be deleted: {0}": "Не удалось удалить прежний мир: {0}",
+  "The world is larger than {0} GB, or the disk is nearly full.": "Мир больше {0} ГБ, или диск почти заполнен.",
+  "The world is larger than {0} GB.": "Мир больше {0} ГБ.",
   "The {0} doesn't fit this version of the panel": "{0} не подходит к этой версии панели",
   "The {0} doesn't work": "{0} не работает",
   "The {0} of the panel can't be checked: {1}": "Не удаётся проверить «{0}» панели: {1}",
@@ -8850,7 +8863,7 @@
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "У этого сайта есть база данных. Тестовой копии нужна своя, иначе она будет писать в основную.",
   "This site has no PHP or app to restart.": "У этого сайта нет PHP или приложения для перезапуска.",
   "This site has no backup target; choose one first.": "У этого сайта нет цели резервного копирования; сначала выберите её.",
-  "This site has no backups, so there is no way back from this update.": "У этого сайта нет резервных копий, поэтому вернуться назад будет нельзя.",
+  "This site has no backups, so there is no way back from this change.": "У этого сайта нет резервных копий, поэтому отменить это изменение будет нельзя.",
   "This site has no certificate.": "У этого сайта нет сертификата.",
   "This site has no domain without a wildcard.": "У этого сайта нет домена без подстановочного знака.",
   "This site has no page cache.": "У этого сайта нет кэша страниц.",

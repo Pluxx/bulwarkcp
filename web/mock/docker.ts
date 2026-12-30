@@ -59,6 +59,11 @@ export const dockerHandlers = {
     find(world.stacks, params.id).auto_update = body;
   },
   uploadSavegame: () => undefined,
+  packSavegame({ world, params }) {
+    const stack = find(world.stacks, params.id);
+    return startJob(world, 'stack.savepack', `Copy the savegame of stack ${stack.name}`, { stackId: stack.id });
+  },
+  downloadSavegame: () => Buffer.from('mock savegame\n'),
   loadSavegame({ world, params }) {
     const stack = find(world.stacks, params.id);
     return startJob(world, 'stack.savegame', `Load a savegame into stack ${stack.name}`, { stackId: stack.id, onDone: () => world.emit('stack', { id: stack.id }) });

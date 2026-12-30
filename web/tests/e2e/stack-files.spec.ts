@@ -42,6 +42,18 @@ test('savegame: refuses other files, asks and starts the job', async ({ page, st
   expect(pieces).toEqual(['?offset=0', `?offset=${4 * 1024 ** 2}`]);
 });
 
+test('savegame: copies the world and downloads it by itself', async ({ page, start }) => {
+  await start({ confirm: 'off' });
+  await page.goto('/docker/1?tab=files');
+  const section = page.getByRole('region', { name: 'Savegame' });
+  await section.getByRole('button', { name: 'Download the savegame' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('dialog', { name: 'Download the savegame' }).getByRole('button', { name: 'Stop and copy' }).click();
+  await expect(section.getByText('The savegame is being copied.')).toBeVisible();
+  expect((await download).url()).toContain('/api/stacks/1/savegame');
+  await expect(section.getByRole('link', { name: 'Save the file' })).toBeVisible();
+});
+
 test('settings files: edits one, explains a missing one and keeps a newer version', async ({ page, start }) => {
   await start({ confirm: 'off' });
   await page.goto('/docker/1?tab=files');

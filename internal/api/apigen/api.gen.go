@@ -5897,6 +5897,9 @@ type PanelSettings struct {
 	AutoRestartHour     *int `json:"auto_restart_hour,omitempty"`
 	AutoSecurityUpdates bool `json:"auto_security_updates"`
 
+	// BackUpFirst Save a backup of a site before deploys, rollbacks and pushes of its staging site; off when missing. Left out in a change = keep
+	BackUpFirst *bool `json:"back_up_first,omitempty"`
+
 	// ConfirmActions Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep
 	ConfirmActions *bool `json:"confirm_actions,omitempty"`
 
@@ -9753,12 +9756,18 @@ type ServerInterface interface {
 	// SetStackRestart Choose when a stack restarts by itself, and whether players are warned
 	// (PUT /stacks/{id}/restart-plan)
 	SetStackRestart(w http.ResponseWriter, r *http.Request, id int64)
+	// DownloadSavegame Download the copy of the savegame that was made last
+	// (GET /stacks/{id}/savegame)
+	DownloadSavegame(w http.ResponseWriter, r *http.Request, id int64)
 	// LoadSavegame Load the uploaded savegame into the game
 	// (POST /stacks/{id}/savegame)
 	LoadSavegame(w http.ResponseWriter, r *http.Request, id int64)
 	// UploadSavegame Upload one piece of a savegame; the pieces have to follow each other
 	// (PUT /stacks/{id}/savegame)
 	UploadSavegame(w http.ResponseWriter, r *http.Request, id int64, params UploadSavegameParams)
+	// PackSavegame Copy the savegame for a download. The game stops meanwhile
+	// (POST /stacks/{id}/savegame/copy)
+	PackSavegame(w http.ResponseWriter, r *http.Request, id int64)
 	// ShowStackSecrets Show the variables of a stack with their values, generated passwords included
 	// (POST /stacks/{id}/secrets)
 	ShowStackSecrets(w http.ResponseWriter, r *http.Request, id int64)
@@ -19157,6 +19166,32 @@ func (siw *ServerInterfaceWrapper) SetStackRestart(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// DownloadSavegame operation middleware
+func (siw *ServerInterfaceWrapper) DownloadSavegame(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DownloadSavegame(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // LoadSavegame operation middleware
 func (siw *ServerInterfaceWrapper) LoadSavegame(w http.ResponseWriter, r *http.Request) {
 
@@ -19216,6 +19251,32 @@ func (siw *ServerInterfaceWrapper) UploadSavegame(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UploadSavegame(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PackSavegame operation middleware
+func (siw *ServerInterfaceWrapper) PackSavegame(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PackSavegame(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20436,6 +20497,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/images", wrapper.GetStackImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images", wrapper.CheckStackImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/images/update", wrapper.UpdateStackImages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/savegame/copy", wrapper.PackSavegame)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stacks/{id}/savegame", wrapper.DownloadSavegame)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/savegame", wrapper.LoadSavegame)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/stacks/{id}/savegame", wrapper.UploadSavegame)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stacks/{id}/config-file", wrapper.OpenStackConfig)
@@ -34460,6 +34523,51 @@ func (response SetStackRestartdefaultJSONResponse) VisitSetStackRestartResponse(
 	return err
 }
 
+type DownloadSavegameRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DownloadSavegameResponseObject interface {
+	VisitDownloadSavegameResponse(w http.ResponseWriter) error
+}
+
+type DownloadSavegame200ApplicationOctetStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response DownloadSavegame200ApplicationOctetStreamResponse) VisitDownloadSavegameResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type DownloadSavegamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DownloadSavegamedefaultJSONResponse) VisitDownloadSavegameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoadSavegameRequestObject struct {
 	ID int64 `json:"id"`
 }
@@ -34523,6 +34631,45 @@ type UploadSavegamedefaultJSONResponse struct {
 }
 
 func (response UploadSavegamedefaultJSONResponse) VisitUploadSavegameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PackSavegameRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type PackSavegameResponseObject interface {
+	VisitPackSavegameResponse(w http.ResponseWriter) error
+}
+
+type PackSavegame202JSONResponse JobRef
+
+func (response PackSavegame202JSONResponse) VisitPackSavegameResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PackSavegamedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response PackSavegamedefaultJSONResponse) VisitPackSavegameResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -37402,12 +37549,18 @@ type StrictServerInterface interface {
 	// SetStackRestart Choose when a stack restarts by itself, and whether players are warned
 	// (PUT /stacks/{id}/restart-plan)
 	SetStackRestart(ctx context.Context, request SetStackRestartRequestObject) (SetStackRestartResponseObject, error)
+	// DownloadSavegame Download the copy of the savegame that was made last
+	// (GET /stacks/{id}/savegame)
+	DownloadSavegame(ctx context.Context, request DownloadSavegameRequestObject) (DownloadSavegameResponseObject, error)
 	// LoadSavegame Load the uploaded savegame into the game
 	// (POST /stacks/{id}/savegame)
 	LoadSavegame(ctx context.Context, request LoadSavegameRequestObject) (LoadSavegameResponseObject, error)
 	// UploadSavegame Upload one piece of a savegame; the pieces have to follow each other
 	// (PUT /stacks/{id}/savegame)
 	UploadSavegame(ctx context.Context, request UploadSavegameRequestObject) (UploadSavegameResponseObject, error)
+	// PackSavegame Copy the savegame for a download. The game stops meanwhile
+	// (POST /stacks/{id}/savegame/copy)
+	PackSavegame(ctx context.Context, request PackSavegameRequestObject) (PackSavegameResponseObject, error)
 	// ShowStackSecrets Show the variables of a stack with their values, generated passwords included
 	// (POST /stacks/{id}/secrets)
 	ShowStackSecrets(ctx context.Context, request ShowStackSecretsRequestObject) (ShowStackSecretsResponseObject, error)
@@ -47911,6 +48064,32 @@ func (sh *strictHandler) SetStackRestart(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// DownloadSavegame operation middleware
+func (sh *strictHandler) DownloadSavegame(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DownloadSavegameRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DownloadSavegame(ctx, request.(DownloadSavegameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DownloadSavegame")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DownloadSavegameResponseObject); ok {
+		if err := validResponse.VisitDownloadSavegameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // LoadSavegame operation middleware
 func (sh *strictHandler) LoadSavegame(w http.ResponseWriter, r *http.Request, id int64) {
 	var request LoadSavegameRequestObject
@@ -47959,6 +48138,32 @@ func (sh *strictHandler) UploadSavegame(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UploadSavegameResponseObject); ok {
 		if err := validResponse.VisitUploadSavegameResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PackSavegame operation middleware
+func (sh *strictHandler) PackSavegame(w http.ResponseWriter, r *http.Request, id int64) {
+	var request PackSavegameRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PackSavegame(ctx, request.(PackSavegameRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PackSavegame")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PackSavegameResponseObject); ok {
+		if err := validResponse.VisitPackSavegameResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

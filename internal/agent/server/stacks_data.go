@@ -43,7 +43,7 @@ func (s stack) runData(ctx context.Context, step string, stdin io.Reader, stdout
 	// Not NoNewPrivileges=, nor anything that turns it on, such as PrivateDevices=, and no limit for capabilities: newuidmap, which gives
 	// the namespace its sub-IDs, is a setuid program.
 	props := append(s.confinement(ctx), "PrivateNetwork=yes", "DevicePolicy=closed", "Nice=10")
-	if step != "pack" && step != "pack-live" {
+	if step != "pack" && step != "pack-live" && step != "save-find" && step != "save-pack" {
 		props = append(props, "ReadWritePaths="+s.home)
 	}
 	_, err := exec.Host(ctx, exec.Cmd{
@@ -69,7 +69,7 @@ func (s stack) askData(ctx context.Context, step string, stdin io.Reader, out an
 
 func stackDataHelper(args []string) error {
 	if len(args) != 1 || !inUserNamespace() {
-		return errors.New("usage, inside the user namespace of a stack: stack-data pack|pack-live|unpack|swap|clean|own|save-stage|save-swap|save-undo|save-clean")
+		return errors.New("usage, inside the user namespace of a stack: stack-data pack|pack-live|unpack|swap|clean|own|save-find|save-pack|save-stage|save-swap|save-undo|save-clean")
 	}
 	ctx, cancel := helperContext()
 	defer cancel()
@@ -97,6 +97,10 @@ func stackDataHelper(args []string) error {
 		return json.NewEncoder(os.Stdout).Encode(swapStack(home))
 	case "clean":
 		return home.RemoveAll(restoreFolder)
+	case "save-find":
+		return answerSave(findSave(home, os.Stdin))
+	case "save-pack":
+		return packSave(home, os.Stdin, os.Stdout)
 	case "save-stage":
 		return answerSave(stageSave(home, os.Stdin))
 	case "save-swap":

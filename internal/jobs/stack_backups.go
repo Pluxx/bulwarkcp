@@ -17,11 +17,12 @@ import (
 )
 
 const (
-	stackBackup  = "stack.backup"
-	stackRestore = "stack.restore"
-	stackModule  = "stack.module"
-	stackUpgrade = "stack.upgrade"
-	stackSave    = "stack.savegame"
+	stackBackup   = "stack.backup"
+	stackRestore  = "stack.restore"
+	stackModule   = "stack.module"
+	stackUpgrade  = "stack.upgrade"
+	stackSave     = "stack.savegame"
+	stackSavePack = "stack.savepack"
 )
 
 // Why a snapshot of a stack was made, besides planned and manual ones.

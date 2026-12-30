@@ -70,6 +70,17 @@ func dropOldSavegames(now time.Time) {
 	}
 }
 
+// expireSavegames deletes later what is too old then. The agent calls it at its start, too, because a restart ends the wait.
+func expireSavegames(after time.Duration) {
+	time.AfterFunc(after, func() { dropOldSavegames(time.Now()) })
+}
+
+// dropSavegames keeps a later stack of the same name from getting the world of this one.
+func dropSavegames(stack string) error {
+	return errors.Join(ignoreMissing(os.Remove(savegameFile(stack))), ignoreMissing(os.Remove(packedFile(stack))),
+		ignoreMissing(os.Remove(unfinishedFile(stack))))
+}
+
 // StackSaveLoad puts the upload into a volume while the containers are stopped. What was there before waits next to it until
 // StackSaveEnd says which of the two stays.
 func (a *Agent) StackSaveLoad(ctx context.Context, in ops.StackSaveLoadIn) (out ops.StackSaveLoadOut, err error) {

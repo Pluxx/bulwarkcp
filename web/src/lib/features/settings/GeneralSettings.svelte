@@ -20,6 +20,7 @@
   const t = messages('settings.general', {
     security: 'Security', updates: 'Automatic security updates', updatesHelp: 'Within about 30 minutes: security updates of the system, and all updates of PHP, Docker and CrowdSec. Sites keep their PHP version, such as 8.4, and restart briefly. You get a message about each PHP update. Other updates wait under System, Updates. Ubuntu’s own automatic updates work independently of this.',
     wayBack: 'Undo faulty PHP updates', wayBackHelp: 'For an hour after a PHP update, the panel watches the logs of the sites. If PHP crashes, doesn’t start or keeps reporting a new fatal error, the old version comes back. Security holes that the update closed are then open again. Not for sites with FrankenPHP.',
+    backUp: 'Back up before changes', backUpHelp: 'Deploys, rollbacks and pushes of a staging site then save a backup of the site first, and stop if it fails. They take longer. Sites without backups change as before. Updates of WordPress and Composer always save one.',
     restart: 'Restart the server for updates', restartHelp: 'Only when an update needs it, such as a new kernel. All sites are offline for a minute or two. Running backups, restores and updates finish first. The time is that of the server.', never: 'Never on its own', between: '{from} to {to}',
     protocols: 'Protocols of the web server', protocolsHelp: 'Switch one off only while it has a security hole without an update, or for a test. Browsers then use the next older one: sites keep working, but load a little slower. Saving restarts the web server.', http2: 'HTTP/2', http3: 'HTTP/3', http3Help: 'The web server of Debian 13 has it, that of Ubuntu 24.04 doesn’t.',
     memory: 'Memory', saveMemory: 'Save memory', saveMemoryHelp: 'Saves about 40 MB, mostly in MariaDB. Large, busy databases can be slightly slower. Running programs follow after their next restart.',
@@ -34,7 +35,7 @@
     save: 'Save settings', saved: 'Settings saved', tabs: 'Parts of the settings', onlyOwner: 'Only an owner can change the settings.',
   });
   let { settings }: { settings: Settings } = $props();
-  const inputOf = (settings: Settings) => ({ require_2fa: settings.require_2fa, auto_security_updates: settings.auto_security_updates, php_way_back: settings.php_way_back ?? true, auto_restart_hour: settings.auto_restart_hour ?? -1, auto_certificates: settings.auto_certificates ?? true, http2: settings.http2 ?? true, http3: settings.http3 ?? true, save_memory: settings.save_memory, languages: [...(settings.languages ?? [])], sign_in_alerts: settings.sign_in_alerts ?? true, acme_email: settings.acme_email, acme_staging: settings.acme_staging, report: settings.report, addresses: (settings.server_ips ?? []).join('\n') });
+  const inputOf = (settings: Settings) => ({ require_2fa: settings.require_2fa, auto_security_updates: settings.auto_security_updates, php_way_back: settings.php_way_back ?? true, back_up_first: settings.back_up_first ?? false, auto_restart_hour: settings.auto_restart_hour ?? -1, auto_certificates: settings.auto_certificates ?? true, http2: settings.http2 ?? true, http3: settings.http3 ?? true, save_memory: settings.save_memory, languages: [...(settings.languages ?? [])], sign_in_alerts: settings.sign_in_alerts ?? true, acme_email: settings.acme_email, acme_staging: settings.acme_staging, report: settings.report, addresses: (settings.server_ips ?? []).join('\n') });
   // svelte-ignore state_referenced_locally
   const draft = new Draft(inputOf(settings));
   const input = $derived(draft.value);
@@ -71,6 +72,7 @@
           <div class="grid gap-3 p-4">
             <Checkbox label={t('updates')} help={t('updatesHelp')} bind:checked={input.auto_security_updates} {disabled} />
             <Checkbox label={t('wayBack')} help={t('wayBackHelp')} bind:checked={input.php_way_back} {disabled} />
+            <Checkbox label={t('backUp')} help={t('backUpHelp')} bind:checked={input.back_up_first} {disabled} />
             <Select label={t('restart')} bind:value={input.auto_restart_hour} help={t('restartHelp')} class="[&>select]:max-w-sm" {disabled} options={hours} />
             <Checkbox label={t('factor')} help={t('factorHelp')} bind:checked={input.require_2fa} {disabled} />
             <Checkbox label={t('signIn')} help={t('signInHelp')} bind:checked={input.sign_in_alerts} {disabled} />

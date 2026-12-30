@@ -1712,7 +1712,9 @@
    "signIn": "Avvisi per nuovi browser",
    "signInHelp": "Ricevi un avviso quando qualcuno accede con un browser che il pannello non conosce ancora.",
    "auto": "Certificati automatici",
-   "autoHelp": "Una richiesta non riuscita viene ripetuta una volta al giorno per un mese. Se è disattivato, i nuovi siti usano HTTP senza crittografia finché non si richiede un certificato o se ne carica uno proprio. I certificati funzionanti continuano a essere rinnovati."
+   "autoHelp": "Una richiesta non riuscita viene ripetuta una volta al giorno per un mese. Se è disattivato, i nuovi siti usano HTTP senza crittografia finché non si richiede un certificato o se ne carica uno proprio. I certificati funzionanti continuano a essere rinnovati.",
+   "backUp": "Backup prima delle modifiche",
+   "backUpHelp": "I deploy, i ritorni a una versione precedente e la pubblicazione di un sito di staging salvano prima un backup del sito e si fermano se non riesce. Richiedono più tempo. I siti senza backup cambiano come prima. Gli aggiornamenti di WordPress e Composer ne salvano sempre uno."
   },
   "settings.entrance": {
    "title": "Indirizzo segreto",
@@ -4614,7 +4616,8 @@
    "php_per_visitor": "Richieste PHP per visitatore",
    "protected_paths": "Percorsi che richiedono la password",
    "error_pages": "Pagine di errore personalizzate",
-   "workers": "Comandi permanenti"
+   "workers": "Comandi permanenti",
+   "back_up_first": "Backup prima delle modifiche"
   },
   "history.link": {
    "history": "Cronologia"
@@ -5801,7 +5804,12 @@
    "replace": "Sostituire il mondo con {name}?",
    "saved": "Prima viene eseguito il backup dello stack. Poi il gioco si arresta, riceve la partita salvata e si riavvia. Se non si avvia con essa, torna il mondo di prima.",
    "unsaved": "Questo stack non ha un piano di backup: appena il gioco funziona con la partita salvata, il mondo di prima è perso. Il gioco si arresta per la modifica. Se non funziona con la partita salvata, torna il mondo di prima.",
-   "action": "Sostituisci il mondo"
+   "action": "Sostituisci il mondo",
+   "download": "Scarica il salvataggio",
+   "stops": "Il gioco si ferma un momento, così la copia è completa. I giocatori vengono disconnessi.",
+   "copy": "Ferma e copia",
+   "copying": "Il salvataggio viene copiato. Il download parte da solo.",
+   "again": "Salva il file"
   },
   "docker.version": {
    "title": "Versione",
@@ -6416,6 +6424,7 @@
   "1 is small, 2 medium, 3 large": "1 è piccolo, 2 medio, 3 grande",
   "A % must start a code such as %20.": "Un % deve introdurre un codice come %20.",
   "A Go module comes from a private repository, which the build can't read. Put it into your repository with \"go mod vendor\".": "Un modulo Go proviene da un repository privato che la build non può leggere. Inseriscilo nel tuo repository con \"go mod vendor\".",
+  "A ZIP file of the folder of the world, from the folder worlds_local of the game (version 1.0 or newer). The world has to have the name from the settings of this stack.": "Un file ZIP della cartella del mondo, dalla cartella worlds_local del gioco (versione 1.0 o successiva). Il mondo deve avere il nome indicato nelle impostazioni di questo stack.",
   "A ZIP file of the folder of the world, which has the file Level.sav in it. The person who hosted a co-op world gets a new character on a server.": "Un file ZIP della cartella del mondo, che contiene il file Level.sav. Chi ospitava un mondo cooperativo riceve un nuovo personaggio su un server.",
   "A ZIP file of the folder of the world, which has the file level.dat in it.": "Un file ZIP della cartella del mondo, che contiene il file level.dat.",
   "A backup of the panel is waiting or running already.": "Un backup del pannello è già in attesa o in corso.",
@@ -6816,6 +6825,7 @@
   "Context switches": "Cambi di contesto",
   "Converts videos on the processor, without a graphics card. Devices that play the original format need no conversion.": "Converte i video con il processore, senza scheda grafica. I dispositivi che riproducono il formato originale non richiedono conversione.",
   "Copied {0}": "{0} copiato",
+  "Copy the savegame of stack {0}": "Copiare il salvataggio di gioco dello stack {0}",
   "Copy your files over SSH into the folder media of the stack, which lies in /srv/stacks/<name>, and make them readable for everyone. In Jellyfin they are at /media.": "Copiare i file via SSH nella cartella media dello stack, che si trova in /srv/stacks/<name>, e renderli leggibili a tutti. In Jellyfin si trovano in /media.",
   "Copy {0} to {1}": "Copia {0} in {1}",
   "Copy {0}: {1}": "Copiare {0}: {1}",
@@ -7500,6 +7510,7 @@
   "Nothing sets the clock over the network, so it drifts away.": "Nulla regola l’orologio tramite la rete, quindi con il tempo si sfasa.",
   "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "Niente finché una console non è attiva, poi circa da 110 a 370 MB di memoria per l’agente e di più per ciò che avvia.",
   "Nothing until somebody signs in, then about 6 MB of memory for each open shell.": "Nulla finché nessuno accede, poi circa 6 MB di memoria per ogni shell aperta.",
+  "Nothing was changed, because the backup before it failed. Start a backup of the site to see why.": "Non è stato modificato nulla, perché il backup precedente non è riuscito. Avviare un backup del sito per vedere il motivo.",
   "Nothing was changed, because the database from before must be deleted first: {0}": "Non è stato modificato nulla, perché prima va eliminato il database precedente: {0}",
   "Nothing was changed, because the safety snapshot failed: {0}": "Nulla è stato modificato perché lo snapshot di sicurezza non è riuscito: {0}",
   "Nothing was changed, because the stack {0} is not running and its console can't be used.": "Nulla è stato modificato, perché lo stack {0} non è in esecuzione e la sua console non è utilizzabile.",
@@ -7512,7 +7523,6 @@
   "Nothing was deleted, because the panel could not find out whether the site was restored: {0}": "Nulla è stato eliminato, perché il pannello non è riuscito a stabilire se il sito sia stato ripristinato: {0}",
   "Nothing was deleted, because the progress could not be stored: {0}": "Non è stato eliminato nulla, perché non è stato possibile salvare l’avanzamento: {0}",
   "Nothing was imported: {0}": "Nulla è stato importato: {0}",
-  "Nothing was updated, because the backup before it failed. Start a backup of the site to see why.": "Non è stato aggiornato nulla, perché il backup precedente non è riuscito. Avviare un backup del sito per vedere il motivo.",
   "Nothing was updated, because the backup before it failed: {0}": "Non è stato aggiornato nulla perché il backup preliminare non è riuscito: {0}",
   "Number of autosaves": "Numero di salvataggi automatici",
   "Number of files and folders.": "Numero di file e cartelle.",
@@ -8491,6 +8501,7 @@
   "The room that the cache of the build doesn't need could not be given back: {0}": "Non è stato possibile liberare lo spazio che la cache di build non usa: {0}",
   "The saved database could not be loaded, the live one is unchanged: {0}": "Non è stato possibile caricare il database salvato; quello attivo è invariato: {0}",
   "The saved database could not be put back: {0}": "Non è stato possibile ripristinare il database salvato: {0}",
+  "The savegame can be downloaded for a day.": "Il salvataggio di gioco si può scaricare per un giorno.",
   "The savegame doesn't work, and going back to the world before failed, too: {0}. Before that: {1}.{2}": "La partita salvata non funziona e anche il ritorno al mondo di prima non è riuscito: {0}. Prima di ciò: {1}.{2}",
   "The savegame was not loaded: {0}. The game has the world from before.": "La partita salvata non è stata caricata: {0}. Il gioco ha il mondo di prima.",
   "The scheduled command “{0}” of {1} fails": "Il comando pianificato “{0}” di {1} non riesce",
@@ -8671,6 +8682,8 @@
   "The work stood still for {0} minutes, so it was ended.": "Il lavoro è rimasto fermo per {0} minuti, quindi è stato terminato.",
   "The workspace {0} is not ready.": "Lo spazio di lavoro {0} non è pronto.",
   "The world before could not be deleted: {0}": "Non è stato possibile eliminare il mondo di prima: {0}",
+  "The world is larger than {0} GB, or the disk is nearly full.": "Il mondo supera {0} GB oppure il disco è quasi pieno.",
+  "The world is larger than {0} GB.": "Il mondo supera {0} GB.",
   "The {0} doesn't fit this version of the panel": "Il {0} non è compatibile con questa versione del pannello",
   "The {0} doesn't work": "Il {0} non funziona",
   "The {0} of the panel can't be checked: {1}": "Impossibile controllare “{0}” del pannello: {1}",
@@ -8850,7 +8863,7 @@
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "Questo sito ha un database. Una copia di staging ne richiede uno proprio, altrimenti scriverebbe su quello live.",
   "This site has no PHP or app to restart.": "Questo sito non ha PHP né un’app da riavviare.",
   "This site has no backup target; choose one first.": "Questo sito non ha una destinazione di backup; scegline prima una.",
-  "This site has no backups, so there is no way back from this update.": "Questo sito non ha backup, quindi non si può tornare indietro da questo aggiornamento.",
+  "This site has no backups, so there is no way back from this change.": "Questo sito non ha backup, quindi non si può tornare indietro da questa modifica.",
   "This site has no certificate.": "Questo sito non ha un certificato.",
   "This site has no domain without a wildcard.": "Questo sito non ha un dominio senza wildcard.",
   "This site has no page cache.": "Questo sito non ha una cache delle pagine.",

@@ -1712,7 +1712,9 @@
    "signIn": "新浏览器提醒",
    "signInHelp": "当有人使用面板尚不认识的浏览器登录时，您会收到警报。",
    "auto": "自动证书",
-   "autoHelp": "失败的申请会在一个月内每天重试一次。关闭后，新网站使用未加密的 HTTP，直到您申请证书或上传自己的证书。有效的证书仍会续期。"
+   "autoHelp": "失败的申请会在一个月内每天重试一次。关闭后，新网站使用未加密的 HTTP，直到您申请证书或上传自己的证书。有效的证书仍会续期。",
+   "backUp": "更改前备份",
+   "backUpHelp": "部署、回滚和推送预发布网站之前会先备份网站，备份失败则停止。所需时间更长。没有备份的网站照旧更改。WordPress 和 Composer 的更新始终会备份。"
   },
   "settings.entrance": {
    "title": "秘密地址",
@@ -4614,7 +4616,8 @@
    "php_per_visitor": "每位访客的 PHP 请求数",
    "protected_paths": "需要密码的路径",
    "error_pages": "自定义错误页面",
-   "workers": "常驻命令"
+   "workers": "常驻命令",
+   "back_up_first": "更改前备份"
   },
   "history.link": {
    "history": "历史"
@@ -5801,7 +5804,12 @@
    "replace": "要用 {name} 替换世界吗？",
    "saved": "先备份堆栈。随后游戏停止，载入存档并重新启动。如果无法用该存档运行，将恢复之前的世界。",
    "unsaved": "此堆栈没有备份计划：游戏一旦用该存档运行，之前的世界就会消失。为进行更改，游戏会停止。如果无法用该存档运行，将恢复之前的世界。",
-   "action": "替换世界"
+   "action": "替换世界",
+   "download": "下载存档",
+   "stops": "游戏会短暂停止，以确保副本完整。玩家会断开连接。",
+   "copy": "停止并复制",
+   "copying": "正在复制存档。下载会自动开始。",
+   "again": "保存文件"
   },
   "docker.version": {
    "title": "版本",
@@ -6416,6 +6424,7 @@
   "1 is small, 2 medium, 3 large": "1 为小，2 为中，3 为大",
   "A % must start a code such as %20.": "% 后必须是代码，例如 %20。",
   "A Go module comes from a private repository, which the build can't read. Put it into your repository with \"go mod vendor\".": "某个 Go 模块来自私有仓库，构建时无法读取。请用 \"go mod vendor\" 将其放入您的仓库。",
+  "A ZIP file of the folder of the world, from the folder worlds_local of the game (version 1.0 or newer). The world has to have the name from the settings of this stack.": "世界文件夹的 ZIP 文件，来自游戏的 worlds_local 文件夹（1.0 或更高版本）。世界的名称必须与此堆栈设置中的名称相同。",
   "A ZIP file of the folder of the world, which has the file Level.sav in it. The person who hosted a co-op world gets a new character on a server.": "世界文件夹的 ZIP 文件，其中包含 Level.sav 文件。托管过联机世界的人在服务器上会获得一个新角色。",
   "A ZIP file of the folder of the world, which has the file level.dat in it.": "世界文件夹的 ZIP 文件，其中包含 level.dat 文件。",
   "A backup of the panel is waiting or running already.": "面板备份已在等待或正在运行。",
@@ -6816,6 +6825,7 @@
   "Context switches": "上下文切换",
   "Converts videos on the processor, without a graphics card. Devices that play the original format need no conversion.": "使用处理器转换视频，不使用显卡。能播放原始格式的设备无需转换。",
   "Copied {0}": "已复制 {0}",
+  "Copy the savegame of stack {0}": "复制堆栈 {0} 的存档",
   "Copy your files over SSH into the folder media of the stack, which lies in /srv/stacks/<name>, and make them readable for everyone. In Jellyfin they are at /media.": "请通过 SSH 将文件复制到堆栈的 media 文件夹（位于 /srv/stacks/<name>），并设为所有人可读。在 Jellyfin 中，它们位于 /media。",
   "Copy {0} to {1}": "将 {0} 复制到 {1}",
   "Copy {0}: {1}": "复制 {0}：{1}",
@@ -7500,6 +7510,7 @@
   "Nothing sets the clock over the network, so it drifts away.": "没有服务通过网络校准时钟，因此时间会逐渐出现偏差。",
   "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "控制台唤醒前不占用任何资源；唤醒后智能体约占用 110 至 370 MB 内存，其启动的内容还会占用更多。",
   "Nothing until somebody signs in, then about 6 MB of memory for each open shell.": "有人登录之前不占用资源，之后每个打开的 Shell 约占用 6 MB 内存。",
+  "Nothing was changed, because the backup before it failed. Start a backup of the site to see why.": "由于更改前的备份失败，未更改任何内容。请启动网站备份以查看原因。",
   "Nothing was changed, because the database from before must be deleted first: {0}": "未做任何更改，因为必须先删除之前的数据库：{0}",
   "Nothing was changed, because the safety snapshot failed: {0}": "未作任何更改，因为安全快照失败：{0}",
   "Nothing was changed, because the stack {0} is not running and its console can't be used.": "未做任何更改，因为堆栈 {0} 未运行，无法使用其控制台。",
@@ -7512,7 +7523,6 @@
   "Nothing was deleted, because the panel could not find out whether the site was restored: {0}": "未删除任何内容，因为面板无法确定网站是否已恢复：{0}",
   "Nothing was deleted, because the progress could not be stored: {0}": "无法保存进度，因此未删除任何内容：{0}",
   "Nothing was imported: {0}": "未导入任何内容：{0}",
-  "Nothing was updated, because the backup before it failed. Start a backup of the site to see why.": "由于更新前的备份失败，未更新任何内容。请启动网站备份以查看原因。",
   "Nothing was updated, because the backup before it failed: {0}": "事先备份失败，因此未做任何更新：{0}",
   "Number of autosaves": "自动保存数量",
   "Number of files and folders.": "文件和文件夹数量。",
@@ -8491,6 +8501,7 @@
   "The room that the cache of the build doesn't need could not be given back: {0}": "无法释放构建缓存不需要的空间：{0}",
   "The saved database could not be loaded, the live one is unchanged: {0}": "无法载入保存的数据库，线上数据库未改动：{0}",
   "The saved database could not be put back: {0}": "无法还原保存的数据库：{0}",
+  "The savegame can be downloaded for a day.": "存档可在一天内下载。",
   "The savegame doesn't work, and going back to the world before failed, too: {0}. Before that: {1}.{2}": "存档无法运行，恢复到之前的世界也失败了：{0}。在此之前：{1}。{2}",
   "The savegame was not loaded: {0}. The game has the world from before.": "存档未加载：{0}。游戏仍使用之前的世界。",
   "The scheduled command “{0}” of {1} fails": "{1} 的计划命令“{0}”失败",
@@ -8671,6 +8682,8 @@
   "The work stood still for {0} minutes, so it was ended.": "操作停滞了 {0} 分钟，因此已终止。",
   "The workspace {0} is not ready.": "工作区 {0} 尚未就绪。",
   "The world before could not be deleted: {0}": "无法删除之前的世界：{0}",
+  "The world is larger than {0} GB, or the disk is nearly full.": "世界大于 {0} GB，或磁盘几乎已满。",
+  "The world is larger than {0} GB.": "世界大于 {0} GB。",
   "The {0} doesn't fit this version of the panel": "{0} 与此版本的面板不兼容",
   "The {0} doesn't work": "{0} 无法工作",
   "The {0} of the panel can't be checked: {1}": "无法检查面板的{0}：{1}",
@@ -8850,7 +8863,7 @@
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "此网站有数据库。暂存副本需要自己的数据库，否则会写入正式数据库。",
   "This site has no PHP or app to restart.": "此网站没有可重启的 PHP 或应用。",
   "This site has no backup target; choose one first.": "此网站没有备份目标，请先选择一个。",
-  "This site has no backups, so there is no way back from this update.": "此网站没有备份，因此更新后无法回退。",
+  "This site has no backups, so there is no way back from this change.": "此网站没有备份，因此更改后无法回退。",
   "This site has no certificate.": "此网站没有证书。",
   "This site has no domain without a wildcard.": "此网站没有不带通配符的域名。",
   "This site has no page cache.": "此网站没有页面缓存。",

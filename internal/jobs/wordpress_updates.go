@@ -96,7 +96,7 @@ func listAfterUpdate(ctx context.Context, r *Run, site db.Site) {
 func backUpFirst(ctx context.Context, r *Run, site db.Site) error {
 	plan, err := r.Store.GetBackupPlan(ctx, site.ID)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && plan.Enabled == 0 {
-		r.Printf("This site has no backups, so there is no way back from this update.")
+		r.Printf("This site has no backups, so there is no way back from this change.")
 		return nil
 	}
 	if err != nil {
@@ -115,9 +115,18 @@ func backUpFirst(ctx context.Context, r *Run, site db.Site) error {
 		return err
 	}
 	if !out.saved() {
-		return errors.New("nothing was updated, because the backup before it failed. Start a backup of the site to see why")
+		return errors.New("nothing was changed, because the backup before it failed. Start a backup of the site to see why")
 	}
 	return nil
+}
+
+// backUpIfWanted is for changes that save a backup only when an owner chose that.
+func backUpIfWanted(ctx context.Context, r *Run, site db.Site) error {
+	wanted, err := r.Store.Setting(ctx, SettingBackUpFirst)
+	if err != nil || wanted != "1" {
+		return err
+	}
+	return backUpFirst(ctx, r, site)
 }
 
 func wordPressFailed(site db.Site, detail string) Alert {

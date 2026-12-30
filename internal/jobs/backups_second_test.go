@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -504,6 +505,25 @@ func TestBackupBeforeAnUpdateIsQuiet(t *testing.T) {
 	err := backUpFirst(t.Context(), r, site)
 	if err == nil || strings.Contains(err.Error()+strings.Join(r.lines, " "), "secret-place") {
 		t.Fatalf("%v, %v", err, r.lines)
+	}
+}
+
+func TestBackupBeforeChangesOnlyWhenWanted(t *testing.T) {
+	r, agent := newRun(t)
+	site := newSite(t, r, "shop")
+	planBoth(t, r, site, FormatSnapshots, "", newTarget(t, r, "disk", "local:main"), newTarget(t, r, "drive", "gdrive:x"))
+	agent.on("backup.run", func(map[string]any) (any, error) { return nil, errors.New("broken") })
+	rollBack := func() error {
+		return handlers["site.rollback"](t.Context(), r, fmt.Appendf(nil, `{"site_id":%d,"release":"20260101000000"}`, site.ID))
+	}
+	if err := rollBack(); err != nil || len(agent.inputs("site.rollback", "name")) != 1 || len(agent.inputs("backup.run", "repository")) != 0 {
+		t.Fatalf("switched off: %v", err)
+	}
+	if err := r.Store.SetSetting(t.Context(), db.SetSettingParams{Key: SettingBackUpFirst, Value: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rollBack(); err == nil || len(agent.inputs("site.rollback", "name")) != 1 {
+		t.Fatalf("the backup failed, but the site changed: %v", err)
 	}
 }
 

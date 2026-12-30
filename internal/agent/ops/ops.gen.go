@@ -4827,6 +4827,82 @@ func (v StackSaveLoadIn) Redact() StackSaveLoadIn {
 type StackSaveLoadOut struct {
 }
 
+type StackSavePackIn struct {
+	Name     string   `json:"name"`
+	Volume   string   `json:"volume"`
+	Path     string   `json:"path"`
+	Marker   string   `json:"marker,omitempty"`
+	Siblings []string `json:"siblings,omitempty"`
+}
+
+func (v StackSavePackIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.SaveVolume(v.Volume); err != nil {
+		return validate.Wrap("volume", err)
+	}
+	if err := validate.SavePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	if v.Marker != "" {
+		if err := validate.SaveMarker(v.Marker); err != nil {
+			return validate.Wrap("marker", err)
+		}
+	}
+	if n := len(v.Siblings); n < 0 || n > 4 {
+		return validate.Errorf("siblings", "wrong number of entries")
+	}
+	for _, x := range v.Siblings {
+		if err := validate.SaveEnding(x); err != nil {
+			return validate.Wrap("siblings", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackSavePackIn) Redact() StackSavePackIn {
+	return v
+}
+
+type StackSavePackOut struct {
+	Size int64 `json:"size"`
+}
+
+type StackSaveReadIn struct {
+	Name   string `json:"name"`
+	Offset int64  `json:"offset"`
+	Length int    `json:"length"`
+}
+
+func (v StackSaveReadIn) Validate() error {
+	if err := validate.StackName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if v.Offset < 0 {
+		return validate.Errorf("offset", "too small")
+	}
+	if v.Length < 1 {
+		return validate.Errorf("length", "too small")
+	}
+	if v.Length > 524288 {
+		return validate.Errorf("length", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v StackSaveReadIn) Redact() StackSaveReadIn {
+	return v
+}
+
+type StackSaveReadOut struct {
+	Data []byte `json:"data"`
+	Size int64  `json:"size"`
+	ETag string `json:"etag"`
+}
+
 type StackSaveEndIn struct {
 	Name string `json:"name"`
 	Keep bool   `json:"keep"`
@@ -7218,6 +7294,10 @@ type Handler interface {
 	StackSaveWrite(ctx context.Context, in StackSaveWriteIn) (StackSaveWriteOut, error)
 	// StackSaveLoad: Put the uploaded savegame into a volume of the stack. The containers stop meanwhile and what was there before is kept until stack.save_end.
 	StackSaveLoad(ctx context.Context, in StackSaveLoadIn) (StackSaveLoadOut, error)
+	// StackSavePack: Copy the world of a game out of its volume for a download. The containers stop meanwhile. The copy stays for a day.
+	StackSavePack(ctx context.Context, in StackSavePackIn) (StackSavePackOut, error)
+	// StackSaveRead: Read part of the copy that stack.save_pack made.
+	StackSaveRead(ctx context.Context, in StackSaveReadIn) (StackSaveReadOut, error)
 	// StackSaveEnd: Keep the savegame or bring back what was there before it.
 	StackSaveEnd(ctx context.Context, in StackSaveEndIn) (StackSaveEndOut, error)
 	// StackConfigRead: Read a settings file of an app from a volume. It may contain passwords.
@@ -7489,6 +7569,8 @@ func Table(h Handler) map[string]Op {
 		"stack.update":              define(true, 3000*time.Second, h.StackUpdate),
 		"stack.save_write":          define(true, 30*time.Second, h.StackSaveWrite),
 		"stack.save_load":           define(true, 3600*time.Second, h.StackSaveLoad),
+		"stack.save_pack":           define(true, 3600*time.Second, h.StackSavePack),
+		"stack.save_read":           define(false, 30*time.Second, h.StackSaveRead),
 		"stack.save_end":            define(true, 3600*time.Second, h.StackSaveEnd),
 		"stack.config_read":         define(false, 30*time.Second, h.StackConfigRead),
 		"stack.config_write":        define(true, 30*time.Second, h.StackConfigWrite),
@@ -8199,6 +8281,16 @@ func (c *Client) StackSaveWrite(ctx context.Context, in StackSaveWriteIn) (Stack
 // StackSaveLoad: Put the uploaded savegame into a volume of the stack. The containers stop meanwhile and what was there before is kept until stack.save_end.
 func (c *Client) StackSaveLoad(ctx context.Context, in StackSaveLoadIn) (StackSaveLoadOut, error) {
 	return call[StackSaveLoadIn, StackSaveLoadOut](ctx, c, "stack.save_load", 3600*time.Second, in)
+}
+
+// StackSavePack: Copy the world of a game out of its volume for a download. The containers stop meanwhile. The copy stays for a day.
+func (c *Client) StackSavePack(ctx context.Context, in StackSavePackIn) (StackSavePackOut, error) {
+	return call[StackSavePackIn, StackSavePackOut](ctx, c, "stack.save_pack", 3600*time.Second, in)
+}
+
+// StackSaveRead: Read part of the copy that stack.save_pack made.
+func (c *Client) StackSaveRead(ctx context.Context, in StackSaveReadIn) (StackSaveReadOut, error) {
+	return call[StackSaveReadIn, StackSaveReadOut](ctx, c, "stack.save_read", 30*time.Second, in)
 }
 
 // StackSaveEnd: Keep the savegame or bring back what was there before it.

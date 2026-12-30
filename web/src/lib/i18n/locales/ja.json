@@ -1712,7 +1712,9 @@
    "signIn": "新しいブラウザーの通知",
    "signInHelp": "パネルがまだ認識していないブラウザーで誰かがサインインすると、アラートが届きます。",
    "auto": "証明書の自動取得",
-   "autoHelp": "失敗した場合は 1 か月間、1 日 1 回再試行します。無効にすると、証明書を取得するか独自の証明書をアップロードするまで、新しいサイトは暗号化されない HTTP を使用します。有効な証明書は引き続き更新されます。"
+   "autoHelp": "失敗した場合は 1 か月間、1 日 1 回再試行します。無効にすると、証明書を取得するか独自の証明書をアップロードするまで、新しいサイトは暗号化されない HTTP を使用します。有効な証明書は引き続き更新されます。",
+   "backUp": "変更前にバックアップ",
+   "backUpHelp": "デプロイ、ロールバック、ステージングサイトの反映の前にサイトをバックアップし、失敗したら中止します。時間は長くなります。バックアップのないサイトはこれまでどおり変更されます。WordPress と Composer の更新では常にバックアップします。"
   },
   "settings.entrance": {
    "title": "秘密のアドレス",
@@ -4614,7 +4616,8 @@
    "php_per_visitor": "訪問者ごとの PHP リクエスト数",
    "protected_paths": "パスワードを求めるパス",
    "error_pages": "独自のエラーページ",
-   "workers": "常駐コマンド"
+   "workers": "常駐コマンド",
+   "back_up_first": "変更前にバックアップ"
   },
   "history.link": {
    "history": "履歴"
@@ -5801,7 +5804,12 @@
    "replace": "ワールドを {name} に置き換えますか？",
    "saved": "先にスタックがバックアップされます。その後、ゲームが停止してセーブデータを読み込み、再起動します。そのセーブデータで起動しない場合は、以前のワールドに戻ります。",
    "unsaved": "このスタックにはバックアッププランがありません。ゲームがセーブデータで動作すると、以前のワールドは失われます。変更のためにゲームは停止します。セーブデータで起動しない場合は、以前のワールドに戻ります。",
-   "action": "ワールドを置き換える"
+   "action": "ワールドを置き換える",
+   "download": "セーブデータをダウンロード",
+   "stops": "完全なコピーを作るため、ゲームが少しの間停止します。プレイヤーは切断されます。",
+   "copy": "停止してコピー",
+   "copying": "セーブデータをコピーしています。ダウンロードは自動で始まります。",
+   "again": "ファイルを保存"
   },
   "docker.version": {
    "title": "バージョン",
@@ -6416,6 +6424,7 @@
   "1 is small, 2 medium, 3 large": "1 は小、2 は中、3 は大です。",
   "A % must start a code such as %20.": "% の後には %20 のようなコードが必要です。",
   "A Go module comes from a private repository, which the build can't read. Put it into your repository with \"go mod vendor\".": "Go モジュールがプライベートリポジトリにあり、ビルドから読み取れません。\"go mod vendor\" でリポジトリに含めてください。",
+  "A ZIP file of the folder of the world, from the folder worlds_local of the game (version 1.0 or newer). The world has to have the name from the settings of this stack.": "ゲームの worlds_local フォルダーにあるワールドのフォルダーの ZIP ファイル（バージョン 1.0 以降）。ワールドの名前は、このスタックの設定と同じにしてください。",
   "A ZIP file of the folder of the world, which has the file Level.sav in it. The person who hosted a co-op world gets a new character on a server.": "ワールドのフォルダーをまとめた ZIP ファイルで、中に Level.sav ファイルがあります。協力プレイのワールドをホストしていた人は、サーバー上で新しいキャラクターになります。",
   "A ZIP file of the folder of the world, which has the file level.dat in it.": "ワールドのフォルダーをまとめた ZIP ファイルで、中に level.dat ファイルがあります。",
   "A backup of the panel is waiting or running already.": "パネルのバックアップがすでに待機中または実行中です。",
@@ -6816,6 +6825,7 @@
   "Context switches": "コンテキストスイッチ",
   "Converts videos on the processor, without a graphics card. Devices that play the original format need no conversion.": "グラフィックカードを使わず、プロセッサーで動画を変換します。元の形式を再生できるデバイスでは変換は不要です。",
   "Copied {0}": "{0} をコピーしました",
+  "Copy the savegame of stack {0}": "スタック {0} のセーブデータをコピー",
   "Copy your files over SSH into the folder media of the stack, which lies in /srv/stacks/<name>, and make them readable for everyone. In Jellyfin they are at /media.": "SSH でファイルをスタックの media フォルダー（/srv/stacks/<name> 内）にコピーし、全員が読み取れるようにしてください。Jellyfin では /media にあります。",
   "Copy {0} to {1}": "{0} を {1} にコピー",
   "Copy {0}: {1}": "{0} のコピー：{1}",
@@ -7500,6 +7510,7 @@
   "Nothing sets the clock over the network, so it drifts away.": "ネットワーク経由で時計を合わせるものがないため、少しずつずれていきます。",
   "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "コンソールが起動するまでは何も使用しません。起動すると、エージェントに約 110〜370 MB のメモリ、さらに起動したものに追加のメモリを使用します。",
   "Nothing until somebody signs in, then about 6 MB of memory for each open shell.": "誰かがログインするまでは何も使いません。その後は開いているシェルごとに約 6 MB のメモリを使います。",
+  "Nothing was changed, because the backup before it failed. Start a backup of the site to see why.": "事前のバックアップに失敗したため、何も変更していません。理由を確認するには、サイトのバックアップを開始してください。",
   "Nothing was changed, because the database from before must be deleted first: {0}": "先に以前のデータベースを削除する必要があるため、何も変更していません：{0}",
   "Nothing was changed, because the safety snapshot failed: {0}": "安全用スナップショットの作成に失敗したため、何も変更されていません：{0}",
   "Nothing was changed, because the stack {0} is not running and its console can't be used.": "スタック {0} が実行されておらずコンソールを使用できないため、何も変更されませんでした。",
@@ -7512,7 +7523,6 @@
   "Nothing was deleted, because the panel could not find out whether the site was restored: {0}": "サイトが復元されたかどうかをパネルで確認できなかったため、何も削除されていません：{0}",
   "Nothing was deleted, because the progress could not be stored: {0}": "進行状況を保存できなかったため、何も削除していません：{0}",
   "Nothing was imported: {0}": "何もインポートされていません：{0}",
-  "Nothing was updated, because the backup before it failed. Start a backup of the site to see why.": "事前のバックアップに失敗したため、何も更新していません。理由を確認するには、サイトのバックアップを開始してください。",
   "Nothing was updated, because the backup before it failed: {0}": "事前のバックアップに失敗したため、何も更新していません：{0}",
   "Number of autosaves": "自動保存の数",
   "Number of files and folders.": "ファイルとフォルダーの数。",
@@ -8491,6 +8501,7 @@
   "The room that the cache of the build doesn't need could not be given back: {0}": "ビルドキャッシュが使わない領域を解放できませんでした：{0}",
   "The saved database could not be loaded, the live one is unchanged: {0}": "保存したデータベースを読み込めませんでした。稼働中のデータベースは変更されていません：{0}",
   "The saved database could not be put back: {0}": "保存したデータベースを戻せませんでした：{0}",
+  "The savegame can be downloaded for a day.": "セーブデータは 1 日間ダウンロードできます。",
   "The savegame doesn't work, and going back to the world before failed, too: {0}. Before that: {1}.{2}": "セーブデータが動作せず、前のワールドへの復帰にも失敗しました：{0}。その前：{1}。{2}",
   "The savegame was not loaded: {0}. The game has the world from before.": "セーブデータが読み込まれませんでした：{0}。ゲームは前のワールドのままです。",
   "The scheduled command “{0}” of {1} fails": "{1} のスケジュールされたコマンド「{0}」が失敗します",
@@ -8671,6 +8682,8 @@
   "The work stood still for {0} minutes, so it was ended.": "{0} 分間進展がなかったため、処理を終了しました。",
   "The workspace {0} is not ready.": "ワークスペース {0} は準備ができていません。",
   "The world before could not be deleted: {0}": "前のワールドを削除できませんでした：{0}",
+  "The world is larger than {0} GB, or the disk is nearly full.": "ワールドが {0} GB を超えているか、ディスクの空きがほとんどありません。",
+  "The world is larger than {0} GB.": "ワールドが {0} GB を超えています。",
   "The {0} doesn't fit this version of the panel": "{0} がこのバージョンのパネルに適合しません",
   "The {0} doesn't work": "{0} が動作していません",
   "The {0} of the panel can't be checked: {1}": "パネルの {0} を確認できません：{1}",
@@ -8850,7 +8863,7 @@
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "このサイトにはデータベースがあります。ステージングコピーには専用のデータベースが必要です。そうしないと本番のデータベースに書き込んでしまいます。",
   "This site has no PHP or app to restart.": "このサイトには再起動する PHP もアプリもありません。",
   "This site has no backup target; choose one first.": "このサイトにはバックアップ先がありません。先に選択してください。",
-  "This site has no backups, so there is no way back from this update.": "このサイトにはバックアップがないため、更新前の状態に戻せません。",
+  "This site has no backups, so there is no way back from this change.": "このサイトにはバックアップがないため、変更前の状態に戻せません。",
   "This site has no certificate.": "このサイトには証明書がありません。",
   "This site has no domain without a wildcard.": "このサイトにはワイルドカード以外のドメインがありません。",
   "This site has no page cache.": "このサイトにはページキャッシュがありません。",

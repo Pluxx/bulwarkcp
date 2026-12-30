@@ -3,6 +3,19 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.20 (2026-12-30)
+
+### General
+- Game servers: savegames can be downloaded, too. Sites: one setting for a backup before every deploy.
+
+### Changes
+- Docker: "Download the savegame" for all games that take one as an upload. The game stops for a moment, so that the copy is complete
+- Docker: Valheim takes savegames as an upload and a download (worlds of version 1.0 or newer)
+- Settings: "Back up before changes" saves a backup of a site before deploys, rollbacks and pushes of its staging site, and stops if the backup fails. Off by default
+
+### Security
+- Docker: deleting a stack also deletes a savegame that somebody uploaded but never loaded. Before, a new stack of the same name could have loaded it within a day
+
 ## 0.1.19 (2026-12-30)
 
 ### General

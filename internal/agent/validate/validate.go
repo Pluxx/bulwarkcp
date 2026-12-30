@@ -123,7 +123,7 @@ func SavePath(s string) error {
 }
 
 var (
-	saveMarker = lazyre.New(`\A[A-Za-z0-9][A-Za-z0-9._-]{0,60}\z`)
+	saveMarker = lazyre.New(`\A[A-Za-z0-9_][A-Za-z0-9._*-]{0,60}\z`)
 	saveEnding = lazyre.New(`\A_[a-z_]{1,30}\z`)
 	saveVolume = lazyre.New(`\A[a-z0-9][a-z0-9_-]{0,60}\z`)
 )

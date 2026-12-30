@@ -156,6 +156,7 @@ func (s *Server) settings(ctx context.Context) (out apigen.PanelSettings, err er
 		Require2Fa: value(jobs.SettingOptional2FA) != "1", AcmeEmail: value(jobs.SettingACMEEmail), AcmeStaging: value(jobs.SettingACMEStaging) == "1",
 		ConfirmActions:      new(value(jobs.SettingConfirmActions) != "0"),
 		PhpWayBack:          new(value(jobs.SettingPHPWayBack) != "0"),
+		BackUpFirst:         new(value(jobs.SettingBackUpFirst) == "1"),
 		SignInAlerts:        new(value(jobs.SettingSignInAlerts) != "0"),
 		AutoRestartHour:     new(jobs.RestartHour(value(jobs.SettingRestartHour))),
 		AutoCertificates:    new(value(jobs.SettingCertificatesOff) != "1"),
@@ -357,6 +358,7 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 	next.Languages = cmp.Or(next.Languages, old.Languages)
 	next.ConfirmActions = cmp.Or(next.ConfirmActions, old.ConfirmActions)
 	next.PhpWayBack = cmp.Or(next.PhpWayBack, old.PhpWayBack)
+	next.BackUpFirst = cmp.Or(next.BackUpFirst, old.BackUpFirst)
 	next.SignInAlerts = cmp.Or(next.SignInAlerts, old.SignInAlerts)
 	next.AutoRestartHour = cmp.Or(next.AutoRestartHour, old.AutoRestartHour)
 	next.AutoCertificates = cmp.Or(next.AutoCertificates, old.AutoCertificates)
@@ -392,6 +394,7 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 			jobs.SettingRestartHour: itoa(*next.AutoRestartHour), jobs.SettingHTTP2Off: itoa(int(flag(!*next.Http2))), jobs.SettingHTTP3Off: itoa(int(flag(!*next.Http3))),
 			jobs.SettingCertificatesOff: itoa(int(flag(!*next.AutoCertificates))),
 			jobs.SettingPHPWayBack:      itoa(int(flag(*next.PhpWayBack))),
+			jobs.SettingBackUpFirst:     itoa(int(flag(*next.BackUpFirst))),
 			jobs.SettingSignInAlerts:    itoa(int(flag(*next.SignInAlerts))),
 			jobs.SettingConfirmActions:  itoa(int(flag(*next.ConfirmActions))),
 			jobs.SettingAutoUpdates:     itoa(int(flag(next.AutoSecurityUpdates))), jobs.SettingReport: string(next.Report),

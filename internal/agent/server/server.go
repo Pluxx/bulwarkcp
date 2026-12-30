@@ -63,6 +63,8 @@ func Serve(ctx context.Context, l *net.UnixListener, a *Agent, allowedUID uint32
 	slots := make(chan struct{}, maxConns)
 	var running sync.WaitGroup
 	running.Go(func() { a.resumePausedStacks(ctx, audit) })
+	dropOldSavegames(time.Now())
+	expireSavegames(savegameLife)
 	running.Go(func() { a.undoOpenUpdates(ctx, audit) })
 	running.Go(func() { a.restoreSwap(ctx, audit) })
 	running.Go(func() { a.resumeSlowQueries(ctx, audit) })

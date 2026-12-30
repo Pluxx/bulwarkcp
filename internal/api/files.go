@@ -282,6 +282,8 @@ func (a attachment) VisitDownloadDumpResponse(w http.ResponseWriter) error { ret
 
 func (a attachment) VisitDownloadBackupResponse(w http.ResponseWriter) error { return a.send(w) }
 
+func (a attachment) VisitDownloadSavegameResponse(w http.ResponseWriter) error { return a.send(w) }
+
 func (a attachment) send(w http.ResponseWriter) error {
 	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": a.name})
 	if disposition == "" {

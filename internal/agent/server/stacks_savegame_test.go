@@ -133,6 +133,7 @@ func TestSavegameRefused(t *testing.T) {
 		"absolute":        {world, zipOf(t, zipEntry{name: "level.dat", text: "x"}, zipEntry{name: "/etc/evil", text: "x"})},
 		"a link":          {world, zipOf(t, level, zipEntry{name: "w/link", text: "/etc/passwd", mode: os.ModeSymlink})},
 		"the same twice":  {world, zipOf(t, level, level)},
+		"two with number": {savegame{Path: "w/Home", Marker: "_main.*.ok"}, zipOf(t, zipEntry{name: "a/_main.1.ok", text: "x"}, zipEntry{name: "b/_main.2.ok", text: "x"})},
 		"no room":         {savegame{Path: "world", Marker: "level.dat", Room: 2}, zipOf(t, level)},
 		"damaged":         {world, string(damaged)},
 		"no world so far": {savegame{Path: "none/*", Marker: "level.dat"}, zipOf(t, level)},
@@ -247,5 +248,94 @@ func TestUndoAgainAfterItFailedHalfway(t *testing.T) {
 	}
 	if got := worldFiles(t, home); !equalFiles(got, start) {
 		t.Errorf("after the second undo: %v", got)
+	}
+}
+
+// A container can make a file that looks huge and takes no room.
+func TestSavegameDownloadHasALimit(t *testing.T) {
+	home := gameHome(t, map[string]string{"world/level.dat": "l"})
+	f, err := home.Create(volumePath("g_data") + "/world/huge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := f.Truncate(maxWorld); err != nil {
+		t.Fatal(err)
+	}
+	err = findSave(home, strings.NewReader(`{"Volume":"g_data","Path":"world","Marker":"level.dat"}`))
+	if _, ok := errors.AsType[saveRefused](err); !ok {
+		t.Errorf("%v", err)
+	}
+}
+
+// What a person downloads must be what they can upload again.
+func TestSavegameDownload(t *testing.T) {
+	valheim := savegame{Path: "worlds_local/Home", Marker: "_main.*.ok"}
+	for name, c := range map[string]struct {
+		plan  savegame
+		files map[string]string
+		world []string // what has to come back
+	}{
+		"one file": {savegame{Path: "saves/world.wld"}, map[string]string{"saves/world.wld": "map", "saves/auto.wld": "a"}, []string{"saves/world.wld"}},
+		"a folder and its siblings": {savegame{Path: "world", Marker: "level.dat", Siblings: []string{"_nether", "_the_end"}},
+			map[string]string{"world/level.dat": "l", "world/region/r": "r", "world_nether/level.dat": "n", "secret": "s"}, []string{"world/level.dat", "world/region/r", "world_nether/level.dat"}},
+		"a folder that the game named": {savegame{Path: "0/*", Marker: "Level.sav"}, map[string]string{"0/F00/Level.sav": "l"}, []string{"0/F00/Level.sav"}},
+		"a marker with a number":       {valheim, map[string]string{"worlds_local/Home/_main.4.ok": "4", "worlds_local/Home/_main.5.ok": "5", "worlds_local/Home/c/1": "c", "worlds_local/Farm/_main.1.ok": ".old"}, []string{"worlds_local/Home/_main.5.ok", "worlds_local/Home/c/1"}},
+	} {
+		home := gameHome(t, c.files)
+		c.plan.Volume = "g_data"
+		call, err := json.Marshal(c.plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var packed bytes.Buffer
+		if err := errors.Join(findSave(home, bytes.NewReader(call)), packSave(home, bytes.NewReader(call), &packed)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if strings.Contains(packed.String(), "secret") || strings.Contains(packed.String(), ".old") {
+			t.Errorf("%s: other files are in the download", name)
+		}
+		for _, file := range c.world {
+			if err := home.WriteFile(volumePath("g_data")+"/"+file, []byte("later"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := errors.Join(stage(t, home, c.plan, packed.String()), swapSave(home)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := worldFiles(t, home)
+		for _, file := range c.world {
+			if got[file] != c.files[file] {
+				t.Errorf("%s: %s is %q", name, file, got[file])
+			}
+		}
+	}
+}
+
+func TestSavegameDownloadRefused(t *testing.T) {
+	outside := volumePath("g_data")
+	for name, c := range map[string]struct {
+		plan  savegame
+		files map[string]string
+		links map[string]string
+	}{
+		"no world":             {savegame{Path: "world", Marker: "level.dat"}, map[string]string{"x": "x"}, nil},
+		"no marker":            {savegame{Path: "w/Home", Marker: "_main.*.ok"}, map[string]string{"w/Home/_main.1.tmp": "d"}, nil},
+		"the file is a link":   {savegame{Path: "world.wld"}, nil, map[string]string{"world.wld": "../../compose.yaml"}},
+		"the folder is a link": {savegame{Path: "saves/world.wld"}, map[string]string{"real/world.wld": "x"}, map[string]string{"saves": "real"}},
+		"the marker is a link": {savegame{Path: "world", Marker: "level.dat"}, map[string]string{"world/x": "x"}, map[string]string{"world/level.dat": "x"}},
+	} {
+		home := gameHome(t, c.files)
+		for at, to := range c.links {
+			if err := home.Symlink(to, outside+"/"+at); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c.plan.Volume = "g_data"
+		call, _ := json.Marshal(c.plan)
+		var packed bytes.Buffer
+		if err := packSave(home, bytes.NewReader(call), &packed); err == nil || packed.Len() != 0 {
+			t.Errorf("%s: %v, %d bytes", name, err, packed.Len())
+		}
 	}
 }

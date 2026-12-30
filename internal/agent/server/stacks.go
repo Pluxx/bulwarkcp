@@ -205,6 +205,9 @@ func (a *Agent) StackDelete(ctx context.Context, in ops.StackDeleteIn) (out ops.
 	if err := a.removeBuilder(ctx, in.Name); err != nil {
 		return out, fmt.Errorf("delete the builds: %w", err)
 	}
+	if err := dropSavegames(in.Name); err != nil {
+		return out, err
+	}
 	if missing {
 		return out, nil
 	}

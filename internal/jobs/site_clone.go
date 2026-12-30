@@ -235,6 +235,9 @@ func pushStaging(ctx context.Context, r *Run, a CloneArgs) error {
 	if err != nil {
 		return err
 	}
+	if err := backUpIfWanted(ctx, r, live); err != nil {
+		return err
+	}
 	saved, err := saveConfig(ctx, r, live)
 	if err != nil {
 		return err

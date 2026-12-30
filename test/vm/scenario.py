@@ -2470,6 +2470,12 @@ def game_server():
         except AssertionError as error:
             assert not works and "world from before" in str(error), error
 
+    owner.job("POST", path + "/savegame/copy", timeout=900)
+    with owner.open(urllib.request.Request(BASE + "/api" + path + "/savegame"), timeout=60) as response:
+        copy = response.read()
+    ready(stack)
+    assert zipfile.is_zipfile(io.BytesIO(copy)) and len(copy) > 10_000, len(copy)
+    assert (os.stat("/var/lib/bulwarkcp-savegames/factory.out").st_mode & 0o777, os.stat("/var/lib/bulwarkcp-savegames/factory.out").st_uid) == (0o600, 0)
     owner_before = (world.stat().st_uid, world.stat().st_gid)
     load(b"no archive", works=False)
     load(empty_zip(), works=False)  # a ZIP, but no savegame: Factorio doesn't start with it
@@ -2481,7 +2487,7 @@ def game_server():
     assert (world.stat().st_uid, world.stat().st_gid) == owner_before
     assert "world.zip" in sh("bash", "-c", 'grep -rhs "Loading map" "$1"/factorio-current.log | tail -1', "-", data), "another map runs"
     assert not list(pathlib.Path("/srv/stacks/factory/.bulwarkcp").glob("savegame")), "the world from before still takes room"
-    assert not os.listdir("/var/lib/bulwarkcp-savegames")
+    assert os.listdir("/var/lib/bulwarkcp-savegames") == ["factory.out"]
 
     assert "app_update" not in owner.call("GET", path)
     with contextlib.closing(sqlite3.connect("/var/lib/bulwarkcp/panel.db", timeout=10)) as base, base:  # as if an older panel had made it

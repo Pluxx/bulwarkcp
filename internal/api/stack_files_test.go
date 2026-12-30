@@ -83,6 +83,21 @@ func TestSavegameUpload(t *testing.T) {
 	p.want(202, "", "POST", "/stacks/1/savegame", nil)
 }
 
+func TestSavegameDownload(t *testing.T) {
+	a, agent, p := factoryStack(t)
+	agent.answer("stack.save_read", ops.StackSaveReadOut{Data: []byte("world"), Size: 5, ETag: "1"})
+	p.want(422, "invalid", "GET", "/stacks/2/savegame", nil)
+	p.want(422, "invalid", "POST", "/stacks/2/savegame/copy", nil)
+	viewer := a.as(auth.RoleViewer)
+	viewer.want(403, "", "GET", "/stacks/1/savegame", nil)
+	viewer.want(403, "", "POST", "/stacks/1/savegame/copy", nil)
+	res := p.do("GET", "/stacks/1/savegame", nil)
+	if got := res.Header().Get("Content-Disposition"); res.Code != 200 || res.Body.String() != "world" || got != "attachment; filename=world.zip" {
+		t.Errorf("%d, %s, %s", res.Code, got, res.Body)
+	}
+	p.want(202, "", "POST", "/stacks/1/savegame/copy", nil)
+}
+
 func TestStackConfigFiles(t *testing.T) {
 	a, agent, p := factoryStack(t)
 	const path = "config/server-settings.json"

@@ -235,11 +235,18 @@ func zipName(f *zip.File) string { return strings.ReplaceAll(f.Name, `\`, "/") }
 
 // folderWith returns the topmost folder that has the file, with a slash at its end, or "" if that is the ZIP itself.
 // Folders with one of the endings belong to another one.
+func isMarker(marker, name string) bool {
+	ok, err := path.Match(marker, name)
+	return ok && err == nil
+}
+
 func folderWith(archive *zip.Reader, marker string, siblings []string) (string, error) {
 	found := []string{}
 	for _, entry := range archive.File {
-		if name := zipName(entry); path.Base(name) == marker && !strings.HasSuffix(name, "/") && !strings.HasPrefix(name, "__MACOSX/") {
-			found = append(found, strings.TrimSuffix(name, marker))
+		if name := zipName(entry); isMarker(marker, path.Base(name)) && !strings.HasSuffix(name, "/") && !strings.HasPrefix(name, "__MACOSX/") {
+			if folder := strings.TrimSuffix(name, path.Base(name)); !slices.Contains(found, folder) || !strings.Contains(marker, "*") {
+				found = append(found, folder)
+			}
 		}
 	}
 	if len(found) == 0 {

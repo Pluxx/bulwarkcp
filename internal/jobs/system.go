@@ -26,8 +26,10 @@ const (
 	SettingOptional2FA     = "second_factor_optional"
 	SettingConfirmActions  = "confirm_actions" // "0": off
 	SettingServerIPs       = "server_ips"
-	SettingSignInAlerts    = "sign_in_alerts" // "0": off
-	SystemLock             = "system"
+	// SettingBackUpFirst is "1" when deploys, rollbacks and pushes of staging sites save a backup before they change a site.
+	SettingBackUpFirst  = "back_up_first"
+	SettingSignInAlerts = "sign_in_alerts" // "0": off
+	SystemLock          = "system"
 )
 
 const updatesFailed = "updates:failed"

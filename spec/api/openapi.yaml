@@ -4402,7 +4402,42 @@ paths:
               schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
       x-feature: docker
+  /stacks/{id}/savegame/copy:
+    post:
+      operationId: packSavegame
+      summary: Copy the savegame for a download. The game stops meanwhile
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
   /stacks/{id}/savegame:
+    get:
+      operationId: downloadSavegame
+      summary: Download the copy of the savegame that was made last
+      x-role: admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: File
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        default: {$ref: '#/components/responses/Error'}
+      x-feature: docker
     put:
       operationId: uploadSavegame
       summary: Upload one piece of a savegame; the pieces have to follow each other
@@ -11106,6 +11141,7 @@ components:
           maxItems: 200
         auto_security_updates: {type: boolean}
         sign_in_alerts: {type: boolean, description: 'Alert when somebody signs in with a browser that the panel does not know; on when missing. Left out in a change = keep'}
+        back_up_first: {type: boolean, description: 'Save a backup of a site before deploys, rollbacks and pushes of its staging site; off when missing. Left out in a change = keep'}
         php_way_back: {type: boolean, description: Set PHP back when its sites have new errors after an update; on when missing}
         confirm_actions: {type: boolean, description: 'Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep'}
         auto_restart_hour: {type: integer, minimum: -1, maximum: 23, description: 'Hour in which the server restarts on its own when an update needs it; -1: never. Left out in a change = keep'}

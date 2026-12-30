@@ -2,6 +2,7 @@ package recipes
 
 import (
 	"errors"
+	"path"
 	"slices"
 	"strings"
 
@@ -27,6 +28,14 @@ func (s Savegame) PathFor(values map[string]string) string {
 		s.Path = strings.ReplaceAll(s.Path, "{{."+name+"}}", value)
 	}
 	return s.Path
+}
+
+// FileName is what a download is called.
+func (s Savegame) FileName(stack string, values map[string]string) string {
+	if s.Marker == "" {
+		return path.Base(s.PathFor(values))
+	}
+	return stack + "-savegame.zip"
 }
 
 func (r *Recipe) checkSavegame() error {

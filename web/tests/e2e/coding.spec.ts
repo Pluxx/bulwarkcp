@@ -331,6 +331,7 @@ test('a project is cloned, and an agent begins with a task', async ({ page, star
   await add.getByLabel('First task').fill('Fix the tests');
   await add.getByRole('button', { name: 'Add console' }).click();
   await expect(page.getByRole('tab', { name: 'Claude Code · blog' })).toBeVisible();
+  await expect.poll(async () => (await page.request.get('/api/coding/workspaces/1/git')).json()).toContain('blog'); // the clone is over
   await page.goto('/coding/1/changes');
   await expect(page.getByLabel('Project').getByRole('option')).toHaveText(['shop', 'blog']);
 });

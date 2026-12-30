@@ -20,6 +20,12 @@ ports:
 resources: {memory_mb: 6144, min_memory_mb: 3072, cpu_percent: 300, tasks: 512}
 env:
   SERVER_PASS: "{{.password}}"
+savegame:
+  volume: config
+  path: "worlds_local/{{.world}}"
+  marker: "_main.*.ok"
+  extensions: [.zip]
+  help: A ZIP file of the folder of the world, from the folder worlds_local of the game (version 1.0 or newer). The world has to have the name from the settings of this stack.
 configs:
   - {volume: config, path: adminlist.txt, help: "Admins"}
   - {volume: config, path: permittedlist.txt, help: "If there are numbers in it, only these players may join"}

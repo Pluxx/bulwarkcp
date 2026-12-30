@@ -1429,6 +1429,28 @@ ops:
       path: {type: string, rule: SavePath}
       marker: {type: string, rule: SaveMarker, optional: true, doc: "File in the ZIP whose folder replaces the one at path. Empty: the upload is the file at path"}
       siblings: {type: "[]string", rule: SaveEnding, max_items: 4, optional: true, doc: Endings of folders next to it that belong to the world}
+  stack.save_pack:
+    doc: Copy the world of a game out of its volume for a download. The containers stop meanwhile. The copy stays for a day.
+    mutates: true
+    timeout: 3600
+    input:
+      name: {type: string, rule: StackName}
+      volume: {type: string, rule: SaveVolume}
+      path: {type: string, rule: SavePath}
+      marker: {type: string, rule: SaveMarker, optional: true, doc: File that the folder of a world has. The answer is a ZIP then}
+      siblings: {type: "[]string", rule: SaveEnding, max_items: 4, optional: true, doc: Endings of folders next to it that belong to the world}
+    output:
+      size: {type: int64}
+  stack.save_read:
+    doc: Read part of the copy that stack.save_pack made.
+    input:
+      name: {type: string, rule: StackName}
+      offset: {type: int64, min: 0}
+      length: {type: int, min: 1, max: 524288}
+    output:
+      data: {type: bytes, secret: true}
+      size: {type: int64}
+      etag: {type: string}
   stack.save_end:
     doc: Keep the savegame or bring back what was there before it.
     mutates: true

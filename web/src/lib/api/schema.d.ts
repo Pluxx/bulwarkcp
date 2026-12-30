@@ -3031,7 +3031,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/stacks/{id}/savegame": {
+    "/stacks/{id}/savegame/copy": {
         parameters: {
             query?: never;
             header?: never;
@@ -3039,6 +3039,24 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /** Copy the savegame for a download. The game stops meanwhile */
+        post: operations["packSavegame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stacks/{id}/savegame": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the copy of the savegame that was made last */
+        get: operations["downloadSavegame"];
         /** Upload one piece of a savegame; the pieces have to follow each other */
         put: operations["uploadSavegame"];
         /**
@@ -8666,6 +8684,8 @@ export interface components {
             auto_security_updates: boolean;
             /** @description Alert when somebody signs in with a browser that the panel does not know; on when missing. Left out in a change = keep */
             sign_in_alerts?: boolean;
+            /** @description Save a backup of a site before deploys, rollbacks and pushes of its staging site; off when missing. Left out in a change = keep */
+            back_up_first?: boolean;
             /** @description Set PHP back when its sites have new errors after an update; on when missing */
             php_way_back?: boolean;
             /** @description Ask for the second factor, or the password of an account without one, again before risky actions. Sign-in data and accounts always ask. Left out in a change = keep */
@@ -14506,6 +14526,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    packSavegame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadSavegame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description File */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             default: components["responses"]["Error"];

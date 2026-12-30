@@ -8,6 +8,7 @@ import (
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/recipes"
+	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/store/db"
 	catalogfiles "bulwarkcp/recipes"
 )
@@ -24,7 +25,7 @@ func loadSavegame(ctx context.Context, r *Run, a StackArgs) error {
 	if err != nil {
 		return err
 	}
-	in, err := savegameInput(r, stack)
+	s, values, err := stackSavegame(r.Box, stack)
 	if err != nil {
 		return err
 	}
@@ -46,7 +47,7 @@ func loadSavegame(ctx context.Context, r *Run, a StackArgs) error {
 	if err := c.begin(ctx); err != nil {
 		return c.untouched(ctx, "nothing was changed: %v", err)
 	}
-	_, err = r.Agent.StackSaveLoad(ctx, in)
+	_, err = r.Agent.StackSaveLoad(ctx, ops.StackSaveLoadIn{Name: stack.Name, Volume: s.Volume, Path: s.PathFor(values), Marker: s.Marker, Siblings: s.Siblings})
 	if err == nil {
 		c.Printf("Waiting until the game is ready")
 		if err = waitHealthy(ctx, r, stack.Name); err != nil {
@@ -73,20 +74,50 @@ func (c *stackChange) savegameFailed(ctx context.Context, cause error) error {
 	return c.leave(ctx, StackActive, "The savegame was not loaded: %v. The game has the world from before.", cause)
 }
 
-func savegameInput(r *Run, stack db.Stack) (in ops.StackSaveLoadIn, err error) {
-	recipe, _, err := recipes.Find(catalogfiles.Files, stack.Recipe)
-	if err != nil {
-		return in, err
-	}
-	if recipe.Savegame == nil {
-		return in, fmt.Errorf("the stack %s takes no savegames", stack.Name)
-	}
-	values := map[string]string{}
-	if err := r.Box.OpenJSON(StackFieldsLabel(stack.Name), stack.FieldsEnc, &values); err != nil {
-		return in, err
-	}
-	s := recipe.Savegame
-	return ops.StackSaveLoadIn{Name: stack.Name, Volume: s.Volume, Path: s.PathFor(values), Marker: s.Marker, Siblings: s.Siblings}, nil
+func SavePackSpec(stack db.Stack) Spec {
+	return Spec{Kind: stackSavePack, Title: "Copy the savegame of stack " + stack.Name, Lock: StackLock(stack.ID), StackID: &stack.ID, Args: StackArgs{StackID: stack.ID}}
 }
 
-func init() { Handle(stackSave, loadSavegame) }
+func packSavegame(ctx context.Context, r *Run, a StackArgs) error {
+	stack, err := runningStack(ctx, r, a.StackID)
+	if err != nil {
+		return err
+	}
+	s, values, err := stackSavegame(r.Box, stack)
+	if err != nil {
+		return err
+	}
+	_, err = r.Agent.StackSavePack(ctx, ops.StackSavePackIn{Name: stack.Name, Volume: s.Volume, Path: s.PathFor(values), Marker: s.Marker, Siblings: s.Siblings})
+	if err != nil {
+		return err
+	}
+	r.Result = "The savegame can be downloaded for a day."
+	return nil
+}
+
+func stackSavegame(box *secrets.Box, stack db.Stack) (*recipes.Savegame, map[string]string, error) {
+	recipe, _, err := recipes.Find(catalogfiles.Files, stack.Recipe)
+	if err != nil {
+		return nil, nil, err
+	}
+	if recipe.Savegame == nil {
+		return nil, nil, fmt.Errorf("the stack %s takes no savegames", stack.Name)
+	}
+	values := map[string]string{}
+	err = box.OpenJSON(StackFieldsLabel(stack.Name), stack.FieldsEnc, &values)
+	return recipe.Savegame, values, err
+}
+
+// SavegameName is what the browser calls the download.
+func SavegameName(box *secrets.Box, stack db.Stack) (string, error) {
+	s, values, err := stackSavegame(box, stack)
+	if err != nil {
+		return "", err
+	}
+	return s.FileName(stack.Name, values), nil
+}
+
+func init() {
+	Handle(stackSave, loadSavegame)
+	Handle(stackSavePack, packSavegame)
+}

@@ -1712,7 +1712,9 @@
    "signIn": "Meldingen bij nieuwe browsers",
    "signInHelp": "U krijgt een waarschuwing als iemand zich aanmeldt met een browser die het paneel nog niet kent.",
    "auto": "Automatische certificaten",
-   "autoHelp": "Een mislukte aanvraag wordt een maand lang één keer per dag herhaald. Als dit uit staat, gebruiken nieuwe sites gewone HTTP tot u een certificaat aanvraagt of er zelf een uploadt. Werkende certificaten worden nog steeds vernieuwd."
+   "autoHelp": "Een mislukte aanvraag wordt een maand lang één keer per dag herhaald. Als dit uit staat, gebruiken nieuwe sites gewone HTTP tot u een certificaat aanvraagt of er zelf een uploadt. Werkende certificaten worden nog steeds vernieuwd.",
+   "backUp": "Back-up vóór wijzigingen",
+   "backUpHelp": "Deploys, terugdraaien en het live zetten van een stagingsite maken dan eerst een back-up van de site en stoppen als die mislukt. Ze duren langer. Sites zonder back-ups wijzigen zoals voorheen. Updates van WordPress en Composer maken er altijd een."
   },
   "settings.entrance": {
    "title": "Geheim adres",
@@ -4614,7 +4616,8 @@
    "php_per_visitor": "PHP-aanvragen per bezoeker",
    "protected_paths": "Paden die om het wachtwoord vragen",
    "error_pages": "Eigen foutpagina’s",
-   "workers": "Permanente opdrachten"
+   "workers": "Permanente opdrachten",
+   "back_up_first": "Back-up vóór wijzigingen"
   },
   "history.link": {
    "history": "Geschiedenis"
@@ -5801,7 +5804,12 @@
    "replace": "De wereld vervangen door {name}?",
    "saved": "Eerst wordt een back-up van de stack gemaakt. Daarna stopt het spel, krijgt het de spelstand en start het opnieuw. Als het daarmee niet draait, komt de wereld van daarvoor terug.",
    "unsaved": "Deze stack heeft geen back-upplan: zodra het spel met de spelstand draait, is de wereld van daarvoor weg. Het spel stopt voor de wijziging. Als het niet met de spelstand draait, komt de wereld van daarvoor terug.",
-   "action": "De wereld vervangen"
+   "action": "De wereld vervangen",
+   "download": "Opgeslagen spel downloaden",
+   "stops": "Het spel stopt even, zodat de kopie volledig is. De verbinding van spelers wordt verbroken.",
+   "copy": "Stoppen en kopiëren",
+   "copying": "Het opgeslagen spel wordt gekopieerd. De download start vanzelf.",
+   "again": "Bestand opslaan"
   },
   "docker.version": {
    "title": "Versie",
@@ -6416,6 +6424,7 @@
   "1 is small, 2 medium, 3 large": "1 is klein, 2 middelgroot, 3 groot",
   "A % must start a code such as %20.": "Na een % moet een code volgen, zoals %20.",
   "A Go module comes from a private repository, which the build can't read. Put it into your repository with \"go mod vendor\".": "Een Go-module komt uit een privérepository die de build niet kan lezen. Neem die met \"go mod vendor\" op in uw repository.",
+  "A ZIP file of the folder of the world, from the folder worlds_local of the game (version 1.0 or newer). The world has to have the name from the settings of this stack.": "Een ZIP-bestand van de map van de wereld, uit de map worlds_local van het spel (versie 1.0 of nieuwer). De wereld moet de naam uit de instellingen van deze stack hebben.",
   "A ZIP file of the folder of the world, which has the file Level.sav in it. The person who hosted a co-op world gets a new character on a server.": "Een ZIP-bestand van de map van de wereld, met daarin het bestand Level.sav. Wie een co-opwereld hostte, krijgt op een server een nieuw personage.",
   "A ZIP file of the folder of the world, which has the file level.dat in it.": "Een ZIP-bestand van de map van de wereld, met daarin het bestand level.dat.",
   "A backup of the panel is waiting or running already.": "Er wacht of loopt al een back-up van het paneel.",
@@ -6816,6 +6825,7 @@
   "Context switches": "Contextwisselingen",
   "Converts videos on the processor, without a graphics card. Devices that play the original format need no conversion.": "Zet video’s om met de processor, zonder grafische kaart. Apparaten die het oorspronkelijke formaat afspelen, hebben geen omzetting nodig.",
   "Copied {0}": "{0} gekopieerd",
+  "Copy the savegame of stack {0}": "Het opgeslagen spel van stack {0} kopiëren",
   "Copy your files over SSH into the folder media of the stack, which lies in /srv/stacks/<name>, and make them readable for everyone. In Jellyfin they are at /media.": "Kopieer uw bestanden via SSH naar de map media van de stack, in /srv/stacks/<name>, en maak ze leesbaar voor iedereen. In Jellyfin staan ze in /media.",
   "Copy {0} to {1}": "{0} naar {1} kopiëren",
   "Copy {0}: {1}": "{0} kopiëren: {1}",
@@ -7500,6 +7510,7 @@
   "Nothing sets the clock over the network, so it drifts away.": "Niets stelt de klok via het netwerk in, dus die gaat steeds meer afwijken.",
   "Nothing until a console is awake, then about 110 to 370 MB of memory for the agent and more for what it starts.": "Niets tot een console wakker is, daarna ongeveer 110 tot 370 MB geheugen voor de agent en meer voor wat hij start.",
   "Nothing until somebody signs in, then about 6 MB of memory for each open shell.": "Niets totdat iemand inlogt, daarna ongeveer 6 MB geheugen per open shell.",
+  "Nothing was changed, because the backup before it failed. Start a backup of the site to see why.": "Er is niets gewijzigd, omdat de back-up vooraf mislukte. Start een back-up van de site om te zien waarom.",
   "Nothing was changed, because the database from before must be deleted first: {0}": "Er is niets gewijzigd, omdat eerst de vorige database moet worden verwijderd: {0}",
   "Nothing was changed, because the safety snapshot failed: {0}": "Er is niets gewijzigd, omdat de veiligheidssnapshot is mislukt: {0}",
   "Nothing was changed, because the stack {0} is not running and its console can't be used.": "Er is niets gewijzigd, omdat de stack {0} niet draait en de console niet bruikbaar is.",
@@ -7512,7 +7523,6 @@
   "Nothing was deleted, because the panel could not find out whether the site was restored: {0}": "Er is niets verwijderd, omdat het paneel niet kon vaststellen of de site is hersteld: {0}",
   "Nothing was deleted, because the progress could not be stored: {0}": "Er is niets verwijderd, omdat de voortgang niet kon worden opgeslagen: {0}",
   "Nothing was imported: {0}": "Er is niets geïmporteerd: {0}",
-  "Nothing was updated, because the backup before it failed. Start a backup of the site to see why.": "Er is niets bijgewerkt, omdat de back-up vooraf mislukte. Start een back-up van de site om te zien waarom.",
   "Nothing was updated, because the backup before it failed: {0}": "Er is niets bijgewerkt, omdat de back-up vooraf is mislukt: {0}",
   "Number of autosaves": "Aantal autosaves",
   "Number of files and folders.": "Aantal bestanden en mappen.",
@@ -8491,6 +8501,7 @@
   "The room that the cache of the build doesn't need could not be given back: {0}": "De ruimte die de buildcache niet nodig heeft, kon niet worden vrijgegeven: {0}",
   "The saved database could not be loaded, the live one is unchanged: {0}": "De opgeslagen database kon niet worden geladen, de actieve is ongewijzigd: {0}",
   "The saved database could not be put back: {0}": "De opgeslagen database kon niet worden teruggezet: {0}",
+  "The savegame can be downloaded for a day.": "Het opgeslagen spel kan een dag lang worden gedownload.",
   "The savegame doesn't work, and going back to the world before failed, too: {0}. Before that: {1}.{2}": "De spelstand werkt niet, en teruggaan naar de vorige wereld is ook mislukt: {0}. Daarvoor: {1}.{2}",
   "The savegame was not loaded: {0}. The game has the world from before.": "De spelstand is niet geladen: {0}. Het spel heeft de wereld van daarvoor.",
   "The scheduled command “{0}” of {1} fails": "De geplande opdracht ‘{0}’ van {1} mislukt",
@@ -8671,6 +8682,8 @@
   "The work stood still for {0} minutes, so it was ended.": "Het werk stond {0} minuten stil en is daarom beëindigd.",
   "The workspace {0} is not ready.": "De werkruimte {0} is niet klaar.",
   "The world before could not be deleted: {0}": "De vorige wereld kon niet worden verwijderd: {0}",
+  "The world is larger than {0} GB, or the disk is nearly full.": "De wereld is groter dan {0} GB, of de schijf is bijna vol.",
+  "The world is larger than {0} GB.": "De wereld is groter dan {0} GB.",
   "The {0} doesn't fit this version of the panel": "{0} past niet bij deze versie van het paneel",
   "The {0} doesn't work": "{0} werkt niet",
   "The {0} of the panel can't be checked: {1}": "{0} van het paneel kan niet worden gecontroleerd: {1}",
@@ -8850,7 +8863,7 @@
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "Deze site heeft een database. Een stagingkopie heeft een eigen database nodig, anders schrijft deze naar de live database.",
   "This site has no PHP or app to restart.": "Deze site heeft geen PHP of app om te herstarten.",
   "This site has no backup target; choose one first.": "Deze site heeft geen back-updoel; kies er eerst een.",
-  "This site has no backups, so there is no way back from this update.": "Deze site heeft geen back-ups, dus er is geen weg terug na deze update.",
+  "This site has no backups, so there is no way back from this change.": "Deze site heeft geen back-ups, dus er is geen weg terug na deze wijziging.",
   "This site has no certificate.": "Deze site heeft geen certificaat.",
   "This site has no domain without a wildcard.": "Deze site heeft geen domein zonder wildcard.",
   "This site has no page cache.": "Deze website heeft geen paginacache.",

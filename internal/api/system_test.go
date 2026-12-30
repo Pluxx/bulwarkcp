@@ -529,7 +529,7 @@ func TestSettingsComeBackAsSaved(t *testing.T) {
 	owner := a.as(auth.RoleOwner)
 	want := map[string]any{
 		"require_2fa": false, "acme_email": "a@example.com", "acme_staging": true, "hostname": "panel.test", "panel_ips": []any{"203.0.113.0/24"}, "server_ips": []any{"198.51.100.7"},
-		"auto_security_updates": true, "report": "weekly", "confirm_actions": false, "php_way_back": false, "auto_restart_hour": 4.0, "http2": false, "http3": false,
+		"auto_security_updates": true, "report": "weekly", "confirm_actions": false, "php_way_back": false, "back_up_first": true, "auto_restart_hour": 4.0, "http2": false, "http3": false,
 	}
 	a.exec("DELETE FROM events")
 	owner.want(200, "", "PUT", "/settings", want)
