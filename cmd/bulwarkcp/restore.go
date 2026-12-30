@@ -87,7 +87,7 @@ func restorePanel(args []string) error {
 	syscall.Umask(0o077)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
-	ctx = server.RestoreLog(ctx, func(line string) { fmt.Println(line) })
+	ctx = server.RestoreLog(ctx, func(line string) { fmt.Println(oneLine(line)) })
 	unlock, err := server.LockPanelRestore()
 	if err != nil {
 		return err
@@ -205,7 +205,7 @@ func bringPanelBack(ctx context.Context, ask *prompter, o restoreOptions) error 
 		return err
 	}
 	if len(found.Taken) > 0 {
-		fmt.Printf("These sites and stacks are on this server and in the backup. The panel then manages them with the settings of the backup, also if only the name is the same:\n  %s\n", strings.Join(found.Taken, ", "))
+		fmt.Printf("These sites and stacks are on this server and in the backup. The panel then manages them with the settings of the backup, also if only the name is the same:\n  %s\n", oneLine(strings.Join(found.Taken, ", ")))
 	}
 	if !o.yes && !ask.yes("Replace the panel of this server now? It is away for a few seconds; sites go on.") {
 		return errors.New("nothing was changed")
@@ -332,7 +332,7 @@ func reportRestore(result *panelrestore.Result, advice []string) error {
 - Packs have to be installed again.
 `)
 	for _, line := range advice {
-		fmt.Println("- " + line)
+		fmt.Println("- " + oneLine(line))
 	}
 	fmt.Println("\nTo go back: bulwarkcp restore-panel --undo")
 	return nil
@@ -514,7 +514,7 @@ func (p *prompter) snapshot(list []ops.Snapshot, o restoreOptions) (ops.Snapshot
 		if several {
 			from = fmt.Sprintf("  %q", s.Host)
 		}
-		fmt.Printf("  %s  %s  %d MB%s\n", shortID(s.ID), s.Time, s.Size>>20+1, from)
+		fmt.Printf("  %s  %s  %d MB%s\n", oneLine(shortID(s.ID)), oneLine(s.Time), s.Size>>20+1, from)
 	}
 	if several {
 		fmt.Println("They come from more than one panel, see the last column.")

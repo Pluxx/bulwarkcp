@@ -30,7 +30,7 @@ func repair(ctx context.Context, p *panel, args []string) error {
 	if err := p.audit(ctx, "repair", action); err != nil {
 		return err
 	}
-	say := func(format string, args ...any) { fmt.Printf("  "+format+"\n", args...) }
+	say := func(format string, args ...any) { fmt.Println("  " + oneLine(fmt.Sprintf(format, args...))) }
 	ctx = ops.WithLog(ops.WithActor(ctx, commandLine), func(line string) { say("%s", line) })
 	report, err := jobs.Repair(ctx, p.deps(), *fix, say, printFindings)
 	if err != nil || !*fix {
@@ -48,7 +48,7 @@ func repair(ctx context.Context, p *panel, args []string) error {
 
 func printFindings(p jobs.RepairReport) {
 	for _, f := range p.Findings {
-		fmt.Printf("%-8s %s\n", f.State, f)
+		fmt.Printf("%-8s %s\n", oneLine(f.State), oneLine(f))
 	}
-	fmt.Println(p)
+	fmt.Println(plain(p))
 }

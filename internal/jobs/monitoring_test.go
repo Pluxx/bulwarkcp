@@ -251,6 +251,32 @@ func TestUptimeStates(t *testing.T) {
 	for range 3 {
 		step(time.Hour, "up", 0)
 	}
+	// Somebody pauses the check while a look is on its way: its answer is too late, and no alert may stay that nothing would close.
+	back := func() {
+		if err := d.Store.SetSiteState(t.Context(), db.SetSiteStateParams{State: "active", ID: site.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	back()
+	execSQL(t, d, "UPDATE uptime_checks SET failures = 2")
+	probe = func(context.Context, *Deps, db.UptimeCheck) error {
+		execSQL(t, d, "UPDATE uptime_checks SET enabled = 0, failures = 0")
+		return failure
+	}
+	step(time.Hour, "up", 0)
+	// A site that goes offline on purpose takes its alert along.
+	execSQL(t, d, "UPDATE uptime_checks SET enabled = 1, failures = 2")
+	probe = func(context.Context, *Deps, db.UptimeCheck) error { return failure }
+	step(time.Hour, "down", 1)
+	if err := dropUnwatched(t.Context(), d); err != nil || len(unresolved(t, d)) != 1 {
+		t.Fatal("the alert of a watched site is gone", err)
+	}
+	if err := d.Store.SetSiteState(t.Context(), db.SetSiteStateParams{State: "suspended", ID: site.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := dropUnwatched(t.Context(), d); err != nil || len(unresolved(t, d)) != 0 {
+		t.Fatal("the alert stays", err)
+	}
 }
 
 func TestUptimeRunIsBounded(t *testing.T) {

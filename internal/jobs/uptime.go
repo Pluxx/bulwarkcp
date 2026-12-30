@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -161,7 +162,7 @@ func checkOne(ctx context.Context, d *Deps, c db.UptimeCheck) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	result := db.SetUptimeResultParams{State: "up", LastMs: time.Since(start).Milliseconds(), CheckedAt: start.Unix(), ID: c.ID, Kind: c.Kind, Url: c.Url, Options: c.Options}
+	result := db.SetUptimeResultParams{State: "up", LastMs: time.Since(start).Milliseconds(), CheckedAt: start.Unix(), ID: c.ID, Kind: c.Kind, Url: c.Url, Options: c.Options, Keyword: c.Keyword, AlertAfter: c.AlertAfter, WasCheckedAt: c.CheckedAt}
 	if failure != nil {
 		result.State, result.Failures, result.LastError = c.State, c.Failures+1, failure.Error()
 		if result.Failures >= c.AlertAfter {
@@ -183,6 +184,17 @@ func checkOne(ctx context.Context, d *Deps, c db.UptimeCheck) error {
 	return errors.Join(err, recordUptime(ctx, d, c, result.State, result.LastError, start))
 }
 
+// dropUnwatched closes the alerts of checks that rest, or whose site is offline on purpose: nothing would do so before it is back.
+func dropUnwatched(ctx context.Context, d *Deps) error {
+	watched, err := d.Store.WatchedUptimeChecks(ctx)
+	if err != nil {
+		return err
+	}
+	return clearStaleAlerts(ctx, d, "uptime:", func(name string) bool {
+		return slices.ContainsFunc(watched, func(id int64) bool { return UptimeKey(id) == "uptime:"+name })
+	})
+}
+
 func init() {
 	wasOn := true // once after each start: alerts may be left from before
 	Every("uptime", 30*time.Second, func(ctx context.Context, d *Deps) error {
@@ -195,6 +207,6 @@ func init() {
 			return clearStaleAlerts(ctx, d, "uptime:", func(string) bool { return false })
 		}
 		wasOn = true
-		return checkUptime(ctx, d, time.Now())
+		return errors.Join(dropUnwatched(ctx, d), checkUptime(ctx, d, time.Now()))
 	})
 }

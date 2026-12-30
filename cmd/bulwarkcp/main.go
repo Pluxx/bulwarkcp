@@ -108,7 +108,7 @@ func main() {
 
 func exitOn(err error) {
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "bulwarkcp:", err)
+		fmt.Fprintln(os.Stderr, "bulwarkcp:", message(err))
 		os.Exit(1)
 	}
 }

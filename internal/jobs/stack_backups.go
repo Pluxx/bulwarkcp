@@ -309,9 +309,9 @@ func enqueueDueStackBackups(ctx context.Context, d *Deps, now time.Time) error {
 }
 
 // pickUpStack is for jobs that the end of the worker cut off. A stack that a change left as pending may have containers and data of
-// either version. The database still has the settings from before.
+// either version. Except for stack.apply, the database still has the settings from before.
 func pickUpStack(ctx context.Context, d *Deps, job db.Job) error {
-	if job.Kind != stackBackup && job.Kind != stackRestore && job.Kind != stackModule && job.Kind != stackUpgrade && job.Kind != stackSave {
+	if !slices.Contains([]string{stackBackup, stackRestore, stackModule, stackUpgrade, stackSave, "stack.apply", "stack.delete"}, job.Kind) {
 		return nil
 	}
 	stack, err := d.Store.GetStack(ctx, *job.StackID)
@@ -326,6 +326,23 @@ func pickUpStack(ctx context.Context, d *Deps, job db.Job) error {
 			return nil
 		}
 		return alertInterruptedStackBackup(ctx, d, stack)
+	}
+	if job.Kind == "stack.delete" {
+		if stack.State != StackDeleting {
+			return nil
+		}
+		return SetStackState(ctx, d, stack.ID, StackFailed, "The panel restarted while this stack was deleted. Delete it again.")
+	}
+	if job.Kind == "stack.apply" && stack.State == StackPending { // only this job knows the settings from before
+		var a StackArgs
+		if err := d.Box.OpenJSON(argsLabel, job.ArgsEnc, &a); err != nil {
+			return err
+		}
+		if a.Previous == nil {
+			return SetStackState(ctx, d, stack.ID, StackFailed, "The panel restarted while this stack was started for the first time. Start it again.")
+		}
+		stack = *a.Previous
+		stack.State = StackPending
 	}
 	if stack.Ports, err = encodePorts(StackPorts(stack.Ports)); err != nil {
 		return err

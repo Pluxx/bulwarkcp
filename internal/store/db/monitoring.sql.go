@@ -1523,18 +1523,22 @@ func (q *Queries) SetDomainExpiry(ctx context.Context, arg SetDomainExpiryParams
 
 const setUptimeResult = `-- name: SetUptimeResult :execrows
 UPDATE uptime_checks SET state = ?, failures = ?, last_ms = ?, last_error = ?, checked_at = ? WHERE id = ? AND kind = ? AND url = ? AND options = ?
+  AND enabled = 1 AND keyword = ? AND alert_after = ? AND checked_at = CAST(?12 AS INTEGER)
 `
 
 type SetUptimeResultParams struct {
-	State     string
-	Failures  int64
-	LastMs    int64
-	LastError string
-	CheckedAt int64
-	ID        int64
-	Kind      string
-	Url       string
-	Options   string
+	State        string
+	Failures     int64
+	LastMs       int64
+	LastError    string
+	CheckedAt    int64
+	ID           int64
+	Kind         string
+	Url          string
+	Options      string
+	Keyword      string
+	AlertAfter   int64
+	WasCheckedAt int64
 }
 
 func (q *Queries) SetUptimeResult(ctx context.Context, arg SetUptimeResultParams) (int64, error) {
@@ -1548,6 +1552,9 @@ func (q *Queries) SetUptimeResult(ctx context.Context, arg SetUptimeResultParams
 		arg.Kind,
 		arg.Url,
 		arg.Options,
+		arg.Keyword,
+		arg.AlertAfter,
+		arg.WasCheckedAt,
 	)
 	if err != nil {
 		return 0, err
@@ -1881,4 +1888,31 @@ func (q *Queries) UpdateUptimeCheck(ctx context.Context, arg UpdateUptimeCheckPa
 		arg.ID,
 	)
 	return err
+}
+
+const watchedUptimeChecks = `-- name: WatchedUptimeChecks :many
+SELECT c.id FROM uptime_checks c LEFT JOIN sites s ON s.id = c.site_id WHERE c.enabled = 1 AND (c.site_id IS NULL OR s.state = 'active')
+`
+
+func (q *Queries) WatchedUptimeChecks(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, watchedUptimeChecks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

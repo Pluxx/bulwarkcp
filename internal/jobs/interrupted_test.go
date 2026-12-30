@@ -240,3 +240,36 @@ func TestStackRulesAlert(t *testing.T) {
 		t.Fatalf("%+v", open)
 	}
 }
+
+// Planned backups leave out a stack that stays pending, so it must not wait for somebody who notices.
+func TestStacksAfterAKill(t *testing.T) {
+	r, _ := newRun(t)
+	updated, first, deleted := newStack(t, r, "updated", StackActive), newStack(t, r, "first", StackPending), newStack(t, r, "deleted", StackDeleting)
+	before := stackNow(t, r, updated.ID)
+	before.Compose = "old"
+	execSQL(t, r.Deps, "UPDATE stacks SET compose = 'new', state = 'pending' WHERE id = ?", updated.ID)
+	enqueued(t, r, Spec{Kind: "stack.apply", StackID: &updated.ID, Args: StackArgs{StackID: updated.ID, Previous: &before}})
+	enqueued(t, r, Spec{Kind: "stack.apply", StackID: &first.ID, Args: StackArgs{StackID: first.ID}})
+	enqueued(t, r, Spec{Kind: "stack.delete", StackID: &deleted.ID, Args: StackArgs{StackID: deleted.ID}})
+	execSQL(t, r.Deps, "UPDATE jobs SET state = 'running'")
+	if err := pickUpInterrupted(t.Context(), r.Deps); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int64{updated.ID, first.ID, deleted.ID} {
+		if s := stackNow(t, r, id); s.State != StackFailed || s.LastError == "" {
+			t.Errorf("%s: %s %q", s.Name, s.State, s.LastError)
+		}
+	}
+	if s := stackNow(t, r, updated.ID); s.Compose != "old" {
+		t.Errorf("the settings from before are gone: %q", s.Compose)
+	}
+}
+
+func stackNow(t *testing.T, r *Run, id int64) db.Stack {
+	t.Helper()
+	s, err := r.Store.GetStack(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}

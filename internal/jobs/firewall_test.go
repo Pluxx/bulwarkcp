@@ -118,6 +118,38 @@ func TestLimitSurvivesAMoveOfSSH(t *testing.T) {
 	}
 }
 
+// Rules that nobody has tried must not count as confirmed, or the next change of a stack loads them without a trial.
+func TestConfirmationIsForItsOwnRules(t *testing.T) {
+	r, agent := newRun(t)
+	agent.on("firewall.show", func(map[string]any) (any, error) { return map[string]any{"ruleset": ""}, nil })
+	load := func(port int64) string {
+		token, err := LoadFirewall(t.Context(), r.Store, r.Agent, r.Box, fixedRules([]db.FirewallRule{{Port: port, Protocol: "tcp", Sources: "[]", Enabled: 1}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	first, second := load(80), ""
+	agent.on("firewall.confirm", func(map[string]any) (any, error) {
+		if second == "" {
+			second = load(81) // somebody else, at the same moment
+		}
+		return map[string]any{}, nil
+	})
+	if err := ConfirmFirewall(t.Context(), r.Store, r.Agent, first); err == nil {
+		t.Error("the rules of somebody else were confirmed")
+	}
+	if kept, err := KeptRules(t.Context(), r.Store); err != nil || kept != nil {
+		t.Errorf("%+v %v", kept, err)
+	}
+	if err := ConfirmFirewall(t.Context(), r.Store, r.Agent, second); err != nil {
+		t.Error(err)
+	}
+	if kept, err := KeptRules(t.Context(), r.Store); err != nil || kept == nil || kept.Rules[0].Port != 81 {
+		t.Errorf("%+v %v", kept, err)
+	}
+}
+
 func TestSSHMoveKeepsSources(t *testing.T) {
 	rule := func(port, end int64, sources string) db.FirewallRule {
 		return db.FirewallRule{Port: port, PortEnd: end, Protocol: "tcp", Sources: sources}

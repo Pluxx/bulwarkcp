@@ -61,6 +61,8 @@ DELETE FROM site_top_paths WHERE day < ?;
 SELECT c.* FROM uptime_checks c LEFT JOIN sites s ON s.id = c.site_id
 WHERE c.enabled = 1 AND (c.site_id IS NULL OR s.state = 'active')
   AND c.checked_at + CASE WHEN c.failures > 0 AND c.failures < c.alert_after THEN 30 ELSE c.interval_s END <= CAST(sqlc.arg(now) AS INTEGER) ORDER BY c.checked_at LIMIT 200;
+-- name: WatchedUptimeChecks :many
+SELECT c.id FROM uptime_checks c LEFT JOIN sites s ON s.id = c.site_id WHERE c.enabled = 1 AND (c.site_id IS NULL OR s.state = 'active');
 -- name: ListUptimeChecks :many
 SELECT * FROM uptime_checks ORDER BY url, id;
 -- name: GetUptimeCheck :one
@@ -70,7 +72,8 @@ INSERT INTO uptime_checks (id, site_id, kind, url, keyword, options, alert_after
 -- name: UpdateUptimeCheck :exec
 UPDATE uptime_checks SET site_id = ?, kind = ?, url = ?, keyword = ?, options = ?, alert_after = ?, interval_s = ?, enabled = ?, state = 'unknown', failures = 0, last_error = '', checked_at = 0 WHERE id = ?;
 -- name: SetUptimeResult :execrows
-UPDATE uptime_checks SET state = ?, failures = ?, last_ms = ?, last_error = ?, checked_at = ? WHERE id = ? AND kind = ? AND url = ? AND options = ?;
+UPDATE uptime_checks SET state = ?, failures = ?, last_ms = ?, last_error = ?, checked_at = ? WHERE id = ? AND kind = ? AND url = ? AND options = ?
+  AND enabled = 1 AND keyword = ? AND alert_after = ? AND checked_at = CAST(sqlc.arg(was_checked_at) AS INTEGER);
 -- name: DeleteUptimeCheck :exec
 DELETE FROM uptime_checks WHERE id = ?;
 -- name: DomainsOfSite :many

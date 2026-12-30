@@ -13,8 +13,9 @@ import (
 
 // The change of these jobs is stored before they run. Without them, the panel shows something else than what the server does.
 var (
-	// These always go on to the end, or a site stays half made or half deleted, or keys of a removed pack stay stored.
-	unstoppable = []string{"site.create", "site.apply", "site.trash", "site.restore", "site.purge", "site.suspend", "site.resume", "site.ssh_keys", "panel.apply", packRemove, AppControl, AppDelete, appRecover}
+	// These always go on to the end, or a site stays half made or half deleted, keys of a removed pack stay stored,
+	// or the server restarts in the middle of a restore. A restart is canceled itself, by the owner.
+	unstoppable = []string{"site.create", "site.apply", "site.trash", "site.restore", "site.purge", "site.suspend", "site.resume", "site.ssh_keys", "panel.apply", packRemove, AppControl, AppDelete, appRecover, rebootCheck}
 	// These go back when they are canceled, but only once they run.
 	stoppableOnceRunning = []string{"nginx.protocols", AppCreate, AppSetUp}
 	// These take back what was stored for them if they are canceled before they run. It happens when it is their turn,

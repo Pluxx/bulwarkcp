@@ -129,7 +129,7 @@
 - Savegames can be loaded for Minecraft (Java and Bedrock), Factorio, Terraria and Palworld, not for Valheim, up to 4 GB. The panel only checks that the file looks like a world; whether it fits shows when the game starts.
 - A stored token of a Factorio account can be replaced, but not removed. Without the name of the account it isn't used.
 - Settings files: the panel doesn't check what is saved. If the app no longer starts, correct the file and restart it.
-- Palworld runs with most of Docker's usual rights, because its start script can't stop the game otherwise. Its image downloads the server from Steam.
+- Palworld, Valheim and Forgejo run with most of Docker's usual rights within their stack: the start script of Palworld can't stop the game otherwise, the SSH server of Forgejo needs them, and for Valheim fewer were never tried. The image of Palworld downloads the server from Steam.
 - A log of a site is rotated early once it passes 100 MB, checked every two minutes. At most 100 such files stay, so a long flood shortens the 14 days that logs are kept.
 - While a backup replaces the files of a site, the site is offline and its scheduled commands wait.
 - The backup of the panel has the keys that sites use for their private Git repositories. Whoever took over the panel's own processes could send such a backup to a place of

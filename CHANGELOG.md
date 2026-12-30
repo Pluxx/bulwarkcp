@@ -3,6 +3,20 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.24 (2026-12-30)
+
+### General
+- The second part of the audit: areas that the first part had not read. One medium and several low problems, all fixed.
+
+### Bug fixes
+- Stacks: if the panel is killed while it updates or deletes a stack, the stack is marked as failed and has its settings from before. It stayed "pending", and its planned backups stopped without a word
+- Uptime: a check that is paused while it runs no longer raises an alert that nothing closes. Alerts of sites that are suspended or in the trash are closed
+- Restarts: the look for running work before a planned restart can't be canceled alone any more. Cancel the restart itself
+
+### Security
+- Firewall: if somebody applied rules at the moment a stack changed its ports, the new rules could count as confirmed without a trial, also if they locked everybody out
+- Commands of `bulwarkcp` for root filter text from the database and from backups, so that it can't control the terminal or fake a line
+
 ## 0.1.23 (2026-12-30)
 
 ### General

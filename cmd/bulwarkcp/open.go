@@ -105,7 +105,7 @@ func openForFirstOwner(ctx context.Context, p *panel) error {
 		if undo := goBack(context.WithoutCancel(ctx), p, now); undo != nil {
 			return errors.Join(err, undo)
 		}
-		fmt.Fprintf(os.Stderr, "That failed, so the panel stays as it was: %v\nPorts 80 and 443 must be open, also in the firewall of your provider.\n\n", err)
+		fmt.Fprintf(os.Stderr, "That failed, so the panel stays as it was: %v\nPorts 80 and 443 must be open, also in the firewall of your provider.\n\n", message(err))
 		return nil
 	}
 	return p.audit(ctx, "panel-open", address+" for "+source)

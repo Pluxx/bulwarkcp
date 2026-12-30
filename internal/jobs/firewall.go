@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -28,7 +29,11 @@ type LoadedRules struct {
 	RevertAt int64             `json:"revert_at,omitempty"`
 	// Outdated: the agent still has the version before SSH moved to another port.
 	Outdated bool `json:"outdated,omitempty"`
+	// Token is the hash of the token that confirms them. The API, the worker and the command line can load rules at the same time.
+	Token string `json:"token,omitempty"`
 }
+
+func tokenHash(token string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(token))) }
 
 const (
 	settingFirewallKept    = "firewall_confirmed"
@@ -192,6 +197,7 @@ func sshPortsNow(ctx context.Context, s *store.Store, agent *ops.Client, box *se
 // applyRules stores what waits for a confirmation in the transaction that reads it, so that moveSSHRules finds it in every case.
 func applyRules(ctx context.Context, s *store.Store, agent *ops.Client, ports []int, read RuleSource) (token string, sources []string, err error) {
 	var before, next *LoadedRules
+	token = secrets.Token()
 	err = s.Tx(ctx, func(q *db.Queries) error {
 		if before, err = loadedRules(ctx, q, settingFirewallPending); err != nil {
 			return err
@@ -200,18 +206,29 @@ func applyRules(ctx context.Context, s *store.Store, agent *ops.Client, ports []
 		if err != nil {
 			return err
 		}
-		next = &LoadedRules{Rules: rules, RevertAt: time.Now().Add(FirewallRevert).Unix()}
+		next = &LoadedRules{Rules: rules, RevertAt: time.Now().Add(FirewallRevert).Unix(), Token: tokenHash(token)}
 		return setLoadedRules(ctx, q, settingFirewallPending, next)
 	})
 	if err != nil {
 		return "", nil, err
 	}
-	token, sources = secrets.Token(), SSHSources(next.Rules, ports)
+	sources = SSHSources(next.Rules, ports)
 	in := ops.FirewallApplyIn{Rules: AgentRules(next.Rules), SSHSources: sources, ConfirmToken: token}
 	if _, err := agent.FirewallApply(ctx, in); err != nil {
-		return "", nil, errors.Join(err, setLoadedRules(context.WithoutCancel(ctx), s.Queries, settingFirewallPending, before))
+		return "", nil, errors.Join(err, takeBackPending(context.WithoutCancel(ctx), s, next.Token, before))
 	}
 	return token, sources, nil
+}
+
+// takeBackPending leaves rules alone that somebody else loads by now.
+func takeBackPending(ctx context.Context, s *store.Store, token string, before *LoadedRules) error {
+	return s.Tx(ctx, func(q *db.Queries) error {
+		pending, err := loadedRules(ctx, q, settingFirewallPending)
+		if err != nil || pending == nil || pending.Token != token {
+			return err
+		}
+		return setLoadedRules(ctx, q, settingFirewallPending, before)
+	})
 }
 
 func ConfirmFirewall(ctx context.Context, s *store.Store, agent *ops.Client, token string) error {
@@ -224,10 +241,11 @@ func ConfirmFirewall(ctx context.Context, s *store.Store, agent *ops.Client, tok
 		if err != nil {
 			return err
 		}
-		if pending == nil {
+		// Others may have come in between, and nobody has tried those yet. Without a token they are from before 0.1.24.
+		if pending == nil || pending.Token != "" && pending.Token != tokenHash(token) {
 			return errors.New("the firewall rules were kept, but the panel lost track of them; apply them once more")
 		}
-		pending.RevertAt = 0
+		pending.RevertAt, pending.Token = 0, ""
 		return errors.Join(setLoadedRules(ctx, q, settingFirewallKept, pending), setLoadedRules(ctx, q, settingFirewallPending, nil))
 	})
 	if err != nil {
