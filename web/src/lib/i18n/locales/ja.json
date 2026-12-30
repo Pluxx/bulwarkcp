@@ -2584,7 +2584,8 @@
    "tooLarge": "フォルダには最大 {count} 個のファイルとフォルダを入れられます。代わりに zip でアップロードしてください。",
    "noFolder": "フォルダ「{name}」を作成できませんでした：{reason}",
    "projects": "プロジェクト",
-   "toProjects": "プロジェクトを開く"
+   "toProjects": "プロジェクトを開く",
+   "compare": "比較"
   },
   "sites.fileSearch": {
    "title": "ファイル内のテキストを検索",
@@ -6434,6 +6435,15 @@
    "moved": "{name}：{count} 件中 {place} 番目",
    "usual": "通常の順序",
    "done": "完了"
+  },
+  "sites.compare": {
+   "title": "2 つのファイルを比較",
+   "text": "{before} から {after} への変更。最初のファイルだけにある行には -、2 番目のファイルだけにある行には + が付きます。",
+   "swap": "入れ替え",
+   "close": "閉じる",
+   "binary": "少なくとも一方はテキストファイルではありません。",
+   "diff": "違い",
+   "ends": "改行コードだけが異なります（Windows と Unix）。"
   }
  },
  "server": {

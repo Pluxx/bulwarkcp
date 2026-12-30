@@ -145,6 +145,15 @@ func TestCustomerStorageCountsBackups(t *testing.T) {
 			t.Error(path, res.Code, res.Body)
 		}
 	}
+	rollBack := func(wanted int) {
+		t.Helper()
+		if res := p.do("POST", fmt.Sprintf("/sites/%d/git/rollback", site.ID), map[string]any{"release": "20260101000000"}); res.Code != wanted {
+			t.Error("rollback", res.Code, res.Body)
+		}
+	}
+	rollBack(http.StatusAccepted)
+	a.exec("INSERT INTO settings (key, value) VALUES ('back_up_first', '1')")
+	rollBack(http.StatusForbidden) // it would save a backup first
 	var d apigen.Dashboard
 	if err := json.Unmarshal(p.do("GET", "/dashboard", nil).Body.Bytes(), &d); err != nil || d.Customer == nil || d.Customer.DiskBytes != 100<<20 || d.Customer.BackupBytes != 40<<20 || d.Now != nil {
 		t.Fatalf("%+v %v", d, err)

@@ -2584,7 +2584,8 @@
    "tooLarge": "폴더에는 최대 {count}개의 파일과 폴더만 둘 수 있습니다. 대신 ZIP으로 업로드하십시오.",
    "noFolder": "‘{name}’ 폴더를 만들지 못했습니다: {reason}",
    "projects": "프로젝트",
-   "toProjects": "프로젝트 열기"
+   "toProjects": "프로젝트 열기",
+   "compare": "비교"
   },
   "sites.fileSearch": {
    "title": "파일에서 텍스트 찾기",
@@ -6434,6 +6435,15 @@
    "moved": "{name}: {count}개 중 {place}번째",
    "usual": "기본 순서",
    "done": "완료"
+  },
+  "sites.compare": {
+   "title": "두 파일 비교",
+   "text": "{before}에서 {after}(으)로의 변경. 첫 번째 파일에만 있는 줄은 -, 두 번째 파일에만 있는 줄은 +로 표시됩니다.",
+   "swap": "바꾸기",
+   "close": "닫기",
+   "binary": "하나 이상이 텍스트 파일이 아닙니다.",
+   "diff": "차이점",
+   "ends": "줄 끝만 다릅니다(Windows와 Unix)."
   }
  },
  "server": {

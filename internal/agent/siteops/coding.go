@@ -2,6 +2,7 @@ package siteops
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"bulwarkcp/internal/coding"
@@ -42,6 +43,17 @@ func WorkspaceSandbox(workspace string, limits coding.Limits) []string {
 		"OOMPolicy=continue",
 		"TimeoutStopSec=10",
 	}, isolation...)
+}
+
+// WorkspaceReading is for work that only looks at the projects of a workspace, but may start programs that a project names, such as the
+// filters of Git. Nobody confirms it, so these programs get nothing beyond the files of the projects: no sign-ins and keys, no network,
+// and nothing to change. Without the capability of the other programs of the workspace they can't look into those either, see isolation.
+func WorkspaceReading(workspace string, limits coding.Limits) []string {
+	dir := WorkspaceDir(workspace)
+	props := slices.DeleteFunc(WorkspaceSandbox(workspace, limits), func(prop string) bool {
+		return prop == "BindPaths="+dir || prop == "ReadWritePaths="+dir || strings.HasPrefix(prop, "CapabilityBoundingSet=") || strings.HasPrefix(prop, "AmbientCapabilities=")
+	})
+	return append(props, "BindReadOnlyPaths="+dir+"/work", "PrivateNetwork=yes", "CapabilityBoundingSet=", "AmbientCapabilities=")
 }
 
 // TaskFile is below the home folder of a workspace.

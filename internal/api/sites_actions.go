@@ -66,7 +66,11 @@ func (s *Server) updateAllOfWordPress(ctx context.Context, id int64) (apigen.Job
 	if err != nil {
 		return apigen.JobRef{}, err
 	}
-	if site.App != "wordpress" {
+	c, err := siteconf.Parse(site)
+	if err != nil {
+		return apigen.JobRef{}, err
+	}
+	if site.App != "wordpress" || c.Kind != "php" {
 		return apigen.JobRef{}, problem(http.StatusConflict, "conflict", "This site has no WordPress that the panel knows of.")
 	}
 	return s.enqueue(ctx, jobs.WordPressUpdatesSpec(site, "all"))

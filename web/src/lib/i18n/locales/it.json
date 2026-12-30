@@ -2584,7 +2584,8 @@
    "tooLarge": "Una cartella può contenere al massimo {count} file e cartelle. Caricarla come zip.",
    "noFolder": "Non è stato possibile creare la cartella {name}: {reason}",
    "projects": "Progetti",
-   "toProjects": "Apri i progetti"
+   "toProjects": "Apri i progetti",
+   "compare": "Confronta"
   },
   "sites.fileSearch": {
    "title": "Cerca testo nei file",
@@ -6434,6 +6435,15 @@
    "moved": "{name}: posto {place} di {count}",
    "usual": "Ordine abituale",
    "done": "Fatto"
+  },
+  "sites.compare": {
+   "title": "Confrontare due file",
+   "text": "Da {before} a {after}. Le righe presenti solo nel primo file sono segnate con -, quelle presenti solo nel secondo con +.",
+   "swap": "Scambia",
+   "close": "Chiudi",
+   "binary": "Almeno uno dei due non è un file di testo.",
+   "diff": "Differenze",
+   "ends": "Differiscono solo nei fine riga (Windows e Unix)."
   }
  },
  "server": {

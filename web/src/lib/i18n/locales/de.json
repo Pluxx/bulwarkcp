@@ -2584,7 +2584,8 @@
    "tooLarge": "Ein Ordner darf höchstens {count} Dateien und Ordner enthalten. Stattdessen als ZIP hochladen.",
    "noFolder": "Der Ordner {name} konnte nicht erstellt werden: {reason}",
    "projects": "Projekte",
-   "toProjects": "Projekte öffnen"
+   "toProjects": "Projekte öffnen",
+   "compare": "Vergleichen"
   },
   "sites.fileSearch": {
    "title": "Text in Dateien suchen",
@@ -6434,6 +6435,15 @@
    "moved": "{name}: Platz {place} von {count}",
    "usual": "Übliche Reihenfolge",
    "done": "Fertig"
+  },
+  "sites.compare": {
+   "title": "Zwei Dateien vergleichen",
+   "text": "Von {before} zu {after}. Zeilen, die nur die erste Datei hat, sind mit - markiert, die nur die zweite hat, mit +.",
+   "swap": "Tauschen",
+   "close": "Schließen",
+   "binary": "Mindestens eine davon ist keine Textdatei.",
+   "diff": "Unterschiede",
+   "ends": "Sie unterscheiden sich nur in den Zeilenenden (Windows und Unix)."
   }
  },
  "server": {

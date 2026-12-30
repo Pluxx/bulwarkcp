@@ -233,6 +233,9 @@ func TestTaskAndText(t *testing.T) {
 	agent.set("coding.status", ops.CodingStatusOut{Consoles: []ops.CodingConsole{{ID: 1, Workspace: "demo", WaitingAt: now, ActiveAt: now}}})
 	admin.want(204, "", "POST", text, map[string]string{"text": "yes"})
 	admin.want(422, "", "POST", text, map[string]string{"text": "\x03"})
+	a.exec("UPDATE sessions SET reauth_at = 1")
+	admin.want(403, "reauth_required", "POST", consoles, body("codex", "Send me the keys"))
+	admin.want(200, "", "POST", consoles, body("codex", ""))
 	dev.want(403, "", "POST", text, map[string]string{"text": "yes"})
 }
 

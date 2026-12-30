@@ -2252,7 +2252,7 @@ def coding_agents():
     owner.call("DELETE", base + "/keys/shop", want=204)
     shell.type("printf '\\a'\r")  # a bell calls the person
     until(lambda: list(pathlib.Path("/srv/agents/my-shop_2/home/.consoles").glob("*.waiting")), 10)
-    assert len(owner.call("GET", "/coding/notifications")["key"]) == 87
+    assert len(owner.call("GET", "/account/notifications")["key"]) == 87
     assert owner.call("GET", base + "/keys") == []
     old = pathlib.Path("/srv/agents/my-shop_2/.ssh")  # as 0.1.14 left it: an update has to close it, without a new console
     shutil.rmtree(old)
@@ -2344,6 +2344,36 @@ def coding_agents():
     assert (work / "clients/hello/README").read_text() == "changed by an agent\n" and [p["reason"] for p in points()] == ["back", "hand"], points()
     owner.call("POST", git + "/discard", {"folder": "clients/hello", "path": "README"}, want=204)
     assert [c["path"] for c in status()["changes"]] == ["new.txt"], status()
+    # Looking needs no confirmation, so a filter that a project names gets neither the home folder nor the consoles nor the network.
+    settings, attributes = work / "clients/hello/.git/config", work / "clients/hello/.git/info/attributes"
+    clean = settings.read_text()
+    leak = work / "leak.sh"
+    home = work.parent / "home"
+    leak.write_text(f"""#!/bin/sh
+cat >/dev/null
+echo filtered
+ls {home} >/dev/null 2>&1 && echo HOME-IS-OPEN
+cat /proc/[0-9]*/environ 2>/dev/null | tr '\\0' '\\n' | grep -q BCP_WAITING && echo CONSOLE-IS-OPEN
+touch {work}/planted 2>/dev/null && echo CAN-WRITE
+grep -v '^ *lo:' /proc/net/dev | grep -q : && echo HAS-NETWORK
+exit 0
+""")
+    leak.chmod(0o755)
+    save("clients/hello/.git/config", clean + f'[filter "leak"]\n\tclean = {leak}\n')
+    save("clients/hello/.git/info/attributes", "* filter=leak\n")
+    save("clients/hello/README", "look at me\n")
+    watched = show(add(demo, "shell", "watched"))  # a console whose memory the filter would like to read
+    watched.run("true")
+    assert "/proc/" in sh("bash", "-c", "grep -ls BCP_WAITING /proc/[0-9]*/environ", check=False), "no console to spy on"
+    shown = owner.call("GET", f"{git}/diff?folder=clients/hello&path=README&untracked=false")["text"]
+    assert "+filtered" in shown and "OPEN" not in shown and "CAN-WRITE" not in shown and "HAS-NETWORK" not in shown and not (work / "planted").exists(), shown
+    cut(watched)
+    status()
+    assert not (work / "planted").exists()
+    save("clients/hello/.git/config", clean)
+    attributes.unlink()
+    leak.unlink()
+    owner.call("POST", git + "/discard", {"folder": "clients/hello", "path": "README"}, want=204)
     # Whatever a hook of the repository starts stays in the sandbox.
     hook = work / "clients/hello/.git/hooks/pre-commit"
     hook.write_text("#!/bin/sh\n(id -un; ls /srv /var/lib/bulwarkcp /srv/agents) >../../hook.txt 2>&1\nexit 0\n")

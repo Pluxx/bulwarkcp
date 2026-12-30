@@ -2584,7 +2584,8 @@
    "tooLarge": "一个文件夹最多只能有 {count} 个文件和文件夹。请改为以 zip 上传。",
    "noFolder": "无法创建文件夹“{name}”：{reason}",
    "projects": "项目",
-   "toProjects": "打开项目"
+   "toProjects": "打开项目",
+   "compare": "比较"
   },
   "sites.fileSearch": {
    "title": "在文件中查找文本",
@@ -6434,6 +6435,15 @@
    "moved": "{name}：第 {place} 位，共 {count} 位",
    "usual": "默认顺序",
    "done": "完成"
+  },
+  "sites.compare": {
+   "title": "比较两个文件",
+   "text": "从 {before} 到 {after}。仅第一个文件中有的行标记为 -，仅第二个文件中有的行标记为 +。",
+   "swap": "交换",
+   "close": "关闭",
+   "binary": "其中至少有一个不是文本文件。",
+   "diff": "差异",
+   "ends": "它们只有换行符不同（Windows 与 Unix）。"
   }
  },
  "server": {

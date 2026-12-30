@@ -2584,7 +2584,8 @@
    "tooLarge": "Un dossier peut contenir au plus {count} fichiers et dossiers. Téléversez-le plutôt en zip.",
    "noFolder": "Le dossier {name} n’a pas pu être créé : {reason}",
    "projects": "Projets",
-   "toProjects": "Ouvrir les projets"
+   "toProjects": "Ouvrir les projets",
+   "compare": "Comparer"
   },
   "sites.fileSearch": {
    "title": "Rechercher du texte dans les fichiers",
@@ -6434,6 +6435,15 @@
    "moved": "{name} : place {place} sur {count}",
    "usual": "Ordre habituel",
    "done": "Terminé"
+  },
+  "sites.compare": {
+   "title": "Comparer deux fichiers",
+   "text": "De {before} à {after}. Les lignes présentes seulement dans le premier fichier sont marquées par -, celles du second par +.",
+   "swap": "Inverser",
+   "close": "Fermer",
+   "binary": "Au moins l’un d’eux n’est pas un fichier texte.",
+   "diff": "Différences",
+   "ends": "Ils ne diffèrent que par leurs fins de ligne (Windows et Unix)."
   }
  },
  "server": {

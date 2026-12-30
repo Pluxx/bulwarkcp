@@ -2584,7 +2584,8 @@
    "tooLarge": "Una carpeta puede tener como máximo {count} archivos y carpetas. Súbala como zip.",
    "noFolder": "No se pudo crear la carpeta {name}: {reason}",
    "projects": "Proyectos",
-   "toProjects": "Abrir los proyectos"
+   "toProjects": "Abrir los proyectos",
+   "compare": "Comparar"
   },
   "sites.fileSearch": {
    "title": "Buscar texto en archivos",
@@ -6434,6 +6435,15 @@
    "moved": "{name}: puesto {place} de {count}",
    "usual": "Orden habitual",
    "done": "Listo"
+  },
+  "sites.compare": {
+   "title": "Comparar dos archivos",
+   "text": "De {before} a {after}. Las líneas que solo tiene el primer archivo llevan -, las que solo tiene el segundo llevan +.",
+   "swap": "Intercambiar",
+   "close": "Cerrar",
+   "binary": "Al menos uno de ellos no es un archivo de texto.",
+   "diff": "Diferencias",
+   "ends": "Solo se diferencian en los finales de línea (Windows y Unix)."
   }
  },
  "server": {

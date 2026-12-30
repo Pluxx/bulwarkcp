@@ -98,6 +98,21 @@ func TestSSHFolderOfAWorkspaceBelongsToRoot(t *testing.T) {
 	}
 }
 
+// Whoever may only look must not get at sign-ins, keys or running consoles by a filter that a project names.
+func TestWorkspaceReading(t *testing.T) {
+	props := strings.Join(siteops.WorkspaceReading("demo", consoleLimits(t)), "\n") + "\n"
+	for _, want := range []string{"User=a_demo\n", "TemporaryFileSystem=/srv:ro\n", "BindReadOnlyPaths=/srv/agents/demo/work\n", "PrivateNetwork=yes\n", "CapabilityBoundingSet=\n", "AmbientCapabilities=\n", "NoNewPrivileges=yes\n"} {
+		if !strings.Contains(props, want) {
+			t.Errorf("%s is missing", want)
+		}
+	}
+	for _, not := range []string{"ReadWritePaths=", "BindPaths=", "CAP_"} {
+		if strings.Contains(props, not) {
+			t.Errorf("%s is there", not)
+		}
+	}
+}
+
 // What a hijacked agent must not get at.
 func TestWorkspaceSandbox(t *testing.T) {
 	props := strings.Join(siteops.WorkspaceSandbox("demo", consoleLimits(t)), "\n")

@@ -2584,7 +2584,8 @@
    "tooLarge": "Een map mag maximaal {count} bestanden en mappen bevatten. Upload de map als zip.",
    "noFolder": "De map {name} kon niet worden aangemaakt: {reason}",
    "projects": "Projecten",
-   "toProjects": "Projecten openen"
+   "toProjects": "Projecten openen",
+   "compare": "Vergelijken"
   },
   "sites.fileSearch": {
    "title": "Tekst zoeken in bestanden",
@@ -6434,6 +6435,15 @@
    "moved": "{name}: plaats {place} van {count}",
    "usual": "Gebruikelijke volgorde",
    "done": "Klaar"
+  },
+  "sites.compare": {
+   "title": "Twee bestanden vergelijken",
+   "text": "Van {before} naar {after}. Regels die alleen in het eerste bestand staan, zijn gemarkeerd met -, regels die alleen in het tweede staan met +.",
+   "swap": "Omwisselen",
+   "close": "Sluiten",
+   "binary": "Minstens een ervan is geen tekstbestand.",
+   "diff": "Verschillen",
+   "ends": "Ze verschillen alleen in hun regeleinden (Windows en Unix)."
   }
  },
  "server": {

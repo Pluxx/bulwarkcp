@@ -198,6 +198,9 @@ func (s *Server) CreateConsole(ctx context.Context, in apigen.CreateConsoleReque
 		if err := validate.LongText(task); err != nil {
 			return nil, badInput("task", "%s", sentence(err))
 		}
+		if err := s.recentlyConfirmed(ctx, who(ctx)); err != nil { // like a text for a console that runs
+			return nil, err
+		}
 	}
 	var row db.CodingConsole
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {

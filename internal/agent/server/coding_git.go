@@ -50,6 +50,17 @@ func gitIn(ctx context.Context, name, folder, input string, okExit map[int]bool,
 }
 
 func inProject(ctx context.Context, name, folder, input string, okExit map[int]bool, command ...string) (string, error) {
+	return runInProject(ctx, siteops.WorkspaceSandbox, name, folder, input, okExit, command...)
+}
+
+// lookWithGit is for questions that need no confirmation. It has no home folder, so it knows only the settings of the repository.
+func lookWithGit(ctx context.Context, name, folder string, okExit map[int]bool, args ...string) (string, error) {
+	return runInProject(ctx, siteops.WorkspaceReading, name, folder, "", okExit, append([]string{"HOME=/tmp", "git"}, args...)...)
+}
+
+type sandbox func(workspace string, limits coding.Limits) []string
+
+func runInProject(ctx context.Context, box sandbox, name, folder, input string, okExit map[int]bool, command ...string) (string, error) {
 	w, err := findWorkspace(name)
 	if err != nil {
 		return "", err
@@ -60,7 +71,7 @@ func inProject(ctx context.Context, name, folder, input string, okExit map[int]b
 	}
 	work := w.dir + "/work"
 	words := []string{"-C", path.Join(work, folder), "HOME=" + w.dir + "/home", "LANG=C.UTF-8", "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0"}
-	props := append(siteops.WorkspaceSandbox(w.name, coding.LimitsFor(int(memory.total>>20))), "RuntimeMaxSec=900")
+	props := append(box(w.name, coding.LimitsFor(int(memory.total>>20))), "RuntimeMaxSec=900")
 	c := exec.Cmd{Bin: exec.Env, Args: append(words, command...), Dir: work, OKExit: okExit, Log: func(line string) { progress(ctx, "%s", exec.Printable(line)) }}
 	if input != "" {
 		c.Stdin = strings.NewReader(input)
@@ -86,7 +97,7 @@ func (a *Agent) CodingGitClone(ctx context.Context, in ops.CodingGitCloneIn) (ou
 }
 
 func (a *Agent) CodingGitStatus(ctx context.Context, in ops.CodingGitStatusIn) (out ops.CodingGitStatusOut, err error) {
-	text, err := gitIn(ctx, in.Workspace, in.Folder, "", nil, "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "--no-renames", "--untracked-files=normal", "-z")
+	text, err := lookWithGit(ctx, in.Workspace, in.Folder, nil, "-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "--no-renames", "--untracked-files=normal", "-z")
 	if err != nil {
 		return out, err
 	}
@@ -168,7 +179,7 @@ func (a *Agent) CodingGitDiff(ctx context.Context, in ops.CodingGitDiffIn) (out 
 	} else {
 		args = append(args, "HEAD", "--", ":(top,literal)"+in.Path)
 	}
-	text, err := gitIn(ctx, in.Workspace, in.Folder, "", map[int]bool{1: in.Untracked}, args...)
+	text, err := lookWithGit(ctx, in.Workspace, in.Folder, map[int]bool{1: in.Untracked}, args...)
 	if len(text) > maxDiff {
 		text, out.More = text[:maxDiff], true
 	}

@@ -509,6 +509,15 @@ func (s *Server) RollbackSite(ctx context.Context, in apigen.RollbackSiteRequest
 	if validate.ReleaseID(release) != nil {
 		return nil, badInput("release", "Choose one of the listed releases.")
 	}
+	if customer := who(ctx).Customer; customer != nil {
+		first, err := s.Store.Setting(ctx, jobs.SettingBackUpFirst)
+		if err == nil && first == "1" { // it saves a backup, which RunBackup refuses without storage, too
+			err = s.hasStorage(ctx, customer, 0)
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	note(ctx, "release", release)
 	ref, err := s.enqueue(ctx, jobs.Spec{Kind: "site.rollback", Title: "Roll back " + site.Name, Lock: jobs.SiteLock(site.ID), SiteID: &site.ID,
 		Args: jobs.RollbackArgs{SiteID: site.ID, Release: release}})

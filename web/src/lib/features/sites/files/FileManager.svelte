@@ -20,6 +20,7 @@
   import Time from '#lib/ui/Time.svelte';
   import { allowed } from '#lib/session.svelte.ts';
   import { run } from '../actions.ts';
+  import CompareDialog from './CompareDialog.svelte';
   import EntryDialog from './EntryDialog.svelte';
   import Failures, { failuresOf, type Failure } from './Failures.svelte';
   import MoveDialog from './MoveDialog.svelte';
@@ -44,7 +45,7 @@
     putBack: 'Put back', putBackTitle: 'Replace “{path}”?', putBackBody: 'The site has something there already. It is replaced by the one from the backup and cannot be brought back.', putBackDone: '“{path}” is back in its place', putBackNoFolder: 'The folder “{folder}” no longer exists in the site. Create it first, or put the whole folder back.', openFolder: 'Open folder',
     removeTitle: 'Delete “{name}”?', removeFile: 'The file goes to the trash and can be restored for 7 days.', removeFolder: 'The folder and everything in it go to the trash and can be restored for 7 days.', removed: '“{name}” moved to the trash',
     removeManyTitle: 'Delete {count} entries?', removeManyBody: 'They go to the trash and can be restored for 7 days.', removedMany: '{count} entries moved to the trash', forever: 'Delete for good', foreverTitle: 'Delete for good?', foreverBody: 'What you chose is deleted now and cannot be brought back.', deletedForever: 'One entry deleted|{count} entries deleted', trash: 'Trash', notTrashed: 'Some entries could not go to the trash, for example because the disk is full.', deleteAnyway: 'Delete them for good',
-    chosen: 'One entry chosen|{count} entries chosen', tooMany: 'Choose at most 200 at once.', move: 'Move', pack: 'Pack into a zip', clear: 'Choose none', moved: 'One entry moved|{count} entries moved', uploadFolder: 'Upload folder', skipped: 'One name is not allowed and was left out: {names}|{count} names are not allowed and were left out, such as {names}', tooLarge: 'A folder may have at most {count} files and folders. Upload it as a zip instead.', noFolder: 'The folder {name} could not be created: {reason}',
+    chosen: 'One entry chosen|{count} entries chosen', tooMany: 'Choose at most 200 at once.', compare: 'Compare', move: 'Move', pack: 'Pack into a zip', clear: 'Choose none', moved: 'One entry moved|{count} entries moved', uploadFolder: 'Upload folder', skipped: 'One name is not allowed and was left out: {names}|{count} names are not allowed and were left out, such as {names}', tooLarge: 'A folder may have at most {count} files and folders. Upload it as a zip instead.', noFolder: 'The folder {name} could not be created: {reason}',
     replaceTitle: 'Replace existing files?', replaceBody: 'one file with the same name exists in this folder and will be replaced: {names}|{count} files with the same names exist in this folder and will be replaced: {names}', replace: 'Replace', folderClash: 'A folder named “{name}” exists here, so this file was not uploaded.',
     keys: 'Keyboard: arrow keys move, Enter opens, Space chooses, Ctrl+A chooses all, Backspace goes up, F2 renames, Delete deletes, Shift+Delete deletes for good.',
   });
@@ -75,6 +76,12 @@
   let moving = $state.raw<{ folder: string; names: string[] }>();
   let trash = $state(false);
   /** The names that are still there, in the order of the list. */
+  /** Two text files that are chosen, the older one first. */
+  const pair = $derived.by((): [string, string] | undefined => {
+    const [a, b, more] = (query.data?.entries ?? []).filter((entry) => chosen.includes(entry.name)).toSorted((one, other) => one.modified - other.modified);
+    return a && b && !more && editable(a) && editable(b) ? [a.name, b.name] : undefined;
+  });
+  let comparing = $state.raw<{ folder: string; names: [string, string] }>();
   const picked = $derived((query.data?.entries ?? []).filter((entry) => chosen.includes(entry.name)).map((entry) => entry.name));
   $effect(() => {
     void folder;
@@ -301,6 +308,7 @@
   {#if picked.length}
     {const over = $derived(picked.length > 200)}
     <span class="text-xs text-muted" role="status">{over ? t('tooMany') : t('chosen', { count: picked.length })}</span>
+    {#if pair}<button type="button" class="btn btn-sm" onclick={() => (comparing = { folder, names: pair })}><Icon name="file-code" />{t('compare')}</button>{/if}
     <button type="button" class="btn btn-sm" disabled={over} onclick={() => (moving = { folder, names: picked })}><Icon name="arrow-right" />{t('move')}</button>
     <button type="button" class="btn btn-sm" disabled={over} onclick={() => void pack(picked)}><Icon name="archive" />{t('pack')}</button>
     <button type="button" class="btn btn-sm" disabled={over} onclick={() => void remove(picked, folder, false)}><Icon name="trash" />{t('remove')}</button>
@@ -378,6 +386,7 @@
       else if (at === folder) focusNext = nameOf(path);
     }} />
 {/if}
+{#if comparing}<CompareDialog {...comparing} onclose={() => (comparing = undefined)} />{/if}
 {#if moving}{const { folder: at, names } = $derived(moving)}<MoveDialog folder={at} {names} onclose={() => (moving = undefined)} ondone={moved} />{/if}
 {#if trash}<TrashDialog onclose={() => (trash = false)} onrestored={() => void queryClient.invalidateQueries({ queryKey: source.key('files') })} />{/if}
 {#if viewing}{const { entry, path } = $derived(viewing)}{#await import('./ImageView.svelte') then { default: ImageView }}<ImageView name={entry.name} size={entry.size} src={rawUrl(path)} onclose={() => (viewing = undefined)} />{/await}{/if}

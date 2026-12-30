@@ -3,6 +3,19 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.22 (2026-12-30)
+
+### General
+- Findings of a security audit across the last versions are fixed. The file manager compares two files.
+
+### Changes
+- Files: choose two text files and press "Compare" to see what differs. The older one comes first
+
+### Security
+- Agents: looking at "Git changes" could start a program that a project names, with access to the sign-ins and keys of the workspace and to the internet. It now sees only the files of the projects and can't change them
+- Agents: a new console with a first task needs a confirmation, like a text for a running console. API tokens can't give tasks any more
+- Customers with full storage can't go back to an older release while "Back up before changes" is on, because each time would save another backup
+
 ## 0.1.21 (2026-12-30)
 
 ### General
