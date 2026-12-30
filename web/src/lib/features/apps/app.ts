@@ -22,7 +22,7 @@ const t = messages('apps.words', {
   new: 'Not started yet', working: 'In progress', active: 'Running', live: 'Running now', ready: 'Ready to go back to',
   image: 'Enter an image with a tag or a digest, such as ghcr.io/me/app:1.4.', repository: 'Enter an address such as git@github.com:you/shop.git.', ref: 'Enter a branch or tag.', range: 'Enter a whole number from {min} to {max}.',
   health: 'Enter a path such as /health.', inside: 'Enter a path inside the repository.', program: 'Enter the folder of the program, such as ./cmd/server.', password: 'Enter the password or token that belongs to this user name.', user: 'Enter the user name that belongs to this password.',
-  volume: 'A volume needs a name of lowercase letters and digits, and a path such as /data.', volumeTwice: 'Each volume needs a name and a path of its own.', variable: 'A name has only letters, digits and _, and doesn’t start with a digit.', variableTwice: 'Each variable can be there only once.',
+  volume: 'A volume needs a name of lowercase letters, digits and hyphens, and a path such as /data.', volumeTwice: 'Each volume needs a name and a path of its own.', variable: 'A name has only letters, digits and _, and doesn’t start with a digit.', variableTwice: 'Each variable can be there only once.',
 });
 /** Word and sign for the state of an app or of a release. */
 export const stateOf = (state: App['state'] | Release['state']): { state: string; label?: string } =>
@@ -114,7 +114,7 @@ export function problemsOf({ config, commands: _, env, registry_password, reposi
         }),
     port: outside('port', config.port), upload_mb: outside('upload_mb', config.upload_mb), limits: outside('limits', config.limits.memory_mb),
     health_path: !/^\/[A-Za-z0-9._~/%+@-]*$/.test(config.health_path.trim()) && t('health'),
-    volumes: volumes.some(([name, path]) => !/^[a-z][a-z0-9]*$/.test(name) || !/^(?:\/[\w.-]+)+$/.test(path) || path.split('/').includes('..')) ? t('volume') : (twice(volumes.map(([name]) => name)) || twice(volumes.map(([, path]) => path))) && t('volumeTwice'),
+    volumes: volumes.some(([name, path]) => !/^[a-z0-9][a-z0-9-]{0,23}$/.test(name) || !/^(?:\/[\w.-]+)+$/.test(path) || path.split('/').includes('..')) ? t('volume') : (twice(volumes.map(([name]) => name)) || twice(volumes.map(([, path]) => path))) && t('volumeTwice'),
     env: names.some((name) => !/^[A-Za-z_]\w*$/.test(name)) ? t('variable') : twice(names) && t('variableTwice'),
   };
 }

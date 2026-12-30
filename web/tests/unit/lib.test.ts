@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { bytes, duration, metric } from '#lib/format.ts';
+import { bytes, duration, metric, serverMonth } from '#lib/format.ts';
 import { lastErrors } from '#lib/ui/log.ts';
 import { localPath, redirectFor } from '#lib/guard.ts';
 import { addTranslation, messages, setLocale } from '#lib/i18n/index.ts';
@@ -93,4 +93,10 @@ describe('new site', () => {
 test('to explain: the last errors of a log, or its end', () => {
   expect(lastErrors(['ok', '\u001b[31mfatal: a\u001b[0m', '"GET / HTTP/2.0" 502 12', '"GET /404 HTTP/2.0" 200 5', 'Failed b'])).toBe('fatal: a\n"GET / HTTP/2.0" 502 12\nFailed b');
   expect(lastErrors(['a', 'b', 'c'], 2)).toBe('b\nc');
+});
+
+test('a month of the server has its own name in every browser', () => {
+  for (const zone of ['-10:00', '-05:00', '+00:00', '+01:00', '+05:30', '+13:00']) {
+    expect(serverMonth(Date.parse(`2027-01-01T00:00:00${zone}`) / 1000)).toMatchObject({ name: 'January 2027', day: 1 });
+  }
 });

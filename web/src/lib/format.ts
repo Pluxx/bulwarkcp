@@ -29,8 +29,14 @@ export function bytes(value: number): string {
   return `${i === 0 ? number(size) : short(size)} ${BYTE_UNITS[i]}`;
 }
 
-export function month(at: number): string {
-  return memo('m', () => new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric' })).format(at * 1000);
+/** Name and first day of a month that begins at midnight on the server, whose time zone may be any from UTC-10 to UTC+13. */
+export function serverMonth(start: number): { name: string; day: number; date: string } {
+  const at = (start + 13.5 * 3600) * 1000; // the same day in UTC
+  return {
+    name: memo('sm', () => new Intl.DateTimeFormat(currentLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' })).format(at),
+    day: new Date(at).getUTCDate(),
+    date: memo('sd', () => new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeZone: 'UTC' })).format(at),
+  };
 }
 /** API times are Unix seconds. */
 export function dateTime(at: number): string {

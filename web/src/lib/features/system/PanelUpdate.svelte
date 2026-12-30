@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { api, ok } from '#lib/api/client.ts';
+  import { api, ApiError, CancelledError, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { attempt } from '#lib/attempt.ts';
   import { confirmAction } from '#lib/confirm.svelte.ts';
@@ -21,6 +21,7 @@
     file: 'Installed from a file, so it can’t look for new versions itself. To update, install a newer package on the server.',
     update: 'Update BulwarkCP', confirmTitle: 'Update to {version}?', action: 'Update now',
     body: 'Your websites keep running. The panel is away for up to a minute. If the new version doesn’t work, the old one comes back by itself; changes made in the panel during those minutes are then lost.',
+    busyTitle: 'Something is still running', anyway: 'Update anyway', problem: 'The panel can’t see whether there is a new version.',
     running: 'Updating. The panel goes away for a moment and this page continues by itself.',
     prepare: 'Downloading and checking the new version', install: 'Installing', rollback: 'The new version didn’t work. Going back to the old one', report: 'Finishing',
     updated: 'BulwarkCP is now version {version}.', reload: 'Reload the page',
@@ -52,9 +53,14 @@
   }
   async function start(version: string) {
     if (!(await confirmAction({ title: t('confirmTitle', { version }), body: t('body'), action: t('action') }))) return;
+    const send = (force = false) => ok(api.POST('/system/panel-update', { body: { version, ...(force && { force }) } }));
     await attempt(async () => {
       const last = update?.last?.finished_at ?? 0;
-      starter = await startJob(ok(api.POST('/system/panel-update', { body: { version } })), { log: true });
+      starter = await startJob(send().catch(async (error) => {
+        if (!(error instanceof ApiError) || error.code !== 'busy') throw error;
+        if (!(await confirmAction({ title: t('busyTitle'), body: error.message, action: t('anyway'), danger: true }))) throw new CancelledError();
+        return send(true);
+      }), { log: true });
       startedAfter = last;
       void query.refetch(); // begins the polling
     });
@@ -72,6 +78,7 @@
           <p>{t('running')}</p>{#if update.step}<p class="text-muted">{t(update.step)}</p>{/if}
         {:else if finished}
           <Notice type="success">{t('updated', { version: update.installed })} <button type="button" class="link" onclick={() => location.reload()}>{t('reload')}</button></Notice>
+        {:else if update.problem}<Notice type="warning"><p>{t('problem')}</p><p class="break-words text-muted">{update.problem}</p></Notice>
         {:else if !update.repository}<p class="text-muted">{t('file')}</p>
         {:else if update.offered}<p>{t('offered', { version: update.offered })} {#if update.security}<strong>{t('security')}</strong>{/if}</p>
         {:else}<p class="text-muted">{update.checked_at ? t('latest', { when: relative(update.checked_at) }) : t('unchecked')}</p>{/if}

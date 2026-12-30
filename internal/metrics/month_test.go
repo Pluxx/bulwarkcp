@@ -43,6 +43,13 @@ func TestCountTraffic(t *testing.T) {
 		t.Errorf("%+v", m.Months)
 	}
 	last(0, 0)
+	var moved TrafficMonths
+	c.CountTraffic(&moved, 1, at(10))
+	c.CountTraffic(&moved, 1, at(30))
+	c.CountTraffic(&moved, 15, at(30).Add(time.Minute)) // another first day: what came since the 15th is in the month before
+	if got := moved.Months[len(moved.Months)-1]; len(moved.Months) != 2 || got.Since != at(30).Add(time.Minute).Unix() {
+		t.Errorf("%+v", moved.Months)
+	}
 	for month := range 20 {
 		c.CountTraffic(&m, 1, at(1).AddDate(0, month+2, 0))
 	}

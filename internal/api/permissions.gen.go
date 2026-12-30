@@ -608,7 +608,7 @@ var shapePanelBackupPlan = &shape{Fields: map[string]*shape{"enabled": {}, "hour
 
 var shapePanelSettings = &shape{Fields: map[string]*shape{"acme_email": {Max: 200}, "acme_staging": {}, "auto_certificates": {}, "auto_restart_hour": {Min: -1, Max: 23, Number: true}, "auto_security_updates": {}, "back_up_first": {}, "confirm_actions": {}, "hostname": {Max: 253}, "http2": {}, "http3": {}, "languages": {Max: 50, Items: &shape{Max: 10}}, "panel_ips": {Max: 200, Items: &shape{Max: 50}}, "php_way_back": {}, "report": {Enum: []string{"off", "daily", "weekly"}}, "require_2fa": {}, "save_memory": {}, "server_ips": {Max: 10, Items: &shape{Max: 50}}, "sign_in_alerts": {}}}
 
-var shapePanelUpdateInput = &shape{Fields: map[string]*shape{"version": {Max: 64}}}
+var shapePanelUpdateInput = &shape{Fields: map[string]*shape{"force": {}, "version": {Max: 64}}}
 
 var shapePanelUpdatePlan = &shape{Fields: map[string]*shape{"automatic": {}, "hour": {Min: 0, Max: 23, Number: true}}}
 

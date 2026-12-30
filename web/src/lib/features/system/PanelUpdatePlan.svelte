@@ -14,7 +14,7 @@
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
 
   const t = messages('system.panelPlan', {
-    automatic: 'Update BulwarkCP automatically', help: 'At night, and only if nothing else is running. If a new version doesn’t work, the old one comes back by itself.',
+    automatic: 'Update BulwarkCP automatically', help: 'At night, after running backups, restores and other work of the panel. Deploys and app updates don’t hold it up, and an update that fixes a security problem waits one day at most. If a new version doesn’t work, the old one comes back by itself.',
     hour: 'Not before', hourHelp: 'By the clock of the server.', save: 'Save', saved: 'Saved', onlyOwner: 'Only an owner can change this.',
   });
   let { plan }: { plan: Schemas['PanelUpdatePlan'] } = $props();

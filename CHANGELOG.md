@@ -3,6 +3,22 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.28 (2026-12-30)
+
+### General
+- The last unread parts went through the audit: container apps, charts, benchmark, repair, modules and the update of the panel. No way around permissions was found.
+
+### Changes
+- "Update BulwarkCP" asks again if a backup, restore, deploy or other job is running, and names it
+- Automatic updates: the text says what holds an update up and what doesn't
+
+### Bug fixes
+- `bulwarkcp restore-panel` also waits for deploys, app updates and other jobs that a site started. It overlooked them
+- Updates: if the list of versions can't be used, the page says so. It said "This is the newest version"
+- Traffic by month: after a change of the first day, the month says since when it is counted. Months have the right name in browsers with another time zone, and a new time zone of the server counts at once
+- Apps from a Git repository: the repository is no longer stored if the app is busy and refuses its other settings
+- Apps: volumes with a hyphen or a digit at the start no longer block their settings
+
 ## 0.1.27 (2026-12-30)
 
 ### General

@@ -15,7 +15,7 @@
   const t = messages('monitoring.trafficPlan', {
     title: 'Count traffic by month', enabled: 'Count the traffic of this server', enabledHelp: 'Takes one small reading a minute. Counting starts now; earlier traffic isn’t known.',
     limit: 'Included traffic in GB', limitHelp: '1 TB is 1000 GB. You get an alert at 80 and at 100 %. Empty means no limit.', badLimit: 'Enter a whole number up to 100000000.',
-    received: 'Received data counts, too', receivedHelp: 'Most hosters count only what the server sends.', day: 'First day of the month', dayHelp: 'The day on which your hoster starts a new month, from 1 to 28.', badDay: 'Enter a day from 1 to 28.',
+    received: 'Received data counts, too', receivedHelp: 'Most hosters count only what the server sends.', day: 'First day of the month', dayHelp: 'The day on which your hoster starts a new month, from 1 to 28. After a change, the current month can start counting again.', badDay: 'Enter a day from 1 to 28.',
     cancel: 'Cancel', save: 'Save', saved: 'Settings saved',
   });
   let { plan, onclose }: { plan: Schemas['TrafficPlan']; onclose: () => void } = $props();

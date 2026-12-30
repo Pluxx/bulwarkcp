@@ -441,7 +441,14 @@ func (s *Server) SetGitDeploy(ctx context.Context, in apigen.SetGitDeployRequest
 	}
 	note(ctx, "repository", c.Repository)
 	note(ctx, "ref", c.Ref)
-	if err := s.Store.Tx(ctx, func(q *db.Queries) error { return saveGitDeploy(ctx, q, site, c) }); err != nil {
+	if err := s.Store.Tx(ctx, func(q *db.Queries) error {
+		if app { // like its settings, which the page saves next
+			if _, _, err := s.idleApp(ctx, q, site.ID, jobs.AppUpdate); err != nil {
+				return err
+			}
+		}
+		return saveGitDeploy(ctx, q, site, c)
+	}); err != nil {
 		return nil, err
 	}
 	out, err := s.gitOutOf(ctx, site, app)

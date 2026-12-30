@@ -89,6 +89,19 @@ test('server: the panel updates itself', async ({ page, start }) => {
   await expectAccessible(page);
 });
 
+test('an update of the panel asks again while a backup runs', async ({ page, start }) => {
+  await start();
+  await page.goto('/system/updates');
+  await page.getByRole('button', { name: 'Update BulwarkCP' }).click();
+  const { csrf } = await (await page.request.get('/api/session')).json();
+  await page.request.post('/api/reauth', { headers: { 'X-CSRF-Token': csrf }, data: { code: '123456' } });
+  expect((await page.request.post('/api/sites/1/backups', { headers: { 'X-CSRF-Token': csrf } })).status()).toBe(202);
+  await dialog(page).getByRole('button', { name: 'Update now' }).click();
+  await expect(dialog(page)).toContainText('the update would cut it off');
+  await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Update BulwarkCP' })).toBeVisible();
+});
+
 test('security: explains, then fixes', async ({ page, start }) => {
   await start();
   await page.goto('/security');

@@ -2949,11 +2949,14 @@
    "rolled_back": "De update naar {version} op {when} werkte niet, dus {from} draait weer.",
    "unchanged": "De update naar {version} op {when} is niet gestart. Er is niets gewijzigd.",
    "broken": "De update naar {version} op {when} is mislukt, en teruggaan ook. Voer “sudo bulwarkcp update” uit op de server.",
-   "reason": "Reden: {reason}"
+   "reason": "Reden: {reason}",
+   "busyTitle": "Er loopt nog iets",
+   "anyway": "Toch bijwerken",
+   "problem": "Het paneel kan niet zien of er een nieuwe versie is."
   },
   "system.panelPlan": {
    "automatic": "BulwarkCP automatisch bijwerken",
-   "help": "'s Nachts, en alleen als er niets anders draait. Als een nieuwe versie niet werkt, komt de oude vanzelf terug.",
+   "help": "’s Nachts, na lopende back-ups, herstelacties en ander werk van het paneel. Deploys en app-updates houden het niet op, en een update die een beveiligingsprobleem oplost, wacht hoogstens een dag. Als een nieuwe versie niet werkt, komt de oude vanzelf terug.",
    "hour": "Niet vóór",
    "hourHelp": "Volgens de klok van de server.",
    "save": "Opslaan",
@@ -5039,7 +5042,7 @@
    "received": "Ontvangen data telt ook mee",
    "receivedHelp": "De meeste hosters tellen alleen wat de server verzendt.",
    "day": "Eerste dag van de maand",
-   "dayHelp": "De dag waarop bij uw hoster een nieuwe maand begint, van 1 tot 28.",
+   "dayHelp": "De dag waarop je hoster een nieuwe maand begint, van 1 tot 28. Na een wijziging kan de telling van de huidige maand opnieuw beginnen.",
    "badDay": "Voer een dag van 1 tot 28 in.",
    "cancel": "Annuleren",
    "save": "Opslaan",
@@ -5770,7 +5773,7 @@
    "program": "Voer de map van het programma in, zoals ./cmd/server.",
    "password": "Voer het wachtwoord of token bij deze gebruikersnaam in.",
    "user": "Voer de gebruikersnaam bij dit wachtwoord in.",
-   "volume": "Een volume heeft een naam van kleine letters en cijfers nodig, en een pad zoals /data.",
+   "volume": "Een volume heeft een naam van kleine letters, cijfers en koppeltekens nodig, en een pad zoals /data.",
    "volumeTwice": "Elk volume heeft een eigen naam en pad nodig.",
    "variable": "Een naam bevat alleen letters, cijfers en _ en begint niet met een cijfer.",
    "variableTwice": "Elke variabele mag maar één keer voorkomen."
@@ -8897,6 +8900,7 @@
   "This restart was canceled or planned anew.": "Deze herstart is geannuleerd of opnieuw gepland.",
   "This rule belongs to a Docker stack. Change the ports of the stack instead.": "Deze regel hoort bij een Docker-stack. Wijzig in plaats daarvan de poorten van de stack.",
   "This runs right now, and a restart would cut it off: {0}. Wait for it, or restart anyway.": "Dit loopt nu en een herstart zou het afbreken: {0}. Wacht tot het klaar is of start toch opnieuw.",
+  "This runs right now, and the update would cut it off: {0}. Wait for it, or update anyway.": "Dit loopt nu en de update zou het afbreken: {0}. Wacht erop of werk toch bij.",
   "This server already has one of this name that doesn't belong to the site. Rename or remove it, then start again.": "Deze server heeft er al een met deze naam die niet bij de site hoort. Hernoem of verwijder die en begin opnieuw.",
   "This server has no SSH server.": "Deze server heeft geen SSH-server.",
   "This server has no known public address. Enter it in the settings.": "Deze server heeft geen bekend openbaar adres. Voer het in bij de instellingen.",

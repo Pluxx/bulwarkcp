@@ -2949,11 +2949,14 @@
    "rolled_back": "{when} 对 {version} 的更新未成功，现已恢复运行 {from}。",
    "unchanged": "{when} 对 {version} 的更新未启动。未做任何更改。",
    "broken": "{when} 对 {version} 的更新失败，回滚也失败了。请在服务器上运行“sudo bulwarkcp update”。",
-   "reason": "原因：{reason}"
+   "reason": "原因：{reason}",
+   "busyTitle": "仍有任务在运行",
+   "anyway": "仍要更新",
+   "problem": "面板无法查看是否有新版本。"
   },
   "system.panelPlan": {
    "automatic": "自动更新 BulwarkCP",
-   "help": "夜间执行，且仅在没有其他任务运行时。如果新版本无法使用，旧版本会自动恢复。",
+   "help": "在夜间，等正在运行的备份、恢复和面板的其他工作结束后进行。部署和应用更新不会推迟它，修复安全问题的更新最多等待一天。如果新版本无法运行，旧版本会自动恢复。",
    "hour": "不早于",
    "hourHelp": "按服务器时间。",
    "save": "保存",
@@ -5039,7 +5042,7 @@
    "received": "接收的数据也计入",
    "receivedHelp": "大多数主机商只计算服务器发送的数据。",
    "day": "每月第一天",
-   "dayHelp": "主机商开始新一个月的日期，1 到 28。",
+   "dayHelp": "主机商开始新月份的日期，1 到 28。更改后，本月的统计可能会重新开始。",
    "badDay": "请输入 1 到 28 之间的日期。",
    "cancel": "取消",
    "save": "保存",
@@ -5770,7 +5773,7 @@
    "program": "请输入程序所在文件夹，例如 ./cmd/server。",
    "password": "请输入此用户名对应的密码或令牌。",
    "user": "请输入此密码对应的用户名。",
-   "volume": "卷需要由小写字母和数字组成的名称，以及类似 /data 的路径。",
+   "volume": "卷需要由小写字母、数字和连字符组成的名称，以及类似 /data 的路径。",
    "volumeTwice": "每个卷都需要独立的名称和路径。",
    "variable": "名称只能包含字母、数字和 _，且不能以数字开头。",
    "variableTwice": "每个变量只能出现一次。"
@@ -8897,6 +8900,7 @@
   "This restart was canceled or planned anew.": "此次重启已取消或已重新计划。",
   "This rule belongs to a Docker stack. Change the ports of the stack instead.": "此规则属于 Docker 堆栈。请改为更改堆栈的端口。",
   "This runs right now, and a restart would cut it off: {0}. Wait for it, or restart anyway.": "此任务正在运行，重启会将其中断：{0}。请等待完成，或仍然重启。",
+  "This runs right now, and the update would cut it off: {0}. Wait for it, or update anyway.": "以下任务正在运行，更新会将其中断：{0}。请等待其结束，或仍要更新。",
   "This server already has one of this name that doesn't belong to the site. Rename or remove it, then start again.": "此服务器上已有一个同名项目，但不属于该网站。请重命名或移除它，然后重新开始。",
   "This server has no SSH server.": "本服务器没有 SSH 服务器。",
   "This server has no known public address. Enter it in the settings.": "此服务器没有已知的公网地址。请在设置中填写。",

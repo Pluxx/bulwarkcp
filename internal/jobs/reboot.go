@@ -35,13 +35,22 @@ type rebootCheckArgs struct {
 
 // ImportantWork names what runs right now and would be left half done by a restart of the server.
 func ImportantWork(ctx context.Context, s *store.Store) ([]string, error) {
+	return workNow(ctx, s, func(kind string) bool { return slices.Contains(worthWaiting, kind) })
+}
+
+// RunningWork also names what a site started, such as a deploy: for actions of a person, who can wait or decide otherwise.
+func RunningWork(ctx context.Context, s *store.Store) ([]string, error) {
+	return workNow(ctx, s, func(kind string) bool { return kind != PingKind && kind != rebootCheck })
+}
+
+func workNow(ctx context.Context, s *store.Store, counts func(kind string) bool) ([]string, error) {
 	running, err := s.ListJobs(ctx, db.ListJobsParams{State: new("running")})
 	if err != nil {
 		return nil, fmt.Errorf("look for running work: %w", err)
 	}
 	var work []string
 	for _, j := range running {
-		if slices.Contains(worthWaiting, j.Kind) {
+		if counts(j.Kind) {
 			work = append(work, j.Title)
 		}
 	}

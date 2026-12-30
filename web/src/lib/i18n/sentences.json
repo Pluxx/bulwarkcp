@@ -2440,6 +2440,7 @@
  "This restart was canceled or planned anew.",
  "This rule belongs to a Docker stack. Change the ports of the stack instead.",
  "This runs right now, and a restart would cut it off: {0}. Wait for it, or restart anyway.",
+ "This runs right now, and the update would cut it off: {0}. Wait for it, or update anyway.",
  "This server already has one of this name that doesn't belong to the site. Rename or remove it, then start again.",
  "This server has no SSH server.",
  "This server has no known public address. Enter it in the settings.",

@@ -2949,11 +2949,14 @@
    "rolled_back": "La actualización a {version} de {when} no funcionó, así que {from} vuelve a estar en ejecución.",
    "unchanged": "La actualización a {version} de {when} no se inició. No se cambió nada.",
    "broken": "La actualización a {version} de {when} falló y tampoco se pudo volver atrás. Ejecute «sudo bulwarkcp update» en el servidor.",
-   "reason": "Motivo: {reason}"
+   "reason": "Motivo: {reason}",
+   "busyTitle": "Todavía hay algo en marcha",
+   "anyway": "Actualizar de todos modos",
+   "problem": "El panel no puede ver si hay una versión nueva."
   },
   "system.panelPlan": {
    "automatic": "Actualizar BulwarkCP automáticamente",
-   "help": "Por la noche y solo si no hay nada en ejecución. Si una nueva versión no funciona, se restaura automáticamente la anterior.",
+   "help": "De noche, después de las copias de seguridad, restauraciones y otros trabajos del panel en curso. Los despliegues y las actualizaciones de apps no la retrasan, y una actualización que corrige un problema de seguridad espera un día como máximo. Si una versión nueva no funciona, la anterior vuelve por sí sola.",
    "hour": "No antes de",
    "hourHelp": "Según el reloj del servidor.",
    "save": "Guardar",
@@ -5039,7 +5042,7 @@
    "received": "Los datos recibidos también cuentan",
    "receivedHelp": "La mayoría de los proveedores solo cuentan lo que envía el servidor.",
    "day": "Primer día del mes",
-   "dayHelp": "El día en que su proveedor empieza un mes nuevo, del 1 al 28.",
+   "dayHelp": "El día en que tu proveedor empieza un mes nuevo, de 1 a 28. Después de un cambio, el mes actual puede empezar a contar de nuevo.",
    "badDay": "Introduzca un día del 1 al 28.",
    "cancel": "Cancelar",
    "save": "Guardar",
@@ -5770,7 +5773,7 @@
    "program": "Introduzca la carpeta del programa, como ./cmd/server.",
    "password": "Introduzca la contraseña o el token de este nombre de usuario.",
    "user": "Introduzca el nombre de usuario de esta contraseña.",
-   "volume": "Un volumen necesita un nombre de letras minúsculas y dígitos, y una ruta como /data.",
+   "volume": "Un volumen necesita un nombre con letras minúsculas, cifras y guiones, y una ruta como /data.",
    "volumeTwice": "Cada volumen necesita un nombre y una ruta propios.",
    "variable": "Un nombre solo contiene letras, dígitos y _, y no empieza por un dígito.",
    "variableTwice": "Cada variable solo puede aparecer una vez."
@@ -8897,6 +8900,7 @@
   "This restart was canceled or planned anew.": "Este reinicio se canceló o se volvió a planificar.",
   "This rule belongs to a Docker stack. Change the ports of the stack instead.": "Esta regla pertenece a un stack de Docker. Cambie los puertos del stack.",
   "This runs right now, and a restart would cut it off: {0}. Wait for it, or restart anyway.": "Esto se está ejecutando ahora mismo y un reinicio lo interrumpiría: {0}. Espere o reinicie de todos modos.",
+  "This runs right now, and the update would cut it off: {0}. Wait for it, or update anyway.": "Esto está en marcha ahora y la actualización lo interrumpiría: {0}. Espera a que termine o actualiza de todos modos.",
   "This server already has one of this name that doesn't belong to the site. Rename or remove it, then start again.": "Este servidor ya tiene una con este nombre que no pertenece al sitio. Cámbiele el nombre o elimínela y empiece de nuevo.",
   "This server has no SSH server.": "Este servidor no tiene servidor SSH.",
   "This server has no known public address. Enter it in the settings.": "Este servidor no tiene una dirección pública conocida. Introdúzcala en los ajustes.",

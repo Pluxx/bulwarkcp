@@ -8628,6 +8628,8 @@ export interface components {
         PanelUpdateInput: {
             /** @description The offered version */
             version: string;
+            /** @description Also while jobs run, which the update cuts off */
+            force?: boolean;
         };
         PanelUpdate: {
             installed: string;
@@ -8641,6 +8643,8 @@ export interface components {
              * @description 0: not yet
              */
             checked_at: number;
+            /** @description Why the last look found no usable list of versions */
+            problem: string;
             running: boolean;
             /** @enum {string} */
             step: "" | "prepare" | "install" | "rollback" | "report";

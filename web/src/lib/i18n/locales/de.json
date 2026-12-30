@@ -2949,11 +2949,14 @@
    "rolled_back": "Das Update auf {version} am {when} funktionierte nicht, daher läuft wieder {from}.",
    "unchanged": "Das Update auf {version} am {when} wurde nicht gestartet. Es wurde nichts geändert.",
    "broken": "Das Update auf {version} am {when} ist fehlgeschlagen, und auch die Rückkehr ist gescheitert. Führen Sie auf dem Server „sudo bulwarkcp update“ aus.",
-   "reason": "Grund: {reason}"
+   "reason": "Grund: {reason}",
+   "busyTitle": "Etwas läuft noch",
+   "anyway": "Trotzdem aktualisieren",
+   "problem": "Das Panel kann nicht sehen, ob es eine neue Version gibt."
   },
   "system.panelPlan": {
    "automatic": "BulwarkCP automatisch aktualisieren",
-   "help": "Nachts und nur, wenn nichts anderes läuft. Funktioniert eine neue Version nicht, kehrt die alte von selbst zurück.",
+   "help": "Nachts, nach laufenden Backups, Wiederherstellungen und anderer Arbeit des Panels. Deploys und App-Updates halten es nicht auf, und ein Update, das ein Sicherheitsproblem behebt, wartet höchstens einen Tag. Wenn eine neue Version nicht funktioniert, kommt die alte von selbst zurück.",
    "hour": "Nicht vor",
    "hourHelp": "Nach der Uhr des Servers.",
    "save": "Speichern",
@@ -5039,7 +5042,7 @@
    "received": "Empfangene Daten zählen mit",
    "receivedHelp": "Die meisten Hoster zählen nur, was der Server sendet.",
    "day": "Erster Tag des Monats",
-   "dayHelp": "Der Tag, an dem beim Hoster ein neuer Monat beginnt, von 1 bis 28.",
+   "dayHelp": "Der Tag, an dem beim Hoster ein neuer Monat beginnt, von 1 bis 28. Nach einer Änderung kann die Zählung des laufenden Monats neu beginnen.",
    "badDay": "Einen Tag von 1 bis 28 eingeben.",
    "cancel": "Abbrechen",
    "save": "Speichern",
@@ -5770,7 +5773,7 @@
    "program": "Geben Sie den Ordner des Programms ein, etwa ./cmd/server.",
    "password": "Geben Sie das Passwort oder Token zu diesem Benutzernamen ein.",
    "user": "Geben Sie den Benutzernamen zu diesem Passwort ein.",
-   "volume": "Ein Volume braucht einen Namen aus Kleinbuchstaben und Ziffern und einen Pfad wie /data.",
+   "volume": "Ein Volume braucht einen Namen aus Kleinbuchstaben, Ziffern und Bindestrichen und einen Pfad wie /data.",
    "volumeTwice": "Jedes Volume braucht einen eigenen Namen und Pfad.",
    "variable": "Ein Name besteht nur aus Buchstaben, Ziffern und _ und beginnt nicht mit einer Ziffer.",
    "variableTwice": "Jede Variable darf nur einmal vorkommen."
@@ -8897,6 +8900,7 @@
   "This restart was canceled or planned anew.": "Dieser Neustart wurde abgebrochen oder neu geplant.",
   "This rule belongs to a Docker stack. Change the ports of the stack instead.": "Diese Regel gehört zu einem Docker-Stack. Stattdessen die Ports des Stacks ändern.",
   "This runs right now, and a restart would cut it off: {0}. Wait for it, or restart anyway.": "Dies läuft gerade und würde durch einen Neustart abgebrochen: {0}. Abwarten oder trotzdem neu starten.",
+  "This runs right now, and the update would cut it off: {0}. Wait for it, or update anyway.": "Das läuft gerade, und das Update würde es abbrechen: {0}. Darauf warten oder trotzdem aktualisieren.",
   "This server already has one of this name that doesn't belong to the site. Rename or remove it, then start again.": "Auf diesem Server gibt es schon eine mit diesem Namen, die nicht zur Website gehört. Sie umbenennen oder entfernen und dann neu starten.",
   "This server has no SSH server.": "Dieser Server hat keinen SSH-Server.",
   "This server has no known public address. Enter it in the settings.": "Dieser Server hat keine bekannte öffentliche Adresse. Geben Sie sie in den Einstellungen ein.",

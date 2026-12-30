@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
   import type { Schemas } from '#lib/api/types.ts';
-  import { date, month, traffic } from '#lib/format.ts';
+  import { date, serverMonth, traffic } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { allowed } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
@@ -25,7 +25,7 @@
   ];
 </script>
 
-{#snippet name(row: Month)}{month(row.start)}{#if row.since > row.start}<span class="block text-xs text-muted">{t('since', { date: date(row.since) })}</span>{:else if new Date(row.start * 1000).getDate() > 1}<span class="block text-xs text-muted">{t('from', { date: date(row.start) })}</span>{/if}{/snippet}
+{#snippet name(row: Month)}{const from = $derived(serverMonth(row.start))}{from.name}{#if row.since > row.start}<span class="block text-xs text-muted">{t('since', { date: date(row.since) })}</span>{:else if from.day > 1}<span class="block text-xs text-muted">{t('from', { date: from.date })}</span>{/if}{/snippet}
 {#snippet received(row: Month)}{traffic(row.received)}{/snippet}
 {#snippet sent(row: Month)}{traffic(row.sent)}{/snippet}
 

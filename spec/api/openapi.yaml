@@ -11089,15 +11089,17 @@ components:
       required: [version]
       properties:
         version: {type: string, maxLength: 64, description: The offered version}
+        force: {type: boolean, description: 'Also while jobs run, which the update cuts off'}
     PanelUpdate:
       type: object
-      required: [installed, repository, offered, security, checked_at, running, step, plan]
+      required: [installed, repository, offered, security, checked_at, problem, running, step, plan]
       properties:
         installed: {type: string}
         repository: {type: boolean, description: False when the panel was installed from a file}
         offered: {type: string, description: Empty when nothing newer is known}
         security: {type: boolean}
         checked_at: {type: integer, format: int64, description: '0: not yet'}
+        problem: {type: string, description: Why the last look found no usable list of versions}
         running: {type: boolean}
         step: {type: string, enum: ['', prepare, install, rollback, report]}
         plan: {$ref: '#/components/schemas/PanelUpdatePlan'}

@@ -2949,11 +2949,14 @@
    "rolled_back": "La mise à jour vers {version} ({when}) n’a pas fonctionné ; {from} est de nouveau en service.",
    "unchanged": "La mise à jour vers {version} ({when}) n’a pas démarré. Rien n’a été modifié.",
    "broken": "La mise à jour vers {version} ({when}) a échoué, ainsi que le retour en arrière. Exécutez « sudo bulwarkcp update » sur le serveur.",
-   "reason": "Raison : {reason}"
+   "reason": "Raison : {reason}",
+   "busyTitle": "Quelque chose est encore en cours",
+   "anyway": "Mettre à jour quand même",
+   "problem": "Le panneau ne peut pas voir s’il existe une nouvelle version."
   },
   "system.panelPlan": {
    "automatic": "Mettre à jour BulwarkCP automatiquement",
-   "help": "La nuit, et uniquement si rien d’autre n’est en cours. Si une nouvelle version ne fonctionne pas, l’ancienne revient automatiquement.",
+   "help": "La nuit, après les sauvegardes, restaurations et autres travaux du panneau en cours. Les déploiements et les mises à jour d’applications ne la retardent pas, et une mise à jour qui corrige un problème de sécurité attend un jour au plus. Si une nouvelle version ne fonctionne pas, l’ancienne revient d’elle-même.",
    "hour": "Pas avant",
    "hourHelp": "Selon l’heure du serveur.",
    "save": "Enregistrer",
@@ -5039,7 +5042,7 @@
    "received": "Les données reçues comptent aussi",
    "receivedHelp": "La plupart des hébergeurs ne comptent que ce que le serveur envoie.",
    "day": "Premier jour du mois",
-   "dayHelp": "Le jour où un nouveau mois commence chez votre hébergeur, de 1 à 28.",
+   "dayHelp": "Le jour où votre hébergeur commence un nouveau mois, de 1 à 28. Après une modification, le comptage du mois en cours peut recommencer.",
    "badDay": "Saisissez un jour de 1 à 28.",
    "cancel": "Annuler",
    "save": "Enregistrer",
@@ -5770,7 +5773,7 @@
    "program": "Saisissez le dossier du programme, tel que ./cmd/server.",
    "password": "Saisissez le mot de passe ou le jeton de ce nom d’utilisateur.",
    "user": "Saisissez le nom d’utilisateur de ce mot de passe.",
-   "volume": "Un volume nécessite un nom en minuscules et chiffres, et un chemin tel que /data.",
+   "volume": "Un volume a besoin d’un nom en lettres minuscules, chiffres et traits d’union, et d’un chemin comme /data.",
    "volumeTwice": "Chaque volume nécessite un nom et un chemin distincts.",
    "variable": "Un nom ne contient que des lettres, des chiffres et _, et ne commence pas par un chiffre.",
    "variableTwice": "Chaque variable ne peut figurer qu’une fois."
@@ -8897,6 +8900,7 @@
   "This restart was canceled or planned anew.": "Ce redémarrage a été annulé ou planifié à nouveau.",
   "This rule belongs to a Docker stack. Change the ports of the stack instead.": "Cette règle appartient à un stack Docker. Modifiez plutôt les ports du stack.",
   "This runs right now, and a restart would cut it off: {0}. Wait for it, or restart anyway.": "Ceci s’exécute actuellement et un redémarrage l’interromprait : {0}. Attendez, ou redémarrez quand même.",
+  "This runs right now, and the update would cut it off: {0}. Wait for it, or update anyway.": "Ceci est en cours et la mise à jour l’interromprait : {0}. Attendez la fin ou mettez à jour quand même.",
   "This server already has one of this name that doesn't belong to the site. Rename or remove it, then start again.": "Ce serveur en a déjà une de ce nom qui n’appartient pas au site. Renommez-la ou supprimez-la, puis recommencez.",
   "This server has no SSH server.": "Ce serveur n’a pas de serveur SSH.",
   "This server has no known public address. Enter it in the settings.": "Ce serveur n’a pas d’adresse publique connue. Saisissez-la dans les paramètres.",

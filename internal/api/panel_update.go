@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
@@ -25,6 +26,9 @@ func (s *Server) GetPanelUpdate(ctx context.Context, _ apigen.GetPanelUpdateRequ
 	}
 	if release.Offered != s.Version { // the last look may be older than the last update
 		out.Offered, out.Security = release.Offered, release.Security
+	}
+	if release.Problem != "" {
+		out.Problem = jobs.PanelIndexProblem(release.Problem)
 	}
 	if running != nil {
 		out.Running, out.Step = true, apigen.PanelUpdateStep(running.Step)
@@ -54,7 +58,16 @@ func (s *Server) StartPanelUpdate(ctx context.Context, in apigen.StartPanelUpdat
 	if version == s.Version || version != release.Offered {
 		return nil, problem(http.StatusConflict, "not_offered", "This version isn't offered. Reload the page.")
 	}
+	work, err := jobs.RunningWork(ctx, s.Store)
+	if err != nil {
+		return nil, err
+	}
+	force := deref(in.Body.Force)
+	if len(work) > 0 && !force {
+		return nil, problem(http.StatusConflict, "busy", "This runs right now, and the update would cut it off: %s. Wait for it, or update anyway.", strings.Join(work, ", "))
+	}
 	note(ctx, "version", version)
+	note(ctx, "force", force)
 	ref, err := s.enqueue(ctx, jobs.PanelUpdateSpec(version))
 	return apigen.StartPanelUpdate202JSONResponse(ref), err
 }

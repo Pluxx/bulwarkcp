@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"bulwarkcp/internal/auth"
@@ -53,7 +54,23 @@ func TestPanelUpdate(t *testing.T) {
 	}
 	admin.want(422, "invalid", "POST", path, map[string]any{"version": "0.2.0;reboot"})
 	admin.want(409, "not_offered", "POST", path, map[string]any{"version": "0.3.0"})
-	admin.want(202, "", "POST", path, update)
+	job, err := jobs.Enqueue(t.Context(), a.Store.Queries, a.Box, jobs.Spec{Kind: "site.deploy", Title: "Deploy shop", Args: struct{}{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.exec("UPDATE jobs SET state = 'running' WHERE id = ?", job)
+	if w := admin.do("POST", path, update); w.Code != 409 || !strings.Contains(w.Body.String(), "Deploy shop") {
+		t.Errorf("a deploy would be cut off without a word: %d %s", w.Code, w.Body)
+	}
+	admin.want(202, "", "POST", path, map[string]any{"version": "0.2.0", "force": true})
+	a.exec("DELETE FROM jobs WHERE id = ?", job)
+	agent.set("panel.release", map[string]any{"installed": "test", "repository": true, "problem": "expired"})
+	look()
+	if s := state(); s["problem"] == "" {
+		t.Error("an unusable list of versions looks like the newest version")
+	}
+	agent.set("panel.release", map[string]any{"installed": "test", "repository": true, "offered": "0.2.0", "rollout": 10, "security": true})
+	look()
 
 	write := func(name, text string) {
 		if err := os.WriteFile(filepath.Join(panelupdate.Dir, name), []byte(text), 0o600); err != nil {

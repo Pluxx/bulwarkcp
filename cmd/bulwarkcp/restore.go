@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/server"
 	"bulwarkcp/internal/agent/validate"
@@ -176,6 +177,13 @@ var errWork = errors.New("nothing was changed, because this would be left half d
 
 // noWork keeps the panel from being exchanged in the middle of a job, such as the restore of a site.
 func noWork(ctx context.Context) error {
+	state, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"show", "--property=ActiveState", "--value", "--", "bulwarkcp-worker.service"}})
+	if err != nil {
+		return fmt.Errorf("look for running work: %w", err)
+	}
+	if off := strings.TrimSpace(state); off == "inactive" || off == "failed" {
+		return nil // nothing runs without it, and what it left behind must not block the way back of a broken panel
+	}
 	out, err := server.PanelStep(ctx, "work", nil)
 	if err != nil {
 		return fmt.Errorf("look for running work: %w", err)
@@ -188,7 +196,7 @@ func refuseWork(titles string) error {
 	if titles == "" {
 		return nil
 	}
-	return fmt.Errorf("%w:\n%s\nWait for its end or cancel it in the panel. If it hangs: systemctl restart bulwarkcp-worker", errWork, titles)
+	return fmt.Errorf("%w:\n%s\nWait for its end or cancel it in the panel. If it hangs: systemctl stop bulwarkcp-worker, then start again", errWork, titles)
 }
 
 func bringPanelBack(ctx context.Context, ask *prompter, o restoreOptions) error {
@@ -650,7 +658,7 @@ func restoreStep(args []string) error {
 	case args[0] == "used":
 		return printUse(ctx, st)
 	case args[0] == "work":
-		work, err := jobs.ImportantWork(ctx, st)
+		work, err := jobs.RunningWork(ctx, st)
 		for _, title := range work {
 			fmt.Println(oneLine(title))
 		}

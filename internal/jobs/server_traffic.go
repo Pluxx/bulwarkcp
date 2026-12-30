@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/metrics"
 )
 
@@ -79,5 +80,5 @@ func (c *trafficCounter) warn(ctx context.Context, d *Deps, plan metrics.Traffic
 
 func init() {
 	c := &trafficCounter{collector: metrics.New("")}
-	Every("server traffic", time.Minute, func(ctx context.Context, d *Deps) error { return c.count(ctx, d, time.Now()) })
+	Every("server traffic", time.Minute, func(ctx context.Context, d *Deps) error { return c.count(ctx, d, clock.Now()) })
 }

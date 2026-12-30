@@ -2949,11 +2949,14 @@
    "rolled_back": "{when} のバージョン {version} への更新は失敗したため、{from} が再び動作しています。",
    "unchanged": "{when} のバージョン {version} への更新は開始されませんでした。何も変更されていません。",
    "broken": "{when} のバージョン {version} への更新に失敗し、ロールバックにも失敗しました。サーバーで「sudo bulwarkcp update」を実行してください。",
-   "reason": "理由：{reason}"
+   "reason": "理由：{reason}",
+   "busyTitle": "まだ実行中の作業があります",
+   "anyway": "それでも更新",
+   "problem": "新しいバージョンがあるかどうかをパネルが確認できません。"
   },
   "system.panelPlan": {
    "automatic": "BulwarkCP を自動で更新",
-   "help": "夜間に、他の処理が実行されていない場合のみ更新します。新しいバージョンが動作しない場合は、自動的に旧バージョンへ戻ります。",
+   "help": "夜間、実行中のバックアップ、復元、その他のパネルの作業が終わった後に行います。デプロイとアプリの更新では延期されず、セキュリティ上の問題を修正する更新が待つのは最長 1 日です。新しいバージョンが動作しない場合は、自動的に古いバージョンに戻ります。",
    "hour": "この時刻以降",
    "hourHelp": "サーバーの時刻に従います。",
    "save": "保存",
@@ -5039,7 +5042,7 @@
    "received": "受信データも数える",
    "receivedHelp": "多くのホスティング会社では、サーバーが送信した分だけを数えます。",
    "day": "月の最初の日",
-   "dayHelp": "ホスティング会社で新しい月が始まる日（1～28）。",
+   "dayHelp": "ホスティング会社の月が始まる日 (1～28)。変更後は、今月の集計が最初からになることがあります。",
    "badDay": "1～28 の日を入力してください。",
    "cancel": "キャンセル",
    "save": "保存",
@@ -5770,7 +5773,7 @@
    "program": "./cmd/server のように、プログラムのフォルダーを入力してください。",
    "password": "このユーザー名のパスワードまたはトークンを入力してください。",
    "user": "このパスワードのユーザー名を入力してください。",
-   "volume": "ボリュームには、英小文字と数字の名前と、/data のようなパスが必要です。",
+   "volume": "ボリュームには、小文字、数字、ハイフンからなる名前と、/data のようなパスが必要です。",
    "volumeTwice": "ボリュームごとに異なる名前とパスが必要です。",
    "variable": "名前に使えるのは英字、数字、_ のみで、数字で始めることはできません。",
    "variableTwice": "各変数は 1 回だけ指定できます。"
@@ -8897,6 +8900,7 @@
   "This restart was canceled or planned anew.": "この再起動はキャンセルされたか、新たに計画されました。",
   "This rule belongs to a Docker stack. Change the ports of the stack instead.": "このルールは Docker スタックに属しています。代わりにスタックのポートを変更してください。",
   "This runs right now, and a restart would cut it off: {0}. Wait for it, or restart anyway.": "現在実行中で、再起動すると中断されます：{0}。完了を待つか、それでも再起動してください。",
+  "This runs right now, and the update would cut it off: {0}. Wait for it, or update anyway.": "現在実行中で、更新すると中断されます: {0}。終わるまで待つか、それでも更新してください。",
   "This server already has one of this name that doesn't belong to the site. Rename or remove it, then start again.": "このサーバーには、サイトに属さない同じ名前のものがすでにあります。名前を変更するか削除してから、やり直してください。",
   "This server has no SSH server.": "このサーバーには SSH サーバーがありません。",
   "This server has no known public address. Enter it in the settings.": "このサーバーの公開アドレスが不明です。設定で入力してください。",

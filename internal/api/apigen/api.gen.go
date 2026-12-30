@@ -5948,6 +5948,9 @@ type PanelUpdate struct {
 	Offered string          `json:"offered"`
 	Plan    PanelUpdatePlan `json:"plan"`
 
+	// Problem Why the last look found no usable list of versions
+	Problem string `json:"problem"`
+
 	// Repository False when the panel was installed from a file
 	Repository bool            `json:"repository"`
 	Running    bool            `json:"running"`
@@ -5960,6 +5963,9 @@ type PanelUpdateStep string
 
 // PanelUpdateInput defines model for PanelUpdateInput.
 type PanelUpdateInput struct {
+	// Force Also while jobs run, which the update cuts off
+	Force *bool `json:"force,omitempty"`
+
 	// Version The offered version
 	Version string `json:"version"`
 }

@@ -47,6 +47,7 @@ type TrafficMonths struct {
 	Boot   string              `json:"boot"`
 	Cards  map[string][2]int64 `json:"cards"` // nil: counting starts anew
 	Months []TrafficMonth      `json:"months"`
+	At     int64               `json:"at"` // of the last look
 }
 
 func LoadTrafficPlan(ctx context.Context, s *store.Store) (TrafficPlan, error) {
@@ -109,7 +110,7 @@ func (c *Collector) CountTraffic(m *TrafficMonths, startDay int, now time.Time) 
 	start := monthStart(now, startDay).Unix()
 	if n := len(m.Months); n == 0 || start > m.Months[n-1].Start+change {
 		since := start
-		if m.Cards == nil {
+		if m.Cards == nil || m.At > start { // or somebody chose another first day: the bytes since then are in the month before
 			since = now.Unix()
 		}
 		m.Months = append(m.Months, TrafficMonth{Start: start, Since: since})
@@ -118,7 +119,7 @@ func (c *Collector) CountTraffic(m *TrafficMonths, startDay int, now time.Time) 
 	last := &m.Months[len(m.Months)-1]
 	last.Received += received
 	last.Sent += sent
-	m.Boot, m.Cards = boot, cards
+	m.Boot, m.Cards, m.At = boot, cards, now.Unix()
 }
 
 // cardTotals leaves out loopback, containers and links built on a card, whose traffic passes the card anyway.
