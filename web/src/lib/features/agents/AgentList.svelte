@@ -106,7 +106,7 @@
                 {:else}<button type="button" class="btn btn-sm" aria-label={t('tokenLabel', { name: agent.name })} onclick={() => renew(agent)}>{t('token')}</button>{/if}
                 <Menu
                   label={t('more', { name: agent.name })}
-                  items={[{ label: t('edit'), icon: 'pencil', run: () => (editing = { agent }) }, ...(agent.has_token ? [{ label: t('disconnect'), icon: 'plug' as const, run: () => void disconnect(agent) }] : []), { label: t('remove'), icon: 'trash', danger: true, separated: true, run: () => void remove(agent) }]}
+                  items={[{ label: t('edit'), icon: 'pencil', run: () => (editing = { agent }) }, ...(agent.has_token ? [{ label: t('disconnect'), icon: 'offline' as const, run: () => void disconnect(agent) }] : []), { label: t('remove'), icon: 'trash', danger: true, separated: true, run: () => void remove(agent) }]}
                 />
               {/if}
             </li>

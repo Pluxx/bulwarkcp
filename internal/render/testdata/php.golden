@@ -33,6 +33,7 @@ server {
     location / {
         return 301 https://example.com$request_uri;
     }
+    add_header Strict-Transport-Security $bcp_hsts always;
 }
 server {
     listen 443 ssl;

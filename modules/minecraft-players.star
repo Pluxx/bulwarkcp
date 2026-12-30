@@ -624,7 +624,7 @@ def tick(ctx):
     if same_day:
         played = {key: entry for key, entry in old["p"].items() if limit_of(s, key)}
     passed = min(max(0, ctx.now - old.get("t", ctx.now)), GAP)
-    kicks, warnings, stay = [], [], []
+    kicks, due, stay = [], [], []
     for name, limit in players:
         key = name.lower()
         if key not in played and len(played) >= MAX_SEEN:
@@ -638,12 +638,14 @@ def tick(ctx):
             stay.append(key)
             if left > WARN:
                 warned = 0
-            elif not warned and len(warnings) < MAX_SENT:
-                warnings.append("tell " + name + " " + say(s, "warn_message", n = (left + 59) // 60))
-                warned = 1
+            elif not warned:
+                due.append((key, "tell " + name + " " + say(s, "warn_message", n = (left + 59) // 60)))
         played[key] = [seconds, warned]
+    warnings = due[:max(MAX_SENT - len(kicks), 0)]  # the others get theirs next time
+    for key, _ in warnings:
+        played[key][1] = 1
     memo = {"d": ctx.today, "t": ctx.now, "on": stay, "p": played} if played else {}
-    return keep(memo = json.encode(memo) if memo else "", commands = [command(s, c) for c in (kicks + warnings)[:MAX_SENT]])
+    return keep(memo = json.encode(memo) if memo else "", commands = [command(s, c) for c in (kicks + [text for _, text in warnings])[:MAX_SENT]])
 
 # Worlds
 

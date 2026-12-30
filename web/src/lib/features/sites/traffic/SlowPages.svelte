@@ -40,7 +40,7 @@
   </div>
   <Load {query} rows={4}>
     {#snippet children({ pages })}
-      <Table label={t('title')} rows={pages} {columns} key={(page) => page.path}>{#snippet empty()}<EmptyState icon="timer" title={t('none')} heading="h3" />{/snippet}</Table>
+      <Table label={t('title')} rows={pages} {columns} key={(page) => page.path}>{#snippet empty()}<EmptyState icon="stopwatch" title={t('none')} heading="h3" />{/snippet}</Table>
     {/snippet}
   </Load>
 </div>

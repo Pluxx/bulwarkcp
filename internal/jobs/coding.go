@@ -127,7 +127,7 @@ func failWorkspace(ctx context.Context, d *Deps, job db.Job) error {
 
 // PublishCoding tells open pages to look again.
 func PublishCoding(ctx context.Context, d *Deps) error {
-	return events.Publish(ctx, d.Store, events.Event{Type: "coding"})
+	return events.Publish(ctx, d.Store, events.Event{Type: "coding", AdminOnly: true})
 }
 
 func init() {

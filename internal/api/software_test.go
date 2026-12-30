@@ -53,7 +53,10 @@ func TestSoftwareAndHardware(t *testing.T) {
 	if networks, _ := hardware["networks"].([]any); len(networks) != 0 {
 		t.Errorf("a viewer sees the network: %v", networks)
 	}
-	memory := hardware["memory"].(map[string]any)
+	if modules := hardware["memory"].(map[string]any)["modules"].([]any); len(modules) != 0 {
+		t.Errorf("a viewer sees the memory modules: %v", modules)
+	}
+	memory := admin.want(200, "", "GET", "/system/hardware", nil)["memory"].(map[string]any)
 	if memory["slots"] != 2.0 || memory["modules"].([]any)[0].(map[string]any)["type"] != "DDR5" || memory["total"] == 0.0 {
 		t.Errorf("memory %v", memory)
 	}

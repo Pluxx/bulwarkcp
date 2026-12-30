@@ -52,7 +52,7 @@
 {/if}
 
 <Section title={t('cache')} text={t('cacheText')}>
-  {#snippet actions()}{#if saved && allowed('clearPageCache')}<button type="button" class="btn btn-sm" onclick={() => clearPageCache(site.id)}><Icon name="rotate-ccw" />{t('clear')}</button>{/if}{/snippet}
+  {#snippet actions()}{#if saved && allowed('clearPageCache')}<button type="button" class="btn btn-sm" onclick={() => clearPageCache(site.id)}><Icon name="eraser" />{t('clear')}</button>{/if}{/snippet}
   <div class="grid gap-4 p-4">
     {#if state === 'on'}<p class="flex items-center gap-1.5 text-[13px]"><Icon name="circle-check" class="text-success" />{t('on')}</p>
     {:else if state}<Notice type="warning">{t(state === 'snippet' && customer ? 'snippetOwn' : state, { tab: t('access') })}</Notice>{/if}

@@ -88,6 +88,8 @@ func TestNamesBelowForeignDomains(t *testing.T) {
 	path := func(id int64) string { return fmt.Sprintf("/sites/%d", id) }
 	dev.want(422, "invalid", "PUT", path(mine), config("login.vapp.test"))
 	dev.want(422, "invalid", "PUT", path(mine), config("big.test")) // its cookies reach api.big.test
+	dev.want(422, "invalid", "PUT", path(mine), config("co.uk"))
+	dev.want(422, "invalid", "PUT", path(mine), config("*.co.uk"))
 	dev.want(202, "", "PUT", path(mine), config("shop.mine.test"))
 	dev.want(202, "", "PUT", path(old), config("old.vapp.test")) // was there before
 	admin.want(202, "", "PUT", path(mine), config("login.vapp.test"))

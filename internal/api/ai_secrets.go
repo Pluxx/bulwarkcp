@@ -57,6 +57,9 @@ func (s *Server) knowSites(ctx context.Context, p *auth.Principal, m *redact.Mas
 			}
 			m.KnowVariable(e.Name, string(value))
 		}
+		if err := s.knowApp(ctx, site.ID, m); err != nil {
+			return err
+		}
 		deploy, err := s.Store.GetGitDeploy(ctx, site.ID)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
@@ -71,6 +74,23 @@ func (s *Server) knowSites(ctx context.Context, p *auth.Principal, m *redact.Mas
 		m.Know(string(secret))
 	}
 	return nil
+}
+
+// knowApp adds the variables of a container app, and its passwords for the registry and the database.
+func (s *Server) knowApp(ctx context.Context, siteID int64, m *redact.Masker) error {
+	app, err := siteApp(ctx, s.Store.Queries, siteID)
+	if err != nil || app == nil {
+		return err
+	}
+	env, err := jobs.OpenAppEnv(s.Box, siteID, app.EnvEnc)
+	for _, e := range env {
+		m.KnowVariable(e.Name, e.Value)
+	}
+	registry, err1 := jobs.OpenAppText(s.Box, jobs.AppRegistryLabel(siteID), app.RegistryEnc)
+	password, err2 := jobs.OpenAppText(s.Box, jobs.AppDatabaseLabel(siteID), app.DatabaseEnc)
+	m.Know(registry)
+	m.Know(password)
+	return errors.Join(err, err1, err2)
 }
 
 func (s *Server) knowDatabases(ctx context.Context, p *auth.Principal, m *redact.Masker) error {
@@ -181,7 +201,11 @@ func (s *Server) knowServer(ctx context.Context, m *redact.Masker) error {
 			m.KnowVariable(e.Name, e.Value)
 		}
 	}
-	return errors.Join(s.knowBackups(ctx, targets, m), s.knowAccounts(ctx, m))
+	others, err := jobs.ServerSecrets(ctx, s.deps())
+	for _, secret := range others {
+		m.Know(secret)
+	}
+	return errors.Join(err, s.knowBackups(ctx, targets, m), s.knowAccounts(ctx, m))
 }
 
 // knowBackups adds the sign-ins at Google and Microsoft and the passwords of ZIP files.

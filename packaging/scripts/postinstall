@@ -12,6 +12,7 @@ install -d -m 0750 -o bulwarkcp -g bulwarkcp /var/lib/bulwarkcp
 if [ ! -s /etc/bulwarkcp/panel.key ]; then
     key=$(head -c 32 /dev/urandom | base64)
     [ ${#key} -eq 44 ]
+    rm -f /etc/bulwarkcp/panel.key.new # an old one could be readable
     (umask 077 && printf '%s\n' "$key" >/etc/bulwarkcp/panel.key.new)
     mv /etc/bulwarkcp/panel.key.new /etc/bulwarkcp/panel.key
 fi

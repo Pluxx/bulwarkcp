@@ -7304,7 +7304,7 @@ type StackPort struct {
 	ContainerPort int  `json:"container_port"`
 	HTTP          bool `json:"http"`
 
-	// Label What the port is for
+	// Label What the port is for, in recipes. Ignored as input
 	Label *string `json:"label,omitempty"`
 	Open  bool    `json:"open"`
 

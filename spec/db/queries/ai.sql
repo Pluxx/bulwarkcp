@@ -78,7 +78,7 @@ FROM change_sets LEFT JOIN ai_agents ON ai_agents.id = change_sets.agent_id LEFT
 -- name: ListChangeSets :many
 SELECT sqlc.embed(change_sets), coalesce(ai_agents.name, '') AS agent, coalesce(jobs.state, '') AS job_state, coalesce(jobs.error, '') AS job_error
 FROM change_sets LEFT JOIN ai_agents ON ai_agents.id = change_sets.agent_id LEFT JOIN jobs ON jobs.id = change_sets.job_id
-WHERE (sqlc.arg(all_sites) = 1 OR change_sets.user_id = sqlc.arg(user_id) OR change_sets.site_id IN (SELECT g.site_id FROM site_grants g WHERE g.user_id = sqlc.arg(user_id)))
+WHERE (sqlc.arg(all_sites) = 1 OR (change_sets.site_id IS NULL AND change_sets.user_id = sqlc.arg(user_id)) OR change_sets.site_id IN (SELECT g.site_id FROM site_grants g WHERE g.user_id = sqlc.arg(user_id)))
   AND (sqlc.narg(state) IS NULL OR change_sets.state = sqlc.narg(state))
 ORDER BY change_sets.id DESC LIMIT 50;
 -- name: ClaimChangeSet :execrows

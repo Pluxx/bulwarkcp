@@ -29,7 +29,7 @@ func (s *Server) GetStackBackupPlan(ctx context.Context, in apigen.GetStackBacku
 
 // losesStackBackups is losesBackups for a stack.
 func losesStackBackups(old db.StackBackupPlan, next db.SetStackBackupPlanParams) bool {
-	return next.KeepDaily < old.KeepDaily || next.KeepWeekly < old.KeepWeekly || next.KeepMonthly < old.KeepMonthly ||
+	return next.TargetID != old.TargetID || next.KeepDaily < old.KeepDaily || next.KeepWeekly < old.KeepWeekly || next.KeepMonthly < old.KeepMonthly ||
 		old.Enabled != 0 && next.Enabled == 0
 }
 

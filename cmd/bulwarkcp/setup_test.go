@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -263,14 +264,19 @@ func TestSetupKeepsAutomaticUpdatesOff(t *testing.T) {
 }
 
 func TestSecretAddressInSetup(t *testing.T) {
-	for answer, want := range map[string]bool{"": false, "y": true} {
+	for answer, want := range map[string]bool{"": true, "n": false} {
 		input := "\nnone\n\n\n\n\n\n\n" + answer + "\n\n"
 		got, err := wizard{in: bufio.NewScanner(strings.NewReader(input)), out: io.Discard, fresh: true}.run(false, false, false)
 		if err != nil || got.Entrance == nil || *got.Entrance != want {
 			t.Errorf("answer %q: %v, %v", answer, got.Entrance, err)
 		}
 	}
-	if c, _, err := parseSetup([]string{"--yes"}); err != nil || c.Entrance != nil {
-		t.Error("a later setup would change the address")
+	for args, want := range map[string]struct{ fresh, later *bool }{
+		"--yes": {new(true), nil}, "--yes --secret-address=false": {new(false), new(false)}, "--yes --secret-address": {new(true), new(true)},
+	} {
+		c, _, err := parseSetup(strings.Fields(args))
+		if fresh, later := c.withDefaults(true).Entrance, c.withDefaults(false).Entrance; err != nil || !reflect.DeepEqual(fresh, want.fresh) || !reflect.DeepEqual(later, want.later) {
+			t.Errorf("%s: %v %v %v", args, fresh, later, err)
+		}
 	}
 }

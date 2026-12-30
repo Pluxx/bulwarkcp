@@ -44,7 +44,7 @@
 <Load {query}>
   {#snippet children(rows)}
     <Table label={t('label')} {rows} {columns} key={(entry) => entry.job.id} filter={rows.length ? t('filter') : undefined} sort={{ key: 'site', down: false }}>
-      {#snippet empty()}<EmptyState icon="clock" title={t('none')} text={t('noneText')}><a class="btn" href="/sites">{t('sites')}</a></EmptyState>{/snippet}
+      {#snippet empty()}<EmptyState icon="calendar-time" title={t('none')} text={t('noneText')}><a class="btn" href="/sites">{t('sites')}</a></EmptyState>{/snippet}
     </Table>
   {/snippet}
 </Load>

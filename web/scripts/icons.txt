@@ -1,8 +1,14 @@
-activity archive arrow-down arrow-left arrow-right arrow-up bell bot box calendar chart=chart-line check chevron-down chevron-left
-chevron-right chevron-up circle-alert circle-check circle-dashed circle-x clock code container copy cpu database download ellipsis
-external-link eye eye-off file=file-text file-code filter fingerprint folder gauge git-branch globe hard-drive history info key=key-round
-layers layout-dashboard link list-checks loader=loader-circle lock log-out logs=scroll-text memory=memory-stick menu message=message-square minus monitor moon
-network panel-left-close panel-left-open pause pencil play plug plus power refresh=refresh-cw rotate-ccw save search server settings=settings-2
-shield=shield-check shield-half sliders=sliders-horizontal smartphone sparkles square sun table terminal=square-terminal thermometer timer trash=trash-2
-triangle-alert upload user users wrench x zap toggle=toggle-right flame=brick-wall-fire certificate=file-badge ban languages clipboard-paste
-docker star star-filled
+activity api archive arrow-down arrow-left arrow-right arrow-up ban bell bot=robot brand-astro brand-drupal brand-golang brand-html5
+brand-minecraft brand-nextcloud brand-nodejs brand-php brand-symfony brand-wordpress calendar calendar-time certificate chart=chart-line
+check chevron-down chevron-left chevron-right chevron-up circle-alert=alert-circle circle-check circle-dashed circle-x clipboard-list
+clipboard-paste=clipboard-text clock clock-cog cloud code components copy cpu database devices docker=brand-docker download ellipsis=dots eraser
+external-link eye eye-off factory=building-factory-2 file=file-text file-code file-zip files filter fingerprint flame=wall folder
+gamepad=device-gamepad-2 gauge git-branch globe=world hard-drive headphones heartbeat history info=info-circle jobs=progress-check key keyboard
+languages=language layout-dashboard link list-checks=list-check loader=loader-2 lock log-out=logout logs mail maintenance=barrier-block memory
+menu=menu-2 message minus monitor=device-desktop moon motion=keyframes move=folder-symlink movie network offline=plug-connected-x package
+panel-left-close=layout-sidebar-left-collapse panel-left-open=layout-sidebar-left-expand pause=player-pause paw pencil photo pin=pinned play=player-play plug
+plus power proxy=arrows-right-left puzzle refresh rename=cursor-text report-search restart=reload rotate-ccw=arrow-back-up rss save=device-floppy
+schema search send server settings shield=shield-check shield-lock shield-search shovel sliders=adjustments-horizontal smartphone=device-mobile sparkles
+square=player-stop star star-filled=filled/star stopwatch sun swords table template terminal=terminal-2 terminal-ai thermometer=temperature timer=hourglass
+toggle=toggle-right trash triangle-alert=alert-triangle unzip=folder-down updates=circle-arrow-up upload user user-plus users variable versions wallet
+world-cog wrench=tool x

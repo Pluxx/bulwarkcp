@@ -20,7 +20,7 @@ done
 sed -e "s|^release_repo=''\$|release_repo='$repo'|" -e "s|^release_fingerprint=''\$|release_fingerprint='$fingerprint'|" packaging/install.sh >"$out/install.sh"
 [[ $(grep -cxF -e "release_repo='$repo'" -e "release_fingerprint='$fingerprint'" "$out/install.sh") == 2 ]] || fail "install.sh has no place for the repository"
 # Every Go module with its checksum, as recorded inside the programs themselves.
-go version -m dist/bulwarkcp dist/bulwarkcp-api dist/bulwarkcp-worker dist/bulwarkcp-agent dist/bulwarkcp-ssh-login "${packs[@]}" >"$out/sbom-go.txt"
+go version -m dist/bulwarkcp dist/bulwarkcp-api dist/bulwarkcp-worker dist/bulwarkcp-agent dist/bulwarkcp-ssh-login dist/bulwarkcp-script dist/bulwarkcp-mail "${packs[@]}" >"$out/sbom-go.txt"
 { echo "https://github.com/Pluxx/ldb $(<packaging/ldb-revision)"; grep -o "https://github.com/masonr.*" packaging/nfpm.yaml; } >"$out/sbom-other.txt"
 (cd web && pnpm sbom --lockfile-only --prod --sbom-format cyclonedx --out "../$out/sbom-web.cdx.json")
 (cd "$out" && sha256sum -- * >SHA256SUMS)

@@ -10,6 +10,7 @@ import (
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/panelupdate"
+	"bulwarkcp/internal/store/db"
 )
 
 func (s *Server) GetPanelUpdate(ctx context.Context, _ apigen.GetPanelUpdateRequestObject) (apigen.GetPanelUpdateResponseObject, error) {
@@ -68,7 +69,7 @@ func (s *Server) StartPanelUpdate(ctx context.Context, in apigen.StartPanelUpdat
 	}
 	note(ctx, "version", version)
 	note(ctx, "force", force)
-	ref, err := s.enqueue(ctx, jobs.PanelUpdateSpec(version))
+	ref, err := s.enqueueOnce(ctx, jobs.PanelUpdateSpec(version), problem(http.StatusConflict, "running", "An update is running already."), func(*db.Queries) error { return nil })
 	return apigen.StartPanelUpdate202JSONResponse(ref), err
 }
 

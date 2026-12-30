@@ -11,7 +11,7 @@
   const query = createQuery(() => appOptions(siteId));
 </script>
 
-<Tile icon="container" label={t('app')} loading={query.isLoading} failed={query.isError} bad={query.data?.app.state === 'failed'}>
+<Tile icon="docker" label={t('app')} loading={query.isLoading} failed={query.isError} bad={query.data?.app.state === 'failed'}>
   {#if query.data}<State {...stateOf(query.data.app.state)} />{/if}
   {#snippet note()}{#if query.data?.app.version}<span class="break-all">{t('version', { version: query.data.app.version })}</span>{' '}{/if}<a class="link" href="/sites/{siteId}/app">{t('open')}</a>{/snippet}
 </Tile>

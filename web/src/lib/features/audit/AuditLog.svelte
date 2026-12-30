@@ -78,7 +78,7 @@
 {#if entries}
   <Table folds={false} label={t('label')} rows={entries} {columns} key={(e) => e.id}>
     {#snippet empty()}
-      <EmptyState icon="list-checks" title={q || site ? t('noMatch') : t('none')}>{#if q || site}<button type="button" class="btn" onclick={clear}>{t('clear')}</button>{/if}</EmptyState>
+      <EmptyState icon="clipboard-list" title={q || site ? t('noMatch') : t('none')}>{#if q || site}<button type="button" class="btn" onclick={clear}>{t('clear')}</button>{/if}</EmptyState>
     {/snippet}
   </Table>
   {#if query.hasNextPage}<div><button type="button" class="btn" disabled={query.isFetchingNextPage} onclick={() => query.fetchNextPage()}>{t('more')}</button></div>{/if}

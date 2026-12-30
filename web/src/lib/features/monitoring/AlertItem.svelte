@@ -33,8 +33,8 @@
       {#if href}<a class="link after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus" {href} onclick={() => { void markRead([alert]); onopen?.(); }}>{alert.title}</a>
       {:else}{alert.title}{/if}
     </svelte:element>
-    {#if !place}<p class="break-words text-muted">{alert.detail}</p>{/if}
-    <p class="mt-0.5 text-xs text-muted"><Time at={alert.opened_at} /></p>
+    {#if place}<p class="mt-0.5 text-xs text-muted"><Time at={alert.opened_at} /></p>
+    {:else}<p class="break-words text-muted">{alert.detail} <span class="text-xs whitespace-nowrap">· <Time at={alert.opened_at} /></span></p>{/if}
   </div>
   {#if children}<div class="relative z-1 flex gap-2 empty:hidden">{@render children()}</div>{/if}
 </li>

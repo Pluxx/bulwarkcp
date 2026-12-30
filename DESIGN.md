@@ -43,6 +43,9 @@ December 2026 it has its own.
 **Logo:** `ui/Logo.svelte` (and `web/static/favicon.svg`, the same drawing): a B with two blocks in its openings. LDB has the same square in dark blue.
 Use it at 28 or 56 px, never mirrored.
 
+**Icons:** outlines from Tabler, 16 px, line 1.75, listed in `web/scripts/icons.txt` (then `pnpm gen`). One sign per meaning: `restart` is not `refresh`, `updates` is not
+`download`. Brand marks only for the product itself. What Tabler lacks (hard drive, memory) is drawn in `web/scripts/icons` on the same 24 px grid. Rows of ten or more tabs have none.
+
 ## Words
 
 One word per thing, in every text of the interface:

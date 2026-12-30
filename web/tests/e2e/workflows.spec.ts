@@ -309,3 +309,19 @@ test('settings: a restart at night and a protocol that is off', async ({ page, s
   await expect(page.getByRole('checkbox', { name: 'HTTP/3' })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Save memory' })).not.toBeChecked();
 });
+
+test('checks in order stay folded, and features can be found by a word', async ({ page, start }) => {
+  await start();
+  await page.goto('/security');
+  await expect(page.getByRole('heading', { name: 'Security updates are waiting' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The firewall is on' })).toHaveCount(0);
+  await page.getByRole('heading', { name: 'In order' }).click();
+  await expect(page.getByRole('heading', { name: 'The firewall is on' })).toBeVisible();
+
+  await page.goto('/settings/features');
+  await page.getByRole('searchbox', { name: 'Find a feature' }).fill('container');
+  await expect(page.getByRole('switch', { name: 'Feature Docker' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Feature Site terminal' })).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Find a feature' }).fill('nothing like this');
+  await expect(page.getByText('No feature matches.')).toBeVisible();
+});

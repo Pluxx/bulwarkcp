@@ -1593,7 +1593,8 @@
    "order": "正常",
    "why": "为何重要",
    "refresh": "重新检查",
-   "unknown": "未知"
+   "unknown": "未知",
+   "orderCount": "{count} 项检查"
   },
   "security.links": {
    "firewall": "打开防火墙",
@@ -1652,8 +1653,6 @@
   },
   "settings.features": {
    "intro": "以下功能均为可选。关闭的功能不会运行，也不占用内存。",
-   "cost": "需要",
-   "installs": "安装内容",
    "toggle": "功能 {title}",
    "busy": "正在更改…",
    "offTitle": "关闭“{title}”？",
@@ -1665,7 +1664,11 @@
    "onlyOwner": "仅所有者可开启或关闭功能。",
    "offMail": "网站将无法再通过您的邮件服务商发送邮件。",
    "offQuota": "文件系统将不再阻止达到限额的网站写入。每小时的统计会继续，所有文件都会保留。",
-   "offCoding": "所有控制台都会立即结束。工作区及其文件、已安装的智能体会保留。"
+   "offCoding": "所有控制台都会立即结束。工作区及其文件、已安装的智能体会保留。",
+   "uses": "需要：{cost}",
+   "adds": "安装：{packages}",
+   "find": "查找功能",
+   "none": "没有匹配的功能。"
   },
   "settings.general": {
    "security": "安全",
@@ -1947,7 +1950,8 @@
    "log": "查看日志",
    "check": "部署后检查",
    "noCheck": "关闭",
-   "by": "由 {author}"
+   "by": "由 {author}",
+   "more": "Git 部署的更多操作"
   },
   "sites.deployKey": {
    "key": "部署密钥",
@@ -6119,9 +6123,7 @@
   "notes.section": {
    "title": "备注和标签",
    "edit": "编辑备注",
-   "none": "暂无备注。",
-   "siteReaders": "对能看到此网站的所有人可见。",
-   "stackReaders": "对能看到此堆栈的所有人可见。"
+   "none": "暂无备注。"
   },
   "notes.filter": {
    "label": "按标签筛选",
@@ -6677,6 +6679,7 @@
   "Back up the panel": "备份面板",
   "Back up {0}": "备份 {0}",
   "Backing up first": "正在先进行备份",
+  "Backing up first, if the app has a backup plan": "如果应用有备份计划，会先进行备份",
   "Backing up the current state": "正在备份当前状态",
   "Backing up the site first": "正在先备份网站",
   "Backup of the Docker stack {0} failed": "Docker 堆栈 {0} 的备份失败",
@@ -6744,6 +6747,7 @@
   "Choose 1 to {0} sites.": "请选择 1 到 {0} 个网站。",
   "Choose 1, 3, 6 or 24 hours.": "请选择 1、3、6 或 24 小时。",
   "Choose 1, 8 or 24 hours, or 0 to end the mute.": "请选择 1、8 或 24 小时，或选择 0 取消静音。",
+  "Choose 5 to 720 minutes.": "请选择 5 到 720 分钟。",
   "Choose Google Drive or OneDrive.": "请选择 Google Drive 或 OneDrive。",
   "Choose MariaDB or PostgreSQL.": "选择 MariaDB 或 PostgreSQL。",
   "Choose STARTTLS or TLS.": "请选择 STARTTLS 或 TLS。",
@@ -6760,7 +6764,7 @@
   "Choose a provider first.": "请先选择提供商。",
   "Choose a role.": "选择角色。",
   "Choose a snapshot from the list.": "从列表中选择快照。",
-  "Choose a time of the day.": "请选择一天中的时间。",
+  "Choose a time of the day.": "请选择时间。",
   "Choose a time that is at least a minute and at most a year from now.": "请选择距现在至少一分钟、最多一年的时间。",
   "Choose all, kernel, signin, panel or a service of this server.": "请选择 all、kernel、signin、panel 或本服务器的某个服务。",
   "Choose an age between one minute and ten years.": "请选择一分钟到十年之间的时长。",
@@ -6982,6 +6986,7 @@
   "Docker is not installed ({0} is missing). Install the Docker component first.": "未安装 Docker（缺少 {0}）。请先安装 Docker 组件。",
   "Docker is on, but {0} stacks did not start. {1}": "Docker 已开启，但有 {0} 个堆栈未启动。{1}",
   "Docker is switched off.": "Docker 已关闭。",
+  "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.": "Docker 已关闭。所有者可以在“设置”的“功能”中开启，届时会自动安装。",
   "Docker is switched off. Switch it on under Settings, Features, then start again.": "Docker 已关闭。请在“设置”的“功能”中开启，然后重新开始。",
   "Docker of the stack {0} doesn't answer.": "堆栈 {0} 的 Docker 没有响应。",
   "Docker stacks that still back up to this target: {0}. Choose another target for them or switch their backups off first.": "仍备份到此目标的 Docker 堆栈：{0}。请先为其选择其他目标，或关闭其备份。",
@@ -8165,8 +8170,8 @@
   "The assistant sends your questions and what it reads for them: names and settings of sites, lines of logs, results of jobs and, if you allow it, files. Known passwords and keys, email and IP addresses are masked first.": "助手会发送您的问题以及为回答而读取的内容：网站的名称和设置、日志行、任务结果，以及在您允许时的文件。已知的密码和密钥、电子邮件地址和 IP 地址会先行遮盖。",
   "The assistant was switched off.": "助手已关闭。",
   "The automatic update of the Docker app {0} failed": "Docker 应用 {0} 的自动更新失败",
+  "The backup before the update failed. An administrator finds the reason in the log of the panel.": "更新前的备份失败。管理员可以在面板日志中找到原因。",
   "The backup can't be read at the moment. Ask your administrator.": "目前无法读取备份。请联系管理员。",
-  "The backup failed: {0}": "备份失败：{0}",
   "The backup has no dump of the database {0}, so nothing was restored. Restore the files under Backups and import the database by hand.": "备份中没有数据库 {0} 的转储，因此未恢复任何内容。请在“备份”中恢复文件，并手动导入数据库。",
   "The backup is kept for good": "备份已永久保留",
   "The backup is unpacked in the site's files, in the hidden folder {0}. The panel removes it after {1} days.": "备份已解压到网站文件中的隐藏文件夹 {0}。面板会在 {1} 天后将其删除。",
@@ -8299,6 +8304,7 @@
   "The file has {0}. The most expected is {1}.": "文件有 {0}。预期最多为 {1}。",
   "The file is larger than the {0} that are left.": "文件大于剩余的 {0}。",
   "The file is missing.": "文件不存在。",
+  "The file may only hold text.": "文件只能包含文本。",
   "The file system doesn't enforce them, for example because the server got another kernel. Switch the feature off and on again under Settings, Features: its job says what is missing.": "文件系统未强制执行限额，例如因为服务器更换了内核。请在“设置 > 功能”中关闭此功能后重新开启：其任务会说明缺少什么。",
   "The file system reported {0} errors. Make a backup now, then check the disk.": "文件系统报告了 {0} 个错误。请立即备份，然后检查磁盘。",
   "The file system that holds /srv/sites can't limit single users. This works with ext4 and XFS, but not in most containers.": "存放 /srv/sites 的文件系统无法限制单个用户。ext4 和 XFS 支持此功能，但大多数容器中不可用。",
@@ -8940,6 +8946,7 @@
   "This site has no page cache.": "此网站没有页面缓存。",
   "This site has no second backup target.": "此网站没有第二个备份目标。",
   "This site has no single backup {0}; reload the list.": "此网站没有唯一对应的备份 {0}，请重新加载列表。",
+  "This site has previews of branches. Only an administrator can change its repository.": "此网站有分支预览。只有管理员可以更改其仓库。",
   "This site has too many notes and kept backups. Remove some first.": "此网站的备注和已保留的备份过多。请先删除一些。",
   "This site has {0} uptime checks already, which is the maximum. Delete one first.": "此网站已有 {0} 个可用性检查，达到上限。请先删除一个。",
   "This site is deployed from Git. Update the packages in the repository, or the next deploy brings the old ones back.": "此网站从 Git 部署。请在仓库中更新软件包，否则下次部署会恢复旧软件包。",

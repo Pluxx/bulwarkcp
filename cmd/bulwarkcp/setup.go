@@ -41,7 +41,7 @@ type choices struct {
 	PanelUpdates *bool // nil: leave it as it is
 	SecondFactor *bool // required at sign-in; nil: leave it as it is
 	Confirm      *bool // nil: leave it as it is
-	Entrance     *bool // secret address; nil: leave it as it is
+	Entrance     *bool // secret address; nil: on for a new server, otherwise as it is
 	Features     []string
 	Languages    []string // packs besides English; nil: leave them as they are
 }
@@ -131,6 +131,9 @@ func (c choices) withDefaults(fresh bool) choices {
 	if c.Firewall == nil {
 		c.Firewall = &fresh
 	}
+	if c.Entrance == nil && fresh {
+		c.Entrance = &fresh
+	}
 	return c
 }
 
@@ -168,7 +171,7 @@ func panelUpdatesOpen(ctx context.Context, p *panel) (bool, error) {
 func parseSetup(args []string) (c choices, ask bool, err error) {
 	f := flag.NewFlagSet("setup", flag.ContinueOnError)
 	packs := f.String("languages", "", "languages of the panel besides English, comma-separated: "+strings.Join(languages.Packs, ", "))
-	yes := f.Bool("yes", false, "don't ask; install the panel, automatic security updates, on a new server also the firewall and fail2ban, and what the other options name")
+	yes := f.Bool("yes", false, "don't ask; install the panel, automatic security updates, on a new server also the firewall, fail2ban and a secret address, and what the other options name")
 	php := f.String("php", "", "PHP versions, comma-separated: "+strings.Join(phpVersions, ", "))
 	f.StringVar(&c.Node, "node", "", "Node.js version: "+strings.Join(nodeVersions, ", "))
 	f.StringVar(&c.Database, "database", "", strings.Join(databases, " or "))
@@ -180,7 +183,7 @@ func parseSetup(args []string) (c choices, ask bool, err error) {
 	autoUpdates := f.Bool("auto-updates", true, "install security updates automatically")
 	panelUpdates := f.Bool("panel-updates", true, "update BulwarkCP itself automatically at night")
 	factor := f.Bool("second-factor", true, "require an authenticator app or passkey at sign-in; false: the password is enough")
-	hidden := f.Bool("secret-address", false, "hide the panel behind a secret address once it can be opened from the internet")
+	hidden := f.Bool("secret-address", true, "hide the panel behind a secret address once it can be opened from the internet; on by default only for a new server")
 	confirm := f.Bool("confirm-actions", true, "ask for the second factor, or the password without one, again before risky actions, not only at sign-in")
 	extra := f.String("features", "", "other features, comma-separated; see: bulwarkcp features")
 	if err := f.Parse(args); err != nil {
@@ -464,7 +467,7 @@ func (w wizard) run(askPanelUpdates, askFactor, askConfirm bool) (c choices, err
 			if !w.fresh {
 				return nil
 			}
-			hidden, err := w.yes("Hide the panel behind a secret address if you open it to the internet later? Strangers then see an empty page.", false)
+			hidden, err := w.yes("Hide the panel behind a secret address if you open it to the internet later? Strangers then see an empty page. \"sudo bulwarkcp entrance\" shows it again.", true)
 			c.Entrance = &hidden
 			return err
 		},

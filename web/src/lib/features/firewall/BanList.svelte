@@ -63,7 +63,7 @@
   <Load {query} rows={3}>
     {#snippet children(report)}
       {#if !report.tools.length}
-        <EmptyState heading="h3" icon="shield" title={t('noTool')} text={t('noToolText')}>
+        <EmptyState heading="h3" icon="ban" title={t('noTool')} text={t('noToolText')}>
           {#if allowed('installComponent')}<a class="btn btn-sm" href="/system/components?tab=tools">{t('install')}</a>{/if}
         </EmptyState>
       {:else}
@@ -74,7 +74,7 @@
         {#if report.bans.length}
           <Table label={t('label')} filter={t('filter')} rows={report.bans} {columns} key={(ban) => `${ban.tool} ${ban.address}`} />
         {:else}
-          <EmptyState heading="h3" icon="shield" title={t('none')} text={t('noneText')} />
+          <EmptyState heading="h3" icon="ban" title={t('none')} text={t('noneText')} />
         {/if}
       {/if}
     {/snippet}

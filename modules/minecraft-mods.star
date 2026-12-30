@@ -540,6 +540,8 @@ def add(s, args):
     plan = new_plan(s)
     put(s, plan, version, title, kind, False)
     unmet = add_needed(s, plan, [project])
+    if len(plan["mods"]) > MAX_MODS:
+        refuse(say(s, "too_many", n = MAX_MODS))
     if unmet:
         refuse(say(s, "warn_needs", name = unmet[0][0], need = unmet[0][1]))
     known = [(a["p"], b["p"]) for a, b in conflicts(by_project(s["mods"]))]

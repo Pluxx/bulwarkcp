@@ -56,7 +56,7 @@
           <option value="">{t('all')}</option><option value="running">{t('running')}</option><option value="failed">{t('failed')}</option><option value="done">{t('done')}</option>
         </select>
       {/snippet}
-      {#snippet empty()}<EmptyState icon="layers" title={t('none')} text={t('noneText')} />{/snippet}
+      {#snippet empty()}<EmptyState icon="jobs" title={t('none')} text={t('noneText')} />{/snippet}
     </Table>
     {#if query.hasNextPage}<div><button type="button" class="btn" disabled={query.isFetchingNextPage} onclick={() => query.fetchNextPage()}>{t('more')}</button></div>{/if}
   {:else if query.isError}

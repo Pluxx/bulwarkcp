@@ -1593,7 +1593,8 @@
    "order": "정상",
    "why": "중요한 이유",
    "refresh": "다시 확인",
-   "unknown": "알 수 없음"
+   "unknown": "알 수 없음",
+   "orderCount": "검사 {count}개"
   },
   "security.links": {
    "firewall": "방화벽 열기",
@@ -1652,8 +1653,6 @@
   },
   "settings.features": {
    "intro": "이곳의 모든 기능은 선택 사항입니다. 꺼진 기능은 아무것도 실행하지 않으며 메모리도 사용하지 않습니다.",
-   "cost": "필요",
-   "installs": "설치 항목",
    "toggle": "{title} 기능",
    "busy": "변경 중…",
    "offTitle": "“{title}” 기능을 끌까요?",
@@ -1665,7 +1664,11 @@
    "onlyOwner": "기능은 소유자만 켜거나 끌 수 있습니다.",
    "offMail": "사이트가 더 이상 메일 제공업체를 통해 메일을 보낼 수 없습니다.",
    "offQuota": "파일 시스템이 더 이상 한도에 도달한 사이트를 막지 않습니다. 시간별 집계는 계속되고 모든 파일은 유지됩니다.",
-   "offCoding": "모든 콘솔이 지금 종료됩니다. 워크스페이스와 그 파일, 설치된 에이전트는 유지됩니다."
+   "offCoding": "모든 콘솔이 지금 종료됩니다. 워크스페이스와 그 파일, 설치된 에이전트는 유지됩니다.",
+   "uses": "필요: {cost}",
+   "adds": "설치: {packages}",
+   "find": "기능 찾기",
+   "none": "일치하는 기능이 없습니다."
   },
   "settings.general": {
    "security": "보안",
@@ -1947,7 +1950,8 @@
    "log": "로그 보기",
    "check": "배포 후 확인",
    "noCheck": "끔",
-   "by": "{author} 작성"
+   "by": "{author} 작성",
+   "more": "Git 배포 더보기"
   },
   "sites.deployKey": {
    "key": "배포 키",
@@ -6119,9 +6123,7 @@
   "notes.section": {
    "title": "메모 및 태그",
    "edit": "메모 편집",
-   "none": "아직 메모가 없습니다.",
-   "siteReaders": "이 사이트를 볼 수 있는 모든 사람과 공유됩니다.",
-   "stackReaders": "이 스택을 볼 수 있는 모든 사람과 공유됩니다."
+   "none": "아직 메모가 없습니다."
   },
   "notes.filter": {
    "label": "태그로 필터",
@@ -6677,6 +6679,7 @@
   "Back up the panel": "패널 백업",
   "Back up {0}": "{0} 백업",
   "Backing up first": "먼저 백업하는 중",
+  "Backing up first, if the app has a backup plan": "앱에 백업 계획이 있으면 먼저 백업합니다",
   "Backing up the current state": "현재 상태 백업 중",
   "Backing up the site first": "먼저 사이트를 백업하는 중",
   "Backup of the Docker stack {0} failed": "Docker 스택 {0} 백업에 실패했습니다",
@@ -6744,6 +6747,7 @@
   "Choose 1 to {0} sites.": "사이트를 1~{0}개 선택하십시오.",
   "Choose 1, 3, 6 or 24 hours.": "1, 3, 6 또는 24시간을 선택하십시오.",
   "Choose 1, 8 or 24 hours, or 0 to end the mute.": "1, 8, 24시간 중에서 선택하거나 음소거를 해제하려면 0을 선택하십시오.",
+  "Choose 5 to 720 minutes.": "5~720분을 선택하세요.",
   "Choose Google Drive or OneDrive.": "Google Drive 또는 OneDrive를 선택하세요.",
   "Choose MariaDB or PostgreSQL.": "MariaDB 또는 PostgreSQL을 선택하십시오.",
   "Choose STARTTLS or TLS.": "STARTTLS 또는 TLS를 선택하세요.",
@@ -6760,7 +6764,7 @@
   "Choose a provider first.": "먼저 공급자를 선택하십시오.",
   "Choose a role.": "역할을 선택하십시오.",
   "Choose a snapshot from the list.": "목록에서 스냅샷을 선택하십시오.",
-  "Choose a time of the day.": "하루 중 시각을 선택하십시오.",
+  "Choose a time of the day.": "시각을 선택하세요.",
   "Choose a time that is at least a minute and at most a year from now.": "지금부터 최소 1분, 최대 1년 이내의 시각을 선택하십시오.",
   "Choose all, kernel, signin, panel or a service of this server.": "all, kernel, signin, panel 또는 이 서버의 서비스를 선택하세요.",
   "Choose an age between one minute and ten years.": "1분에서 10년 사이의 기간을 선택하세요.",
@@ -6982,6 +6986,7 @@
   "Docker is not installed ({0} is missing). Install the Docker component first.": "Docker가 설치되어 있지 않습니다({0} 없음). 먼저 Docker 구성 요소를 설치하세요.",
   "Docker is on, but {0} stacks did not start. {1}": "Docker가 켜져 있지만 스택 {0}개가 시작되지 않았습니다. {1}",
   "Docker is switched off.": "Docker가 꺼져 있습니다.",
+  "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.": "Docker가 꺼져 있습니다. 소유자가 설정의 기능에서 켤 수 있으며, 그때 설치됩니다.",
   "Docker is switched off. Switch it on under Settings, Features, then start again.": "Docker가 꺼져 있습니다. 설정, 기능에서 켠 후 다시 시작하십시오.",
   "Docker of the stack {0} doesn't answer.": "스택 {0}의 Docker가 응답하지 않습니다.",
   "Docker stacks that still back up to this target: {0}. Choose another target for them or switch their backups off first.": "아직 이 대상에 백업하는 Docker 스택: {0}. 먼저 다른 대상을 선택하거나 백업을 끄십시오.",
@@ -8165,8 +8170,8 @@
   "The assistant sends your questions and what it reads for them: names and settings of sites, lines of logs, results of jobs and, if you allow it, files. Known passwords and keys, email and IP addresses are masked first.": "어시스턴트는 질문과 답변을 위해 읽는 내용(사이트의 이름과 설정, 로그 내용, 작업 결과, 허용한 경우 파일)을 전송합니다. 알려진 비밀번호와 키, 이메일 주소, IP 주소는 먼저 마스킹됩니다.",
   "The assistant was switched off.": "어시스턴트가 꺼져 있습니다.",
   "The automatic update of the Docker app {0} failed": "Docker 앱 {0}의 자동 업데이트에 실패했습니다",
+  "The backup before the update failed. An administrator finds the reason in the log of the panel.": "업데이트 전 백업에 실패했습니다. 관리자는 패널 로그에서 원인을 확인할 수 있습니다.",
   "The backup can't be read at the moment. Ask your administrator.": "현재 백업을 읽을 수 없습니다. 관리자에게 문의하십시오.",
-  "The backup failed: {0}": "백업에 실패했습니다: {0}",
   "The backup has no dump of the database {0}, so nothing was restored. Restore the files under Backups and import the database by hand.": "백업에 데이터베이스 {0}의 덤프가 없어 아무것도 복원되지 않았습니다. 백업에서 파일을 복원하고 데이터베이스를 직접 가져오십시오.",
   "The backup is kept for good": "백업이 영구 보관 중입니다",
   "The backup is unpacked in the site's files, in the hidden folder {0}. The panel removes it after {1} days.": "백업이 사이트 파일의 숨김 폴더 {0}에 압축 해제되었습니다. 패널이 {1}일 후 삭제합니다.",
@@ -8299,6 +8304,7 @@
   "The file has {0}. The most expected is {1}.": "파일 크기가 {0}입니다. 예상 최댓값은 {1}입니다.",
   "The file is larger than the {0} that are left.": "파일이 남은 용량 {0}보다 큽니다.",
   "The file is missing.": "파일이 없습니다.",
+  "The file may only hold text.": "파일에는 텍스트만 들어갈 수 있습니다.",
   "The file system doesn't enforce them, for example because the server got another kernel. Switch the feature off and on again under Settings, Features: its job says what is missing.": "서버의 커널이 바뀐 경우 등의 이유로 파일 시스템이 한도를 적용하지 않습니다. 설정 > 기능에서 기능을 껐다가 다시 켜세요. 작업에 무엇이 부족한지 표시됩니다.",
   "The file system reported {0} errors. Make a backup now, then check the disk.": "파일 시스템에서 오류 {0}개를 보고했습니다. 지금 백업한 뒤 디스크를 확인하십시오.",
   "The file system that holds /srv/sites can't limit single users. This works with ext4 and XFS, but not in most containers.": "/srv/sites가 있는 파일 시스템은 개별 사용자를 제한할 수 없습니다. ext4와 XFS에서는 가능하지만 대부분의 컨테이너에서는 불가능합니다.",
@@ -8940,6 +8946,7 @@
   "This site has no page cache.": "이 사이트에는 페이지 캐시가 없습니다.",
   "This site has no second backup target.": "이 사이트에는 두 번째 백업 대상이 없습니다.",
   "This site has no single backup {0}; reload the list.": "이 사이트에서 백업 {0}을(를) 하나로 특정할 수 없습니다. 목록을 새로고침하세요.",
+  "This site has previews of branches. Only an administrator can change its repository.": "이 사이트에는 브랜치 미리보기가 있습니다. 저장소는 관리자만 변경할 수 있습니다.",
   "This site has too many notes and kept backups. Remove some first.": "이 사이트에는 메모와 보관 중인 백업이 너무 많습니다. 먼저 일부를 삭제하십시오.",
   "This site has {0} uptime checks already, which is the maximum. Delete one first.": "이 사이트에는 이미 최대인 {0}개의 가동 확인이 있습니다. 먼저 하나 삭제하세요.",
   "This site is deployed from Git. Update the packages in the repository, or the next deploy brings the old ones back.": "이 사이트는 Git에서 배포됩니다. 저장소에서 패키지를 업데이트하세요. 그렇지 않으면 다음 배포 때 이전 패키지로 돌아갑니다.",

@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"strings"
+	"unicode/utf8"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/api/apigen"
@@ -22,6 +24,9 @@ func (s *Server) SaveStackConfig(ctx context.Context, in apigen.SaveStackConfigR
 	row, file, err := s.stackConfig(ctx, in.ID, in.Body.Path)
 	if err != nil {
 		return nil, err
+	}
+	if strings.ContainsRune(in.Body.Text, 0) || !utf8.ValidString(in.Body.Text) { // the editor could not open it again
+		return nil, badInput("text", "The file may only hold text.")
 	}
 	out, err := s.Agent.StackConfigWrite(agentCtx(ctx), ops.StackConfigWriteIn{
 		Name: row.Name, Volume: file.Volume, Path: file.Path, ETag: in.Body.Etag, Text: []byte(in.Body.Text),

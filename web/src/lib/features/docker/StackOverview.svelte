@@ -26,7 +26,7 @@
   let { stack, owned, recipe, onpasswords }: { stack: Stack; /** Belongs to an app, which looks after its images and domain. */ owned: boolean; recipe?: Recipe; onpasswords: () => void } = $props();
   const firewall = createQuery(() => ({ queryKey: keys.firewall, queryFn: () => ok(api.GET('/firewall')) }));
   const limit = $derived(stack.limits.memory_mb * 1024 ** 2);
-  const icon = (port: Stack['ports'][number]) => (port.http ? 'server' : port.open ? 'globe' : 'lock');
+  const icon = (port: Stack['ports'][number]) => (port.http ? 'plug' : port.open ? 'globe' : 'lock');
 </script>
 
 {#if stack.last_error}<Notice type="error"><span class="break-words">{stack.last_error}</span></Notice>{/if}

@@ -309,5 +309,5 @@ func (s *Server) DeleteFirewallRule(ctx context.Context, in apigen.DeleteFirewal
 }
 
 func (s *Server) firewallChanged(ctx context.Context) error {
-	return events.Publish(ctx, s.Store, events.Event{Type: "firewall", Data: map[string]any{}})
+	return events.Publish(ctx, s.Store, events.Event{Type: "firewall", AdminOnly: true, Data: map[string]any{}})
 }

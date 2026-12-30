@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"bulwarkcp/internal/api/apigen"
@@ -73,11 +74,13 @@ func throughNginx(r *http.Request) bool {
 	return trusted && r.Header.Get("X-Real-IP") != ""
 }
 
+var hookPath = regexp.MustCompile(`^/api/hooks/\d+$`)
+
 // isProgram lets those in that can't open a page first: webhooks, which prove themselves, AI apps while agents are allowed, and scripts
 // with a valid token.
 func (s *Server) isProgram(r *http.Request) bool {
 	switch path := r.URL.Path; {
-	case strings.HasPrefix(path, "/api/hooks/"):
+	case hookPath.MatchString(path): // nothing else below it, or "/api/hooks/../login" would tell strangers of the panel
 		return r.Method == http.MethodPost
 	case path == mcpPath, path == tokenPath, path == serverMetadata, path == resourceMetadata, path == resourceMetadata+mcpPath:
 		return features.Enabled(r.Context(), s.Store, "agents")

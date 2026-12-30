@@ -171,10 +171,10 @@
       entry.dir ? { label: t('open'), icon: 'folder', href: folderUrl(join(folder, entry.name)) } : { label: t('edit'), icon: 'pencil', disabled: !editable(entry), run: () => void goto(editUrl(join(folder, entry.name))) },
       ...(viewable(entry) ? [{ label: t('view'), icon: 'eye' as const, run: () => view(entry) }] : []),
       ...(entry.dir ? [] : [{ label: t('download'), icon: 'download' as const, run: () => download(join(folder, entry.name)) }]),
-      { label: t('rename'), icon: 'arrow-right', hint: 'F2', run: () => ask('rename', entry), separated: true },
+      { label: t('rename'), icon: 'rename', hint: 'F2', run: () => ask('rename', entry), separated: true },
       ...(entry.link ? [] : [{ label: t('permissions'), icon: 'lock' as const, run: () => (dialog = { kind: 'access', folder, entry }) }]),
-      ...(entry.link ? [] : [{ label: t('zip'), icon: 'archive' as const, run: () => void run(source.archive(body(entry))) }]),
-      ...(isZip(entry) ? [{ label: t('unzip'), icon: 'box' as const, run: () => void run(source.extract(body(entry))) }] : []),
+      ...(entry.link ? [] : [{ label: t('zip'), icon: 'file-zip' as const, run: () => void run(source.archive(body(entry))) }]),
+      ...(isZip(entry) ? [{ label: t('unzip'), icon: 'unzip' as const, run: () => void run(source.extract(body(entry))) }] : []),
       { label: t('remove'), icon: 'trash', hint: 'Del', danger: true, run: () => void remove([entry.name], folder, false), separated: true },
       { label: t('forever'), icon: 'x', hint: 'Shift+Del', danger: true, run: () => void remove([entry.name], folder, true) },
     ];
@@ -288,7 +288,7 @@
 {#snippet name(entry: Entry)}
   {const path = $derived(join(folder, entry.name))}
   <span class="flex min-w-0 items-center gap-2">
-    <Icon name={entry.dir ? 'folder' : isZip(entry) ? 'archive' : editable(entry) ? 'file-code' : 'file'} class={entry.dir ? 'text-fg' : 'text-subtle'} />
+    <Icon name={entry.dir ? 'folder' : isZip(entry) ? 'file-zip' : editable(entry) ? 'file-code' : 'file'} class={entry.dir ? 'text-fg' : 'text-subtle'} />
     {#if entry.dir}<a class="file font-medium" data-entry={entry.name} data-folder={path} href={folderUrl(path)} onclick={() => (focusNext = '')}>{entry.name}</a>
     {:else if editable(entry)}<a class="file" data-entry={entry.name} href={editUrl(path)}>{entry.name}</a>
     {:else if viewable(entry)}<button type="button" class="file text-start" data-entry={entry.name} onclick={() => view(entry)}>{entry.name}</button>
@@ -309,8 +309,8 @@
     {const over = $derived(picked.length > 200)}
     <span class="text-xs text-muted" role="status">{over ? t('tooMany') : t('chosen', { count: picked.length })}</span>
     {#if pair}<button type="button" class="btn btn-sm" onclick={() => (comparing = { folder, names: pair })}><Icon name="file-code" />{t('compare')}</button>{/if}
-    <button type="button" class="btn btn-sm" disabled={over} onclick={() => (moving = { folder, names: picked })}><Icon name="arrow-right" />{t('move')}</button>
-    <button type="button" class="btn btn-sm" disabled={over} onclick={() => void pack(picked)}><Icon name="archive" />{t('pack')}</button>
+    <button type="button" class="btn btn-sm" disabled={over} onclick={() => (moving = { folder, names: picked })}><Icon name="move" />{t('move')}</button>
+    <button type="button" class="btn btn-sm" disabled={over} onclick={() => void pack(picked)}><Icon name="file-zip" />{t('pack')}</button>
     <button type="button" class="btn btn-sm" disabled={over} onclick={() => void remove(picked, folder, false)}><Icon name="trash" />{t('remove')}</button>
     <button type="button" class="btn btn-sm" disabled={over} onclick={() => void remove(picked, folder, true)}><Icon name="x" />{t('forever')}</button>
     <button type="button" class="btn btn-ghost btn-sm" onclick={() => (chosen = [])}>{t('clear')}</button>

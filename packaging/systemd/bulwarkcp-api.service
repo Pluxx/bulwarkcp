@@ -30,6 +30,7 @@ NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict
 ProtectHome=yes
+PrivateIPC=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes

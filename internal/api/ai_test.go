@@ -603,3 +603,26 @@ func TestDrafts(t *testing.T) {
 		t.Error("a draft was applied")
 	}
 }
+
+// A proposal shows new values in full, which can be secrets. A leaked token must not read them.
+func TestTokensSeeNoValuesOfAChange(t *testing.T) {
+	a := newTestAPI(t)
+	a.enable("agents")
+	owner := a.as(auth.RoleOwner)
+	site := a.site("mine")
+	agent := owner.robot("ops", askingPolicy)
+	id := agent.propose("set_env", map[string]any{"site_id": site.ID, "body": map[string]any{"name": "KEY", "value": "s3cret"}, "reason": "x"})
+	_, token, err := a.Auth.NewAPIToken(t.Context(), owner.user.ID, nil, "ci", true, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ci := &person{api: a, header: http.Header{"Authorization": {"Bearer " + token}}}
+	for _, path := range []string{"/change-sets", fmt.Sprintf("/change-sets/%d", id)} {
+		if w := owner.do("GET", path, nil); !strings.Contains(w.Body.String(), "s3cret") {
+			t.Errorf("a person must see it: %d %s", w.Code, w.Body)
+		}
+		if w := ci.do("GET", path, nil); w.Code != 200 || strings.Contains(w.Body.String(), "s3cret") {
+			t.Errorf("a token: %d %s", w.Code, w.Body)
+		}
+	}
+}

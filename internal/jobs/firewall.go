@@ -251,7 +251,7 @@ func ConfirmFirewall(ctx context.Context, s *store.Store, agent *ops.Client, tok
 	if err != nil {
 		return err
 	}
-	return events.Publish(ctx, s, events.Event{Type: "firewall", Data: map[string]any{}})
+	return events.Publish(ctx, s, events.Event{Type: "firewall", AdminOnly: true, Data: map[string]any{}})
 }
 
 // syncStackRules opens and closes the ports of stacks at once. Other changed rules still wait for someone to apply them,

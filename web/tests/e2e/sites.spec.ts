@@ -427,7 +427,8 @@ test('several variables are saved at once and Git deploy can be removed', async 
   await expect(page.getByRole('row', { name: /TWO/ })).toBeVisible();
 
   await open(page, '/sites/1/deploy');
-  await page.getByRole('button', { name: 'Remove Git deploy' }).click();
+  await page.getByRole('button', { name: 'More for Git deploy' }).click();
+  await page.getByRole('menuitem', { name: 'Remove Git deploy' }).click();
   await expect(dialog(page)).toContainText('the site keeps running');
   await expectAccessible(page);
   await dialog(page).getByRole('button', { name: 'Remove Git deploy' }).click();

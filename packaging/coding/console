@@ -26,11 +26,11 @@ start)
         sleep 5
         round=0 last=
         while now=$(tmux -S "$socket" display-message -p -t main '#{window_activity}' 2>/dev/null); do
-            [ "$now" = "$last" ] || touch -d "@$now" "$socket.active"
+            [ "$now" = "$last" ] || touch -d "@$now" "$socket.active" 2>/dev/null || break
             last=$now
             if [ $((round % 4)) = 0 ] || [ "$BCP_WAITING" -nt "$socket.screen" ]; then
                 tmux -S "$socket" capture-pane -p -e -t main >"$socket.screen.new" 2>/dev/null || break
-                if cmp -s "$socket.screen.new" "$socket.screen"; then touch "$socket.screen"; else mv "$socket.screen.new" "$socket.screen"; fi
+                if cmp -s "$socket.screen.new" "$socket.screen"; then touch "$socket.screen" && rm -f "$socket.screen.new"; else mv "$socket.screen.new" "$socket.screen"; fi
             fi
             round=$((round + 1))
             sleep 15 &
@@ -47,7 +47,7 @@ run) # inside tmux
     if [ -f "$note" ]; then
         task=$(cat "$note")
         rm -f "$note"
-        task=" $task" # else it could be an option or a command of the tool
+        [ -z "$task" ] || task=" $task" # else it could be an option or a command of the tool
     fi
     for tool in "claude .claude/settings.json" "antigravity .gemini/antigravity-cli/settings.json"; do
         grep -qs '"statusLine"' "$HOME/${tool#* }" || continue # a person's own line stays, and the panel then knows no usage
@@ -58,9 +58,10 @@ run) # inside tmux
     timeout 20 /usr/lib/bulwarkcp/coding/points create start >/dev/null 2>&1 || true
     unset BCP_FOLDER BCP_SILENCE BCP_COMMAND BCP_AGAIN BCP_TASK
     for file in "$HOME"/.variables/*; do # what the panel keeps for all consoles of the workspace
-        case ${file##*/} in "" | *[!A-Z0-9_]* | [0-9]*) continue ;; esac
+        case ${file##*/} in "" | *[!A-Z0-9_]* | [0-9]* | IFS | PATH | HOME | BCP_* | LD_* | TMUX*) continue ;; esac
         [ ! -f "$file" ] || export "${file##*/}=$(cat "$file")"
     done
+    set -f # the commands are split into words, nothing more
     [ -z "$task" ] || exec $command $option "$task"
     if [ -n "$again" ]; then
         began=$(date +%s)

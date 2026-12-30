@@ -81,7 +81,7 @@
         <div class="flex flex-wrap items-center justify-end gap-2">
           <p class="min-w-0 flex-1 basis-60 text-xs text-muted">{t('effect')}</p>
           <button type="button" class="btn btn-sm" disabled={busy || conflict || !dirty} onclick={() => save(false)}>{t('save')}</button>
-          {#if stack.state === 'active'}<button type="button" class="btn btn-sm btn-primary" disabled={busy || conflict} onclick={() => save(true)}><Icon name="refresh" />{t('restart')}</button>{/if}
+          {#if stack.state === 'active'}<button type="button" class="btn btn-sm btn-primary" disabled={busy || conflict} onclick={() => save(true)}><Icon name="restart" />{t('restart')}</button>{/if}
         </div>
       {/if}
     </div>

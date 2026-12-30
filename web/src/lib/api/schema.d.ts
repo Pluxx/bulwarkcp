@@ -7563,7 +7563,7 @@ export interface components {
             protocol: "tcp" | "udp";
             open: boolean;
             http: boolean;
-            /** @description What the port is for */
+            /** @description What the port is for, in recipes. Ignored as input */
             label?: string;
             sources?: string[];
         };

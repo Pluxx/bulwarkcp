@@ -281,6 +281,13 @@ def files_and_database():
         echo 'visits ', $db->query('SELECT count(*) FROM visits')->fetchColumn();""")
     assert visit("shop.test") == ["visits 1", "200"], visit("shop.test")
     owner.call("GET", f"/sites/{sites['shop']}/files/content?path=../../../etc/passwd", want=422)
+    database = next(d for d in owner.call("GET", "/databases") if d["site_id"] == sites["shop"])
+    account = f"'{database['username']}'@'localhost'"
+    sh("mariadb", "-e", f"CREATE ROLE boss; GRANT ALL ON *.* TO boss; GRANT boss TO {account}")
+    assert "administrative rights" in refused(owner.job, "PUT", f"/databases/{database['id']}/password"), "rights from a role are not seen"
+    sh("mariadb", "-e", "DROP ROLE boss")
+    owner.job("PUT", f"/databases/{database['id']}/password")
+    assert visit("shop.test") == ["visits 2", "200"], visit("shop.test")
     assert "GREETING" not in sh("ls", "/srv/sites/shop/app")
     owner.job("PUT", f"/sites/{sites['shop']}/env", {"name": "GREETING", "value": "hello $HOME 'x' \"y\""})
     write("shop", "public/env.php", "<?php echo getenv('GREETING');")
@@ -3319,6 +3326,10 @@ def panel_at_an_address():
         assert owner.call("PUT", "/settings", before | {"hostname": "203.0.113.77", "panel_ips": ["0.0.0.0/0"]}, want=422)["field"] == "hostname"
 
         move(four, ["0.0.0.0/0"])
+        assert [fetch(f"https://{four}{path}")[1] for path in ("/", "/login", "/api/session")] == ["404"] * 3, "strangers see the panel of a new server"
+        secret = re.search(rf"https://{four}/\S+", sh("bulwarkcp", "entrance")).group(0)
+        assert sh("bulwarkcp", "setup-link").startswith(secret) and fetch(secret)[1] == "303"
+        sh("bulwarkcp", "entrance", "off")
         body, code = fetch(f"https://{four}/api/session")
         assert code == "200" and json.loads(body)["passkey_supported"] is False, (code, body)
         assert fetch(f"https://{four}/")[1] == "200"
@@ -3377,6 +3388,7 @@ def panel_at_an_address():
         assert "nginx/placeholder" in default.read_text() and fetch(f"https://[{six}]/", "-k")[1] == "000"
         assert not pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").exists() and not list(pathlib.Path("/etc/bulwarkcp/certs").glob("20*"))
     finally:
+        sh("bulwarkcp", "entrance", "on")  # as after the installation
         if owner.call("GET", "/settings")["hostname"] != before["hostname"]:
             move(before["hostname"], before["panel_ips"])
         until(lambda: not [job for job in owner.call("GET", "/jobs") if job["state"] in ("queued", "running")], 300)  # also a search for updates

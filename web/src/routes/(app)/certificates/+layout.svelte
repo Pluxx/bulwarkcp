@@ -15,7 +15,7 @@
 {#snippet tabs()}
   <Tabs label={t('title')} current={page.url.pathname} items={[
     { id: '/certificates', href: '/certificates', label: t('title'), icon: 'certificate' },
-    { id: '/certificates/dns-accounts', href: '/certificates/dns-accounts', label: t('dns'), icon: 'key' },
+    { id: '/certificates/dns-accounts', href: '/certificates/dns-accounts', label: t('dns'), icon: 'world-cog' },
   ]} />
 {/snippet}
 <PageHeader title={t('title')} tabs={allowed('listDnsAccounts') ? tabs : undefined} />

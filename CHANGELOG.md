@@ -3,6 +3,46 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.33 (2026-12-30)
+
+### General
+- New servers hide the panel behind a secret address from the start.
+- Calmer pages: what is in order steps back, and what needs you comes first.
+- A security audit of sign-in, permissions, jobs, backups and the web interface, and more fixes from the audit before.
+
+### Changes
+- Secret address: on by default on new servers, off with `--secret-address=false`. Servers that exist stay as they are; switch it on under Settings, Access. `sudo bulwarkcp entrance` shows it
+- New icons (Tabler), each one chosen again for what it stands for: marks of WordPress, PHP, Node.js and others, and signs of their own for variables, cron jobs, mail, DNS, updates and agents
+- Security: checks that are in order are folded into one line
+- Features can be searched, and each one takes less room
+- Alerts have their time in the line of the text, tiles and notes of a site lose explanations that said nothing new
+- Sites: all tabs fit in one row on a normal screen
+- Git deploy: "Remove" is in a menu now, away from "Deploy now"
+
+### Bug fixes
+- A failed change of a site also brings back services that start on demand
+- SSH: the check of the settings also understands rules for a port other than 22, and rules that let only some users in
+- Backups: after a change of the place, the state no longer shows the last backup at the old one
+- A second click can no longer start an update of the panel twice
+- Removing the package keeps blocked countries and a firewall change that waits for its confirmation
+- Uploaded savegames that nobody loads are deleted after a while
+
+### Security
+- MariaDB: accounts with rights from a role or on the database of the server itself can't be changed or deleted as if they belonged to a site
+- API tokens no longer see the new values in changes that an AI proposed, which can be secrets
+- Viewers no longer see the arguments of start and worker commands or nginx rules of a site, because they can hold passwords
+- Customers no longer learn from an error where backups are stored
+- An AI app loses its connection when its owner becomes a customer
+- AI agents: a new Compose file, a proxy and more variables that steer programs always need a person. An approval for an hour holds for one variable and one action
+- AI agents: more is masked, such as the passwords of the mail provider, the panel's backup and container apps, keys that a part of a file cuts off, and passwords that contain an address
+- A confirmed identity is needed to delete an alert channel, to delete the database of an app with its settings, to move backups to another place, and always for SSH settings
+- A terminal that was put aside can't be taken back without a confirmation, and a sign-in that a new password ended can't be completed any more
+- Docker can't be installed or started while the feature is off
+- Developers can't add an ending such as co.uk as a domain, or point a site with previews to another repository
+- A new password also ends connected AI apps. The secret address can't be noticed through the address of the webhooks
+- The weekly limit for previews by push also counts for people who are signed in
+- The folder of the panel's own backups is out of reach of site backups from the first run on. Redirecting domains send HSTS, too
+
 ## 0.1.32 (2026-12-30)
 
 ### General

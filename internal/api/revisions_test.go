@@ -505,3 +505,25 @@ func TestUndoOfSomethingLarge(t *testing.T) {
 		t.Errorf("%d redirects", len(c.Redirects))
 	}
 }
+
+// An argument or an nginx rule may hold a password.
+func TestViewerSeesNoArguments(t *testing.T) {
+	a := newTestAPI(t)
+	site, owner := a.phpSite("mine", "8.4", ""), a.as(auth.RoleOwner)
+	owner.changeSite(site, func(c *apigen.SiteConfig) {
+		c.Snippet = "# s3cret"
+		c.Workers = &[]apigen.Worker{{Name: "queue", Command: []string{"php", "--key=s3cret"}, Count: 1, MemoryMb: 128}}
+	})
+	change := fmt.Sprintf("/revisions/%d", owner.history("")[0].ID)
+	for _, path := range []string{sitePathOf(site, ""), change} {
+		if text := a.as(auth.RoleDeveloper, site.ID).do("GET", path, nil).Body.String(); !strings.Contains(text, "s3cret") {
+			t.Errorf("a developer: %s", text)
+		}
+		a.exec("DELETE FROM users WHERE role = 'developer'")
+		viewer := a.as(auth.RoleViewer, site.ID)
+		if w := viewer.do("GET", path, nil); w.Code != 200 || strings.Contains(w.Body.String(), "s3cret") {
+			t.Errorf("a viewer: %d %s", w.Code, w.Body)
+		}
+		a.exec("DELETE FROM users WHERE role = 'viewer'")
+	}
+}

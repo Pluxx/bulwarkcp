@@ -51,10 +51,10 @@
   });
   /** Customers get websites; programs, ports, limits and wildcards are for admins. */
   const customer = isCustomer();
-  const PROGRAMS: [Kind, IconName][] = [['app', 'terminal'], ['go', 'container'], ['proxy', 'arrow-right']];
+  const PROGRAMS: [Kind, IconName][] = [['app', 'brand-nodejs'], ['go', 'brand-golang'], ['proxy', 'proxy']];
   const CHOICES: ['apps' | 'own', [Kind, IconName][]][] = [
-    ['apps', [['wordpress', 'file'], ['typo3', 'file'], ['drupal', 'file'], ['symfony', 'code'], ['astro', 'zap']]],
-    ['own', [['php', 'code'], ['static', 'folder'], ...(customer ? [] : PROGRAMS)]],
+    ['apps', [['wordpress', 'brand-wordpress'], ['typo3', 'template'], ['drupal', 'brand-drupal'], ['symfony', 'brand-symfony'], ['astro', 'brand-astro']]],
+    ['own', [['php', 'brand-php'], ['static', 'brand-html5'], ...(customer ? [] : PROGRAMS)]],
   ];
   const LIMITS = [['memory_mb', 'memory'], ['cpu_percent', 'cpu'], ['tasks', 'tasks']] as const;
   const MORE = ['name', 'php_version', 'docroot', 'database', ...LIMITS.map(([field]) => `limits.${field}`)];
@@ -170,7 +170,7 @@
             <label class="choice">
               <input type="radio" class="checkbox mt-0.5" name="kind" form="new-site" value={kind} bind:group={draft.kind} aria-labelledby="name-{kind}" aria-describedby="kind-{kind}" />
               <span class="min-w-0 flex-1"><span id="name-{kind}" class="block text-[13px] font-medium">{t(kind)}</span><span id="kind-{kind}" class="help mt-0 block max-sm:hidden">{t(`${kind}Text`)}</span></span>
-              <Icon name={icon} class="mt-0.5 text-muted max-sm:hidden" />
+              <Icon name={icon} class="size-6 text-muted max-sm:hidden" />
             </label>
           {/each}
         </div>

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"maps"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -140,7 +141,9 @@ func composePorts(compose string, in []apigen.StackPort) ([]jobs.StackPort, erro
 				if m.port == 0 {
 					out = append(out, storedPort(m.portKey, m.container, m.loopback, apigen.StackPort{}))
 				} else {
-					found[m.portKey] = m
+					if before, twice := found[m.portKey]; !twice || before.loopback { // open on one address is open
+						found[m.portKey] = m
+					}
 				}
 			}
 		}
@@ -191,7 +194,8 @@ func composeMappings(node yaml.Node) []composeMapping {
 		protocol = "tcp"
 	}
 	ip = strings.Trim(ip, "[]")
-	loopback := strings.HasPrefix(ip, "127.") || ip == "::1"
+	address, err := netip.ParseAddr(ip)
+	loopback := err == nil && address.Unmap().IsLoopback()
 	out := []composeMapping{}
 	for port := first; port <= last; port++ {
 		m := composeMapping{portKey{port, protocol}, container, loopback}

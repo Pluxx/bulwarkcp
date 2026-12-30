@@ -46,6 +46,7 @@ func (a *Agent) StackSaveWrite(ctx context.Context, in ops.StackSaveWriteIn) (ou
 			return out, err
 		}
 		dropOldSavegames(time.Now())
+		expireSavegames(savegameLife)
 	}
 	free, err := space(savegames)
 	if err != nil {

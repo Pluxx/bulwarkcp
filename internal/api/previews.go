@@ -312,7 +312,7 @@ func saveBranch(ctx context.Context, q *db.Queries, siteID int64, parent db.GitD
 
 // newPreview stores everything about the site, like CloneSite, and enqueues the job that fills it.
 func (s *Server) newPreview(ctx context.Context, q *db.Queries, parent db.Site, deploy db.GitDeploy, settings apigen.PreviewSettings, branch, actor string) (int64, error) {
-	if err := roomForPreview(ctx, q, parent.ID, settings.Max, who(ctx) == nil); err != nil {
+	if err := roomForPreview(ctx, q, parent.ID, settings.Max, actor == "webhook"); err != nil {
 		return 0, err
 	}
 	originals, err := previewDatabases(ctx, q, parent.ID, settings.Databases)

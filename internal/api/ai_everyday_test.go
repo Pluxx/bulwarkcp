@@ -214,6 +214,12 @@ func TestPrivateFiles(t *testing.T) {
 			t.Errorf("%s behind a link: %s", real, text)
 		}
 	}
+	agent.path = "cfg/config"
+	agent.file = []byte("a: 1\n-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\nhkiG9w0BAQEFAASC\n-----END PRIVATE KEY-----\nserver: 192.0.2.7\n")
+	read["from"] = 3 // the part doesn't show that it is a key
+	if text, _ := r.use("read_file_lines", read); strings.Contains(text, "MIIEvQ") || strings.Contains(text, "hkiG9w") || strings.Contains(text, "192.0.2.7") {
+		t.Errorf("a part of a key: %s", text)
+	}
 }
 
 func TestDiagnosis(t *testing.T) {

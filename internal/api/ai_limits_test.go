@@ -129,9 +129,7 @@ func TestOpenPortsNeedIdentity(t *testing.T) {
 			"ports":   []map[string]any{{"port": port, "container_port": 80, "protocol": "tcp", "open": open, "http": false}},
 		}}
 	}
-	if text, failed := r.use("create_stack", stack("closed", 8090, false)); failed || !strings.Contains(text, "Started") {
-		t.Fatalf("closed port: %s", text)
-	}
+	r.propose("create_stack", stack("closed", 8090, false))    // a Compose file of its own decides what runs
 	id := r.propose("create_stack", stack("open", 8091, true)) // although the policy lets changes run
 	if list := owner.do("GET", "/change-sets?state=pending", nil).Body.String(); !strings.Contains(list, "opens in the firewall: 8091/tcp for everyone") {
 		t.Errorf("the approver doesn't see the port: %s", list)
@@ -188,6 +186,8 @@ func TestAgentCantReadStackSecrets(t *testing.T) {
 	a.exec("UPDATE sessions SET reauth_at = unixepoch()")
 	similar := a.decision(id, true)
 	similar["similar"] = true
+	owner.want(409, "conflict", "POST", decide(id), similar) // each one alone
+	delete(similar, "similar")
 	if got := owner.want(200, "", "POST", decide(id), similar); got["state"] != "applied" {
 		t.Fatalf("%v", got)
 	}
@@ -195,7 +195,7 @@ func TestAgentCantReadStackSecrets(t *testing.T) {
 		t.Error("the approval did nothing")
 	}
 	a.work()
-	r.propose("update_stack", rewrite("nginx:1.31")) // neither does the permission for an hour
+	r.propose("update_stack", rewrite("nginx:1.31"))
 }
 
 func TestSteeringVariablesNeedAPerson(t *testing.T) {
@@ -775,7 +775,8 @@ func TestOwnProgram(t *testing.T) {
 		args map[string]any
 		want bool
 	}{
-		"a new app": {"create_site", config("app", "node"), true}, "a hidden command": {"create_site", config("php", "node"), true}, "a new PHP site": {"create_site", config("php"), false},
+		"a new app": {"create_site", config("app", "node"), true}, "a hidden command": {"create_site", config("php", "node"), true}, "a new PHP site": {"create_site", config("php"), false}, "a proxy": {"create_site", config("proxy"), true},
+		"an HTTP proxy": {"set_env", map[string]any{"body": map[string]any{"name": "https_proxy"}}, true}, "a home": {"set_env", map[string]any{"body": map[string]any{"name": "HOME"}}, true},
 		"running": {"run_cron", nil, false}, "deploying": {"deploy_site", nil, false},
 		"git": {"set_env", map[string]any{"body": map[string]any{"name": "GIT_SSH_COMMAND"}}, true}, "preload": {"set_env", map[string]any{"body": map[string]any{"name": "LD_PRELOAD"}}, true}, "java": {"set_env", map[string]any{"body": map[string]any{"name": "JAVA_TOOL_OPTIONS"}}, true},
 		"python": {"set_env", map[string]any{"body": map[string]any{"name": "PYTHONPATH"}}, true}, "a key": {"set_env", map[string]any{"body": map[string]any{"name": "GEMINI_API_KEY"}}, false}, "a path": {"set_env", map[string]any{"body": map[string]any{"name": "UPLOAD_PATH"}}, false},

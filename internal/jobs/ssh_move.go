@@ -171,7 +171,7 @@ func moveSSHRules(ctx context.Context, s *store.Store, box *secrets.Box) error {
 	if !changed {
 		return nil
 	}
-	return events.Publish(ctx, s, events.Event{Type: "firewall", Data: map[string]any{}})
+	return events.Publish(ctx, s, events.Event{Type: "firewall", AdminOnly: true, Data: map[string]any{}})
 }
 
 func (m SSHMove) applyLoaded(ctx context.Context, q *db.Queries, key string) error {

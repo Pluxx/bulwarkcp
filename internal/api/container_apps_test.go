@@ -320,6 +320,9 @@ func TestChangeApp(t *testing.T) {
 	off := keep(func(c map[string]any) { c["database"] = false })
 	admin.want(409, "delete_database", "PUT", path, off)
 	off["delete_database"] = true
+	a.exec("UPDATE sessions SET reauth_at = 1")
+	admin.want(403, "reauth_required", "PUT", path, off)
+	a.exec("UPDATE sessions SET reauth_at = unixepoch()")
 	admin.want(202, "", "PUT", path, off)
 	if _, args := a.lastJob(); !args.DeleteDatabase || args.Wanted.Config.Database {
 		t.Errorf("%+v", args)

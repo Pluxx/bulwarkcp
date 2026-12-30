@@ -418,7 +418,7 @@ func (s *Server) mayDo(ctx context.Context, req *request, r *http.Request, opera
 // alwaysConfirmed can give somebody lasting access, so an open browser alone is never enough, whatever the setting says.
 var alwaysConfirmed = []string{
 	"TotpDisable", "NewRecoveryCodes", "DeletePasskey", "CreateToken", "InviteUser", "UpdateUser", "DeleteUser", "ResetSecondFactor",
-	"CreateAgent", "UpdateAgent", "CreateAgentToken", "ConnectAgent",
+	"CreateAgent", "UpdateAgent", "CreateAgentToken", "ConnectAgent", "ChangeSSH",
 }
 
 // recentlyConfirmed is also for operations that need a confirmation only in some cases.

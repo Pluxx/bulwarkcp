@@ -51,7 +51,7 @@
   }, ['hostname', 'hour']);
 </script>
 
-{#if system.data && !system.data.reboot_at}<button type="button" class="btn btn-sm" onclick={show}><Icon name="rotate-ccw" />{t('open')}</button>{/if}
+{#if system.data && !system.data.reboot_at}<button type="button" class="btn btn-sm" onclick={show}><Icon name="restart" />{t('open')}</button>{/if}
 {#if open}
   <Dialog title={t('title')} size="sm" onclose={() => (open = false)} onsubmit={form.submit} busy={form.busy}>
     <div class="grid gap-4">

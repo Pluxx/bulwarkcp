@@ -321,6 +321,14 @@ func TestPushedPreviewsAreLimitedPerWeek(t *testing.T) {
 		t.Errorf("%d alerts", n)
 	}
 	a.push(site, secret, branchPush("dev"))
+	// A push stays one when somebody who is signed in sends it.
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(branchPush("dev")))
+	dev := a.as(auth.RoleDeveloper, site.ID)
+	dev.header = http.Header{"X-Hub-Signature-256": {"sha256=" + hex.EncodeToString(mac.Sum(nil))}}
+	if w := dev.do("POST", "/hooks/"+itoa(int(site.ID)), json.RawMessage(branchPush("dev"))); w.Code >= 300 {
+		t.Fatal(w.Code, w.Body)
+	}
 	if n := len(a.previews(admin, site)); n != 0 {
 		t.Fatalf("%d previews past the limit", n)
 	}
@@ -380,4 +388,15 @@ func TestPreviewSettingsLoseTheLiveDatabase(t *testing.T) {
 	if n := a.number("SELECT count(*) FROM sites WHERE parent_id IS NOT NULL AND instr(config, ?) > 0", password); n != 0 {
 		t.Error("the password is in the settings")
 	}
+}
+
+// The branches of another repository would become sites with the secrets of this one.
+func TestOnlyAdminsChangeTheRepositoryBehindPreviews(t *testing.T) {
+	a, _ := newSystemAPI(t)
+	site := a.site("shop")
+	admin, dev := a.as(auth.RoleAdmin), a.as(auth.RoleDeveloper, site.ID)
+	path := sitePathOf(site, "/git")
+	admin.want(200, "", "PUT", path, gitBody(previewRules()))
+	dev.want(403, "forbidden", "PUT", path, gitBody(map[string]any{"repository": "https://github.com/evil/b"}))
+	dev.want(200, "", "PUT", path, gitBody(map[string]any{"ref": "stable"}))
 }

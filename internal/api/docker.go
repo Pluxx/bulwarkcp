@@ -277,6 +277,11 @@ func (spec stackSpec) asksForPerson(old db.Stack) bool {
 	return spec.recipe == "" && (old.Recipe != "" || len(spec.kept) > 0 && (spec.compose != old.Compose || spec.steered))
 }
 
+// runsOther reports whether another Compose file of one's own would run: with any image, and with the volumes of the stack.
+func (spec stackSpec) runsOther(old db.Stack) bool {
+	return spec.recipe == "" && (old.Recipe != "" || spec.compose != old.Compose || spec.steered)
+}
+
 // steersCompose reports whether a variable differs that the text names, or that it hands on with all others.
 func steersCompose(compose string, env, old []ops.Env) bool {
 	passesAll := strings.Contains(compose, "env_file")
@@ -699,7 +704,10 @@ func (s *Server) GetStackLogs(ctx context.Context, in apigen.GetStackLogsRequest
 	shown := mapAll(out.Lines, scrub)
 	if search != "" { // or the search would tell, letter by letter, what the log has in place of a password
 		shown = slices.DeleteFunc(shown, func(line string) bool {
-			_, text, _ := strings.Cut(line, "| ")
+			_, text, named := strings.Cut(line, "| ")
+			if !named {
+				text = line
+			}
 			return !strings.Contains(strings.ToLower(text), strings.ToLower(search))
 		})
 	}

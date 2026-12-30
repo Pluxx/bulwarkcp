@@ -77,7 +77,7 @@ func ownProgram(tool string, args, before map[string]any) bool {
 		}
 		if before == nil {
 			command, _ := config["command"].([]any)
-			return config["kind"] == "app" || len(command) > 0
+			return config["kind"] == "app" || config["kind"] == "proxy" || len(command) > 0
 		}
 		return config["kind"] != before["kind"] || toJSON(config["command"]) != toJSON(before["command"])
 	case "set_env":
@@ -106,7 +106,7 @@ func workerCommands(workers any) (commands []string) {
 }
 
 // programVariable names variables that make a shell or an interpreter run or load something, such as NODE_OPTIONS=--import=data:….
-var programVariable = regexp.MustCompile(`(?i)^(?:PATH|ENV|BASH_ENV|PHPRC|PHP_INI_SCAN_DIR|CLASSPATH|OPENSSL_CONF|(?:PYTHON|PERL5?|RUBY)[A-Z]+|(?:LD|DYLD|BASH_FUNC|PYTHON|RUBY|PERL5|GEM|BUNDLE|NODE|NPM_CONFIG|YARN|BUN|DENO|DOTNET|CORECLR|COMPOSER|GIT)_.*|.*_(?:OPTS|OPTIONS))$`)
+var programVariable = regexp.MustCompile(`(?i)^(?:PATH|HOME|ENV|BASH_ENV|SHELLOPTS|BASHOPTS|PS4|PROMPT_COMMAND|IFS|XDG_[A-Z]+_(?:HOME|DIRS)|PHPRC|PHP_INI_SCAN_DIR|CLASSPATH|OPENSSL_CONF|GCONV_PATH|LOCPATH|(?:HTTPS?|ALL|FTP|NO)_PROXY|SSL_CERT_(?:FILE|DIR)|(?:CURL|REQUESTS)_CA_BUNDLE|GOFLAGS|GOENV|GOPROXY|RUSTC(?:_WRAPPER)?|RUSTFLAGS|CARGO_.*|MAKEFLAGS|CC|CXX|EDITOR|VISUAL|PAGER|(?:PYTHON|PERL5?|RUBY)[A-Z]+|(?:LD|DYLD|BASH_FUNC|PYTHON|RUBY|PERL5|GEM|BUNDLE|NODE|NPM_CONFIG|YARN|BUN|DENO|DOTNET|CORECLR|COMPOSER|GIT)_.*|.*_(?:OPTS|OPTIONS))$`)
 
 func steersProgram(variable string) bool {
 	return programVariable.MatchString(variable) && !strings.EqualFold(variable, "NODE_ENV")
@@ -142,7 +142,7 @@ func (t target) base() []byte {
 func (s *Server) findTarget(ctx context.Context, c toolCaller, t toolSpec, args map[string]any) (out target, err error) {
 	ctx = c.as(ctx)
 	out.shown = maps.Clone(args)
-	defer func() { out.runs = ownProgram(t.Name, args, out.before) }()
+	defer func() { out.runs = out.runs || ownProgram(t.Name, args, out.before) }()
 	if err := s.nameIDs(ctx, out.shown); err != nil {
 		return out, err
 	}
@@ -172,7 +172,7 @@ func (s *Server) findTarget(ctx context.Context, c toolCaller, t toolSpec, args 
 	case t.Name == "create_stack":
 		var spec stackSpec
 		spec, err = s.proposedStack(args, nil)
-		out.opens = openPorts(spec)
+		out.opens, out.runs = openPorts(spec), spec.recipe == ""
 	case id == 0:
 	case resource == "/sites/{site_id}/cron":
 		siteID, _ := argID(args["site_id"])
@@ -196,7 +196,7 @@ func (s *Server) findTarget(ctx context.Context, c toolCaller, t toolSpec, args 
 			out.state = stackState(row)
 			var spec stackSpec
 			spec, err = s.proposedStack(args, &row)
-			out.opens = openPorts(spec)
+			out.opens, out.runs = openPorts(spec), spec.runsOther(row)
 			if out.secret = spec.asksForPerson(row); out.secret {
 				out.reads = spec.kept
 			}

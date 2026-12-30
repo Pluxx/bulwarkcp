@@ -90,7 +90,7 @@
   </Tile>
   <Tile icon="hard-drive" label={t('disk')}>
     {site.disk_bytes ? bytes(site.disk_bytes) : t('noDisk')}
-    {#snippet note()}{t('noDiskText')}{/snippet}
+    {#snippet note()}{site.disk_bytes ? '' : t('noDiskText')}{/snippet}
   </Tile>
   {/if}
   {#if allowed('getGitDeploy') && site.config.kind !== 'proxy'}
@@ -114,7 +114,7 @@
     </Tile>
   {/if}
   {#if allowed('listUptime')}
-    <Tile icon="timer" label={t('uptime')} loading={checks.isLoading} failed={checks.isError} bad={check?.enabled && check.state === 'down'}>
+    <Tile icon="heartbeat" label={t('uptime')} loading={checks.isLoading} failed={checks.isError} bad={check?.enabled && check.state === 'down'}>
       {#if !check}{t('unwatched')}{:else}<State state={check.enabled ? check.state : 'disabled'} label={check.enabled && check.state === 'unknown' ? t('waiting') : undefined} />{/if}
       {#snippet note()}
         {#if !check}{#if allowed('createUptime')}<a class="link" href="/monitoring/uptime?site={site.id}">{t('watch')}</a>{/if}
@@ -134,7 +134,7 @@
       {#snippet actions()}<a class="link text-[13px]" href="/jobs">{t('allJobs')}</a>{/snippet}
       <Load query={jobs}>
         {#snippet children(list)}
-          {#if list.length === 0}<EmptyState icon="layers" title={t('noJobs')} text={t('noJobsText')} />{/if}
+          {#if list.length === 0}<EmptyState icon="jobs" title={t('noJobs')} text={t('noJobsText')} />{/if}
           <ul class="divide-y divide-border">
             {#each list.slice(0, 6) as job (job.id)}
               <li>

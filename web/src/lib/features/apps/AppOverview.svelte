@@ -63,10 +63,10 @@
 {:else if allowed('updateAppRelease')}
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
     <div class="flex flex-wrap gap-2">
-      <button type="button" class="btn btn-primary" disabled={busy} onclick={() => (app.source === 'git' && app.release ? (asking = true) : update(details))}><Icon name="download" />{t('update')}</button>
+      <button type="button" class="btn btn-primary" disabled={busy} onclick={() => (app.source === 'git' && app.release ? (asking = true) : update(details))}><Icon name="updates" />{t('update')}</button>
       {#if app.state === 'stopped' || app.state === 'failed'}<button type="button" class="btn" disabled={busy || !app.release} onclick={() => control(app.site_id, 'start')}><Icon name="play" />{t('start')}</button>
       {:else}
-        <button type="button" class="btn" disabled={busy || !app.release} onclick={() => control(app.site_id, 'restart')}><Icon name="refresh" />{t('restart')}</button>
+        <button type="button" class="btn" disabled={busy || !app.release} onclick={() => control(app.site_id, 'restart')}><Icon name="restart" />{t('restart')}</button>
         <button type="button" class="btn" disabled={busy || !app.release} onclick={() => stop(app)}><Icon name="square" />{t('stop')}</button>
       {/if}
     </div>
@@ -79,11 +79,11 @@
     <State {...stateOf(app.state)} />
     {#snippet note()}{#if live?.live_at}{t('since')} <Time at={live.live_at} />{/if}{/snippet}
   </Tile>
-  <Tile icon={app.source === 'git' ? 'git-branch' : 'box'} label={t('version')}>
+  <Tile icon={app.source === 'git' ? 'git-branch' : 'versions'} label={t('version')}>
     {#if app.version}<span class="font-mono text-sm break-all">{app.version}</span>{:else}{t('noVersion')}{/if}
     {#snippet note()}{#if live}{t('release', { number: live.number })}{/if}{#if digest}<span class="flex items-center gap-1"><span class="min-w-0 font-mono break-all" data-tip={digest}>{shortDigest(digest)}</span><CopyButton value={digest} label={t('copy')} /></span>{/if}{/snippet}
   </Tile>
-  <Tile icon="shield" label={t('health')} bad={details.healthy === false}>
+  <Tile icon="heartbeat" label={t('health')} bad={details.healthy === false}>
     {#if details.healthy === undefined}{t('noHealth')}{:else}<State state={details.healthy ? 'healthy' : 'unhealthy'} label={t(details.healthy ? 'healthy' : 'unhealthy')} />{/if}
     {#snippet note()}{#if config.health_path}<span class="font-mono break-all">{config.health_path}</span>{/if}{/snippet}
   </Tile>

@@ -110,8 +110,7 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
    | Automatic security updates | `--auto-updates=false` |
    | Second factor for the panel | `--second-factor=false` |
    | Asking again before risky actions | `--confirm-actions=false` |
-
-   Off by default: `--secret-address` hides the panel from strangers once it can be opened from the internet.
+   | Secret address, which hides the panel from strangers once it can be opened from the internet | `--secret-address=false` |
 
 3. Open the sign-in link that the installer printed, and create your account. The link is valid for 48 hours; `sudo bulwarkcp setup-link` makes a new one.
 
@@ -128,7 +127,7 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
 ## First steps
 1. **Account:** set up a passkey or an authenticator app, and store the recovery codes outside the server.
 2. **Backups, Targets:** add a place on another server, and store its password outside this server.
-3. **Settings, Access:** optionally give the panel a hostname with HTTPS, or the public IP address of the server, and choose the networks that may open it. ○ A secret address hides the sign-in page from everybody else.
+3. **Settings, Access:** optionally give the panel a hostname with HTTPS, or the public IP address of the server, and choose the networks that may open it. A secret address hides the sign-in page from everybody else; `sudo bulwarkcp entrance` shows it.
 4. **Firewall:** open the ports of other programs, such as a game server.
 5. **Security:** work through what the report finds.
 6. **Sites:** point a domain to the server, then create the first site, so that it can get a certificate.

@@ -70,10 +70,10 @@
           {#if allowed('updateWordPress') && extensions.some(({ update }) => update)}<button type="button" class="btn btn-sm btn-primary" onclick={update}>{t('updates')}</button>{/if}
         {/if}
       </div>
-      {#if !checked_at}<div class="card"><EmptyState icon="box" title={t('never')} heading="h3">{#if mayChange}<button type="button" class="btn" onclick={look}>{t('look')}</button>{/if}</EmptyState></div>
+      {#if !checked_at}<div class="card"><EmptyState icon="puzzle" title={t('never')} heading="h3">{#if mayChange}<button type="button" class="btn" onclick={look}>{t('look')}</button>{/if}</EmptyState></div>
       {:else}
         <p class="text-[13px] text-muted">{t('about')}</p>
-        <Table label={t('title')} rows={sortExtensions(extensions)} {columns} key={({ kind, slug }) => `${kind}:${slug}`} nameOf={({ name }) => name} step={50}>{#snippet empty()}<EmptyState icon="box" title={t('empty')} heading="h3" />{/snippet}</Table>
+        <Table label={t('title')} rows={sortExtensions(extensions)} {columns} key={({ kind, slug }) => `${kind}:${slug}`} nameOf={({ name }) => name} step={50}>{#snippet empty()}<EmptyState icon="puzzle" title={t('empty')} heading="h3" />{/snippet}</Table>
         {#if extensions.some(({ holes }) => holes)}<p class="text-xs text-muted">{t('data')} <a class="link" href="https://www.wordfence.com/threat-intel/" target="_blank" rel="noopener noreferrer">{t('defiant')}<span class="sr-only">{` ${t('newTab')}`}</span></a>, {t('cve')} <a class="link" href="https://www.cve.org/" target="_blank" rel="noopener noreferrer">{t('mitre')}<span class="sr-only">{` ${t('newTab')}`}</span></a>.</p>{/if}
       {/if}
     </div>

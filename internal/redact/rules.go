@@ -34,7 +34,7 @@ var (
 	account = lazyre.New(`(?i)^(?:postgres|pgsql|mysql|maria|mongo|redis|valkey|amqp|smtp|s?ftp|ldap)`)
 
 	// "name=", "name: ", "name' => " and "[name] = ", also URL-encoded
-	assignment = lazyre.New(`([\p{L}\p{N}_.-]+)(?:%5D|%22|[\\"'\]])*[ \t]*(?:=>|[:=：＝]|%3D|%3A)[ \t]*`)
+	assignment = lazyre.New(`([\p{L}\p{N}_.-]+)(?:%5[Dd]|%22|[\\"'\]])*[ \t]*(?:=>|[:=：＝]|%3[DdAa])[ \t]*`)
 	// "define('NAME', ", "fastcgi_param NAME "
 	directive = lazyre.New(`(?i)(?:\bdefine\s*\(\s*["'](\w+)["']\s*,\s{0,80}|\b(?:(?:fastcgi|uwsgi|scgi)_param|proxy_set_header|setenv|requestheader\s+set)\s+["']?([\w-]+)["']?[ \t])[ \t]*`)
 	// in a list of arguments the value is the next item or line
@@ -170,7 +170,7 @@ func named(s string, list bool) []span {
 	out := formSpans(s, hinted, list)
 	for _, m := range matches(assignment, s, only(s, hinted, couldAssign), 0) {
 		name := s[m[2]:m[3]]
-		name = strings.TrimPrefix(name, "5B") // a[password] in an address
+		name = strings.TrimPrefix(strings.TrimPrefix(name, "5B"), "5b") // a[password] in an address
 		inAddress := m[0] > 0 && (s[m[0]-1] == '?' || s[m[0]-1] == '&')
 		if !SecretKey(name) && (!inAddress || !secretParameter(name)) {
 			continue

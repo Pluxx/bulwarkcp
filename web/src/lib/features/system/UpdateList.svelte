@@ -41,7 +41,7 @@
 </script>
 
 {#snippet name(item: Package)}<span class="font-medium break-all">{item.name}</span>{/snippet}
-{#snippet kind(item: Package)}{#if item.held}<span class="badge"><Icon name="lock" />{holdWords('held')}</span>{' '}{/if}{#if item.security}<span class="badge badge-warning">{t('security')}</span>{:else}<span class="text-muted">{t('normal')}</span>{/if}{/snippet}
+{#snippet kind(item: Package)}{#if item.held}<span class="badge"><Icon name="pin" />{holdWords('held')}</span>{' '}{/if}{#if item.security}<span class="badge badge-warning">{t('security')}</span>{:else}<span class="text-muted">{t('normal')}</span>{/if}{/snippet}
 {#snippet current(item: Package)}<span class="font-mono text-xs">{item.current}</span>{/snippet}
 {#snippet candidate(item: Package)}<span class="font-mono text-xs">{item.candidate}</span>{/snippet}
 

@@ -61,7 +61,7 @@
       <ul class="divide-y divide-border border-t border-border">
         {#each packs as pack (pack.name)}
           <li class="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-3.5">
-            <Icon name="box" class="mt-0.5 text-muted" />
+            <Icon name="package" class="mt-0.5 text-muted" />
             <div class="grid min-w-0 flex-1 basis-60 gap-1">
               <h3 class="text-[13px] font-semibold">{pack.title}</h3>
               <p class="max-w-prose text-[13px]">{pack.summary}</p>

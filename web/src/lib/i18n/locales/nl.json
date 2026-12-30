@@ -1593,7 +1593,8 @@
    "order": "In orde",
    "why": "Waarom dit telt",
    "refresh": "Opnieuw controleren",
-   "unknown": "Onbekend"
+   "unknown": "Onbekend",
+   "orderCount": "één controle|{count} controles"
   },
   "security.links": {
    "firewall": "Firewall openen",
@@ -1652,8 +1653,6 @@
   },
   "settings.features": {
    "intro": "Alles hier is optioneel. Een functie die uit staat, draait niets en gebruikt geen geheugen.",
-   "cost": "Nodig",
-   "installs": "Installeert",
    "toggle": "Functie {title}",
    "busy": "Wijzigen…",
    "offTitle": "“{title}” uitschakelen?",
@@ -1665,7 +1664,11 @@
    "onlyOwner": "Alleen een eigenaar kan functies in- of uitschakelen.",
    "offMail": "Sites kunnen niet meer via uw mailprovider versturen.",
    "offQuota": "Het bestandssysteem stopt een site niet meer bij zijn limiet. De telling per uur gaat door en alle bestanden blijven.",
-   "offCoding": "Alle consoles stoppen nu. De werkruimten met hun bestanden en de geïnstalleerde agents blijven."
+   "offCoding": "Alle consoles stoppen nu. De werkruimten met hun bestanden en de geïnstalleerde agents blijven.",
+   "uses": "Heeft nodig: {cost}",
+   "adds": "Installeert: {packages}",
+   "find": "Functie zoeken",
+   "none": "Geen functie komt overeen."
   },
   "settings.general": {
    "security": "Beveiliging",
@@ -1947,7 +1950,8 @@
    "log": "Logboek tonen",
    "check": "Controle na een deployment",
    "noCheck": "Uit",
-   "by": "door {author}"
+   "by": "door {author}",
+   "more": "Meer voor Git-deploy"
   },
   "sites.deployKey": {
    "key": "Deploymentsleutel",
@@ -6119,9 +6123,7 @@
   "notes.section": {
    "title": "Notities en tags",
    "edit": "Notities bewerken",
-   "none": "Nog geen notitie.",
-   "siteReaders": "Gedeeld met iedereen die deze site kan zien.",
-   "stackReaders": "Gedeeld met iedereen die deze stack kan zien."
+   "none": "Nog geen notitie."
   },
   "notes.filter": {
    "label": "Filteren op tag",
@@ -6677,6 +6679,7 @@
   "Back up the panel": "Back-up van het paneel maken",
   "Back up {0}": "Back-up van {0} maken",
   "Backing up first": "Eerst een back-up maken",
+  "Backing up first, if the app has a backup plan": "Eerst wordt een back-up gemaakt, als de app een back-upplan heeft",
   "Backing up the current state": "Back-up van de huidige status wordt gemaakt",
   "Backing up the site first": "Eerst wordt een back-up van de site gemaakt",
   "Backup of the Docker stack {0} failed": "Back-up van de Docker-stack {0} is mislukt",
@@ -6744,6 +6747,7 @@
   "Choose 1 to {0} sites.": "Kies 1 tot {0} sites.",
   "Choose 1, 3, 6 or 24 hours.": "Kies 1, 3, 6 of 24 uur.",
   "Choose 1, 8 or 24 hours, or 0 to end the mute.": "Kies 1, 8 of 24 uur, of 0 om het dempen te beëindigen.",
+  "Choose 5 to 720 minutes.": "Kies 5 tot 720 minuten.",
   "Choose Google Drive or OneDrive.": "Kies Google Drive of OneDrive.",
   "Choose MariaDB or PostgreSQL.": "Kies MariaDB of PostgreSQL.",
   "Choose STARTTLS or TLS.": "Kies STARTTLS of TLS.",
@@ -6760,7 +6764,7 @@
   "Choose a provider first.": "Kies eerst een aanbieder.",
   "Choose a role.": "Kies een rol.",
   "Choose a snapshot from the list.": "Kies een snapshot uit de lijst.",
-  "Choose a time of the day.": "Kies een tijdstip van de dag.",
+  "Choose a time of the day.": "Kies een tijdstip.",
   "Choose a time that is at least a minute and at most a year from now.": "Kies een tijdstip tussen een minuut en een jaar vanaf nu.",
   "Choose all, kernel, signin, panel or a service of this server.": "Kies all, kernel, signin, panel of een service van deze server.",
   "Choose an age between one minute and ten years.": "Kies een leeftijd tussen één minuut en tien jaar.",
@@ -6982,6 +6986,7 @@
   "Docker is not installed ({0} is missing). Install the Docker component first.": "Docker is niet geïnstalleerd ({0} ontbreekt). Installeer eerst het onderdeel Docker.",
   "Docker is on, but {0} stacks did not start. {1}": "Docker staat aan, maar {0} stacks zijn niet gestart. {1}",
   "Docker is switched off.": "Docker is uitgeschakeld.",
+  "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.": "Docker is uitgeschakeld. Een eigenaar kan het inschakelen onder Instellingen, Functies; dat installeert het ook.",
   "Docker is switched off. Switch it on under Settings, Features, then start again.": "Docker staat uit. Schakel het in onder Instellingen, Functies en begin opnieuw.",
   "Docker of the stack {0} doesn't answer.": "Docker van de stack {0} antwoordt niet.",
   "Docker stacks that still back up to this target: {0}. Choose another target for them or switch their backups off first.": "Docker-stacks die nog een back-up naar dit doel maken: {0}. Kies er eerst een ander doel voor of schakel hun back-ups uit.",
@@ -8165,8 +8170,8 @@
   "The assistant sends your questions and what it reads for them: names and settings of sites, lines of logs, results of jobs and, if you allow it, files. Known passwords and keys, email and IP addresses are masked first.": "De assistent verstuurt uw vragen en wat deze daarvoor leest: namen en instellingen van sites, logregels, resultaten van taken en, als u dat toestaat, bestanden. Bekende wachtwoorden en sleutels, e-mail- en IP-adressen worden eerst gemaskeerd.",
   "The assistant was switched off.": "De assistent is uitgeschakeld.",
   "The automatic update of the Docker app {0} failed": "De automatische update van de Docker-app {0} is mislukt",
+  "The backup before the update failed. An administrator finds the reason in the log of the panel.": "De back-up vóór de update is mislukt. Een beheerder vindt de reden in het logboek van het paneel.",
   "The backup can't be read at the moment. Ask your administrator.": "De back-up kan nu niet worden gelezen. Vraag het uw beheerder.",
-  "The backup failed: {0}": "De back-up is mislukt: {0}",
   "The backup has no dump of the database {0}, so nothing was restored. Restore the files under Backups and import the database by hand.": "De back-up bevat geen dump van de database {0}, dus er is niets hersteld. Herstel de bestanden onder Back-ups en importeer de database met de hand.",
   "The backup is kept for good": "De back-up wordt permanent bewaard",
   "The backup is unpacked in the site's files, in the hidden folder {0}. The panel removes it after {1} days.": "De back-up is uitgepakt in de bestanden van de site, in de verborgen map {0}. Het paneel verwijdert deze na {1} dagen.",
@@ -8299,6 +8304,7 @@
   "The file has {0}. The most expected is {1}.": "Het bestand heeft {0}. Verwacht wordt hoogstens {1}.",
   "The file is larger than the {0} that are left.": "Het bestand is groter dan de {0} die over zijn.",
   "The file is missing.": "Het bestand ontbreekt.",
+  "The file may only hold text.": "Het bestand mag alleen tekst bevatten.",
   "The file system doesn't enforce them, for example because the server got another kernel. Switch the feature off and on again under Settings, Features: its job says what is missing.": "Het bestandssysteem dwingt ze niet af, bijvoorbeeld omdat de server een andere kernel heeft gekregen. Zet de functie onder Instellingen, Functies uit en weer aan: de taak meldt wat er ontbreekt.",
   "The file system reported {0} errors. Make a backup now, then check the disk.": "Het bestandssysteem meldde {0} fouten. Maak nu een back-up en controleer daarna de schijf.",
   "The file system that holds /srv/sites can't limit single users. This works with ext4 and XFS, but not in most containers.": "Het bestandssysteem met /srv/sites kan afzonderlijke gebruikers niet beperken. Dit werkt met ext4 en XFS, maar niet in de meeste containers.",
@@ -8940,6 +8946,7 @@
   "This site has no page cache.": "Deze website heeft geen paginacache.",
   "This site has no second backup target.": "Deze site heeft geen tweede back-updoel.",
   "This site has no single backup {0}; reload the list.": "Deze site heeft geen unieke back-up {0}; laad de lijst opnieuw.",
+  "This site has previews of branches. Only an administrator can change its repository.": "Deze site heeft voorbeelden van branches. Alleen een beheerder kan de repository wijzigen.",
   "This site has too many notes and kept backups. Remove some first.": "Deze site heeft te veel notities en bewaarde back-ups. Verwijder er eerst een paar.",
   "This site has {0} uptime checks already, which is the maximum. Delete one first.": "Deze site heeft al {0} beschikbaarheidscontroles, het maximum. Verwijder er eerst één.",
   "This site is deployed from Git. Update the packages in the repository, or the next deploy brings the old ones back.": "Deze site wordt vanuit Git gedeployd. Werk de pakketten bij in de repository, anders brengt de volgende deployment de oude terug.",

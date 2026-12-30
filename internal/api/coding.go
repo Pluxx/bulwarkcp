@@ -394,5 +394,5 @@ func (s *Server) WriteConsole(ctx context.Context, in apigen.WriteConsoleRequest
 
 // codingChanged tells other open pages; a lost event is no reason to report a failure.
 func (s *Server) codingChanged(ctx context.Context) {
-	_ = events.Publish(ctx, s.Store, events.Event{Type: "coding"})
+	_ = events.Publish(ctx, s.Store, events.Event{Type: "coding", AdminOnly: true})
 }

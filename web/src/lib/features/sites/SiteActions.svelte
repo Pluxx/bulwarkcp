@@ -22,10 +22,10 @@
   const installable = $derived(!suspended && !/^current(\/|$)/.test(site.config.docroot));
   const items = $derived<MenuItem[]>([
     ...(allowed('runBackup') && !site.container_app ? [{ label: t('backup'), icon: 'archive' as const, run: () => void backUp(site.id) }] : []),
-    ...(allowed('clearPageCache') && site.config.page_cache?.enabled ? [{ label: t('clear'), icon: 'rotate-ccw' as const, run: () => void clearPageCache(site.id) }] : []),
-    ...(allowed('scanSite') && site.config.kind !== 'proxy' ? [{ label: t('scan'), icon: 'shield' as const, run: () => void scan(site.id) }] : []),
+    ...(allowed('clearPageCache') && site.config.page_cache?.enabled ? [{ label: t('clear'), icon: 'eraser' as const, run: () => void clearPageCache(site.id) }] : []),
+    ...(allowed('scanSite') && site.config.kind !== 'proxy' ? [{ label: t('scan'), icon: 'shield-search' as const, run: () => void scan(site.id) }] : []),
     ...(allowed('cloneSite') && !site.container_app ? [{ label: t('copy'), icon: 'copy' as const, href: `/sites/${site.id}/copies` }] : []),
-    ...(allowed('installWordPress') && installable && site.config.kind === 'php' ? [{ label: t('wordpress'), icon: 'download' as const, run: () => void (opened = 'wordpress') }] : []),
+    ...(allowed('installWordPress') && installable && site.config.kind === 'php' ? [{ label: t('wordpress'), icon: 'brand-wordpress' as const, run: () => void (opened = 'wordpress') }] : []),
     ...(allowed('installApp') && installable && (site.config.kind === 'php' || site.config.kind === 'static') ? [{ label: t('app'), icon: 'download' as const, run: () => void (opened = 'app') }] : []),
     ...(allowed('updateWordPress') && installable && site.config.kind === 'php' && !site.app ? [{ label: t('find'), icon: 'search' as const, run: () => void findWordPress(site.id) }] : []),
     ...(allowed('suspendSite') && !suspended ? [{ label: t('suspend'), icon: 'pause' as const, run: () => void suspend(target), separated: true }] : []),
@@ -39,7 +39,7 @@
 {:else}
   {#if suspended && allowed('resumeSite')}<button type="button" class="btn btn-sm btn-primary" onclick={() => resume(site.id)}><Icon name="play" />{t('resume')}</button>{/if}
   {#if url && site.state !== 'pending'}<a class="btn btn-sm" href={url} target="_blank" rel="noreferrer">{t('open')}<Icon name="external-link" /><span class="sr-only">({t('newTab')})</span></a>{/if}
-  {#if hasProcess(site.config.kind) && !suspended && allowed('restartSite')}<button type="button" class="btn btn-sm" onclick={() => restart(site.id)}><Icon name="refresh" />{t('restart')}</button>{/if}
+  {#if hasProcess(site.config.kind) && !suspended && allowed('restartSite')}<button type="button" class="btn btn-sm" onclick={() => restart(site.id)}><Icon name="restart" />{t('restart')}</button>{/if}
   {#if items.length}<Menu label={t('more')} {items} class="btn btn-sm btn-icon" />{/if}
 {/if}
 {#if opened === 'wordpress'}<WordPressDialog id={site.id} onclose={() => (opened = undefined)} />{/if}

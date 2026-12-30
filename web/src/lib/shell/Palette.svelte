@@ -47,11 +47,11 @@
     ...(allowed('createSite') && !limitReached('sites') ? [{ id: 'create', title: t('create'), detail: t('action'), icon: 'plus' as const, run: open('/sites/new') }] : []),
     ...navigation().flatMap(({ items }) => items).map((item) => ({ id: item.id, title: item.label, detail: t('goTo'), icon: item.icon, run: open(item.href), words: wordsOf(item.id) })),
     { id: 'account', title: t('account'), detail: t('goTo'), icon: 'key', run: open('/account'), words: t('accountWords') },
-    { id: 'jobs', title: t('jobs'), detail: t('action'), icon: 'layers', run: () => jobsPanel.show() },
+    { id: 'jobs', title: t('jobs'), detail: t('action'), icon: 'jobs', run: () => jobsPanel.show() },
     theme.current === 'dark'
       ? { id: 'theme', title: t('light'), detail: t('action'), icon: 'sun', run: () => theme.set('light') }
       : { id: 'theme', title: t('dark'), detail: t('action'), icon: 'moon', run: () => theme.set('dark') },
-    { id: 'shortcuts', title: t('shortcuts'), detail: t('action'), icon: 'terminal', run: () => (shortcuts.help = true), words: t('shortcutsWords') },
+    { id: 'shortcuts', title: t('shortcuts'), detail: t('action'), icon: 'keyboard', run: () => (shortcuts.help = true), words: t('shortcutsWords') },
     { id: 'logout', title: t('logout'), detail: t('action'), icon: 'log-out', run: () => void logout().catch(toastError), words: t('logoutWords') },
   ]);
   const entries = $derived.by<Entry[]>(() => {

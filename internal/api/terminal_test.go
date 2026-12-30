@@ -151,6 +151,10 @@ func TestKeptTerminal(t *testing.T) {
 		t.Error("only its own session sees a kept terminal")
 	}
 	dev.want(409, "conflict", "POST", path, map[string]string{"data": "id\n"})
+	dev.want(409, "conflict", "POST", path, map[string]any{"data": "id\n", "keep": false}) // taking it back needs a confirmed identity
+	if listed(dev) != 1 {
+		t.Error("the terminal was taken back without a confirmation")
+	}
 
 	read := func(ctx context.Context) chan *httptest.ResponseRecorder {
 		done := make(chan *httptest.ResponseRecorder, 1)

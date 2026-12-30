@@ -179,7 +179,15 @@ func (s *Server) ReadFileLines(ctx context.Context, in apigen.ReadFileLinesReque
 	if file.Binary || !utf8.ValidString(file.Text) {
 		return nil, badInput("path", "This is not a text file.")
 	}
-	lines := strings.Split(strings.TrimSuffix(file.Text, "\n"), "\n")
+	masker, err := s.knownSecrets(ctx, who(ctx))
+	if err != nil {
+		return nil, err
+	}
+	// Before it is cut: a part doesn't show that its lines belong to a key or to a value further up. Addresses are masked later.
+	lines := masker.Lines(strings.Split(strings.TrimSuffix(file.Text, "\n"), "\n"))
+	for i := range lines {
+		lines[i] = masker.Restore(lines[i])
+	}
 	first := max(1, deref(in.Params.From))
 	count := fileLines
 	if in.Params.Count != nil {

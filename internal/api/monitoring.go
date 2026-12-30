@@ -573,7 +573,7 @@ func (s *Server) visibleAlerts(ctx context.Context, open bool) ([]apigen.Alert, 
 	p := who(ctx)
 	own := []string{auth.GuessAlertKey(p.User.ID), jobs.NewBrowserKey(p.User.ID)}
 	rows = slices.DeleteFunc(rows, func(a db.Alert) bool {
-		return !slices.Contains(own, a.Key) && !p.AllSites() && (a.SiteID == nil || !p.CanSite(*a.SiteID))
+		return (p.Restricted() || !slices.Contains(own, a.Key)) && !p.AllSites() && (a.SiteID == nil || !p.CanSite(*a.SiteID))
 	})
 	if err != nil {
 		return nil, err

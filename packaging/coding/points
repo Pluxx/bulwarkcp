@@ -26,6 +26,7 @@ create() {
     number=$(date +%s)
     # Always above the newest: a number that the cleaning set free would make this point the oldest.
     last=${newest##*/}
+    case $last in *[!0-9]*) last=0 ;; esac # not from here
     [ "$number" -gt "${last:-0}" ] || number=$((last + 1))
     commit=$(printf '%s\n' "$1" | git -c user.name=BulwarkCP -c user.email=points@localhost commit-tree "$tree")
     git update-ref "$refs/$number" "$commit"

@@ -5,4 +5,4 @@
   import Forbidden from '#lib/ui/Forbidden.svelte';
 </script>
 
-{#if can('admin')}<FeatureGate name="mail" icon="message"><MailSettings /></FeatureGate>{:else}<Forbidden />{/if}
+{#if can('admin')}<FeatureGate name="mail" icon="mail"><MailSettings /></FeatureGate>{:else}<Forbidden />{/if}

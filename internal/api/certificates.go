@@ -544,21 +544,23 @@ func (s *Server) CreateDNSAccount(ctx context.Context, in apigen.CreateDNSAccoun
 }
 
 func (s *Server) DeleteDNSAccount(ctx context.Context, in apigen.DeleteDNSAccountRequestObject) (apigen.DeleteDNSAccountResponseObject, error) {
-	records, err := s.Store.CountDNSRecordsOfAccount(ctx, in.ID)
-	if err != nil {
-		return nil, err
-	}
-	if records > 0 {
-		return nil, problem(http.StatusConflict, "in_use", "The panel keeps DNS records through this account. Remove those domains from the list first.")
-	}
-	uses, err := s.Store.CountDNSAccountUses(ctx, &in.ID)
-	if err != nil {
-		return nil, err
-	}
-	if uses > 0 {
-		return nil, problem(http.StatusConflict, "in_use", "Certificates renew through this account. Request them with another one or delete them first.")
-	}
-	return apigen.DeleteDNSAccount204Response{}, found(s.Store.DeleteDNSAccount(ctx, in.ID))
+	return apigen.DeleteDNSAccount204Response{}, s.Store.Tx(ctx, func(q *db.Queries) error {
+		records, err := q.CountDNSRecordsOfAccount(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		if records > 0 {
+			return problem(http.StatusConflict, "in_use", "The panel keeps DNS records through this account. Remove those domains from the list first.")
+		}
+		uses, err := q.CountDNSAccountUses(ctx, &in.ID)
+		if err != nil {
+			return err
+		}
+		if uses > 0 {
+			return problem(http.StatusConflict, "in_use", "Certificates renew through this account. Request them with another one or delete them first.")
+		}
+		return found(q.DeleteDNSAccount(ctx, in.ID))
+	})
 }
 
 func (s *Server) CheckDNS(ctx context.Context, in apigen.CheckDNSRequestObject) (apigen.CheckDNSResponseObject, error) {

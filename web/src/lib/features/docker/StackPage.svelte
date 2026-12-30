@@ -66,13 +66,13 @@
     if (await attempt(() => startJob(ok(api.DELETE('/stacks/{id}', { params: { path: { id } } }))))) await goto('/docker');
   }
   const TABS = ['overview', 'logs', 'console', 'backups', 'files', 'settings'] as const;
-  const ICONS = { overview: 'container', logs: 'logs', console: 'terminal', backups: 'archive', files: 'folder', settings: 'sliders' } as const;
+  const ICONS = { overview: 'layout-dashboard', logs: 'logs', console: 'terminal', backups: 'archive', files: 'folder', settings: 'sliders' } as const;
   const hasFiles = $derived(Boolean(recipe && ((recipe.savegame && allowed('loadSavegame')) || (recipe.configs?.length && allowed('openStackConfig')))));
   /** With a prefix, because a module may have the name of another tab. */
   const moduleTab = (name: string) => `module-${name}`;
   const items = $derived([
     ...TABS.filter((item) => (item !== 'console' || stack?.console) && (item !== 'files' || (!owned && hasFiles)) && !(owned && (item === 'console' || item === 'settings'))).map((item) => ({ id: item as string, href: item === 'overview' ? `/docker/${id}` : `/docker/${id}?tab=${item}`, label: t(item), icon: ICONS[item] })),
-    ...(stack?.modules ?? []).map(({ name, title }) => ({ id: moduleTab(name), href: `/docker/${id}?tab=${moduleTab(name)}`, label: title, icon: 'plug' as const })),
+    ...(stack?.modules ?? []).map(({ name, title }) => ({ id: moduleTab(name), href: `/docker/${id}?tab=${moduleTab(name)}`, label: title, icon: 'puzzle' as const })),
   ]);
 </script>
 
@@ -81,13 +81,13 @@
   {#snippet actions()}
     {#if stack && stack.state !== 'deleting' && !owned}
       {#if stack.state === 'active'}
-        <button type="button" class="btn btn-sm" {...tip(t('restartHelp'))} onclick={() => control('restart')}><Icon name="refresh" />{t('restart')}</button>
+        <button type="button" class="btn btn-sm" {...tip(t('restartHelp'))} onclick={() => control('restart')}><Icon name="restart" />{t('restart')}</button>
         <button type="button" class="btn btn-sm" onclick={() => stop(stack)}><Icon name="square" />{t('stop')}</button>
       {:else}
         <button type="button" class="btn btn-sm btn-primary" onclick={() => control('start')}><Icon name="play" />{t('start')}</button>
       {/if}
       <Menu label={t('more')} class="btn btn-sm btn-icon" items={[
-        ...(!stack.recipe && (stack.state === 'active' || stack.state === 'stopped') && allowed('updateStackImages') ? [{ label: t('update'), icon: 'download' as const, run: () => void updateImages(stack) }] : []),
+        ...(!stack.recipe && (stack.state === 'active' || stack.state === 'stopped') && allowed('updateStackImages') ? [{ label: t('update'), icon: 'updates' as const, run: () => void updateImages(stack) }] : []),
         { label: t('passwords'), icon: 'eye', run: () => void showSecrets() },
         ...(allowed('listRevisions') ? [{ label: t('history'), icon: 'history' as const, href: historyOf('stack', id) }] : []),
         { label: t('remove'), icon: 'trash', danger: true, separated: true, run: () => void remove(stack) },

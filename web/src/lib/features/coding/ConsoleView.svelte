@@ -67,7 +67,7 @@
     {#if console.tool !== 'shell'}<button type="button" class="btn btn-sm" onclick={() => (planning = true)}><Icon name="calendar" />{console.plan?.enabled ? t('planned') : t('plan')}</button>{/if}
     <button type="button" class="btn btn-sm" onclick={() => (settings = true)}><Icon name="settings" />{t('settings')}</button>
     {#if console.awake}
-      <button type="button" class="btn btn-sm" onclick={restart}><Icon name="refresh" />{t('restart')}</button>
+      <button type="button" class="btn btn-sm" onclick={restart}><Icon name="restart" />{t('restart')}</button>
       <button type="button" class="btn btn-sm" onclick={sleep}><Icon name="moon" />{t('sleep')}</button>
     {/if}
     <button type="button" class="btn btn-sm" onclick={remove}><Icon name="trash" />{t('remove')}</button>

@@ -27,7 +27,7 @@ const HOSTING: Entry[] = [
 const SERVER: Entry[] = [
   { id: 'firewall', href: '/firewall', icon: 'flame', needs: 'getFirewall' },
   { id: 'terminal', href: '/terminal', icon: 'terminal', needs: 'openTerminal', offers: 'terminal' },
-  { id: 'coding', href: '/coding', icon: 'code', needs: 'getCoding', offers: 'coding' },
+  { id: 'coding', href: '/coding', icon: 'terminal-ai', needs: 'getCoding', offers: 'coding' },
   { id: 'security', href: '/security', icon: 'shield', needs: 'getSecurityReport' },
   { id: 'monitoring', href: '/monitoring', icon: 'activity', needs: 'getMetrics' },
   { id: 'system', href: '/system', icon: 'server', needs: 'getHardware' },
@@ -35,7 +35,7 @@ const SERVER: Entry[] = [
 const ADMIN: Entry[] = [
   { id: 'agents', href: '/agents', icon: 'bot', needs: 'listChangeSets', anyFeature: ['agents', 'assistant'] },
   { id: 'users', href: '/users', icon: 'users', needs: 'listUsers' },
-  { id: 'audit', href: '/audit', icon: 'list-checks', needs: 'listAudit' },
+  { id: 'audit', href: '/audit', icon: 'clipboard-list', needs: 'listAudit' },
   { id: 'settings', href: '/settings', icon: 'settings', needs: 'getSettings' },
 ];
 

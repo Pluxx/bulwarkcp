@@ -863,7 +863,7 @@ func (q *Queries) ListAiProviders(ctx context.Context) ([]AiProvider, error) {
 const listChangeSets = `-- name: ListChangeSets :many
 SELECT change_sets.id, change_sets.agent_id, change_sets.user_id, change_sets.tool, change_sets.tier, change_sets.input, change_sets.hash, change_sets.base, change_sets.summary, change_sets.diff, change_sets.reason, change_sets.site_id, change_sets.state, change_sets.decided_by, change_sets.comment, change_sets.undo, change_sets.job_id, change_sets.created_at, change_sets.expires_at, coalesce(ai_agents.name, '') AS agent, coalesce(jobs.state, '') AS job_state, coalesce(jobs.error, '') AS job_error
 FROM change_sets LEFT JOIN ai_agents ON ai_agents.id = change_sets.agent_id LEFT JOIN jobs ON jobs.id = change_sets.job_id
-WHERE (?1 = 1 OR change_sets.user_id = ?2 OR change_sets.site_id IN (SELECT g.site_id FROM site_grants g WHERE g.user_id = ?2))
+WHERE (?1 = 1 OR (change_sets.site_id IS NULL AND change_sets.user_id = ?2) OR change_sets.site_id IN (SELECT g.site_id FROM site_grants g WHERE g.user_id = ?2))
   AND (?3 IS NULL OR change_sets.state = ?3)
 ORDER BY change_sets.id DESC LIMIT 50
 `

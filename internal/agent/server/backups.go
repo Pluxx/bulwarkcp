@@ -112,6 +112,12 @@ func (a *Agent) BackupRun(ctx context.Context, in ops.BackupRunIn) (out ops.Back
 		if err := os.MkdirAll(name, 0o700); err != nil {
 			return out, err
 		}
+		// Only a folder that is there can be hidden from this run, and the first backup of the panel can begin meanwhile.
+		if panel, ok := localRepository(validate.PanelRepository(in.Repository)); ok {
+			if err := os.MkdirAll(panel, 0o700); err != nil {
+				return out, err
+			}
+		}
 	}
 	ready, err := prepareRepository(ctx, &job)
 	if err != nil {

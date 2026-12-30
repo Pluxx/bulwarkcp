@@ -3,7 +3,7 @@ set -e
 kept=/usr/lib/bulwarkcp-agent.kept
 agent=/usr/lib/bulwarkcp/bulwarkcp-agent
 
-in_use() { [ -e /etc/bulwarkcp/firewall/rules.nft ] || [ -e /etc/bulwarkcp/ssh/login-pending.json ] || [ -n "$(find /etc/bulwarkcp/sites -name '*.json' 2>/dev/null)" ]; }
+in_use() { [ -e /etc/bulwarkcp/firewall/rules.nft ] || [ -e /etc/bulwarkcp/firewall/blocks.nft ] || [ -e /etc/bulwarkcp/firewall/pending.json ] || [ -e /etc/bulwarkcp/ssh/login-pending.json ] || [ -n "$(find /etc/bulwarkcp/sites -name '*.json' 2>/dev/null)" ]; }
 
 if [ "$1" = remove ] && [ -e $kept ]; then
     if in_use; then

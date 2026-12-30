@@ -261,9 +261,18 @@ func (s *Service) StartSession(ctx context.Context, user db.User, state string, 
 	var session db.Session
 	err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
 		if replaces != nil {
-			if _, err := q.DeleteSession(ctx, db.DeleteSessionParams{ID: replaces.ID, UserID: replaces.UserID}); err != nil {
+			n, err := q.DeleteSession(ctx, db.DeleteSessionParams{ID: replaces.ID, UserID: replaces.UserID})
+			if err != nil {
 				return err
 			}
+			if n == 0 && replaces.State != StateFull { // ended by a new password or a reset in the meantime
+				return ErrEnded
+			}
+		}
+		if now, err := q.GetUser(ctx, user.ID); err != nil {
+			return err
+		} else if now.Disabled != 0 {
+			return ErrEnded
 		}
 		session, err = q.CreateSession(ctx, db.CreateSessionParams{
 			TokenHash: hashToken(token), UserID: user.ID, State: state, Csrf: secrets.Token(), CreatedAt: now, SeenAt: now, ReauthAt: reauth,

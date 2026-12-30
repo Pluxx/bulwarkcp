@@ -177,6 +177,7 @@ func TestCloudSignInFails(t *testing.T) {
 		t.Error("the sign-in starts with the feature off")
 	}
 	a.as(auth.RoleOwner).want(409, "feature_off", "POST", "/system/components", map[string]any{"component": "rclone"})
+	admin.want(409, "feature_off", "POST", "/system/components", map[string]any{"component": "docker"})
 }
 
 func TestWaitingSignInsAreLimited(t *testing.T) {
@@ -295,6 +296,10 @@ func TestPlanFormatsAndPlaces(t *testing.T) {
 	if shown["zip_encrypted"] != true || shown["format"] != "zip" || shown["second_target_id"] != float64(box) || shown["zip_password"] != nil {
 		t.Fatal(shown)
 	}
+
+	a.exec("UPDATE sessions SET reauth_at = 1")
+	dev.want(403, "reauth_required", "PUT", path, plan("target_id", box, "second_target_id", disk)) // the good backups would stay behind
+	a.exec("UPDATE sessions SET reauth_at = unixepoch()")
 
 	// An older UI doesn't know the new fields, and must not reset them.
 	dev.want(200, "", "PUT", path, plan())
@@ -473,9 +478,15 @@ func TestDownloadBackup(t *testing.T) {
 	if w.Code != 200 || !slices.Equal(w.Body.Bytes(), content) || !strings.Contains(w.Header().Get("Content-Disposition"), name) || w.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("%d, %d bytes, %v", w.Code, w.Body.Len(), w.Header())
 	}
-	if w := a.as(auth.RoleCustomer, site.ID).do("GET", raw, nil); w.Code != 200 {
+	customer := a.as(auth.RoleCustomer, site.ID)
+	if w := customer.do("GET", raw, nil); w.Code != 200 {
 		t.Errorf("a customer who may restore: %d", w.Code)
 	}
+	a.exec("UPDATE backup_plans SET format = 'snapshots'") // which this agent can't list
+	if out := customer.want(502, "failed", "GET", sitePathOf(site, "/backups"), nil); !strings.Contains(fmt.Sprint(out), "Ask your administrator") {
+		t.Errorf("a customer learns why: %v", out)
+	}
+	a.exec("UPDATE backup_plans SET format = 'zip'")
 	for name, path := range map[string]string{
 		"not on this server": raw + "&place=second", "of another site": sitePathOf(other, "/backups/raw") + "?id=" + strings.Repeat("ab", 32),
 		"unknown": sitePathOf(site, "/backups/raw") + "?id=../../etc/shadow",

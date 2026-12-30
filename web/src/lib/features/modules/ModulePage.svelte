@@ -99,7 +99,7 @@
   <Load {query}>
     {#snippet children({ blocks = [] })}
       {#key call}<ModuleBlocks {blocks} {pressed} onpress={press} />{/key}
-      {#if !blocks.length}<div class="card"><EmptyState icon="plug" title={t('empty')} /></div>{/if}
+      {#if !blocks.length}<div class="card"><EmptyState icon="puzzle" title={t('empty')} /></div>{/if}
     {/snippet}
   </Load>
 </section>

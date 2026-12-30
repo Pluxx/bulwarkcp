@@ -52,6 +52,9 @@ server {
     location / {
         return 301 {{if and .TLS .HTTPSRedirect}}https{{else}}$scheme{{end}}://{{.MainDomain}}$request_uri;
     }
+{{- if and .TLS .HSTS}}
+    add_header Strict-Transport-Security $bcp_hsts always;
+{{- end}}
 }
 {{- end}}
 server {

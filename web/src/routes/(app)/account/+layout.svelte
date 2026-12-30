@@ -20,8 +20,8 @@
       current={page.url.pathname}
       items={[
         { id: '/account', href: '/account', label: t('security'), icon: 'key' as const },
-        { id: '/account/sessions', href: '/account/sessions', label: t('sessions'), icon: 'monitor' as const },
-        ...(allowed('listTokens') ? [{ id: '/account/tokens', href: '/account/tokens', label: t('tokens'), icon: 'terminal' as const }] : []),
+        { id: '/account/sessions', href: '/account/sessions', label: t('sessions'), icon: 'devices' as const },
+        ...(allowed('listTokens') ? [{ id: '/account/tokens', href: '/account/tokens', label: t('tokens'), icon: 'api' as const }] : []),
       ]}
     />
   {/snippet}

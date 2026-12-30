@@ -393,6 +393,9 @@ func saveGitDeploy(ctx context.Context, q *db.Queries, site db.Site, c apigen.Gi
 	if err != nil {
 		return err
 	}
+	if stored.Enabled && c.Repository != old.Repository && !unrestricted(ctx) { // its branches would become sites with these secrets
+		return problem(http.StatusForbidden, "forbidden", "This site has previews of branches. Only an administrator can change its repository.")
+	}
 	if c.Previews != nil && *c.Previews != stored {
 		if !unrestricted(ctx) {
 			return problem(http.StatusForbidden, "forbidden", "Only an administrator can change the settings for previews.")

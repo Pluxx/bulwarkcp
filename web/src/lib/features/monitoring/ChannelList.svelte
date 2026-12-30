@@ -51,7 +51,7 @@
   {#snippet actions()}{#if query.data?.length}{@render add()}{/if}{/snippet}
   <Load {query} rows={3}>
     {#snippet children(channels)}
-      {#if channels.length === 0}<EmptyState icon="message" heading="h3" title={t('none')} text={t('noneText')}>{@render add()}</EmptyState>{/if}
+      {#if channels.length === 0}<EmptyState icon="send" heading="h3" title={t('none')} text={t('noneText')}>{@render add()}</EmptyState>{/if}
       <ul class="divide-y divide-border">
         {#each channels as channel (channel.id)}
           <li class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">

@@ -341,9 +341,16 @@ func TestAccountBecomesDisabledCustomer(t *testing.T) {
 	path := fmt.Sprintf("/users/%d", p.user.ID)
 	body := map[string]any{"role": "customer", "disabled": true, "site_ids": []int64{site.ID},
 		"customer": map[string]any{"sites": 2, "databases": 1, "disk_mb": 100, "memory_mb": 256, "cpu_percent": 50, "shell": false}}
+	a.exec("INSERT INTO ai_agents (name, owner_id, policy, created_at) VALUES ('app', ?, '', 1)", p.user.ID)
+	if err := a.Store.CreateAgentConnection(t.Context(), db.CreateAgentConnectionParams{AgentID: int64(a.number("SELECT max(id) FROM ai_agents")), UserID: p.user.ID, CodeHash: []byte{}}); err != nil {
+		t.Fatal(err)
+	}
 	owner.want(204, "", "PUT", path, body)
 	if n := a.number("SELECT count(*) FROM jobs WHERE kind = 'site.suspend'"); n != 1 {
 		t.Error("the site stays online:", n)
+	}
+	if n := a.number("SELECT count(*) FROM agent_connections"); n != 0 {
+		t.Error("a connected AI app outlives the role")
 	}
 	body["disabled"] = false
 	owner.want(204, "", "PUT", path, body)

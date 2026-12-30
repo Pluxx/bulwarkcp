@@ -83,7 +83,9 @@ for deb in "${debs[@]}"; do
     [[ $package == bulwarkcp || $(dpkg-deb -f "$deb" Bulwarkcp-Protocol) =~ ^[1-9][0-9]*$ ]] || fail "${deb##*/}: no protocol, so no panel would take it"
     v=$(dpkg-deb -f "$deb" Version)
     [[ $v =~ ^$version$ ]] || fail "${deb##*/}: version $v"
-    target=$pool/${package}_${v}_$(dpkg-deb -f "$deb" Architecture).deb
+    arch=$(dpkg-deb -f "$deb" Architecture)
+    [[ $arch =~ ^(amd64|arm64)$ ]] || fail "${deb##*/}: architecture $arch"
+    target=$pool/${package}_${v}_$arch.deb
     [[ ! -e $target ]] || cmp -s "$deb" "$target" || fail "$package $v is published already with other content; use a new version"
     install -m 0644 "$deb" "$target"
 done

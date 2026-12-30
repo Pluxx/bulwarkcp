@@ -36,7 +36,7 @@
   const items = (snapshot: Snapshot): MenuItem[] => [
     ...(snapshot.format === 'snapshots' && allowed('browseBackup') ? [{ label: t('browse'), icon: 'folder' as const, run: () => (browsing = snapshot) }] : []),
     ...(allowed('setBackupNote') ? [{ label: t('note'), icon: 'pencil' as const, run: () => (noting = snapshot) }] : []),
-    ...(allowed('setBackupKeep') ? [{ label: snapshot.kept ? t('release') : t('keep'), icon: 'lock' as const, run: () => void keep(snapshot, !snapshot.kept) }] : []),
+    ...(allowed('setBackupKeep') ? [{ label: snapshot.kept ? t('release') : t('keep'), icon: 'pin' as const, run: () => void keep(snapshot, !snapshot.kept) }] : []),
   ];
 
   /** A link can't ask who is there, so that happens before the browser follows it. */
@@ -44,7 +44,7 @@
 
 {#snippet taken(snapshot: Snapshot)}
   <span class="block">{dateTime(takenAt(snapshot))}</span><span class="text-xs text-muted"><Time at={takenAt(snapshot)} /></span>
-  {#if snapshot.kept}<span class="ms-2 inline-flex items-center gap-1 text-xs font-medium"><Icon name="lock" class="size-3.5" />{t('kept')}</span>{/if}
+  {#if snapshot.kept}<span class="ms-2 inline-flex items-center gap-1 text-xs font-medium"><Icon name="pin" class="size-3.5" />{t('kept')}</span>{/if}
   {#if snapshot.note}<span class="block text-xs break-words whitespace-normal">{snapshot.note}</span>{/if}
 {/snippet}
 {#snippet size(snapshot: Snapshot)}{bytes(snapshot.size)}{/snippet}

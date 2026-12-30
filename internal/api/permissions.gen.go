@@ -70,7 +70,7 @@ var permissions = map[string]Permission{
 	"DeleteBackupTarget":       {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove a target; its data stays", Route: "DELETE /backup-targets/{id}"},
 	"DeleteBasicAuth":          {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Remove a password-protected user", Route: "DELETE /sites/{site_id}/basic-auth"},
 	"DeleteCertificate":        {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a certificate", Route: "DELETE /certificates/{id}"},
-	"DeleteChannel":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a channel", Route: "DELETE /channels/{id}"},
+	"DeleteChannel":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a channel", Route: "DELETE /channels/{id}"},
 	"DeleteConsole":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "End a console and take it off the list; files stay", Route: "DELETE /coding/consoles/{id}"},
 	"DeleteConversation":       {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "assistant", Summary: "Delete a conversation", Route: "DELETE /ai/conversations/{id}"},
 	"DeleteCron":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Remove a scheduled command", Route: "DELETE /sites/{site_id}/cron/{id}"},

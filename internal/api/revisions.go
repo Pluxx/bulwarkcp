@@ -256,6 +256,9 @@ func (s *Server) GetRevision(ctx context.Context, in apigen.GetRevisionRequestOb
 		if len(before)+len(after) == 0 && later == nil && (r.before == nil || r.after == nil) {
 			continue // an empty setting of something new
 		}
+		if r.Kind == history.Site && !seesArguments(ctx) && slices.Contains([]string{"command", "snippet", "workers"}, strings.SplitN(field, ".", 2)[0]) {
+			before, after, later = "…", "…", nil // see withoutArguments
+		}
 		out.Changes = append(out.Changes, struct {
 			After  string  `json:"after"`
 			Before string  `json:"before"`

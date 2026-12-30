@@ -16,7 +16,7 @@
 
   type Check = Schemas['SecurityCheck'];
   const t = messages('security.report', {
-    score: 'Security score', of: '{score} of 100', open: 'one check needs attention|{count} checks need attention', fine: 'Every check is in order', attention: 'Needs attention', order: 'In order', why: 'Why it matters',
+    score: 'Security score', of: '{score} of 100', open: 'one check needs attention|{count} checks need attention', fine: 'Every check is in order', attention: 'Needs attention', order: 'In order', orderCount: 'one check|{count} checks', why: 'Why it matters',
     refresh: 'Check again', unknown: 'Not known',
   });
   const linkName = messages('security.links', { firewall: 'Open Firewall', https: 'Open Certificates', backups: 'Open Backups', second_factor: 'Open Settings', auto_updates: 'Open Settings', panel: 'Open Access settings', updates: 'Show updates', holes: 'Show holes', 'wordpress-holes': 'Show holes' });
@@ -70,7 +70,7 @@
       </Section>
     {/if}
     {#if open.length < report.checks.length}
-      <Section title={t('order')}>
+      <Section title={t('order')} text={t('orderCount', { count: report.checks.length - open.length })} folded>
         <ul class="divide-y divide-border">
           {#each report.checks.filter((c) => c.state === 'ok') as check (check.id)}
             <li class="grid gap-x-4 gap-y-1 px-4 py-2.5 md:grid-cols-[6.5rem_1fr]">

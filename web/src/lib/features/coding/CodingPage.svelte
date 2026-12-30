@@ -40,6 +40,6 @@
         </div>
       {/snippet}
     </Load>
-  {:else if !feature('coding') && allowed('setFeature')}<FeatureGate name="coding" icon="code" />{:else}<Forbidden />{/if}
+  {:else if !feature('coding') && allowed('setFeature')}<FeatureGate name="coding" icon="terminal-ai" />{:else}<Forbidden />{/if}
 </Page>
 {#if creating}<CreateWorkspace onclose={() => (creating = false)} />{/if}

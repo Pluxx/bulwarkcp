@@ -1593,7 +1593,8 @@
    "order": "En ordre",
    "why": "Pourquoi c’est important",
    "refresh": "Vérifier à nouveau",
-   "unknown": "Inconnu"
+   "unknown": "Inconnu",
+   "orderCount": "un contrôle|{count} contrôles"
   },
   "security.links": {
    "firewall": "Ouvrir le pare-feu",
@@ -1652,8 +1653,6 @@
   },
   "settings.features": {
    "intro": "Tout ici est facultatif. Une fonctionnalité désactivée n’exécute rien et n’utilise aucune mémoire.",
-   "cost": "Prérequis",
-   "installs": "Installe",
    "toggle": "Fonctionnalité {title}",
    "busy": "Modification…",
    "offTitle": "Désactiver « {title} » ?",
@@ -1665,7 +1664,11 @@
    "onlyOwner": "Seul un propriétaire peut activer ou désactiver les fonctionnalités.",
    "offMail": "Les sites ne peuvent plus envoyer par votre fournisseur de messagerie.",
    "offQuota": "Le système de fichiers n’arrête plus un site à sa limite. Le décompte horaire continue et tous les fichiers sont conservés.",
-   "offCoding": "Toutes les consoles s’arrêtent maintenant. Les espaces de travail avec leurs fichiers et les agents installés sont conservés."
+   "offCoding": "Toutes les consoles s’arrêtent maintenant. Les espaces de travail avec leurs fichiers et les agents installés sont conservés.",
+   "uses": "Nécessite : {cost}",
+   "adds": "Installe : {packages}",
+   "find": "Chercher une fonction",
+   "none": "Aucune fonction ne correspond."
   },
   "settings.general": {
    "security": "Sécurité",
@@ -1947,7 +1950,8 @@
    "log": "Afficher le journal",
    "check": "Vérification après un déploiement",
    "noCheck": "Désactivée",
-   "by": "par {author}"
+   "by": "par {author}",
+   "more": "Plus pour le déploiement Git"
   },
   "sites.deployKey": {
    "key": "Clé de déploiement",
@@ -6119,9 +6123,7 @@
   "notes.section": {
    "title": "Notes et tags",
    "edit": "Modifier les notes",
-   "none": "Aucune note pour le moment.",
-   "siteReaders": "Partagées avec toute personne qui peut voir ce site.",
-   "stackReaders": "Partagées avec toute personne qui peut voir ce stack."
+   "none": "Aucune note pour le moment."
   },
   "notes.filter": {
    "label": "Filtrer par tag",
@@ -6677,6 +6679,7 @@
   "Back up the panel": "Sauvegarder le panneau",
   "Back up {0}": "Sauvegarder {0}",
   "Backing up first": "Sauvegarde préalable",
+  "Backing up first, if the app has a backup plan": "Sauvegarde d’abord, si l’app a un plan de sauvegarde",
   "Backing up the current state": "Sauvegarde de l’état actuel",
   "Backing up the site first": "Sauvegarde préalable du site",
   "Backup of the Docker stack {0} failed": "La sauvegarde du stack Docker {0} a échoué",
@@ -6744,6 +6747,7 @@
   "Choose 1 to {0} sites.": "Choisissez de 1 à {0} sites.",
   "Choose 1, 3, 6 or 24 hours.": "Choisissez 1, 3, 6 ou 24 heures.",
   "Choose 1, 8 or 24 hours, or 0 to end the mute.": "Choisissez 1, 8 ou 24 heures, ou 0 pour arrêter la coupure.",
+  "Choose 5 to 720 minutes.": "Choisissez de 5 à 720 minutes.",
   "Choose Google Drive or OneDrive.": "Choisissez Google Drive ou OneDrive.",
   "Choose MariaDB or PostgreSQL.": "Choisissez MariaDB ou PostgreSQL.",
   "Choose STARTTLS or TLS.": "Choisissez STARTTLS ou TLS.",
@@ -6982,6 +6986,7 @@
   "Docker is not installed ({0} is missing). Install the Docker component first.": "Docker n’est pas installé ({0} manque). Installez d’abord le composant Docker.",
   "Docker is on, but {0} stacks did not start. {1}": "Docker est activé, mais {0} stacks n’ont pas démarré. {1}",
   "Docker is switched off.": "Docker est désactivé.",
+  "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.": "Docker est désactivé. Un propriétaire peut l’activer sous Paramètres, Fonctions, ce qui l’installe.",
   "Docker is switched off. Switch it on under Settings, Features, then start again.": "Docker est désactivé. Activez-le sous Paramètres, Fonctionnalités, puis recommencez.",
   "Docker of the stack {0} doesn't answer.": "Docker du stack {0} ne répond pas.",
   "Docker stacks that still back up to this target: {0}. Choose another target for them or switch their backups off first.": "Stacks Docker encore sauvegardés sur cette cible : {0}. Choisissez d’abord une autre cible pour eux ou désactivez leurs sauvegardes.",
@@ -8165,8 +8170,8 @@
   "The assistant sends your questions and what it reads for them: names and settings of sites, lines of logs, results of jobs and, if you allow it, files. Known passwords and keys, email and IP addresses are masked first.": "L’assistant envoie vos questions et ce qu’il lit pour y répondre : noms et paramètres des sites, lignes de journaux, résultats de tâches et, si vous l’autorisez, des fichiers. Les mots de passe et clés connus, les adresses e-mail et IP sont d’abord masqués.",
   "The assistant was switched off.": "L’assistant a été désactivé.",
   "The automatic update of the Docker app {0} failed": "La mise à jour automatique de l’application Docker {0} a échoué",
+  "The backup before the update failed. An administrator finds the reason in the log of the panel.": "La sauvegarde avant la mise à jour a échoué. Un administrateur en trouve la raison dans le journal du panneau.",
   "The backup can't be read at the moment. Ask your administrator.": "La sauvegarde ne peut pas être lue pour le moment. Adressez-vous à votre administrateur.",
-  "The backup failed: {0}": "La sauvegarde a échoué : {0}",
   "The backup has no dump of the database {0}, so nothing was restored. Restore the files under Backups and import the database by hand.": "La sauvegarde ne contient pas de dump de la base de données {0}, donc rien n’a été restauré. Restaurez les fichiers sous Sauvegardes et importez la base de données à la main.",
   "The backup is kept for good": "La sauvegarde est conservée définitivement",
   "The backup is unpacked in the site's files, in the hidden folder {0}. The panel removes it after {1} days.": "La sauvegarde est décompressée dans les fichiers du site, dans le dossier caché {0}. Le panneau la supprime après {1} jours.",
@@ -8299,6 +8304,7 @@
   "The file has {0}. The most expected is {1}.": "Le fichier fait {0}. Au plus {1} sont attendus.",
   "The file is larger than the {0} that are left.": "Le fichier est plus grand que les {0} restants.",
   "The file is missing.": "Le fichier est manquant.",
+  "The file may only hold text.": "Le fichier ne peut contenir que du texte.",
   "The file system doesn't enforce them, for example because the server got another kernel. Switch the feature off and on again under Settings, Features: its job says what is missing.": "Le système de fichiers ne les applique pas, par exemple parce que le serveur a reçu un autre noyau. Désactivez puis réactivez la fonction sous Paramètres, Fonctionnalités : sa tâche indique ce qui manque.",
   "The file system reported {0} errors. Make a backup now, then check the disk.": "Le système de fichiers a signalé {0} erreurs. Effectuez une sauvegarde maintenant, puis vérifiez le disque.",
   "The file system that holds /srv/sites can't limit single users. This works with ext4 and XFS, but not in most containers.": "Le système de fichiers qui contient /srv/sites ne peut pas limiter des utilisateurs individuels. Cela fonctionne avec ext4 et XFS, mais pas dans la plupart des conteneurs.",
@@ -8940,6 +8946,7 @@
   "This site has no page cache.": "Ce site n’a pas de cache de pages.",
   "This site has no second backup target.": "Ce site n’a pas de deuxième cible de sauvegarde.",
   "This site has no single backup {0}; reload the list.": "Ce site n’a pas de sauvegarde unique {0} ; rechargez la liste.",
+  "This site has previews of branches. Only an administrator can change its repository.": "Ce site a des aperçus de branches. Seul un administrateur peut changer son dépôt.",
   "This site has too many notes and kept backups. Remove some first.": "Ce site a trop de notes et de sauvegardes conservées. Supprimez-en d’abord.",
   "This site has {0} uptime checks already, which is the maximum. Delete one first.": "Ce site a déjà {0} contrôles de disponibilité, soit le maximum. Supprimez-en un d’abord.",
   "This site is deployed from Git. Update the packages in the repository, or the next deploy brings the old ones back.": "Ce site est déployé depuis Git. Mettez les paquets à jour dans le dépôt, sinon le prochain déploiement rétablira les anciens.",

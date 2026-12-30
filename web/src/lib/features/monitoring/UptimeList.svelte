@@ -106,7 +106,7 @@
 <Load {query}>
   {#snippet children(rows)}
     <Table label={t('label')} {rows} {columns} key={(c) => c.id} filter={rows.length ? t('filter') : undefined} sort={{ key: 'state', down: false }} toolbar={rows.length ? add : undefined}>
-      {#snippet empty()}<EmptyState icon="timer" title={t('none')} text={t('noneAll')}>{@render add()}</EmptyState>{/snippet}
+      {#snippet empty()}<EmptyState icon="heartbeat" title={t('none')} text={t('noneAll')}>{@render add()}</EmptyState>{/snippet}
     </Table>
   {/snippet}
 </Load>

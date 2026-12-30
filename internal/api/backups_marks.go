@@ -66,13 +66,13 @@ func (s *Server) BrowseBackup(ctx context.Context, in apigen.BrowseBackupRequest
 		}
 	}
 	found, err := place.Browse(ctx, s.deps(), site, p.Snapshot, p.Path, offset)
+	if err != nil && who(ctx).Customer != nil { // the message may name where backups go
+		return nil, problem(http.StatusBadGateway, "failed", "The backup can't be read at the moment. Ask your administrator.")
+	}
 	if errors.Is(err, jobs.ErrCloudOff) {
 		return nil, errCloudOff
 	}
 	if err != nil {
-		if who(ctx).Customer != nil { // the message may name where backups go
-			return nil, problem(http.StatusBadGateway, "failed", "The backup can't be read at the moment. Ask your administrator.")
-		}
 		return nil, err
 	}
 	out := apigen.BrowseBackup200JSONResponse{Next: found.Next, Entries: []apigen.BackupEntry{}}

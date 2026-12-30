@@ -31,7 +31,7 @@
 <Section title={t('title')}>
   {#snippet actions()}
     {#if allowed('checkStackImages')}<button type="button" class="btn btn-sm" aria-disabled={busy} onclick={() => run(() => checkImages(stack.id))}><Icon name={busy ? 'loader' : 'refresh'} class={busy ? 'spin' : ''} />{t('check')}</button>{/if}
-    {#if running && allowed('updateStackImages') && query.data?.images.some(({ state }) => state === 'newer')}<button type="button" class="btn btn-sm btn-primary" disabled={busy} onclick={() => run(() => updateImages(stack))}><Icon name="download" />{t('update')}</button>{/if}
+    {#if running && allowed('updateStackImages') && query.data?.images.some(({ state }) => state === 'newer')}<button type="button" class="btn btn-sm btn-primary" disabled={busy} onclick={() => run(() => updateImages(stack))}><Icon name="updates" />{t('update')}</button>{/if}
   {/snippet}
   <Load {query} rows={2}>
     {#snippet children({ images, checked_at })}

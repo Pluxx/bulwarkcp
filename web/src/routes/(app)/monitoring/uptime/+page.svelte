@@ -3,4 +3,4 @@
   import FeatureGate from '#lib/features/settings/FeatureGate.svelte';
 </script>
 
-<FeatureGate name="uptime" icon="timer"><UptimeList /></FeatureGate>
+<FeatureGate name="uptime" icon="heartbeat"><UptimeList /></FeatureGate>

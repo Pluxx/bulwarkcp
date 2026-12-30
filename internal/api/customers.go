@@ -246,6 +246,9 @@ func (s *Server) saveCustomer(ctx context.Context, q *db.Queries, before db.User
 	if err := q.DeleteTokensOfUser(ctx, db.DeleteTokensOfUserParams{UserID: before.ID, All: 1}); err != nil {
 		return nil, err
 	}
+	if err := q.DeleteConnectionsOfUser(ctx, before.ID); err != nil {
+		return nil, err
+	}
 	if !was { // sites the person had before keep their limits
 		old = *limits
 	}

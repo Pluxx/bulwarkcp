@@ -15,7 +15,7 @@ func (s *Server) GetHardware(ctx context.Context, _ apigen.GetHardwareRequestObj
 	}
 	h := metrics.ReadHardware("/")
 	if !who(ctx).AllSites() { // these tell how the server is built
-		h.Disks, h.Spaces, h.Networks = nil, nil, nil
+		h.Disks, h.Spaces, h.Networks, modules = nil, nil, nil, ops.SystemMemoryOut{}
 	}
 	out := apigen.Hardware{
 		Os: h.OS, Kernel: h.Kernel, Arch: h.Arch, Machine: h.Machine, Provider: h.Provider, Virtual: h.Virtual, BootedAt: h.BootedAt,

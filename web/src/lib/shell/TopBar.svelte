@@ -52,11 +52,11 @@
   </button>
   <div class="flex-1"></div>
   {#if stream.status === 'waiting'}
-    <span class="text-warning" role="status" {...tip(t('offline'))}><Icon name="plug" /><span class="sr-only">{t('offline')}</span></span>
+    <span class="text-warning" role="status" {...tip(t('offline'))}><Icon name="offline" /><span class="sr-only">{t('offline')}</span></span>
   {/if}
   {#if allowed('listTerminals')}<TerminalsButton />{/if}
   <button type="button" class="btn btn-ghost btn-icon relative" aria-label={jobsPanel.failed ? t('failed', { count: jobsPanel.failed }) : running ? t('running', { count: running }) : t('jobs')} aria-expanded={jobsPanel.open} onclick={() => (jobsPanel.open ? jobsPanel.close() : jobsPanel.show())}>
-    <Icon name={running ? 'loader' : 'layers'} class={running ? 'spin' : ''} />
+    <Icon name={running ? 'loader' : 'jobs'} class={running ? 'spin' : ''} />
     {#if jobsPanel.failed}<span class="absolute end-0.5 top-0.5 grid size-4 place-content-center rounded-sm bg-danger text-danger-fg" aria-hidden="true"><Icon name="x" class="size-3" /></span>
     {:else if running}<span class="absolute end-0.5 top-0.5 min-w-4 rounded-sm bg-accent-fill px-1 text-center text-[10px] leading-4 font-semibold text-accent-fg" aria-hidden="true">{running}</span>{/if}
   </button>
@@ -78,7 +78,7 @@
     items={[
       { label: t('profile'), icon: 'key', href: '/account' },
       ...(['light', 'dark', 'system'] as const).map((choice, i) => ({ label: `${t('theme')}: ${t(choice)}`, icon: THEME_ICONS[choice], checked: theme.choice === choice, separated: i === 0, run: () => theme.set(choice) })),
-      { label: t('motion'), icon: 'zap', checked: motion.on, toggle: true, separated: true, run: () => motion.toggle() },
+      { label: t('motion'), icon: 'motion', checked: motion.on, toggle: true, separated: true, run: () => motion.toggle() },
       { label: t('emails'), icon: 'eye', checked: emails.shown, toggle: true, run: toggleEmails },
       { label: t('logout'), icon: 'log-out', separated: true, run: () => void logout().catch(toastError) },
     ]}

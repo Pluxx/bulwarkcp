@@ -21,6 +21,8 @@
   let room = $state(0);
   let needed = $state(0);
   const count = $derived(items.length);
+  /** A long row has no room for signs. */
+  const signs = $derived(count < 10);
   const crowded = $derived(needed > room + 1);
 
   /** On narrow screens the open tab may lie outside of the row. */
@@ -46,7 +48,7 @@
 </script>
 
 {#snippet content(item: Item)}
-  {#if item.icon}<Icon name={item.icon} />{/if}{item.label}{#if item.count !== undefined}<span class="text-xs font-normal text-subtle">{item.count}</span>{/if}
+  {#if item.icon && signs}<Icon name={item.icon} />{/if}{item.label}{#if item.count !== undefined}<span class="text-xs font-normal text-subtle">{item.count}</span>{/if}
 {/snippet}
 
 <div class="flex items-center" {@attach widthOf((now) => (room = now))}>

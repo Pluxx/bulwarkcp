@@ -3,6 +3,7 @@ package jobs
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -99,6 +100,21 @@ func TestUpdateWithData(t *testing.T) {
 	row, _ := s.r.Store.GetAppRelease(t.Context(), db.GetAppReleaseParams{SiteID: s.site.ID, Number: 1})
 	if row.DumpSize != 7 {
 		t.Errorf("dump: %+v", row)
+	}
+}
+
+// A customer can read the error and the log of the job.
+func TestFailedBackupNamesNoStorage(t *testing.T) {
+	s := newAppServer(t, withDatabase)
+	s.live()
+	planStack(t, s.r, s.stack())
+	s.fail["backup"] = errors.New(`unable to open config file: Head "https://backup.test/x/config"`)
+	err := s.update()
+	wantError(t, err, "Release 2 did not go live", "the backup before the update failed")
+	lines, logErr := s.r.Store.JobLog(t.Context(), s.r.Job.ID)
+	stack := s.stack()
+	if text := fmt.Sprint(err, lines, stack.LastError); logErr != nil || strings.Contains(text, "backup.test") {
+		t.Errorf("%s %v", text, logErr)
 	}
 }
 

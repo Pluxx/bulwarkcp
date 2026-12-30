@@ -97,10 +97,10 @@
   {#snippet children(list)}
     <Table label={t('label')} rows={list} {columns} key={(one) => one.name} filter={list.length > 8 ? t('filter') : undefined}>
       {#snippet toolbar()}
-        <button type="button" class="btn btn-sm" onclick={addMany}><Icon name="list-checks" />{t('addMany')}</button>
+        <button type="button" class="btn btn-sm" onclick={addMany}><Icon name="variable" />{t('addMany')}</button>
         <button type="button" class="btn btn-sm btn-primary" onclick={() => edit('')}><Icon name="plus" />{t('add')}</button>
       {/snippet}
-      {#snippet empty()}<EmptyState icon="list-checks" title={t('none')} text={t('noneText')} />{/snippet}
+      {#snippet empty()}<EmptyState icon="variable" title={t('none')} text={t('noneText')} />{/snippet}
     </Table>
   {/snippet}
 </Load>

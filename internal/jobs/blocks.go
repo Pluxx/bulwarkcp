@@ -112,7 +112,7 @@ func applyBlocks(ctx context.Context, r *Run, a blocksArgs) error {
 	r.Result = fmt.Sprintf("%d networks blocked", res.Ranges)
 	ctx = context.WithoutCancel(ctx)
 	return errors.Join(storeBlocks(history.Undo(ctx, a.Undoes), r.Deps, a.Blocks),
-		events.Publish(ctx, r.Store, events.Event{Type: "firewall", Data: map[string]any{}}))
+		events.Publish(ctx, r.Store, events.Event{Type: "firewall", AdminOnly: true, Data: map[string]any{}}))
 }
 
 const blocksPause = 10 * time.Minute

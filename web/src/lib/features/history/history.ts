@@ -14,7 +14,7 @@ type SettingChange = Schemas['RevisionDetail']['changes'][number];
 export type Filter = { kind?: Kind; site?: number; object?: number };
 
 const t = messages('history.words', { site: 'Site', cron: 'Scheduled command', firewall: 'Firewall', stack: 'Stack', settings: 'Panel settings', on: 'On', off: 'Off', empty: 'empty', secret: 'secret, not shown' });
-export const KINDS: Record<Kind, IconName> = { site: 'globe', cron: 'clock', stack: 'docker', firewall: 'flame', settings: 'settings' };
+export const KINDS: Record<Kind, IconName> = { site: 'globe', cron: 'calendar-time', stack: 'docker', firewall: 'flame', settings: 'settings' };
 export const kindName = (kind: Kind) => t(kind);
 
 /** Address of the page with all changes, limited to one object. */

@@ -344,10 +344,10 @@ func (s *Server) ListBackupPlans(ctx context.Context, _ apigen.ListBackupPlansRe
 	return out, nil
 }
 
-// losesBackups: the next run deletes what a shorter plan no longer covers, and a stopped plan or a missing second place makes no new
+// losesBackups: the next run deletes what a shorter plan no longer covers, and a stopped plan, another place or a missing second one makes no new
 // ones. A new password for ZIP files locks out those who only know the old one.
 func losesBackups(old db.BackupPlan, next db.SetBackupPlanParams) bool {
-	return next.KeepDaily < old.KeepDaily || next.KeepWeekly < old.KeepWeekly || next.KeepMonthly < old.KeepMonthly ||
+	return next.TargetID != old.TargetID || next.KeepDaily < old.KeepDaily || next.KeepWeekly < old.KeepWeekly || next.KeepMonthly < old.KeepMonthly ||
 		old.Enabled != 0 && next.Enabled == 0 || old.SecondTargetID != nil && next.SecondTargetID == nil ||
 		len(old.ZipPasswordEnc) > 0 && !bytes.Equal(old.ZipPasswordEnc, next.ZipPasswordEnc)
 }
@@ -645,10 +645,11 @@ func (s *Server) ListBackups(ctx context.Context, in apigen.ListBackupsRequestOb
 		return nil, err
 	}
 	list, err := place.List(ctx, s.deps(), site, plan.Format)
+	if err != nil && who(ctx).Customer != nil { // must not learn where backups go
+		s.Log.Error("list the backups for a customer", "site", site.Name, "error", err)
+		return nil, problem(http.StatusBadGateway, "failed", "The backups can't be listed at the moment. Ask your administrator.")
+	}
 	if errors.Is(err, jobs.ErrCloudOff) {
-		if who(ctx).Customer != nil { // must not learn where backups go
-			return nil, problem(http.StatusBadGateway, "failed", "The backups can't be listed at the moment. Ask your administrator.")
-		}
 		return nil, errCloudOff
 	}
 	if err != nil {

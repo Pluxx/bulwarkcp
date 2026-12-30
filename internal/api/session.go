@@ -123,6 +123,9 @@ func (s *Server) signIn(ctx context.Context, user db.User, state string) (apigen
 		old = req.who.Session
 	}
 	token, session, err := s.Auth.StartSession(ctx, user, state, req.client, old)
+	if errors.Is(err, auth.ErrEnded) {
+		return apigen.SessionInfo{}, errSignIn
+	}
 	if err != nil {
 		return apigen.SessionInfo{}, err
 	}
@@ -616,7 +619,7 @@ func (s *Server) ChangePassword(ctx context.Context, in apigen.ChangePasswordReq
 			return err
 		}
 		if deleteTokens {
-			if err := q.DeleteTokensOfUser(ctx, db.DeleteTokensOfUserParams{UserID: p.User.ID}); err != nil {
+			if err := cmp.Or(q.DeleteTokensOfUser(ctx, db.DeleteTokensOfUserParams{UserID: p.User.ID}), q.DeleteConnectionsOfUser(ctx, p.User.ID)); err != nil {
 				return err
 			}
 		}

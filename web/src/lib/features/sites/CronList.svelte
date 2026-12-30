@@ -83,7 +83,7 @@
   {#snippet children(list)}
     <Table label={t('label')} rows={list} {columns} key={(cron) => cron.id}>
       {#snippet toolbar()}{#if may}<button type="button" class="btn btn-sm btn-primary" onclick={() => (editing = 'new')}><Icon name="plus" />{t('add')}</button>{/if}{/snippet}
-      {#snippet empty()}<EmptyState icon="clock" title={t('none')} text={t('noneText')} />{/snippet}
+      {#snippet empty()}<EmptyState icon="calendar-time" title={t('none')} text={t('noneText')} />{/snippet}
     </Table>
   {/snippet}
 </Load>

@@ -14,7 +14,7 @@
 
 {#snippet tabs()}
   <Tabs label={t('tabs')} current={page.url.pathname} items={[
-    { id: '/audit', href: '/audit', label: t('title'), icon: 'list-checks' },
+    { id: '/audit', href: '/audit', label: t('title'), icon: 'clipboard-list' },
     { id: '/audit/history', href: '/audit/history', label: t('history'), icon: 'history' },
   ]} />
 {/snippet}

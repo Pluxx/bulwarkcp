@@ -34,6 +34,12 @@ func (s *Server) SetConsolePlan(ctx context.Context, in apigen.SetConsolePlanReq
 	if days == 0 {
 		return nil, badInput("days", "Choose at least one day.")
 	}
+	if b.Hour < 0 || b.Hour > 23 || b.Minute < 0 || b.Minute > 59 {
+		return nil, badInput("hour", "Choose a time of the day.")
+	}
+	if b.LimitMinutes < 5 || b.LimitMinutes > 720 {
+		return nil, badInput("limit_minutes", "Choose 5 to 720 minutes.")
+	}
 	note(ctx, "enabled", b.Enabled)
 	// Saved now: a time that is already over today is not made up for.
 	err = s.Store.SetCodingPlan(ctx, db.SetCodingPlanParams{

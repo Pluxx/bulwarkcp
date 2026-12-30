@@ -530,8 +530,14 @@ func (c *appChange) pauseApp(ctx context.Context) error {
 	if err := c.settle(ctx, StackPending, ""); err != nil {
 		return err
 	}
-	if err := backUpBeforeUpdate(ctx, c.Run, c.stack); err != nil {
-		return fmt.Errorf("the backup failed: %w", err)
+	// Customers may read this log and its error, which must not name where backups go.
+	c.Printf("Backing up first, if the app has a backup plan")
+	if err := backUpBeforeUpdate(ops.WithLog(ctx, func(string) {}), &Run{Deps: c.Deps, Job: c.Job, quiet: true}, c.stack); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		c.Log.Error("backup before an update", "stack", c.stack.Name, "error", err)
+		return errors.New("the backup before the update failed. An administrator finds the reason in the log of the panel")
 	}
 	c.Result = ""
 	if !c.config.Database || c.args.DeleteDatabase {

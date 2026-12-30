@@ -268,6 +268,9 @@ func (m *Masker) list(items []any) any {
 
 // Lines redacts a list and keeps its length: no text of it can make another one vanish.
 func (m *Masker) Lines(lines []string) []string {
+	if len(lines) == 0 {
+		return []string{}
+	}
 	masked := together(lines, func(s string) string { return hidePrivateKeys(m.hideKnown(Clean(s), true), true) })
 	for i, line := range masked {
 		if strings.Contains(line, "\n") { // what spans the lines of one text is its own
@@ -286,7 +289,9 @@ func (m *Masker) Lines(lines []string) []string {
 		return masked
 	}
 	for i := range words {
-		if found[i] != words[i] && masked[i] == Clean(lines[i]) {
+		// An address in a password was hidden above, but not the rest of it.
+		rest := strings.Contains(found[i], hidden) && !strings.Contains(masked[i], hidden)
+		if found[i] != words[i] && (rest || masked[i] == Clean(lines[i])) {
 			masked[i] = strings.ReplaceAll(found[i], inner, " ")
 		}
 	}

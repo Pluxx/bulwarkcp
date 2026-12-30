@@ -42,6 +42,8 @@ SELECT * FROM stack_backup_plans WHERE stack_id = ?;
 INSERT INTO stack_backup_plans (stack_id, target_id, hour, keep_daily, keep_weekly, keep_monthly, stop, enabled, changed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (stack_id) DO UPDATE SET target_id = excluded.target_id, hour = excluded.hour, keep_daily = excluded.keep_daily,
     keep_weekly = excluded.keep_weekly, keep_monthly = excluded.keep_monthly, stop = excluded.stop, enabled = excluded.enabled, changed_at = excluded.changed_at,
+    last_run_at = CASE WHEN target_id = excluded.target_id THEN last_run_at ELSE 0 END,
+    last_ok_at = CASE WHEN target_id = excluded.target_id THEN last_ok_at ELSE 0 END,
     stored_bytes = CASE WHEN target_id = excluded.target_id THEN stored_bytes ELSE 0 END;
 -- name: DeleteStackBackupPlan :execrows
 DELETE FROM stack_backup_plans WHERE stack_id = ?;

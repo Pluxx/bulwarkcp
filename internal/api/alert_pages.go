@@ -116,6 +116,13 @@ func (p *alertPages) change(ctx context.Context, userID int64) (string, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return page, nil
 	}
+	if err != nil {
+		return "", err
+	}
+	row, err := p.s.Store.GetChangeSet(ctx, id)
+	if err != nil || !maySeeChange(who(ctx), row.ChangeSet) {
+		return page, err
+	}
 	return fmt.Sprintf("%s?change=%d", page, id), err
 }
 

@@ -240,7 +240,7 @@ func (s *Server) issueToken(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, errNotFound)
 		return
 	}
-	if !s.ai.tokens.allow(newRequest(w, r).client.IP, tokensPerMinute) {
+	if !newRequest(w, r).sourceFits(s.ai.tokens.allow) {
 		refuse(http.StatusTooManyRequests, "temporarily_unavailable")
 		return
 	}

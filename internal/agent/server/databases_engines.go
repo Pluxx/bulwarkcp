@@ -86,6 +86,16 @@ func (m mariadb) userState(ctx context.Context, user string) (exists, managed bo
 	}
 	n, err = sqlCount(m.query(ctx, "SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES WHERE GRANTEE LIKE %s AND PRIVILEGE_TYPE <> 'USAGE';",
 		mariadbString("'"+mariadbPattern(user)+"'@%")))
+	if err != nil || n > 0 {
+		return true, false, err
+	}
+	// Rights can also come from a role, from the database of the server itself, or be handed on to others.
+	n, err = sqlCount(m.query(ctx, `SELECT (SELECT COUNT(*) FROM mysql.roles_mapping WHERE User = %[1]s)
++ (SELECT COUNT(*) FROM mysql.db WHERE User = %[1]s AND (Grant_priv = 'Y' OR 'mysql' LIKE Db OR 'sys' LIKE Db))
++ (SELECT COUNT(*) FROM mysql.tables_priv WHERE User = %[1]s AND Db IN ('mysql', 'sys'))
++ (SELECT COUNT(*) FROM mysql.columns_priv WHERE User = %[1]s AND Db IN ('mysql', 'sys'))
++ (SELECT COUNT(*) FROM mysql.procs_priv WHERE User = %[1]s AND Db IN ('mysql', 'sys'))
++ (SELECT COUNT(*) FROM mysql.proxies_priv WHERE User = %[1]s);`, mariadbString(user)))
 	return true, n == 0, err
 }
 

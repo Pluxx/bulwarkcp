@@ -41,7 +41,7 @@
     const lifeline = name === 'ssh' || (name === 'nginx' && !viaTunnel());
     return [
       { label: t('reload'), icon: 'refresh', run: () => void control(name, 'reload') },
-      { label: t('restart'), icon: 'rotate-ccw', run: () => void control(name, 'restart') },
+      { label: t('restart'), icon: 'restart', run: () => void control(name, 'restart') },
       ...log,
       ...(lifeline ? [] : [{ label: t('stop'), icon: 'square' as const, danger: true, separated: true, run: () => void control(name, 'stop') }]),
     ];

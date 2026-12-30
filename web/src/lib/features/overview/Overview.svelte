@@ -59,7 +59,7 @@
     ...(allowed('listStacks') ? [{ label: t('stacks'), icon: 'docker' as const, value: d.stacks, note: d.stacks_troubled ? t('troubled', { count: d.stacks_troubled }) : d.stacks ? t('running', { count: d.stacks_running ?? 0 }) : undefined, bad: (d.stacks_troubled ?? 0) > 0, href: '/docker' }] : []),
     ...(feature('databases') ? [{ label: t('databases'), icon: 'database' as const, value: d.databases, href: '/databases' }] : []),
     { label: t('expiringLabel'), icon: 'certificate', value: d.certificates_expiring, note: d.certificates_expiring ? undefined : t('renewed'), bad: d.certificates_expiring > 0, href: '/certificates' },
-    ...(allowed('listPackages') ? [{ label: t('updates'), icon: 'refresh' as const, value: d.updates, note: d.reboot_required ? t('reboot') : d.security_updates ? t('security', { count: d.security_updates }) : t('noSecurity'), bad: d.reboot_required || d.security_updates > 0, href: d.reboot_required ? '/system' : '/system/updates' }] : []),
+    ...(allowed('listPackages') ? [{ label: t('updates'), icon: 'updates' as const, value: d.updates, note: d.reboot_required ? t('reboot') : d.security_updates ? t('security', { count: d.security_updates }) : t('noSecurity'), bad: d.reboot_required || d.security_updates > 0, href: d.reboot_required ? '/system' : '/system/updates' }] : []),
   ];
 </script>
 
@@ -120,7 +120,7 @@
       {#snippet jobs()}
         <Section title={t('jobs')}>
           {#snippet actions()}<a class="link text-[13px]" href="/jobs">{t('allJobs')}</a>{/snippet}
-          {#if dashboard.jobs.length === 0}<EmptyState icon="layers" title={t('noJobs')} />{/if}
+          {#if dashboard.jobs.length === 0}<EmptyState icon="jobs" title={t('noJobs')} />{/if}
           <ul class="pb-2">
             {#each dashboard.jobs.slice(0, 8) as job (job.id)}
               <li transition:fold>

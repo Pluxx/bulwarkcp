@@ -5,4 +5,4 @@
   import Forbidden from '#lib/ui/Forbidden.svelte';
 </script>
 
-{#if can('admin')}<FeatureGate name="quota" icon="hard-drive"><QuotaUse /></FeatureGate>{:else}<Forbidden />{/if}
+{#if can('admin')}<FeatureGate name="quota" icon="gauge"><QuotaUse /></FeatureGate>{:else}<Forbidden />{/if}

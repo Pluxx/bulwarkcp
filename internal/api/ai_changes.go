@@ -174,6 +174,9 @@ func (s *Server) similarTo(ctx context.Context, t toolSpec, args map[string]any)
 		if t.Name == "request_certificate" { // each other name costs a new certificate
 			return t.Name + " " + certificateKey(body), *site, nil
 		}
+		if name, _ := body["name"].(string); t.Name == "set_env" { // another variable is another decision
+			return t.Name + " " + name, *site, nil
+		}
 		return t.Name, *site, nil
 	}
 	id, err := argID(args["id"])
@@ -182,12 +185,13 @@ func (s *Server) similarTo(ctx context.Context, t toolSpec, args map[string]any)
 	}
 	resource, _, _ := strings.Cut(t.Path, "/{id}")
 	service, _ := body["service"].(string)
+	action, _ := body["action"].(string)
 	switch {
 	case t.Name == "control_service" && service != "":
-		return t.Name + " " + service, 0, nil
+		return t.Name + " " + service + " " + action, 0, nil
 	case resource == "/stacks" && id != 0:
 		row, err := s.Store.GetStack(ctx, id)
-		return fmt.Sprintf("%s %d of %d", t.Name, id, row.CreatedAt), 0, notFoundOr(err)
+		return strings.TrimSpace(fmt.Sprintf("%s %d of %d %s", t.Name, id, row.CreatedAt, action)), 0, notFoundOr(err)
 	case resource == "/certificates" && id != 0:
 		row, err := s.Store.GetCertificate(ctx, id)
 		return fmt.Sprintf("%s %d of %d", t.Name, id, row.CreatedAt), 0, notFoundOr(err)
@@ -562,7 +566,10 @@ func jobOf(body []byte) *int64 {
 }
 
 func maySeeChange(p *auth.Principal, cs db.ChangeSet) bool {
-	return p.AllSites() || cs.UserID == p.User.ID || (cs.SiteID != nil && p.CanSite(*cs.SiteID))
+	if cs.SiteID != nil {
+		return p.CanSite(*cs.SiteID)
+	}
+	return p.AllSites() || cs.UserID == p.User.ID
 }
 
 func (s *Server) changeOut(cs db.ChangeSet, agent, jobState, jobError string) (apigen.ChangeSet, error) {
@@ -583,6 +590,13 @@ func (s *Server) changeOut(cs db.ChangeSet, agent, jobState, jobError string) (a
 	}
 	out.Undoable = out.State == "applied" && cs.Undo != ""
 	return out, nil
+}
+
+// hideDiff keeps new values from API tokens: they can be secrets, and only a person in the browser decides.
+func hideDiff(ctx context.Context, c *apigen.ChangeSet) {
+	if who(ctx).Session == nil {
+		c.Diff = ""
+	}
 }
 
 // changeDigest stands for what a person sees before the decision.
@@ -628,6 +642,7 @@ func (s *Server) ListChangeSets(ctx context.Context, in apigen.ListChangeSetsReq
 		if err != nil {
 			return nil, err
 		}
+		hideDiff(ctx, &c)
 		out = append(out, c)
 	}
 	return out, nil
@@ -639,6 +654,7 @@ func (s *Server) GetChangeSet(ctx context.Context, in apigen.GetChangeSetRequest
 		return nil, err
 	}
 	out, err := s.changeOut(row.ChangeSet, row.Agent, row.JobState, row.JobError)
+	hideDiff(ctx, &out)
 	return apigen.GetChangeSet200JSONResponse(out), err
 }
 

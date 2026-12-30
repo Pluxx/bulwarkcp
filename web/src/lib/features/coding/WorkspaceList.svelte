@@ -35,7 +35,7 @@
         {/each}
       </ul>
     {:else}
-      <EmptyState icon="code" title={t('none')} text={t('noneText')}><button type="button" class="btn btn-sm" onclick={oncreate}>{t('create')}</button></EmptyState>
+      <EmptyState icon="terminal-ai" title={t('none')} text={t('noneText')}><button type="button" class="btn btn-sm" onclick={oncreate}>{t('create')}</button></EmptyState>
     {/if}
   </div>
 </section>

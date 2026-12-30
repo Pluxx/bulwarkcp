@@ -84,7 +84,7 @@
       <div class="grid min-w-0 gap-2">
         <div><h2 class="text-[15px] font-semibold">{t('sites')}</h2><p class="text-[13px] text-muted">{t('sitesText')}</p></div>
         <Table label={t('sites')} rows={mail.sites} {columns} key={(row) => row.site_id} sort={{ key: 'sent', down: true }}>
-          {#snippet empty()}<EmptyState icon="message" title={t('none')} text={t('noneText')} />{/snippet}
+          {#snippet empty()}<EmptyState icon="mail" title={t('none')} text={t('noneText')} />{/snippet}
         </Table>
       </div>
       <div class="grid gap-4 max-xl:order-first">

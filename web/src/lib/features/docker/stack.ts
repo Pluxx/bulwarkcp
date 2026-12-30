@@ -26,11 +26,12 @@ export const stackBackupsOptions = (id: number) => ({ queryKey: keys.stackBackup
 export const recipesOptions = () => ({ queryKey: keys.recipes, queryFn: () => ok(api.GET('/recipes')), staleTime: Infinity });
 
 const ICONS: Record<string, IconName> = {
-  'minecraft-java': 'box', 'minecraft-bedrock': 'smartphone', factorio: 'wrench', terraria: 'layers', valheim: 'shield', nextcloud: 'folder', matomo: 'chart', plausible: 'chart', umami: 'chart',
-  palworld: 'globe', forgejo: 'git-branch', grafana: 'gauge', n8n: 'zap', immich: 'eye', jellyfin: 'play', 'paperless-ngx': 'file', audiobookshelf: 'logs', freshrss: 'message', 'actual-budget': 'table', 'uptime-kuma': 'activity', vaultwarden: 'key',
+  'minecraft-java': 'brand-minecraft', 'minecraft-bedrock': 'brand-minecraft', factorio: 'factory', terraria: 'shovel', valheim: 'swords', palworld: 'paw',
+  nextcloud: 'brand-nextcloud', matomo: 'chart', plausible: 'chart', umami: 'chart', forgejo: 'git-branch', grafana: 'gauge', n8n: 'schema', immich: 'photo', jellyfin: 'movie',
+  'paperless-ngx': 'files', audiobookshelf: 'headphones', freshrss: 'rss', 'actual-budget': 'wallet', 'uptime-kuma': 'heartbeat', vaultwarden: 'shield-lock',
 };
-const CATEGORY_ICONS: Record<Recipe['category'], IconName> = { game: 'box', web: 'globe', tool: 'wrench' };
-export const recipeIcon = ({ id, category }: Pick<Recipe, 'id' | 'category'>): IconName => ICONS[id] ?? CATEGORY_ICONS[category] ?? 'container';
+const CATEGORY_ICONS: Record<Recipe['category'], IconName> = { game: 'gamepad', web: 'globe', tool: 'wrench' };
+export const recipeIcon = ({ id, category }: Pick<Recipe, 'id' | 'category'>): IconName => ICONS[id] ?? CATEGORY_ICONS[category] ?? 'docker';
 
 export const isStackName = (name: string) => /^[a-z][a-z0-9]{0,23}$/.test(name);
 /** "uptime-kuma" becomes "uptimekuma", or "uptimekuma2" when that is taken. */

@@ -291,7 +291,8 @@ func (s *Server) UpdateApp(ctx context.Context, in apigen.UpdateAppRequestObject
 		if err != nil {
 			return 0, err
 		}
-		if unconfirmed != nil && runsOtherCode(fromJSON[apigen.AppConfig](app.Config), args.Wanted.Config, env) && !approverConfirmed(ctx) {
+		risky := args.DeleteDatabase || runsOtherCode(fromJSON[apigen.AppConfig](app.Config), args.Wanted.Config, env)
+		if unconfirmed != nil && risky && !approverConfirmed(ctx) {
 			return 0, unconfirmed
 		}
 		kind := jobs.AppSettings

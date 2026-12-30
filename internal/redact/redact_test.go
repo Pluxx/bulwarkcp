@@ -99,6 +99,21 @@ func TestCommandHidesNoLess(t *testing.T) {
 	}
 }
 
+func TestSecretsThatLookLikeSomethingElse(t *testing.T) {
+	if got := new(Masker).Lines(nil); got == nil || len(got) != 0 {
+		t.Errorf("no lines: %v", got)
+	}
+	got := strings.Join(new(Masker).Lines([]string{"htpasswd", "-b", "/etc/x", "bob", "1.2.3.4_MyPass!"}), " ")
+	if strings.Contains(got, "MyPass") {
+		t.Errorf("a password with an address in it: %s", got)
+	}
+	for _, text := range []string{"/x?password%3dMySecret99", "/x?a%5bpassword%5d%3dMySecret99", "/x?password%3DMySecret99"} {
+		if got := Text(text); strings.Contains(got, "MySecret99") {
+			t.Errorf("%s: %s", text, got)
+		}
+	}
+}
+
 // Long runs of digits and small letters are hidden, unless what stands around them says that they are no secret.
 func TestHex(t *testing.T) {
 	const hex = "3f1c9a7b2d4e6f8a0b1c2d3e4f5a6b7c"

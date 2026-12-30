@@ -1593,7 +1593,8 @@
    "order": "正常",
    "why": "なぜ重要か",
    "refresh": "再確認",
-   "unknown": "不明"
+   "unknown": "不明",
+   "orderCount": "{count} 件のチェック"
   },
   "security.links": {
    "firewall": "ファイアウォールを開く",
@@ -1652,8 +1653,6 @@
   },
   "settings.features": {
    "intro": "ここにあるものはすべて任意です。オフの機能は実行されず、メモリも使用しません。",
-   "cost": "必要",
-   "installs": "インストール対象",
    "toggle": "機能「{title}」",
    "busy": "変更しています…",
    "offTitle": "「{title}」をオフにしますか？",
@@ -1665,7 +1664,11 @@
    "onlyOwner": "機能をオンまたはオフにできるのは所有者のみです。",
    "offMail": "サイトはメールプロバイダー経由で送信できなくなります。",
    "offQuota": "ファイルシステムは上限に達したサイトの書き込みを止めなくなります。1 時間ごとの集計は続き、ファイルはすべて残ります。",
-   "offCoding": "すべてのコンソールは終了します。ワークスペースとそのファイル、インストール済みのエージェントは残ります。"
+   "offCoding": "すべてのコンソールは終了します。ワークスペースとそのファイル、インストール済みのエージェントは残ります。",
+   "uses": "必要なもの: {cost}",
+   "adds": "インストール: {packages}",
+   "find": "機能を検索",
+   "none": "一致する機能はありません。"
   },
   "settings.general": {
    "security": "セキュリティ",
@@ -1947,7 +1950,8 @@
    "log": "ログを表示",
    "check": "デプロイ後の確認",
    "noCheck": "オフ",
-   "by": "{author} による"
+   "by": "{author} による",
+   "more": "Git デプロイのその他"
   },
   "sites.deployKey": {
    "key": "デプロイキー",
@@ -6119,9 +6123,7 @@
   "notes.section": {
    "title": "メモとタグ",
    "edit": "メモを編集",
-   "none": "メモはまだありません。",
-   "siteReaders": "このサイトを閲覧できるすべての人が見られます。",
-   "stackReaders": "このスタックを閲覧できるすべての人が見られます。"
+   "none": "メモはまだありません。"
   },
   "notes.filter": {
    "label": "タグで絞り込み",
@@ -6677,6 +6679,7 @@
   "Back up the panel": "パネルをバックアップ",
   "Back up {0}": "{0} をバックアップ",
   "Backing up first": "先にバックアップしています",
+  "Backing up first, if the app has a backup plan": "アプリにバックアップ計画がある場合は、先にバックアップします",
   "Backing up the current state": "現在の状態をバックアップしています",
   "Backing up the site first": "先にサイトをバックアップしています",
   "Backup of the Docker stack {0} failed": "Docker スタック {0} のバックアップに失敗しました",
@@ -6744,6 +6747,7 @@
   "Choose 1 to {0} sites.": "1～{0} 件のサイトを選択してください。",
   "Choose 1, 3, 6 or 24 hours.": "1、3、6、24 時間のいずれかを選択してください。",
   "Choose 1, 8 or 24 hours, or 0 to end the mute.": "1、8、24 時間のいずれか、またはミュートを解除するには 0 を選択してください。",
+  "Choose 5 to 720 minutes.": "5～720 分を選んでください。",
   "Choose Google Drive or OneDrive.": "Google Drive または OneDrive を選択してください。",
   "Choose MariaDB or PostgreSQL.": "MariaDB または PostgreSQL を選択してください。",
   "Choose STARTTLS or TLS.": "STARTTLS または TLS を選んでください。",
@@ -6760,7 +6764,7 @@
   "Choose a provider first.": "先にプロバイダーを選択してください。",
   "Choose a role.": "ロールを選択してください。",
   "Choose a snapshot from the list.": "リストからスナップショットを選択してください。",
-  "Choose a time of the day.": "1 日の時刻を選択してください。",
+  "Choose a time of the day.": "時刻を選んでください。",
   "Choose a time that is at least a minute and at most a year from now.": "現在から 1 分後～1 年後の時刻を選択してください。",
   "Choose all, kernel, signin, panel or a service of this server.": "all、kernel、signin、panel、またはこのサーバーのサービスを選んでください。",
   "Choose an age between one minute and ten years.": "1 分から 10 年までの期間を選んでください。",
@@ -6982,6 +6986,7 @@
   "Docker is not installed ({0} is missing). Install the Docker component first.": "Docker がインストールされていません（{0} がありません）。先に Docker コンポーネントをインストールしてください。",
   "Docker is on, but {0} stacks did not start. {1}": "Docker はオンですが、{0} 個のスタックが起動しませんでした。{1}",
   "Docker is switched off.": "Docker はオフになっています。",
+  "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.": "Docker はオフです。所有者は「設定」の「機能」でオンにでき、同時にインストールされます。",
   "Docker is switched off. Switch it on under Settings, Features, then start again.": "Docker はオフです。「設定」の「機能」でオンにしてから、やり直してください。",
   "Docker of the stack {0} doesn't answer.": "スタック {0} の Docker が応答しません。",
   "Docker stacks that still back up to this target: {0}. Choose another target for them or switch their backups off first.": "このターゲットにまだバックアップしている Docker スタック：{0}。先に別のターゲットを選択するか、バックアップをオフにしてください。",
@@ -8165,8 +8170,8 @@
   "The assistant sends your questions and what it reads for them: names and settings of sites, lines of logs, results of jobs and, if you allow it, files. Known passwords and keys, email and IP addresses are masked first.": "アシスタントは、質問と、回答のために読み取る内容（サイトの名前と設定、ログの行、ジョブの結果、許可した場合はファイル）を送信します。既知のパスワードとキー、メールアドレス、IP アドレスは事前にマスクされます。",
   "The assistant was switched off.": "アシスタントはオフにされました。",
   "The automatic update of the Docker app {0} failed": "Docker アプリ {0} の自動更新に失敗しました",
+  "The backup before the update failed. An administrator finds the reason in the log of the panel.": "更新前のバックアップに失敗しました。管理者はパネルのログで原因を確認できます。",
   "The backup can't be read at the moment. Ask your administrator.": "現在バックアップを読み取れません。管理者にお尋ねください。",
-  "The backup failed: {0}": "バックアップに失敗しました：{0}",
   "The backup has no dump of the database {0}, so nothing was restored. Restore the files under Backups and import the database by hand.": "バックアップにデータベース {0} のダンプがないため、何も復元されませんでした。「バックアップ」でファイルを復元し、データベースは手動でインポートしてください。",
   "The backup is kept for good": "バックアップは永久に保持されています",
   "The backup is unpacked in the site's files, in the hidden folder {0}. The panel removes it after {1} days.": "バックアップはサイトのファイル内の隠しフォルダー {0} に展開されます。パネルは {1} 日後に削除します。",
@@ -8299,6 +8304,7 @@
   "The file has {0}. The most expected is {1}.": "ファイルは {0} です。想定される最大は {1} です。",
   "The file is larger than the {0} that are left.": "ファイルは残り容量の {0} より大きいです。",
   "The file is missing.": "ファイルがありません。",
+  "The file may only hold text.": "ファイルに含められるのはテキストだけです。",
   "The file system doesn't enforce them, for example because the server got another kernel. Switch the feature off and on again under Settings, Features: its job says what is missing.": "サーバーのカーネルが変わったなどの理由で、ファイルシステムが上限を適用していません。「設定」の「機能」で一度オフにしてから再びオンにしてください。不足しているものがジョブに表示されます。",
   "The file system reported {0} errors. Make a backup now, then check the disk.": "ファイルシステムがエラーを {0} 件報告しました。今すぐバックアップを取り、ディスクを確認してください。",
   "The file system that holds /srv/sites can't limit single users. This works with ext4 and XFS, but not in most containers.": "/srv/sites のあるファイルシステムでは、個々のユーザーを制限できません。ext4 と XFS で動作しますが、ほとんどのコンテナでは動作しません。",
@@ -8940,6 +8946,7 @@
   "This site has no page cache.": "このサイトにはページキャッシュがありません。",
   "This site has no second backup target.": "このサイトには 2 つ目のバックアップターゲットがありません。",
   "This site has no single backup {0}; reload the list.": "このサイトにバックアップ {0} を特定できません。一覧を再読み込みしてください。",
+  "This site has previews of branches. Only an administrator can change its repository.": "このサイトにはブランチのプレビューがあります。リポジトリを変更できるのは管理者だけです。",
   "This site has too many notes and kept backups. Remove some first.": "このサイトにはメモと保持中のバックアップが多すぎます。先にいくつか削除してください。",
   "This site has {0} uptime checks already, which is the maximum. Delete one first.": "このサイトにはすでに {0} 件の稼働チェックがあり、上限です。先に 1 件削除してください。",
   "This site is deployed from Git. Update the packages in the repository, or the next deploy brings the old ones back.": "このサイトは Git からデプロイされています。リポジトリ側でパッケージを更新してください。そうしないと、次のデプロイで古いパッケージに戻ります。",

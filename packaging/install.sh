@@ -57,12 +57,13 @@ case ${1:-} in
     fingerprint=${BULWARKCP_KEY_FINGERPRINT:-$release_fingerprint}
     [ -n "$repo" ] && [ -n "$fingerprint" ] || fail "there is no public repository yet; pass the path of the .deb package"
     # The host name also goes into apt's configuration.
+    [ "$(printf '%s\n' "$repo" | wc -l)" = 1 ] || fail "BULWARKCP_REPO must be a plain https address"
     host=$(printf '%s\n' "$repo" | sed -nE 's#^https://([a-z0-9.-]+)(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$#\1#p')
     [ -n "$host" ] || fail "BULWARKCP_REPO must be a plain https address"
     apt-get -o DPkg::Lock::Timeout=600 install -y -q curl gpg
     keys=$(mktemp -d)
     trap 'rm -rf "$keys"' EXIT
-    curl -fsS --proto '=https' "$repo/key.gpg" -o "$keys/download"
+    curl -fsS --proto '=https' --max-time 60 --max-filesize 1000000 "$repo/key.gpg" -o "$keys/download"
     keyring() { gpg --homedir "$keys" --batch --quiet --no-autostart "$@"; }
     keyring --import "$keys/download" || fail "the repository key can't be read"
     # Exactly one key: a second one in the file would be trusted by apt as well.

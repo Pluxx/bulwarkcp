@@ -32,7 +32,7 @@
 
 <Section title={t('title')}>
   {#snippet actions()}
-    {#if update && stack.state === 'active' && allowed('updateStackApp')}<button type="button" class="btn btn-sm btn-primary" disabled={busy} onclick={() => run(() => updateApp(stack, update))}><Icon name="download" />{t('update')}</button>{/if}
+    {#if update && stack.state === 'active' && allowed('updateStackApp')}<button type="button" class="btn btn-sm btn-primary" disabled={busy} onclick={() => run(() => updateApp(stack, update))}><Icon name="updates" />{t('update')}</button>{/if}
   {/snippet}
   <div class="grid gap-3 px-4 py-3 text-[13px]">
     {#if update}

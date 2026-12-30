@@ -1593,7 +1593,8 @@
    "order": "In ordine",
    "why": "Perché è importante",
    "refresh": "Controlla di nuovo",
-   "unknown": "Sconosciuto"
+   "unknown": "Sconosciuto",
+   "orderCount": "un controllo|{count} controlli"
   },
   "security.links": {
    "firewall": "Apri firewall",
@@ -1652,8 +1653,6 @@
   },
   "settings.features": {
    "intro": "Tutte le funzionalità sono facoltative. Una funzionalità disattivata non esegue nulla e non utilizza memoria.",
-   "cost": "Richiede",
-   "installs": "Installa",
    "toggle": "Funzionalità {title}",
    "busy": "Modifica in corso…",
    "offTitle": "Disattivare “{title}”?",
@@ -1665,7 +1664,11 @@
    "onlyOwner": "Solo un proprietario può attivare o disattivare le funzionalità.",
    "offMail": "I siti non possono più inviare tramite il tuo provider di posta.",
    "offQuota": "Il file system non ferma più un sito al suo limite. Il conteggio orario continua e tutti i file restano.",
-   "offCoding": "Tutte le console terminano ora. Gli spazi di lavoro con i loro file e gli agenti installati restano."
+   "offCoding": "Tutte le console terminano ora. Gli spazi di lavoro con i loro file e gli agenti installati restano.",
+   "uses": "Richiede: {cost}",
+   "adds": "Installa: {packages}",
+   "find": "Cerca una funzione",
+   "none": "Nessuna funzione corrisponde."
   },
   "settings.general": {
    "security": "Sicurezza",
@@ -1947,7 +1950,8 @@
    "log": "Mostra log",
    "check": "Controllo dopo il deploy",
    "noCheck": "Disattivato",
-   "by": "di {author}"
+   "by": "di {author}",
+   "more": "Altro per il deploy Git"
   },
   "sites.deployKey": {
    "key": "Chiave di deploy",
@@ -6119,9 +6123,7 @@
   "notes.section": {
    "title": "Note e tag",
    "edit": "Modificare le note",
-   "none": "Ancora nessuna nota.",
-   "siteReaders": "Condivise con chiunque possa vedere questo sito.",
-   "stackReaders": "Condivise con chiunque possa vedere questo stack."
+   "none": "Ancora nessuna nota."
   },
   "notes.filter": {
    "label": "Filtrare per tag",
@@ -6677,6 +6679,7 @@
   "Back up the panel": "Esegui il backup del pannello",
   "Back up {0}": "Esegui backup di {0}",
   "Backing up first": "Prima il backup",
+  "Backing up first, if the app has a backup plan": "Prima viene eseguito un backup, se l’app ha un piano di backup",
   "Backing up the current state": "Backup dello stato attuale",
   "Backing up the site first": "Prima viene eseguito il backup del sito",
   "Backup of the Docker stack {0} failed": "Backup dello stack Docker {0} non riuscito",
@@ -6744,6 +6747,7 @@
   "Choose 1 to {0} sites.": "Scegliere da 1 a {0} siti.",
   "Choose 1, 3, 6 or 24 hours.": "Scegliere 1, 3, 6 o 24 ore.",
   "Choose 1, 8 or 24 hours, or 0 to end the mute.": "Scegliere 1, 8 o 24 ore, oppure 0 per terminare il silenzio.",
+  "Choose 5 to 720 minutes.": "Scegli da 5 a 720 minuti.",
   "Choose Google Drive or OneDrive.": "Scegliere Google Drive o OneDrive.",
   "Choose MariaDB or PostgreSQL.": "Scegli MariaDB o PostgreSQL.",
   "Choose STARTTLS or TLS.": "Scegli STARTTLS o TLS.",
@@ -6760,7 +6764,7 @@
   "Choose a provider first.": "Scegli prima un provider.",
   "Choose a role.": "Scegli un ruolo.",
   "Choose a snapshot from the list.": "Scegli uno snapshot dall'elenco.",
-  "Choose a time of the day.": "Scegliere un’ora del giorno.",
+  "Choose a time of the day.": "Scegli un orario.",
   "Choose a time that is at least a minute and at most a year from now.": "Scegliere un orario compreso tra un minuto e un anno da adesso.",
   "Choose all, kernel, signin, panel or a service of this server.": "Scegli all, kernel, signin, panel o un servizio di questo server.",
   "Choose an age between one minute and ten years.": "Scegli un’età tra un minuto e dieci anni.",
@@ -6982,6 +6986,7 @@
   "Docker is not installed ({0} is missing). Install the Docker component first.": "Docker non è installato (manca {0}). Installa prima il componente Docker.",
   "Docker is on, but {0} stacks did not start. {1}": "Docker è attivo, ma {0} stack non si sono avviati. {1}",
   "Docker is switched off.": "Docker è disattivato.",
+  "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.": "Docker è disattivato. Un proprietario può attivarlo in Impostazioni, Funzioni, e questo lo installa.",
   "Docker is switched off. Switch it on under Settings, Features, then start again.": "Docker è disattivato. Attivarlo in Impostazioni, Funzionalità, poi ricominciare.",
   "Docker of the stack {0} doesn't answer.": "Docker dello stack {0} non risponde.",
   "Docker stacks that still back up to this target: {0}. Choose another target for them or switch their backups off first.": "Stack Docker che eseguono ancora il backup in questa destinazione: {0}. Scegliere prima un’altra destinazione per essi o disattivare i loro backup.",
@@ -8165,8 +8170,8 @@
   "The assistant sends your questions and what it reads for them: names and settings of sites, lines of logs, results of jobs and, if you allow it, files. Known passwords and keys, email and IP addresses are masked first.": "L’assistente invia le tue domande e ciò che legge per rispondere: nomi e impostazioni dei siti, righe di log, risultati delle attività e, se lo consenti, file. Password e chiavi note, indirizzi email e IP vengono prima mascherati.",
   "The assistant was switched off.": "L'assistente è stato disattivato.",
   "The automatic update of the Docker app {0} failed": "L’aggiornamento automatico dell’app Docker {0} non è riuscito",
+  "The backup before the update failed. An administrator finds the reason in the log of the panel.": "Il backup prima dell’aggiornamento non è riuscito. Un amministratore trova il motivo nel log del pannello.",
   "The backup can't be read at the moment. Ask your administrator.": "Al momento non è possibile leggere il backup. Rivolgersi all’amministratore.",
-  "The backup failed: {0}": "Il backup non è riuscito: {0}",
   "The backup has no dump of the database {0}, so nothing was restored. Restore the files under Backups and import the database by hand.": "Il backup non contiene un dump del database {0}, quindi non è stato ripristinato nulla. Ripristinare i file in Backup e importare il database a mano.",
   "The backup is kept for good": "Il backup è conservato definitivamente",
   "The backup is unpacked in the site's files, in the hidden folder {0}. The panel removes it after {1} days.": "Il backup è estratto nei file del sito, nella cartella nascosta {0}. Il pannello lo rimuove dopo {1} giorni.",
@@ -8299,6 +8304,7 @@
   "The file has {0}. The most expected is {1}.": "Il file ha {0}. Il massimo previsto è {1}.",
   "The file is larger than the {0} that are left.": "Il file è più grande dei {0} rimasti.",
   "The file is missing.": "Il file manca.",
+  "The file may only hold text.": "Il file può contenere solo testo.",
   "The file system doesn't enforce them, for example because the server got another kernel. Switch the feature off and on again under Settings, Features: its job says what is missing.": "Il file system non li applica, ad esempio perché il server ha ricevuto un altro kernel. Disattiva e riattiva la funzione in Impostazioni, Funzionalità: il suo processo indica che cosa manca.",
   "The file system reported {0} errors. Make a backup now, then check the disk.": "Il file system ha segnalato {0} errori. Esegui ora un backup, poi controlla il disco.",
   "The file system that holds /srv/sites can't limit single users. This works with ext4 and XFS, but not in most containers.": "Il file system che contiene /srv/sites non può limitare singoli utenti. Funziona con ext4 e XFS, ma non nella maggior parte dei container.",
@@ -8940,6 +8946,7 @@
   "This site has no page cache.": "Questo sito non ha una cache delle pagine.",
   "This site has no second backup target.": "Questo sito non ha una seconda destinazione di backup.",
   "This site has no single backup {0}; reload the list.": "Questo sito non ha un unico backup {0}; ricaricare l’elenco.",
+  "This site has previews of branches. Only an administrator can change its repository.": "Questo sito ha anteprime di branch. Solo un amministratore può cambiare il suo repository.",
   "This site has too many notes and kept backups. Remove some first.": "Questo sito ha troppe note e troppi backup conservati. Rimuoverne prima alcuni.",
   "This site has {0} uptime checks already, which is the maximum. Delete one first.": "Questo sito ha già {0} controlli di disponibilità, il massimo. Eliminane prima uno.",
   "This site is deployed from Git. Update the packages in the repository, or the next deploy brings the old ones back.": "Questo sito viene distribuito da Git. Aggiornare i pacchetti nel repository, altrimenti il prossimo deploy riporterà quelli vecchi.",

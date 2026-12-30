@@ -18,7 +18,7 @@
 </script>
 
 <Section title={t('title')} text={t('text')}>
-  {#if !releases.length}<EmptyState icon="layers" title={t('none')} text={t('noneText')} />{/if}
+  {#if !releases.length}<EmptyState icon="versions" title={t('none')} text={t('noneText')} />{/if}
   <ul class="divide-y divide-border border-t border-border">
     {#each releases as release (release.number)}
       <li class="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-2.5 text-[13px]">

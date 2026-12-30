@@ -43,7 +43,7 @@
     <div class="min-h-0 flex-1 overflow-y-auto">
       <Load query={jobs}>
         {#snippet children(list)}
-          {#if list.length === 0}<EmptyState icon="layers" title={t('none')} text={t('noneText')} />{/if}
+          {#if list.length === 0}<EmptyState icon="jobs" title={t('none')} text={t('noneText')} />{/if}
           <ul class="divide-y divide-border">
             {#each list.slice(0, RECENT) as job (job.id)}
               <li transition:fold>

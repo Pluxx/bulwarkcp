@@ -3,7 +3,8 @@ On a server open to everybody, scanners found the panel within minutes, because 
 then tried its addresses for 40 minutes. Another name for `/login` would not have helped: the code names it.
 
 **Decision.** Settings, Access, the installer (`--secret-address`) and `bulwarkcp entrance` offer an address with 100 random bits. Opening it leaves a cookie and leads to
-the panel. Everybody else gets the 404 page of an empty nginx, for every address. Off by default.
+the panel. Everybody else gets the 404 page of an empty nginx, for every address. New servers have it from the start (since 0.1.33;
+before, it was off); an update changes nothing on servers that exist.
 
 - **It is no protection of its own.** The address can leak through a shared link, a history or a screenshot. Passwords, second factor and limits stay as they are.
 - **Nobody can lock themselves out.** The SSH tunnel and the updater don't pass through nginx and aren't asked.

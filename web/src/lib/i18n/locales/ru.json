@@ -1593,7 +1593,8 @@
    "order": "В порядке",
    "why": "Почему это важно",
    "refresh": "Проверить снова",
-   "unknown": "Неизвестно"
+   "unknown": "Неизвестно",
+   "orderCount": "{count} проверка|{count} проверки|{count} проверок"
   },
   "security.links": {
    "firewall": "Открыть брандмауэр",
@@ -1652,8 +1653,6 @@
   },
   "settings.features": {
    "intro": "Всё здесь необязательно. Выключенная функция ничего не запускает и не занимает память.",
-   "cost": "Требуется",
-   "installs": "Устанавливает",
    "toggle": "Функция {title}",
    "busy": "Изменение…",
    "offTitle": "Выключить «{title}»?",
@@ -1665,7 +1664,11 @@
    "onlyOwner": "Включать и выключать функции может только владелец.",
    "offMail": "Сайты больше не смогут отправлять почту через вашего провайдера.",
    "offQuota": "Файловая система больше не остановит сайт на его лимите. Ежечасный подсчёт продолжится, все файлы останутся.",
-   "offCoding": "Все консоли завершаются сейчас. Рабочие пространства с их файлами и установленные агенты остаются."
+   "offCoding": "Все консоли завершаются сейчас. Рабочие пространства с их файлами и установленные агенты остаются.",
+   "uses": "Требуется: {cost}",
+   "adds": "Устанавливает: {packages}",
+   "find": "Найти функцию",
+   "none": "Нет подходящих функций."
   },
   "settings.general": {
    "security": "Безопасность",
@@ -1947,7 +1950,8 @@
    "log": "Показать журнал",
    "check": "Проверка после развёртывания",
    "noCheck": "Выключена",
-   "by": "от {author}"
+   "by": "от {author}",
+   "more": "Ещё для Git-развёртывания"
   },
   "sites.deployKey": {
    "key": "Ключ развёртывания",
@@ -6119,9 +6123,7 @@
   "notes.section": {
    "title": "Заметки и теги",
    "edit": "Изменить заметки",
-   "none": "Заметок пока нет.",
-   "siteReaders": "Доступно всем, кто видит этот сайт.",
-   "stackReaders": "Доступно всем, кто видит этот стек."
+   "none": "Заметок пока нет."
   },
   "notes.filter": {
    "label": "Фильтр по тегу",
@@ -6677,6 +6679,7 @@
   "Back up the panel": "Создать резервную копию панели",
   "Back up {0}": "Создать резервную копию {0}",
   "Backing up first": "Сначала резервное копирование",
+  "Backing up first, if the app has a backup plan": "Сначала создаётся резервная копия, если у приложения есть план копирования",
   "Backing up the current state": "Резервное копирование текущего состояния",
   "Backing up the site first": "Сначала создаётся резервная копия сайта",
   "Backup of the Docker stack {0} failed": "Не удалось создать резервную копию стека Docker {0}",
@@ -6744,6 +6747,7 @@
   "Choose 1 to {0} sites.": "Выберите от 1 до {0} сайтов.",
   "Choose 1, 3, 6 or 24 hours.": "Выберите 1, 3, 6 или 24 часа.",
   "Choose 1, 8 or 24 hours, or 0 to end the mute.": "Выберите 1, 8 или 24 часа или 0, чтобы снять приостановку.",
+  "Choose 5 to 720 minutes.": "Выберите от 5 до 720 минут.",
   "Choose Google Drive or OneDrive.": "Выберите Google Drive или OneDrive.",
   "Choose MariaDB or PostgreSQL.": "Выберите MariaDB или PostgreSQL.",
   "Choose STARTTLS or TLS.": "Выберите STARTTLS или TLS.",
@@ -6982,6 +6986,7 @@
   "Docker is not installed ({0} is missing). Install the Docker component first.": "Docker не установлен (нет {0}). Сначала установите компонент Docker.",
   "Docker is on, but {0} stacks did not start. {1}": "Docker включён, но {0} стеков не запустились. {1}",
   "Docker is switched off.": "Docker выключен.",
+  "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.": "Docker выключен. Владелец может включить его в разделе «Настройки», «Функции», при этом он установится.",
   "Docker is switched off. Switch it on under Settings, Features, then start again.": "Docker выключен. Включите его в разделе «Настройки», «Функции» и начните снова.",
   "Docker of the stack {0} doesn't answer.": "Docker стека {0} не отвечает.",
   "Docker stacks that still back up to this target: {0}. Choose another target for them or switch their backups off first.": "Стеки Docker, которые ещё копируются в эту цель: {0}. Сначала выберите для них другую цель или выключите их резервное копирование.",
@@ -8165,8 +8170,8 @@
   "The assistant sends your questions and what it reads for them: names and settings of sites, lines of logs, results of jobs and, if you allow it, files. Known passwords and keys, email and IP addresses are masked first.": "Ассистент отправляет ваши вопросы и то, что он читает для ответа на них: названия и настройки сайтов, строки журналов, результаты заданий и, если вы разрешите, файлы. Известные пароли и ключи, адреса электронной почты и IP-адреса предварительно маскируются.",
   "The assistant was switched off.": "Ассистент выключен.",
   "The automatic update of the Docker app {0} failed": "Автоматическое обновление приложения Docker {0} не удалось",
+  "The backup before the update failed. An administrator finds the reason in the log of the panel.": "Резервная копия перед обновлением не удалась. Администратор найдёт причину в журнале панели.",
   "The backup can't be read at the moment. Ask your administrator.": "Сейчас не удаётся прочитать резервную копию. Обратитесь к администратору.",
-  "The backup failed: {0}": "Не удалось создать резервную копию: {0}",
   "The backup has no dump of the database {0}, so nothing was restored. Restore the files under Backups and import the database by hand.": "В резервной копии нет дампа базы данных {0}, поэтому ничего не восстановлено. Восстановите файлы в разделе «Резервные копии» и импортируйте базу вручную.",
   "The backup is kept for good": "Резервная копия хранится постоянно",
   "The backup is unpacked in the site's files, in the hidden folder {0}. The panel removes it after {1} days.": "Резервная копия распакована в файлы сайта, в скрытую папку {0}. Панель удалит её через {1} дн.",
@@ -8299,6 +8304,7 @@
   "The file has {0}. The most expected is {1}.": "Размер файла {0}. Ожидается не больше {1}.",
   "The file is larger than the {0} that are left.": "Файл больше, чем оставшееся место: {0}.",
   "The file is missing.": "Файл отсутствует.",
+  "The file may only hold text.": "Файл может содержать только текст.",
   "The file system doesn't enforce them, for example because the server got another kernel. Switch the feature off and on again under Settings, Features: its job says what is missing.": "Файловая система их не соблюдает, например потому, что сервер получил другое ядро. Выключите и снова включите функцию в разделе «Настройки → Функции»: её задание сообщит, чего не хватает.",
   "The file system reported {0} errors. Make a backup now, then check the disk.": "Файловая система сообщила о {0} ошибках. Сделайте резервную копию, затем проверьте диск.",
   "The file system that holds /srv/sites can't limit single users. This works with ext4 and XFS, but not in most containers.": "Файловая система, где находится /srv/sites, не может ограничивать отдельных пользователей. Это работает с ext4 и XFS, но не в большинстве контейнеров.",
@@ -8940,6 +8946,7 @@
   "This site has no page cache.": "У этого сайта нет кэша страниц.",
   "This site has no second backup target.": "У этого сайта нет второй цели резервного копирования.",
   "This site has no single backup {0}; reload the list.": "У этого сайта нет единственной резервной копии {0}; обновите список.",
+  "This site has previews of branches. Only an administrator can change its repository.": "У этого сайта есть предпросмотры веток. Изменить его репозиторий может только администратор.",
   "This site has too many notes and kept backups. Remove some first.": "У этого сайта слишком много заметок и хранимых резервных копий. Сначала удалите некоторые.",
   "This site has {0} uptime checks already, which is the maximum. Delete one first.": "У этого сайта уже {0} проверок доступности — это максимум. Сначала удалите одну.",
   "This site is deployed from Git. Update the packages in the repository, or the next deploy brings the old ones back.": "Этот сайт развёртывается из Git. Обновите пакеты в репозитории, иначе следующее развёртывание вернёт старые.",

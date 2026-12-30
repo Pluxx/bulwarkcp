@@ -154,6 +154,22 @@ func TestSessionLifetime(t *testing.T) {
 	}
 }
 
+// A new password or a reset ends a sign-in that waits for its second factor. It must not become a full one at the same moment.
+func TestEndedSignInStaysEnded(t *testing.T) {
+	s, _ := newService(t)
+	u := newUser(t, s)
+	_, waiting, err := s.StartSession(t.Context(), u, StateSecondFactor, Client{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Store.DeleteSessionsOfUser(t.Context(), db.DeleteSessionsOfUserParams{UserID: u.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.StartSession(t.Context(), u, StateFull, Client{}, &waiting); !errors.Is(err, ErrEnded) {
+		t.Errorf("got %v", err)
+	}
+}
+
 // Strangers must not see from the time taken whether an address exists.
 func TestDummyHashCostsTheSame(t *testing.T) {
 	real, err := HashPassword("A password for the test: 1")

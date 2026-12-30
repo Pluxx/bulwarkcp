@@ -15,6 +15,7 @@
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import Load from '#lib/ui/Load.svelte';
+  import Menu from '#lib/ui/Menu.svelte';
   import Notice from '#lib/ui/Notice.svelte';
   import Section from '#lib/ui/Section.svelte';
   import Time from '#lib/ui/Time.svelte';
@@ -31,7 +32,7 @@
     deploy: 'Deploy now', edit: 'Edit', source: 'Source', branch: 'Branch or tag', repository: 'Repository', steps: 'Build steps', noSteps: 'None', shared: 'Kept between deploys', nothingShared: 'Nothing', keep: 'Old versions kept', check: 'Checked after a deploy', noCheck: 'Off', last: 'Last deploy', never: 'Not deployed yet', at: 'commit {commit}',
     first: 'After the first deploy, the site is served from current/{folder}: “current” always points to the newest version. Files that are in the public folder now stay on the server but are no longer shown. Uploads and other files that have to survive a deploy belong under “Kept between deploys”.', firstApp: 'After the first deploy, the app runs in current/, which always points to the newest version. Files that have to survive a deploy belong under “Kept between deploys”.',
     by: 'by {author}', releases: 'Versions', noReleases: 'No versions yet', noReleasesText: 'Each deploy adds one. You can go back to an earlier one at any time.', current: 'online now', rollback: 'Go back to this version', rollbackOf: 'Go back to this version: {date}', rollbackTitle: 'Go back to the version of {date}?', rollbackBody: 'The site switches to the files of this version at once. The database is not changed: if a newer version altered it, the old files may not fit.', rollbackAction: 'Go back',
-    remove: 'Remove Git deploy', removeTitle: 'Remove Git deploy?', removeBody: 'No more deploys, also not by webhook. The files and the version that is online stay, and the site keeps running from them. The repository settings, the webhook secret and the deploy key are deleted. Also remove the webhook and the key at your Git host.', removed: 'Git deploy removed',
+    more: 'More for Git deploy', remove: 'Remove Git deploy', removeTitle: 'Remove Git deploy?', removeBody: 'No more deploys, also not by webhook. The files and the version that is online stay, and the site keeps running from them. The repository settings, the webhook secret and the deploy key are deleted. Also remove the webhook and the key at your Git host.', removed: 'Git deploy removed',
     failed: 'The last deploy failed: {error}', stays: 'The version before it stays online.', log: 'Show log',
   });
   const open = openSite();
@@ -61,9 +62,9 @@
 {#snippet source(git: Schemas['GitDeploy'])}
   <Section title={t('source')}>
     {#snippet actions()}
-      {#if allowed('deleteGitDeploy')}<button type="button" class="btn btn-sm" onclick={removeDeploy}><Icon name="trash" />{t('remove')}</button>{/if}
       <button type="button" class="btn btn-sm" onclick={() => (editing = true)}><Icon name="pencil" />{t('edit')}</button>
       <button type="button" class="btn btn-sm btn-primary" onclick={() => run(ok(api.POST('/sites/{site_id}/git/deploy', { params })), { log: true })}><Icon name="git-branch" />{t('deploy')}</button>
+      {#if allowed('deleteGitDeploy')}<Menu label={t('more')} class="btn btn-sm btn-icon" items={[{ label: t('remove'), icon: 'trash', danger: true, run: () => void removeDeploy() }]} />{/if}
     {/snippet}
     <dl class="grid gap-x-8 gap-y-3 px-4 py-3 text-[13px] sm:grid-cols-2">
       <div class="min-w-0"><dt class="text-xs text-muted">{t('repository')}</dt><dd class="font-mono break-all">{git.repository}</dd></div>
@@ -78,7 +79,7 @@
 {/snippet}
 {#snippet versions(git: Schemas['GitDeploy'])}
   <Section title={t('releases')}>
-    {#if git.releases.length === 0}<EmptyState icon="layers" title={t('noReleases')} text={t('noReleasesText')} />{/if}
+    {#if git.releases.length === 0}<EmptyState icon="versions" title={t('noReleases')} text={t('noReleasesText')} />{/if}
     <ul class="divide-y divide-border">
       {#each git.releases.toSorted().reverse() as release (release)}
         <li class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1.5 text-[13px]">

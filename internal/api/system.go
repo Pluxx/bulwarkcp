@@ -579,6 +579,9 @@ func (s *Server) serverFeature(ctx context.Context, name string) error {
 	if name == "rclone" && !features.Enabled(ctx, s.Store, "cloud") {
 		return errCloudOff
 	}
+	if name == "docker" && !features.Enabled(ctx, s.Store, "docker") {
+		return problem(http.StatusConflict, "feature_off", "Docker is switched off. An owner can switch it on under Settings, Features, which installs this.")
+	}
 	if name == "tmux" && !features.Enabled(ctx, s.Store, "coding") {
 		return problem(http.StatusConflict, "feature_off", "Coding agents are switched off. An owner can switch them on under Settings, Features, which installs this.")
 	}

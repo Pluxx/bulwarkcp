@@ -7030,6 +7030,7 @@ paths:
       operationId: deleteChannel
       summary: Delete a channel
       x-role: admin
+      x-reauth: true
       parameters:
       - name: id
         in: path
@@ -9987,7 +9988,7 @@ components:
           enum: [tcp, udp]
         open: {type: boolean}
         http: {type: boolean}
-        label: {type: string, maxLength: 60, description: What the port is for, in recipes. Ignored as input}
+        label: {type: string, maxLength: 60, description: 'What the port is for, in recipes. Ignored as input'}
         sources:
           type: array
           items: {type: string, maxLength: 50}

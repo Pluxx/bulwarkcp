@@ -70,12 +70,25 @@ func (s *Server) ListCron(ctx context.Context, in apigen.ListCronRequestObject) 
 	return out, nil
 }
 
+// seesArguments: those of a command may be a password, so viewers see only the program.
+func seesArguments(ctx context.Context) bool {
+	p := who(ctx)
+	return p.Customer != nil || p.Role().Has(auth.RoleDeveloper)
+}
+
+func programOnly(command []string) []string {
+	if len(command) < 2 {
+		return command
+	}
+	return []string{command[0], "…"}
+}
+
 func (s *Server) cronWithStatus(ctx context.Context, site string, row db.CronJob) apigen.CronJob {
 	job := apigen.CronJob{
 		ID: row.ID, Name: row.Name, Schedule: row.Schedule, Command: fromJSON[[]string](row.Command), TimeoutS: int(row.TimeoutS), Enabled: row.Enabled != 0,
 	}
-	if p := who(ctx); len(job.Command) > 1 && p.Customer == nil && !p.Role().Has(auth.RoleDeveloper) { // an argument may be a password
-		job.Command = append(job.Command[:1], "…")
+	if !seesArguments(ctx) {
+		job.Command = programOnly(job.Command)
 	}
 	if row.OnceAt > 0 {
 		job.OnceAt = &row.OnceAt

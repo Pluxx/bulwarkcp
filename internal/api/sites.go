@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"golang.org/x/net/idna"
+	"golang.org/x/net/publicsuffix"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
@@ -123,6 +125,18 @@ func (s *Server) ListSites(ctx context.Context, in apigen.ListSitesRequestObject
 	return out, nil
 }
 
+// withoutArguments leaves out what can hold a password.
+func withoutArguments(c apigen.SiteConfig) apigen.SiteConfig {
+	c.Command, c.Snippet = programOnly(c.Command), ""
+	if c.Workers != nil {
+		c.Workers = new(mapAll(*c.Workers, func(w apigen.Worker) apigen.Worker {
+			w.Command = programOnly(w.Command)
+			return w
+		}))
+	}
+	return c
+}
+
 func (s *Server) GetSite(ctx context.Context, in apigen.GetSiteRequestObject) (apigen.GetSiteResponseObject, error) {
 	site, err := s.site(ctx, in.SiteID, true)
 	if err != nil {
@@ -141,11 +155,15 @@ func (s *Server) GetSite(ctx context.Context, in apigen.GetSiteRequestObject) (a
 		return nil, err
 	}
 	c.BasicAuthUsers = mapAll(logins, func(l db.SiteLogin) string { return l.Username })
+	cache := siteconf.PageCacheState(site, c) // looks at the snippet, which not everybody sees
+	if !seesArguments(ctx) {
+		c = withoutArguments(c)
+	}
 	out := apigen.GetSite200JSONResponse{
 		ID: site.ID, Name: site.Name, Config: c, State: apigen.SiteState(site.State), LastError: site.LastError, DiskBytes: site.DiskBytes,
 		CreatedAt: site.CreatedAt, TrashedAt: site.TrashedAt, ParentID: site.ParentID, App: site.App, ContainerApp: some(app != nil),
 	}
-	out.PageCacheState = some(apigen.SitePageCacheState(siteconf.PageCacheState(site, c)))
+	out.PageCacheState = some(apigen.SitePageCacheState(cache))
 	if site.CertificateID != nil {
 		cert, err := s.Store.GetCertificate(ctx, *site.CertificateID)
 		if err != nil {
@@ -269,6 +287,10 @@ func checkForeignDomains(ctx context.Context, q *db.Queries, had []string, c api
 		if slices.Contains(had, name) {
 			continue
 		}
+		bare := strings.TrimPrefix(name, "*.")
+		if suffix, _ := publicsuffix.PublicSuffix(bare); suffix == bare {
+			return badInput("domains", "%s is an ending for domains, not a domain.", name)
+		}
 		if p.Customer != nil {
 			if err := checkCustomerDomain(name, foreign); err != nil {
 				return err
@@ -307,7 +329,7 @@ func (s *Server) CreateSite(ctx context.Context, in apigen.CreateSiteRequestObje
 		if err := newCustomerConfig(ctx, *customer, &c); err != nil {
 			return nil, err
 		}
-	} else if err := checkLimits(ctx, db.Site{Config: "{}"}, c); err != nil { // a new site starts with the usual limits
+	} else if err := cmp.Or(checkProxyTarget(ctx, db.Site{Config: "{}"}, c), checkLimits(ctx, db.Site{Config: "{}"}, c)); err != nil { // a new site starts with the usual limits
 		return nil, err
 	}
 	if err := checkNewCertificate(in.Body.Certificate, c); err != nil {

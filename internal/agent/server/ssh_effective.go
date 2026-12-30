@@ -6,6 +6,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"bulwarkcp/internal/agent/exec"
@@ -23,7 +24,15 @@ func sshdConfig(ctx context.Context, username string) (sshdValues, error) {
 	}
 	args := []string{"-T"}
 	if username != "" { // all parts are needed: a Match block that asks for a missing one is an error
-		args = append(args, "-C", "user="+username+",host=client.invalid,addr=203.0.113.1,laddr=198.51.100.1,lport=22,rdomain=")
+		general, err := sshdConfig(ctx, "")
+		if err != nil {
+			return nil, err
+		}
+		port := "22"
+		if ports := general.ports(); len(ports) > 0 { // a block can also ask for the port
+			port = strconv.Itoa(int(ports[0]))
+		}
+		args = append(args, "-C", "user="+username+",host=client.invalid,addr=203.0.113.1,laddr=198.51.100.1,lport="+port+",rdomain=")
 	}
 	text, err := exec.Run(ctx, exec.Cmd{Bin: exec.Sshd, Args: args})
 	if err != nil {
@@ -174,7 +183,8 @@ func (c *conditional) note(key, value string) {
 		c.found, c.password = true, c.password || yes
 	case "permitrootlogin":
 		c.found, c.root = true, c.root || yes
-	case "authenticationmethods", "pubkeyauthentication":
+	case "authenticationmethods", "pubkeyauthentication", "allowusers", "denyusers", "allowgroups", "denygroups", "forcecommand",
+		"authorizedkeysfile", "authorizedkeyscommand":
 		c.found = true
 	}
 }

@@ -37,8 +37,8 @@
   const base = $derived(`/sites/${id}`);
   type Tab = { id: 'overview' | 'app' | 'files' | 'settings' | 'env' | 'deploy' | 'packages' | 'cron' | 'sftp' | 'logs' | 'traffic' | 'terminal' | 'copies'; icon: IconName; needs?: OperationId };
   const TABS: Tab[] = [
-    { id: 'overview', icon: 'gauge' }, { id: 'app', icon: 'container', needs: 'getApp' }, { id: 'files', icon: 'folder', needs: 'listFiles' }, { id: 'settings', icon: 'sliders', needs: 'updateSite' }, { id: 'env', icon: 'list-checks', needs: 'listEnv' },
-    { id: 'deploy', icon: 'git-branch', needs: 'getGitDeploy' }, { id: 'packages', icon: 'box', needs: 'getComposer' }, { id: 'cron', icon: 'clock', needs: 'listCron' }, { id: 'sftp', icon: 'key', needs: 'listSshKeys' }, { id: 'logs', icon: 'logs', needs: 'getSiteLogs' }, { id: 'traffic', icon: 'chart', needs: 'getSiteRequests' }, { id: 'terminal', icon: 'terminal', needs: 'openTerminal' }, { id: 'copies', icon: 'copy', needs: 'cloneSite' },
+    { id: 'overview', icon: 'layout-dashboard' }, { id: 'app', icon: 'docker', needs: 'getApp' }, { id: 'files', icon: 'folder', needs: 'listFiles' }, { id: 'settings', icon: 'sliders', needs: 'updateSite' }, { id: 'env', icon: 'variable', needs: 'listEnv' },
+    { id: 'deploy', icon: 'git-branch', needs: 'getGitDeploy' }, { id: 'packages', icon: 'package', needs: 'getComposer' }, { id: 'cron', icon: 'calendar-time', needs: 'listCron' }, { id: 'sftp', icon: 'key', needs: 'listSshKeys' }, { id: 'logs', icon: 'logs', needs: 'getSiteLogs' }, { id: 'traffic', icon: 'chart', needs: 'getSiteRequests' }, { id: 'terminal', icon: 'terminal', needs: 'openTerminal' }, { id: 'copies', icon: 'copy', needs: 'cloneSite' },
   ];
   const current = $derived(page.url.pathname.slice(base.length + 1).split('/')[0] || 'overview');
   /** What works on the files of a site; an app in a container has none there. */

@@ -62,8 +62,8 @@
         </div>
         {#if found && git}<Notice>{t('git')}</Notice>{/if}
         {#if !checked_at}
-          <div class="card"><EmptyState icon="box" title={t('never')} heading="h3">{#if allowed('updateComposer')}<button type="button" class="btn" onclick={look}>{t('look')}</button>{/if}</EmptyState></div>
-        {:else if !found}<div class="card"><EmptyState icon="box" title={t('missing')} text={t('missingText')} heading="h3" /></div>
+          <div class="card"><EmptyState icon="package" title={t('never')} heading="h3">{#if allowed('updateComposer')}<button type="button" class="btn" onclick={look}>{t('look')}</button>{/if}</EmptyState></div>
+        {:else if !found}<div class="card"><EmptyState icon="package" title={t('missing')} text={t('missingText')} heading="h3" /></div>
         {:else}
           <Table label={t('title')} {rows} {columns} key={(row) => row.name} step={50}>{#snippet empty()}<EmptyState icon="circle-check" title={t('fine')} heading="h3" />{/snippet}</Table>
         {/if}

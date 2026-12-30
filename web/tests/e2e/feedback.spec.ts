@@ -63,7 +63,8 @@ test('the box at the top is short and leads to the whole alert', async ({ page, 
   const chosen = page.locator(new URL(page.url()).hash);
   await expect(chosen).toContainText(title);
   await expect(chosen).toBeInViewport();
-  await expect(chosen.getByRole('paragraph')).toHaveCount(2); // detail and time; the title is a heading
+  await expect(chosen.getByRole('paragraph')).toHaveCount(1); // detail with the time; the title is a heading
+  await expect(chosen.getByRole('paragraph')).toContainText(/\S+ · .*ago/);
 });
 
 test('an alert leads to where it is solved', async ({ page, start }) => {

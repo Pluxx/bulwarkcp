@@ -58,7 +58,7 @@ func couldAssign(l string) bool {
 		for end > 0 {
 			if strings.IndexByte(" \t\\\"'])", l[end-1]) >= 0 {
 				end--
-			} else if end >= 3 && (l[end-3:end] == "%5D" || l[end-3:end] == "%22") {
+			} else if end >= 3 && (strings.EqualFold(l[end-3:end], "%5D") || l[end-3:end] == "%22") {
 				end -= 3
 			} else {
 				break

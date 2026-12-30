@@ -420,9 +420,12 @@ func (c *siteChange) undo(ctx context.Context) error {
 	errs = append(errs, c.tx.Rollback(), systemctl(ctx, "daemon-reload"))
 	name := c.site.Name
 	for socket, main := range map[string]string{render.SocketUnit(name): render.MainUnit(name), render.FrankenSocketUnit(name): render.FrankenUnit(name)} {
-		if c.before[socket].active && c.before[main].active {
+		if c.before[socket].active { // also when only this change has started the service
 			_ = systemctl(ctx, "stop", main) // systemd does not restart a socket while its service runs
 		}
+	}
+	if c.before[render.PageCacheSocketUnit(name)].active {
+		_ = systemctl(ctx, "stop", render.PageCacheUnit(name))
 	}
 	for _, unit := range c.unitNames() {
 		was := c.before[unit]

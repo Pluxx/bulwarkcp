@@ -64,7 +64,7 @@
           {#each modules as module (module.header.name)}
             {const { header } = $derived(module)}
             <li class="flex flex-wrap items-start gap-x-4 gap-y-3 px-4 py-3.5">
-              <Icon name="plug" class="mt-0.5 text-muted" />
+              <Icon name="puzzle" class="mt-0.5 text-muted" />
               <div class="grid min-w-0 flex-1 basis-60 gap-1 [overflow-wrap:anywhere]">
                 <h3 class="text-[13px] font-semibold">{header.title}</h3>
                 <p class="max-w-prose text-[13px]">{header.summary}</p>
@@ -92,7 +92,7 @@
           {/each}
         </ul>
       {:else}
-        <EmptyState icon="plug" heading="h3" title={t('none')} text={manages ? t('noneText') : t('noneAsk')}>{#if manages}{@render addButton()}{/if}</EmptyState>
+        <EmptyState icon="puzzle" heading="h3" title={t('none')} text={manages ? t('noneText') : t('noneAsk')}>{#if manages}{@render addButton()}{/if}</EmptyState>
       {/if}
     {/snippet}
   </Load>

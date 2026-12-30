@@ -98,4 +98,26 @@ func TestAlertOfChange(t *testing.T) {
 	if want := fmt.Sprintf("/agents?change=%d", first); len(got) != 1 || got[0]["page"] != want {
 		t.Fatalf("%v, want %s", got, want)
 	}
+	foreign := a.site("foreign")
+	a.exec("UPDATE change_sets SET site_id = ?", foreign.ID)
+	p := auth.Principal{User: db.User{ID: owner.user.ID}}
+	if maySeeChange(&p, db.ChangeSet{UserID: owner.user.ID, SiteID: &foreign.ID}) {
+		t.Error("a change of a site that the person lost is still shown")
+	}
+	dev := a.as(auth.RoleDeveloper, foreign.ID)
+	a.exec("UPDATE change_sets SET user_id = ?", dev.user.ID)
+	shown := func() int {
+		list, err := a.Store.ListChangeSets(t.Context(), db.ListChangeSetsParams{AllSites: 0, UserID: dev.user.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	if shown() == 0 {
+		t.Error("the list is empty although the person has the site")
+	}
+	a.exec("DELETE FROM site_grants")
+	if n := shown(); n != 0 {
+		t.Errorf("the list shows %d changes of a site that the person lost", n)
+	}
 }

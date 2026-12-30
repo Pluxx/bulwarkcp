@@ -26,7 +26,7 @@
 </script>
 
 {#if !site.container_app}
-  <div class="card"><EmptyState icon="container" title={t('none')} text={t('noneText')} /></div>
+  <div class="card"><EmptyState icon="docker" title={t('none')} text={t('noneText')} /></div>
 {:else}
   <SubTabs label={t('parts')} items={tabs.map((id) => ({ id, label: t(id) }))}>
     {#snippet children(tab)}

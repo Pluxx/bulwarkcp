@@ -216,26 +216,26 @@ func (s *Server) WriteTerminal(ctx context.Context, in apigen.WriteTerminalReque
 	if err != nil {
 		return nil, err
 	}
-	if in.Body.Keep != nil {
-		t.keep.Store(*in.Body.Keep)
+	if deref(in.Body.Keep) { // only StreamTerminal takes it back, with a confirmed identity
+		t.keep.Store(true)
 	}
 	return apigen.WriteTerminal204Response{}, t.input(*in.Body)
 }
 
 // input takes what somebody typed, and the size of the window.
 func (t *terminal) input(in apigen.TerminalInput) error {
+	data := deref(in.Data)
+	if t.keep.Load() && (data != "" || in.Size != nil) { // its ID is in a list, and taking it back needs a confirmed identity
+		return problem(http.StatusConflict, "conflict", "This terminal was put aside. Open it again first.")
+	}
 	t.touch()
 	if in.Size != nil {
 		if err := resize(t.device, *in.Size); err != nil {
 			return err
 		}
 	}
-	data := deref(in.Data)
 	if data == "" {
 		return nil
-	}
-	if t.keep.Load() { // its ID is in a list, and taking it back needs a confirmed identity
-		return problem(http.StatusConflict, "conflict", "This terminal was put aside. Open it again first.")
 	}
 	if !t.writing.TryLock() { // waiting ones would use up the connections of the panel
 		return problem(http.StatusConflict, "conflict", "The program in the terminal doesn't read its input at the moment.")

@@ -89,6 +89,9 @@ func TestSecretEntrance(t *testing.T) {
 	}
 
 	// Those that can't open a page first.
+	if !hidden(ask("POST", "/api/hooks/../login", nil)) {
+		t.Error("a path around the webhooks shows that there is a panel")
+	}
 	if hidden(ask("POST", "/api/hooks/1", nil)) || !hidden(ask("GET", "/api/hooks/1", nil)) {
 		t.Error("webhooks")
 	}
