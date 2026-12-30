@@ -1,11 +1,11 @@
-# 48. Cloud drives in the file manager (proposed, not built)
+# 48. Cloud drives in the file manager (decided, not built)
 
 **Goal:** people connect their Google Drive or OneDrive, see it in a second panel of the file manager and copy files between it and a site or workspace. Off by default, a feature of its own (`drives`).
 
 **What is new about the risk.** A backup target holds encrypted data and, at Google, a token that sees only the panel's own files. A drive holds somebody's private life in plain form, and browsing it
 needs a token that can read all of it. Whoever takes over the panel gets that, too. So the narrowest access that still works, no use without the person, and nothing kept on the server but the token.
 
-## Decision (recommended, see "To decide")
+## Decision
 1. **A drive belongs to one person.** Nobody else sees its files, owners included. Owners see that it exists (person, service, last use) and can disconnect it. Whoever has root on the server could still read the token; the page for connecting says so.
 2. **Not for customers at first.** For people who may change files (`developer` and up), in the browser only: no API tokens, no AI access, no scheduled jobs.
 3. **An app of their own, apart from the backups.** Same sign-in as ADR 025 (PKCE, address pasted by hand). The panel refuses a Google app of a project that a backup target uses, for two reasons:
@@ -55,7 +55,7 @@ needs a token that can read all of it. Whoever takes over the panel gets that, t
 **Privacy.** Private drives hold data of other people. The panel keeps no lists, previews or search index of them. Copies are ordinary files afterwards and also get into the backups of the site.
 
 ## Try first, before any code of the feature
-None of this was tried with a real account; ADR 025 wasn't either.
+None of this was tried with a real account; ADR 025 wasn't either. Script and guide: `test/cloud`. An app at Microsoft needs an Azure account with a subscription, which people have to know before they start.
 1. Google's "Personal" mode for apps: no review, no limit of 7 days, but only for the account that made the app and only chosen when the app is created. Does it allow a "Desktop app" and `drive.readonly`? If not: a published app without review, with Google's warning at the sign-in.
 2. Can `drive.file` create a file in a folder that the panel didn't make? If not, files go to a folder of the panel.
 3. Does rclone work with `Files.Read` alone?
@@ -68,11 +68,11 @@ None of this was tried with a real account; ADR 025 wasn't either.
 3. Store in the drive, second panel with dragging and keyboard.
 4. Later, if wanted: search, customers, moving.
 
-## To decide
-1. A drive for each person (recommended), or one for the whole server?
-2. Customers: not at first (recommended)?
-3. Storing files: offer the second step (recommended, off unless chosen), or fetching only?
-4. Asking for the identity before a drive opens: always (recommended), or only if the setting of ADR 026 is on?
+## Decided by the owner on 30 December 2026
+1. A drive belongs to one person.
+2. No customers at first.
+3. Storing files is offered as the second step, off unless somebody chooses it.
+4. Opening a drive always asks for the identity.
 
 Sources: [Google, app audience](https://support.google.com/cloud/answer/15549945), [scopes of Drive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) and
 [revoking](https://developers.google.com/identity/protocols/oauth2/native-app); [Microsoft, OneDrive permissions](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/permissions_reference?view=odsp-graph-online);

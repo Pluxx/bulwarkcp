@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# The trials of ADR 048 with throwaway accounts. Runs on the host as a normal user; how to make the accounts: test/cloud/README.md
+#   test/cloud/drives connect google|onedrive|onedrive-read    asks for the ID and secret of the app, then opens the sign-in
+#   test/cloud/drives run [google|onedrive|onedrive-read]      default: all that are connected; writes only below the folder "Panel trial"
+#   test/cloud/drives forget                                   deletes the stored tokens and secrets
+set -euo pipefail
+umask 077
+version=v1.76.1
+home=${TRIAL_HOME:-$HOME/.config/bulwarkcp-trials}
+rclone=$home/rclone
+config=$home/rclone.conf
+folder='Panel trial'
+
+fetch_rclone() {
+    [[ ! -x $rclone ]] || return 0
+    local name=rclone-$version-linux-amd64 work
+    work=$(mktemp -d)
+    curl -fsS --proto '=https' -o "$work/$name.zip" "https://downloads.rclone.org/$version/$name.zip" -o "$work/SUMS" "https://downloads.rclone.org/$version/SHA256SUMS"
+    (cd "$work" && grep -E "^[0-9a-f]{64}  $name\.zip\$" SUMS | sha256sum -c --quiet -)
+    unzip -q -j "$work/$name.zip" "$name/rclone" -d "$home"
+    rm -r "$work"
+}
+
+r() { "$rclone" --config "$config" --retries 1 --low-level-retries 3 "$@"; }
+connected() { [[ -f $config ]] && grep -qxF "[$1]" "$config"; }
+
+connect() {
+    local remote=$1 id secret options
+    case $remote in
+        google) options=$'type = drive\nscope = drive.readonly,drive.file' ;;
+        onedrive) options=$'type = onedrive\naccess_scopes = Files.ReadWrite offline_access' ;;
+        onedrive-read) options=$'type = onedrive\naccess_scopes = Files.Read offline_access' ;;
+        *) echo "google, onedrive or onedrive-read" >&2; exit 1 ;;
+    esac
+    [[ -t 0 ]] || { echo 'Run this in a terminal of your own: it asks for a secret.' >&2; exit 1; }
+    read -rp 'Client ID: ' id
+    read -rsp 'Client secret (not shown): ' secret
+    echo
+    [[ $id =~ ^[A-Za-z0-9._-]+$ && $secret =~ ^[!-~]+$ ]] || { echo 'The ID or the secret has signs that do not belong there.' >&2; exit 1; }
+    mkdir -p "$home"
+    fetch_rclone
+    ! connected "$remote" || r config delete "$remote"
+    printf '[%s]\n%s\nclient_id = %s\nclient_secret = %s\n\n' "$remote" "$options" "$id" "$secret" >>"$config"
+    r config reconnect "$remote:"
+}
+
+# Says what happened. Some trials are meant to be refused.
+try() {
+    local what=$1 out
+    shift
+    if out=$("$@" 2>&1); then echo "  works    $what"; else echo "  refused  $what: $(tail -1 <<<"$out" | cut -c1-200)"; fi
+}
+
+put() { printf '%s' "$2" | r rcat --size "${3:-${#2}}" "$1"; }
+read_back() { [[ $(r cat "$1") == "$2" ]] || { echo 'other content came back'; return 1; }; }
+
+run() {
+    local remote=$1 begin i mine
+    mine="$remote:$folder/panel-$(date +%s)"
+    echo "$remote"
+    for i in 1 2 3; do
+        begin=$(date +%s%N)
+        if ! r lsjson "$remote:" >/dev/null; then echo '  the drive cannot be listed; nothing else was tried'; return; fi
+        echo "  list $i: $((($(date +%s%N) - begin) / 1000000)) ms"
+    done
+    if ! r lsjson "$remote:$folder" >/dev/null 2>&1; then echo "  the folder \"$folder\" is missing; make it as the guide says"; return; fi
+    try 'read by-hand.txt' r cat "$remote:$folder/by-hand.txt"
+    echo "  hashes: $(r lsjson --stat --hash "$remote:$folder/by-hand.txt" 2>/dev/null | jq -c '.Hashes // "none"' || true)"
+    [[ $remote != google ]] || echo "  Google Docs: $(r lsjson "$remote:$folder" | jq -c '[.[] | select(.Size == -1) | {Name, Size}]')"
+    try 'store a new file in a folder that was made by hand' put "$mine.txt" 'from the panel'
+    try 'read it back' read_back "$mine.txt" 'from the panel'
+    try 'store with a size that is too large' put "$mine-short.txt" 'short' 50
+    try 'store with a size that is too small' put "$mine-long.txt" 'longer than it says' 5
+    echo "  left of the two: $(r lsf "$remote:$folder" | grep -cE "${mine##*/}-(short|long)" || true) files"
+    # The next two must be refused at Google and with Files.Read. With Files.ReadWrite Microsoft allows them, so they aren't tried there.
+    if [[ $remote != onedrive ]]; then
+        try 'change by-hand.txt (should be refused)' put "$remote:$folder/by-hand.txt" 'changed by the panel'
+        try 'delete by-hand.txt (should be refused)' r deletefile "$remote:$folder/by-hand.txt"
+    fi
+    r delete "$remote:$folder" --include "/${mine##*/}*" 2>/dev/null || true
+}
+
+case ${1:-} in
+    connect) connect "${2:-}" ;;
+    run)
+        for remote in ${2:-google onedrive onedrive-read}; do
+            if connected "$remote"; then run "$remote"; else echo "$remote: not connected"; fi
+        done
+        ;;
+    forget) rm -rf -- "$config" "$rclone" && echo 'Deleted here. Remove the access in the two accounts as well, see the guide.' ;;
+    *) sed -n 2,5p "$0" >&2; exit 1 ;;
+esac
