@@ -33,7 +33,7 @@ type Response struct {
 	Output json.RawMessage `json:"output,omitempty"`
 }
 
-// Error codes: invalid, not_found, conflict, failed, denied, version, canceled, sign_in (a cloud account has to be connected again).
+// Error codes: invalid, not_found, conflict, failed, denied, version, canceled, busy (try again soon), sign_in (a cloud account has to be connected again).
 // ssh.apply says why it refuses: port_taken, no_admin_key, no_other_admin, foreign_setting.
 type Error struct {
 	Code    string `json:"code"`

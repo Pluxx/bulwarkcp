@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -28,6 +29,9 @@ import (
 type fakeCloud struct {
 	account string // whose storage it is
 	calls   int
+	scope   string   // that Google grants, empty: the one of backups
+	revoked []string // tokens
+	down    bool     // Google can't be reached for a revocation
 }
 
 func (f *fakeCloud) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -41,11 +45,21 @@ func (f *fakeCloud) RoundTrip(r *http.Request) (*http.Response, error) {
 			fmt.Fprint(w, `{"error":"invalid_grant"}`)
 			break
 		}
-		fmt.Fprintf(w, `{"access_token":"access-%d","refresh_token":"refresh-%d","token_type":"Bearer","expires_in":3599,"scope":"https://www.googleapis.com/auth/drive.file"}`, f.calls, f.calls)
+		fmt.Fprintf(w, `{"access_token":"access-%d","refresh_token":"refresh-%d","token_type":"Bearer","expires_in":3599,"scope":%q}`, f.calls, f.calls, cmp.Or(f.scope, "https://www.googleapis.com/auth/drive.file"))
+	case "oauth2.googleapis.com/revoke":
+		raw, _ := io.ReadAll(r.Body)
+		if r.URL.RawQuery != "" || f.down {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{}`)
+			break
+		}
+		form, _ := url.ParseQuery(string(raw))
+		f.revoked = append(f.revoked, form.Get("token"))
+		fmt.Fprint(w, `{}`)
 	case "login.microsoftonline.com/common/oauth2/v2.0/token":
 		fmt.Fprint(w, `{"access_token":"ms-access","refresh_token":"ms-refresh","token_type":"Bearer","expires_in":3599,"scope":"Files.ReadWrite"}`)
 	case "www.googleapis.com/drive/v3/about":
-		fmt.Fprintf(w, `{"user":{"permissionId":%q}}`, f.account)
+		fmt.Fprintf(w, `{"user":{"permissionId":%q,"emailAddress":"private@example.com"}}`, f.account)
 	case "graph.microsoft.com/v1.0/me/drive":
 		fmt.Fprintf(w, `{"id":%q,"driveType":"personal"}`, f.account)
 	default:

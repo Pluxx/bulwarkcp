@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Deletes old packages in dist/. Keeps the three newest, the oldest and the ones that test/vm/upgrade starts from. Without --yes it only shows them.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+mapfile -t all < <(find dist -maxdepth 1 -name 'bulwarkcp_*_amd64.deb' | sort -V)
+mapfile -t final < <(printf '%s\n' "${all[@]}" | grep -v '~' || true)
+keep=("${final[0]:-}" "${final[@]:$((${#final[@]} > 3 ? ${#final[@]} - 3 : 0))}")
+for version in $(grep -shoE 'bulwarkcp_[0-9.]+_amd64|from=[0-9.]+' test/vm/upgrade | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true); do keep+=("dist/bulwarkcp_${version}_amd64.deb"); done
+newest=${final[-1]:-}
+old=()
+for package in "${all[@]}"; do
+    # A test package is of use only while no newer package is there.
+    [[ $package == *'~'* && $package -nt $newest ]] && continue
+    printf '%s\n' "${keep[@]}" | grep -qxF "$package" || old+=("$package")
+done
+((${#old[@]})) || { echo 'Nothing to delete.'; exit 0; }
+printf '%s\n' "${old[@]}"
+du -ch "${old[@]}" | tail -1
+if [[ ${1:-} == --yes ]]; then rm -- "${old[@]}"; echo 'Deleted.'; else echo 'Delete them with: bin/tidy --yes'; fi

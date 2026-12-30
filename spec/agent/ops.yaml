@@ -13,6 +13,11 @@ types:
     drive: {type: string, rule: DriveID, optional: true}
     drive_type: {type: string, enum: ["", personal, business, documentLibrary], optional: true}
     token: {type: string, rule: CloudToken, secret: true}
+  DriveEntry:
+    name: {type: string}
+    dir: {type: bool}
+    size: {type: int64, doc: "-1 for documents of Google, which get a size only when they are exported"}
+    modified: {type: int64}
   Redirect:
     from: {type: string, rule: URLPath}
     to: {type: string, rule: RedirectTarget}
@@ -1183,6 +1188,45 @@ ops:
       ruleset: {type: string}
       pending: {type: bool}
 
+  drive.list:
+    doc: One folder of a person's Google Drive or OneDrive. Shortcuts and names that occur twice are left out and counted.
+    timeout: 90
+    input:
+      kind: {type: string, enum: [gdrive, onedrive]}
+      account: {type: CloudAccount}
+      path: {type: string, rule: FilePath, secret: true} # names of private files stay out of the audit log
+    output:
+      entries: {type: "[]DriveEntry"}
+      truncated: {type: bool}
+      twice: {type: int, doc: "Names that occur more than once, which Google allows"}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the account, if it changed"}
+  drive.fetch:
+    doc: Copy one file from a drive into a site or workspace, as its user. The part of it that sees the token sees no site.
+    mutates: true
+    timeout: 14400
+    input:
+      kind: {type: string, enum: [gdrive, onedrive]}
+      account: {type: CloudAccount}
+      path: {type: string, rule: FilePath, secret: true} # names of private files stay out of the audit log
+      place: {type: string, rule: FilePlace}
+      target: {type: string, rule: FilePath, secret: true}
+      overwrite: {type: bool}
+      max_bytes: {type: int64, min: 1}
+    output:
+      size: {type: int64}
+      token: {type: string, optional: true, secret: true, doc: "The new token of the account, if it changed"}
+  drive.mkdir:
+    doc: Create a folder for files from a drive. Its name stays out of the audit log, other than with file.mkdir.
+    mutates: true
+    input:
+      place: {type: string, rule: FilePlace}
+      path: {type: string, rule: FilePath, secret: true}
+  drive.drop:
+    doc: Delete the unfinished copy that a killed drive.fetch has left.
+    mutates: true
+    input:
+      place: {type: string, rule: FilePlace}
+      target: {type: string, rule: FilePath, secret: true}
   backup.run:
     doc: Encrypted restic snapshot of a site, its database dumps included.
     mutates: true

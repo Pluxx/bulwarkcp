@@ -4,10 +4,12 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
+	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
 )
@@ -81,7 +83,7 @@ func (s *Server) UpdateUser(ctx context.Context, in apigen.UpdateUserRequestObje
 	}
 	note(ctx, "role", in.Body.Role)
 	note(ctx, "disabled", in.Body.Disabled)
-	var started []int64
+	var started, stopped []int64
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		before, err := q.GetUser(ctx, in.ID)
 		if err != nil {
@@ -92,6 +94,16 @@ func (s *Server) UpdateUser(ctx context.Context, in apigen.UpdateUserRequestObje
 		}
 		if in.Body.Disabled { // or the old ones would work again once the account is enabled
 			if err := auth.EndAccess(ctx, q, in.ID); err != nil {
+				return err
+			}
+		}
+		granted, err := q.ListGrants(ctx, in.ID)
+		if err != nil {
+			return err
+		}
+		// A copy that runs was started with what the person could do then.
+		if in.Body.Disabled || role == auth.RoleCustomer || !stored.Has(auth.Role(before.Role)) || !sameSites(granted, in.Body.SiteIds) {
+			if stopped, err = jobs.CancelDriveCopies(ctx, q, jobs.CopiesOf(in.ID)); err != nil {
 				return err
 			}
 		}
@@ -116,11 +128,15 @@ func (s *Server) UpdateUser(ctx context.Context, in apigen.UpdateUserRequestObje
 		return ownerLeft(ctx, q)
 	})
 	if err == nil {
-		for _, id := range started {
+		for _, id := range append(started, stopped...) {
 			s.announce(ctx, id)
 		}
 	}
 	return apigen.UpdateUser204Response{}, err
+}
+
+func sameSites(old, new []int64) bool {
+	return slices.Equal(slices.Sorted(slices.Values(old)), slices.Sorted(slices.Values(new)))
 }
 
 func ownerLeft(ctx context.Context, q *db.Queries) error {
@@ -133,10 +149,20 @@ func ownerLeft(ctx context.Context, q *db.Queries) error {
 
 func (s *Server) DeleteUser(ctx context.Context, in apigen.DeleteUserRequestObject) (apigen.DeleteUserResponseObject, error) {
 	var started []int64
+	var drives []db.Drife
 	err := s.Store.Tx(ctx, func(q *db.Queries) (err error) {
 		if started, err = s.suspendSitesOf(ctx, q, in.ID); err != nil {
 			return err
 		}
+		stopped, err := jobs.CancelDriveCopies(ctx, q, jobs.CopiesOf(in.ID)) // while the jobs still name the person
+		if err != nil {
+			return err
+		}
+		started = append(started, stopped...)
+		if drives, err = jobs.AllDrives(ctx, q); err != nil {
+			return err
+		}
+		drives = slices.DeleteFunc(drives, func(d db.Drife) bool { return d.UserID != in.ID })
 		if err := q.DeleteUser(ctx, in.ID); err != nil {
 			return err
 		}
@@ -147,6 +173,9 @@ func (s *Server) DeleteUser(ctx context.Context, in apigen.DeleteUserRequestObje
 			s.announce(ctx, id)
 		}
 		s.clearGuessing(ctx, in.ID)
+		if features.Enabled(ctx, s.Store, jobs.DrivesFeature) {
+			jobs.RevokeDrives(ctx, s.deps(), drives, s.clouds.client)
+		}
 		err = jobs.EndBrowserAlert(ctx, s.deps(), jobs.NewBrowserKey(in.ID))
 	}
 	return apigen.DeleteUser204Response{}, err

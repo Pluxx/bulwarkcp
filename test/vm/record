@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Notes in dist/vm-runs.txt which scenarios have passed on which files, for: test/vm/affected --check
+#   test/vm/record <vm> <package.deb> [ONLY] [ALL]      called by test/vm/run after success, with the values it had
+# One line per run: time, hash of the package, system, and each scenario with the content hash of the files behind it.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+runs=${VM_RUNS:-$root/dist/vm-runs.txt}
+(($# >= 2 && $# <= 4)) || { echo 'usage: test/vm/record <vm> <package.deb> [ONLY] [ALL]' >&2; exit 2; }
+vm=bcp-${1#bcp-} package=$2 only=${3:-} all=${4:-}
+
+extras=$(awk '/^@extra$/ {getline; sub(/\(.*/, "", $2); print $2}' "$root/test/vm/scenario.py")
+built=$(stat -c %Y -- "$package")
+passed=() stale=()
+declare -A left=()
+for name in ${only//,/ }; do left[$name]=1; done
+state=$("$root/test/vm/affected" --state)
+while read -r name hash changed; do
+    [[ ! $only || ${left[$name]:-} ]] || continue
+    unset "left[$name]"
+    [[ $name != first_sign_in ]] || continue # it runs always
+    if [[ ! $all && $'\n'$extras$'\n' == *$'\n'$name$'\n'* ]]; then
+        [[ ! $only ]] || echo "record: $name did not run, it needs ALL=1" >&2
+    elif ((changed > built)); then # the package is older than the files, so the run says nothing about them
+        stale+=("$name")
+    else
+        passed+=("$name:$hash")
+    fi
+done <<<"$state"
+((${#left[@]} == 0)) || { echo "record: scenario.py has no ${!left[*]}, nothing was noted" >&2; exit 1; }
+((${#stale[@]} == 0)) || echo "record: not noted, because files changed after the package was built: ${stale[*]}" >&2
+((${#passed[@]} > 0)) || exit 0
+
+# shellcheck disable=SC2016 # for the shell in the VM
+system=$(incus exec "$vm" -- sh -c '. /etc/os-release && echo "$ID-$VERSION_ID"' </dev/null)
+hash=$(sha256sum <"$package")
+mkdir -p "${runs%/*}"
+(
+    IFS=,
+    printf '%s\t%s\t%s\t%s\n' "$(date -Is)" "${hash:0:16}" "$system" "${passed[*]}" >>"$runs"
+)

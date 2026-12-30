@@ -15,7 +15,7 @@ import (
 // grows lists the jobs that write many files, after which the size of the site is measured again.
 var grows = map[string]bool{
 	"site.create": true, "site.clone": true, "site.push": true, "site.wordpress": true, wordPressUpdates: true, "site.app": true, "site.deploy": true, "site.restore": true,
-	"backup.restore": true, EmptyFileTrash: true, "file.extract": true, "file.archive": true, FetchKind: true, "database.dump": true,
+	"backup.restore": true, EmptyFileTrash: true, "file.extract": true, "file.archive": true, FetchKind: true, DriveCopyKind: true, "database.dump": true,
 }
 
 // measureSites counts the files of sites, and with storage limits also what they have elsewhere, such as in /tmp.
@@ -112,7 +112,8 @@ func storeMeasure(ctx context.Context, d *Deps, site db.Site, size int64, kernel
 
 // measureAfter runs once the job is over, so nobody waits for it. If it fails, the daily measurement makes up for it.
 func measureAfter(ctx context.Context, d *Deps, job db.Job) {
-	if job.State != "done" || job.SiteID == nil || !grows[job.Kind] {
+	// A copy from a drive keeps what it has copied, also when it fails later or is canceled.
+	if job.State != "done" && job.Kind != DriveCopyKind || job.SiteID == nil || !grows[job.Kind] {
 		return
 	}
 	site, err := d.Store.GetSite(ctx, *job.SiteID)

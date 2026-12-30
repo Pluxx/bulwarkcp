@@ -37,7 +37,7 @@
   import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('sites.fileManager', {
-    label: 'Files', path: 'Folder', root: 'Site files', name: 'Name', size: 'Size', modified: 'Changed', access: 'Access', actions: 'Actions', filter: 'Filter this folder', upload: 'Upload', fromUrl: 'From a URL', newItem: 'New', folder: 'New folder', file: 'New file', search: 'Find text', more: 'Actions for {name}',
+    label: 'Files', path: 'Folder', root: 'Site files', name: 'Name', size: 'Size', modified: 'Changed', access: 'Access', actions: 'Actions', filter: 'Filter this folder', upload: 'Upload', fromUrl: 'From a URL', newItem: 'New', drive: 'Cloud drive', dropDrive: 'Drop to copy to this folder', folder: 'New folder', file: 'New file', search: 'Find text', more: 'Actions for {name}',
     edit: 'Edit', view: 'View', open: 'Open', download: 'Download', rename: 'Rename or move', permissions: 'Change access', zip: 'Pack into a zip', unzip: 'Unpack', remove: 'Delete',
     normal: 'Normal', private: 'Private', readonly: 'Read only', executable: 'Executable', tooOpen: 'Everyone may change it', link: 'Link',
     empty: 'This folder is empty', emptyText: 'Upload files or drop them here.', drop: 'Drop the files to upload them to this folder', truncated: 'This folder has more entries than can be shown. Use “Find text” or SFTP for the rest.',
@@ -49,7 +49,9 @@
     replaceTitle: 'Replace existing files?', replaceBody: 'one file with the same name exists in this folder and will be replaced: {names}|{count} files with the same names exist in this folder and will be replaced: {names}', replace: 'Replace', folderClash: 'A folder named “{name}” exists here, so this file was not uploaded.',
     keys: 'Keyboard: arrow keys move, Enter opens, Space chooses, Ctrl+A chooses all, Backspace goes up, F2 renames, Delete deletes, Shift+Delete deletes for good.',
   });
-  let { folder: wanted, uploads }: { folder: string; uploads: Uploads } = $props();
+  /** The panel beside the list. `dragged` copies what is being dragged out of it. */
+  type Side = { open: boolean; toggle: () => void; dragged: (() => void) | undefined };
+  let { folder: wanted, uploads, side }: { folder: string; uploads: Uploads; side?: Side } = $props();
   const source = fileSource();
   const rootName = t(source.kind === 'site' ? 'root' : 'projects');
   // The old list stays until the next one is there, but nobody can act on it any more.
@@ -71,6 +73,7 @@
   let dragging = $state(false);
   let picker: HTMLInputElement;
   let folderPicker: HTMLInputElement;
+  let table = $state<{ chooseAll: () => void }>();
   let chosen = $state<(string | number)[]>([]);
   let failures = $state.raw<Failure[]>([]);
   let moving = $state.raw<{ folder: string; names: string[] }>();
@@ -218,6 +221,7 @@
   function drop(event: DragEvent) {
     event.preventDefault();
     dragging = false;
+    if (side?.dragged) return side.dragged();
     const dropped = [...(event.dataTransfer?.items ?? [])].filter(({ kind }) => kind === 'file');
     const entries = dropped.map((item) => item.webkitGetAsEntry?.() ?? undefined);
     if (entries.some((entry) => entry?.isDirectory)) return void uploadTree(() => droppedTree(entries.filter((entry) => entry !== undefined)));
@@ -239,7 +243,7 @@
     if (name === undefined || event.altKey) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
       event.preventDefault();
-      chosen = links().map((one) => one.dataset.entry!);
+      table?.chooseAll();
       return;
     }
     if (event.ctrlKey || event.metaKey) return;
@@ -271,18 +275,28 @@
     void tick().then(() => focusEntry(name));
   });
 
+  /** Beside the panel the row has half the room: signs instead of words, and the rare actions in a menu. */
+  const narrow = $derived(side?.open ?? false);
+  const mayFetch = $derived(Boolean(source.fetch) && allowed('fetchFile'));
+  const fetchHere = () => (fetching = { folder, taken: query.data?.entries.map(({ name }) => name) ?? [] });
+  const more = $derived<MenuItem[]>([
+    ...(mayFetch ? [{ label: t('fromUrl'), icon: 'link' as const, disabled: !query.data || loading, run: fetchHere, separated: true }] : []),
+    { label: t('uploadFolder'), icon: 'upload', disabled: !query.data || loading, run: () => folderPicker.click(), separated: !mayFetch },
+  ]);
+
   const accessOf = (entry: Entry) => {
     const preset = presetOf(entry.mode, entry.dir);
     return entry.link ? t('link') : preset ? t(preset) : letters(entry.mode);
   };
-  const columns: Column<Entry>[] = [
+  const columns = $derived<Column<Entry>[]>([
     // The space sorts folders before files.
     { key: 'name', label: t('name'), value: (entry) => (entry.dir ? ' ' : '') + entry.name, cell: name },
     { key: 'size', label: t('size'), value: (entry) => (entry.dir ? null : entry.size), cell: size, num: true, from: 'sm' },
-    { key: 'modified', label: t('modified'), value: (entry) => entry.modified, cell: modified, from: 'md' },
-    { key: 'access', label: t('access'), value: accessOf, cell: access, from: 'lg' },
+    { key: 'modified', label: t('modified'), value: (entry) => entry.modified, cell: modified, from: side?.open ? 'xl' : 'md' },
+    // Next to the panel there is no room for it.
+    ...(side?.open ? [] : [{ key: 'access', label: t('access'), value: accessOf, cell: access, from: 'lg' as const }]),
     { key: 'actions', label: t('actions'), quiet: true, cell: actions, num: true },
-  ];
+  ]);
 </script>
 
 {#snippet name(entry: Entry)}
@@ -308,11 +322,11 @@
   {#if picked.length}
     {const over = $derived(picked.length > 200)}
     <span class="text-xs text-muted" role="status">{over ? t('tooMany') : t('chosen', { count: picked.length })}</span>
-    {#if pair}<button type="button" class="btn btn-sm" onclick={() => (comparing = { folder, names: pair })}><Icon name="file-code" />{t('compare')}</button>{/if}
-    <button type="button" class="btn btn-sm" disabled={over} onclick={() => (moving = { folder, names: picked })}><Icon name="move" />{t('move')}</button>
-    <button type="button" class="btn btn-sm" disabled={over} onclick={() => void pack(picked)}><Icon name="file-zip" />{t('pack')}</button>
-    <button type="button" class="btn btn-sm" disabled={over} onclick={() => void remove(picked, folder, false)}><Icon name="trash" />{t('remove')}</button>
-    <button type="button" class="btn btn-sm" disabled={over} onclick={() => void remove(picked, folder, true)}><Icon name="x" />{t('forever')}</button>
+    {#if pair}<button type="button" class="btn btn-sm {narrow ? 'btn-icon' : ''}" aria-label={narrow ? t('compare') : undefined} onclick={() => (comparing = { folder, names: pair })}><Icon name="file-code" />{narrow ? '' : t('compare')}</button>{/if}
+    <button type="button" class="btn btn-sm {narrow ? 'btn-icon' : ''}" aria-label={narrow ? t('move') : undefined} disabled={over} onclick={() => (moving = { folder, names: picked })}><Icon name="move" />{narrow ? '' : t('move')}</button>
+    <button type="button" class="btn btn-sm {narrow ? 'btn-icon' : ''}" aria-label={narrow ? t('pack') : undefined} disabled={over} onclick={() => void pack(picked)}><Icon name="file-zip" />{narrow ? '' : t('pack')}</button>
+    <button type="button" class="btn btn-sm {narrow ? 'btn-icon' : ''}" aria-label={narrow ? t('remove') : undefined} disabled={over} onclick={() => void remove(picked, folder, false)}><Icon name="trash" />{narrow ? '' : t('remove')}</button>
+    <button type="button" class="btn btn-sm {narrow ? 'btn-icon' : ''}" aria-label={narrow ? t('forever') : undefined} disabled={over} onclick={() => void remove(picked, folder, true)}><Icon name="x" />{narrow ? '' : t('forever')}</button>
     <button type="button" class="btn btn-ghost btn-sm" onclick={() => (chosen = [])}>{t('clear')}</button>
   {/if}
 {/snippet}
@@ -320,7 +334,7 @@
 <input class="hidden" type="file" multiple aria-label={t('upload')} tabindex="-1" bind:this={picker} onchange={() => { void upload([...(picker.files ?? [])]); picker.value = ''; }} />
 <input class="hidden" type="file" webkitdirectory aria-label={t('uploadFolder')} tabindex="-1" bind:this={folderPicker} onchange={() => { const files = [...(folderPicker.files ?? [])]; folderPicker.value = ''; void uploadTree(() => pickedTree(files)); }} />
 
-<div class="flex flex-wrap items-center gap-2">
+<div class="flex flex-wrap items-center gap-2 {narrow ? 'lg:flex-nowrap' : ''}">
   <nav class="me-auto min-w-0" aria-label={t('path')} {@attach ahead}>
     <ol class="flex flex-wrap items-center text-[13px]">
       <li class="flex items-center">{#if wanted === ROOT}<span class="px-1.5 font-semibold" aria-current="location">{rootName}</span>{:else}<a class="link px-1.5 py-0.5" data-folder={ROOT} href={here}>{rootName}</a>{/if}</li>
@@ -329,13 +343,14 @@
       {/each}
     </ol>
   </nav>
-  <button type="button" class="btn btn-sm" disabled={loading} onclick={() => (searching = folder)}><Icon name="search" />{t('search')}</button>
-  <Menu label={t('newItem')} class="btn btn-sm" items={[{ label: t('folder'), icon: 'folder', run: () => ask('folder') }, { label: t('file'), icon: 'file', run: () => ask('file') }]}>
+  <button type="button" class="btn btn-sm {narrow ? 'btn-icon' : ''}" aria-label={narrow ? t('search') : undefined} disabled={loading} onclick={() => (searching = folder)}><Icon name="search" />{narrow ? '' : t('search')}</button>
+  <Menu label={t('newItem')} class="btn btn-sm" items={[{ label: t('folder'), icon: 'folder', run: () => ask('folder') }, { label: t('file'), icon: 'file', run: () => ask('file') }, ...(narrow ? more : [])]}>
     {#snippet trigger()}<Icon name="plus" />{t('newItem')}<Icon name="chevron-down" />{/snippet}
   </Menu>
-  {#if source.fetch && allowed('fetchFile')}<button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={() => (fetching = { folder, taken: query.data?.entries.map(({ name }) => name) ?? [] })}><Icon name="link" />{t('fromUrl')}</button>{/if}
-  <button type="button" class="btn btn-sm" onclick={() => (trash = true)}><Icon name="trash" />{t('trash')}</button>
-  <button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={() => folderPicker.click()}><Icon name="folder" />{t('uploadFolder')}</button>
+  {#if mayFetch && !narrow}<button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={fetchHere}><Icon name="link" />{t('fromUrl')}</button>{/if}
+  {#if side}<button type="button" class="btn btn-sm {narrow ? 'btn-icon max-lg:hidden' : ''}" data-side aria-label={narrow ? t('drive') : undefined} aria-expanded={side.open} onclick={side.toggle}><Icon name="cloud" />{narrow ? '' : t('drive')}</button>{/if}
+  <button type="button" class="btn btn-sm {narrow ? 'btn-icon' : ''}" aria-label={narrow ? t('trash') : undefined} onclick={() => (trash = true)}><Icon name="trash" />{narrow ? '' : t('trash')}</button>
+  {#if !narrow}<button type="button" class="btn btn-sm" disabled={!query.data || loading} onclick={() => folderPicker.click()}><Icon name="folder" />{t('uploadFolder')}</button>{/if}
   <button type="button" class="btn btn-sm btn-primary" disabled={!query.data || loading} onclick={() => picker.click()}><Icon name="upload" />{t('upload')}</button>
 </div>
 
@@ -350,7 +365,7 @@
   {@attach ahead}
   {onkeydown}
   ondragover={(event) => {
-    if (!event.dataTransfer?.types.includes('Files')) return;
+    if (!side?.dragged && !event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
     dragging = true;
   }}
@@ -360,7 +375,7 @@
   {#if query.data}
     {#if query.data.truncated}<div class="mb-3"><Notice type="warning">{t('truncated')}</Notice></div>{/if}
     {#key folder}
-      <Table label={t('label')} rows={query.data.entries} {columns} key={(entry) => entry.name} filter={t('filter')} bind:chosen nameOf={(entry) => entry.name} {toolbar}>
+      <Table bind:this={table} label={t('label')} rows={query.data.entries} {columns} key={(entry) => entry.name} filter={t('filter')} bind:chosen nameOf={(entry) => entry.name} {toolbar}>
         {#snippet empty()}<EmptyState icon="folder" title={t('empty')} text={t('emptyText')}><button type="button" class="btn" onclick={() => picker.click()}>{t('upload')}</button></EmptyState>{/snippet}
       </Table>
     {/key}
@@ -370,7 +385,7 @@
   {:else if query.isError}
     <div class="card"><ErrorState error={query.error} retry={() => query.refetch()} /></div>
   {:else}<div class="card"><Skeleton rows={8} /></div>{/if}
-  {#if dragging}<div class="pointer-events-none absolute inset-0 z-10 grid place-content-center rounded-lg border-2 border-dashed border-accent bg-surface/90 text-[15px] font-semibold">{t('drop')}</div>{/if}
+  {#if dragging}<div class="pointer-events-none absolute inset-0 z-10 grid place-content-center rounded-lg border-2 border-dashed border-accent bg-surface/90 text-[15px] font-semibold">{t(side?.dragged ? 'dropDrive' : 'drop')}</div>{/if}
 </div>
 
 {#if dialog?.kind === 'access'}

@@ -3810,6 +3810,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The drives that you connected */
+        get: operations["listDrives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who connected drives. Never their names or files */
+        get: operations["listAllDrives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the sign-in at Google Drive or OneDrive for the file manager
+         * @description As for backup targets. The access is read-only.
+         */
+        post: operations["startDriveSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/sign-in/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish the sign-in with the address the browser ended on */
+        post: operations["finishDriveSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect a drive. Owners can do that for everybody */
+        delete: operations["deleteDrive"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a drive for this session, until an hour without use */
+        post: operations["openDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a folder of an open drive */
+        get: operations["listDriveFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drives/{id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy files and folders of an open drive into a site or workspace
+         * @description Give site_id or workspace_id. Nothing is replaced without overwrite, which counts for chosen files only, as code does.
+         */
+        post: operations["copyFromDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backup-targets/sign-in": {
         parameters: {
             query?: never;
@@ -7804,6 +7946,84 @@ export interface components {
             host_key: string;
             fingerprint: string;
         };
+        Drive: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            kind: "gdrive" | "onedrive";
+            /** @description Address or name of the account at Google or Microsoft, empty if they don't tell */
+            account: string;
+            /** @description This session may read it */
+            open: boolean;
+            /** @description Google or Microsoft no longer accepts the sign-in; connect it again */
+            signed_out: boolean;
+            /** Format: int64 */
+            created_at: number;
+            /** Format: int64 */
+            used_at: number;
+        };
+        DriveOfPerson: {
+            /** Format: int64 */
+            id: number;
+            email: string;
+            /** @enum {string} */
+            kind: "gdrive" | "onedrive";
+            /** Format: int64 */
+            created_at: number;
+            /** Format: int64 */
+            used_at: number;
+        };
+        /** @description For a new drive give kind, name, client_id and client_secret. With drive_id, only what changed. */
+        DriveSignInInput: {
+            /**
+             * Format: int64
+             * @description Connect this drive again
+             */
+            drive_id?: number;
+            /** @enum {string} */
+            kind?: "gdrive" | "onedrive";
+            name?: string;
+            client_id?: string;
+            client_secret?: string;
+            /** @description OneDrive only: ID of the organization, if the app is limited to it */
+            tenant?: string;
+        };
+        DriveFiles: {
+            entries: components["schemas"]["DriveEntry"][];
+            truncated: boolean;
+            /** @description Names that occur more than once in this folder, which are left out */
+            twice: number;
+        };
+        DriveEntry: {
+            name: string;
+            /** @description The name it gets in a site or workspace, because some signs are replaced. Empty: it can't be copied */
+            name_here: string;
+            dir: boolean;
+            /**
+             * Format: int64
+             * @description -1 for a document of Google, which is exported as a file of Office
+             */
+            size: number;
+            /** Format: int64 */
+            modified: number;
+            /** @description A site could run this file or is steered by it */
+            runs: boolean;
+            /** @description A coding agent takes instructions from it, such as AGENTS.md. Needs code to go into a workspace */
+            steers_agents: boolean;
+        };
+        DriveCopyInput: {
+            paths: string[];
+            /** @description Where to in the site or workspace */
+            folder: string;
+            /** Format: int64 */
+            site_id?: number;
+            /** Format: int64 */
+            workspace_id?: number;
+            overwrite?: boolean;
+            /** @description Also copy the chosen files that a site could run, such as .php, or that steer a coding agent in a workspace. Never counts for files found inside a chosen folder */
+            code?: boolean;
+        };
         /** @description For a new target give kind, name, folder, client_id and client_secret. With target_id, client_id and client_secret are only needed if they changed. */
         CloudSignInInput: {
             /**
@@ -9070,7 +9290,7 @@ export interface components {
             at: number;
         };
         /** @enum {string} */
-        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "errors" | "diskhealth" | "mail" | "quota" | "coding";
+        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "errors" | "diskhealth" | "mail" | "quota" | "coding" | "drives";
         Feature: {
             name: components["schemas"]["FeatureName"];
             title: string;
@@ -16031,6 +16251,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SftpHostKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDrives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Drive"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAllDrives: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveOfPerson"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startDriveSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveSignInInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudSignIn"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishDriveSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloudSignInResult"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Drive"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    openDrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDriveFiles: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveFiles"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    copyFromDrive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveCopyInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             default: components["responses"]["Error"];

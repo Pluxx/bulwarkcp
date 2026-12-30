@@ -31,7 +31,8 @@ type cloudSignIn struct {
 	app               cloudauth.App
 	verifier          string
 	target            newTarget
-	again             int64 // the target to connect again, or 0
+	again             int64  // the target or drive to connect again, or 0
+	name              string // of a drive
 }
 
 // cloudSignIns has one entry for each person, so an abandoned sign-in makes room for the next.
@@ -88,6 +89,11 @@ func (s *Server) StartCloudSignIn(ctx context.Context, in apigen.StartCloudSignI
 	if err := checkApp(wait.app); err != nil {
 		return nil, err
 	}
+	if wait.again == 0 {
+		if err := s.notOfDrives(ctx, wait.app); err != nil {
+			return nil, err
+		}
+	}
 	state := secrets.Token()
 	wait.userID, wait.sessionID, wait.verifier, wait.expires = p.User.ID, p.Session.ID, secrets.Token(), time.Now().Add(cloudSignInLife)
 	if err := s.clouds.add(state, wait, time.Now()); err != nil {
@@ -137,16 +143,10 @@ func (s *Server) connectAgain(ctx context.Context, id int64, b apigen.CloudSignI
 	if b.Tenant != nil {
 		wait.app.Tenant = strings.TrimSpace(*b.Tenant)
 	}
-	if wait.app.Kind == cloudauth.Google && googleProject(wait.app.ID) != googleProject(old.ClientID) {
+	if wait.app.Kind == cloudauth.Google && jobs.GoogleProject(wait.app.ID) != jobs.GoogleProject(old.ClientID) {
 		return wait, badInput("client_id", "Use an app of the same Google project. Another one can't see the backups that are there.")
 	}
 	return wait, nil
-}
-
-// googleProject is the number at the start of a client ID. The narrow access shows only files made by the same project.
-func googleProject(clientID string) string {
-	number, _, _ := strings.Cut(clientID, "-")
-	return number
 }
 
 func (s *Server) cloudPlace(ctx context.Context, q *db.Queries, id int64) (*jobs.BackupPlace, error) {
@@ -189,7 +189,7 @@ func (s *Server) FinishCloudSignIn(ctx context.Context, in apigen.FinishCloudSig
 	if err != nil {
 		return nil, err
 	}
-	account, err := s.cloudAccount(ctx, wait, answer)
+	account, _, err := s.cloudAccount(ctx, wait, answer)
 	if err != nil {
 		return nil, signInProblem(err)
 	}
@@ -197,6 +197,11 @@ func (s *Server) FinishCloudSignIn(ctx context.Context, in apigen.FinishCloudSig
 		return s.reconnect(ctx, wait.again, account)
 	}
 	wait.target.cloud = &account
+	s.apps.Lock() // a drive of the same project could be saved meanwhile
+	defer s.apps.Unlock()
+	if err := s.notOfDrives(ctx, wait.app); err != nil {
+		return nil, err
+	}
 	id, err := s.addTarget(ctx, wait.target)
 	if err != nil {
 		return nil, err
@@ -211,16 +216,16 @@ func signInProblem(err error) error {
 	return err
 }
 
-func (s *Server) cloudAccount(ctx context.Context, wait cloudSignIn, answer cloudauth.Answer) (a ops.CloudAccount, err error) {
+func (s *Server) cloudAccount(ctx context.Context, wait cloudSignIn, answer cloudauth.Answer) (a ops.CloudAccount, owner string, err error) {
 	if answer.Refused != "" {
-		return a, cloudauth.Refused(wait.app, answer.Refused)
+		return a, "", cloudauth.Refused(wait.app, answer.Refused)
 	}
 	token, err := s.clouds.client.Exchange(ctx, wait.app, answer.Code, wait.verifier)
 	if err != nil {
-		return a, err
+		return a, "", err
 	}
-	drive, kind, err := s.clouds.client.Drive(ctx, wait.app, token)
-	return ops.CloudAccount{ClientID: wait.app.ID, ClientSecret: wait.app.Secret, Tenant: wait.app.Tenant, Drive: drive, DriveType: kind, Token: token}, err
+	storage, err := s.clouds.client.Drive(ctx, wait.app, token)
+	return ops.CloudAccount{ClientID: wait.app.ID, ClientSecret: wait.app.Secret, Tenant: wait.app.Tenant, Drive: storage.ID, DriveType: storage.Kind, Token: token}, storage.Owner, err
 }
 
 // reconnect keeps the target with its password and backups, so it has to be the same storage.

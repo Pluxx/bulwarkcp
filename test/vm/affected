@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# Which scenarios of test/vm/run and which scripts of test/vm belong to the changed files. The table is affected.txt next to this file.
+#   test/vm/affected [range]           default range: everything that differs from origin/main, also uncommitted and new files
+#   test/vm/affected --run [range]     run these scenarios; VM=test-debian and PACKAGE=x.deb go on to test/vm/run. The scripts are only named.
+#   test/vm/affected --check [range]   exit 1 while a scenario has not passed with the files as they are now, see test/vm/record
+#   test/vm/affected --state           content hash of the files behind each scenario, and when the last of them changed
+#   test/vm/affected --selftest        is the table in order? Needs no VM
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+table=$root/test/vm/affected.txt
+runs=${VM_RUNS:-$root/dist/vm-runs.txt}
+cd "$root"
+
+die() { echo "affected: $*" >&2; exit 2; }
+
+declare -A group needs extra place # place: position in scenario.py, which is the order they run in
+order=() patterns=() targets=() scripts=()
+
+read_scenarios() {
+    local kind name
+    while read -r kind name; do
+        [[ $kind != extra ]] || extra[$name]=1
+        place[$name]=${#order[@]}
+        order+=("$name")
+    done < <(awk '/^@(step|extra)$/ {kind = substr($0, 2); next} kind && /^def / {sub(/\(.*/, "", $2); print kind, $2} {kind = ""}' test/vm/scenario.py)
+    ((${#order[@]} > 0)) || die 'no scenarios found in scenario.py'
+}
+
+read_table() {
+    local kind name value more rest
+    while read -r kind name value more rest; do
+        [[ $kind && $kind != '#'* ]] || continue
+        [[ $value && ! $rest ]] || die "affected.txt: \"$kind $name\" needs two or three columns after the first"
+        case $kind in
+            group) group[$name]=$value ;;
+            needs) needs[$name]=$value ;;
+            path)
+                [[ $name =~ ^[A-Za-z0-9_./*-]+$ ]] || die "affected.txt: unusual characters in the path $name"
+                patterns+=("$name") targets+=("$value") scripts+=("$more")
+                ;;
+            *) die "affected.txt: unknown line \"$kind\"" ;;
+        esac
+    done <"$table"
+    # row <path>: sets found to the first row that fits, or to -1. As one "case", because a loop over the rows takes seconds.
+    eval "row() { case \$1 in $(for i in "${!patterns[@]}"; do echo "${patterns[i]}) found=$i ;;"; done)
+        *) found=-1 ;; esac; }"
+}
+
+# expand <column>: the scenarios of a column, one per line.
+expand() {
+    local item name
+    for item in ${1//,/ }; do
+        case $item in
+            none) ;;
+            ALL) for name in "${order[@]}"; do [[ ${extra[$name]:-} ]] || echo "$name"; done ;;
+            @*) [[ ${group[${item#@}]:-} ]] || die "affected.txt: no group $item"
+                expand "${group[${item#@}]}" ;;
+            *) echo "$item" ;;
+        esac
+    done
+}
+
+# sorted: scenarios from the input, each once, in the order of scenario.py.
+sorted() {
+    local name
+    local -A seen=()
+    while read -r name; do seen[$name]=1; done
+    for name in "${order[@]}"; do [[ ! ${seen[$name]:-} ]] || echo "$name"; done
+}
+
+with_needs() {
+    local -a queue more
+    local name
+    mapfile -t queue
+    while ((${#queue[@]})); do
+        name=${queue[0]} queue=("${queue[@]:1}")
+        echo "$name"
+        IFS=, read -ra more <<<"${needs[$name]:-}"
+        queue+=("${more[@]}")
+    done
+}
+
+changed() { # range or nothing; paths end with NUL
+    local base
+    if [[ ${1:-} ]]; then
+        git diff --name-only --no-renames -z "$1" --
+        return
+    fi
+    base=$(git merge-base origin/main HEAD) || return
+    git diff --name-only --no-renames -z "$base" -- || return
+    git ls-files --others --exclude-standard -z
+}
+
+declare -A wanted_scripts=()
+wanted=() # without what they need
+select_from() { # file with the paths
+    local path target file note
+    local -a names=()
+    while IFS= read -r -d '' path; do
+        row "$path"
+        target=@basics file='' note=' (not in the table)'
+        ((found < 0)) || target=${targets[found]} file=${scripts[found]} note=''
+        [[ $file != self ]] || file=${path##*/}
+        printf '%-52q %s%s%s\n' "$path" "$target" "${file:+  $file}" "$note"
+        mapfile -t -O "${#names[@]}" names < <(expand "$target")
+        for file in ${file//,/ }; do wanted_scripts[$file]=1; done
+    done <"$1"
+    ((${#names[@]} == 0)) || mapfile -t wanted < <(printf '%s\n' "${names[@]}" | sorted)
+}
+
+# state: "scenario hash time" for each one. Files that a scenario depends on are those whose row names it.
+state() {
+    local path sum name time column
+    local -A text=() newest=() latest=() parts=() times=() seen
+    local -a files
+    # sort: the order of the paths is part of the hash
+    mapfile -d '' files < <(git ls-files --cached --others --exclude-standard -z | sort -zu)
+    while IFS=$'\t' read -r -d '' time path; do times[$path]=$time; done < <(printf '%s\0' "${files[@]}" | xargs -0 stat --printf '%Y\t%n\0' -- 2>/dev/null || true)
+    while IFS= read -r -d '' sum; do
+        path=${sum:66} sum=${sum:0:64}
+        row "$path"
+        text[$found]+="$sum $path"$'\n'
+        [[ $path != test/vm/* ]] || continue # not in the package
+        ((${times[$path]:-0} <= ${latest[$found]:-0})) || latest[$found]=${times[$path]}
+    done < <(for path in "${files[@]}"; do [[ ! -f $path ]] || printf '%s\0' "$path"; done | xargs -0 sha256sum --zero --)
+    for found in "${!patterns[@]}" -1; do
+        [[ ${text[$found]:-} ]] || continue
+        column=@basics
+        ((found < 0)) || column=${targets[found]}
+        [[ $column != none ]] || continue
+        sum=$(sha256sum <<<"${text[$found]}")
+        time=${latest[$found]:-0}
+        seen=()
+        while read -r name; do
+            [[ ! ${seen[$name]:-} ]] || continue
+            seen[$name]=1
+            parts[$name]+=${sum:0:64}$'\n'
+            ((time <= ${newest[$name]:-0})) || newest[$name]=$time
+        done < <(expand "$column")
+    done
+    for name in "${order[@]}"; do
+        sum=$(sha256sum <<<"${parts[$name]:-}")
+        echo "$name ${sum:0:12} ${newest[$name]:-0}"
+    done
+}
+
+declare -A now=()
+read_state() {
+    local name sum
+    while read -r name sum _; do now[$name]=$sum; done < <(state)
+}
+
+# unproven: the wanted scenarios without a passed run on the files as they are.
+unproven() {
+    local name
+    for name in "${wanted[@]}"; do
+        grep -qE "[[:space:],]$name:${now[$name]}(,|\$)" "$runs" 2>/dev/null || echo "$name"
+    done
+}
+
+start() {
+    local -a names
+    local only name plain
+    mapfile -t names < <({ printf '%s\n' "${wanted[@]}" no_errors_in_the_journal; } | with_needs | sorted)
+    only=$(IFS=,; echo "${names[*]}")
+    plain=$(expand ALL | sorted | paste -sd,)
+    [[ ${#wanted[@]} -gt 0 ]] || { echo 'nothing to run'; return; }
+    set -- env -u ONLY -u ALL
+    for name in "${names[@]}"; do [[ ! ${extra[$name]:-} ]] || { set -- "$@" ALL=1; break; }; done
+    [[ $only == "$plain" ]] || set -- "$@" "ONLY=$only" # first_sign_in always runs
+    [[ ! ${PACKAGE:-} || ${VM:-} ]] || VM=$(bin/vm pick)
+    echo "${*:6} test/vm/run ${VM:-} ${PACKAGE:-}"
+    "$@" test/vm/run ${VM:+"$VM"} ${PACKAGE:+"$PACKAGE"}
+}
+
+selftest() {
+    local bad=0 name item path i
+    local -A used=() fits=()
+    wrong() { echo "FAIL  $*" >&2; bad=1; }
+    known() { [[ ${place[$1]:-} ]] || wrong "$2 names the scenario $1, which scenario.py doesn't have"; }
+    for item in "${!group[@]}"; do for name in $(expand "@$item"); do known "$name" "group $item"; done; done
+    for item in "${!needs[@]}"; do
+        known "$item" needs
+        for name in ${needs[$item]//,/ }; do
+            known "$name" "needs $item"
+            ((${place[$name]:-0} < ${place[$item]:-0})) || wrong "$item needs $name, which runs later"
+        done
+    done
+    for i in "${!patterns[@]}"; do
+        for name in $(expand "${targets[i]}"); do known "$name" "${patterns[i]}"; used[$name]=1; done
+        for name in ${scripts[i]//,/ }; do [[ $name == self || -f test/vm/$name ]] || wrong "${patterns[i]} names test/vm/$name, which doesn't exist"; done
+    done
+    for name in "${order[@]:1}"; do [[ ${used[$name]:-} ]] || wrong "no path leads to the scenario $name"; done
+    while IFS= read -r -d '' path; do row "$path"; ((found < 0)) || fits[$found]=1; done < <(git ls-files --cached --others --exclude-standard -z)
+    for i in "${!patterns[@]}"; do [[ ${fits[$i]:-} ]] || wrong "no file gets the row \"${patterns[i]}\": it is gone, or an earlier row takes it"; done
+
+    # Files that the table doesn't know, also with odd names
+    local list
+    list=$(mktemp -d)
+    trap 'rm -rf "$list"' RETURN
+    # shellcheck disable=SC2016 # a name, not a command
+    for path in internal/agent/new/x.go internal/agent/server/new.go internal/render/new.go spec/agent/new.yaml packaging/new cmd/new/main.go internal/new/x.go new/x $'cmd/a\nb.go' '-rf' 'cmd/$(id) *.go'; do
+        printf '%s\0' "$path" >"$list/paths"
+        wanted=()
+        select_from "$list/paths" >/dev/null
+        ((${#wanted[@]} > 0)) || wrong "$path is forgotten"
+    done
+    # A run counts for the files that it had.
+    printf 'docs/x\0' >"$list/paths"
+    wanted=()
+    select_from "$list/paths" >/dev/null
+    ((${#wanted[@]} == 0)) || wrong 'a document needs a VM'
+    read_state
+    wanted=(php_site)
+    runs=$list/runs
+    [[ $(unproven) == php_site ]] || wrong 'without a record everything counts as run'
+    printf 'time\tpackage\tsystem\tphp_site:000000000000\n' >"$runs"
+    [[ $(unproven) == php_site ]] || wrong 'a run with other files counts'
+    printf 'time\tpackage\tsystem\tphp_site:%s,x:0\n' "${now[php_site]}" >"$runs"
+    [[ ! $(unproven) ]] || wrong 'a run with these files does not count'
+    ((bad == 0)) || return 1
+    echo "affected: OK, ${#patterns[@]} rows, ${#order[@]} scenarios"
+}
+
+mode=show
+case ${1:-} in
+    --run | --check | --state | --selftest) mode=${1#--}; shift ;;
+    -*) sed -n '2,7s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 2 ;;
+esac
+[[ ${1:-} != -* && $# -le 1 ]] || die "not a range: $*"
+read_scenarios
+read_table
+case $mode in
+    state) state; exit ;;
+    selftest) selftest; exit ;;
+esac
+
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+changed "${1:-}" >"$list" || die "git can't list the changes${1:+ of $1}"
+select_from "$list"
+[[ -s $list ]] || echo 'no changes'
+echo
+echo "scenarios: $( ((${#wanted[@]})) && (IFS=,; echo "${wanted[*]}") || echo none)"
+echo "scripts:   $( ((${#wanted_scripts[@]})) && printf '%s\n' "${!wanted_scripts[@]}" | sort | paste -sd' ' || echo none)"
+case $mode in
+    run) start ;;
+    check)
+        ((${#wanted[@]} > 0)) || exit 0
+        read_state
+        missing=$(unproven)
+        [[ ! $missing ]] || { echo "without a passed run on these files: ${missing//$'\n'/, }; run: test/vm/affected --run" >&2; exit 1; }
+        ;;
+esac

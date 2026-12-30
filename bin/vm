@@ -63,12 +63,17 @@ start_vm() {
     incus start "$1"
 }
 
+# Everybody on this computer can make folders next to it.
+own_ram_folder() {
+    mkdir -m 711 "$ram_folder" 2>/dev/null || [[ -d $ram_folder && ! -L $ram_folder && -O $ram_folder ]] || { echo "$ram_folder belongs to somebody else" >&2; exit 1; }
+}
+
 # After a reboot Incus still lists the VM, but its disk is gone. Incus looks for a storage pool that was missing once a minute.
 free_ram_vm() {
     local tries=0
     rm -f "$ram_folder/$1"
     if [[ -n $(state "$1") ]]; then
-        [[ -d $ram_folder ]] || mkdir -m 711 "$ram_folder"
+        own_ram_folder
         [[ $(state "$1") != RUNNING ]] || incus stop --force "$1"
         until incus delete "$1" </dev/null; do
             ((++tries < 16)) || { echo "$1: Incus can't delete the old copy" >&2; exit 1; }
@@ -91,7 +96,7 @@ reset_ram_vm() {
     free_ram_vm "$vm"
     check_room "$vm"
     echo "$vm: copying $base/$snapshot to RAM, about two minutes; the next reset takes seconds" >&2
-    [[ -d $ram_folder ]] || mkdir -m 711 "$ram_folder"
+    own_ram_folder
     incus storage show ram >/dev/null 2>&1 || incus storage create ram dir source="$ram_folder" </dev/null
     incus copy --quiet "$base/$snapshot" "$vm" --storage ram -c boot.autostart=false </dev/null
     incus snapshot create "$vm" "$snapshot" </dev/null

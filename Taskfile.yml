@@ -23,17 +23,19 @@ tasks:
     cmds:
       - task: go:check
       - task: web:check
+      - bin/stamp check
 
   go:check:
     cmds:
-      - test -z "$(gofmt -l cmd internal tools spec | grep -v node_modules)"
+      - test -z "$(gofmt -l cmd internal tools spec packaging | grep -v node_modules)"
       - go vet ./...
       - golangci-lint run
       - go test ./...
+      - test/vm/affected --selftest
 
   go:race:
     env: { CGO_ENABLED: "1" }
-    cmds: [go test -race ./internal/...]
+    cmds: [go test -race -shuffle=on -timeout 40m ./internal/..., bin/stamp race]
 
   web:deps:
     dir: web
@@ -75,8 +77,7 @@ tasks:
     cmds: [packaging/packs/llm/build]
 
   release:
-    desc: "Check everything and collect the package, installer, SBOM and checksums in dist/release/<version>. Needs REPO=https://… and FINGERPRINT=…; sign and publish with packaging/repo/build --sums"
-    requires: { vars: [REPO, FINGERPRINT] }
+    desc: "Check everything and collect the package, installer, SBOM and checksums in dist/release/<version>, for a release on GitHub. With REPO=https://… and FINGERPRINT=… the installer uses that repository; sign and publish it with packaging/repo/build --sums"
     preconditions:
       - sh: "echo '{{.VERSION}}' | grep -Eq '^[0-9]+\\.[0-9]+\\.[0-9]+(~[a-z0-9.]+)?$'"
         msg: "VERSION must look like 1.2.3 or, for a beta, 1.2.3~beta1"
@@ -86,10 +87,11 @@ tasks:
       - task: check
       - task: audit
       - task: deb
-      - packaging/repo/sbom '{{.VERSION}}' '{{.REPO}}' '{{.FINGERPRINT}}'
+      - packaging/repo/sbom '{{.VERSION}}' '{{.REPO | default ""}}' '{{.FINGERPRINT | default ""}}'
 
   audit:
     desc: Known vulnerabilities in dependencies
     cmds:
       - govulncheck ./...
       - cd web && pnpm audit --prod
+      - bin/stamp audit

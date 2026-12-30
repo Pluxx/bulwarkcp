@@ -220,6 +220,13 @@ func resetSecondFactor(ctx context.Context, p *panel, args []string) error {
 	if err != nil || password == "" {
 		return err
 	}
+	if err := p.st.Tx(ctx, func(q *db.Queries) error {
+		_, err := jobs.CancelDriveCopies(ctx, q, jobs.CopiesOf(u.ID)) // somebody else may have started one
+		return err
+	}); err != nil {
+		return err
+	}
+	jobs.Wake()
 	fmt.Fprintln(os.Stderr, passwordKnown, "That is why the old password doesn't work any more. Sign in with this one, then change it under Account:")
 	fmt.Println(password)
 	return jobs.ClearAlert(ctx, p.deps(), auth.GuessAlertKey(u.ID))

@@ -84,6 +84,8 @@
   const picked = $derived(new Set(chosen));
   const pickedHere = $derived(shown.reduce((sum, row) => sum + Number(picked.has(key(row))), 0));
   const pick = (row: T, on: boolean) => (chosen = on ? [...chosen!, key(row)] : chosen!.filter((one) => one !== key(row)));
+  /** Chooses every row that the filter leaves, also those that are not drawn. */
+  export const chooseAll = () => pickAll(true);
   function pickAll(on: boolean) {
     const here = new Set(shown.map(key));
     chosen = [...chosen!.filter((one) => !here.has(one)), ...(on ? here : [])];

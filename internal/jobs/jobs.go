@@ -126,11 +126,23 @@ func (r *Run) flush() {
 		return nil
 	})
 	if err == nil {
-		err = events.Publish(ctx, r.Store, events.Event{Type: "job.log", SiteID: r.Job.SiteID, AdminOnly: r.Job.SiteID == nil || namesStorage(r.Job.Kind), Data: map[string]any{"id": r.Job.ID, "lines": lines}})
+		err = r.publishLog(ctx, lines)
 	}
 	if err != nil {
 		r.Log.Error("job log", "job", r.Job.ID, "error", err)
 	}
+}
+
+// publishLog: the log of a copy from a drive names private files, so its lines are for the person who started it only.
+func (r *Run) publishLog(ctx context.Context, lines []string) error {
+	data := map[string]any{"id": r.Job.ID, "lines": lines}
+	if r.Job.Kind == DriveCopyKind {
+		if r.Job.UserID == nil {
+			return nil
+		}
+		data["only"] = *r.Job.UserID
+	}
+	return events.Publish(ctx, r.Store, events.Event{Type: "job.log", SiteID: r.Job.SiteID, AdminOnly: r.Job.SiteID == nil || namesStorage(r.Job.Kind), Data: data})
 }
 
 type handler func(ctx context.Context, r *Run, raw []byte) error

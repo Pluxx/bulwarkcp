@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Notes that a check passed, for this exact content of the project: bin/stamp check. bin/shipped reads it.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+content() { git -c safe.directory='*' ls-files -z --cached --others --exclude-standard | grep -zv '^docs/' | LC_ALL=C sort -z | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -c1-16; }
+if [[ ${1:-} == --content ]]; then content; exit; fi
+[[ ${1:-} =~ ^[a-z-]+$ ]] || { echo 'bin/stamp NAME | --content' >&2; exit 1; }
+mkdir -p dist
+printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$1" "$(content)" >>dist/checks.txt

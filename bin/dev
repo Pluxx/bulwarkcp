@@ -33,5 +33,5 @@ ram=()
 free_mb=$(free_mb)
 ram_mb=$((free_mb / 2 < 12288 ? free_mb / 2 : 12288))
 ((free_mb < 8192)) || ram=(--tmpfs "/tmp:rw,exec,nosuid,nodev,mode=1777,size=${ram_mb}m")
-exec docker run --rm "${tty[@]}" "${ram[@]}" "${cache[@]}" --user "$(id -u):$(id -g)" \
+exec docker run --rm ${DEV_CPUS:+--cpus "$DEV_CPUS"} "${tty[@]}" "${ram[@]}" "${cache[@]}" --user "$(id -u):$(id -g)" \
     -v "$root:/work" -v bulwarkcp-cache:/cache "$image" "$@"

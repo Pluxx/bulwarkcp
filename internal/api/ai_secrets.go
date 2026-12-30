@@ -208,7 +208,20 @@ func (s *Server) knowServer(ctx context.Context, m *redact.Masker) error {
 	return errors.Join(err, s.knowBackups(ctx, targets, m), s.knowAccounts(ctx, m))
 }
 
-// knowBackups adds the sign-ins at Google and Microsoft and the passwords of ZIP files.
+func knowCloud(account ops.CloudAccount, m *redact.Masker) error {
+	var token map[string]any
+	if err := json.Unmarshal([]byte(account.Token), &token); err != nil {
+		return errors.New("read the token of a sign-in at Google or Microsoft")
+	}
+	for _, name := range []string{"access_token", "refresh_token"} {
+		value, _ := token[name].(string)
+		m.Know(value)
+	}
+	m.Know(account.ClientSecret)
+	return nil
+}
+
+// knowBackups adds the sign-ins at Google and Microsoft, also of drives, and the passwords of ZIP files.
 func (s *Server) knowBackups(ctx context.Context, targets []db.BackupTarget, m *redact.Masker) error {
 	for _, t := range targets {
 		place, err := jobs.OpenTarget(s.Box, t)
@@ -216,15 +229,22 @@ func (s *Server) knowBackups(ctx context.Context, targets []db.BackupTarget, m *
 			return err
 		}
 		for _, account := range place.Cloud {
-			var token map[string]any
-			if err := json.Unmarshal([]byte(account.Token), &token); err != nil {
-				return errors.New("read the token of a backup target")
+			if err := knowCloud(account, m); err != nil {
+				return err
 			}
-			for _, name := range []string{"access_token", "refresh_token"} {
-				value, _ := token[name].(string)
-				m.Know(value)
-			}
-			m.Know(account.ClientSecret)
+		}
+	}
+	drives, err := jobs.AllDrives(ctx, s.Store.Queries)
+	if err != nil {
+		return err
+	}
+	for _, d := range drives {
+		account, err := jobs.OpenDrive(s.Box, d)
+		if err != nil {
+			return err
+		}
+		if err := knowCloud(account, m); err != nil {
+			return err
 		}
 	}
 	plans, err := s.Store.ListBackupPlans(ctx)

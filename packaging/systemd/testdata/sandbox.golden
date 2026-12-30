@@ -1,0 +1,175 @@
+; What the units of the package may do. Written by: go test ./packaging/systemd -update
+
+;; bulwarkcp-agent.service
+[Service]
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_FSETID CAP_SETUID CAP_SETGID CAP_KILL CAP_SYS_PTRACE CAP_AUDIT_WRITE CAP_WAKE_ALARM
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent serve
+InaccessiblePaths=-/home -/root
+LockPersonality=yes
+LogsDirectory=bulwarkcp
+LogsDirectoryMode=0750
+MemoryDenyWriteExecute=yes
+MemoryMax=512M
+NoNewPrivileges=yes
+OOMPolicy=continue
+PrivateDevices=yes
+PrivateIPC=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ReadOnlyPaths=-/boot -/efi
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+UMask=0022
+
+;; bulwarkcp-api-port.service
+[Service]
+ExecStart=/usr/bin/true
+
+;; bulwarkcp-api.service
+[Service]
+CapabilityBoundingSet=
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-api
+Group=bulwarkcp
+LoadCredential=panel-key:/etc/bulwarkcp/panel.key
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=256M
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateIPC=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RuntimeDirectory=bulwarkcp-api
+RuntimeDirectoryMode=0711
+Sockets=bulwarkcp-api.socket
+StateDirectory=bulwarkcp
+StateDirectoryMode=0750
+SupplementaryGroups=bulwarkcp-web
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallFilter=@chown
+UMask=0077
+User=bulwarkcp
+
+;; bulwarkcp-api.socket
+[Service]
+ListenStream=127.0.0.1:8443
+Service=bulwarkcp-api-port.service
+
+;; bulwarkcp-restore.service
+[Service]
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETUID CAP_SETGID CAP_KILL
+ExecStart=/usr/bin/bulwarkcp restore-run
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=512M
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bulwarkcp /var/lib/bulwarkcp-restore /etc/bulwarkcp
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+UMask=0077
+
+;; bulwarkcp-update.service
+[Service]
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER CAP_SETUID CAP_SETGID CAP_KILL
+ExecStart=/var/lib/bulwarkcp-update/bulwarkcp update-run
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=512M
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bulwarkcp /var/lib/bulwarkcp-update /var/log/bulwarkcp /var/cache/apt
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+UMask=0022
+
+;; bulwarkcp-worker.service
+[Service]
+CapabilityBoundingSet=
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-worker
+Group=bulwarkcp
+LoadCredential=panel-key:/etc/bulwarkcp/panel.key
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=512M
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateIPC=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RuntimeDirectory=bulwarkcp-worker
+StateDirectory=bulwarkcp
+StateDirectoryMode=0750
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallFilter=@chown
+UMask=0077
+User=bulwarkcp
+
+;; nginx-journal.conf
+[Service]

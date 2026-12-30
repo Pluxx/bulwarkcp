@@ -1,0 +1,333 @@
+# Which parts of test/vm belong to which files. Read by test/vm/affected, checked by: test/vm/affected --selftest
+#
+# group  name      scenarios of scenario.py that go together, used as @name
+# needs  scenario  what has to run before it, because it uses their sites or settings
+# path   pattern   scenarios                       scripts in test/vm
+#
+# The first path that fits counts, and * also covers folders. ALL: every scenario of a plain test/vm/run. none: a VM shows nothing about it.
+# A file that fits nowhere gets @basics, so a new one is never forgotten silently.
+
+group basics    php_site,sites_are_separate,bad_config_is_refused,settings_go_back,suspend_trash_restore,files_and_database,cron_runs_as_the_site,backup_and_restore,certificate_and_https,sites_cannot_reach_the_panel,roles_hold,restart_keeps_everything,no_errors_in_the_journal
+group nginx     php_site,bad_config_is_refused,logins_and_php_are_limited,page_cache,certificate_and_https,protocols_switch_off,restart_keeps_everything
+group php       php_site,fast_php,php_extensions,php_settings,site_terminal
+group cron      cron_runs_as_the_site,suspended_site_runs_nothing,failing_command_raises_an_alert,commands_that_run_once_or_catch_up
+group files     files_and_database,files_come_back_from_the_trash,one_file_from_a_backup,files_from_a_url
+group databases files_and_database,clone_has_its_own_database,postgresql,ldb_signs_in
+group backups   backup_and_restore,backups_are_checked,one_file_from_a_backup,second_backup_and_zip,backup_dumps_load
+group firewall  firewall_is_the_default,firewall_reverts_or_stays,firewall_survives_nftables,room_for_many_connections,sites_cannot_reach_the_panel
+group terminal  site_terminal,terminal_cannot_harm_the_system
+group ssh       ssh_sign_in,ssh_moves_to_another_port,ssh_way_back_is_tried_again,ssh_keeps_a_high_port,ssh_goes_back_by_itself,ssh_opens_only_the_own_site,sftp_stays_in_the_site
+group quota     storage_limits_are_refused_without_the_module,storage_limits,customers_stay_within_their_limits
+group wordpress wordpress,wordpress_updates
+group apps      wordpress,typo3,drupal,symfony,astro
+group docker    docker_app,stack_backup_and_restore,stack_care,features_are_off
+group modules   minecraft_mods,minecraft_players
+group agents    agents_change_only_what_they_name,agents_connect_over_ssh_and_http,emergency_stop_for_agents
+group franken   frankenphp,mail_from_apps_and_frankenphp,frankenphp_with_performance,php_settings_frankenphp
+group measure   benchmark_of_the_disk,small_measurements_begin,small_measurements_have_a_result,disk_health
+group panel     php_site,certificate_and_https,panel_at_an_address,restart_keeps_everything
+
+needs logins_and_php_are_limited          php_site,sites_are_separate
+needs bad_config_is_refused               php_site
+needs settings_go_back                    php_site
+needs suspend_trash_restore               php_site
+needs fast_php                            page_cache
+needs ldb_signs_in                        files_and_database
+needs site_terminal                       php_site
+needs terminal_cannot_harm_the_system     site_terminal
+needs cron_runs_as_the_site               files_and_database
+needs suspended_site_runs_nothing         files_and_database
+needs backup_and_restore                  files_and_database
+needs backups_are_checked                 backup_and_restore
+needs files_come_back_from_the_trash      files_and_database
+needs one_file_from_a_backup              backup_and_restore
+needs failing_command_raises_an_alert     files_and_database
+needs second_backup_and_zip               backup_and_restore
+needs clone_has_its_own_database          files_and_database
+needs certificate_and_https               php_site
+needs protocols_switch_off                certificate_and_https
+needs php_extensions                      certificate_and_https
+needs firewall_reverts_or_stays           php_site
+needs sites_cannot_reach_the_panel        sites_are_separate
+needs roles_hold                          php_site,sites_are_separate
+needs customers_stay_within_their_limits  sites_are_separate,backup_and_restore
+needs requests_are_counted_by_domain      customers_stay_within_their_limits
+needs metrics_and_system                  certificate_and_https
+needs agents_change_only_what_they_name   sites_are_separate
+needs agents_connect_over_ssh_and_http    agents_change_only_what_they_name
+needs emergency_stop_for_agents           agents_change_only_what_they_name
+needs backups_go_to_cloud_storage         backup_and_restore
+needs drives                              php_site,sites_are_separate
+needs node_app                            sites_are_separate
+needs sftp_stays_in_the_site              files_and_database
+needs postgresql                          sites_are_separate
+needs backup_dumps_load                   backup_and_restore,postgresql
+needs wordpress_updates                   wordpress
+needs docker_app                          sites_are_separate
+needs ssh_opens_only_the_own_site         php_site,sites_are_separate
+needs small_measurements_have_a_result    small_measurements_begin
+needs restart_keeps_everything            certificate_and_https
+needs restore_waits_for_jobs              php_site
+
+# Nothing that a VM could show, or covered by another file: generated code by its spec.
+path *_test.go                                  none
+path */testdata/*                               none
+path *.gen.go                                   none
+path internal/store/db/*                        none
+path *.md                                       none
+path docs/*                                     none
+path web/*                                      none
+path internal/webui/dist/*                      none
+path tools/*                                    none
+path test/cloud/*                               none
+path test/restic                                none
+path test/pebble.sh                             none
+path .gitignore                                 none
+path .golangci.yml                              none
+path LICENSE                                    none
+path NOTICE                                     none
+path VERSION                                    none
+path dev/*                                      none
+path bin/*                                      none
+path Taskfile.yml                               none
+
+# The tests themselves
+path test/vm/affected*                          none
+path test/vm/record                             none
+path test/vm/upgrade*                           none                                    upgrade
+path test/vm/exposure*                          none                                    exposure.sh
+path test/vm/move*                              none                                    move
+path test/vm/packs*                             none                                    packs.sh
+path test/vm/goapp/*                            none                                    apps.sh,apps_panel.py
+path test/vm/fake_registry.py                   none                                    apps.sh
+path test/vm/fake_cloud.py                      backups_go_to_cloud_storage,drives      backup_races.py
+path test/vm/fake_mail.py                       sites_send_mail,mail_from_apps_and_frankenphp
+path test/vm/minecraft_player.py                minecraft_players
+path test/vm/fixture.sh                         none                                    sites.sh,files.sh,backups.sh
+path test/vm/prepare.sh                         ALL
+path test/vm/run                                @basics
+path test/vm/scenario.py                        @basics
+path test/vm/*                                  none                                    self
+
+# Package and setup
+path packaging/coding/*                         coding_agents
+path packaging/packs/*                          @modules                                packs.sh
+path packaging/mail/*                           sites_send_mail,mail_from_apps_and_frankenphp
+path packaging/site-shell*                      @terminal,@ssh                          terminal.sh
+path packaging/yabs/*                           benchmark_of_the_disk
+path packaging/ldb-revision                     ldb_signs_in
+path packaging/install.sh                       none                                    install_from_github.sh,update.sh
+path packaging/repo/*                           none                                    update.sh
+path packaging/systemd/*                        ALL                                     exposure.sh,upgrade
+path packaging/scripts/*                        ALL                                     upgrade,errors_remove.sh
+path packaging/*                                ALL                                     upgrade
+path cmd/bulwarkcp/setup.go                     ALL
+path cmd/bulwarkcp/update.go                    @basics                                 update.sh,upgrade
+path cmd/bulwarkcp/restore.go                   restore_waits_for_jobs                  move
+path cmd/bulwarkcp/repair.go                    @basics                                 repair.sh
+path cmd/bulwarkcp/mcp.go                       @agents
+path cmd/bulwarkcp/pack.go                      @modules                                packs.sh
+path cmd/bulwarkcp/entrance.go                  panel_at_an_address
+path cmd/bulwarkcp-mail/*                       sites_send_mail,mail_from_apps_and_frankenphp
+path cmd/bulwarkcp-ssh-login/*                  @ssh
+path cmd/bulwarkcp-script/*                     @modules                                packs.sh
+path cmd/bulwarkcp-pack-llm/*                   none                                    packs.sh
+
+# Database of the panel
+path spec/db/migrations/*                       @basics                                 upgrade
+path spec/db/released.sum                       none
+path spec/db/*                                  @basics
+path internal/store/*                           @basics                                 upgrade
+
+# The agent
+path internal/agent/exec/panel_update.go        @basics                                 update.sh
+path internal/agent/exec/reboot.go              clock_and_time_zone                     reboot.py
+path internal/agent/exec/*                      ALL                                     units.sh,apt.sh
+path internal/agent/fsx/*                       ALL                                     hostile_site.sh
+path internal/agent/fsquota/*                   @quota
+path internal/agent/logcount/*                  system_log                              logs_summary.sh,errors.sh
+path internal/agent/sitezip/*                   second_backup_and_zip,backups_go_to_cloud_storage
+path internal/agent/siteops/apps*               @apps
+path internal/agent/siteops/composer*           symfony,typo3                           packages.sh
+path internal/agent/siteops/wordpress*          @wordpress                              packages.sh
+path internal/agent/siteops/wp-config.tmpl      @wordpress
+path internal/agent/siteops/coding*             coding_agents
+path internal/agent/siteops/deploy.go           git_deploy_and_rollback                 previews.sh,files.sh
+path internal/agent/siteops/release.go          git_deploy_and_rollback                 previews.sh,files.sh
+path internal/agent/siteops/repositories.go     git_deploy_and_rollback,coding_agents
+path internal/agent/siteops/fetch.go            files_from_a_url
+path internal/agent/siteops/receive*            drives
+path internal/agent/siteops/frames.go           drives
+path internal/agent/siteops/checksums.go        drives
+path internal/agent/siteops/*                   @files,@cron                            files.sh,hostile_site.sh
+path internal/agent/validate/compose*           @docker,@modules                        stacks.sh
+path internal/agent/validate/nginx*             @nginx                                  snippets.sh
+path internal/agent/server/access_log.go        requests_are_counted_by_domain          access_log.sh
+path internal/agent/server/logs_summary.go      system_log                              logs_summary.sh
+path internal/agent/server/site_errors*         files_and_database                      errors.sh
+path internal/agent/server/site_slow_pages.go   files_and_database                      errors.sh
+path internal/agent/server/databases_slow*      @databases                              errors.sh,errors_reboot.sh,errors_remove.sh
+path internal/agent/server/databases_memory.go  database_memory,postgresql
+path internal/agent/server/databases*           @databases                              databases.sh
+path internal/agent/server/journal.go           system_log
+path internal/agent/server/logs_*               system_log,requests_are_counted_by_domain   errors.sh
+path internal/agent/server/backups_zip.go       second_backup_and_zip,backups_go_to_cloud_storage
+path internal/agent/server/backups*             @backups                                backups.sh,backup_races.py
+path internal/agent/server/rclone.go            backups_go_to_cloud_storage,drives
+path internal/agent/server/sealed.go            @backups,backups_go_to_cloud_storage,drives backups.sh,backup_races.py
+path internal/agent/server/drives*              drives
+path internal/agent/server/bans.go              fail2ban_is_the_default                 fail2ban.sh,crowdsec.sh
+path internal/agent/server/crowdsec.go          fail2ban_is_the_default                 crowdsec.sh
+path internal/agent/server/blocks.go            @firewall                               blocks.sh
+path internal/agent/server/firewall*            @firewall                               firewall.sh
+path internal/agent/server/connections.go       room_for_many_connections
+path internal/agent/server/local_ports.go       @firewall,ssh_keeps_a_high_port         local_ports.sh
+path internal/agent/server/certs.go             certificate_and_https,panel_at_an_address
+path internal/agent/server/clock.go             clock_and_time_zone
+path internal/agent/server/coding*              coding_agents
+path internal/agent/server/github.go            coding_agents
+path internal/agent/server/npm.go               coding_agents,astro
+path internal/agent/server/pypi.go              coding_agents
+path internal/agent/server/phar.go              @apps
+path internal/agent/server/components_ldb.go    ldb_signs_in
+path internal/agent/server/components_rclone.go backups_go_to_cloud_storage,drives
+path internal/agent/server/components*          ALL,node_app,postgresql                 components.sh
+path internal/agent/server/cron.go              @cron
+path internal/agent/server/disk_*               disk_health
+path internal/agent/server/benchmark.go         benchmark_of_the_disk
+path internal/agent/server/hardware.go          metrics_and_system
+path internal/agent/server/files*               @files                                  files.sh,hostile_site.sh
+path internal/agent/server/frankenphp.go        @franken
+path internal/agent/server/huge_pages.go        huge_pages_save_memory
+path internal/agent/server/kernel_modules.go    risky_kernel_modules_stay_out
+path internal/agent/server/sysctl.go            room_for_many_connections,ssh_keeps_a_high_port
+path internal/agent/server/mail.go              sites_send_mail,mail_from_apps_and_frankenphp
+path internal/agent/server/nginx*               @nginx,panel_at_an_address              snippets.sh
+path internal/agent/server/package*             held_packages,php_extensions            apt.sh
+path internal/agent/server/packs*               @modules                                packs.sh
+path internal/agent/server/page_cache*          page_cache,fast_php,frankenphp_with_performance
+path internal/agent/server/panel_update*        @basics                                 update.sh,upgrade
+path internal/agent/server/panel_*              restore_waits_for_jobs                  move
+path internal/agent/server/php_extensions.go    php_extensions
+path internal/agent/server/php_*                @php                                    php_update.sh
+path internal/agent/server/process_end.go       processes_end
+path internal/agent/server/quota.go             @quota
+path internal/agent/server/reboot.go            clock_and_time_zone                     reboot.py
+path internal/agent/server/setup.go             ALL                                     upgrade
+path internal/agent/server/ssh_*                @ssh
+path internal/agent/server/sftp.go              @ssh
+path internal/agent/server/site_shell.go        @terminal,@ssh                          terminal.sh
+path internal/agent/server/site_terminal.go     @terminal                               terminal.sh
+path internal/agent/server/site_app.go          @apps
+path internal/agent/server/site_composer.go     symfony,typo3                           packages.sh
+path internal/agent/server/site_wordpress*      @wordpress                              packages.sh
+path internal/agent/server/site_deploy.go       git_deploy_and_rollback                 previews.sh
+path internal/agent/server/site_fetch.go        files_from_a_url
+path internal/agent/server/sites_workers.go     @basics                                 daily_sites.sh
+path internal/agent/server/sites*               @basics,@cron,@php,node_app,logins_and_php_are_limited   sites.sh,hostile_site.sh,repair.sh
+path internal/agent/server/software.go          metrics_and_system
+path internal/agent/server/stacks_app*          docker_app                              apps.sh,apps_panel.py
+path internal/agent/server/stacks_build*        docker_app                              apps.sh
+path internal/agent/server/image_filter.go      docker_app                              apps.sh
+path internal/agent/server/stacks_savegame*     game_server
+path internal/agent/server/stacks_config.go     game_server
+path internal/agent/server/stacks*              @docker                                 stacks.sh
+path internal/agent/server/swap.go              swap_file
+path internal/agent/*                           @basics
+path spec/agent/*                               @basics
+
+# What the agent renders
+path internal/render/ssh_login.go               @ssh
+path internal/render/templates/sshd*            @ssh
+path internal/render/templates/ssh-*            @ssh
+path internal/render/mail.go                    sites_send_mail,mail_from_apps_and_frankenphp
+path internal/render/templates/mail-*           sites_send_mail,mail_from_apps_and_frankenphp
+path internal/render/page_cache.go              page_cache,fast_php,frankenphp_with_performance
+path internal/render/templates/page-cache*      page_cache,fast_php,frankenphp_with_performance
+path internal/render/local_ports.go             @firewall                               local_ports.sh
+path internal/render/templates/local-ports*     @firewall                               local_ports.sh
+path internal/render/templates/firewall-*       @firewall                               firewall.sh
+path internal/render/templates/blocks-*         @firewall                               blocks.sh
+path internal/render/packs.go                   @modules                                packs.sh
+path internal/render/templates/pack-*           @modules                                packs.sh
+path internal/render/quota.go                   @quota
+path internal/render/templates/quota-*          @quota
+path internal/render/workers.go                 @basics                                 daily_sites.sh
+path internal/render/templates/worker.tmpl      @basics                                 daily_sites.sh
+path internal/render/templates/frankenphp.tmpl  @franken
+path internal/render/templates/fpm.tmpl         @php
+path internal/render/templates/ldb*             ldb_signs_in
+path internal/render/templates/panel.tmpl       panel_at_an_address,ldb_signs_in        exposure.sh
+path internal/render/templates/tls.tmpl         @nginx,panel_at_an_address              exposure.sh
+path internal/render/templates/default-tls.tmpl @nginx,panel_at_an_address
+path internal/render/templates/sandbox.tmpl     @basics,@cron,@php,@terminal            sites.sh,hostile_site.sh
+path internal/render/templates/go.Dockerfile    docker_app                              apps.sh
+path internal/render/go_dockerfile.go           docker_app                              apps.sh
+path internal/render/*                          @basics,@nginx,@php
+
+# API, jobs and what they use
+path internal/webui/*                           none                                    exposure.sh
+path internal/entrance/*                        panel_at_an_address
+path internal/api/entrance.go                   panel_at_an_address
+path internal/acme/*                            certificate_and_https,panel_at_an_address
+path internal/dnszone/*                         none
+path internal/cloudauth/*                       backups_go_to_cloud_storage,drives
+path internal/sftplink/*                        backups_go_to_cloud_storage
+path internal/recipes/*                         @docker,game_server                     stacks.sh
+path internal/modules/*                         @modules
+path internal/apps/*                            @apps
+path internal/coding/*                          coding_agents
+path internal/hostprobe/*                       @measure
+path internal/languages/*                       languages_are_optional
+path internal/lowmem/*                          memory
+path internal/metrics/*                         metrics_and_system,memory
+path internal/traffic/*                         requests_are_counted_by_domain
+path internal/panelrestore/*                    restore_waits_for_jobs                  move
+path internal/panelupdate/*                     @basics                                 update.sh,upgrade
+path internal/sshlogin/*                        @ssh
+path internal/sshports/*                        @ssh
+path internal/sitemail/*                        sites_send_mail,mail_from_apps_and_frankenphp
+path internal/pagecache/*                       page_cache
+path internal/packs/*                           @modules                                packs.sh
+path internal/mcp/*                             @agents
+path internal/policy/*                          @agents
+path internal/assistant/*                       @agents
+path internal/api/ai*                           @agents
+path internal/jobs/ai*                          @agents
+path internal/*/backups*                        @backups
+path internal/*/certificates.go                 certificate_and_https,panel_at_an_address
+path internal/*/coding*                         coding_agents
+path internal/*/container_apps*                 docker_app                              apps_panel.py
+path internal/*/cron*                           @cron
+path internal/*/customers.go                    @quota
+path internal/*/databases*                      @databases,database_memory
+path internal/*/drive*                          drives
+path internal/*/disk_health.go                  disk_health
+path internal/*/dns_records.go                  none
+path internal/*/docker*                         @docker
+path internal/*/files*                          @files
+path internal/*/file_fetch.go                   files_from_a_url
+path internal/*/firewall.go                     @firewall
+path internal/*/blocks.go                       @firewall
+path internal/*/mail.go                         sites_send_mail
+path internal/*/modules*                        @modules
+path internal/*/module_*                        @modules
+path internal/*/panel_update.go                 @basics                                 update.sh
+path internal/*/panel_*                         @basics                                 move
+path internal/*/previews.go                     git_deploy_and_rollback                 previews.sh
+path internal/*/deploy.go                       git_deploy_and_rollback                 previews.sh
+path internal/*/php_update.go                   @php                                    php_update.sh
+path internal/*/quota.go                        @quota
+path internal/*/repair.go                       @basics                                 repair.sh
+path internal/*/ssh_*                           @ssh
+path internal/*/stack_savegame.go               game_server
+path internal/*/stack*                          @docker                                 stacks.sh
+path internal/*/terminal*                       @terminal
+path internal/*/uptime*                         uptime_kinds
+path internal/*/monitoring_uptime.go            uptime_kinds
+path internal/*/wordpress*                      @wordpress
+
+path modules/*                                  @modules
+path recipes/*                                  @docker,game_server                     stacks.sh
+path go.mod                                     ALL
+path go.sum                                     none

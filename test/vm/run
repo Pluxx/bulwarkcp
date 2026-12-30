@@ -11,6 +11,11 @@ name=${1:-$("$root/bin/vm" pick)}
 package=${2:-$(find "$root/dist" -name 'bulwarkcp_*.deb' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)}
 [[ -f $package ]] || { echo "no package; run: bin/dev task deb" >&2; exit 1; }
 
+# Before anything starts: scenario.py would pass over a name that it doesn't know.
+for scenario in ${ONLY:+${ONLY//,/ }}; do
+    grep -A1 -E '^@(step|extra)$' "$root/test/vm/scenario.py" | grep -q "^def $scenario(" || { echo "no scenario $scenario" >&2; exit 1; }
+done
+
 snapshot=ready
 [[ ${CLEAN:-} != 1 ]] || snapshot=fresh
 [[ ${KEEP:-} == 1 ]] || "$root/bin/vm" reset "$name" "$snapshot" >/dev/null
@@ -26,3 +31,4 @@ incus file push --quiet "$root/test/vm/minecraft_player.py" "$vm/root/minecraft_
 # No updates in between: they restart the services that a scenario is using.
 incus exec "$vm" -- sh /root/install.sh /root/bulwarkcp.deb --yes --php=8.4 --database=mariadb --ldb --features=traffic --auto-updates=false </dev/null
 incus exec "$vm" --env "AGENTS=${AGENTS:-claude-code}" -- python3 -u /root/scenario.py ${ALL:+--all} ${ONLY:+--only=$ONLY} </dev/null
+"$root/test/vm/record" "$name" "$package" "${ONLY:-}" "${ALL:-}"

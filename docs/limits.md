@@ -208,3 +208,8 @@
 - No pause for Minecraft Bedrock or Valheim (their images have none) or for Palworld: its image needs the capability NET_RAW for it, which the recipe takes away. The vanilla Terraria server needs no setting.
 - Disk use is counted once a day and on request, so it can be a day old. "Images and cache" is everything Docker keeps besides volumes, containers and their logs included.
 - "Clean up" needs the Docker of the stack to run. It keeps what a container or the Compose file names; an image that nothing names is downloaded or built again when needed.
+- Cloud drives were never tried with a real Google or Microsoft account, only with stand-ins. Shortcuts at Google are left out of the list; OneDrive has no such option.
+  Files that Microsoft changes while they are sent, such as some Office files, can fail because of their size or checksum. Names that a site can't have aren't listed (ADR 048).
+- Whoever has root on the server can read the token of a connected drive, and with it the drive. Disconnecting also ends the access at Google, if Google answers within a few seconds; at Microsoft people have to do that in their account.
+- When a whole folder is copied from a drive, files in it that a site could run and files that exist already are left out and counted. Choose them by name to copy them. "Could run" means PHP and files that steer a site, such as `.env`; scripts for Node.js or Python don't count.
+- Copying from a drive into a folder with more files than the panel lists writes the names of the copied files into the audit log of the agent on the server.

@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# The long checks, once a day while nobody works: race tests, fuzzing, known vulnerabilities, browser tests; on Sundays also what is outdated.
+#   bin/nightly --install | --uninstall    a timer of your user account (systemd), daily at 04:00 or when the computer is on again
+#   bin/nightly --last                     the last result
+#   bin/nightly [race|fuzz|audit|browser|outdated ...]   run now, all or some
+# It works on the last commit in a copy in RAM and writes nothing into the project. FUZZ=30s shortens each fuzz target.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=tools/clean-copy.sh
+source "$root/tools/clean-copy.sh"
+results=${XDG_STATE_HOME:-$HOME/.local/state}/bulwarkcp-nightly
+units=$HOME/.config/systemd/user
+fuzz=${FUZZ:-2m}
+
+case ${1:-} in
+    --install)
+        mkdir -p "$units"
+        printf '[Unit]\nDescription=Long checks of BulwarkCP\n[Service]\nType=oneshot\nExecStart="%s/bin/nightly" --idle\nNice=19\nTimeoutStartSec=9h\n' "$root" >"$units/bulwarkcp-nightly.service"
+        printf '[Unit]\nDescription=Long checks of BulwarkCP, daily\n[Timer]\nOnCalendar=04:00\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >"$units/bulwarkcp-nightly.timer"
+        systemctl --user daemon-reload
+        systemctl --user enable --now bulwarkcp-nightly.timer
+        exit ;;
+    --uninstall)
+        systemctl --user disable --now bulwarkcp-nightly.timer
+        rm -f "$units"/bulwarkcp-nightly.{service,timer}
+        systemctl --user daemon-reload
+        exit ;;
+    --last)
+        last=$(find "$results" -name '*.txt' 2>/dev/null | sort | tail -1) || true
+        [[ -n $last ]] || { echo 'No run yet.'; exit; }
+        cat "$last"
+        exit ;;
+esac
+
+free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
+idle() { (($(free_mb) > 16000)) && awk '{exit !($2 < 3)}' /proc/loadavg && [[ -z $(incus list status=running -f csv -c n 2>/dev/null) ]]; }
+if [[ ${1:-} == --idle ]]; then
+    shift
+    for ((i = 0; ; i++)); do
+        ! idle || break
+        ((i < 48)) || { echo 'The computer was busy for eight hours; not today.'; exit 0; }
+        sleep 600
+    done
+fi
+exec 8>"/tmp/bulwarkcp-nightly-$(id -u).lock"
+flock -n 8 || { echo 'It is running already.' >&2; exit 1; }
+
+parts=("$@")
+if ((${#parts[@]} == 0)); then
+    parts=(race fuzz audit browser)
+    [[ $(date +%u) != 7 ]] || parts+=(outdated)
+fi
+mkdir -p "$results"
+report=$results/$(date +%F-%H%M).txt
+copy=
+trap '[[ -z $copy ]] || rm -rf -- "$copy"' EXIT
+commit=$(git -C "$root" rev-parse HEAD)
+clean_copy "$commit"
+log=$copy/.nightly
+mkdir "$log"
+export DEV_CPUS=${DEV_CPUS:-8}
+failed=0
+
+race() { "$copy/bin/dev" bash -c 'CGO_ENABLED=1 go test -race -shuffle=on -timeout 40m ./internal/...'; }
+
+# Inputs that led somewhere new are kept in the volume of the build container, because the Go cache itself is in RAM.
+fuzz() {
+    "$copy/bin/dev" bash -c '
+        keep=/cache/fuzz; mkdir -p "$keep" "$(go env GOCACHE)/fuzz"
+        [[ ! -d /cache/go-build/fuzz ]] || cp -rn /cache/go-build/fuzz/. "$keep"
+        cp -rn "$keep/." "$(go env GOCACHE)/fuzz"
+        failed=0
+        while IFS=: read -r file name; do
+            go test -run "^$" -fuzz "^$name\$" -fuzztime "$1" -parallel 6 "./$(dirname "$file")" || failed=1
+        done < <(grep -roE --include="*_test.go" "func Fuzz[A-Za-z0-9_]+" internal | sed "s/func //")
+        cp -rn "$(go env GOCACHE)/fuzz/." "$keep"
+        exit "$failed"' _ "$fuzz"
+}
+
+audit() { "$copy/bin/dev" task audit; }
+
+browser() { "$copy/bin/browser"; }
+
+outdated() {
+    local old modules missing=0
+    echo '--- Go modules with a newer version'
+    modules=$("$copy/bin/dev" go list -m -u -f '{{if and .Update (not .Indirect)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all) || missing=1
+    grep . <<<"$modules" || echo none
+    echo '--- npm packages'
+    "$copy/bin/dev" bash -c 'cd web && pnpm outdated' || true # it also fails when it has found something
+    echo '--- images of the recipes whose tag points to something newer'
+    old=$(cat "$copy"/recipes/docker/*.yaml | grep -oE 'image: [^ ]+@sha256:[0-9a-f]+' | sort -u)
+    "$copy/tools/pin-images" >/dev/null || missing=1
+    comm -13 <(echo "$old") <(cat "$copy"/recipes/docker/*.yaml | grep -oE 'image: [^ ]+@sha256:[0-9a-f]+' | sort -u) | cut -d@ -f1
+    echo '--- base images of the build container'
+    grep -oE '^FROM [^ ]+' "$copy/dev/Dockerfile" | cut -d' ' -f2 | sort -u | while IFS=@ read -r image digest; do
+        [[ $(docker buildx imagetools inspect "$image" --format '{{.Manifest.Digest}}' 2>/dev/null) == "$digest" ]] && echo "$image: current" || echo "$image: newer or not reachable"
+    done
+    return "$missing"
+}
+
+{ echo "Commit $(git -C "$root" log -1 --format='%h %s' "$commit"), $(date '+%F %H:%M')"; } >"$report"
+for part in "${parts[@]}"; do
+    [[ $part =~ ^(race|fuzz|audit|browser|outdated)$ ]] || { echo "unknown: $part" >&2; exit 1; }
+    begin=$SECONDS
+    # Bash goes on after a failure within these functions, so each one ends with the result that counts.
+    "$part" >"$log/$part" 2>&1 && result=ok || result=FAILED
+    echo "$result  $part  $((SECONDS - begin)) s" | tee -a "$report"
+    case $part:$result in
+        *:FAILED) failed=1; tail -60 "$log/$part" | sed 's/^/    /' >>"$report" ;;
+        outdated:ok) sed 's/^/    /' "$log/$part" >>"$report" ;;
+        browser:ok) grep -E '^ +[0-9]+ (passed|flaky|skipped)' "$log/$part" >>"$report" || true ;;
+    esac
+done
+# A failing input of the fuzzer belongs into the project as a test; until then it lies next to the report.
+while IFS= read -r -d '' input; do
+    [[ -n $(git -C "$root" ls-tree "$commit" -- "${input#"$copy"/}") ]] || { mkdir -p "${report%.txt}"; cp "$input" "${report%.txt}/"; echo "    input: ${input#"$copy"/}, kept in ${report%.txt}" >>"$report"; }
+done < <(find "$copy/internal" -path '*/testdata/fuzz/*' -type f -print0)
+find "$results" -mindepth 1 -maxdepth 1 -mtime +30 -exec rm -rf -- {} +
+if ((failed)); then
+    notify-send -u critical 'BulwarkCP: a nightly check failed' "See: bin/nightly --last" 2>/dev/null || true
+    exit 1
+fi

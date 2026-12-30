@@ -30,6 +30,14 @@ type eventStream struct {
 const heartbeat = 25 * time.Second
 
 func mayReceive(p *auth.Principal, e db.Event) bool {
+	if e.Type == "job.log" {
+		var line struct {
+			Only *int64 `json:"only"`
+		}
+		if json.Unmarshal([]byte(e.Data), &line) != nil || line.Only != nil && !ownsDriveLog(p, line.Only) {
+			return false
+		}
+	}
 	if e.AdminOnly != 0 && !p.Role().Has(auth.RoleAdmin) {
 		return false
 	}
@@ -228,6 +236,9 @@ func (s *Server) GetJob(ctx context.Context, in apigen.GetJobRequestObject) (api
 	if who(ctx).Customer != nil && strings.HasPrefix(j.Kind, "backup.") {
 		log = []string{} // names the storage
 	}
+	if j.Kind == jobs.DriveCopyKind && !ownsDriveLog(who(ctx), j.UserID) {
+		log = []string{}
+	}
 	return apigen.GetJob200JSONResponse{Job: s.jobFor(ctx, j), Log: log}, err
 }
 
@@ -285,10 +296,13 @@ func (s *Server) SetFeature(ctx context.Context, in apigen.SetFeatureRequestObje
 			return nil, err
 		}
 	}
-	if !in.Body.Enabled && (name == "agents" || name == "assistant" || name == "ssh" || name == "logcheck" || name == "errors" || name == "diskhealth") { // must not wait for a long job
+	if !in.Body.Enabled && (name == "agents" || name == "assistant" || name == "ssh" || name == "logcheck" || name == "errors" || name == "diskhealth" || name == "drives") { // must not wait for a long job
 		if err := jobs.SwitchOff(ctx, s.Store, name); err != nil {
 			return nil, err
 		}
+	}
+	if !in.Body.Enabled && name == "drives" {
+		s.driveGrants.close(0)
 	}
 	ref, err := s.enqueue(ctx, jobs.Spec{Kind: "feature.set", Title: title + name, Lock: "system", Args: jobs.FeatureArgs{Name: name, Enabled: in.Body.Enabled}})
 	return apigen.SetFeature202JSONResponse(ref), err

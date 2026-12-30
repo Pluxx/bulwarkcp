@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Collects what one release ships: the package, the installer, the parts (SBOM) and checksums. Runs in the build container
 # after "task deb".
-#   packaging/repo/sbom <version> <address of the repository> <fingerprint of its key>  ->  dist/release/<version>/
+#   packaging/repo/sbom <version> [<address of the repository> <fingerprint of its key>]  ->  dist/release/<version>/
+# Without a repository the installer takes the package from the release on GitHub, for which these files are.
 set -euo pipefail
-usage='usage: packaging/repo/sbom <version> <repository> <fingerprint>'
-version=${1:?$usage} repo=${2:?$usage} fingerprint=${3:?$usage}
+usage='usage: packaging/repo/sbom <version> [<repository> <fingerprint>]'
+version=${1:?$usage} repo=${2:-} fingerprint=${3:-}
 fail() { echo "sbom: $*" >&2; exit 1; }
-[[ $repo =~ ^https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]] || fail "$repo is not a plain https address"
-[[ $fingerprint =~ ^[0-9A-F]{40}$ ]] || fail "a fingerprint has 40 digits, 0-9 and A-F"
+[[ ! $repo$fingerprint || $repo =~ ^https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]] || fail "$repo is not a plain https address"
+[[ ! $repo$fingerprint || $fingerprint =~ ^[0-9A-F]{40}$ ]] || fail "a fingerprint has 40 digits, 0-9 and A-F"
 out=dist/release/$version packs=()
 rm -rf "$out"
 mkdir -p "$out"

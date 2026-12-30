@@ -4,7 +4,7 @@
  *   /api/__mock?state=anonymous   (setup, anonymous, second_factor, enroll, full)
  *   /api/__mock?role=viewer&features=none&empty   (confirm=off: risky actions don't ask again; backups=two: ZIP files at two places;
  *   module=missing|unfit|broken|update: the LLM Module; logs=none|first|ok|critical|waiting|retry|failed: the last log check;
- *   scripts=none|unplanned|untargeted|changed|broken: modules, see modules.ts; apps=ready|broken|unplanned: apps in containers; players=0|3|200: with the one for players; care=rebuild,nokeys,…: see care.ts)
+ *   scripts=none|unplanned|untargeted|changed|broken: modules, see modules.ts; drives=none|one|two: cloud drives, the second one signed out; apps=ready|broken|unplanned: apps in containers; players=0|3|200: with the one for players; care=rebuild,nokeys,…: see care.ts)
  * Sign in with any password except "wrong" and the code 123456.
  */
 import { readFileSync } from 'node:fs';
@@ -55,7 +55,7 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
 }
 
 /** Like alwaysConfirmed in internal/api/server.go. */
-const ALWAYS_CONFIRMED = ['totpDisable', 'newRecoveryCodes', 'deletePasskey', 'createToken', 'inviteUser', 'updateUser', 'resetSecondFactor'];
+const ALWAYS_CONFIRMED = ['totpDisable', 'newRecoveryCodes', 'deletePasskey', 'createToken', 'inviteUser', 'updateUser', 'resetSecondFactor', 'openDrive', 'startDriveSignIn'];
 
 function check(world: World, request: IncomingMessage, { operationId, 'x-role': role, 'x-reauth': reauth, 'x-feature': feature, 'x-customer': customers }: Operation): void {
   const { state, csrf, reauthUntil } = world.session;
@@ -120,6 +120,7 @@ export function mockMiddleware() {
         players: url.searchParams.has('players') ? Number(url.searchParams.get('players')) : undefined,
       });
       next.settings.confirm_actions = url.searchParams.get('confirm') !== 'off';
+      next.drives = (url.searchParams.get('drives') ?? 'one') as 'one';
       next.care = url.searchParams.get('care') ?? '';
       if (next.care.split(',').includes('nofactor')) Object.assign(next.user, { totp: false, passkeys: 0 });
       if (url.searchParams.get('backups') === 'two') twoPlaces(next);

@@ -26,7 +26,7 @@
     offMail: 'Sites can no longer send through your mail provider.', offCoding: 'All consoles end now. The workspaces with their files and the installed agents stay.', offQuota: 'The file system no longer stops a site at its limit. The count every hour goes on, and all files stay.',
     off: 'Switch off', onlyOwner: 'Only an owner can switch features on or off.',
   });
-  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'heartbeat', terminal: 'terminal', coding: 'terminal-ai', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'cloud', logcheck: 'report-search', diskhealth: 'hard-drive', mail: 'mail', quota: 'gauge', errors: 'circle-alert' };
+  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'heartbeat', terminal: 'terminal', coding: 'terminal-ai', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'cloud', logcheck: 'report-search', diskhealth: 'hard-drive', mail: 'mail', quota: 'gauge', errors: 'circle-alert', drives: 'folder' };
   const query = createQuery(() => ({ queryKey: keys.features, queryFn: () => ok(api.GET('/features')) }));
   let wanted = $state('');
   const fits = ({ title, summary }: Feature) => `${title} ${summary}`.toLowerCase().includes(wanted.trim().toLowerCase());

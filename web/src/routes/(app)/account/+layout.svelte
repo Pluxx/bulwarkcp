@@ -8,7 +8,7 @@
   import Tabs from '#lib/ui/Tabs.svelte';
   import type { LayoutProps } from './$types';
 
-  const t = messages('account', { title: 'Account', security: 'Sign-in', sessions: 'Sessions', tokens: 'API tokens' });
+  const t = messages('account', { title: 'Account', security: 'Sign-in', sessions: 'Sessions', tokens: 'API tokens', drives: 'Cloud drives' });
   let { children }: LayoutProps = $props();
 </script>
 
@@ -22,6 +22,7 @@
         { id: '/account', href: '/account', label: t('security'), icon: 'key' as const },
         { id: '/account/sessions', href: '/account/sessions', label: t('sessions'), icon: 'devices' as const },
         ...(allowed('listTokens') ? [{ id: '/account/tokens', href: '/account/tokens', label: t('tokens'), icon: 'api' as const }] : []),
+        ...(allowed('listDrives') ? [{ id: '/account/drives', href: '/account/drives', label: t('drives'), icon: 'cloud' as const }] : []),
       ]}
     />
   {/snippet}

@@ -62,7 +62,7 @@ func (s storage) settings() (options [][2]string, folder string, err error) {
 		if len(s.Cloud) != 1 {
 			return nil, "", errors.New("the account of the cloud storage is missing")
 		}
-		values, folder = cloudValues(kind, s.Cloud[0]), address
+		values, folder = cloudValues(kind, s.Cloud[0], backupRights), address
 	case "s3":
 		if values, folder, err = s.s3(address); err != nil {
 			return nil, "", err
@@ -73,17 +73,22 @@ func (s storage) settings() (options [][2]string, folder string, err error) {
 	default:
 		return nil, "", fmt.Errorf("ZIP files can't be stored at a target of the kind %s", kind)
 	}
+	options, err = checkedOptions(values)
+	return options, folder, err
+}
+
+func checkedOptions(values [][2]string) (options [][2]string, err error) {
 	for _, v := range values {
 		if v[1] == "" {
 			continue
 		}
 		// The token is JSON and has its own rule, the scopes are ours, and the endpoint comes from an address that was read already.
 		if v[0] != "token" && v[0] != "access_scopes" && v[0] != "endpoint" && validate.CloudCredential(v[1]) != nil {
-			return nil, "", fmt.Errorf("the value for %s has signs that rclone can't take", v[0])
+			return nil, fmt.Errorf("the value for %s has signs that rclone can't take", v[0])
 		}
 		options = append(options, v)
 	}
-	return options, folder, nil
+	return options, nil
 }
 
 func renderRclone(options [][2]string) string {
@@ -104,13 +109,27 @@ func rcloneEnv(options [][2]string) []string {
 	return env
 }
 
-func cloudValues(kind string, c ops.CloudAccount) [][2]string {
+// cloudRights is what rclone asks Google and Microsoft for, and the further options at Google.
+type cloudRights struct {
+	google, microsoft string
+	googleOptions     [][2]string
+}
+
+var (
+	// Without the trash, because deleted backups would fill the drive for another 30 days.
+	backupRights = cloudRights{google: "drive.file", microsoft: "Files.ReadWrite offline_access", googleOptions: [][2]string{{"use_trash", "false"}}}
+	// A person's own drive, which the panel only reads. Shortcuts can lead in circles, and files that Google takes for malware stay there.
+	driveRights = cloudRights{google: "drive.readonly", microsoft: "Files.Read offline_access", googleOptions: [][2]string{
+		{"skip_shortcuts", "true"}, {"acknowledge_abuse", "false"}, {"export_formats", "docx,xlsx,pptx,svg"},
+	}}
+)
+
+func cloudValues(kind string, c ops.CloudAccount, rights cloudRights) [][2]string {
 	values := [][2]string{{"client_id", c.ClientID}, {"client_secret", c.ClientSecret}, {"token", c.Token}}
 	if kind == "gdrive" {
-		// Without the trash, because deleted backups would fill the drive for another 30 days.
-		return append(values, [][2]string{{"type", "drive"}, {"scope", "drive.file"}, {"use_trash", "false"}}...)
+		return append(append(values, [][2]string{{"type", "drive"}, {"scope", rights.google}}...), rights.googleOptions...)
 	}
-	values = append(values, [][2]string{{"type", "onedrive"}, {"drive_id", c.Drive}, {"drive_type", c.DriveType}, {"access_scopes", "Files.ReadWrite offline_access"}}...)
+	values = append(values, [][2]string{{"type", "onedrive"}, {"drive_id", c.Drive}, {"drive_type", c.DriveType}, {"access_scopes", rights.microsoft}}...)
 	if c.Tenant != "" {
 		login := "https://login.microsoftonline.com/" + c.Tenant + "/oauth2/v2.0/"
 		values = append(values, [][2]string{{"auth_url", login + "authorize"}, {"token_url", login + "token"}}...)
@@ -152,6 +171,10 @@ func (s storage) configure() error {
 	if err != nil {
 		return err
 	}
+	return writeRcloneConfig(options)
+}
+
+func writeRcloneConfig(options [][2]string) error {
 	return os.WriteFile(rcloneConfig, []byte(renderRclone(options)), 0o600) //nolint:forbidigo // a file system of this unit only, see checkSealed
 }
 

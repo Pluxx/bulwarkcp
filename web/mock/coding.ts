@@ -29,7 +29,7 @@ const { get: stateOf } = perWorld((): Pick<S['Coding'], 'tools' | 'workspaces'> 
 }));
 
 const trees = new WeakMap<S['CodingWorkspace'], FileTree>();
-function treeOf({ world, params }: Call): FileTree {
+export function treeOf({ world, params }: Call): FileTree {
   const workspace = find(stateOf(world).workspaces, params.id);
   if (workspace.state !== 'ready') throw new MockError(409, 'conflict', 'The workspace is not ready.');
   const seeded = () => (workspace.id === 1 ? newTree(world, ['shop', 'shop/src'], { 'shop/README.md': '# Shop\n', 'shop/src/index.js': "console.log('shop');\n" }) : newTree(world, [], {}));

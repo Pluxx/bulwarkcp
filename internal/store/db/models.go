@@ -374,6 +374,18 @@ type DomainExpiry struct {
 	CheckedAt int64
 }
 
+type Drife struct {
+	ID         int64
+	UserID     int64
+	Name       string
+	Kind       string
+	Account    string
+	AccountEnc []byte
+	SignedOut  int64
+	CreatedAt  int64
+	UsedAt     int64
+}
+
 type Event struct {
 	ID        int64
 	Type      string

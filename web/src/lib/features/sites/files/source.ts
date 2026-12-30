@@ -17,6 +17,8 @@ export type FileSource = {
   key: (part: 'files' | 'trash', ...rest: unknown[]) => readonly unknown[];
   /** Job events name their site, those of a workspace name none. */
   ownsJob: (site: number | null | undefined) => boolean;
+  /** Names this place as the target of a copy from a cloud drive. */
+  target: { site_id: number } | { workspace_id: number };
   /** Only sites have backups, whose unpacked copies can be put back. */
   canPutBack: boolean;
   /** Loading from a URL; only sites have it. */
@@ -49,6 +51,7 @@ export const siteFiles = (site_id: number): FileSource => {
     kind: 'site',
     key: (part, ...rest) => keys.sites.sub(site_id, part, ...rest),
     ownsJob: (site) => site === site_id,
+    target: { site_id },
     canPutBack: true,
     fetch: (body) => ok(api.POST('/sites/{site_id}/files/fetch', { params, body })),
     rawUrl: (file) => `/api/sites/${site_id}/files/raw?path=${encodeURIComponent(file)}`,
@@ -78,6 +81,7 @@ export const workspaceFiles = (id: number): FileSource => {
     kind: 'workspace',
     key: (part, ...rest) => keys.workspaceFiles(id, part, ...rest),
     ownsJob: (site) => !site,
+    target: { workspace_id: id },
     canPutBack: false,
     rawUrl: (file) => `/api/coding/workspaces/${id}/files/raw?path=${encodeURIComponent(file)}`,
     list: (folder, signal) => ok(api.GET('/coding/workspaces/{id}/files', { params: { path, query: { path: folder } }, signal })),

@@ -3,6 +3,22 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.34 (2026-12-30)
+
+### General
+- Cloud drives: connect your own Google Drive or OneDrive and copy files from it to a site or a coding workspace. Off by default; switch it on under Settings, Features. **Not tried with real accounts yet.**
+- Install with one line: `curl … | sudo sh` downloads the package of the newest release and starts the setup. The README has the line
+
+### Changes
+- Cloud drives only read: the panel can't change or delete anything there. A drive belongs to the person who connected it; nobody else sees its files, and opening it always asks for your identity
+- Files that a site could run, such as PHP, need an extra yes before they are copied, and nothing is overwritten without one. Inside a copied folder such files are left out, and the panel says how many
+- Backups of the panel leave the connected drives out; connect them again after a restore
+- A drive that nobody used for 90 days is disconnected, and also when somebody else sets a new password for its owner
+
+### Bug fixes
+- Deleting a file or folder: the languages other than English said that it is gone for good. It goes to the trash and can be restored for 7 days
+- Google Drive and OneDrive for backups: a pasted address or ID that can't be right is noticed at once
+
 ## 0.1.33 (2026-12-30)
 
 ### General

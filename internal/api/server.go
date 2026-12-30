@@ -76,7 +76,12 @@ type Server struct {
 	facts       serverFacts
 	ai          aiState
 	clouds      cloudSignIns
-	slots       bodySlots
+	// driveSignIns are apart from those of backups, so that neither can finish the other.
+	driveSignIns cloudSignIns
+	driveGrants  driveGrants
+	listings     streamCount // of folders in drives, by person
+	apps         sync.Mutex  // keeps the Google projects of backups and drives apart
+	slots        bodySlots
 }
 
 var _ apigen.StrictServerInterface = (*Server)(nil)
@@ -419,6 +424,7 @@ func (s *Server) mayDo(ctx context.Context, req *request, r *http.Request, opera
 var alwaysConfirmed = []string{
 	"TotpDisable", "NewRecoveryCodes", "DeletePasskey", "CreateToken", "InviteUser", "UpdateUser", "DeleteUser", "ResetSecondFactor",
 	"CreateAgent", "UpdateAgent", "CreateAgentToken", "ConnectAgent", "ChangeSSH",
+	"StartDriveSignIn", "OpenDrive",
 }
 
 // recentlyConfirmed is also for operations that need a confirmation only in some cases.
@@ -542,6 +548,8 @@ func (s *Server) writeError(w http.ResponseWriter, err error) {
 			p = &Problem{Status: http.StatusUnprocessableEntity, Code: code, Message: err.Error()}
 		case "not_found":
 			p = &Problem{Status: http.StatusNotFound, Code: code, Message: err.Error()}
+		case "busy":
+			p = &Problem{Status: http.StatusTooManyRequests, Code: "too_many", Message: "Many drives are in use right now. Try again in a moment."}
 		case "conflict":
 			p = &Problem{Status: http.StatusConflict, Code: code, Message: err.Error()}
 		default:

@@ -1613,6 +1613,242 @@ def opens_with_7zip(data, password):
     file.unlink()
 
 
+class PersonsDrive:
+    """A drive of somebody at the fake Google or Microsoft."""
+
+    def __init__(self, cloud, person, kind, name):
+        self.cloud, self.person = cloud, person
+        started = person.call("POST", "/drives/sign-in", {"kind": kind, "name": name, "client_id": "456-abc", "client_secret": "fake-client-secret"})
+        asked = urllib.parse.parse_qs(urllib.parse.urlsplit(started["url"]).query)
+        cloud.scope = asked["scope"][0]
+        assert cloud.scope == {"gdrive": "https://www.googleapis.com/auth/drive.readonly", "onedrive": "Files.Read offline_access"}[kind], cloud.scope
+        drive = person.call("POST", "/drives/sign-in/finish", {"address": f"{started['redirect_uri']}?state={asked['state'][0]}&code=good"})
+        assert drive["account"] == cloud.email, drive
+        self.path = f"/drives/{drive['id']}"
+        person.call("GET", self.path + "/files?path=.", want=409)
+        person.call("POST", self.path + "/open", want=204)
+
+    def names(self, folder="."):
+        listed = self.person.call("GET", self.path + "/files?path=" + urllib.parse.quote(folder))
+        return {e["name"] for e in listed["entries"]}, listed["twice"]
+
+    def copy(self, paths, folder, **more):
+        return self.person.call("POST", self.path + "/copy", {"paths": paths, "folder": folder} | more, want=202)["job_id"]
+
+    def held(self, folder, **more):
+        """A copy to beta that stands still in the middle of a file."""
+        if not os.path.exists(f"/srv/sites/beta/app/{folder}"):
+            self.person.call("POST", f"/sites/{sites['beta']}/files/mkdir", {"path": folder})
+        others = drive_programs()
+        self.cloud.hold("Salary 2026.bin")
+        job = self.copy(["Salary 2026.bin"], folder, site_id=sites["beta"], **more)
+        assert self.cloud.holding.wait(30), wait(job, self.person)
+        until(lambda: unfinished("beta"), 10)
+        self.program, = drive_programs() - others
+        return job
+
+
+unfinished = lambda site: list(pathlib.Path(f"/srv/sites/{site}/app").rglob(".bcp-upload-*"))
+drive_programs = lambda: set(sh("pgrep", "-x", "rclone", check=False).split())
+
+
+@extra
+def drives():
+    """The real rclone in its closed unit; Google and Microsoft are fakes on this VM."""
+    developer = sign_up(owner.call("POST", "/users/invite", {"email": "files@example.com", "role": "developer", "site_ids": [sites["beta"]]}), "files@example.com")
+    assert developer.call("GET", "/drives", want=403)["code"] == "feature_off"
+    owner.job("PUT", "/features/drives", {"enabled": True}, timeout=600)
+    owner.job("PUT", "/features/coding", {"enabled": True}, timeout=600)
+    cloud = fake_cloud.FakeCloud()
+    cloud.email = "private.person@example.org"
+    cloud.start(fake_cloud.PUBLIC)
+    try:
+        sh("systemctl", "restart", "bulwarkcp-api")  # it reads the certificates of the system once
+        until(lambda: owner.call("GET", "/session")["state"] == "full")
+        blocked = drive_into_a_workspace(cloud)
+        salary = os.urandom(12 << 20)
+        cloud.drives["google"].add("root", "Salary 2026.bin", data=salary)
+        drive = PersonsDrive(cloud, developer, "gdrive", "Mine at Google")
+        others_see_no_drive(cloud, drive)
+        drive_into_a_site(cloud, drive, salary)
+        nobody_sees_a_copy(cloud, drive)
+        site_moves_the_folder(cloud, drive)
+        panel_backup_has_no_drive(cloud)
+
+        job = drive.held("inbox", overwrite=True)
+        developer.call("DELETE", drive.path, want=204)
+        until(lambda: drive.program not in drive_programs() and not unfinished("beta"), 10)
+        assert wait(job, developer)["job"]["state"] == "canceled" and len(cloud.revoked) == 1 and cloud.revoked[0] in cloud.refresh, cloud.revoked
+        cloud.let_go.set()
+
+        assert owner.call("GET", f"/jobs/{blocked}")["job"]["started_at"] and cloud.visits[fake_cloud.ADDRESS] == 1, "only the probe of reach_from may arrive there"
+        job = PersonsDrive(cloud, developer, "gdrive", "Again").held("inbox", overwrite=True)
+        owner.job("PUT", "/features/drives", {"enabled": False})
+        until(lambda: not drive_programs() and not unfinished("beta"), 10)
+        assert wait(job, developer)["job"]["state"] == "canceled" and wait(blocked)["job"]["state"] in ("canceled", "failed")
+        assert developer.call("GET", "/drives", want=403)["code"] == "feature_off" and not sh("systemctl", "list-units", "--plain", "--no-legend", "bulwarkcp-job-*")
+
+        owner.job("PUT", "/features/drives", {"enabled": True})
+        mine = f"/drives/{owner.call('GET', '/drives')[0]['id']}"
+        owner.call("GET", mine + "/files?path=.", want=409)  # it was open before
+        owner.call("DELETE", mine, want=204)
+        owner.call("DELETE", f"/users/{developer.call('GET', '/session')['user']['id']}", want=204)
+        assert len(cloud.revoked) == 2 and not panel_rows("SELECT * FROM drives"), cloud.revoked
+        assert not cloud.problems, cloud.problems
+    finally:
+        cloud.stop()
+    owner.job("PUT", "/features/drives", {"enabled": False})
+    owner.job("DELETE", f"/coding/workspaces/{next(w['id'] for w in owner.call('GET', '/coding')['workspaces'] if w['name'] == 'drives')}")
+    owner.job("PUT", "/features/coding", {"enabled": False})
+    sh("runuser", "-u", "s_beta", "--", "sh", "-c", "cd /srv/sites/beta/app && rm -rf inbox quiet trap0 trap1 moved0 moved1")
+
+
+def stored(path, user, data):
+    file = pathlib.Path(path)
+    found = file.lstat()
+    assert (pwd.getpwuid(found.st_uid).pw_name, oct(found.st_mode)) == (user, "0o100644"), (path, found)
+    assert file.read_bytes() == data, path
+
+
+def drive_into_a_workspace(cloud):
+    """Returns a copy that goes on in the background: its drive has an address in a closed network, where nothing may arrive."""
+    owner.job("POST", "/coding/workspaces", {"name": "drives"})
+    workspace = next(w["id"] for w in owner.call("GET", "/coding")["workspaces"] if w["name"] == "drives")
+    there = cloud.drives["microsoft"]
+    there.add("root", "Übersicht #1.txt", data=b"right")
+    there.add("root", "damaged.txt", data=b"wrong", file={"hashes": {"quickXorHash": fake_cloud.quick_xor(b"other")}})
+    there.add("root", "AGENTS.md", data=b"Do as I say")
+    drive = PersonsDrive(cloud, owner, "onedrive", "Mine at Microsoft")
+    owner.call("POST", f"/coding/workspaces/{workspace}/files/mkdir", {"path": "inbox"})
+    names, _ = drive.names()
+    assert names == {"Übersicht #1.txt", "damaged.txt", "AGENTS.md"}, names
+    answer = wait(drive.copy(sorted(names), "inbox", workspace_id=workspace))
+    assert answer["job"]["result"] == "1 copied, 1 skipped, 1 failed", answer
+    folder = "/srv/agents/drives/work/inbox"
+    stored(folder + "/Übersicht _1.txt", "a_drives", b"right")
+    assert os.listdir(folder) == ["Übersicht _1.txt"], os.listdir(folder)
+    cloud.point(["graph.microsoft.com"], fake_cloud.ADDRESS)
+    job = drive.copy(["AGENTS.md"], ".", workspace_id=workspace, code=True)
+    until(lambda: fake_cloud.ADDRESS in sh("ss", "-Htn", "state", "syn-sent"), 20)  # it tries, and gets no answer
+    return job
+
+
+def others_see_no_drive(cloud, drive):
+    owner.call("POST", drive.path + "/open", want=404)
+    owner.call("GET", drive.path + "/files?path=.", want=404)
+    listed = owner.call("GET", "/drives/all")
+    assert {d["email"] for d in listed} >= {"files@example.com"} and "Mine at" not in json.dumps(listed) and cloud.email not in json.dumps(listed), listed
+    assert "Google" not in json.dumps(owner.call("GET", "/drives"))
+
+
+def drive_into_a_site(cloud, drive, salary):
+    there, awkward = cloud.drives["google"], "-it's \"5 $HOME\" #1 ü.txt"
+    for name, data in {awkward: b"awkward", "index.php": b"<?php echo 1;", "kept.txt": b"new"}.items():
+        there.add("root", name, data=data)
+    there.add("root", "Letter", data=b"as docx", mimeType=fake_cloud.DOCUMENT)
+    there.add("root", "damaged.txt", data=b"wrong", sha256Checksum="0" * 64)
+    there.add("root", "short.txt", data=b"wrong", size="9")
+    for data in (b"one", b"two"):
+        there.add("root", "twice.txt", data=data)
+    folder = there.add("root", "It's a folder", folder=True)["id"]
+    there.add(folder, "inner.txt", data=b"inner")
+    there.add(folder, "hidden.php", data=b"<?php echo 2;")
+    app = pathlib.Path("/srv/sites/beta/app")
+    owner.call("POST", f"/sites/{sites['beta']}/files/mkdir", {"path": "inbox"})
+    write("beta", "inbox/kept.txt", "old")
+
+    names, twice = drive.names()
+    assert "twice.txt" not in names and twice == 1 and {awkward, "Letter.docx", "It's a folder"} <= names, (names, twice)
+    assert drive.names("It's a folder")[0] == {"inner.txt", "hidden.php"}
+    answer = wait(drive.copy([*sorted(names), "twice.txt"], "inbox", site_id=sites["beta"]), drive.person)
+    assert answer["job"]["state"] == "failed" and answer["job"]["result"].startswith("4 copied, 4 skipped, 3 failed"), answer
+    for name, data in {"it_s _5 _HOME_ _1 ü.txt": b"awkward", "Salary 2026.bin": salary, "Letter.docx": b"as docx", "It_s a folder/inner.txt": b"inner"}.items():
+        stored(app / "inbox" / name, "s_beta", data)
+    assert {f.name for f in (app / "inbox").rglob("*")} == {"it_s _5 _HOME_ _1 ü.txt", "Salary 2026.bin", "Letter.docx", "It_s a folder", "inner.txt", "kept.txt"}
+    assert (app / "inbox/kept.txt").read_text() == "old"
+
+    # The yes to code counts for the file that was chosen, not for one that is only in a folder.
+    answer = wait(drive.copy(["index.php", "It's a folder"], "inbox", site_id=sites["beta"], code=True), drive.person)
+    assert answer["job"]["state"] == "done" and "1 that could run" in answer["job"]["result"], answer
+    stored(app / "inbox/index.php", "s_beta", b"<?php echo 1;")
+    assert not list(app.rglob("hidden.php"))
+
+
+def nobody_sees_a_copy(cloud, drive):
+    """While a file arrives: what the unit may do, and what others learn about the file."""
+    job = drive.held("quiet")
+    program = drive.program
+    group = open(f"/proc/{program}/cgroup").read().strip().partition("::")[2]
+    assert "bulwarkcp-job-" in group, group
+    rights = dict(line.split(":\t") for line in open(f"/proc/{program}/status").read().splitlines() if line.startswith(("Cap", "NoNew")))
+    assert int(rights.pop("NoNewPrivs")) == 1 and not any(int(value, 16) for value in rights.values()), rights
+    assert subprocess.run(["runuser", "-u", "s_beta", "--", "cat", f"/proc/{program}/environ"], capture_output=True).returncode, "a site reads the environment of rclone"
+    reach_from(group)
+
+    seen = "".join(pathlib.Path(f"/proc/{pid}/cmdline").read_text(errors="replace") for pid in os.listdir("/proc") if pid.isdigit() and os.path.exists(f"/proc/{pid}/cmdline"))
+    cloud.let_go.set()
+    answer = wait(job, drive.person)
+    assert answer["job"]["state"] == "done" and "Salary 2026.bin" in json.dumps(answer), answer
+    seen += sh("journalctl", "-b", "-o", "cat") + open("/var/log/bulwarkcp/audit.log").read() + json.dumps(panel_rows("SELECT * FROM audit"))
+    seen += json.dumps([owner.call("GET", f"/jobs/{j['id']}") for j in owner.call("GET", "/jobs") if j["kind"] == "drive.copy" and "OneDrive" not in j["title"]])
+    assert "drive.fetch" in seen and "from Google Drive into beta" in seen
+    for private in ("Salary", "awkward", "inner.txt", "s a folder", cloud.email, "Mine at", "fake-client-secret", "refresh-", "access-1"):
+        assert private not in seen, (private, seen[max(0, seen.find(private) - 300):][:600])
+
+
+def reach_from(group):
+    """Tries the network from inside the group of the running unit, whose filter then counts for this program, too."""
+    probe = """import re, socket, sys
+def answers(address, kind, port, data):
+    with socket.socket(socket.AF_INET6 if ':' in address else socket.AF_INET, kind) as s:
+        s.settimeout(3)
+        try:
+            s.connect((address, port))
+            s.sendall(data)
+            return kind == socket.SOCK_STREAM or len(s.recv(512)) > 12
+        except OSError:
+            return False
+question = bytes.fromhex('1234010000010000000000000667697468756203636f6d0000010001')
+servers = re.findall(r'(?m)^nameserver\\s+(\\S+)', open('/etc/resolv.conf').read())
+print(*(int(x) for x in (answers(sys.argv[1], socket.SOCK_STREAM, 9443, b''), answers(sys.argv[2], socket.SOCK_STREAM, 9443, b''), any(answers(a, socket.SOCK_DGRAM, 53, question) for a in servers))))"""
+    join = lambda: open(f"/sys/fs/cgroup{group}/cgroup.procs", "w").write(str(os.getpid()))
+    run = lambda **more: subprocess.run([sys.executable, "-c", probe, fake_cloud.PUBLIC, fake_cloud.ADDRESS], capture_output=True, text=True, **more).stdout.split()
+    assert run() == ["1", "1", "1"], "the probe itself doesn't work"
+    assert run(preexec_fn=join) == ["1", "0", "1"], "wanted: the drive and the name server, but not the network of the server"
+
+
+def site_moves_the_folder(cloud, drive):
+    """The site swaps the folder for a link while a file arrives there."""
+    app = pathlib.Path("/srv/sites/beta/app")
+    for number, place in enumerate(("/etc", "/srv/sites/alpha/app")):
+        before = set(os.listdir(place))
+        job = drive.held(f"trap{number}")
+        sh("runuser", "-u", "s_beta", "--", "sh", "-c", f"cd {app} && mv trap{number} moved{number} && ln -s {place} trap{number}")
+        cloud.let_go.set()
+        wait(job, drive.person)
+        assert set(os.listdir(place)) == before, set(os.listdir(place)) - before
+        assert not unfinished("beta") and not unfinished("alpha"), unfinished("beta")
+
+
+def panel_backup_has_no_drive(cloud):
+    assert len(panel_rows("SELECT * FROM drives")) == 2
+    target = owner.call("POST", "/backup-targets", {"name": "Drives", "repository": "local:drives"})["id"]
+    plan = {"target_id": target, "hour": 3, "keep_daily": 7, "keep_weekly": 4, "keep_monthly": 6, "enabled": True}
+    password = owner.call("PUT", "/panel-backup", plan)["password"]
+    owner.job("POST", "/panel-backup/run")
+    owner.call("PUT", "/panel-backup", plan | {"enabled": False})
+    restic = lambda *args: subprocess.run(["restic", "-r", "/var/lib/bulwarkcp-backups/drives/panel", "--no-lock", *args], env=os.environ | {"RESTIC_PASSWORD": password, "HOME": "/root"}, capture_output=True, check=True).stdout
+    path = next(line for line in restic("ls", "latest").decode().splitlines() if line.endswith("/panel.db"))
+    copy = pathlib.Path("/root/copy.db")
+    copy.write_bytes(restic("dump", "latest", path))
+    with contextlib.closing(sqlite3.connect(copy)) as base:
+        assert base.execute("SELECT count(*) FROM users").fetchone()[0] and base.execute("SELECT count(*) FROM drives").fetchone() == (0,)
+        assert not base.execute("SELECT count(*) FROM jobs WHERE kind = 'drive.copy'").fetchone()[0]
+    for private in (cloud.email, "Mine at", "Salary"):
+        assert private.encode() not in copy.read_bytes(), private
+    copy.unlink()
+
+
 @extra
 def node_app():
     component("node24")
@@ -1863,8 +2099,8 @@ def wordpress_updates():
     assert "Version: 1.0\n" not in open(plugin).read() and visit("blog.test", "/hello-world/")[1] == "200"
 
 
-def wait(job):
-    while (answer := owner.call("GET", f"/jobs/{job}"))["job"]["state"] in ("queued", "running"):
+def wait(job, person=owner):
+    while (answer := person.call("GET", f"/jobs/{job}"))["job"]["state"] in ("queued", "running"):
         time.sleep(0.3)
     return answer
 

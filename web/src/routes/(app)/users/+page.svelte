@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import DrivesOfPeople from '#lib/features/drives/DrivesOfPeople.svelte';
   import InviteList from '#lib/features/users/InviteList.svelte';
   import InviteUser from '#lib/features/users/InviteUser.svelte';
   import UserList from '#lib/features/users/UserList.svelte';
@@ -24,5 +25,5 @@
 <PageHeader title={t('title')}>
   {#snippet actions()}{#if allowed('inviteUser')}<button type="button" class="btn btn-sm btn-primary" onclick={() => (inviting = true)}><Icon name="plus" />{t('invite')}</button>{/if}{/snippet}
 </PageHeader>
-<Page>{#if allowed('listUsers')}<UserList />{#if allowed('listInvites')}<InviteList />{/if}{:else}<Forbidden />{/if}</Page>
+<Page>{#if allowed('listUsers')}<UserList />{#if allowed('listInvites')}<InviteList />{/if}{#if allowed('listAllDrives')}<DrivesOfPeople />{/if}{:else}<Forbidden />{/if}</Page>
 {#if inviting || wanted}<InviteUser onclose={close} />{/if}

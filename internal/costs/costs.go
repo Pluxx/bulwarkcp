@@ -26,7 +26,7 @@ var components = map[string]string{
 	"memcached":     forSites + "About 2 MB of disk space.",
 	"redis":         forSites + "About 8 MB of disk space.",
 	"restic":        "Memory only while a backup runs, and 22 MB of disk space.",
-	"rclone":        "Memory only while a backup runs, and 85 MB of disk space.",
+	"rclone":        "Memory only while a backup runs or a cloud drive is read, and 85 MB of disk space.",
 	"tmux":          "About 2 MB of memory for each console that is awake, and 2 MB of disk space.",
 	"smartmontools": "Memory only while the panel looks at the disks, and 3 MB of disk space.",
 	"nginx":         "Always there as the web server of all sites. About 5 MB of memory.",

@@ -21,7 +21,7 @@
     <Icon name={look[toast.type][0]} class="mt-0.5 {look[toast.type][1]}" />
     <div class="min-w-0 flex-1">
       <p class="font-medium break-words">{toast.message}</p>
-      {#if toast.detail}<p class="mt-0.5 line-clamp-3 text-xs break-words text-muted">{toast.detail}</p>{/if}
+      {#if toast.detail}<p class="mt-0.5 line-clamp-5 text-xs break-words text-muted">{toast.detail}</p>{/if}
       {#if toast.action}
         <button
           type="button"

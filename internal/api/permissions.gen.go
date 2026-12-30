@@ -43,6 +43,7 @@ var permissions = map[string]Permission{
 	"ControlApp":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "docker", Summary: "Start, stop or restart an app", Route: "POST /sites/{site_id}/container-app/action", Body: shapeAppAction},
 	"ControlService":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "reversible", Feature: "", Summary: "Control a service", Route: "POST /system/service", Body: shapeServiceAction},
 	"ControlStack":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "reversible", Feature: "docker", Summary: "Start, stop, restart or update", Route: "POST /stacks/{id}/action", Body: shapeStackAction},
+	"CopyFromDrive":            {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "drives", Summary: "Copy files and folders of an open drive into a site or workspace", Route: "POST /drives/{id}/copy", Body: shapeDriveCopyInput},
 	"CreateAgent":              {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Add an AI agent", Route: "POST /agents", Body: shapeAgentInput},
 	"CreateAgentToken":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "New token of an agent, shown once", Route: "POST /agents/{id}/token"},
 	"CreateApp":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Create an app from an image or a Git repository, with a site for its domain", Route: "POST /container-apps", Body: shapeAppCreate},
@@ -75,6 +76,7 @@ var permissions = map[string]Permission{
 	"DeleteConversation":       {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "assistant", Summary: "Delete a conversation", Route: "DELETE /ai/conversations/{id}"},
 	"DeleteCron":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Remove a scheduled command", Route: "DELETE /sites/{site_id}/cron/{id}"},
 	"DeleteDNSAccount":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove a DNS provider account", Route: "DELETE /dns-accounts/{id}"},
+	"DeleteDrive":              {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "drives", Summary: "Disconnect a drive. Owners can do that for everybody", Route: "DELETE /drives/{id}"},
 	"DeleteEnv":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Remove an environment variable", Route: "DELETE /sites/{site_id}/env"},
 	"DeleteFile":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Delete a file or folder", Route: "POST /sites/{site_id}/files/delete", Body: shapePathInput},
 	"DeleteFirewallRule":       {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a rule", Route: "DELETE /firewall/rules/{id}"},
@@ -111,6 +113,7 @@ var permissions = map[string]Permission{
 	"ExtractFile":              {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Unpack a zip", Route: "POST /sites/{site_id}/files/extract", Body: shapePathInput},
 	"FetchFile":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Load a file from a URL into the site", Route: "POST /sites/{site_id}/files/fetch", Body: shapeFetchInput},
 	"FinishCloudSignIn":        {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "cloud", Summary: "Finish the sign-in with the address the browser ended on; the password of a new target is shown once", Route: "POST /backup-targets/sign-in/finish", Body: shapeCloudSignInResult},
+	"FinishDriveSignIn":        {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "drives", Summary: "Finish the sign-in with the address the browser ended on", Route: "POST /drives/sign-in/finish", Body: shapeCloudSignInResult},
 	"FixSecurityCheck":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Fix one finding", Route: "POST /security/{check}/fix"},
 	"ForgetDNSRecord":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Stop keeping the records of a domain. They stay at the provider", Route: "DELETE /dns-records/{id}"},
 	"GetAiSettings":            {Role: auth.RoleUser, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "AI settings", Route: "GET /ai/settings"},
@@ -186,6 +189,7 @@ var permissions = map[string]Permission{
 	"ListAgents":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "agents", Summary: "External AI agents", Route: "GET /agents"},
 	"ListAlerts":               {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Alerts", Route: "GET /alerts"},
 	"ListAllCron":              {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Scheduled commands of all sites one may see", Route: "GET /cron"},
+	"ListAllDrives":            {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "drives", Summary: "Who connected drives. Never their names or files", Route: "GET /drives/all"},
 	"ListApps":                 {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "docker", Summary: "Apps in containers", Route: "GET /container-apps"},
 	"ListAudit":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Audit log", Route: "GET /audit"},
 	"ListBackupPlans":          {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Backup schedules of your sites with last run and last success; snapshots are not verified", Route: "GET /backup-plans"},
@@ -203,6 +207,8 @@ var permissions = map[string]Permission{
 	"ListDNSRecords":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Domains whose address records the panel keeps at a DNS provider", Route: "GET /dns-records"},
 	"ListDatabases":            {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "databases", Summary: "Databases", Route: "GET /databases"},
 	"ListDiskHealth":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "diskhealth", Summary: "What the disks report about themselves", Route: "GET /system/disk-health"},
+	"ListDriveFiles":           {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "drives", Summary: "List a folder of an open drive", Route: "GET /drives/{id}/files"},
+	"ListDrives":               {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "drives", Summary: "The drives that you connected", Route: "GET /drives"},
 	"ListDumps":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "databases", Summary: "Database dumps in the backups folder of a site, newest first", Route: "GET /sites/{site_id}/dumps"},
 	"ListEnv":                  {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "", Summary: "Names of environment variables", Route: "GET /sites/{site_id}/env"},
 	"ListFeatures":             {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Optional features", Route: "GET /features"},
@@ -252,6 +258,7 @@ var permissions = map[string]Permission{
 	"NewRecoveryCodes":         {Role: auth.RoleUser, Customer: true, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Replace the recovery codes", Route: "POST /account/recovery-codes"},
 	"NewWebhookSecret":         {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "New webhook secret, shown once", Route: "POST /sites/{site_id}/git/secret"},
 	"OpenConsole":              {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Show a console, and wake it if it sleeps", Route: "POST /coding/consoles/{id}/terminal", Body: shapeTerminalSize},
+	"OpenDrive":                {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "drives", Summary: "Open a drive for this session, until an hour without use", Route: "POST /drives/{id}/open"},
 	"OpenLdb":                  {Role: auth.RoleDeveloper, Customer: true, Reauth: true, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "One-time sign-in to LDB", Route: "POST /databases/{id}/ldb"},
 	"OpenStackConfig":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Read a settings file of an app. It may contain passwords", Route: "POST /stacks/{id}/config-file", Body: shapeStackConfigInput},
 	"OpenTerminal":             {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: true, Write: true, Tier: "", Feature: "terminal", Summary: "Open a terminal as the site user", Route: "POST /sites/{site_id}/terminal", Body: shapeTerminalSize},
@@ -354,6 +361,7 @@ var permissions = map[string]Permission{
 	"SleepConsole":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "End the program of a console; opening it goes on with the last conversation", Route: "POST /coding/consoles/{id}/sleep"},
 	"StackConsole":             {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Send a command to the console", Route: "POST /stacks/{id}/console", Body: shapeConsoleInput},
 	"StartCloudSignIn":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "cloud", Summary: "Start the sign-in at Google Drive or OneDrive for a new target, or for one that has to be connected again", Route: "POST /backup-targets/sign-in", Body: shapeCloudSignInInput},
+	"StartDriveSignIn":         {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "drives", Summary: "Start the sign-in at Google Drive or OneDrive for the file manager", Route: "POST /drives/sign-in", Body: shapeDriveSignInInput},
 	"StartPanelRebuild":        {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Set up what is waiting or failed", Route: "POST /panel-rebuild"},
 	"StartPanelUpdate":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Update the panel now", Route: "POST /system/panel-update", Body: shapePanelUpdateInput},
 	"StartProbe":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Measure disk and network again and again for some days", Route: "PUT /system/probe", Body: shapeProbeInput},
@@ -551,6 +559,10 @@ var shapeDnsAccountInput = &shape{Fields: map[string]*shape{"credentials": {Free
 var shapeDnsRecordInput = &shape{Fields: map[string]*shape{"dns_account_id": {}, "domain": {Max: 253}}}
 
 var shapeDomainExpiryInput = &shape{Fields: map[string]*shape{"enabled": {}}}
+
+var shapeDriveCopyInput = &shape{Fields: map[string]*shape{"code": {}, "folder": {Max: 1024}, "overwrite": {}, "paths": {Max: 200, Items: &shape{Max: 1024}}, "site_id": {}, "workspace_id": {}}}
+
+var shapeDriveSignInInput = &shape{Fields: map[string]*shape{"client_id": {Max: 512}, "client_secret": {Max: 512}, "drive_id": {}, "kind": {Enum: []string{"gdrive", "onedrive"}}, "name": {Max: 60}, "tenant": {Max: 64}}}
 
 var shapeEntranceChange = &shape{Fields: map[string]*shape{"enabled": {}, "renew": {}}}
 

@@ -175,6 +175,9 @@ func TestSecretKey(t *testing.T) {
 	}
 }
 
+// slower is how much more time a run with the race detector gets.
+var slower time.Duration = 1
+
 // A question or a log must not keep the panel busy for long.
 func TestSpeed(t *testing.T) {
 	for _, s := range []string{"a", "a.b-c_d ", "x@", "1:", ":", "password", "pass=", "pass=a&", "a=", "mysql ", "-p ", "login(", "-----BEGIN PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----\n", "a1", "insert into a(password) values ('", "password:\n ", "password: |\n  x\n", "<password>", "password=env(", "htpasswd -b ", "password==", "[\"password\"]=>\n", "--requirepass\", ", "DB_PASSWORD=a ", "password => getenv('a') ?: ", "'", "\\\"", "x://a:b/", "<input ", "<input type=password value=", "name: password\nvalue: x\n", "a:b@c ", "machine a.b login ", "db:5432:a:b:", "openssl -k ", "sendmail ", "password=\"\n", "password=<<E\n", "x: '",
@@ -184,7 +187,7 @@ func TestSpeed(t *testing.T) {
 		text := strings.Repeat(s, (64<<10)/len(s))
 		start := time.Now()
 		Text(text)
-		if took := time.Since(start); took > 5*time.Second {
+		if took := time.Since(start); took > slower*5*time.Second {
 			t.Errorf("%q: %v", s, took)
 		} else if testing.Verbose() {
 			t.Logf("%q: %v", s, took)
@@ -235,7 +238,7 @@ func TestManyAddressesInOneRun(t *testing.T) {
 	for _, part := range []string{"1.2.3.4:", "1.2.3.4.", "127.0.0.1:", "a:", "1::", "1.1:", "999.9.9.9:"} {
 		Text(strings.Repeat(part, 256<<10/len(part)))
 	}
-	if took := time.Since(start); took > 10*time.Second {
+	if took := time.Since(start); took > slower*10*time.Second {
 		t.Fatalf("it took %s", took)
 	}
 }

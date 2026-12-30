@@ -5515,6 +5515,145 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SftpHostKey'}
         default: {$ref: '#/components/responses/Error'}
+  /drives:
+    get:
+      operationId: listDrives
+      summary: The drives that you connected
+      x-role: developer
+      x-feature: drives
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/Drive'}}
+        default: {$ref: '#/components/responses/Error'}
+  /drives/all:
+    get:
+      operationId: listAllDrives
+      summary: Who connected drives. Never their names or files
+      x-role: owner
+      x-feature: drives
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/DriveOfPerson'}}
+        default: {$ref: '#/components/responses/Error'}
+  /drives/sign-in:
+    post:
+      operationId: startDriveSignIn
+      summary: Start the sign-in at Google Drive or OneDrive for the file manager
+      x-role: developer
+      description: As for backup targets. The access is read-only.
+      x-reauth: true
+      x-feature: drives
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DriveSignInInput'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CloudSignIn'}
+        default: {$ref: '#/components/responses/Error'}
+  /drives/sign-in/finish:
+    post:
+      operationId: finishDriveSignIn
+      summary: Finish the sign-in with the address the browser ended on
+      x-role: developer
+      x-feature: drives
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CloudSignInResult'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Drive'}
+        default: {$ref: '#/components/responses/Error'}
+  /drives/{id}:
+    delete:
+      operationId: deleteDrive
+      summary: Disconnect a drive. Owners can do that for everybody
+      x-role: developer
+      x-feature: drives
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /drives/{id}/open:
+    post:
+      operationId: openDrive
+      summary: Open a drive for this session, until an hour without use
+      x-role: developer
+      x-reauth: true
+      x-feature: drives
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
+  /drives/{id}/files:
+    get:
+      operationId: listDriveFiles
+      summary: List a folder of an open drive
+      x-role: developer
+      x-feature: drives
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: path
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1024}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DriveFiles'}
+        default: {$ref: '#/components/responses/Error'}
+  /drives/{id}/copy:
+    post:
+      operationId: copyFromDrive
+      summary: Copy files and folders of an open drive into a site or workspace
+      x-role: developer
+      description: Give site_id or workspace_id. Nothing is replaced without overwrite, which counts for chosen files only, as code does.
+      x-feature: drives
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DriveCopyInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
   /backup-targets/sign-in:
     post:
       operationId: startCloudSignIn
@@ -10305,6 +10444,71 @@ components:
       properties:
         host_key: {type: string, description: Goes back as SFTP_HOST_KEY when the target is created}
         fingerprint: {type: string}
+    Drive:
+      type: object
+      required: [id, name, kind, account, open, signed_out, created_at, used_at]
+      properties:
+        id: {type: integer, format: int64}
+        name: {type: string}
+        kind: {type: string, enum: [gdrive, onedrive]}
+        account: {type: string, description: "Address or name of the account at Google or Microsoft, empty if they don't tell"}
+        open: {type: boolean, description: This session may read it}
+        signed_out: {type: boolean, description: Google or Microsoft no longer accepts the sign-in; connect it again}
+        created_at: {type: integer, format: int64}
+        used_at: {type: integer, format: int64}
+    DriveOfPerson:
+      type: object
+      required: [id, email, kind, created_at, used_at]
+      properties:
+        id: {type: integer, format: int64}
+        email: {type: string}
+        kind: {type: string, enum: [gdrive, onedrive]}
+        created_at: {type: integer, format: int64}
+        used_at: {type: integer, format: int64}
+    DriveSignInInput:
+      type: object
+      description: For a new drive give kind, name, client_id and client_secret. With drive_id, only what changed.
+      properties:
+        drive_id: {type: integer, format: int64, description: Connect this drive again}
+        kind: {type: string, enum: [gdrive, onedrive]}
+        name: {type: string, maxLength: 60}
+        client_id: {type: string, maxLength: 512}
+        client_secret: {type: string, maxLength: 512, writeOnly: true}
+        tenant: {type: string, maxLength: 64, description: 'OneDrive only: ID of the organization, if the app is limited to it'}
+    DriveFiles:
+      type: object
+      required: [entries, truncated, twice]
+      properties:
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/DriveEntry'}
+        truncated: {type: boolean}
+        twice: {type: integer, description: 'Names that occur more than once in this folder, which are left out'}
+    DriveEntry:
+      type: object
+      required: [name, name_here, dir, size, modified, runs, steers_agents]
+      properties:
+        name: {type: string}
+        name_here: {type: string, description: "The name it gets in a site or workspace, because some signs are replaced. Empty: it can't be copied"}
+        dir: {type: boolean}
+        size: {type: integer, format: int64, description: '-1 for a document of Google, which is exported as a file of Office'}
+        modified: {type: integer, format: int64}
+        runs: {type: boolean, description: A site could run this file or is steered by it}
+        steers_agents: {type: boolean, description: 'A coding agent takes instructions from it, such as AGENTS.md. Needs code to go into a workspace'}
+    DriveCopyInput:
+      type: object
+      required: [paths, folder]
+      properties:
+        paths:
+          type: array
+          items: {type: string, maxLength: 1024}
+          minItems: 1
+          maxItems: 200
+        folder: {type: string, maxLength: 1024, description: Where to in the site or workspace}
+        site_id: {type: integer, format: int64}
+        workspace_id: {type: integer, format: int64}
+        overwrite: {type: boolean}
+        code: {type: boolean, description: 'Also copy the chosen files that a site could run, such as .php, or that steer a coding agent in a workspace. Never counts for files found inside a chosen folder'}
     CloudSignInInput:
       type: object
       description: For a new target give kind, name, folder, client_id and client_secret. With target_id, client_id and client_secret are only needed if they changed.
@@ -11524,7 +11728,7 @@ components:
         at: {type: integer, format: int64}
     FeatureName:
       type: string
-      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota, coding]
+      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota, coding, drives]
     Feature:
       type: object
       required: [name, title, summary, enabled, cost, needs]

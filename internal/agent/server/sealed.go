@@ -23,7 +23,7 @@ import (
 	"bulwarkcp/internal/lazyre"
 )
 
-// sealedUnit runs a helper of the agent as root with a single capability, reading all files, in an empty root with the few things
+// sealedUnit runs a helper of the agent as root with a single capability at most, reading all files, in an empty root with the few things
 // it needs. A site can swap a folder for a symlink while the helper walks through it, so whatever is in this root counts as readable
 // by the site: no secret and nothing of other sites may lie there. That is why /proc is missing too: the environment of restic holds
 // the password and the keys of the storage.
@@ -36,6 +36,7 @@ type sealedUnit struct {
 	hidden             []string // below one of these, for the same reason as above
 	offline            bool
 	rclone             bool
+	cloudOnly          bool     // talks only to a service on the internet and reads no file of others
 	maxFile            int64    // no file gets larger; 0: no limit
 	secrets            []string // never to be seen in the output
 }
@@ -45,12 +46,16 @@ const maxHelperAnswer = 16 << 20
 
 // helperAnswer collects what a helper or program writes, up to maxHelperAnswer. The buffer isn't embedded: io.Copy would find its
 // ReadFrom, which knows no limit.
-type helperAnswer struct{ buffer bytes.Buffer }
+type helperAnswer struct {
+	buffer bytes.Buffer
+	full   bool // what was refused ends the program that wrote it, and its own error says nothing about this
+}
 
 var errLongAnswer = errors.New("the list of the storage is too long")
 
 func (a *helperAnswer) Write(p []byte) (int, error) {
 	if a.buffer.Len()+len(p) > maxHelperAnswer {
+		a.full = true
 		return 0, errLongAnswer
 	}
 	return a.buffer.Write(p)
@@ -90,9 +95,13 @@ func (u sealedUnit) props() ([]string, error) {
 	if u.maxFile > 0 {
 		props = append(props, fmt.Sprintf("LimitFSIZE=%d", u.maxFile))
 	}
+	capabilities := "CAP_DAC_READ_SEARCH"
+	if u.cloudOnly {
+		capabilities = ""
+	}
 	props = append(props,
 		"MountAPIVFS=no", "BindReadOnlyPaths="+strings.Join(readable, " "),
-		"PrivateTmp=yes", "PrivateDevices=yes", "CapabilityBoundingSet=CAP_DAC_READ_SEARCH", "NoNewPrivileges=yes",
+		"PrivateTmp=yes", "PrivateDevices=yes", "CapabilityBoundingSet="+capabilities, "NoNewPrivileges=yes",
 		"RestrictNamespaces=yes", "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK", "LockPersonality=yes", "RestrictSUIDSGID=yes",
 		// Opening files by handle would lead out of this root. No ProtectKernelTunables=: it mounts /proc.
 		"SystemCallFilter=@system-service", "SystemCallFilter=~open_by_handle_at name_to_handle_at", "SystemCallErrorNumber=EPERM",
@@ -111,13 +120,18 @@ func (u sealedUnit) props() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return append(props, storageNetwork(resolvers)...), nil
+	closed := validate.ClosedToStorage
+	if u.cloudOnly {
+		closed = validate.ClosedNetworks
+	}
+	return append(props, storageNetwork(closed, resolvers)...), nil
 }
 
-// storageNetwork judges the address of the connection, because a name can lead anywhere. The LAN stays open, see validate.ClosedToStorage.
+// storageNetwork judges the address of the connection, because a name can lead anywhere. For backups the LAN stays open, see
+// validate.ClosedToStorage.
 // systemd filters addresses but no ports. Where a resolver has a closed address, the group lets the table of local-ports.tmpl do the rest.
-func storageNetwork(resolvers []netip.Addr) []string {
-	return []string{"Group=" + panelUser, "IPAddressDeny=" + joinPlain(validate.ClosedToStorage), "IPAddressAllow=" + joinPlain(resolvers)}
+func storageNetwork(closed []netip.Prefix, resolvers []netip.Addr) []string {
+	return []string{"Group=" + panelUser, "IPAddressDeny=" + joinPlain(closed), "IPAddressAllow=" + joinPlain(resolvers)}
 }
 
 // lookupTime is short, because the program that follows looks the name up itself and says what is wrong.
@@ -237,7 +251,7 @@ func storageSecrets(env []ops.Env, cloud []ops.CloudAccount) (secrets []string) 
 func checkSealed() error {
 	for _, path := range []string{"/proc", "/etc/shadow", "/etc/bulwarkcp/panel.key", "/root"} {
 		if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("the backup does not start, because its sandbox is not active: %s is there", path)
+			return fmt.Errorf("this work does not start, because its sandbox is not active: %s is there", path)
 		}
 	}
 	return nil

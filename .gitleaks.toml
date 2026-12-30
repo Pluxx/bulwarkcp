@@ -1,0 +1,12 @@
+# Used by tools/hooks/pre-push. Made-up keys and passwords stand in tests; everywhere else, and for keys of known services, all rules count.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "made-up values in tests and in the mock server"
+targetRules = ["generic-api-key", "curl-auth-user", "private-key"]
+paths = ['''_test\.go$''', '''^web/(mock|tests)/''', '''^test/''']
+
+[[allowlists]]
+description = "public keys of the npm registry"
+paths = ['''^internal/agent/server/keys/npm\.json$''']

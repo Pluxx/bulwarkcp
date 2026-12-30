@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Looks at what is about to become public. Switch it on once with: git config core.hooksPath tools/hooks
+# Skip it, for example without a network: git push --no-verify
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+# shellcheck source=tools/clean-copy.sh
+source "$root/tools/clean-copy.sh"
+none=0000000000000000000000000000000000000000
+failed=0
+copy=
+work=$(mktemp -d /tmp/bulwarkcp-push.XXXXXX)
+trap 'rm -rf -- "$work" ${copy:+"$copy"}' EXIT
+problem() { echo "✗ $*" >&2; failed=1; }
+
+# Addresses, users and keys of servers stand in notes that git ignores. None of them may turn up in a commit. The words themselves aren't printed.
+private_words() {
+    local -a notes=()
+    mapfile -t notes < <(find "$root/.claude" -name '*.md' -type f 2>/dev/null; ls "$root/HANDOFF.md" "$root/server-panel-plan.md" 2>/dev/null)
+    ((${#notes[@]})) || return 0
+    # Not private: networks for documentation and at home, resolvers, versions such as 1.2.3.4 are rare enough
+    grep -hoE '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' "${notes[@]}" | grep -vE '^(0|10|127|169\.254|172\.(1[6-9]|2[0-9]|3[01])|192\.168|192\.0\.2|198\.51\.100|203\.0\.113|1\.1\.1\.1|1\.0\.0\.1|8\.8\.|9\.9\.9)' || true
+    grep -hoE 'SHA256:[A-Za-z0-9+/]{43}' "${notes[@]}" || true
+    echo "$HOME/"
+}
+private_words | sort -u >"$work/private"
+
+while read -r _ tip ref old; do
+    [[ $tip != "$none" ]] || continue # a branch is deleted
+    range=$old..$tip
+    if [[ $old == "$none" ]] || ! git cat-file -e "$old" 2>/dev/null; then range="$tip --not --remotes"; fi
+    read -ra range <<<"$range"
+    echo "Checking $ref"
+
+    git log -p --format='%B' "${range[@]}" | grep '^[^-]' >"$work/added" || true
+    if grep -qFf "$work/private" "$work/added"; then
+        problem "A commit holds something that only stands in your private notes, or the path of your home folder:"
+        git log --format=%H "${range[@]}" | while read -r commit; do
+            git show --format=%B "$commit" | grep '^[^-]' | grep -qFf "$work/private" && git show -s --format='    %h %s' "$commit" >&2
+        done || true
+    fi
+
+    # -v 0 and --redact: a found secret isn't shown
+    "$root/bin/dev" gitleaks git --no-banner --redact --log-level error --log-opts "${range[*]}" --verbose >"$work/leaks" 2>&1 </dev/null ||
+        { problem 'gitleaks found something that looks like a secret:'; grep -E '^(RuleID|File|Line|Commit|.*(rror|ERR)):?' "$work/leaks" | sed 's/^/    /' >&2; }
+
+    version=$(git show "$tip:VERSION")
+    [[ $(git show "$tip:CHANGELOG.md" | sed -n 's/^## \([^ ]*\).*/\1/p' | head -1) == "$version" ]] || problem "The newest entry of CHANGELOG.md isn't for version $version"
+
+    if ! git diff --quiet "${old/#$none/$(git hash-object -t tree /dev/null)}" "$tip" -- spec tools web/codegen web/scripts internal '*.gen.*' 2>/dev/null; then
+        clean_copy "$tip"
+        if "$copy/bin/dev" task gen >"$work/gen" 2>&1 </dev/null; then
+            git --work-tree="$copy" diff --stat "$tip" -- . >"$work/drift" || true
+            [[ ! -s $work/drift ]] || { problem 'Generated code is not up to date. Run: bin/dev task gen'; sed 's/^/    /' "$work/drift" >&2; }
+        else
+            problem 'task gen fails:'; tail -5 "$work/gen" >&2
+        fi
+        rm -rf -- "$copy"; copy=
+    fi
+done
+((failed == 0)) || { echo 'Not pushed. If this is a false alarm: git push --no-verify' >&2; exit 1; }

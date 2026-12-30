@@ -1180,6 +1180,60 @@ func (e DomainReportCertificate) Valid() bool {
 	}
 }
 
+// Defines values for DriveKind.
+const (
+	DriveKindGdrive   DriveKind = "gdrive"
+	DriveKindOnedrive DriveKind = "onedrive"
+)
+
+// Valid indicates whether the value is a known member of the DriveKind enum.
+func (e DriveKind) Valid() bool {
+	switch e {
+	case DriveKindGdrive:
+		return true
+	case DriveKindOnedrive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveOfPersonKind.
+const (
+	DriveOfPersonKindGdrive   DriveOfPersonKind = "gdrive"
+	DriveOfPersonKindOnedrive DriveOfPersonKind = "onedrive"
+)
+
+// Valid indicates whether the value is a known member of the DriveOfPersonKind enum.
+func (e DriveOfPersonKind) Valid() bool {
+	switch e {
+	case DriveOfPersonKindGdrive:
+		return true
+	case DriveOfPersonKindOnedrive:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DriveSignInInputKind.
+const (
+	DriveSignInInputKindGdrive   DriveSignInInputKind = "gdrive"
+	DriveSignInInputKindOnedrive DriveSignInInputKind = "onedrive"
+)
+
+// Valid indicates whether the value is a known member of the DriveSignInInputKind enum.
+func (e DriveSignInInputKind) Valid() bool {
+	switch e {
+	case DriveSignInInputKindGdrive:
+		return true
+	case DriveSignInInputKindOnedrive:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorPageCode.
 const (
 	N403 ErrorPageCode = 403
@@ -1219,6 +1273,7 @@ const (
 	FeatureNameDatabases  FeatureName = "databases"
 	FeatureNameDiskhealth FeatureName = "diskhealth"
 	FeatureNameDocker     FeatureName = "docker"
+	FeatureNameDrives     FeatureName = "drives"
 	FeatureNameErrors     FeatureName = "errors"
 	FeatureNameLogcheck   FeatureName = "logcheck"
 	FeatureNameMail       FeatureName = "mail"
@@ -1245,6 +1300,8 @@ func (e FeatureName) Valid() bool {
 	case FeatureNameDiskhealth:
 		return true
 	case FeatureNameDocker:
+		return true
+	case FeatureNameDrives:
 		return true
 	case FeatureNameErrors:
 		return true
@@ -4855,6 +4912,96 @@ type DomainRequests struct {
 	S5Xx     int64  `json:"s5xx"`
 }
 
+// Drive defines model for Drive.
+type Drive struct {
+	// Account Address or name of the account at Google or Microsoft, empty if they don't tell
+	Account   string    `json:"account"`
+	CreatedAt int64     `json:"created_at"`
+	ID        int64     `json:"id"`
+	Kind      DriveKind `json:"kind"`
+	Name      string    `json:"name"`
+
+	// Open This session may read it
+	Open bool `json:"open"`
+
+	// SignedOut Google or Microsoft no longer accepts the sign-in; connect it again
+	SignedOut bool  `json:"signed_out"`
+	UsedAt    int64 `json:"used_at"`
+}
+
+// DriveKind defines model for Drive.Kind.
+type DriveKind string
+
+// DriveCopyInput defines model for DriveCopyInput.
+type DriveCopyInput struct {
+	// Code Also copy the chosen files that a site could run, such as .php, or that steer a coding agent in a workspace. Never counts for files found inside a chosen folder
+	Code *bool `json:"code,omitempty"`
+
+	// Folder Where to in the site or workspace
+	Folder      string   `json:"folder"`
+	Overwrite   *bool    `json:"overwrite,omitempty"`
+	Paths       []string `json:"paths"`
+	SiteID      *int64   `json:"site_id,omitempty"`
+	WorkspaceID *int64   `json:"workspace_id,omitempty"`
+}
+
+// DriveEntry defines model for DriveEntry.
+type DriveEntry struct {
+	Dir      bool   `json:"dir"`
+	Modified int64  `json:"modified"`
+	Name     string `json:"name"`
+
+	// NameHere The name it gets in a site or workspace, because some signs are replaced. Empty: it can't be copied
+	NameHere string `json:"name_here"`
+
+	// Runs A site could run this file or is steered by it
+	Runs bool `json:"runs"`
+
+	// Size -1 for a document of Google, which is exported as a file of Office
+	Size int64 `json:"size"`
+
+	// SteersAgents A coding agent takes instructions from it, such as AGENTS.md. Needs code to go into a workspace
+	SteersAgents bool `json:"steers_agents"`
+}
+
+// DriveFiles defines model for DriveFiles.
+type DriveFiles struct {
+	Entries   []DriveEntry `json:"entries"`
+	Truncated bool         `json:"truncated"`
+
+	// Twice Names that occur more than once in this folder, which are left out
+	Twice int `json:"twice"`
+}
+
+// DriveOfPerson defines model for DriveOfPerson.
+type DriveOfPerson struct {
+	CreatedAt int64             `json:"created_at"`
+	Email     string            `json:"email"`
+	ID        int64             `json:"id"`
+	Kind      DriveOfPersonKind `json:"kind"`
+	UsedAt    int64             `json:"used_at"`
+}
+
+// DriveOfPersonKind defines model for DriveOfPerson.Kind.
+type DriveOfPersonKind string
+
+// DriveSignInInput For a new drive give kind, name, client_id and client_secret. With drive_id, only what changed.
+type DriveSignInInput struct {
+	ClientID     *string `json:"client_id,omitempty"`
+	ClientSecret *string `json:"client_secret,omitempty"`
+
+	// DriveID Connect this drive again
+	DriveID *int64                `json:"drive_id,omitempty"`
+	Kind    *DriveSignInInputKind `json:"kind,omitempty"`
+	Name    *string               `json:"name,omitempty"`
+
+	// Tenant OneDrive only: ID of the organization, if the app is limited to it
+	Tenant *string `json:"tenant,omitempty"`
+}
+
+// DriveSignInInputKind defines model for DriveSignInInput.Kind.
+type DriveSignInInputKind string
+
 // Dump defines model for Dump.
 type Dump struct {
 	ModifiedAt int64 `json:"modified_at"`
@@ -7919,6 +8066,11 @@ type CheckDNSParams struct {
 	Domain string `form:"domain" json:"domain"`
 }
 
+// ListDriveFilesParams defines parameters for ListDriveFiles.
+type ListDriveFilesParams struct {
+	Path string `form:"path" json:"path"`
+}
+
 // StreamEventsParams defines parameters for StreamEvents.
 type StreamEventsParams struct {
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
@@ -8362,6 +8514,15 @@ type SetAddressLookupJSONRequestBody = AddressLookupInput
 
 // SetDomainExpiryJSONRequestBody defines body for SetDomainExpiry for application/json ContentType.
 type SetDomainExpiryJSONRequestBody = DomainExpiryInput
+
+// StartDriveSignInJSONRequestBody defines body for StartDriveSignIn for application/json ContentType.
+type StartDriveSignInJSONRequestBody = DriveSignInInput
+
+// FinishDriveSignInJSONRequestBody defines body for FinishDriveSignIn for application/json ContentType.
+type FinishDriveSignInJSONRequestBody = CloudSignInResult
+
+// CopyFromDriveJSONRequestBody defines body for CopyFromDrive for application/json ContentType.
+type CopyFromDriveJSONRequestBody = DriveCopyInput
 
 // SetFeatureJSONRequestBody defines body for SetFeature for application/json ContentType.
 type SetFeatureJSONRequestBody = FeatureInput
@@ -9136,6 +9297,30 @@ type ServerInterface interface {
 	// SetDomainExpiry Look up the end of domain registrations, or stop
 	// (PUT /domain-expiry)
 	SetDomainExpiry(w http.ResponseWriter, r *http.Request)
+	// ListDrives The drives that you connected
+	// (GET /drives)
+	ListDrives(w http.ResponseWriter, r *http.Request)
+	// ListAllDrives Who connected drives. Never their names or files
+	// (GET /drives/all)
+	ListAllDrives(w http.ResponseWriter, r *http.Request)
+	// StartDriveSignIn Start the sign-in at Google Drive or OneDrive for the file manager
+	// (POST /drives/sign-in)
+	StartDriveSignIn(w http.ResponseWriter, r *http.Request)
+	// FinishDriveSignIn Finish the sign-in with the address the browser ended on
+	// (POST /drives/sign-in/finish)
+	FinishDriveSignIn(w http.ResponseWriter, r *http.Request)
+	// DeleteDrive Disconnect a drive. Owners can do that for everybody
+	// (DELETE /drives/{id})
+	DeleteDrive(w http.ResponseWriter, r *http.Request, id int64)
+	// CopyFromDrive Copy files and folders of an open drive into a site or workspace
+	// (POST /drives/{id}/copy)
+	CopyFromDrive(w http.ResponseWriter, r *http.Request, id int64)
+	// ListDriveFiles List a folder of an open drive
+	// (GET /drives/{id}/files)
+	ListDriveFiles(w http.ResponseWriter, r *http.Request, id int64, params ListDriveFilesParams)
+	// OpenDrive Open a drive for this session, until an hour without use
+	// (POST /drives/{id}/open)
+	OpenDrive(w http.ResponseWriter, r *http.Request, id int64)
 	// StreamEvents Live events (SSE)
 	// (GET /events)
 	StreamEvents(w http.ResponseWriter, r *http.Request, params StreamEventsParams)
@@ -13452,6 +13637,182 @@ func (siw *ServerInterfaceWrapper) SetDomainExpiry(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDomainExpiry(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDrives operation middleware
+func (siw *ServerInterfaceWrapper) ListDrives(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDrives(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAllDrives operation middleware
+func (siw *ServerInterfaceWrapper) ListAllDrives(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAllDrives(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartDriveSignIn operation middleware
+func (siw *ServerInterfaceWrapper) StartDriveSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartDriveSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishDriveSignIn operation middleware
+func (siw *ServerInterfaceWrapper) FinishDriveSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishDriveSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDrive operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDrive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDrive(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CopyFromDrive operation middleware
+func (siw *ServerInterfaceWrapper) CopyFromDrive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyFromDrive(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDriveFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListDriveFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDriveFilesParams
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDriveFiles(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OpenDrive operation middleware
+func (siw *ServerInterfaceWrapper) OpenDrive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OpenDrive(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20579,6 +20940,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/backup-targets", wrapper.ListBackupTargets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backup-targets", wrapper.CreateBackupTarget)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backup-targets/sftp-host-key", wrapper.GetSftpHostKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/drives", wrapper.ListDrives)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/drives/all", wrapper.ListAllDrives)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/sign-in", wrapper.StartDriveSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/sign-in/finish", wrapper.FinishDriveSignIn)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/drives/{id}", wrapper.DeleteDrive)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/{id}/open", wrapper.OpenDrive)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/drives/{id}/files", wrapper.ListDriveFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/drives/{id}/copy", wrapper.CopyFromDrive)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backup-targets/sign-in", wrapper.StartCloudSignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/backup-targets/sign-in/finish", wrapper.FinishCloudSignIn)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/backup-targets/{id}", wrapper.DeleteBackupTarget)
@@ -26315,6 +26684,306 @@ type SetDomainExpirydefaultJSONResponse struct {
 }
 
 func (response SetDomainExpirydefaultJSONResponse) VisitSetDomainExpiryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDrivesRequestObject struct {
+}
+
+type ListDrivesResponseObject interface {
+	VisitListDrivesResponse(w http.ResponseWriter) error
+}
+
+type ListDrives200JSONResponse []Drive
+
+func (response ListDrives200JSONResponse) VisitListDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDrivesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListDrivesdefaultJSONResponse) VisitListDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllDrivesRequestObject struct {
+}
+
+type ListAllDrivesResponseObject interface {
+	VisitListAllDrivesResponse(w http.ResponseWriter) error
+}
+
+type ListAllDrives200JSONResponse []DriveOfPerson
+
+func (response ListAllDrives200JSONResponse) VisitListAllDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllDrivesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListAllDrivesdefaultJSONResponse) VisitListAllDrivesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDriveSignInRequestObject struct {
+	Body *StartDriveSignInJSONRequestBody
+}
+
+type StartDriveSignInResponseObject interface {
+	VisitStartDriveSignInResponse(w http.ResponseWriter) error
+}
+
+type StartDriveSignIn200JSONResponse CloudSignIn
+
+func (response StartDriveSignIn200JSONResponse) VisitStartDriveSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartDriveSignIndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartDriveSignIndefaultJSONResponse) VisitStartDriveSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishDriveSignInRequestObject struct {
+	Body *FinishDriveSignInJSONRequestBody
+}
+
+type FinishDriveSignInResponseObject interface {
+	VisitFinishDriveSignInResponse(w http.ResponseWriter) error
+}
+
+type FinishDriveSignIn200JSONResponse Drive
+
+func (response FinishDriveSignIn200JSONResponse) VisitFinishDriveSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishDriveSignIndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FinishDriveSignIndefaultJSONResponse) VisitFinishDriveSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteDriveRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DeleteDriveResponseObject interface {
+	VisitDeleteDriveResponse(w http.ResponseWriter) error
+}
+
+type DeleteDrive204Response struct {
+}
+
+func (response DeleteDrive204Response) VisitDeleteDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteDrivedefaultJSONResponse) VisitDeleteDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyFromDriveRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CopyFromDriveJSONRequestBody
+}
+
+type CopyFromDriveResponseObject interface {
+	VisitCopyFromDriveResponse(w http.ResponseWriter) error
+}
+
+type CopyFromDrive202JSONResponse JobRef
+
+func (response CopyFromDrive202JSONResponse) VisitCopyFromDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CopyFromDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CopyFromDrivedefaultJSONResponse) VisitCopyFromDriveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDriveFilesRequestObject struct {
+	ID     int64 `json:"id"`
+	Params ListDriveFilesParams
+}
+
+type ListDriveFilesResponseObject interface {
+	VisitListDriveFilesResponse(w http.ResponseWriter) error
+}
+
+type ListDriveFiles200JSONResponse DriveFiles
+
+func (response ListDriveFiles200JSONResponse) VisitListDriveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDriveFilesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListDriveFilesdefaultJSONResponse) VisitListDriveFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OpenDriveRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type OpenDriveResponseObject interface {
+	VisitOpenDriveResponse(w http.ResponseWriter) error
+}
+
+type OpenDrive204Response struct {
+}
+
+func (response OpenDrive204Response) VisitOpenDriveResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type OpenDrivedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response OpenDrivedefaultJSONResponse) VisitOpenDriveResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -36929,6 +37598,30 @@ type StrictServerInterface interface {
 	// SetDomainExpiry Look up the end of domain registrations, or stop
 	// (PUT /domain-expiry)
 	SetDomainExpiry(ctx context.Context, request SetDomainExpiryRequestObject) (SetDomainExpiryResponseObject, error)
+	// ListDrives The drives that you connected
+	// (GET /drives)
+	ListDrives(ctx context.Context, request ListDrivesRequestObject) (ListDrivesResponseObject, error)
+	// ListAllDrives Who connected drives. Never their names or files
+	// (GET /drives/all)
+	ListAllDrives(ctx context.Context, request ListAllDrivesRequestObject) (ListAllDrivesResponseObject, error)
+	// StartDriveSignIn Start the sign-in at Google Drive or OneDrive for the file manager
+	// (POST /drives/sign-in)
+	StartDriveSignIn(ctx context.Context, request StartDriveSignInRequestObject) (StartDriveSignInResponseObject, error)
+	// FinishDriveSignIn Finish the sign-in with the address the browser ended on
+	// (POST /drives/sign-in/finish)
+	FinishDriveSignIn(ctx context.Context, request FinishDriveSignInRequestObject) (FinishDriveSignInResponseObject, error)
+	// DeleteDrive Disconnect a drive. Owners can do that for everybody
+	// (DELETE /drives/{id})
+	DeleteDrive(ctx context.Context, request DeleteDriveRequestObject) (DeleteDriveResponseObject, error)
+	// CopyFromDrive Copy files and folders of an open drive into a site or workspace
+	// (POST /drives/{id}/copy)
+	CopyFromDrive(ctx context.Context, request CopyFromDriveRequestObject) (CopyFromDriveResponseObject, error)
+	// ListDriveFiles List a folder of an open drive
+	// (GET /drives/{id}/files)
+	ListDriveFiles(ctx context.Context, request ListDriveFilesRequestObject) (ListDriveFilesResponseObject, error)
+	// OpenDrive Open a drive for this session, until an hour without use
+	// (POST /drives/{id}/open)
+	OpenDrive(ctx context.Context, request OpenDriveRequestObject) (OpenDriveResponseObject, error)
 	// StreamEvents Live events (SSE)
 	// (GET /events)
 	StreamEvents(ctx context.Context, request StreamEventsRequestObject) (StreamEventsResponseObject, error)
@@ -42011,6 +42704,228 @@ func (sh *strictHandler) SetDomainExpiry(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetDomainExpiryResponseObject); ok {
 		if err := validResponse.VisitSetDomainExpiryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDrives operation middleware
+func (sh *strictHandler) ListDrives(w http.ResponseWriter, r *http.Request) {
+	var request ListDrivesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDrives(ctx, request.(ListDrivesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDrives")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDrivesResponseObject); ok {
+		if err := validResponse.VisitListDrivesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAllDrives operation middleware
+func (sh *strictHandler) ListAllDrives(w http.ResponseWriter, r *http.Request) {
+	var request ListAllDrivesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAllDrives(ctx, request.(ListAllDrivesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAllDrives")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAllDrivesResponseObject); ok {
+		if err := validResponse.VisitListAllDrivesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartDriveSignIn operation middleware
+func (sh *strictHandler) StartDriveSignIn(w http.ResponseWriter, r *http.Request) {
+	var request StartDriveSignInRequestObject
+
+	var body StartDriveSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartDriveSignIn(ctx, request.(StartDriveSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartDriveSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartDriveSignInResponseObject); ok {
+		if err := validResponse.VisitStartDriveSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishDriveSignIn operation middleware
+func (sh *strictHandler) FinishDriveSignIn(w http.ResponseWriter, r *http.Request) {
+	var request FinishDriveSignInRequestObject
+
+	var body FinishDriveSignInJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishDriveSignIn(ctx, request.(FinishDriveSignInRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishDriveSignIn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishDriveSignInResponseObject); ok {
+		if err := validResponse.VisitFinishDriveSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteDrive operation middleware
+func (sh *strictHandler) DeleteDrive(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeleteDriveRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteDrive(ctx, request.(DeleteDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteDriveResponseObject); ok {
+		if err := validResponse.VisitDeleteDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CopyFromDrive operation middleware
+func (sh *strictHandler) CopyFromDrive(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CopyFromDriveRequestObject
+
+	request.ID = id
+
+	var body CopyFromDriveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CopyFromDrive(ctx, request.(CopyFromDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CopyFromDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CopyFromDriveResponseObject); ok {
+		if err := validResponse.VisitCopyFromDriveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDriveFiles operation middleware
+func (sh *strictHandler) ListDriveFiles(w http.ResponseWriter, r *http.Request, id int64, params ListDriveFilesParams) {
+	var request ListDriveFilesRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDriveFiles(ctx, request.(ListDriveFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDriveFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDriveFilesResponseObject); ok {
+		if err := validResponse.VisitListDriveFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OpenDrive operation middleware
+func (sh *strictHandler) OpenDrive(w http.ResponseWriter, r *http.Request, id int64) {
+	var request OpenDriveRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OpenDrive(ctx, request.(OpenDriveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OpenDrive")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OpenDriveResponseObject); ok {
+		if err := validResponse.VisitOpenDriveResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

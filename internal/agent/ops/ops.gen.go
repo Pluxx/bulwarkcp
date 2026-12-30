@@ -85,6 +85,13 @@ func (v CloudAccount) Redact() CloudAccount {
 	return v
 }
 
+type DriveEntry struct {
+	Name     string `json:"name"`
+	Dir      bool   `json:"dir"`
+	Size     int64  `json:"size"`
+	Modified int64  `json:"modified"`
+}
+
 type Redirect struct {
 	From string `json:"from"`
 	To   string `json:"to"`
@@ -3752,6 +3759,146 @@ type FirewallShowOut struct {
 	Pending bool   `json:"pending"`
 }
 
+type DriveListIn struct {
+	Kind    string       `json:"kind"`
+	Account CloudAccount `json:"account"`
+	Path    string       `json:"path"`
+}
+
+func (v DriveListIn) Validate() error {
+	switch v.Kind {
+	case "gdrive", "onedrive":
+	default:
+		return validate.Errorf("kind", "not an allowed value")
+	}
+	if err := v.Account.Validate(); err != nil {
+		return validate.Wrap("account", err)
+	}
+	if err := validate.FilePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DriveListIn) Redact() DriveListIn {
+	v.Account = v.Account.Redact()
+	if v.Path != "" {
+		v.Path = redacted
+	}
+	return v
+}
+
+type DriveListOut struct {
+	Entries   []DriveEntry `json:"entries"`
+	Truncated bool         `json:"truncated"`
+	Twice     int          `json:"twice"`
+	Token     string       `json:"token,omitempty"`
+}
+
+type DriveFetchIn struct {
+	Kind      string       `json:"kind"`
+	Account   CloudAccount `json:"account"`
+	Path      string       `json:"path"`
+	Place     string       `json:"place"`
+	Target    string       `json:"target"`
+	Overwrite bool         `json:"overwrite"`
+	MaxBytes  int64        `json:"max_bytes"`
+}
+
+func (v DriveFetchIn) Validate() error {
+	switch v.Kind {
+	case "gdrive", "onedrive":
+	default:
+		return validate.Errorf("kind", "not an allowed value")
+	}
+	if err := v.Account.Validate(); err != nil {
+		return validate.Wrap("account", err)
+	}
+	if err := validate.FilePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	if err := validate.FilePlace(v.Place); err != nil {
+		return validate.Wrap("place", err)
+	}
+	if err := validate.FilePath(v.Target); err != nil {
+		return validate.Wrap("target", err)
+	}
+	if v.MaxBytes < 1 {
+		return validate.Errorf("max_bytes", "too small")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DriveFetchIn) Redact() DriveFetchIn {
+	v.Account = v.Account.Redact()
+	if v.Path != "" {
+		v.Path = redacted
+	}
+	if v.Target != "" {
+		v.Target = redacted
+	}
+	return v
+}
+
+type DriveFetchOut struct {
+	Size  int64  `json:"size"`
+	Token string `json:"token,omitempty"`
+}
+
+type DriveMkdirIn struct {
+	Place string `json:"place"`
+	Path  string `json:"path"`
+}
+
+func (v DriveMkdirIn) Validate() error {
+	if err := validate.FilePlace(v.Place); err != nil {
+		return validate.Wrap("place", err)
+	}
+	if err := validate.FilePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DriveMkdirIn) Redact() DriveMkdirIn {
+	if v.Path != "" {
+		v.Path = redacted
+	}
+	return v
+}
+
+type DriveMkdirOut struct {
+}
+
+type DriveDropIn struct {
+	Place  string `json:"place"`
+	Target string `json:"target"`
+}
+
+func (v DriveDropIn) Validate() error {
+	if err := validate.FilePlace(v.Place); err != nil {
+		return validate.Wrap("place", err)
+	}
+	if err := validate.FilePath(v.Target); err != nil {
+		return validate.Wrap("target", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v DriveDropIn) Redact() DriveDropIn {
+	if v.Target != "" {
+		v.Target = redacted
+	}
+	return v
+}
+
+type DriveDropOut struct {
+}
+
 type BackupRunIn struct {
 	Site        string         `json:"site"`
 	Repository  string         `json:"repository"`
@@ -7349,6 +7496,14 @@ type Handler interface {
 	FirewallBlock(ctx context.Context, in FirewallBlockIn) (FirewallBlockOut, error)
 	// FirewallShow: The active ruleset.
 	FirewallShow(ctx context.Context, in FirewallShowIn) (FirewallShowOut, error)
+	// DriveList: One folder of a person's Google Drive or OneDrive. Shortcuts and names that occur twice are left out and counted.
+	DriveList(ctx context.Context, in DriveListIn) (DriveListOut, error)
+	// DriveFetch: Copy one file from a drive into a site or workspace, as its user. The part of it that sees the token sees no site.
+	DriveFetch(ctx context.Context, in DriveFetchIn) (DriveFetchOut, error)
+	// DriveMkdir: Create a folder for files from a drive. Its name stays out of the audit log, other than with file.mkdir.
+	DriveMkdir(ctx context.Context, in DriveMkdirIn) (DriveMkdirOut, error)
+	// DriveDrop: Delete the unfinished copy that a killed drive.fetch has left.
+	DriveDrop(ctx context.Context, in DriveDropIn) (DriveDropOut, error)
 	// BackupRun: Encrypted restic snapshot of a site, its database dumps included.
 	BackupRun(ctx context.Context, in BackupRunIn) (BackupRunOut, error)
 	// BackupClean: Delete a file or folder below a site's backups folder, as the site's user.
@@ -7650,6 +7805,10 @@ func Table(h Handler) map[string]Op {
 		"firewall.confirm":          define(true, 30*time.Second, h.FirewallConfirm),
 		"firewall.block":            define(true, 700*time.Second, h.FirewallBlock),
 		"firewall.show":             define(false, 30*time.Second, h.FirewallShow),
+		"drive.list":                define(false, 90*time.Second, h.DriveList),
+		"drive.fetch":               define(true, 14400*time.Second, h.DriveFetch),
+		"drive.mkdir":               define(true, 30*time.Second, h.DriveMkdir),
+		"drive.drop":                define(true, 30*time.Second, h.DriveDrop),
 		"backup.run":                define(true, 14400*time.Second, h.BackupRun),
 		"backup.clean":              define(true, 300*time.Second, h.BackupClean),
 		"backup.list":               define(false, 120*time.Second, h.BackupList),
@@ -8276,6 +8435,26 @@ func (c *Client) FirewallBlock(ctx context.Context, in FirewallBlockIn) (Firewal
 // FirewallShow: The active ruleset.
 func (c *Client) FirewallShow(ctx context.Context, in FirewallShowIn) (FirewallShowOut, error) {
 	return call[FirewallShowIn, FirewallShowOut](ctx, c, "firewall.show", 30*time.Second, in)
+}
+
+// DriveList: One folder of a person's Google Drive or OneDrive. Shortcuts and names that occur twice are left out and counted.
+func (c *Client) DriveList(ctx context.Context, in DriveListIn) (DriveListOut, error) {
+	return call[DriveListIn, DriveListOut](ctx, c, "drive.list", 90*time.Second, in)
+}
+
+// DriveFetch: Copy one file from a drive into a site or workspace, as its user. The part of it that sees the token sees no site.
+func (c *Client) DriveFetch(ctx context.Context, in DriveFetchIn) (DriveFetchOut, error) {
+	return call[DriveFetchIn, DriveFetchOut](ctx, c, "drive.fetch", 14400*time.Second, in)
+}
+
+// DriveMkdir: Create a folder for files from a drive. Its name stays out of the audit log, other than with file.mkdir.
+func (c *Client) DriveMkdir(ctx context.Context, in DriveMkdirIn) (DriveMkdirOut, error) {
+	return call[DriveMkdirIn, DriveMkdirOut](ctx, c, "drive.mkdir", 30*time.Second, in)
+}
+
+// DriveDrop: Delete the unfinished copy that a killed drive.fetch has left.
+func (c *Client) DriveDrop(ctx context.Context, in DriveDropIn) (DriveDropOut, error) {
+	return call[DriveDropIn, DriveDropOut](ctx, c, "drive.drop", 30*time.Second, in)
 }
 
 // BackupRun: Encrypted restic snapshot of a site, its database dumps included.

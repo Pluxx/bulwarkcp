@@ -114,6 +114,7 @@ func init() {
 			(&auth.Service{Store: d.Store, Box: d.Box}).CleanUp(ctx),
 			d.Store.DeleteOldOutages(ctx, now.Add(-outagesKept).Unix()),
 			d.Store.DeleteOldPeriods(ctx, now.Add(-outagesKept).Unix()),
+			dropIdleDrives(ctx, d, now),
 		} {
 			if err != nil {
 				return err

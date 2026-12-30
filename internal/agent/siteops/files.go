@@ -165,7 +165,7 @@ func Write(_ context.Context, root *os.Root, in ops.FileWriteIn) (out ops.FileWr
 			return out, err
 		}
 	}
-	tmp := path.Join(path.Dir(target), ops.UploadName(path.Base(target)))
+	tmp := uploadPart(target)
 	f, err := openUpload(root, tmp, in.Offset)
 	if err != nil {
 		return out, err

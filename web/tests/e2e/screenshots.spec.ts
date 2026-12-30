@@ -18,8 +18,8 @@ test('no page shows a whole email address', async ({ page, start }) => {
     expect(await readable(page), path).toEqual([]);
   }
   await page.goto('/users');
-  await page.getByRole('button', { name: 'Show the whole address: d***@e***e.com' }).click();
-  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await page.getByRole('table', { name: 'Users' }).getByRole('button', { name: 'Show the whole address: d***@e***e.com' }).click();
+  await expect(page.getByRole('table', { name: 'Users' }).getByText('dev@example.com')).toBeVisible();
 });
 
 test('a field shows its address only while it is edited', async ({ page, start }) => {
@@ -50,7 +50,7 @@ test('the account menu shows whole addresses until the page is reloaded', async 
 
   await toggle();
   await page.getByRole('link', { name: 'Users', exact: true }).first().click();
-  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Users' }).getByText('dev@example.com')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Show the whole address/ })).toHaveCount(0);
   await page.reload();
   await settled(page);
@@ -70,15 +70,15 @@ test('whole addresses are hidden again after the time in the account', async ({ 
   await page.getByRole('link', { name: 'Users', exact: true }).first().click();
   await page.getByRole('button', { name: 'Account', exact: true }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Show email addresses' }).click();
-  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Users' }).getByText('dev@example.com')).toBeVisible();
   await page.clock.fastForward('01:50');
-  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Users' }).getByText('dev@example.com')).toBeVisible();
   await page.clock.fastForward('00:15');
-  await expect(page.getByText('dev@example.com')).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'Users' }).getByText('dev@example.com')).toHaveCount(0);
 
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Show the whole address: d***@e***e.com' }).click();
-  await expect(page.getByText('dev@example.com')).toBeVisible();
+  await page.getByRole('table', { name: 'Users' }).getByRole('button', { name: 'Show the whole address: d***@e***e.com' }).click();
+  await expect(page.getByRole('table', { name: 'Users' }).getByText('dev@example.com')).toBeVisible();
   await page.clock.fastForward('02:05');
-  await expect(page.getByText('dev@example.com')).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'Users' }).getByText('dev@example.com')).toHaveCount(0);
 });

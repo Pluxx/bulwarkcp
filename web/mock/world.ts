@@ -11,7 +11,7 @@ import { DAY, MIB } from './shared.ts';
 type S = components['schemas'];
 export type Listener = (event: { type: string; site_id: number | null; data: unknown }) => void;
 
-export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'coding', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck', 'diskhealth', 'mail', 'quota', 'errors'];
+export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'coding', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck', 'diskhealth', 'mail', 'quota', 'errors', 'drives'];
 
 export const siteConfig = (domain: string, more: Partial<S['SiteConfig']> = {}): S['SiteConfig'] => ({
   kind: 'php', domains: [domain], redirect_domains: [`www.${domain}`], docroot: 'public', php_version: '8.4',
@@ -65,6 +65,8 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
     rebootAt: 0,
     /** What is unusual about the server, see care.ts. */
     care: '',
+    /** Which cloud drives there are, see drives.ts. */
+    drives: 'one' as 'none' | 'one' | 'two',
     listeners: new Set<Listener>(),
     emit(type: string, data: unknown, siteId: number | null = null) {
       for (const listener of world.listeners) listener({ type, site_id: siteId, data });

@@ -154,10 +154,12 @@ type streamCount struct {
 	open map[int64]int
 }
 
-func (c *streamCount) enter(user int64) bool {
+func (c *streamCount) enter(user int64) bool { return c.enterUpTo(user, maxStreams) }
+
+func (c *streamCount) enterUpTo(user int64, most int) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.open[user] >= maxStreams {
+	if c.open[user] >= most {
 		return false
 	}
 	if c.open == nil {

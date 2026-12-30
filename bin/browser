@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The browser tests in the container of Playwright, with a fresh build of the UI.
+#   bin/browser                    all; when they pass, bin/shipped knows
+#   bin/browser e2e/drives -g x    only some, with the arguments of "playwright test"
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+version=$(sed -n 's/.*"@playwright\/test": "[^0-9]*\([0-9.]*\)".*/\1/p' "$root/web/package.json")
+content=$("$root/bin/stamp" --content 2>/dev/null) || content= # the copy of bin/nightly has no Git
+"$root/bin/dev" bash -c 'cd web && pnpm build'
+docker run --rm --init --ipc=host --cpus "${DEV_CPUS:-$(nproc)}" --tmpfs /tmp:rw,exec,size=6g --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$root:/work" -w /work/web \
+    "mcr.microsoft.com/playwright:v$version-noble" node_modules/.bin/playwright test "$@"
+if (($# == 0)) && [[ $content && $("$root/bin/stamp" --content) == "$content" ]]; then "$root/bin/stamp" browser; fi

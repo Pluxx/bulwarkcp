@@ -576,7 +576,7 @@ func (s *Server) ownSites(ctx context.Context, names []string) ([]string, error)
 
 // serverFeature keeps the promise that nothing of a feature runs while it is off: these programs start with their installation.
 func (s *Server) serverFeature(ctx context.Context, name string) error {
-	if name == "rclone" && !features.Enabled(ctx, s.Store, "cloud") {
+	if name == "rclone" && !features.Enabled(ctx, s.Store, "cloud") && !features.Enabled(ctx, s.Store, "drives") {
 		return errCloudOff
 	}
 	if name == "docker" && !features.Enabled(ctx, s.Store, "docker") {

@@ -143,13 +143,17 @@ func TestExchange(t *testing.T) {
 
 func TestDrive(t *testing.T) {
 	const token = `{"access_token":"the-access"}`
-	f := &fake{status: 200, body: `{"user":{"permissionId":"0123"}}`}
-	if id, kind, err := f.client().Drive(t.Context(), google, token); err != nil || id != "0123" || kind != "" || f.host != "www.googleapis.com" || f.header.Get("Authorization") != "Bearer the-access" {
-		t.Error(id, kind, err, f.host)
+	f := &fake{status: 200, body: `{"user":{"permissionId":"0123","emailAddress":"me@example.com","displayName":"Me"}}`}
+	if s, err := f.client().Drive(t.Context(), google, token); err != nil || s != (Storage{ID: "0123", Owner: "me@example.com"}) || f.host != "www.googleapis.com" || f.header.Get("Authorization") != "Bearer the-access" {
+		t.Error(s, err, f.host)
 	}
 	f.body = `{"id":"b!x-y_z","driveType":"business"}`
-	if id, kind, err := f.client().Drive(t.Context(), microsoft, token); err != nil || id != "b!x-y_z" || kind != "business" || f.host != "graph.microsoft.com" {
-		t.Error(id, kind, err, f.host)
+	if s, err := f.client().Drive(t.Context(), microsoft, token); err != nil || s != (Storage{ID: "b!x-y_z", Kind: "business"}) || f.host != "graph.microsoft.com" {
+		t.Error(s, err, f.host)
+	}
+	f.body = `{"id":"b!x","driveType":"personal","owner":{"user":{"displayName":"Me\u202emoc"}}}`
+	if s, err := f.client().Drive(t.Context(), microsoft, token); err != nil || s.Owner != "" {
+		t.Errorf("a name that turns the text around: %q, %v", s.Owner, err)
 	}
 	for name, c := range map[string]struct {
 		app    App
@@ -164,8 +168,8 @@ func TestDrive(t *testing.T) {
 	} {
 		f := &fake{status: c.status, body: c.body}
 		var m Message
-		if id, _, err := f.client().Drive(t.Context(), c.app, token); id != "" || !errors.As(err, &m) {
-			t.Errorf("%s: %q, %v", name, id, err)
+		if s, err := f.client().Drive(t.Context(), c.app, token); s.ID != "" || !errors.As(err, &m) {
+			t.Errorf("%s: %q, %v", name, s, err)
 		}
 	}
 }
@@ -182,5 +186,49 @@ func TestNoRedirects(t *testing.T) {
 	}
 	if status, err := (Client{}).do(google, r, &struct{}{}); err != nil || status != http.StatusTemporaryRedirect {
 		t.Error(status, err)
+	}
+}
+
+// The file manager asks for reading only, and takes no other grant for it.
+func TestDriveAccess(t *testing.T) {
+	for _, c := range []struct {
+		app           App
+		asks, granted string
+		ok            bool
+	}{
+		{google, "drive.readonly", "https://www.googleapis.com/auth/drive.readonly", true},
+		{google, "drive.readonly", "https://www.googleapis.com/auth/drive.file", false},
+		{microsoft, "Files.Read+offline_access", "https://graph.microsoft.com/Files.Read", true},
+		{microsoft, "Files.Read+offline_access", "User.Read", false},
+		{google, "drive.readonly", "https://www.googleapis.com/auth/drive.readonly openid https://www.googleapis.com/auth/drive.metadata.readonly", true},
+		{google, "drive.readonly", "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive", false},
+		{google, "drive.readonly", "https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file", false},
+		{microsoft, "Files.Read+offline_access", "Files.Read Sites.Read.All User.ReadWrite", true},
+		{microsoft, "Files.Read+offline_access", "Files.Read https://graph.microsoft.com/Files.ReadWrite.All", false},
+		{microsoft, "Files.Read+offline_access", "Files.Read Sites.FullControl.All", false},
+	} {
+		c.app.Purpose = Drive
+		if address := c.app.AuthURL("s", "v"); !strings.Contains(address, c.asks) || strings.Contains(address, "ReadWrite") {
+			t.Error(address)
+		}
+		f := &fake{status: 200, body: `{"access_token":"a","refresh_token":"r","token_type":"Bearer","expires_in":3599,"scope":"` + c.granted + `"}`}
+		if _, err := f.client().Exchange(t.Context(), c.app, "code", "v"); (err == nil) != c.ok {
+			t.Errorf("%s: %v", c.granted, err)
+		}
+	}
+}
+
+func TestRevoke(t *testing.T) {
+	f := &fake{status: 200, body: ``}
+	if err := f.client().Revoke(t.Context(), Google, `{"refresh_token":"r1"}`); err != nil || f.host != "oauth2.googleapis.com" || f.path != "/revoke" || f.form.Get("token") != "r1" {
+		t.Error(err, f.host, f.path, f.form)
+	}
+	f.host = ""
+	if err := f.client().Revoke(t.Context(), Microsoft, `{"refresh_token":"r1"}`); err != nil || f.host != "" {
+		t.Error("Microsoft has no such call", err)
+	}
+	f.status = 400
+	if f.client().Revoke(t.Context(), Google, `{"refresh_token":"r1"}`) == nil || f.client().Revoke(t.Context(), Google, `{}`) == nil {
+		t.Error("a failure is not told")
 	}
 }

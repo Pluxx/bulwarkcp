@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Writes into HANDOFF.md what was really tested and shipped, from facts instead of memory.
+#   bin/shipped                                    show it
+#   bin/shipped --write [--on "development server"]  put it at the top of HANDOFF.md; --on: it was deployed there
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+write="" on=""
+while (($#)); do
+    case $1 in
+        --write) write=1 ;;
+        --on) on=${2:?where}; shift ;;
+        *) sed -n 3,4p "$0" >&2; exit 1 ;;
+    esac
+    shift
+done
+version=$(<VERSION)
+package=dist/bulwarkcp_${version}_amd64.deb
+content=$(bin/stamp --content)
+hash=none
+[[ ! -f $package ]] || hash=$(sha256sum "$package" | cut -d' ' -f1)
+
+ran() { # name in dist/checks.txt, words for people
+    local last
+    last=$(grep -s " $1 $content\$" dist/checks.txt | tail -1 | cut -d' ' -f1) || true
+    if [[ -n $last ]]; then echo "$2 ($last)"; else echo "**$2: not run on this content**"; fi
+}
+vm() {
+    local found
+    found=$(grep -sF "${hash:0:16}" dist/vm-runs.txt || true)
+    if [[ $hash == none || -z $found ]]; then echo '**VM: no run of this package recorded**'; else echo "VM: $(wc -l <<<"$found") run(s) of this package, see dist/vm-runs.txt"; fi
+}
+pushed='not pushed'
+[[ -z $(git branch -r --contains HEAD 2>/dev/null) ]] || pushed=pushed
+[[ -z $(git status --porcelain -- . ':!docs') ]] || pushed="$pushed, **with uncommitted changes on top**"
+entry="**$version, $(LC_ALL=C date '+%-d %B %Y %H:%M'), commit \`$(git rev-parse --short HEAD)\` on $(git branch --show-current), $pushed.** Package sha256 ${hash:0:12}…. Deployed: ${on:-**no**}.
+Checked: $(ran check 'task check'); $(ran audit 'task audit'); $(ran race 'race tests'); $(ran browser 'browser tests'); $(vm). Content: CHANGELOG $version."
+echo "$entry"
+[[ -n $write ]] || exit 0
+{ head -1 HANDOFF.md; printf '\n%s\n' "$entry"; tail -n +2 HANDOFF.md; } >HANDOFF.md.new
+mv HANDOFF.md.new HANDOFF.md

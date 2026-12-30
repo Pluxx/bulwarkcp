@@ -2,7 +2,7 @@ import { api, ApiError, ok } from './api/client.ts';
 import type { Job, Schemas } from './api/types.ts';
 import { onEvent } from './events/index.svelte.ts';
 import { messages } from './i18n/index.ts';
-import { toast, toasts } from './toast.svelte.ts';
+import { toast, toasts, type Toast } from './toast.svelte.ts';
 
 const t = messages('jobs.toast', { started: 'Working…', running: '{title}…', done: '{title}: done', failed: '{title}: failed', canceled: '{title}: cancelled', show: 'Show log' });
 
@@ -47,6 +47,10 @@ const ended = new Map<number, Outcome>();
 /** Of a larger group: only a failure is worth a message of its own. */
 const quiet = new Set<number>();
 
+/** What to say instead of "done", for jobs that can end well and still need a look. Undefined keeps the usual words. */
+type Ending = (job: Job) => Partial<Omit<Toast, 'id'>> | undefined;
+const endings = new Map<number, Ending>();
+
 /** Failed, and nobody opened the drawer since: told again after a reload. */
 const unseen = new Set<number>();
 
@@ -73,10 +77,11 @@ const showLog = (id: number) => ({ label: t('show'), run: () => jobsPanel.show(i
  * For calls that answer with a job. A toast tells how it goes; with `log` the drawer opens at its log, for work that takes
  * long or whose log matters; with 'window' a dialog
  * does, for installations and, with a `title` of its own, for other work people wait for; with 'here' the caller shows the log itself. Returns the job's id.
- * `await startJob(ok(api.POST('/sites/{site_id}/restart', …)))`
+ * `ending` reads the finished job and can change its message. `await startJob(ok(api.POST('/sites/{site_id}/restart', …)))`
  */
-export async function startJob(call: Promise<Schemas['JobRef']>, { log = false, title }: { log?: boolean | 'window' | 'here'; title?: string } = {}): Promise<number> {
+export async function startJob(call: Promise<Schemas['JobRef']>, { log = false, title, ending }: { log?: boolean | 'window' | 'here'; title?: string; ending?: Ending } = {}): Promise<number> {
   const { job_id: id } = await call;
+  if (ending) endings.set(id, ending);
   watched.set(id, log ? undefined : toast(t('started'), { type: 'progress', action: showLog(id) }));
   remember();
   if (log === true) jobsPanel.show(id);
@@ -124,12 +129,20 @@ function tell(job: Outcome): void {
   if (state === 'failed' && !seen) unseen.add(id);
   remember();
   if (progress) toasts.close(progress);
+  const ending = endings.get(id);
+  endings.delete(id);
   if (state === 'failed') {
     if (!seen) jobsPanel.failed++;
     toast(t('failed', { title }), { type: 'error', detail: error, action: showLog(id) });
   } else if (!seen && !silent) {
-    toast(t(state === 'done' ? 'done' : 'canceled', { title }), { type: state === 'done' ? 'success' : 'info', action: showLog(id), fades: true });
+    void sayEnd(job, state === 'done' ? ending : undefined);
   }
+}
+async function sayEnd({ id, title, state }: Outcome, ending?: Ending): Promise<void> {
+  // The event says only that it ended. Without the job the usual words do.
+  const own = ending && (await ok(api.GET('/jobs/{id}', { params: { path: { id } } })).then(({ job }) => ending(job), () => undefined));
+  const { message = t(state === 'done' ? 'done' : 'canceled', { title }), ...more } = own ?? {};
+  toast(message, { type: state === 'done' ? 'success' : 'info', action: showLog(id), fades: true, ...more });
 }
 
 /** Nobody will tell how it ended: it was deleted, or this person may not see it any more. */
@@ -138,6 +151,7 @@ function forget(id: number): void {
   if (progress) toasts.close(progress);
   watched.delete(id);
   quiet.delete(id);
+  endings.delete(id);
   unseen.delete(id);
   settle(id);
   remember();

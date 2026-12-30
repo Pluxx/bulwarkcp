@@ -31,6 +31,8 @@ export const keys = {
   /** Not below `stacks`: reading a target or running a script takes a while, and stacks change several times while a job runs. */
   stackBackups: (id: number) => ['stack-backups', id],
   stackModules: { of: (id: number) => ['stack-modules', id], page: (id: number, module: string, call: object) => ['stack-modules', id, module, call] },
+  /** Files not below the list: every folder is a slow request to Google or Microsoft. */
+  drives: { all: ['drives'], list: ['drives', 'list'], people: ['drives', 'people'], files: (id: number, ...folder: [string?]) => ['drive-files', id, ...folder] },
   firewall: ['firewall'],
   bans: ['bans'],
   blocks: ['blocks'],

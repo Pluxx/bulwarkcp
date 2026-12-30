@@ -370,5 +370,9 @@ func (s *Service) ReplacePassword(ctx context.Context, q *db.Queries, user db.Us
 	if err := q.SetPasswordHash(ctx, db.SetPasswordHashParams{PasswordHash: hash, ID: user.ID}); err != nil {
 		return "", err
 	}
+	// Somebody else now holds the password of the account: they must not get at the person's own drives with it.
+	if err := q.DeleteDrivesOf(ctx, user.ID); err != nil {
+		return "", err
+	}
 	return password, s.Unlock(ctx, q, user)
 }

@@ -187,11 +187,11 @@ func TestBuildSlot(t *testing.T) {
 	if err := slot.end(t.Context(), "b"); err != nil || ctx.Err() != nil {
 		t.Errorf("the end of another app: %v, %v", err, ctx.Err())
 	}
-	go func() {
+	go func(release func()) {
 		<-ctx.Done()
 		release()
 		release()
-	}()
+	}(release)
 	if err := slot.end(t.Context(), "a"); err != nil || !errors.Is(context.Cause(ctx), errBuildEnded) {
 		t.Errorf("the end: %v, %v", err, context.Cause(ctx))
 	}

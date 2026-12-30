@@ -55,6 +55,9 @@ func (a *opsAgent) inputs(op, field string) (out []any) {
 	return out
 }
 
+// errAgentGone as an answer: the agent ends without one.
+var errAgentGone = errors.New("gone")
+
 func (a *opsAgent) serve(conn net.Conn) {
 	defer conn.Close()
 	var req proto.Request
@@ -73,6 +76,9 @@ func (a *opsAgent) serve(conn net.Conn) {
 		in := map[string]any{}
 		_ = json.Unmarshal(req.Input, &in)
 		out, err := fn(in)
+		if errors.Is(err, errAgentGone) {
+			return
+		}
 		if err != nil && !errors.As(err, &res.Error) {
 			res.Error = proto.Errorf("failed", "%v", err)
 		}

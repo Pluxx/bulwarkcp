@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# A server with an old version, a site, a database and a backup gets the newest package, goes back to the version before it, and forward
+# again. Real packages from dist/, installed with apt like the documentation says. test/vm/update.sh tests the panel's own updater. 6 minutes.
+#   test/vm/upgrade [vm] [old.deb] [new.deb]     default: the VM in RAM or, when memory is short, test; 0.1.10; newest package in dist/
+#   PREVIOUS=x.deb test/vm/upgrade               what it goes back to, default: the version in dist/ before the new one
+# 0.1.10 is the oldest version for all three supported systems, and real servers have come from there. All of its migrations are frozen in
+# spec/db/released.sum; those of the packages before 0.1.7 were not when they were built.
+set -euo pipefail
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+name=${1:-$("$root/bin/vm" pick)}
+new=${3:-$(find "$root/dist" -maxdepth 1 -name 'bulwarkcp_*_amd64.deb' -printf '%T@ %p\n' | sort -n | tail -1 | cut -d' ' -f2-)}
+[[ -f $new ]] || { echo "no package; run: bin/dev task deb" >&2; exit 1; }
+version() { dpkg-deb --field "$1" Version; }
+
+# The highest version below the one of this package. Test builds (1.2.3~x) were never on a server.
+before() {
+    local file found='' limit
+    limit=$(version "$1")
+    for file in "$root"/dist/bulwarkcp_*_amd64.deb; do
+        if [[ $file == *'~'* ]] || ! dpkg --compare-versions "$(version "$file")" lt "$limit"; then continue; fi
+        if [[ ! $found ]] || dpkg --compare-versions "$(version "$file")" gt "$(version "$found")"; then found=$file; fi
+    done
+    echo "$found"
+}
+old=${2:-$root/dist/bulwarkcp_0.1.10_amd64.deb}
+previous=${PREVIOUS:-$(before "$new")}
+for package in "$old" "$previous"; do
+    [[ -f $package ]] || { echo "no such package: ${package:-one before $(version "$new")}" >&2; exit 1; }
+    dpkg --compare-versions "$(version "$package")" lt "$(version "$new")" || { echo "$package is not older than $new" >&2; exit 1; }
+done
+echo "$(version "$old") -> $(version "$new") -> $(version "$previous") -> $(version "$new") in $name"
+
+vm=bcp-$name
+"$root/bin/vm" reset "$name" ready >/dev/null
+incus file push --quiet "$old" "$vm/root/old.deb"
+incus file push --quiet "$previous" "$vm/root/previous.deb"
+incus file push --quiet "$new" "$vm/root/new.deb"
+for file in "$root"/packaging/install.sh "$root"/test/vm/{scenario,fake_cloud,fake_mail,minecraft_player}.py; do
+    incus file push --quiet "$file" "$vm/root/${file##*/}"
+done
+# As in test/vm/run, without its output: the old version is not what is tested.
+incus exec "$vm" -- sh /root/install.sh /root/old.deb --yes --php=8.4 --database=mariadb --ldb --features=traffic --auto-updates=false </dev/null >/dev/null
+
+incus exec "$vm" -- sh -c 'cat >/root/upgrade.py' <<'PY'
+import pathlib, re, socket, sqlite3, subprocess, sys, time, urllib.error, urllib.request
+if not socket.gethostname().startswith("bcp-"):
+    raise SystemExit("only for the test VMs")
+source = pathlib.Path("/root/scenario.py").read_text()
+exec(source[: source.index("\nonly = next(")])  # the scenarios as functions, without running them
+
+UNITS = ["bulwarkcp-api", "bulwarkcp-worker", "bulwarkcp-agent", "bulwarkcp-api.socket"]
+API = "/usr/lib/bulwarkcp/bulwarkcp-api"
+visits = lambda: int(visit("shop.test")[0].removeprefix("visits "))
+
+
+def database(query):
+    with contextlib.closing(sqlite3.connect("file:/var/lib/bulwarkcp/panel.db?mode=ro", uri=True, timeout=10)) as base:
+        return base.execute(query).fetchall()
+
+
+def migrations():
+    """What the database has, and what the installed version brings."""
+    applied = {number for number, in database("SELECT version_id FROM goose_db_version WHERE is_applied = 1") if number}
+    return applied, {int(n) for n in re.findall(rb"(\d{5})_[a-z0-9_]+\.sql", pathlib.Path(API).read_bytes())}
+
+
+def sign_in():
+    """With a browser of its own, as after the end of all sessions."""
+    global owner
+    owner = Browser()
+    owner.call("GET", "/session")
+    owner.call("POST", "/login", {"email": "owner@example.com", "password": PASSWORD})
+    time.sleep(31 - time.time() % 30)  # a code works once
+    secret = pathlib.Path("/root/totp").read_text()
+    owner.call("POST", "/login/totp", {"code": totp(secret)})
+    owner.secret = secret
+    assert owner.call("GET", "/session")["state"] == "full"
+
+
+def install(package, *options):
+    began = time.time()
+    done = subprocess.run(["apt-get", "-o", "DPkg::Lock::Timeout=600", "install", "-y", "-q", *options, package], env=os.environ | {"DEBIAN_FRONTEND": "noninteractive"}, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
+    print(f"      installed in {time.time() - began:.0f} s")
+    return int(began)
+
+
+def sound(package, since):
+    """What must hold with any version."""
+    want = sh("dpkg-deb", "--field", package, "Version")
+    assert sh("dpkg-query", "-W", "-f", "${db:Status-Status} ${Version}", "bulwarkcp") == f"installed {want}" and not sh("dpkg", "--audit"), sh("dpkg", "-l", "bulwarkcp")
+    healthy = lambda: sh("curl", "-s", "-m", "5", BASE + "/healthz", check=False) == "ok"
+    until(healthy)
+    time.sleep(10)  # one that ends at its start would start again meanwhile
+    assert sh("systemctl", "is-active", *UNITS, check=False).split() == ["active"] * len(UNITS), sh("systemctl", "status", "--no-pager", *UNITS, check=False)
+    restarts = {u: sh("systemctl", "show", "-P", "NRestarts", u) for u in UNITS[:3]}
+    assert set(restarts.values()) == {"0"} and healthy(), restarts
+    failed = sh("systemctl", "list-units", "--state=failed", "--plain", "--no-legend")
+    assert not failed, failed
+    sign_in()
+    assert owner.call("GET", "/system")["agent_version"] == want, owner.call("GET", "/system")
+    sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+    seen = visits()
+    assert visits() == seen + 1 and visit("shop.test", "/env.php")[0].startswith("hello") and visit("alpha.test", scheme="https")[1] == "200", visit("shop.test")
+    assert database("PRAGMA integrity_check") == [("ok",)] and not database("PRAGMA foreign_key_check"), database("PRAGMA foreign_key_check")
+    owner.job("POST", f"/sites/{sites['shop']}/restart")  # worker and agent work together
+    log = sh("journalctl", f"--since=@{since}", *(f"--unit={u}" for u in UNITS), "-o", "cat", "--grep", "level=ERROR|panic", check=False)
+    assert not log or log.startswith("-- No entries"), log
+    print(f"ok    {want}: package, services, sign-in, sites, database, journal")
+
+
+def backups_work():
+    site = f"/sites/{sites['shop']}"
+    kept = json.loads(pathlib.Path("/root/upgrade.json").read_text())
+    assert kept["snapshot"] in [b["id"] for b in owner.call("GET", site + "/backups")], owner.call("GET", site + "/backups")
+    write("shop", "public/env.php", "<?php echo 'broken';")
+    owner.job("POST", site + "/backups/restore", {"snapshot": kept["snapshot"], "in_place": True, "files": True, "databases": True})
+    assert visit("shop.test", "/env.php")[0].startswith("hello") and visits() == kept["visits"] + 1, visit("shop.test")
+    before = len(owner.call("GET", site + "/backups"))
+    owner.job("POST", site + "/backups")
+    assert len(owner.call("GET", site + "/backups")) == before + 1
+    print("ok    the backup of the old version is listed and comes back, a new one works")
+
+
+def all_migrations_ran():
+    applied, brought = migrations()
+    assert brought and applied == brought, sorted(applied ^ brought)
+    print(f"ok    no migration is pending, the last is {max(applied)}")
+
+
+print("==", sh("dpkg-query", "-W", "bulwarkcp"))
+first_sign_in()
+php_site()
+certificate_and_https()
+# Like files_and_database, which also tries what an old version can't do.
+owner.job("POST", "/sites", {"name": "shop", "certificate": False, "database": "mariadb", "config": config("php", "shop.test", php_version="8.4")})
+sites.update({s["name"]: s["id"] for s in owner.call("GET", "/sites")})
+write("shop", "public/index.php", """<?php $db = new PDO('mysql:host='.getenv('DB_HOST').';dbname='.getenv('DB_NAME'), getenv('DB_USER'), getenv('DB_PASSWORD'));
+    $db->exec('CREATE TABLE IF NOT EXISTS visits (n INT)'); $db->exec('INSERT INTO visits VALUES (1)');
+    echo 'visits ', $db->query('SELECT count(*) FROM visits')->fetchColumn();""")
+owner.job("PUT", f"/sites/{sites['shop']}/env", {"name": "GREETING", "value": "hello"})
+write("shop", "public/env.php", "<?php echo getenv('GREETING');")
+cron_runs_as_the_site()
+backup_and_restore()
+at = visits()
+owner.job("POST", f"/sites/{sites['shop']}/backups")
+newest = max(owner.call("GET", f"/sites/{sites['shop']}/backups"), key=lambda b: b["time"])
+pathlib.Path("/root/upgrade.json").write_text(json.dumps({"snapshot": newest["id"], "visits": at}))
+print(f"ok    sites, a database, a command and backups, migrations up to {max(migrations()[0])}")
+
+print("== the new version")
+sound("/root/new.deb", install("/root/new.deb"))
+all_migrations_ran()
+backups_work()
+schema = migrations()[0]
+
+print("== back to the version before it, on the new schema")
+since = install("/root/previous.deb", "--allow-downgrades")
+sound("/root/previous.deb", since)
+assert migrations()[0] == schema, "going back changed the schema"
+backups_work()
+print(f"      it brings migrations up to {max(migrations()[1])}, the database has {max(schema)}")
+
+print("== forward again")
+sound("/root/new.deb", install("/root/new.deb"))
+all_migrations_ran()
+backups_work()
+PY
+incus exec "$vm" -- python3 -u /root/upgrade.py </dev/null
+echo 'upgrade: OK'

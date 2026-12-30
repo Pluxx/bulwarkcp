@@ -67,7 +67,7 @@ type Parts = ReturnType<typeof newParts>;
 const parts = new WeakMap<S['Site'], Parts>();
 
 const siteOf = ({ world, params }: Call) => find(world.sites, params.site_id);
-function partsOf(call: Call): Parts {
+export function partsOf(call: Call): Parts {
   // A workspace brings its own tree; the file handlers need nothing else.
   if (call.tree) return call.tree as Parts;
   const site = siteOf(call);
