@@ -1573,7 +1573,9 @@
    "noneFailed": "Nessun accesso non riuscito da allora",
    "signInsFailed": "1 accesso non riuscito da allora|{count} accessi non riusciti da allora",
    "running": "{count} in esecuzione",
-   "troubled": "{count} con problemi"
+   "troubled": "{count} con problemi",
+   "arrange": "Disporre la panoramica",
+   "hidden": "Tutti i blocchi sono nascosti."
   },
   "overview.factor": {
    "text": "Solo la password protegge questo server. Con una passkey o un’app per codici, una password rubata non basta per entrare.",
@@ -2399,7 +2401,10 @@
    "noWildcard": "Inserire un dominio senza wildcard. Un amministratore può configurarne uno.",
    "noAuto": "I nuovi siti non ricevono un certificato da soli; è disattivato nelle impostazioni. È possibile richiederne uno in Certificati.",
    "go": "Applicazione Go",
-   "goText": "In un container, da un’immagine o un repository Git"
+   "goText": "In un container, da un’immagine o un repository Git",
+   "like": "Impostazioni come",
+   "usual": "Quelle abituali",
+   "likeHelp": "Riprende la versione di PHP e le sue impostazioni, i limiti, le cache, la protezione da troppe richieste e gli indirizzi bloccati. Non i file, i domini, le password, gli indirizzi consentiti, le regole nginx proprie, i cron job e le variabili."
   },
   "sites.tile": {
    "failed": "Impossibile caricare",
@@ -3637,7 +3642,8 @@
    "restart": "Riavviare…",
    "backup": "Eseguire backup…",
    "maintenanceOn": "Attivare la manutenzione…",
-   "maintenanceOff": "Disattivare la manutenzione…"
+   "maintenanceOff": "Disattivare la manutenzione…",
+   "wordpress": "Aggiorna WordPress…"
   },
   "sites.new": {
    "title": "Crea sito",
@@ -6121,7 +6127,9 @@
    "started": "Avviato per un sito|Avviato per {count} siti",
    "nothing": "Non è stato avviato nulla.",
    "skipped": "Questi siti sono stati esclusi:",
-   "jobs": "Mostrare le attività"
+   "jobs": "Mostrare le attività",
+   "update_wordpress": "Aggiorna WordPress",
+   "updateEffect": "Ogni sito riceve tutti gli aggiornamenti di WordPress, dei plugin e dei temi. I siti con un piano di backup vengono prima salvati. I siti senza WordPress vengono esclusi."
   },
   "sites.failures": {
    "title": "Una voce non è riuscita|{count} voci non sono riuscite"
@@ -6412,6 +6420,20 @@
    "single": "Scorciatoie di una o due lettere",
    "singleText": "Le disattivi se comanda il computer con la voce o preme spesso tasti per errore. Ctrl K funziona sempre.",
    "actions": "Ovunque"
+  },
+  "overview.arrange": {
+   "title": "Disporre la panoramica",
+   "text": "Solo per questo browser. Gli avvisi aperti restano sempre in alto.",
+   "numbers": "Numeri",
+   "hardware": "Hardware",
+   "server": "Carico del server",
+   "jobs": "Attività recenti",
+   "software": "Software",
+   "up": "Sposta {name} in su",
+   "down": "Sposta {name} in giù",
+   "moved": "{name}: posto {place} di {count}",
+   "usual": "Ordine abituale",
+   "done": "Fatto"
   }
  },
  "server": {
@@ -8862,6 +8884,7 @@
   "This site doesn't run PHP.": "Questo sito non esegue PHP.",
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "Questo sito ha un database. Una copia di staging ne richiede uno proprio, altrimenti scriverebbe su quello live.",
   "This site has no PHP or app to restart.": "Questo sito non ha PHP né un’app da riavviare.",
+  "This site has no WordPress that the panel knows of.": "Questo sito non ha un WordPress noto al pannello.",
   "This site has no backup target; choose one first.": "Questo sito non ha una destinazione di backup; scegline prima una.",
   "This site has no backups, so there is no way back from this change.": "Questo sito non ha backup, quindi non si può tornare indietro da questa modifica.",
   "This site has no certificate.": "Questo sito non ha un certificato.",

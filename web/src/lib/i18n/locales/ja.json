@@ -1573,7 +1573,9 @@
    "noneFailed": "それ以降、ログインの失敗はありません",
    "signInsFailed": "それ以降、ログインの失敗が {count} 件",
    "running": "{count} 件稼働中",
-   "troubled": "問題 {count} 件"
+   "troubled": "問題 {count} 件",
+   "arrange": "概要の配置",
+   "hidden": "すべてのブロックが非表示です。"
   },
   "overview.factor": {
    "text": "このサーバーを守っているのはパスワードだけです。パスキーまたはコード用アプリがあれば、パスワードが盗まれてもサインインできません。",
@@ -2399,7 +2401,10 @@
    "noWildcard": "ワイルドカードを含まないドメインを入力してください。ワイルドカードは管理者が設定できます。",
    "noAuto": "新しいサイトの証明書は自動では取得されません。設定で無効になっています。「証明書」から取得できます。",
    "go": "Go アプリケーション",
-   "goText": "イメージまたは Git リポジトリから、コンテナで実行"
+   "goText": "イメージまたは Git リポジトリから、コンテナで実行",
+   "like": "設定の引き継ぎ元",
+   "usual": "通常の設定",
+   "likeHelp": "PHP のバージョンと設定、制限、キャッシュ、過剰なリクエストへの保護、ブロックしたアドレスを引き継ぎます。ファイル、ドメイン、パスワード、許可したアドレス、独自の nginx ルール、cron ジョブ、変数は引き継ぎません。"
   },
   "sites.tile": {
    "failed": "読み込めませんでした",
@@ -3637,7 +3642,8 @@
    "restart": "再起動…",
    "backup": "バックアップ…",
    "maintenanceOn": "メンテナンスをオン…",
-   "maintenanceOff": "メンテナンスをオフ…"
+   "maintenanceOff": "メンテナンスをオフ…",
+   "wordpress": "WordPress を更新…"
   },
   "sites.new": {
    "title": "サイトを作成",
@@ -6121,7 +6127,9 @@
    "started": "{count} 件のサイトで開始しました",
    "nothing": "何も開始されませんでした。",
    "skipped": "対象外のサイト：",
-   "jobs": "ジョブを表示"
+   "jobs": "ジョブを表示",
+   "update_wordpress": "WordPress を更新",
+   "updateEffect": "各サイトの WordPress、プラグイン、テーマをすべて更新します。バックアップ計画のあるサイトは先にバックアップします。WordPress のないサイトは除外されます。"
   },
   "sites.failures": {
    "title": "{count} 件の項目が失敗しました"
@@ -6412,6 +6420,20 @@
    "single": "1文字または2文字のショートカット",
    "singleText": "音声でコンピューターを操作する場合や、誤ってキーを押すことが多い場合はオフにしてください。Ctrl K はいつでも使えます。",
    "actions": "どこでも"
+  },
+  "overview.arrange": {
+   "title": "概要の配置",
+   "text": "このブラウザーだけに適用されます。未解決のアラートは常に一番上に表示されます。",
+   "numbers": "数値",
+   "hardware": "ハードウェア",
+   "server": "サーバーの負荷",
+   "jobs": "最近のジョブ",
+   "software": "ソフトウェア",
+   "up": "{name}を上へ",
+   "down": "{name}を下へ",
+   "moved": "{name}：{count} 件中 {place} 番目",
+   "usual": "通常の順序",
+   "done": "完了"
   }
  },
  "server": {
@@ -8862,6 +8884,7 @@
   "This site doesn't run PHP.": "このサイトは PHP を実行していません。",
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "このサイトにはデータベースがあります。ステージングコピーには専用のデータベースが必要です。そうしないと本番のデータベースに書き込んでしまいます。",
   "This site has no PHP or app to restart.": "このサイトには再起動する PHP もアプリもありません。",
+  "This site has no WordPress that the panel knows of.": "このサイトには、パネルが認識している WordPress がありません。",
   "This site has no backup target; choose one first.": "このサイトにはバックアップ先がありません。先に選択してください。",
   "This site has no backups, so there is no way back from this change.": "このサイトにはバックアップがないため、変更前の状態に戻せません。",
   "This site has no certificate.": "このサイトには証明書がありません。",

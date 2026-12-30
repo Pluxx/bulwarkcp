@@ -13,8 +13,8 @@
   import { skippedText } from './skipped.ts';
 
   const t = messages('sites.bulk', {
-    restart: 'Restart sites', backup: 'Back up sites', maintenance_on: 'Switch maintenance on', maintenance_off: 'Switch maintenance off',
-    restartEffect: 'PHP or the app of each site restarts. Sites without either are left out.', backupEffect: 'Each site gets a backup now. Sites without a backup plan are left out.', onEffect: 'Visitors of each site see a maintenance page until you switch it off.', offEffect: 'Each site is shown to visitors again.',
+    restart: 'Restart sites', backup: 'Back up sites', maintenance_on: 'Switch maintenance on', maintenance_off: 'Switch maintenance off', update_wordpress: 'Update WordPress',
+    restartEffect: 'PHP or the app of each site restarts. Sites without either are left out.', backupEffect: 'Each site gets a backup now. Sites without a backup plan are left out.', onEffect: 'Visitors of each site see a maintenance page until you switch it off.', offEffect: 'Each site is shown to visitors again.', updateEffect: 'Each site gets all updates of WordPress, its plugins and themes. Sites with a backup plan are backed up first. Sites without WordPress are left out.',
     sites: 'One site|{count} sites', tooMany: 'Choose at most 100 sites at once.', cancel: 'Cancel', close: 'Close',
     started: 'Started for one site|Started for {count} sites', nothing: 'Nothing was started.', skipped: 'These sites were left out:', jobs: 'Show jobs',
   });
@@ -23,7 +23,7 @@
   // The choice is cleared behind the dialog, which goes on to say what was left out.
   // svelte-ignore state_referenced_locally
   const sites = given;
-  const effect = { restart: 'restartEffect', backup: 'backupEffect', maintenance_on: 'onEffect', maintenance_off: 'offEffect' } as const;
+  const effect = { restart: 'restartEffect', backup: 'backupEffect', maintenance_on: 'onEffect', maintenance_off: 'offEffect', update_wordpress: 'updateEffect' } as const;
   let result = $state.raw<Schemas['SiteActionResult']>();
 
   const form = new Form(async () => {

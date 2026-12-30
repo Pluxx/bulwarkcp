@@ -1573,7 +1573,9 @@
    "noneFailed": "Seitdem keine fehlgeschlagenen Anmeldungen",
    "signInsFailed": "1 fehlgeschlagene Anmeldung seitdem|{count} fehlgeschlagene Anmeldungen seitdem",
    "running": "{count} aktiv",
-   "troubled": "{count} mit Problemen"
+   "troubled": "{count} mit Problemen",
+   "arrange": "Übersicht anordnen",
+   "hidden": "Alle Bereiche sind ausgeblendet."
   },
   "overview.factor": {
    "text": "Nur Ihr Passwort schützt diesen Server. Mit einem Passkey oder einer App für Codes genügt ein gestohlenes Passwort nicht, um hineinzukommen.",
@@ -2399,7 +2401,10 @@
    "noWildcard": "Geben Sie eine Domain ohne Wildcard ein. Ein Administrator kann eine Wildcard einrichten.",
    "noAuto": "Neue Websites erhalten nicht von selbst ein Zertifikat; das ist in den Einstellungen ausgeschaltet. Unter Zertifikate lässt sich eines anfordern.",
    "go": "Go-Anwendung",
-   "goText": "In einem Container, aus einem Image oder Git-Repository"
+   "goText": "In einem Container, aus einem Image oder Git-Repository",
+   "like": "Einstellungen wie",
+   "usual": "Die üblichen",
+   "likeHelp": "Übernimmt die PHP-Version und ihre Einstellungen, Limits, Caches, den Schutz vor zu vielen Anfragen und gesperrte Adressen. Nicht die Dateien, Domains, Passwörter, erlaubten Adressen, eigenen nginx-Regeln, Cronjobs und Variablen."
   },
   "sites.tile": {
    "failed": "Konnte nicht geladen werden",
@@ -3637,7 +3642,8 @@
    "restart": "Neu starten…",
    "backup": "Sichern…",
    "maintenanceOn": "Wartungsmodus an…",
-   "maintenanceOff": "Wartungsmodus aus…"
+   "maintenanceOff": "Wartungsmodus aus…",
+   "wordpress": "WordPress aktualisieren…"
   },
   "sites.new": {
    "title": "Website erstellen",
@@ -6121,7 +6127,9 @@
    "started": "Für eine Website gestartet|Für {count} Websites gestartet",
    "nothing": "Es wurde nichts gestartet.",
    "skipped": "Diese Websites wurden ausgelassen:",
-   "jobs": "Aufträge anzeigen"
+   "jobs": "Aufträge anzeigen",
+   "update_wordpress": "WordPress aktualisieren",
+   "updateEffect": "Jede Website erhält alle Updates von WordPress, seinen Plugins und Themes. Websites mit Backup-Plan werden zuerst gesichert. Websites ohne WordPress werden ausgelassen."
   },
   "sites.failures": {
    "title": "Ein Eintrag fehlgeschlagen|{count} Einträge fehlgeschlagen"
@@ -6412,6 +6420,20 @@
    "single": "Kürzel aus einem oder zwei Buchstaben",
    "singleText": "Schalten Sie sie aus, wenn Sie den Computer per Sprache steuern oder oft versehentlich Tasten drücken. Strg K geht immer.",
    "actions": "Überall"
+  },
+  "overview.arrange": {
+   "title": "Übersicht anordnen",
+   "text": "Nur für diesen Browser. Offene Warnungen stehen immer oben.",
+   "numbers": "Zahlen",
+   "hardware": "Hardware",
+   "server": "Auslastung des Servers",
+   "jobs": "Letzte Jobs",
+   "software": "Software",
+   "up": "{name} nach oben",
+   "down": "{name} nach unten",
+   "moved": "{name}: Platz {place} von {count}",
+   "usual": "Übliche Reihenfolge",
+   "done": "Fertig"
   }
  },
  "server": {
@@ -8862,6 +8884,7 @@
   "This site doesn't run PHP.": "Diese Website verwendet kein PHP.",
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "Diese Website hat eine Datenbank. Eine Staging-Kopie braucht eine eigene, sonst würde sie in die Live-Datenbank schreiben.",
   "This site has no PHP or app to restart.": "Diese Website hat kein PHP und keine App zum Neustarten.",
+  "This site has no WordPress that the panel knows of.": "Diese Website hat kein WordPress, von dem das Panel weiß.",
   "This site has no backup target; choose one first.": "Diese Website hat kein Backup-Ziel; zuerst eines auswählen.",
   "This site has no backups, so there is no way back from this change.": "Diese Website hat keine Sicherungen, daher gibt es nach dieser Änderung keinen Weg zurück.",
   "This site has no certificate.": "Diese Website hat kein Zertifikat.",

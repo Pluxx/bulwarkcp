@@ -33,6 +33,11 @@ func TestRunSiteAction(t *testing.T) {
 	}
 	check("restart", "site.restart", 1, 2, php.ID, php.ID, static.ID, off.ID)
 	check("backup", "backup.run", 0, 2, php.ID, static.ID) // no backup plan
+	check("update_wordpress", "site.wordpress_updates", 0, 2, php.ID, off.ID)
+	if err := a.Store.SetSiteApp(t.Context(), db.SetSiteAppParams{App: "wordpress", ID: php.ID}); err != nil {
+		t.Fatal(err)
+	}
+	check("update_wordpress", "site.wordpress_updates", 1, 1, php.ID, static.ID)
 	check("maintenance_off", "site.apply", 0, 1, static.ID)
 	check("maintenance_on", "site.apply", 1, 0, static.ID)
 	check("maintenance_on", "site.apply", 0, 1, static.ID)

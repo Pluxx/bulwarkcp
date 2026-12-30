@@ -1573,7 +1573,9 @@
    "noneFailed": "Aucune connexion échouée depuis",
    "signInsFailed": "1 connexion échouée depuis|{count} connexions échouées depuis",
    "running": "{count} en cours",
-   "troubled": "{count} en difficulté"
+   "troubled": "{count} en difficulté",
+   "arrange": "Organiser la vue d’ensemble",
+   "hidden": "Tous les blocs sont masqués."
   },
   "overview.factor": {
    "text": "Seul votre mot de passe protège ce serveur. Avec une clé d’accès ou une application de codes, un mot de passe volé ne suffit pas pour entrer.",
@@ -2399,7 +2401,10 @@
    "noWildcard": "Saisissez un domaine sans caractère générique. Un administrateur peut en configurer un.",
    "noAuto": "Les nouveaux sites n’obtiennent pas de certificat d’eux-mêmes ; c’est désactivé dans les paramètres. Vous pouvez en demander un sous Certificats.",
    "go": "Application Go",
-   "goText": "Dans un conteneur, depuis une image ou un dépôt Git"
+   "goText": "Dans un conteneur, depuis une image ou un dépôt Git",
+   "like": "Réglages comme",
+   "usual": "Les réglages habituels",
+   "likeHelp": "Reprend la version de PHP et ses réglages, les limites, les caches, la protection contre trop de requêtes et les adresses bloquées. Pas les fichiers, domaines, mots de passe, adresses autorisées, règles nginx propres, tâches cron ni variables."
   },
   "sites.tile": {
    "failed": "Impossible de charger",
@@ -3637,7 +3642,8 @@
    "restart": "Redémarrer…",
    "backup": "Sauvegarder…",
    "maintenanceOn": "Activer la maintenance…",
-   "maintenanceOff": "Désactiver la maintenance…"
+   "maintenanceOff": "Désactiver la maintenance…",
+   "wordpress": "Mettre à jour WordPress…"
   },
   "sites.new": {
    "title": "Créer un site",
@@ -6121,7 +6127,9 @@
    "started": "Lancé pour un site|Lancé pour {count} sites",
    "nothing": "Rien n’a été lancé.",
    "skipped": "Ces sites ont été ignorés :",
-   "jobs": "Afficher les tâches"
+   "jobs": "Afficher les tâches",
+   "update_wordpress": "Mettre à jour WordPress",
+   "updateEffect": "Chaque site reçoit toutes les mises à jour de WordPress, de ses extensions et de ses thèmes. Les sites avec un plan de sauvegarde sont d’abord sauvegardés. Les sites sans WordPress sont ignorés."
   },
   "sites.failures": {
    "title": "Une entrée a échoué|{count} entrées ont échoué"
@@ -6412,6 +6420,20 @@
    "single": "Raccourcis d’une ou deux lettres",
    "singleText": "Désactivez-les si vous commandez l’ordinateur à la voix ou appuyez souvent sur des touches par erreur. Ctrl K fonctionne toujours.",
    "actions": "Partout"
+  },
+  "overview.arrange": {
+   "title": "Organiser la vue d’ensemble",
+   "text": "Pour ce navigateur uniquement. Les alertes ouvertes restent toujours en haut.",
+   "numbers": "Chiffres",
+   "hardware": "Matériel",
+   "server": "Charge du serveur",
+   "jobs": "Tâches récentes",
+   "software": "Logiciels",
+   "up": "Monter {name}",
+   "down": "Descendre {name}",
+   "moved": "{name} : place {place} sur {count}",
+   "usual": "Ordre habituel",
+   "done": "Terminé"
   }
  },
  "server": {
@@ -8862,6 +8884,7 @@
   "This site doesn't run PHP.": "Ce site n’exécute pas PHP.",
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "Ce site possède une base de données. Une copie de préproduction a besoin de la sienne, sinon elle écrirait dans celle du site en production.",
   "This site has no PHP or app to restart.": "Ce site n’a ni PHP ni application à redémarrer.",
+  "This site has no WordPress that the panel knows of.": "Ce site n’a pas de WordPress connu du panneau.",
   "This site has no backup target; choose one first.": "Ce site n’a pas de cible de sauvegarde ; choisissez-en une d’abord.",
   "This site has no backups, so there is no way back from this change.": "Ce site n’a pas de sauvegarde : cette modification est donc sans retour possible.",
   "This site has no certificate.": "Ce site n’a pas de certificat.",

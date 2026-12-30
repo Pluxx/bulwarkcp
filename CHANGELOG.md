@@ -3,6 +3,16 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.21 (2026-12-30)
+
+### General
+- Less repeated work: several WordPress sites are updated at once, new sites start with the settings of another one, and the overview shows what you want to see.
+
+### Changes
+- Sites: "Update WordPress" for all chosen sites. Those with a backup plan are backed up first, and the answer names the sites that were left out
+- New site: "Settings like" takes over the PHP version, limits, caches and protection of another site. Domains, passwords, cron jobs and variables stay with that site
+- Overview: hide its blocks or change their order. Open alerts always stay at the top. The browser remembers it
+
 ## 0.1.20 (2026-12-30)
 
 ### General

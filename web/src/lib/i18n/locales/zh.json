@@ -1573,7 +1573,9 @@
    "noneFailed": "此后没有失败的登录",
    "signInsFailed": "此后有 {count} 次登录失败",
    "running": "{count} 个运行中",
-   "troubled": "{count} 个异常"
+   "troubled": "{count} 个异常",
+   "arrange": "排列概览",
+   "hidden": "所有区块均已隐藏。"
   },
   "overview.factor": {
    "text": "目前只有您的密码在保护此服务器。使用通行密钥或验证码应用后，仅凭被盗的密码无法登录。",
@@ -2399,7 +2401,10 @@
    "noWildcard": "请输入不含通配符的域名。管理员可以设置通配符域名。",
    "noAuto": "新网站不会自动获得证书；此功能已在设置中关闭。您可以在“证书”中申请。",
    "go": "Go 应用程序",
-   "goText": "在容器中运行，来自镜像或 Git 仓库"
+   "goText": "在容器中运行，来自镜像或 Git 仓库",
+   "like": "设置参照",
+   "usual": "默认设置",
+   "likeHelp": "沿用 PHP 版本及其设置、限制、缓存、过多请求防护和已阻止的地址。不包括文件、域名、密码、允许的地址、自定义 nginx 规则、定时任务和变量。"
   },
   "sites.tile": {
    "failed": "无法加载",
@@ -3637,7 +3642,8 @@
    "restart": "重启…",
    "backup": "备份…",
    "maintenanceOn": "开启维护…",
-   "maintenanceOff": "关闭维护…"
+   "maintenanceOff": "关闭维护…",
+   "wordpress": "更新 WordPress…"
   },
   "sites.new": {
    "title": "创建网站",
@@ -6121,7 +6127,9 @@
    "started": "已为 {count} 个网站启动",
    "nothing": "未启动任何操作。",
    "skipped": "已跳过以下网站：",
-   "jobs": "查看任务"
+   "jobs": "查看任务",
+   "update_wordpress": "更新 WordPress",
+   "updateEffect": "每个网站都会获得 WordPress 及其插件和主题的全部更新。有备份计划的网站会先备份。没有 WordPress 的网站会被跳过。"
   },
   "sites.failures": {
    "title": "{count} 个条目失败"
@@ -6412,6 +6420,20 @@
    "single": "一个或两个字母的快捷键",
    "singleText": "如果您用语音控制电脑，或经常误按按键，请将其关闭。Ctrl K 始终可用。",
    "actions": "任何位置"
+  },
+  "overview.arrange": {
+   "title": "排列概览",
+   "text": "仅适用于此浏览器。未处理的警报始终在最上方。",
+   "numbers": "数字",
+   "hardware": "硬件",
+   "server": "服务器负载",
+   "jobs": "最近的任务",
+   "software": "软件",
+   "up": "上移{name}",
+   "down": "下移{name}",
+   "moved": "{name}：第 {place} 位，共 {count} 位",
+   "usual": "默认顺序",
+   "done": "完成"
   }
  },
  "server": {
@@ -8862,6 +8884,7 @@
   "This site doesn't run PHP.": "此网站未运行 PHP。",
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "此网站有数据库。暂存副本需要自己的数据库，否则会写入正式数据库。",
   "This site has no PHP or app to restart.": "此网站没有可重启的 PHP 或应用。",
+  "This site has no WordPress that the panel knows of.": "此网站没有面板所知的 WordPress。",
   "This site has no backup target; choose one first.": "此网站没有备份目标，请先选择一个。",
   "This site has no backups, so there is no way back from this change.": "此网站没有备份，因此更改后无法回退。",
   "This site has no certificate.": "此网站没有证书。",

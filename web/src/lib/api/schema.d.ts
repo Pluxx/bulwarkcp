@@ -751,7 +751,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Restart, back up or switch maintenance mode for several sites
+         * Restart, back up, update WordPress or switch maintenance mode for several sites
          * @description One job per site. A site that can't take part is left out with the reason.
          */
         post: operations["runSiteAction"];
@@ -6948,7 +6948,7 @@ export interface components {
         SiteActionInput: {
             site_ids: number[];
             /** @enum {string} */
-            action: "restart" | "backup" | "maintenance_on" | "maintenance_off";
+            action: "restart" | "backup" | "maintenance_on" | "maintenance_off" | "update_wordpress";
         };
         SiteActionResult: {
             jobs: components["schemas"]["JobRef"][];

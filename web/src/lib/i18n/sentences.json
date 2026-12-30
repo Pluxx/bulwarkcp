@@ -2446,6 +2446,7 @@
  "This site doesn't run PHP.",
  "This site has a database. A staging copy needs its own, or it would write to the live one.",
  "This site has no PHP or app to restart.",
+ "This site has no WordPress that the panel knows of.",
  "This site has no backup target; choose one first.",
  "This site has no backups, so there is no way back from this change.",
  "This site has no certificate.",

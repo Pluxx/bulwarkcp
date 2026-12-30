@@ -796,7 +796,7 @@ paths:
   /sites/actions:
     post:
       operationId: runSiteAction
-      summary: Restart, back up or switch maintenance mode for several sites
+      summary: Restart, back up, update WordPress or switch maintenance mode for several sites
       description: One job per site. A site that can't take part is left out with the reason.
       x-role: developer
       requestBody:
@@ -9337,7 +9337,7 @@ components:
           items: {type: integer, format: int64}
           minItems: 1
           maxItems: 100
-        action: {type: string, enum: [restart, backup, maintenance_on, maintenance_off]}
+        action: {type: string, enum: [restart, backup, maintenance_on, maintenance_off, update_wordpress]}
     SiteActionResult:
       type: object
       required: [jobs, skipped]

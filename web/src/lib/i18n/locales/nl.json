@@ -1573,7 +1573,9 @@
    "noneFailed": "Sindsdien geen mislukte aanmeldingen",
    "signInsFailed": "1 mislukte aanmelding sindsdien|{count} mislukte aanmeldingen sindsdien",
    "running": "{count} actief",
-   "troubled": "{count} met problemen"
+   "troubled": "{count} met problemen",
+   "arrange": "Overzicht indelen",
+   "hidden": "Alle blokken zijn verborgen."
   },
   "overview.factor": {
    "text": "Alleen uw wachtwoord beschermt deze server. Met een passkey of een app voor codes is een gestolen wachtwoord niet genoeg om binnen te komen.",
@@ -2399,7 +2401,10 @@
    "noWildcard": "Voer een domein zonder wildcard in. Een beheerder kan er een instellen.",
    "noAuto": "Nieuwe sites krijgen niet vanzelf een certificaat; dat is uitgeschakeld in de instellingen. U kunt er een aanvragen onder Certificaten.",
    "go": "Go-applicatie",
-   "goText": "In een container, uit een image of Git-repository"
+   "goText": "In een container, uit een image of Git-repository",
+   "like": "Instellingen zoals",
+   "usual": "De gebruikelijke",
+   "likeHelp": "Neemt de PHP-versie en de instellingen ervan over, limieten, caches, bescherming tegen te veel verzoeken en geblokkeerde adressen. Niet de bestanden, domeinen, wachtwoorden, toegestane adressen, eigen nginx-regels, cronjobs en variabelen."
   },
   "sites.tile": {
    "failed": "Kan niet worden geladen",
@@ -3637,7 +3642,8 @@
    "restart": "Herstarten…",
    "backup": "Back-up maken…",
    "maintenanceOn": "Onderhoud aan…",
-   "maintenanceOff": "Onderhoud uit…"
+   "maintenanceOff": "Onderhoud uit…",
+   "wordpress": "WordPress bijwerken…"
   },
   "sites.new": {
    "title": "Site aanmaken",
@@ -6121,7 +6127,9 @@
    "started": "Gestart voor één site|Gestart voor {count} sites",
    "nothing": "Er is niets gestart.",
    "skipped": "Deze sites zijn overgeslagen:",
-   "jobs": "Taken tonen"
+   "jobs": "Taken tonen",
+   "update_wordpress": "WordPress bijwerken",
+   "updateEffect": "Elke site krijgt alle updates van WordPress, de plug-ins en thema’s. Van sites met een back-upplan wordt eerst een back-up gemaakt. Sites zonder WordPress worden overgeslagen."
   },
   "sites.failures": {
    "title": "Eén item mislukt|{count} items mislukt"
@@ -6412,6 +6420,20 @@
    "single": "Sneltoetsen van een of twee letters",
    "singleText": "Zet ze uit als u de computer met uw stem bedient of vaak per ongeluk toetsen indrukt. Ctrl K werkt altijd.",
    "actions": "Overal"
+  },
+  "overview.arrange": {
+   "title": "Overzicht indelen",
+   "text": "Alleen voor deze browser. Open waarschuwingen staan altijd bovenaan.",
+   "numbers": "Cijfers",
+   "hardware": "Hardware",
+   "server": "Belasting van de server",
+   "jobs": "Recente taken",
+   "software": "Software",
+   "up": "{name} omhoog",
+   "down": "{name} omlaag",
+   "moved": "{name}: plaats {place} van {count}",
+   "usual": "Gebruikelijke volgorde",
+   "done": "Klaar"
   }
  },
  "server": {
@@ -8862,6 +8884,7 @@
   "This site doesn't run PHP.": "Deze site draait geen PHP.",
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "Deze site heeft een database. Een stagingkopie heeft een eigen database nodig, anders schrijft deze naar de live database.",
   "This site has no PHP or app to restart.": "Deze site heeft geen PHP of app om te herstarten.",
+  "This site has no WordPress that the panel knows of.": "Deze site heeft geen WordPress dat het paneel kent.",
   "This site has no backup target; choose one first.": "Deze site heeft geen back-updoel; kies er eerst een.",
   "This site has no backups, so there is no way back from this change.": "Deze site heeft geen back-ups, dus er is geen weg terug na deze wijziging.",
   "This site has no certificate.": "Deze site heeft geen certificaat.",

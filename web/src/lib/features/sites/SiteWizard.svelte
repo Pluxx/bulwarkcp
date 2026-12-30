@@ -10,6 +10,7 @@
   import { keys } from '#lib/keys.ts';
   import { queryClient } from '#lib/query.ts';
   import { allowed, feature, isCustomer, session } from '#lib/session.svelte.ts';
+  import { errorText } from '#lib/toast.svelte.ts';
   import Checkbox from '#lib/ui/Checkbox.svelte';
   import ErrorState from '#lib/ui/ErrorState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
@@ -28,16 +29,18 @@
   import { newAppDraft, type NewApp } from '../apps/app.ts';
   import FeatureGate from '../settings/FeatureGate.svelte';
   import AdminFields from './AdminFields.svelte';
-  import { appProblems, isApp, missingFor, phpFor } from './apps.ts';
+  import { APPS, appProblems, isApp, missingFor, phpFor } from './apps.ts';
   import DnsRecords from './DnsRecords.svelte';
   import { cleanDomain, hasAdmin, hasWww, isDomain, isPhp, isWildcard, newDraft, suggestName, toRequest, type Kind } from './draft.ts';
   import { sitesOptions } from './queries.ts';
   import { guardLeave } from './leave.ts';
   import { problemsOf, RANGES, toDraft } from './settings/form.ts';
   import { loginOf, started } from './started.svelte.ts';
+  import { withTemplate } from './template.ts';
   import { newSetup } from './wordpress.ts';
 
   const t = messages('sites.wizard', {
+    like: 'Settings like', usual: 'The usual ones', likeHelp: 'Takes over the PHP version and its settings, limits, caches, protection against too many requests and blocked addresses. Not the files, domains, passwords, allowed addresses, own nginx rules, cron jobs and variables.',
     apps: 'Install an app', own: 'Bring your own code', wordpress: 'WordPress', wordpressText: 'Blogs and small websites', typo3: 'TYPO3', typo3Text: 'Larger websites with several editors', drupal: 'Drupal', drupalText: 'Structured content and communities', symfony: 'Symfony', symfonyText: 'A new project for your own application', astro: 'Astro', astroText: 'A fast static site, built from code',
     php: 'Empty PHP site', phpText: 'Laravel or your own PHP code', static: 'Static files', staticText: 'HTML, or the build of a frontend', app: 'Node.js app', appText: 'Or Python, Go: anything that listens on a port', go: 'Go application', goText: 'In a container, from an image or a Git repository', proxy: 'Proxy', proxyText: 'Passes requests on to a port of this server',
     domain: 'Domain', domainHelp: 'Without https://. You can add more later.', yours: 'your domain', www: 'Send www.{domain} to {domain}', backup: 'Back up daily to {target}', target: 'Backup target',
@@ -91,9 +94,27 @@
   const missing = $derived(missingFor(draft.kind, system.data, draft.database).filter(({ id }) => !(databasesOff && id in ENGINES)));
   const setupKey = $derived(draft.kind === 'wordpress' ? 'wordpress' : 'setup');
 
+  /** Another site whose settings the new one starts with. */
+  let like = $state(0);
+  const serves = $derived(isApp(draft.kind) ? APPS[draft.kind].kind : draft.kind);
+  const models = $derived(customer || serves === 'proxy' ? [] : (sites.data ?? []).filter((site) => site.kind === serves && !site.container_app));
+  const model = createQuery(() => ({ queryKey: keys.sites.one(like), queryFn: () => ok(api.GET('/sites/{site_id}', { params: { path: { site_id: like } } })), enabled: like > 0 }));
+  const chosenModel = $derived(models.some(({ id }) => id === like));
+  const template = $derived(chosenModel ? model.data?.config : undefined);
+  $effect(() => {
+    if (!template) return;
+    draft.limits = { ...template.limits };
+    if (template.php_version) draft.php = template.php_version;
+    return () => { // another choice must not keep half of this one
+      draft.limits = newDraft().limits;
+      draft.php = '';
+    };
+  });
+
   const form = new Form(async () => {
     // Zeros: the server sets the limits of a customer's site.
     const body = toRequest({ ...draft, name, php, ...(customer && { limits: { memory_mb: 0, cpu_percent: 0, tasks: 0 } }) });
+    body.config = withTemplate(body.config, template);
     // The settings of PHP are left to the server, so they are no problem here.
     const problems = Object.entries(problemsOf(toDraft(body.config))).filter(([field]) => !field.startsWith('php.') && !(customer && field.startsWith('limits.')));
     const setup = isApp(draft.kind) ? Object.entries(appProblems(draft.kind, draft.setup)) : [];
@@ -179,6 +200,7 @@
   <Section folded title={t('more')} text={[name && `${t('name')}: ${name}`, isPhp(draft.kind) && php && `PHP ${php}`].filter(Boolean).join(', ')} reveal={MORE.some((field) => form.field(field))}>
     <div class="grid gap-4 p-4">
       <TextField label={t('name')} help={t('nameHelp')} bind:value={() => name, (value) => (ownName = value)} name="site-name" mono maxlength={24} class="max-w-md" autocomplete="off" autocapitalize="off" spellcheck={false} required error={form.field('name')} />
+      {#if models.length}<Select label={t('like')} help={t('likeHelp')} bind:value={like} options={[{ value: 0, label: t('usual') }, ...models.map(({ id, domain: label }) => ({ value: id, label }))]} class="max-w-md" error={chosenModel && model.isError ? errorText(model.error) : undefined} />{/if}
       {#if isPhp(draft.kind)}<Select label={t('phpVersion')} bind:value={() => php, (value) => (draft.php = value)} options={phpVersions.map((value) => ({ value, label: `PHP ${value}` }))} class="max-w-xs" required error={form.field('php_version')} />{/if}
       {#if draft.kind === 'php' || draft.kind === 'static'}<TextField label={t('docroot')} help={t('docrootHelp')} bind:value={draft.docroot} mono autocomplete="off" autocapitalize="off" spellcheck={false} class="max-w-md" error={form.field('docroot')} />{/if}
       {#if draft.kind === 'php'}<Checkbox label={t('front')} bind:checked={draft.frontController} />{/if}
@@ -197,7 +219,7 @@
 
   <div class="flex justify-end gap-2">
     <a class="btn btn-ghost" href="/sites">{t('cancel')}</a>
-    <SubmitButton label={t('create')} busy={form.busy} disabled={databasesOff || missing.length > 0 || Boolean(database !== 'none' && noDatabase)} />
+    <SubmitButton label={t('create')} busy={form.busy} disabled={databasesOff || (chosenModel && !template) || missing.length > 0 || Boolean(database !== 'none' && noDatabase)} />
   </div>
 </form>
 {/if}

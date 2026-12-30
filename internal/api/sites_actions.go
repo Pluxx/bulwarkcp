@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/store/db"
 )
@@ -48,6 +49,8 @@ func (s *Server) siteAction(ctx context.Context, id int64, action apigen.SiteAct
 	switch action {
 	case apigen.SiteActionInputActionBackup:
 		return s.backUpNow(ctx, id)
+	case apigen.SiteActionInputActionUpdateWordpress:
+		return s.updateAllOfWordPress(ctx, id)
 	case apigen.SiteActionInputActionRestart:
 		if err := s.canRestart(ctx, id); err != nil {
 			return apigen.JobRef{}, err
@@ -56,6 +59,17 @@ func (s *Server) siteAction(ctx context.Context, id int64, action apigen.SiteAct
 	}
 	on := action == apigen.SiteActionInputActionMaintenanceOn
 	return s.changeConfig(ctx, id, func(site db.Site) (apigen.SiteConfig, error) { return withMaintenance(site, on) })
+}
+
+func (s *Server) updateAllOfWordPress(ctx context.Context, id int64) (apigen.JobRef, error) {
+	site, err := s.appSite(ctx, id)
+	if err != nil {
+		return apigen.JobRef{}, err
+	}
+	if site.App != "wordpress" {
+		return apigen.JobRef{}, problem(http.StatusConflict, "conflict", "This site has no WordPress that the panel knows of.")
+	}
+	return s.enqueue(ctx, jobs.WordPressUpdatesSpec(site, "all"))
 }
 
 // canRestart refuses sites without a process of their own, and those that are switched off.

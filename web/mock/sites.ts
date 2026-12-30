@@ -145,9 +145,10 @@ export const siteHandlers = {
       const site = find(world.sites, id);
       const on = body.action === 'maintenance_on';
       const reason = body.action === 'restart' ? (site.state === 'suspended' ? 'This site is suspended. Resume it first.' : ['php', 'app'].includes(site.config.kind) ? '' : 'This site has no PHP or app to restart.')
-        : body.action === 'backup' ? '' : !!site.config.maintenance === on ? (on ? 'This site is in maintenance mode already.' : 'This site is not in maintenance mode.') : '';
+        
+        : body.action === 'update_wordpress' ? (site.app === 'wordpress' ? '' : 'This site has no WordPress that the panel knows of.') : body.action === 'backup' ? '' : !!site.config.maintenance === on ? (on ? 'This site is in maintenance mode already.' : 'This site is not in maintenance mode.') : '';
       if (reason) skipped.push({ site_id: id, reason });
-      else jobs.push(startJob(world, body.action === 'restart' ? 'site.restart' : body.action === 'backup' ? 'backup.run' : 'site.apply', `${body.action} ${site.name}`, { siteId: id, onDone: () => (body.action.startsWith('maintenance') && (site.config.maintenance = on), world.emit('site', { id }, id)) }));
+      else jobs.push(startJob(world, body.action === 'restart' ? 'site.restart' : body.action === 'backup' ? 'backup.run' : body.action === 'update_wordpress' ? 'site.wordpress_updates' : 'site.apply', `${body.action} ${site.name}`, { siteId: id, onDone: () => (body.action.startsWith('maintenance') && (site.config.maintenance = on), world.emit('site', { id }, id)) }));
     }
     return { jobs, skipped };
   },

@@ -2301,10 +2301,11 @@ func (e SiteState) Valid() bool {
 
 // Defines values for SiteActionInputAction.
 const (
-	SiteActionInputActionBackup         SiteActionInputAction = "backup"
-	SiteActionInputActionMaintenanceOff SiteActionInputAction = "maintenance_off"
-	SiteActionInputActionMaintenanceOn  SiteActionInputAction = "maintenance_on"
-	SiteActionInputActionRestart        SiteActionInputAction = "restart"
+	SiteActionInputActionBackup          SiteActionInputAction = "backup"
+	SiteActionInputActionMaintenanceOff  SiteActionInputAction = "maintenance_off"
+	SiteActionInputActionMaintenanceOn   SiteActionInputAction = "maintenance_on"
+	SiteActionInputActionRestart         SiteActionInputAction = "restart"
+	SiteActionInputActionUpdateWordpress SiteActionInputAction = "update_wordpress"
 )
 
 // Valid indicates whether the value is a known member of the SiteActionInputAction enum.
@@ -2317,6 +2318,8 @@ func (e SiteActionInputAction) Valid() bool {
 	case SiteActionInputActionMaintenanceOn:
 		return true
 	case SiteActionInputActionRestart:
+		return true
+	case SiteActionInputActionUpdateWordpress:
 		return true
 	default:
 		return false
@@ -9354,7 +9357,7 @@ type ServerInterface interface {
 	// CreateSite Create a site
 	// (POST /sites)
 	CreateSite(w http.ResponseWriter, r *http.Request)
-	// RunSiteAction Restart, back up or switch maintenance mode for several sites
+	// RunSiteAction Restart, back up, update WordPress or switch maintenance mode for several sites
 	// (POST /sites/actions)
 	RunSiteAction(w http.ResponseWriter, r *http.Request)
 	// ChangePhpVersion Use another PHP version for several sites
@@ -37147,7 +37150,7 @@ type StrictServerInterface interface {
 	// CreateSite Create a site
 	// (POST /sites)
 	CreateSite(ctx context.Context, request CreateSiteRequestObject) (CreateSiteResponseObject, error)
-	// RunSiteAction Restart, back up or switch maintenance mode for several sites
+	// RunSiteAction Restart, back up, update WordPress or switch maintenance mode for several sites
 	// (POST /sites/actions)
 	RunSiteAction(ctx context.Context, request RunSiteActionRequestObject) (RunSiteActionResponseObject, error)
 	// ChangePhpVersion Use another PHP version for several sites

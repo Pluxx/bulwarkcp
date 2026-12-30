@@ -1573,7 +1573,9 @@
    "noneFailed": "Ningún inicio de sesión fallido desde entonces",
    "signInsFailed": "1 inicio de sesión fallido desde entonces|{count} inicios de sesión fallidos desde entonces",
    "running": "{count} en ejecución",
-   "troubled": "{count} con problemas"
+   "troubled": "{count} con problemas",
+   "arrange": "Organizar el resumen",
+   "hidden": "Todos los bloques están ocultos."
   },
   "overview.factor": {
    "text": "Solo su contraseña protege este servidor. Con una clave de acceso o una aplicación de códigos, una contraseña robada no basta para entrar.",
@@ -2399,7 +2401,10 @@
    "noWildcard": "Introduzca un dominio sin comodín. Un administrador puede configurar uno.",
    "noAuto": "Los sitios nuevos no obtienen un certificado por sí solos; está desactivado en los ajustes. Puede solicitar uno en Certificados.",
    "go": "Aplicación Go",
-   "goText": "En un contenedor, desde una imagen o un repositorio Git"
+   "goText": "En un contenedor, desde una imagen o un repositorio Git",
+   "like": "Ajustes como",
+   "usual": "Los habituales",
+   "likeHelp": "Toma la versión de PHP y sus ajustes, los límites, las cachés, la protección contra demasiadas solicitudes y las direcciones bloqueadas. No los archivos, dominios, contraseñas, direcciones permitidas, reglas propias de nginx, tareas cron ni variables."
   },
   "sites.tile": {
    "failed": "No se pudo cargar",
@@ -3637,7 +3642,8 @@
    "restart": "Reiniciar…",
    "backup": "Hacer copia de seguridad…",
    "maintenanceOn": "Activar mantenimiento…",
-   "maintenanceOff": "Desactivar mantenimiento…"
+   "maintenanceOff": "Desactivar mantenimiento…",
+   "wordpress": "Actualizar WordPress…"
   },
   "sites.new": {
    "title": "Crear sitio",
@@ -6121,7 +6127,9 @@
    "started": "Iniciado para un sitio|Iniciado para {count} sitios",
    "nothing": "No se inició nada.",
    "skipped": "Estos sitios se omitieron:",
-   "jobs": "Mostrar tareas"
+   "jobs": "Mostrar tareas",
+   "update_wordpress": "Actualizar WordPress",
+   "updateEffect": "Cada sitio recibe todas las actualizaciones de WordPress, sus plugins y temas. Los sitios con plan de copias se guardan antes. Los sitios sin WordPress se omiten."
   },
   "sites.failures": {
    "title": "Una entrada falló|{count} entradas fallaron"
@@ -6412,6 +6420,20 @@
    "single": "Atajos de una o dos letras",
    "singleText": "Desactívelos si controla el ordenador por voz o pulsa teclas sin querer. Ctrl K funciona siempre.",
    "actions": "En todas partes"
+  },
+  "overview.arrange": {
+   "title": "Organizar el resumen",
+   "text": "Solo para este navegador. Las alertas abiertas siempre quedan arriba.",
+   "numbers": "Cifras",
+   "hardware": "Hardware",
+   "server": "Carga del servidor",
+   "jobs": "Tareas recientes",
+   "software": "Software",
+   "up": "Subir {name}",
+   "down": "Bajar {name}",
+   "moved": "{name}: puesto {place} de {count}",
+   "usual": "Orden habitual",
+   "done": "Listo"
   }
  },
  "server": {
@@ -8862,6 +8884,7 @@
   "This site doesn't run PHP.": "Este sitio no ejecuta PHP.",
   "This site has a database. A staging copy needs its own, or it would write to the live one.": "Este sitio tiene una base de datos. Una copia de staging necesita la suya, o escribiría en la de producción.",
   "This site has no PHP or app to restart.": "Este sitio no tiene PHP ni aplicación que reiniciar.",
+  "This site has no WordPress that the panel knows of.": "Este sitio no tiene ningún WordPress que el panel conozca.",
   "This site has no backup target; choose one first.": "Este sitio no tiene destino de copia de seguridad; elija uno primero.",
   "This site has no backups, so there is no way back from this change.": "Este sitio no tiene copias, así que no hay vuelta atrás de este cambio.",
   "This site has no certificate.": "Este sitio no tiene certificado.",
