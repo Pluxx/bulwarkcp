@@ -210,6 +210,7 @@
   :focus { outline: none; }
   /* One focus ring for everything: solid, in the text colour, never a glow. */
   :focus-visible { outline: 2px solid var(--o-focus); outline-offset: 2px; }
+  mark { background: var(--o-mark-soft); color: inherit; text-decoration: underline 2px var(--o-mark); text-underline-offset: 3px; }
   code, kbd, pre, samp { font-family: var(--o-font-mono); }
   a { color: inherit; text-decoration: none; }
   a, button, [role="button"], input, select, label, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -381,6 +382,10 @@
   .fill-bar > span { display: block; padding-inline: 7px; white-space: nowrap; }
   .fill-bar > span + span { position: absolute; inset: 0; background: var(--o-bar); color: #ffffff; transition: clip-path 1s var(--o-ease), background-color var(--o-fade); }
   .fill-bar.is-high > span + span { background: var(--o-bar-high); }
+  /* An estimate. The same in both themes; dark text on yellow and orange. */
+  .fill-bar.is-estimate-ok > span + span { background: #17692f; }
+  .fill-bar.is-estimate-tight > span + span { background: #f0c419; color: #14171c; }
+  .fill-bar.is-estimate-high > span + span { background: #ee7d16; color: #14171c; }
   @starting-style { .fill-bar > span + span { clip-path: inset(0 100% 0 0) !important; } }
   @media (forced-colors: active) { .fill-bar > span + span { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 

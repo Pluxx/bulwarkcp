@@ -293,6 +293,9 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 	if rules.StorageGID, err = storageGroup(); err != nil {
 		return err
 	}
+	if rules.Reviewer, err = reviewUID(); err != nil {
+		return err
+	}
 	if rules.Loopback, err = loopbackPorts(all, rules.Ports); err != nil {
 		return err
 	}

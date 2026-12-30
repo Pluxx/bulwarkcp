@@ -12,7 +12,7 @@
 
   const t = messages('shell.alerts', { none: 'No new alerts', fresh: '1 new alert|{count} new alerts', still: 'Nothing new. 1 alert is still open.|Nothing new. {count} alerts are still open.', readAll: 'Mark all as read', all: 'All alerts', calm: 'Everything is fine.', failed: 'Alerts could not be loaded', loading: 'Loading alerts', retry: 'Try again' });
   const alerts = createQuery(() => alertsOptions(true));
-  /** What was read stays on the overview and under Monitoring until it is solved. */
+  /** What was read stays under Monitoring until it is solved. */
   const fresh = $derived(alerts.data?.filter(({ read }) => !read) ?? []);
   const count = $derived(fresh.length);
   const open = $derived(alerts.data?.length ?? 0);

@@ -1,11 +1,11 @@
-# 49. A reviewer for coding workspaces (proposed, nothing built)
+# 49. A reviewer for coding workspaces (step 1 built in 0.1.35, with Claude Code)
 
 **Goal:** with one click, a second model checks what an agent changed. First step of the "studio"; asking from inside a console, a board, connections and a page of its own come later, each only if the step before proves useful.
 
 **Off by default, for each workspace.** Off means: no file, process or request. Part of the feature `coding`; no package is added. In code it is called `review`: "helper" already means the file helper of the agent.
 
 ## What a person sees
-1. **Workspace, Reviewer.** "Switch on" opens one dialog: which tool, its key, where the code goes. Time, calls a day and what to look for have values already.
+1. **Workspace settings, Reviewer.** "Switch on" opens one dialog: which tool, its key, where the code goes. Time, money, checks a day and what to look for have values already.
 2. **Git changes** gets the button "Have it checked".
 3. **While it works**, a line says so, with time and "Stop". The page can be closed.
 4. **The answer** is a list: place, what is wrong, how serious. "Send to the agent" shows the text first, then puts it into a console that waits for a message (Claude Code and Pi, as today); for all others there is "Copy".
@@ -14,7 +14,7 @@ Problems are named with the next step: key refused, limit reached, no memory, no
 ## Decision
 1. **One way to start it: the button.** Then the panel holds every limit itself: a job, a unit with an end, a counter in the database, an entry in the audit log. An agent that calls a reviewer by itself could change all of these, because it is the same user. That comes later, if wanted, and says so.
 2. **A unit of its own** in the slice of the workspace, with a name of its own, so that it counts as an awake console and the shared limit holds; the limit of the slice is set before each start, not only by a console. A second click is refused, never ends the first. "Stop" ends the unit; no process number is ever read from the workspace.
-3. **The settings are typed data** (tool from a fixed list, model, what to look for, minutes, calls), kept in the database of the panel. The key is sealed there and reaches the unit as a file in its private memory. Key, model and text are `secret` in the operation, none is an argument or in the log.
+3. **The settings are typed data** (tool from a fixed list, model, what to look for, minutes, calls), kept in the database of the panel. The key is sealed there and reaches the unit through its input; only the environment of the program inside has it. Key and text are `secret` in the operation, neither is an argument or in the log.
 4. **It works in an empty folder, with an empty home folder.** The project lies below in `src/`, the difference beside it. So no settings, instructions or sign-ins count, neither of the project nor of the workspace: a steered agent could have written those as well.
 5. **What goes into `src/`:** files that Git knows or would add. Not: links, submodules, repositories inside, binaries, files over 1 MB, `.env*`, keys, and settings and instructions of agents at any depth. **The difference leaves out the same files.** Both lie in the private memory of the unit up to 100 MB and are gone with it.
    Git runs without network first, as for "Git changes", with its programs for difference and text conversion off.
@@ -27,9 +27,12 @@ Problems are named with the next step: key refused, limit reached, no memory, no
 | Codex | its read-only mode needs a sandbox that workspaces keep closed | not at first |
 
 7. **An API key, no plan.** Anthropic lets people sign in to the unmodified program with their plan, but products must not pass requests through plans; OpenAI recommends keys for automation. A key also needs no home folder. The dialog says that it is billed apart from the plan.
-8. **Limits:** 10 minutes, 20 a day, one at a time for each workspace, at Claude Code an amount for each run. It starts only with the memory a console needs, and not below 4 GB.
+8. **Limits:** 10 minutes, 20 a day and 2 dollars for each run, all to be changed; one at a time on the whole server. It counts as an awake console and starts only with the memory a console needs. The floor of 4 GB that was planned is gone: in the VM with 3 GB a review took no more than a console does (137 MB for the program, with a fake model). Real work with a large project wasn't measured; the limit of the unit is that of a console.
 9. **Answers are data.** JSON with a schema and a size limit; the agent checks each field again, drops invisible and control characters, and the panel shows plain text. Only the newest answer of a project is kept, in the database of the panel, where the workspace can't change it. The text for the console begins with a fixed line that a second model claims this.
 10. **Not offered to AI access.** Switching on, changing, starting and sending need an administrator with a confirmed identity.
+
+**How the build differs from the plan.** The two units talk through a pipe, and the agent checks every name and size in between. The second unit has a system user of its own (`bulwarkcp-review`), because Claude Code needs `/proc` and doesn't start without it; so it sees no process of the workspace. The network table of the panel
+(`local-ports.tmpl`) lets this user reach the internet, and of this server only what everybody reaches at its public address (SSH and websites), nothing of its network. What counts as changed: everything since the branch on the server of the project, also commits; without such a server, everything since the last commit. At most 300 changed files and 400 KB of difference are shown, and the answer says if that was not all.
 
 **Tried:** a project with a hook and an MCP server in its settings. A plain `claude -p` ran both at once, without a question. With the options above (without `--safe-mode`) neither ran, a file outside the folder was refused, and there was no tool to write with.
 
@@ -56,6 +59,8 @@ A first version of this design was attacked by an independent reviewer on 30 Dec
 | Costs run away | Counter of the panel, minutes, an amount | The amount is an estimate of the tool |
 | It presses consoles or sites out of memory | Counts as a console, shared limit, ends first when memory runs out | Two awake consoles on 8 GB leave no room for it; the page says which to put to sleep |
 
+**The build was attacked, too** (30 December, 5 points, all fixed): a process of the workspace could keep a review from ending, answers were in the backups of the panel, and the file of a finding could hold any text. Now it is only a name that was sent.
+
 ## Later, planned along
 - **Step 1b:** a role "Second opinion" for one question, and `ask` for agents in a console.
 - **Step 2, board with fixed workflows:** To do, At work, In check, Waits for you, Done. The panel runs a fixed order of steps (build, check, correct, at most twice), each a unit of its own. A card starts only when a person says so. Merging stays with the person.
@@ -64,6 +69,6 @@ A first version of this design was attacked by an independent reviewer on 30 Dec
 No table or page for later steps is built in advance.
 
 ## With the build
-1. The trap test for both tools in the VM, with traps at the root, below and in the home folder, and absolute paths to sign-ins, variables and `/proc`.
-2. OpenCode with denied actions and nobody there: does it refuse or wait? If it waits, step 1 comes with Claude Code alone.
-3. Memory at real work, for the limit of 4 GB.
+1. Done for Claude Code: `reviewer` in `test/vm/scenario.py`. The real program talks to a fake model that was steered and asks for `/etc/passwd`, `/proc/self/environ`, variables of the workspace, `.env`, a shell, writing and the web. Traps lie at the root, below and in the home folder.
+2. Open: OpenCode with denied actions and nobody there: does it refuse or wait? Until then Claude Code is the only one.
+3. Memory at real work with a large project, and a run with a real key inside the panel.

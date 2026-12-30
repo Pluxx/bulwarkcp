@@ -175,6 +175,9 @@ func (s *Server) DeleteWorkspace(ctx context.Context, in apigen.DeleteWorkspaceR
 		if _, err := q.SetWorkspaceState(ctx, db.SetWorkspaceStateParams{State: jobs.WorkspaceDeleting, ID: row.ID}); err != nil {
 			return 0, err
 		}
+		if err := jobs.CancelReviews(ctx, q, row.ID); err != nil {
+			return 0, err
+		}
 		return s.enqueueIn(ctx, q, jobs.WorkspaceSpec(row, true))
 	})
 	return apigen.DeleteWorkspace202JSONResponse(ref), err

@@ -39,6 +39,8 @@ type LocalPorts struct {
 	Loopback []OwnedPort
 	// StorageGID is the group of root's processes that talk to backup storages; 0: there are none.
 	StorageGID int
+	// Reviewer runs the second model that reads code of workspaces, with the internet and nothing else; 0: there is none.
+	Reviewer int
 	// SSH has the ports of sshd, also those of a change that waits.
 	SSH []int
 }
@@ -107,6 +109,9 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 		if uid <= 0 || uid > 1<<31 {
 			return File{}, fmt.Errorf("not the user ID of a workspace: %d", uid)
 		}
+	}
+	if p.Reviewer < 0 {
+		return File{}, fmt.Errorf("not a user: %d", p.Reviewer)
 	}
 	if p.StorageGID < 0 {
 		return File{}, fmt.Errorf("not a group: %d", p.StorageGID)

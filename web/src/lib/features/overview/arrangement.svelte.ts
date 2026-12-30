@@ -1,5 +1,5 @@
 const KEY = 'bcp.overview';
-/** In their usual order. Open alerts are not among them: they always stay on top. */
+/** In their usual order. */
 export const BLOCKS = ['numbers', 'hardware', 'server', 'jobs', 'software'] as const;
 export type Block = (typeof BLOCKS)[number];
 type Placed = { block: Block; shown: boolean };

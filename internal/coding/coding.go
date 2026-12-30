@@ -156,3 +156,10 @@ func LimitsFor(totalMB int) Limits {
 	most := min(totalMB/4, 4096)
 	return Limits{All: totalMB / 2, High: most * 3 / 4, Max: most, Reserve: most * 3 / 4, Awake: max(1, totalMB/2/max(most, 1))}
 }
+
+// ReviewFocus is what a reviewer looks for unless a person says something else.
+const ReviewFocus = `- Mistakes that make it work wrongly, also in rare cases and after errors
+- Security holes, and missing checks of what comes from outside
+- Data that gets lost or damaged
+- Things that worked before and no longer do
+Not style, names or taste.`

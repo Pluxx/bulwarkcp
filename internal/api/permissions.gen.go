@@ -150,6 +150,8 @@ var permissions = map[string]Permission{
 	"GetPushKey":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Key with which a browser subscribes to notifications", Route: "GET /account/notifications"},
 	"GetQuota":                 {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "quota", Summary: "Limits in the file system", Route: "GET /system/quota"},
 	"GetRepair":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "What the last look found", Route: "GET /repair"},
+	"GetReview":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "What the reviewer said last about a project", Route: "GET /coding/workspaces/{id}/git/review"},
+	"GetReviewer":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "The second model that checks the projects of a workspace", Route: "GET /coding/workspaces/{id}/reviewer"},
 	"GetRevision":              {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Settings before and after a change", Route: "GET /revisions/{id}"},
 	"GetSSH":                   {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "How people sign in over SSH", Route: "GET /system/ssh"},
 	"GetSecurityReport":        {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Security checks", Route: "GET /security"},
@@ -283,6 +285,7 @@ var permissions = map[string]Permission{
 	"RemoveFiles":              {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Move several entries of a folder to the trash, or delete them for good", Route: "POST /sites/{site_id}/files/remove", MaxBody: 262144, Body: shapeRemoveFilesInput},
 	"RemoveModule":             {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove a module. Stacks keep what it has set", Route: "DELETE /modules/{module}"},
 	"RemovePack":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Remove an optional package with its keys, consents and settings", Route: "DELETE /packs/{name}"},
+	"RemoveReviewer":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Switch the reviewer off and delete its key", Route: "DELETE /coding/workspaces/{id}/reviewer"},
 	"RemoveSiteCertificate":    {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Run a site without a certificate", Route: "DELETE /sites/{site_id}/certificate"},
 	"RenameFile":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Move or rename", Route: "POST /sites/{site_id}/files/rename", Body: shapeRenameInput},
 	"RenewCertificate":         {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: false, Write: true, Tier: "change", Feature: "", Summary: "Renew now", Route: "POST /certificates/{id}/renew"},
@@ -338,6 +341,7 @@ var permissions = map[string]Permission{
 	"SetMail":                  {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "mail", Summary: "Change the mail provider", Route: "PUT /mail", Body: shapeMailInput},
 	"SetPanelBackup":           {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change the backup plan of the panel", Route: "PUT /panel-backup", Body: shapePanelBackupPlan},
 	"SetPanelUpdatePlan":       {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change automatic panel updates", Route: "PUT /system/panel-update", Body: shapePanelUpdatePlan},
+	"SetReviewer":              {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Switch the reviewer on, or change it. Its key is never shown again", Route: "PUT /coding/workspaces/{id}/reviewer", Body: shapeReviewerInput},
 	"SetServerTraffic":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Count the traffic of the server by month", Route: "PUT /metrics/traffic", Body: shapeTrafficPlan},
 	"SetSiteAlertMute":         {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Hold back the messages of the alerts of one site for a while", Route: "PUT /sites/{site_id}/alert-mute", Body: shapeAlertMuteInput},
 	"SetSiteError":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "errors", Summary: "Mark an error as open, done or ignored", Route: "PUT /sites/{site_id}/errors/{error_id}", Body: shapeSiteErrorInput},
@@ -366,6 +370,7 @@ var permissions = map[string]Permission{
 	"StartPanelUpdate":         {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Update the panel now", Route: "POST /system/panel-update", Body: shapePanelUpdateInput},
 	"StartProbe":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Measure disk and network again and again for some days", Route: "PUT /system/probe", Body: shapeProbeInput},
 	"StartRepair":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Compare services, files and sites with the settings of the panel, and put right what differs if asked", Route: "POST /repair", Body: shapeRepairInput},
+	"StartReview":              {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Have the changes of a project checked that are not pushed yet", Route: "POST /coding/workspaces/{id}/git/review", Body: shapePointInput},
 	"StopProbe":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Stop the repeated measurements", Route: "DELETE /system/probe"},
 	"StreamConsole":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Output of a console; the console goes on when this stream ends", Route: "GET /coding/consoles/{id}/terminal/{terminal}"},
 	"StreamEvents":             {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Live events (SSE)", Route: "GET /events"},
@@ -669,6 +674,10 @@ var shapeRepositoryInput = &shape{Fields: map[string]*shape{"address": {Max: 500
 var shapeRestoreInput = &shape{Fields: map[string]*shape{"databases": {}, "files": {}, "in_place": {}, "path": {Max: 1024}, "place": {Enum: []string{"first", "second"}}, "snapshot": {Max: 64}}}
 
 var shapeRestorePointInput = &shape{Fields: map[string]*shape{"folder": {Max: 200}, "number": {Min: 1, Max: 100000000000, Number: true}}}
+
+var shapeReviewModel = &shape{Enum: []string{"haiku", "sonnet", "opus"}}
+
+var shapeReviewerInput = &shape{Fields: map[string]*shape{"budget_usd": {Min: 1, Max: 20, Number: true}, "daily": {Min: 1, Max: 100, Number: true}, "focus": {Max: 2000}, "key": {Max: 1000}, "minutes": {Min: 1, Max: 30, Number: true}, "model": shapeReviewModel, "tool": {Enum: []string{"claude-code"}}}}
 
 var shapeServiceAction = &shape{Fields: map[string]*shape{"action": {Enum: []string{"start", "stop", "restart", "reload"}}, "service": {Max: 40}}}
 

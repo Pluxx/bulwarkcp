@@ -239,6 +239,20 @@ test('app that the first visitor owns: warning before and after creating it', as
   await expect(warning).toHaveCount(0);
 });
 
+test('memory of an app compared with what the server has free', async ({ page, start }) => {
+  await start();
+  await page.goto('/docker/new');
+  await expect(page.getByRole('link', { name: /Uptime Kuma.*Fits well · .* of 41\.4 GiB free memory/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.goto('/docker/new?app=umami');
+  const memory = page.getByLabel('Memory in MB');
+  await memory.fill('30000');
+  await expect(page.getByText('Tight', { exact: true })).toBeVisible();
+  await memory.fill('60000');
+  await expect(page.getByText('Likely too much', { exact: true })).toBeVisible();
+  await expectAccessible(page);
+});
+
 test('app with a generated password leads to "Show passwords"', async ({ page, start }) => {
   await start();
   await page.goto('/docker/new?app=umami');

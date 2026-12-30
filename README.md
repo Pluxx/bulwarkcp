@@ -98,7 +98,7 @@ Not included: mail server, DNS server, billing and reseller accounts, several se
 | **Interface** | Light and dark, on phones too, there also as an app on the home screen, usable with the keyboard alone and with shortcuts, notifications in the browser if you want them, built for WCAG 2.2 AA. Ten languages |
 | **Log check** ○ | Compares sign-ins, errors and typical attacks with the usual numbers of your server. Works without AI |
 | **LLM Module** ○ | A package of its own for Claude, Gemini, OpenAI, Mistral, DeepSeek or your own model: an assistant, and a second opinion for the log check |
-| **Coding agents** ○ | Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in consoles that go on when you close the browser. Clone a project, see what the agent changed, commit and push, or go back to a restore point. Each workspace has a user of its own and sees no site; you install only the agents you want and sign in with your own account |
+| **Coding agents** ○ | Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in consoles that go on when you close the browser. Clone a project, see what the agent changed, commit and push, or go back to a restore point. A second model can check the changes for mistakes, if you switch it on. Each workspace has a user of its own and sees no site; you install only the agents you want and sign in with your own account |
 | **Access for AI apps** ○ | Your AI app works with the panel over SSH or the web (MCP). Changes wait for your approval |
 | **Modules** ○ | Small scripts in a sandbox that only propose changes. The first ones [find mods](modules/minecraft-mods.star) and manage players for Minecraft |
 

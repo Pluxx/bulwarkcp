@@ -9,6 +9,45 @@ import (
 	"context"
 )
 
+const activeReviews = `-- name: ActiveReviews :many
+SELECT r.workspace_id, r.job_folder, j.id AS job_id, j.state FROM coding_reviewers r JOIN jobs j ON j.id = r.job_id AND j.kind = 'coding.review' AND j.state IN ('queued', 'running')
+`
+
+type ActiveReviewsRow struct {
+	WorkspaceID int64
+	JobFolder   string
+	JobID       int64
+	State       string
+}
+
+func (q *Queries) ActiveReviews(ctx context.Context) ([]ActiveReviewsRow, error) {
+	rows, err := q.db.QueryContext(ctx, activeReviews)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActiveReviewsRow{}
+	for rows.Next() {
+		var i ActiveReviewsRow
+		if err := rows.Scan(
+			&i.WorkspaceID,
+			&i.JobFolder,
+			&i.JobID,
+			&i.State,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const claimCodingPlanStop = `-- name: ClaimCodingPlanStop :execrows
 UPDATE coding_plans SET stop_at = 0 WHERE console_id = ? AND stop_at = ?
 `
@@ -20,6 +59,24 @@ type ClaimCodingPlanStopParams struct {
 
 func (q *Queries) ClaimCodingPlanStop(ctx context.Context, arg ClaimCodingPlanStopParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, claimCodingPlanStop, arg.ConsoleID, arg.StopAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const countReview = `-- name: CountReview :execrows
+UPDATE coding_reviewers SET runs = CASE WHEN day = ?1 THEN runs + 1 ELSE 1 END, day = ?1
+WHERE workspace_id = ?2 AND (day <> ?1 OR runs < daily)
+`
+
+type CountReviewParams struct {
+	Today       string
+	WorkspaceID int64
+}
+
+func (q *Queries) CountReview(ctx context.Context, arg CountReviewParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, countReview, arg.Today, arg.WorkspaceID)
 	if err != nil {
 		return 0, err
 	}
@@ -87,6 +144,24 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 	return i, err
 }
 
+const deleteAllReviewers = `-- name: DeleteAllReviewers :exec
+DELETE FROM coding_reviewers
+`
+
+func (q *Queries) DeleteAllReviewers(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllReviewers)
+	return err
+}
+
+const deleteAllReviews = `-- name: DeleteAllReviews :exec
+DELETE FROM coding_reviews
+`
+
+func (q *Queries) DeleteAllReviews(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllReviews)
+	return err
+}
+
 const deleteAllWorkspaces = `-- name: DeleteAllWorkspaces :exec
 DELETE FROM coding_workspaces
 `
@@ -102,6 +177,24 @@ DELETE FROM coding_consoles WHERE id = ?
 
 func (q *Queries) DeleteConsole(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteConsole, id)
+	return err
+}
+
+const deleteReviewer = `-- name: DeleteReviewer :exec
+DELETE FROM coding_reviewers WHERE workspace_id = ?
+`
+
+func (q *Queries) DeleteReviewer(ctx context.Context, workspaceID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteReviewer, workspaceID)
+	return err
+}
+
+const deleteReviews = `-- name: DeleteReviews :exec
+DELETE FROM coding_reviews WHERE workspace_id = ?
+`
+
+func (q *Queries) DeleteReviews(ctx context.Context, workspaceID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteReviews, workspaceID)
 	return err
 }
 
@@ -169,6 +262,58 @@ func (q *Queries) GetConsole(ctx context.Context, id int64) (GetConsoleRow, erro
 		&i.Task,
 		&i.Workspace,
 		&i.WorkspaceState,
+	)
+	return i, err
+}
+
+const getReview = `-- name: GetReview :one
+SELECT workspace_id, folder, tool, model, at, seconds, cost_cents, files, left_out, cut, findings FROM coding_reviews WHERE workspace_id = ? AND folder = ?
+`
+
+type GetReviewParams struct {
+	WorkspaceID int64
+	Folder      string
+}
+
+func (q *Queries) GetReview(ctx context.Context, arg GetReviewParams) (CodingReview, error) {
+	row := q.db.QueryRowContext(ctx, getReview, arg.WorkspaceID, arg.Folder)
+	var i CodingReview
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.Folder,
+		&i.Tool,
+		&i.Model,
+		&i.At,
+		&i.Seconds,
+		&i.CostCents,
+		&i.Files,
+		&i.LeftOut,
+		&i.Cut,
+		&i.Findings,
+	)
+	return i, err
+}
+
+const getReviewer = `-- name: GetReviewer :one
+SELECT workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily, day, runs, job_id, job_folder FROM coding_reviewers WHERE workspace_id = ?
+`
+
+func (q *Queries) GetReviewer(ctx context.Context, workspaceID int64) (CodingReviewer, error) {
+	row := q.db.QueryRowContext(ctx, getReviewer, workspaceID)
+	var i CodingReviewer
+	err := row.Scan(
+		&i.WorkspaceID,
+		&i.Tool,
+		&i.Model,
+		&i.KeyEnc,
+		&i.Focus,
+		&i.Minutes,
+		&i.BudgetUsd,
+		&i.Daily,
+		&i.Day,
+		&i.Runs,
+		&i.JobID,
+		&i.JobFolder,
 	)
 	return i, err
 }
@@ -349,6 +494,46 @@ func (q *Queries) ListConsoles(ctx context.Context) ([]CodingConsole, error) {
 	return items, nil
 }
 
+const listReviewers = `-- name: ListReviewers :many
+SELECT workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily, day, runs, job_id, job_folder FROM coding_reviewers
+`
+
+func (q *Queries) ListReviewers(ctx context.Context) ([]CodingReviewer, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CodingReviewer{}
+	for rows.Next() {
+		var i CodingReviewer
+		if err := rows.Scan(
+			&i.WorkspaceID,
+			&i.Tool,
+			&i.Model,
+			&i.KeyEnc,
+			&i.Focus,
+			&i.Minutes,
+			&i.BudgetUsd,
+			&i.Daily,
+			&i.Day,
+			&i.Runs,
+			&i.JobID,
+			&i.JobFolder,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkspaces = `-- name: ListWorkspaces :many
 SELECT id, name, state, last_error, created_at FROM coding_workspaces ORDER BY name
 `
@@ -392,6 +577,41 @@ func (q *Queries) MarkConsoleStarted(ctx context.Context, id int64) (int64, erro
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const saveReview = `-- name: SaveReview :exec
+INSERT OR REPLACE INTO coding_reviews (workspace_id, folder, tool, model, at, seconds, cost_cents, files, left_out, cut, findings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type SaveReviewParams struct {
+	WorkspaceID int64
+	Folder      string
+	Tool        string
+	Model       string
+	At          int64
+	Seconds     int64
+	CostCents   int64
+	Files       int64
+	LeftOut     int64
+	Cut         int64
+	Findings    string
+}
+
+func (q *Queries) SaveReview(ctx context.Context, arg SaveReviewParams) error {
+	_, err := q.db.ExecContext(ctx, saveReview,
+		arg.WorkspaceID,
+		arg.Folder,
+		arg.Tool,
+		arg.Model,
+		arg.At,
+		arg.Seconds,
+		arg.CostCents,
+		arg.Files,
+		arg.LeftOut,
+		arg.Cut,
+		arg.Findings,
+	)
+	return err
 }
 
 const setCodingPlan = `-- name: SetCodingPlan :exec
@@ -461,6 +681,52 @@ func (q *Queries) SetConsoleStarted(ctx context.Context, id int64) (int64, error
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setReviewJob = `-- name: SetReviewJob :exec
+UPDATE coding_reviewers SET job_id = ?, job_folder = ? WHERE workspace_id = ?
+`
+
+type SetReviewJobParams struct {
+	JobID       int64
+	JobFolder   string
+	WorkspaceID int64
+}
+
+func (q *Queries) SetReviewJob(ctx context.Context, arg SetReviewJobParams) error {
+	_, err := q.db.ExecContext(ctx, setReviewJob, arg.JobID, arg.JobFolder, arg.WorkspaceID)
+	return err
+}
+
+const setReviewer = `-- name: SetReviewer :exec
+INSERT INTO coding_reviewers (workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (workspace_id) DO UPDATE SET tool = excluded.tool, model = excluded.model, key_enc = excluded.key_enc, focus = excluded.focus,
+    minutes = excluded.minutes, budget_usd = excluded.budget_usd, daily = excluded.daily
+`
+
+type SetReviewerParams struct {
+	WorkspaceID int64
+	Tool        string
+	Model       string
+	KeyEnc      []byte
+	Focus       string
+	Minutes     int64
+	BudgetUsd   int64
+	Daily       int64
+}
+
+func (q *Queries) SetReviewer(ctx context.Context, arg SetReviewerParams) error {
+	_, err := q.db.ExecContext(ctx, setReviewer,
+		arg.WorkspaceID,
+		arg.Tool,
+		arg.Model,
+		arg.KeyEnc,
+		arg.Focus,
+		arg.Minutes,
+		arg.BudgetUsd,
+		arg.Daily,
+	)
+	return err
 }
 
 const setWorkspaceState = `-- name: SetWorkspaceState :execrows

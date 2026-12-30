@@ -232,7 +232,7 @@ func (w *Worker) start(ctx context.Context, wg *sync.WaitGroup, freed chan<- str
 		w.running[job.ID] = cancel
 		w.mu.Unlock()
 		wg.Go(func() {
-			w.execute(jobCtx, job)
+			w.work(ctx, jobCtx, job)
 			cancel(nil)
 			w.mu.Lock()
 			delete(w.running, job.ID)
@@ -263,13 +263,22 @@ func (w *Worker) cancelRequested(ctx context.Context) error {
 	return err
 }
 
-func (w *Worker) execute(ctx context.Context, job db.Job) {
+// work measures with the context of the worker: canceling a copy must not cancel its measurement, but the end of the worker does.
+func (w *Worker) work(ctx, jobCtx context.Context, job db.Job) {
+	if job, stopped := w.execute(jobCtx, job); !stopped {
+		measureAfter(ops.WithActor(ctx, job.Actor), w.Deps, job)
+	}
+}
+
+// execute returns the finished job, and whether the worker is about to end.
+func (w *Worker) execute(ctx context.Context, job db.Job) (finished db.Job, stopped bool) {
 	r := &Run{Deps: w.Deps, Job: job}
 	PublishJob(ctx, w.Store, job)
 	ctx = history.By(ops.WithActor(ctx, job.Actor), job.Actor)
 	ctx = ops.WithLog(ctx, func(line string) { r.Printf("%s", line) })
 	err := w.call(ctx, r)
-	canceled, stopped := ctx.Err() != nil, stopping(ctx) // before the log is written, which takes a moment
+	canceled := ctx.Err() != nil // before the log is written, which takes a moment
+	stopped = stopping(ctx)
 	if err != nil && stopped {
 		r.Printf("%v", err)
 	}
@@ -289,11 +298,7 @@ func (w *Worker) execute(ctx context.Context, job db.Job) {
 		job.State, job.Error = "failed", err.Error()
 	}
 	w.finish(job)
-	if !stopped { // canceling a copy must not cancel its measurement
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), measureLimit)
-		defer cancel()
-		measureAfter(ctx, w.Deps, job)
-	}
+	return job, stopped
 }
 
 const (

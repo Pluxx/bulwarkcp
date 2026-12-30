@@ -53,6 +53,22 @@ function setupOf({ world, params }: Call) {
   const workspace = find(stateOf(world).workspaces, params.id);
   return setups.get(workspace) ?? setups.set(workspace, { variables: ['SHOP_API_KEY'], instructions: { text: 'Write tests for every change.', own: ['Codex'] } }).get(workspace)!;
 }
+const DEFAULT_FOCUS = 'Mistakes that break something, security holes, missing tests. No remarks on style.';
+const newReviewer = () => ({
+  set: { enabled: false, tool: 'claude-code', model: 'sonnet', focus: DEFAULT_FOCUS, minutes: 10, budget_usd: 2, daily: 20 } as Omit<S['Reviewer'], 'default_focus' | 'used_today' | 'busy'>,
+  key: '', used: 0, job: 0, folder: '', answers: new Map<string, Omit<S['Review'], 'job_id'>>(),
+});
+const reviewers = new WeakMap<S['CodingWorkspace'], ReturnType<typeof newReviewer>>();
+function reviewerOf({ world, params }: Pick<Call, 'world' | 'params'>) {
+  const workspace = find(stateOf(world).workspaces, params.id);
+  return reviewers.get(workspace) ?? reviewers.set(workspace, newReviewer()).get(workspace)!;
+}
+const runs = (world: World, job: number) => world.jobs.some(({ id, state }) => id === job && (state === 'queued' || state === 'running'));
+const FINDINGS: S['ReviewFinding'][] = [
+  { file: 'README.md', line: 0, severity: 'small', problem: 'The readme doesn’t mention the new option.' },
+  { file: 'src/index.js', line: 48, severity: 'serious', problem: 'A negative number of items is accepted, so the total can go below zero. See <a href="https://example.com">here</a>.' },
+  { file: 'src/a-long-folder-name/another-long-folder-name/coupon-validation.js', line: 21, severity: 'medium', problem: 'A coupon that expired today stays valid until midnight UTC, not in the time zone of the shop.' },
+];
 const cleaned = new WeakSet<Call['world']>();
 const gits = new WeakMap<S['CodingWorkspace'], { folders: string[]; status: S['GitStatus']; points: S['GitPoint'][] }>();
 function gitOf({ world, params }: Call) {
@@ -148,6 +164,40 @@ export const codingHandlers = {
   getWorkspaceDisk: ({ world }) => ({ bytes: 3 * 1024 ** 3, cache_bytes: cleaned.has(world) ? 0 : 900 * 1024 ** 2 }),
   cleanWorkspace({ world }) {
     cleaned.add(world);
+  },
+  getReviewer(call): S['Reviewer'] {
+    const { set, used, job } = reviewerOf(call);
+    return { ...set, default_focus: DEFAULT_FOCUS, used_today: used, busy: runs(call.world, job) };
+  },
+  setReviewer(call) {
+    const reviewer = reviewerOf(call);
+    const { key = '', ...set } = call.body as S['ReviewerInput'];
+    if (!key && !reviewer.key) throw new MockError(422, 'invalid', 'Enter the API key.', 'key');
+    reviewer.key = key || reviewer.key;
+    reviewer.set = { ...set, enabled: true };
+  },
+  removeReviewer(call) {
+    reviewers.delete(find(stateOf(call.world).workspaces, call.params.id));
+  },
+  getReview(call): S['Review'] {
+    const { job, folder, answers } = reviewerOf(call);
+    const wanted = call.query.get('folder') ?? '';
+    const none = { at: 0, model: '', seconds: 0, cost_cents: 0, files: 0, left_out: 0, cut: false, findings: [] };
+    return { ...none, ...answers.get(wanted), job_id: folder === wanted && runs(call.world, job) ? job : 0 };
+  },
+  startReview(call) {
+    const { world } = call;
+    const reviewer = reviewerOf(call);
+    const { folder } = call.body as S['PointInput'];
+    if (!reviewer.set.enabled) throw new MockError(409, 'conflict', 'Switch on the reviewer first.');
+    if (runs(world, reviewer.job)) throw new MockError(409, 'conflict', 'A review is running already. There is only one at a time on this server.');
+    if (reviewer.used >= reviewer.set.daily) throw new MockError(409, 'conflict', `The reviewer has reached its ${reviewer.set.daily} checks for today. You can raise the limit in the workspace settings.`);
+    const { changes } = gitOf(call).status;
+    const onDone = () => void reviewer.answers.set(folder, { at: world.now(), model: reviewer.set.model, seconds: 48, cost_cents: 34, files: 42, left_out: 3, cut: false, findings: changes.length ? FINDINGS : [] });
+    const refused = reviewer.key === 'refused' && 'The API key was refused. Enter a new one in the workspace settings.';
+    const started = startJob(world, 'coding.review', `Check ${folder} in demo`, { pace: 500, onDone, ...(refused && { fails: refused }) });
+    Object.assign(reviewer, { used: reviewer.used + 1, job: started.job_id, folder });
+    return started;
   },
   listGitPoints: (call) => gitOf(call).points,
   createGitPoint(call) {

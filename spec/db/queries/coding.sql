@@ -47,3 +47,30 @@ UPDATE coding_plans SET stop_at = 0 WHERE console_id = ? AND stop_at = ?;
 INSERT INTO coding_plans (console_id, enabled, days, minute, task, limit_minutes, done_at, stop_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 -- name: MarkConsoleStarted :execrows
 UPDATE coding_consoles SET started = 1 WHERE id = ?;
+-- name: GetReviewer :one
+SELECT * FROM coding_reviewers WHERE workspace_id = ?;
+-- name: ListReviewers :many
+SELECT * FROM coding_reviewers;
+-- name: SetReviewer :exec
+INSERT INTO coding_reviewers (workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (workspace_id) DO UPDATE SET tool = excluded.tool, model = excluded.model, key_enc = excluded.key_enc, focus = excluded.focus,
+    minutes = excluded.minutes, budget_usd = excluded.budget_usd, daily = excluded.daily;
+-- name: DeleteReviewer :exec
+DELETE FROM coding_reviewers WHERE workspace_id = ?;
+-- name: DeleteAllReviewers :exec
+DELETE FROM coding_reviewers;
+-- name: CountReview :execrows
+UPDATE coding_reviewers SET runs = CASE WHEN day = sqlc.arg(today) THEN runs + 1 ELSE 1 END, day = sqlc.arg(today)
+WHERE workspace_id = sqlc.arg(workspace_id) AND (day <> sqlc.arg(today) OR runs < daily);
+-- name: SetReviewJob :exec
+UPDATE coding_reviewers SET job_id = ?, job_folder = ? WHERE workspace_id = ?;
+-- name: ActiveReviews :many
+SELECT r.workspace_id, r.job_folder, j.id AS job_id, j.state FROM coding_reviewers r JOIN jobs j ON j.id = r.job_id AND j.kind = 'coding.review' AND j.state IN ('queued', 'running');
+-- name: GetReview :one
+SELECT * FROM coding_reviews WHERE workspace_id = ? AND folder = ?;
+-- name: SaveReview :exec
+INSERT OR REPLACE INTO coding_reviews (workspace_id, folder, tool, model, at, seconds, cost_cents, files, left_out, cut, findings) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+-- name: DeleteAllReviews :exec
+DELETE FROM coding_reviews;
+-- name: DeleteReviews :exec
+DELETE FROM coding_reviews WHERE workspace_id = ?;

@@ -35,7 +35,7 @@ vm=bcp-$name
 incus file push --quiet "$old" "$vm/root/old.deb"
 incus file push --quiet "$previous" "$vm/root/previous.deb"
 incus file push --quiet "$new" "$vm/root/new.deb"
-for file in "$root"/packaging/install.sh "$root"/test/vm/{scenario,fake_cloud,fake_mail,minecraft_player}.py; do
+for file in "$root"/packaging/install.sh "$root"/test/vm/{scenario,fake_cloud,fake_model,fake_mail,minecraft_player}.py; do
     incus file push --quiet "$file" "$vm/root/${file##*/}"
 done
 # As in test/vm/run, without its output: the old version is not what is tested.

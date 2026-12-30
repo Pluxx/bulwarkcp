@@ -5,17 +5,21 @@ import collections
 import hashlib
 import http.server
 import json
+import os
 import re
+import socket
 import ssl
 import subprocess
 import threading
 import time
 import urllib.parse
 
+import fake_model
+
 ADDRESS, PORT = "10.99.8.9", 9443  # not on loopback, which the panel refuses for backups
 PUBLIC = "203.0.113.9"  # for documentation (RFC 5737), so outside validate.ClosedNetworks: what reads a drive may reach it, but not ADDRESS
 S3 = "s3.fake.test"  # "rclone serve s3" answers there, with the same certificate
-HOSTS = ["oauth2.googleapis.com", "www.googleapis.com", "login.microsoftonline.com", "graph.microsoft.com"]
+HOSTS = ["oauth2.googleapis.com", "www.googleapis.com", "login.microsoftonline.com", "graph.microsoft.com", fake_model.HOST]
 FOLDER = "application/vnd.google-apps.folder"
 DOCUMENT = "application/vnd.google-apps.document"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -82,6 +86,7 @@ class FakeCloud:
         self.email = ""
         self.scope = ""  # what the person allowed; empty: what backups ask for
         self.revoked = []
+        self.model = None  # see fake_model.py
         self.servers = []
         self.visits = collections.Counter()  # connections by the address they went to
         self.held = ""  # of the file with this name only the first part arrives until let_go is set
@@ -106,6 +111,7 @@ class FakeCloud:
         rules = "\n".join(f"ip daddr {a} tcp dport 443 dnat to {a}:{PORT}" for a in (ADDRESS, PUBLIC))
         subprocess.run(["nft", "-f", "-"], input=f"table ip fakecloud {{\nchain out {{\ntype nat hook output priority -100;\n{rules}\n}}\n}}\n", text=True, check=True)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.context = context
         context.load_cert_chain("/usr/local/share/ca-certificates/fake-cloud.crt", folder + "/key.pem")
 
         class Handler(Requests):
@@ -118,11 +124,33 @@ class FakeCloud:
             threading.Thread(target=server.serve_forever, daemon=True).start()
             self.servers.append(server)
 
+    def answer_outside(self, address):
+        """The same on port 443 of a network of its own, for programs that may reach no other port of this server."""
+        for command in ("netns add fakecloud", "link add fakecloud0 type veth peer name eth0 netns fakecloud", "address add 198.51.100.1/32 dev fakecloud0", "link set fakecloud0 up",
+                        "-n fakecloud link set eth0 up", f"-n fakecloud address add {address}/32 dev eth0", "-n fakecloud route add 198.51.100.1 dev eth0", f"route add {address} dev fakecloud0 src 198.51.100.1"):
+            subprocess.run(["ip", *command.split()], check=True)
+        made = []
+
+        def listen():  # a socket stays in the network that its thread was in
+            with open("/run/netns/fakecloud") as network:
+                os.setns(network.fileno(), os.CLONE_NEWNET)
+            made.append(socket.create_server((address, 443)))
+
+        thread = threading.Thread(target=listen)
+        thread.start()
+        thread.join()
+        server = http.server.ThreadingHTTPServer((address, 443), self.servers[0].RequestHandlerClass, bind_and_activate=False)
+        server.socket.close()
+        server.socket = self.context.wrap_socket(made[0], server_side=True, do_handshake_on_connect=False)
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.servers.append(server)
+
     @staticmethod
     def point(hosts, address):
         """An empty address only takes the names away."""
         with open("/etc/hosts") as file:
-            lines = [line for line in file.read().splitlines() if not (line.startswith((ADDRESS + " ", PUBLIC + " ")) and line.split()[1] in hosts)]
+            lines = [line for line in file.read().splitlines() if not (line.split()[1:] and line.split()[1] in hosts)]
         with open("/etc/hosts", "w") as file:
             file.write("\n".join(lines + [f"{address} {h}" for h in hosts if address]) + "\n")
 
@@ -135,6 +163,7 @@ class FakeCloud:
         for a in (ADDRESS, PUBLIC):
             subprocess.run(["ip", "address", "delete", a + "/32", "dev", "lo"], check=True)
         self.point([*HOSTS, S3], "")
+        subprocess.run(["ip", "netns", "delete", "fakecloud"], check=False, capture_output=True)  # with its link
         subprocess.run("rm -f /usr/local/share/ca-certificates/fake-cloud.crt && update-ca-certificates --fresh", shell=True, check=True, capture_output=True)
 
     def new_token(self):
@@ -205,6 +234,8 @@ class Requests(http.server.BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         path, query = urllib.parse.unquote(url.path), {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
         body = self.body()
+        if host == fake_model.HOST:
+            return self.cloud.model.answer(self, path, body)
         if path.endswith("/token"):
             return self.token(host, dict(urllib.parse.parse_qsl(body.decode())))
         if (host, path) == ("oauth2.googleapis.com", "/revoke"):

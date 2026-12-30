@@ -100,7 +100,8 @@ path test/vm/move*                              none                            
 path test/vm/packs*                             none                                    packs.sh
 path test/vm/goapp/*                            none                                    apps.sh,apps_panel.py
 path test/vm/fake_registry.py                   none                                    apps.sh
-path test/vm/fake_cloud.py                      backups_go_to_cloud_storage,drives      backup_races.py
+path test/vm/fake_cloud.py                      backups_go_to_cloud_storage,drives,reviewer backup_races.py
+path test/vm/fake_model.py                      reviewer
 path test/vm/fake_mail.py                       sites_send_mail,mail_from_apps_and_frankenphp
 path test/vm/minecraft_player.py                minecraft_players
 path test/vm/fixture.sh                         none                                    sites.sh,files.sh,backups.sh
@@ -184,6 +185,7 @@ path internal/agent/server/connections.go       room_for_many_connections
 path internal/agent/server/local_ports.go       @firewall,ssh_keeps_a_high_port         local_ports.sh
 path internal/agent/server/certs.go             certificate_and_https,panel_at_an_address
 path internal/agent/server/clock.go             clock_and_time_zone
+path internal/agent/server/coding_review*       reviewer
 path internal/agent/server/coding*              coding_agents
 path internal/agent/server/github.go            coding_agents
 path internal/agent/server/npm.go               coding_agents,astro
@@ -296,6 +298,7 @@ path internal/api/ai*                           @agents
 path internal/jobs/ai*                          @agents
 path internal/*/backups*                        @backups
 path internal/*/certificates.go                 certificate_and_https,panel_at_an_address
+path internal/*/coding_review*                  reviewer
 path internal/*/coding*                         coding_agents
 path internal/*/container_apps*                 docker_app                              apps_panel.py
 path internal/*/cron*                           @cron

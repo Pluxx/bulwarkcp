@@ -2200,6 +2200,78 @@ func (e RestoreInputPlace) Valid() bool {
 	}
 }
 
+// Defines values for ReviewFindingSeverity.
+const (
+	ReviewFindingSeverityMedium  ReviewFindingSeverity = "medium"
+	ReviewFindingSeveritySerious ReviewFindingSeverity = "serious"
+	ReviewFindingSeveritySmall   ReviewFindingSeverity = "small"
+)
+
+// Valid indicates whether the value is a known member of the ReviewFindingSeverity enum.
+func (e ReviewFindingSeverity) Valid() bool {
+	switch e {
+	case ReviewFindingSeverityMedium:
+		return true
+	case ReviewFindingSeveritySerious:
+		return true
+	case ReviewFindingSeveritySmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewModel.
+const (
+	Haiku  ReviewModel = "haiku"
+	Opus   ReviewModel = "opus"
+	Sonnet ReviewModel = "sonnet"
+)
+
+// Valid indicates whether the value is a known member of the ReviewModel enum.
+func (e ReviewModel) Valid() bool {
+	switch e {
+	case Haiku:
+		return true
+	case Opus:
+		return true
+	case Sonnet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewerTool.
+const (
+	ReviewerToolClaudeCode ReviewerTool = "claude-code"
+)
+
+// Valid indicates whether the value is a known member of the ReviewerTool enum.
+func (e ReviewerTool) Valid() bool {
+	switch e {
+	case ReviewerToolClaudeCode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewerInputTool.
+const (
+	ReviewerInputToolClaudeCode ReviewerInputTool = "claude-code"
+)
+
+// Valid indicates whether the value is a known member of the ReviewerInputTool enum.
+func (e ReviewerInputTool) Valid() bool {
+	switch e {
+	case ReviewerInputToolClaudeCode:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RevisionKind.
 const (
 	RevisionKindCron     RevisionKind = "cron"
@@ -6678,6 +6750,82 @@ type RestorePointInput struct {
 	Number int64  `json:"number"`
 }
 
+// Review defines model for Review.
+type Review struct {
+	// At 0: never checked, and nothing below counts
+	At        int64 `json:"at"`
+	CostCents int   `json:"cost_cents"`
+
+	// Cut The changes were too many to show them all
+	Cut bool `json:"cut"`
+
+	// Files That the reviewer could read
+	Files    int             `json:"files"`
+	Findings []ReviewFinding `json:"findings"`
+
+	// JobID Of the review that waits or runs for this project; 0: none
+	JobID int64 `json:"job_id"`
+
+	// LeftOut Too large, not text, or could hold secrets
+	LeftOut int    `json:"left_out"`
+	Model   string `json:"model"`
+	Seconds int    `json:"seconds"`
+}
+
+// ReviewFinding defines model for ReviewFinding.
+type ReviewFinding struct {
+	File string `json:"file"`
+	Line int    `json:"line"`
+
+	// Problem Text of a model
+	Problem  string                `json:"problem"`
+	Severity ReviewFindingSeverity `json:"severity"`
+}
+
+// ReviewFindingSeverity defines model for ReviewFinding.Severity.
+type ReviewFindingSeverity string
+
+// ReviewModel defines model for ReviewModel.
+type ReviewModel string
+
+// Reviewer defines model for Reviewer.
+type Reviewer struct {
+	BudgetUsd int `json:"budget_usd"`
+
+	// Busy A review runs somewhere on this server. There is only one at a time
+	Busy         bool   `json:"busy"`
+	Daily        int    `json:"daily"`
+	DefaultFocus string `json:"default_focus"`
+	Enabled      bool   `json:"enabled"`
+
+	// Focus What it looks for
+	Focus     string       `json:"focus"`
+	Minutes   int          `json:"minutes"`
+	Model     ReviewModel  `json:"model"`
+	Tool      ReviewerTool `json:"tool"`
+	UsedToday int          `json:"used_today"`
+}
+
+// ReviewerTool defines model for Reviewer.Tool.
+type ReviewerTool string
+
+// ReviewerInput defines model for ReviewerInput.
+type ReviewerInput struct {
+	// BudgetUsd For each review, as the tool estimates it
+	BudgetUsd int    `json:"budget_usd"`
+	Daily     int    `json:"daily"`
+	Focus     string `json:"focus"`
+
+	// Key API key. Needed the first time; later empty keeps the stored one
+	Key     *string           `json:"key,omitempty"`
+	Minutes int               `json:"minutes"`
+	Model   ReviewModel       `json:"model"`
+	Tool    ReviewerInputTool `json:"tool"`
+}
+
+// ReviewerInputTool defines model for ReviewerInput.Tool.
+type ReviewerInputTool string
+
 // Revision defines model for Revision.
 type Revision struct {
 	Actor   string `json:"actor"`
@@ -8043,6 +8191,11 @@ type ListGitPointsParams struct {
 	Folder string `form:"folder" json:"folder"`
 }
 
+// GetReviewParams defines parameters for GetReview.
+type GetReviewParams struct {
+	Folder string `form:"folder" json:"folder"`
+}
+
 // GetGitStatusParams defines parameters for GetGitStatus.
 type GetGitStatusParams struct {
 	Folder string `form:"folder" json:"folder"`
@@ -8473,6 +8626,9 @@ type CreateGitPointJSONRequestBody = PointInput
 // RestoreGitPointJSONRequestBody defines body for RestoreGitPoint for application/json ContentType.
 type RestoreGitPointJSONRequestBody = RestorePointInput
 
+// StartReviewJSONRequestBody defines body for StartReview for application/json ContentType.
+type StartReviewJSONRequestBody = PointInput
+
 // SyncRepositoryJSONRequestBody defines body for SyncRepository for application/json ContentType.
 type SyncRepositoryJSONRequestBody = SyncInput
 
@@ -8481,6 +8637,9 @@ type SetInstructionsJSONRequestBody = InstructionsInput
 
 // CreateProjectKeyJSONRequestBody defines body for CreateProjectKey for application/json ContentType.
 type CreateProjectKeyJSONRequestBody = ProjectKeyInput
+
+// SetReviewerJSONRequestBody defines body for SetReviewer for application/json ContentType.
+type SetReviewerJSONRequestBody = ReviewerInput
 
 // SetWorkspaceVariableJSONRequestBody defines body for SetWorkspaceVariable for application/json ContentType.
 type SetWorkspaceVariableJSONRequestBody = VariableInput
@@ -9180,6 +9339,12 @@ type ServerInterface interface {
 	// RestoreGitPoint Bring the files of a restore point back
 	// (POST /coding/workspaces/{id}/git/restore)
 	RestoreGitPoint(w http.ResponseWriter, r *http.Request, id int64)
+	// GetReview What the reviewer said last about a project
+	// (GET /coding/workspaces/{id}/git/review)
+	GetReview(w http.ResponseWriter, r *http.Request, id int64, params GetReviewParams)
+	// StartReview Have the changes of a project checked that are not pushed yet
+	// (POST /coding/workspaces/{id}/git/review)
+	StartReview(w http.ResponseWriter, r *http.Request, id int64)
 	// GetGitStatus Branch and changes of a repository
 	// (GET /coding/workspaces/{id}/git/status)
 	GetGitStatus(w http.ResponseWriter, r *http.Request, id int64, params GetGitStatusParams)
@@ -9201,6 +9366,15 @@ type ServerInterface interface {
 	// DeleteProjectKey Delete a project key
 	// (DELETE /coding/workspaces/{id}/keys/{name})
 	DeleteProjectKey(w http.ResponseWriter, r *http.Request, id int64, name string)
+	// RemoveReviewer Switch the reviewer off and delete its key
+	// (DELETE /coding/workspaces/{id}/reviewer)
+	RemoveReviewer(w http.ResponseWriter, r *http.Request, id int64)
+	// GetReviewer The second model that checks the projects of a workspace
+	// (GET /coding/workspaces/{id}/reviewer)
+	GetReviewer(w http.ResponseWriter, r *http.Request, id int64)
+	// SetReviewer Switch the reviewer on, or change it. Its key is never shown again
+	// (PUT /coding/workspaces/{id}/reviewer)
+	SetReviewer(w http.ResponseWriter, r *http.Request, id int64)
 	// ListWorkspaceVariables Names of the variables that every console gets
 	// (GET /coding/workspaces/{id}/variables)
 	ListWorkspaceVariables(w http.ResponseWriter, r *http.Request, id int64)
@@ -12772,6 +12946,74 @@ func (siw *ServerInterfaceWrapper) RestoreGitPoint(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetReview operation middleware
+func (siw *ServerInterfaceWrapper) GetReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReviewParams
+
+	// ------------- Required query parameter "folder" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "folder", r.URL.Query(), &params.Folder, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReview(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartReview operation middleware
+func (siw *ServerInterfaceWrapper) StartReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartReview(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetGitStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetGitStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -12970,6 +13212,84 @@ func (siw *ServerInterfaceWrapper) DeleteProjectKey(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteProjectKey(w, r, id, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveReviewer operation middleware
+func (siw *ServerInterfaceWrapper) RemoveReviewer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveReviewer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReviewer operation middleware
+func (siw *ServerInterfaceWrapper) GetReviewer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReviewer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetReviewer operation middleware
+func (siw *ServerInterfaceWrapper) SetReviewer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetReviewer(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20796,6 +21116,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/clone", wrapper.CloneRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/status", wrapper.GetGitStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/diff", wrapper.GetGitDiff)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}/reviewer", wrapper.RemoveReviewer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/reviewer", wrapper.GetReviewer)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/reviewer", wrapper.SetReviewer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/review", wrapper.GetReview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/review", wrapper.StartReview)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/commit", wrapper.CommitChanges)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/discard", wrapper.DiscardChange)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/sync", wrapper.SyncRepository)
@@ -25233,6 +25558,86 @@ func (response RestoreGitPointdefaultJSONResponse) VisitRestoreGitPointResponse(
 	return err
 }
 
+type GetReviewRequestObject struct {
+	ID     int64 `json:"id"`
+	Params GetReviewParams
+}
+
+type GetReviewResponseObject interface {
+	VisitGetReviewResponse(w http.ResponseWriter) error
+}
+
+type GetReview200JSONResponse Review
+
+func (response GetReview200JSONResponse) VisitGetReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReviewdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetReviewdefaultJSONResponse) VisitGetReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartReviewRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *StartReviewJSONRequestBody
+}
+
+type StartReviewResponseObject interface {
+	VisitStartReviewResponse(w http.ResponseWriter) error
+}
+
+type StartReview202JSONResponse JobRef
+
+func (response StartReview202JSONResponse) VisitStartReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartReviewdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartReviewdefaultJSONResponse) VisitStartReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetGitStatusRequestObject struct {
 	ID     int64 `json:"id"`
 	Params GetGitStatusParams
@@ -25482,6 +25887,112 @@ type DeleteProjectKeydefaultJSONResponse struct {
 }
 
 func (response DeleteProjectKeydefaultJSONResponse) VisitDeleteProjectKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveReviewerRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type RemoveReviewerResponseObject interface {
+	VisitRemoveReviewerResponse(w http.ResponseWriter) error
+}
+
+type RemoveReviewer204Response struct {
+}
+
+func (response RemoveReviewer204Response) VisitRemoveReviewerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveReviewerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RemoveReviewerdefaultJSONResponse) VisitRemoveReviewerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReviewerRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetReviewerResponseObject interface {
+	VisitGetReviewerResponse(w http.ResponseWriter) error
+}
+
+type GetReviewer200JSONResponse Reviewer
+
+func (response GetReviewer200JSONResponse) VisitGetReviewerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReviewerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetReviewerdefaultJSONResponse) VisitGetReviewerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetReviewerRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetReviewerJSONRequestBody
+}
+
+type SetReviewerResponseObject interface {
+	VisitSetReviewerResponse(w http.ResponseWriter) error
+}
+
+type SetReviewer204Response struct {
+}
+
+func (response SetReviewer204Response) VisitSetReviewerResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetReviewerdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetReviewerdefaultJSONResponse) VisitSetReviewerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -37481,6 +37992,12 @@ type StrictServerInterface interface {
 	// RestoreGitPoint Bring the files of a restore point back
 	// (POST /coding/workspaces/{id}/git/restore)
 	RestoreGitPoint(ctx context.Context, request RestoreGitPointRequestObject) (RestoreGitPointResponseObject, error)
+	// GetReview What the reviewer said last about a project
+	// (GET /coding/workspaces/{id}/git/review)
+	GetReview(ctx context.Context, request GetReviewRequestObject) (GetReviewResponseObject, error)
+	// StartReview Have the changes of a project checked that are not pushed yet
+	// (POST /coding/workspaces/{id}/git/review)
+	StartReview(ctx context.Context, request StartReviewRequestObject) (StartReviewResponseObject, error)
 	// GetGitStatus Branch and changes of a repository
 	// (GET /coding/workspaces/{id}/git/status)
 	GetGitStatus(ctx context.Context, request GetGitStatusRequestObject) (GetGitStatusResponseObject, error)
@@ -37502,6 +38019,15 @@ type StrictServerInterface interface {
 	// DeleteProjectKey Delete a project key
 	// (DELETE /coding/workspaces/{id}/keys/{name})
 	DeleteProjectKey(ctx context.Context, request DeleteProjectKeyRequestObject) (DeleteProjectKeyResponseObject, error)
+	// RemoveReviewer Switch the reviewer off and delete its key
+	// (DELETE /coding/workspaces/{id}/reviewer)
+	RemoveReviewer(ctx context.Context, request RemoveReviewerRequestObject) (RemoveReviewerResponseObject, error)
+	// GetReviewer The second model that checks the projects of a workspace
+	// (GET /coding/workspaces/{id}/reviewer)
+	GetReviewer(ctx context.Context, request GetReviewerRequestObject) (GetReviewerResponseObject, error)
+	// SetReviewer Switch the reviewer on, or change it. Its key is never shown again
+	// (PUT /coding/workspaces/{id}/reviewer)
+	SetReviewer(ctx context.Context, request SetReviewerRequestObject) (SetReviewerResponseObject, error)
 	// ListWorkspaceVariables Names of the variables that every console gets
 	// (GET /coding/workspaces/{id}/variables)
 	ListWorkspaceVariables(ctx context.Context, request ListWorkspaceVariablesRequestObject) (ListWorkspaceVariablesResponseObject, error)
@@ -41629,6 +42155,66 @@ func (sh *strictHandler) RestoreGitPoint(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// GetReview operation middleware
+func (sh *strictHandler) GetReview(w http.ResponseWriter, r *http.Request, id int64, params GetReviewParams) {
+	var request GetReviewRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReview(ctx, request.(GetReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReviewResponseObject); ok {
+		if err := validResponse.VisitGetReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartReview operation middleware
+func (sh *strictHandler) StartReview(w http.ResponseWriter, r *http.Request, id int64) {
+	var request StartReviewRequestObject
+
+	request.ID = id
+
+	var body StartReviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartReview(ctx, request.(StartReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartReviewResponseObject); ok {
+		if err := validResponse.VisitStartReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetGitStatus operation middleware
 func (sh *strictHandler) GetGitStatus(w http.ResponseWriter, r *http.Request, id int64, params GetGitStatusParams) {
 	var request GetGitStatusRequestObject
@@ -41827,6 +42413,91 @@ func (sh *strictHandler) DeleteProjectKey(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteProjectKeyResponseObject); ok {
 		if err := validResponse.VisitDeleteProjectKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveReviewer operation middleware
+func (sh *strictHandler) RemoveReviewer(w http.ResponseWriter, r *http.Request, id int64) {
+	var request RemoveReviewerRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveReviewer(ctx, request.(RemoveReviewerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveReviewer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveReviewerResponseObject); ok {
+		if err := validResponse.VisitRemoveReviewerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReviewer operation middleware
+func (sh *strictHandler) GetReviewer(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetReviewerRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReviewer(ctx, request.(GetReviewerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReviewer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReviewerResponseObject); ok {
+		if err := validResponse.VisitGetReviewerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetReviewer operation middleware
+func (sh *strictHandler) SetReviewer(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetReviewerRequestObject
+
+	request.ID = id
+
+	var body SetReviewerJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetReviewer(ctx, request.(SetReviewerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetReviewer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetReviewerResponseObject); ok {
+		if err := validResponse.VisitSetReviewerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

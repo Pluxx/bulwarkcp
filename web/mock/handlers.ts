@@ -70,7 +70,7 @@ function sessionInfo(world: World): S['SessionInfo'] {
 }
 
 /** Runs through its log lines and then ends; "fail" in the title makes it fail. */
-export function startJob(world: World, kind: string, title: string, { siteId, stackId, fails, onDone, onFail }: { siteId?: number; stackId?: number; /** Its error. */ fails?: string; onDone?: (job: S['Job']) => void; onFail?: () => void } = {}): S['JobRef'] {
+export function startJob(world: World, kind: string, title: string, { siteId, stackId, fails, pace = 250, onDone, onFail }: { /** Milliseconds for each line of its log. */ pace?: number; siteId?: number; stackId?: number; /** Its error. */ fails?: string; onDone?: (job: S['Job']) => void; onFail?: () => void } = {}): S['JobRef'] {
   const id = world.id();
   const job: S['Job'] = { id, kind, title, state: 'queued', cancelable: !mustFinish(kind), actor: world.user.email, error: '', run_after: 0, created_at: world.now(), started_at: 0, finished_at: 0, ...(siteId && { site_id: siteId }), ...(stackId && { stack_id: stackId }) };
   world.jobs.unshift(job);
@@ -88,7 +88,7 @@ export function startJob(world: World, kind: string, title: string, { siteId, st
     if (line) {
       log.push(line);
       world.emit('job.log', { id, lines: [line] }, siteId ?? null);
-      setTimeout(step, 250).unref();
+      setTimeout(step, pace).unref();
       return;
     }
     const failed = Boolean(fails) || /fail/i.test(title);

@@ -76,6 +76,18 @@ func TestCodingPlans(t *testing.T) {
 	if saved, err := r.Store.GetCodingPlan(ctx, c.ID); err != nil || len(calls) != 0 || saved.StopAt != 0 {
 		t.Fatal(calls, saved, err)
 	}
+	// The limit of an earlier run stays, also if the plan has another time by now.
+	agent.on("coding.status", func(map[string]any) (any, error) {
+		return ops.CodingStatusOut{Consoles: []ops.CodingConsole{{ID: c.ID}}}, nil
+	})
+	if err := r.Store.SetCodingPlanStop(ctx, db.SetCodingPlanStopParams{StopAt: 77, ConsoleID: c.ID}); err != nil {
+		t.Fatal(err)
+	}
+	run(at)
+	if saved, err := r.Store.GetCodingPlan(ctx, c.ID); err != nil || saved.StopAt != 77 {
+		t.Fatal(saved, err)
+	}
+	agent.on("coding.status", func(map[string]any) (any, error) { return ops.CodingStatusOut{}, nil })
 	awake = false
 	// A refusal leaves no end behind. Without an answer it may run, so it keeps one.
 	works := agent.reply["coding.console_start"]

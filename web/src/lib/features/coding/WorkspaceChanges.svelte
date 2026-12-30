@@ -22,6 +22,8 @@
   import ChangedFile from './ChangedFile.svelte';
   import NewBranch from './NewBranch.svelte';
   import RestorePoints from './RestorePoints.svelte';
+  import Review from './Review.svelte';
+  import { unpushed } from './review.ts';
   import { codingOptions } from './queries.ts';
 
   const t = messages('coding.changes', {
@@ -109,6 +111,7 @@
               {#if git.upstream}<button type="button" class="btn btn-sm" disabled={syncing} onclick={() => sync(false)}><Icon name="download" />{t('pull')}</button>{/if}
               <button type="button" class="btn btn-sm" disabled={syncing || git.empty || (!!git.upstream && !git.ahead)} onclick={() => sync(true)}><Icon name="upload" />{t('push')}</button>
             </div>
+            {#key folder}<Review workspace={id} folder={folder!} checkable={unpushed(git)} primary={!git.changes.length && !git.more} />{/key}
             {#if git.changes.length || git.more}
               {#if git.changes.length}<ul class="card divide-y divide-border" aria-label={t('files')}>
                 {#each git.changes as change (change.path)}<ChangedFile workspace={id} folder={folder!} {change} fresh={git.empty} ondiscard={() => discard(change)} />{/each}

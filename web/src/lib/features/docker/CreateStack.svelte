@@ -13,6 +13,7 @@
   import ComposeField from './ComposeField.svelte';
   import EnvFields, { type EnvRow } from './EnvFields.svelte';
   import LimitFields from './LimitFields.svelte';
+  import MemoryNeed from './MemoryNeed.svelte';
   import PortFields from './PortFields.svelte';
   import RecipeFields from './RecipeFields.svelte';
   import RecipeNotes from './RecipeNotes.svelte';
@@ -75,7 +76,10 @@
       <p class="-mt-3 text-xs text-muted">{t('closed')}</p>
       <EnvFields bind:env={draft.env} error={form.field('env')} />
     {/if}
-    <LimitFields bind:limits={draft.limits} min={recipe?.min_memory_mb} error={form.field('limits')} />
+    <div>
+      <LimitFields bind:limits={draft.limits} min={recipe?.min_memory_mb} error={form.field('limits')} />
+      <MemoryNeed mb={draft.limits.memory_mb} class="mt-3 max-w-sm" />
+    </div>
   </div>
   <footer class="flex justify-end gap-2 border-t border-border bg-surface-2 px-4 py-3">
     <a class="btn btn-ghost" href="/docker/new">{t('cancel')}</a>

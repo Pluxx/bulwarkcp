@@ -17,29 +17,24 @@
   import JobState from '#lib/features/jobs/JobState.svelte';
   import Time from '#lib/ui/Time.svelte';
   import { fold } from '#lib/ui/motion.ts';
-  import AlertAction from '#lib/features/monitoring/AlertAction.svelte';
-  import AlertItem from '#lib/features/monitoring/AlertItem.svelte';
   import DiskForecast from '#lib/features/monitoring/DiskForecast.svelte';
   import MuteNotice from '#lib/features/monitoring/MuteNotice.svelte';
-  import { channelsOptions } from '#lib/features/monitoring/channels.ts';
   import CreateSite from '#lib/features/sites/CreateSite.svelte';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
-  import { mayOpen } from '#lib/shell/nav.ts';
   import RebuildNotice from '#lib/features/panel-backup/RebuildNotice.svelte';
   import ArrangeDialog from './ArrangeDialog.svelte';
   import { arrangement, isHalf, type Block } from './arrangement.svelte.ts';
   import CustomerUsage from './CustomerUsage.svelte';
   import { refresh } from './refresh.svelte.ts';
   import RefreshMenu from './RefreshMenu.svelte';
-  import FirstSteps from './FirstSteps.svelte';
   import SecondFactorHint from './SecondFactorHint.svelte';
   import ServerCharts from './ServerCharts.svelte';
   import ServerHardware from './ServerHardware.svelte';
   import SoftwareVersions from './SoftwareVersions.svelte';
 
   const t = messages('overview', {
-    title: 'Overview', server: 'Server', running: '{count} running', troubled: '{count} with trouble', sites: 'Sites', sitesFailed: 'one failed|{count} failed', allFine: 'All running', noSites: 'None yet', noAccess: 'You have no access to a site yet', noAccessText: 'An admin can grant it.', stacks: 'Stacks', databases: 'Databases', renewed: 'All renewed in time',
-    updates: 'Updates', security: 'one for security|{count} for security', noSecurity: 'None for security', reboot: 'Restart needed', alerts: 'Open alerts', noAlerts: 'No open alerts', panelOnly: 'Without a notification channel you only see alerts here.', channels: 'Add a notification channel', allAlerts: 'All alerts',
+    title: 'Overview', server: 'Server', running: '{count} running', troubled: '{count} with trouble', sites: 'Sites', sitesFailed: 'one failed|{count} failed', allFine: 'All running', noSites: 'None yet', noAccess: 'You have no access to a site yet', noAccessText: 'An admin can grant it.', firstSite: 'Create your first site', firstSiteText: 'A site is a domain with its own folder, system user and limits.', stacks: 'Stacks', databases: 'Databases', renewed: 'All renewed in time',
+    updates: 'Updates', security: 'one for security|{count} for security', noSecurity: 'None for security', reboot: 'Restart needed',
     lastVisit: 'Your last visit:', noneFailed: 'No failed sign-ins since then', signInsFailed: '1 failed sign-in since then|{count} failed sign-ins since then',
     jobs: 'Recent jobs', noJobs: 'No jobs yet', allJobs: 'All jobs', expiringLabel: 'Expiring certificates', monitoring: 'All metrics', lastMinutes: 'Last 5 minutes', lastHour: 'Last hour', arrange: 'Arrange the overview', hidden: 'All blocks are hidden.',
   });
@@ -47,9 +42,6 @@
   const among: Block[] = ['numbers', ...(allowed('getHardware') ? ['hardware' as const] : []), ...(allowed('getMetrics') ? ['server' as const] : []), 'jobs', ...(allowed('getSoftware') ? ['software' as const] : [])];
   type Tile = { label: string; icon: IconName; value: number; note?: string; bad?: boolean; href: string };
   const query = createQuery(() => ({ queryKey: keys.dashboard, queryFn: () => ok(api.GET('/dashboard')) }));
-  const channels = createQuery(() => ({ ...channelsOptions(), enabled: allowed('listChannels') }));
-  /** Undefined while unknown, also for those who may not see the channels. */
-  const notifies = $derived(channels.data?.some((channel) => channel.enabled));
   /** The dashboard only counts failed sites; a single one can be opened directly. */
   const sites = createQuery(() => ({ ...sitesOptions(), enabled: query.data?.sites_failed === 1 }));
   const failed = $derived(sites.data?.find(({ state }) => state === 'failed'));
@@ -81,22 +73,9 @@
         </p>
       {/if}
       {const empty = $derived(dashboard.sites + dashboard.stacks === 0)}
-      {#if empty && allowed('createSite')}<FirstSteps {notifies} />
-      {:else if empty}<div class="card"><EmptyState icon="globe" title={t('noAccess')} text={t('noAccessText')} /></div>
+      {#if empty && !allowed('createSite')}<div class="card"><EmptyState icon="globe" title={t('noAccess')} text={t('noAccessText')} /></div>
+      {:else if empty && !allowed('listBackupTargets')}<div class="card"><EmptyState icon="globe" title={t('firstSite')} text={t('firstSiteText')}><CreateSite /></EmptyState></div> <!-- customers don't get the first steps at the top -->
       {/if}
-      <div>
-      {#if dashboard.alerts.length}
-        <div transition:fold><Section title={t('alerts')}>
-          {#snippet actions()}{#if mayOpen('/monitoring/alerts')}<a class="link text-[13px]" href="/monitoring/alerts">{t('allAlerts')}</a>{/if}{/snippet}
-          <ul class="px-1 pb-2">{#each dashboard.alerts.slice(0, 6) as alert (alert.id)}<AlertItem {alert}><AlertAction {alert} /></AlertItem>{/each}</ul>
-        </Section></div>
-      {:else}
-        <p in:fold class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
-          <Icon name="circle-check" class="text-success" />{t('noAlerts')}
-          {#if notifies === false && !empty}<span>· {t('panelOnly')} <a class="link" href="/monitoring/channels">{t('channels')}</a></span>{/if}
-        </p>
-      {/if}
-      </div>
       {#if dashboard.customer}<CustomerUsage account={dashboard.customer} />{/if}
       {#snippet numbers()}
         <ul class="stagger flex flex-wrap gap-2 sm:gap-3.5">
@@ -135,7 +114,7 @@
       {/snippet}
       {#snippet software()}<SoftwareVersions />{/snippet}
       {const content = { numbers, hardware, server, jobs, software }}
-      {const shown = $derived(arrangement.blocks.filter((one) => one.shown && among.includes(one.block) && (one.block !== 'numbers' || !empty)).map(({ block }) => block))}
+      {const shown = $derived(arrangement.blocks.filter((one) => one.shown && among.includes(one.block) && (one.block !== 'numbers' || !empty || allowed('listBackupTargets'))).map(({ block }) => block))}
       <div class="grid gap-4 empty:hidden lg:grid-cols-2">
         {#each shown as block, at (block)}<div class="min-w-0 {isHalf(shown, at) ? '' : 'lg:col-span-2'}">{@render content[block]()}</div>{/each}
       </div>

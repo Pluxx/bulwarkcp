@@ -1974,6 +1974,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coding/workspaces/{id}/reviewer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The second model that checks the projects of a workspace */
+        get: operations["getReviewer"];
+        /** Switch the reviewer on, or change it. Its key is never shown again */
+        put: operations["setReviewer"];
+        post?: never;
+        /** Switch the reviewer off and delete its key */
+        delete: operations["removeReviewer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the reviewer said last about a project */
+        get: operations["getReview"];
+        put?: never;
+        /** Have the changes of a project checked that are not pushed yet */
+        post: operations["startReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coding/workspaces/{id}/git/commit": {
         parameters: {
             query?: never;
@@ -5776,6 +5813,65 @@ export interface components {
         Worktree: {
             /** @description Folder of the new branch */
             folder: string;
+        };
+        Reviewer: {
+            enabled: boolean;
+            /** @enum {string} */
+            tool: "claude-code";
+            model: components["schemas"]["ReviewModel"];
+            /** @description What it looks for */
+            focus: string;
+            default_focus: string;
+            minutes: number;
+            budget_usd: number;
+            daily: number;
+            used_today: number;
+            /** @description A review runs somewhere on this server. There is only one at a time */
+            busy: boolean;
+        };
+        /** @enum {string} */
+        ReviewModel: "haiku" | "sonnet" | "opus";
+        ReviewerInput: {
+            /** @enum {string} */
+            tool: "claude-code";
+            model: components["schemas"]["ReviewModel"];
+            /** @description API key. Needed the first time; later empty keeps the stored one */
+            key?: string;
+            focus: string;
+            minutes: number;
+            /** @description For each review, as the tool estimates it */
+            budget_usd: number;
+            daily: number;
+        };
+        Review: {
+            /**
+             * Format: int64
+             * @description Of the review that waits or runs for this project; 0: none
+             */
+            job_id: number;
+            /**
+             * Format: int64
+             * @description 0: never checked, and nothing below counts
+             */
+            at: number;
+            model: string;
+            seconds: number;
+            cost_cents: number;
+            /** @description That the reviewer could read */
+            files: number;
+            /** @description Too large, not text, or could hold secrets */
+            left_out: number;
+            /** @description The changes were too many to show them all */
+            cut: boolean;
+            findings: components["schemas"]["ReviewFinding"][];
+        };
+        ReviewFinding: {
+            file: string;
+            line: number;
+            /** @enum {string} */
+            severity: "serious" | "medium" | "small";
+            /** @description Text of a model */
+            problem: string;
         };
         WorkspaceDisk: {
             /** Format: int64 */
@@ -12775,6 +12871,127 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitDiff"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reviewer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewerInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    removeReviewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getReview: {
+        parameters: {
+            query: {
+                folder: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             default: components["responses"]["Error"];

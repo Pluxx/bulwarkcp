@@ -17,6 +17,7 @@
   import Logo from '#lib/ui/Logo.svelte';
   import Menu from '#lib/ui/Menu.svelte';
   import AlertsButton from './AlertsButton.svelte';
+  import FirstSteps from './FirstSteps.svelte';
   import LanguageMenu from './LanguageMenu.svelte';
   import TerminalsButton from './TerminalsButton.svelte';
   import { tip } from '#lib/ui/tip.ts';
@@ -54,6 +55,7 @@
   {#if stream.status === 'waiting'}
     <span class="text-warning" role="status" {...tip(t('offline'))}><Icon name="offline" /><span class="sr-only">{t('offline')}</span></span>
   {/if}
+  <FirstSteps />
   {#if allowed('listTerminals')}<TerminalsButton />{/if}
   <button type="button" class="btn btn-ghost btn-icon relative" aria-label={jobsPanel.failed ? t('failed', { count: jobsPanel.failed }) : running ? t('running', { count: running }) : t('jobs')} aria-expanded={jobsPanel.open} onclick={() => (jobsPanel.open ? jobsPanel.close() : jobsPanel.show())}>
     <Icon name={running ? 'loader' : 'jobs'} class={running ? 'spin' : ''} />

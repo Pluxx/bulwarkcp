@@ -152,6 +152,9 @@ func (m *Move) keepWorkspaces(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := m.keepReviewers(ctx); err != nil {
+		return err
+	}
 	consoles, err := m.Here.ListConsoles(ctx)
 	if err != nil {
 		return err
@@ -168,6 +171,27 @@ func (m *Move) keepWorkspaces(ctx context.Context) error {
 	for _, p := range plans {
 		p.DoneAt = max(p.DoneAt, time.Now().Unix()) // what is due before the copy takes over still starts here, not twice
 		if err := m.q.KeepCodingPlan(ctx, db.KeepCodingPlanParams(p)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// keepReviewers: backups don't have them either. Their keys are sealed anew.
+func (m *Move) keepReviewers(ctx context.Context) error {
+	reviewers, err := m.Here.ListReviewers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range reviewers {
+		key, err := m.Here.Box.Open(ReviewerLabel(r.WorkspaceID), r.KeyEnc)
+		if err != nil {
+			return err
+		}
+		if err := m.q.SetReviewer(ctx, db.SetReviewerParams{
+			WorkspaceID: r.WorkspaceID, Tool: r.Tool, Model: r.Model, KeyEnc: m.From.Box.Seal(ReviewerLabel(r.WorkspaceID), key), Focus: r.Focus,
+			Minutes: r.Minutes, BudgetUsd: r.BudgetUsd, Daily: r.Daily,
+		}); err != nil {
 			return err
 		}
 	}

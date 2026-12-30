@@ -33,8 +33,16 @@ var (
 	errBrokenStream = errors.New("the process that reads the drive sent something unexpected")
 )
 
-// run waits for both sides. The first error ends the other side and is the one that counts: those that follow only tell that it ended.
 func (c *driveCopy) run(ctx context.Context, send func(context.Context, io.Writer) error, receive func(context.Context, *os.File) error) error {
+	return connect(ctx, send, c.relay, receive, &c.done)
+}
+
+// connect passes frames from one unit to another and waits for both sides. The first error ends the other side and is the one that counts:
+// those that follow only tell that it ended. relay sets done once all has arrived.
+func connect(
+	ctx context.Context, send func(context.Context, io.Writer) error, relay func(io.Reader, io.Writer) error,
+	receive func(context.Context, *os.File) error, done *atomic.Bool,
+) error {
 	stdin, toSite, err := os.Pipe() // a file, so that exec doesn't wait for the drive when the receiver has ended
 	if err != nil {
 		return err
@@ -55,14 +63,14 @@ func (c *driveCopy) run(ctx context.Context, send func(context.Context, io.Write
 		toAgent.CloseWithError(err)
 	})
 	others.Go(func() {
-		if err := c.relay(fromDrive, toSite); err != nil && !errors.Is(err, errReceiverGone) { // else its own error says more
+		if err := relay(fromDrive, toSite); err != nil && !errors.Is(err, errReceiverGone) { // else its own error says more
 			fail(err)
 		}
 		toSite.Close()
 	})
 	err = receive(ctx, stdin)
 	stdin.Close()
-	if err == nil && !c.done.Load() { // the site can't be trusted to tell the truth
+	if err == nil && !done.Load() { // the site can't be trusted to tell the truth
 		err = errReceiverGone
 	}
 	if err != nil {

@@ -286,6 +286,35 @@ type CodingPlan struct {
 	StopAt       int64
 }
 
+type CodingReview struct {
+	WorkspaceID int64
+	Folder      string
+	Tool        string
+	Model       string
+	At          int64
+	Seconds     int64
+	CostCents   int64
+	Files       int64
+	LeftOut     int64
+	Cut         int64
+	Findings    string
+}
+
+type CodingReviewer struct {
+	WorkspaceID int64
+	Tool        string
+	Model       string
+	KeyEnc      []byte
+	Focus       string
+	Minutes     int64
+	BudgetUsd   int64
+	Daily       int64
+	Day         string
+	Runs        int64
+	JobID       int64
+	JobFolder   string
+}
+
 type CodingWorkspace struct {
 	ID        int64
 	Name      string

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
@@ -104,6 +105,15 @@ func startCodingRun(ctx context.Context, r *Run, a CodingRunArgs) error {
 	case !features.Enabled(ctx, r.Store, codingFeature):
 		return nil
 	}
+	status, err := r.Agent.CodingStatus(ctx, ops.CodingStatusIn{})
+	if err != nil {
+		return err
+	}
+	const wasAwake = "The console was awake, so the task was not started"
+	if slices.ContainsFunc(status.Consoles, func(one ops.CodingConsole) bool { return one.ID == c.ID }) {
+		r.Result = wasAwake // before the end is stored, which would hit the person or run that is at work there
+		return nil
+	}
 	start := ops.CodingConsoleStartIn{ID: c.ID, Workspace: c.Workspace, Tool: c.Tool, Folder: c.Folder, SleepMinutes: int(c.SleepMinutes), Task: p.Task}
 	// The end is stored first: the start can succeed without an answer that arrives here.
 	stopAt := now.Add(time.Duration(p.LimitMinutes) * time.Minute).Unix()
@@ -115,7 +125,7 @@ func startCodingRun(ctx context.Context, r *Run, a CodingRunArgs) error {
 	if !out.Started && (err == nil || ops.ErrorCode(err) != "") {
 		_, clearErr := r.Store.ClaimCodingPlanStop(ctx, db.ClaimCodingPlanStopParams{ConsoleID: c.ID, StopAt: stopAt})
 		if err == nil {
-			r.Result = "The console was awake, so the task was not started"
+			r.Result = wasAwake
 		}
 		return errors.Join(err, clearErr)
 	}

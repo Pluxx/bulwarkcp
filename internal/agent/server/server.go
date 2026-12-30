@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -32,6 +33,7 @@ type Agent struct {
 	// packages is the last answer of PackageList, guarded by the lock "apt".
 	packages packageAnswer
 	builds   buildSlot
+	reviews  atomic.Int32 // that run and take the memory of a console
 }
 
 var _ ops.Handler = (*Agent)(nil)

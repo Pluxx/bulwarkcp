@@ -7,11 +7,13 @@
     label?: string;
     class?: string;
     align?: 'start' | 'end';
+    onopen?: () => void;
+    onclose?: () => void;
     trigger: Snippet;
     children: Snippet<[() => void]>;
   };
   /** A button that opens a small panel. Escape and a click elsewhere close it. */
-  let { label, class: classes = 'btn', align = 'end', trigger, children }: Props = $props();
+  let { label, class: classes = 'btn', align = 'end', onopen, onclose, trigger, children }: Props = $props();
   const id = $props.id();
   const floating = new Floating(() => align);
 </script>
@@ -25,7 +27,7 @@
   role="dialog"
   aria-label={label}
   class="popover menu overflow-auto"
-  ontoggle={floating.toggle}
+  ontoggle={(event) => { floating.toggle(event); (event.newState === 'open' ? onopen : onclose)?.(); }}
 >
   {#if floating.filled}{@render children(() => floating.panel.hidePopover())}{/if}
 </div>

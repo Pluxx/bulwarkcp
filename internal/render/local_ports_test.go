@@ -17,7 +17,7 @@ func TestLocalPortsFile(t *testing.T) {
 			Loopback: []OwnedPort{{1003, "udp", 9000}, {1003, "tcp", 9000}},
 
 			Workspaces: []int{65601, 65600},
-			StorageGID: 997, SSH: []int{222, 2222},
+			StorageGID: 997, Reviewer: 995, SSH: []int{222, 2222},
 		},
 	} {
 		file, err := LocalPortsFile(in)
@@ -38,6 +38,7 @@ func TestLocalPortsRefusesNonsense(t *testing.T) {
 		"port":             {Ports: []OwnedPort{{1001, "tcp", 65536}}},
 		"root is a site":   {Sites: []UIDRange{{0, 0}}},
 		"group":            {StorageGID: -1},
+		"reviewer":         {Reviewer: -1},
 		"root is an agent": {Workspaces: []int{0}},
 		"root builds":      {Builds: []UIDRange{{0, 0}}},
 		"loopback":         {Loopback: []OwnedPort{{1001, "tcp } } #", 3000}}},

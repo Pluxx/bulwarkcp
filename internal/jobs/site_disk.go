@@ -118,6 +118,8 @@ func measureAfter(ctx context.Context, d *Deps, job db.Job) {
 	if job.State != "done" && job.Kind != DriveCopyKind || job.SiteID == nil || !grows[job.Kind] {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, measureLimit)
+	defer cancel()
 	site, err := d.Store.GetSite(ctx, *job.SiteID)
 	if err == nil {
 		err = errors.Join(measureSites(ctx, d, site), syncQuotas(ctx, d))

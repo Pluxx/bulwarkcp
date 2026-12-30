@@ -234,6 +234,9 @@ func TestMoveToAnotherServer(t *testing.T) {
 	if err == nil {
 		_, err = m.Here.CreateConsole(ctx, db.CreateConsoleParams{WorkspaceID: own.ID, Tool: "shell", Folder: "."})
 	}
+	if err == nil {
+		err = m.Here.SetReviewer(ctx, db.SetReviewerParams{WorkspaceID: own.ID, Tool: "claude-code", Model: "sonnet", KeyEnc: m.Here.Box.Seal(ReviewerLabel(own.ID), []byte("sk-here")), Daily: 5})
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,6 +269,11 @@ func TestMoveToAnotherServer(t *testing.T) {
 	consoles, err2 := r.Store.ListConsoles(ctx)
 	if err := errors.Join(err1, err2); err != nil || len(workspaces) != 1 || workspaces[0].Name != "here" || len(consoles) != 1 || consoles[0].WorkspaceID != workspaces[0].ID {
 		t.Errorf("workspaces %+v, consoles %+v, %v", workspaces, consoles, err)
+	}
+	if reviewer, err := r.Store.GetReviewer(ctx, workspaces[0].ID); err != nil {
+		t.Error("the reviewer is gone", err)
+	} else if key, err := m.From.Box.Open(ReviewerLabel(reviewer.WorkspaceID), reviewer.KeyEnc); err != nil || string(key) != "sk-here" {
+		t.Errorf("the key of the reviewer: %q, %v", key, err)
 	}
 	if n := openAlerts(t, r); n != 0 || len(jobsIn(t, r.Deps, "queued")) != 0 {
 		t.Errorf("%d alerts, jobs %v", n, jobsIn(t, r.Deps, "queued"))

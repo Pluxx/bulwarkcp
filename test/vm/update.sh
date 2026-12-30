@@ -60,7 +60,7 @@ new_key wrong
 
 ### VM
 "$root/bin/vm" reset "$name" >/dev/null
-incus file push -q "$root/packaging/install.sh" "$root/test/vm/scenario.py" "$root/test/vm/fake_cloud.py" "$vm/root/"
+incus file push -q "$root/packaging/install.sh" "$root/test/vm/scenario.py" "$root/test/vm/fake_cloud.py" "$root/test/vm/fake_model.py" "$vm/root/"
 for helper in fake_cloud fake_mail minecraft_player; do incus file push --quiet "$root/test/vm/$helper.py" "$vm/root/$helper.py"; done
 # shellcheck disable=SC2016 # for the shell in the VM
 in_vm bash -ec '

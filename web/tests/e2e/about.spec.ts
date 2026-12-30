@@ -15,6 +15,8 @@ test('the logo leads home, the version to the searchable changelog', async ({ pa
   await search.fill('hetzner storage');
   await expect(page.getByText(/Hetzner Storage Box/)).toBeVisible();
   await expect(page.getByRole('heading', { name: '0.1.0', exact: false })).toHaveCount(0);
+  await expect(page.locator('mark').filter({ hasText: /^Hetzner$/ }).first()).toBeVisible();
+  await expectAccessible(page);
   await search.fill('nothing like this');
   await expect(page.getByText('Nothing found')).toBeVisible();
 

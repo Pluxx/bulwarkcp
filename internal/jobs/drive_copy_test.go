@@ -204,7 +204,7 @@ func TestCanceledDriveCopyIsMeasured(t *testing.T) {
 	}{{context.Canceled, 0}, {errCanceled, 7 << 20}} { // the end of the worker, and a person
 		ctx, cancel := context.WithCancelCause(t.Context())
 		d.drive.before = func(string) error { cancel(c.cause); return nil }
-		(&Worker{Deps: d.r.Deps}).execute(ctx, db.Job{ID: d.r.Job.ID, Kind: DriveCopyKind, ArgsEnc: sealed, SiteID: &d.args.SiteID})
+		(&Worker{Deps: d.r.Deps}).work(t.Context(), ctx, db.Job{ID: d.r.Job.ID, Kind: DriveCopyKind, ArgsEnc: sealed, SiteID: &d.args.SiteID})
 		if site, err := d.r.Store.GetSite(t.Context(), d.args.SiteID); err != nil || site.DiskBytes != c.want {
 			t.Errorf("%v: %d bytes, %v", c.cause, site.DiskBytes, err)
 		}

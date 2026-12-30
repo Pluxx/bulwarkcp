@@ -245,7 +245,7 @@ func (a *Agent) CodingConsoleStart(ctx context.Context, in ops.CodingConsoleStar
 	if err != nil {
 		return out, err
 	}
-	limits, err := consoleRoom(memory, len(awake))
+	limits, err := consoleRoom(memory, len(awake)+int(a.reviews.Load()))
 	if err != nil {
 		return out, err
 	}

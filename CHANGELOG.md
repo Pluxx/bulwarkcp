@@ -6,7 +6,16 @@ written afterwards from the commit history.
 ## 0.1.35 (unreleased)
 
 ### General
+- Reviewer for coding workspaces: with one click, a second model reads what an agent changed and lists the mistakes it finds. Off by default; switch it on in the settings of a workspace. It needs Claude Code on the server and an API key of Anthropic, which is billed by use. Not tried with a real key inside the panel yet.
 - Corrections for coding projects, cloud drives and planned tasks
+
+### Changes
+- The reviewer only reads: it gets a copy without `.env`, keys and settings of agents, has no access to the server or to your sign-ins, and can't change anything. You set the time, the money for each check and the checks a day
+- "Send to the agent" puts the findings you choose into a console that waits for a message; otherwise copy them
+- Backups of the panel leave the keys of reviewers out; enter them again after moving to a new server
+- The changelog on the page "About" uses the full width, and its search marks what it found
+- Quieter overview: the open alerts are only at the bell and under Monitoring, and the first steps are a button at the top that goes away once you have opened it
+- New Docker app: a green, yellow or orange bar shows how much of the free memory of the server each app may take. It is an estimate from its memory limit and what is free at that moment
 
 ### Bug fixes
 - Restore points of a coding project: an empty Git repository inside the project no longer keeps every point from being made
@@ -16,7 +25,7 @@ written afterwards from the commit history.
 ## 0.1.34 (2026-12-30)
 
 ### General
-- Cloud drives: connect your own Google Drive or OneDrive and copy files from it to a site or a coding workspace. Off by default; switch it on under Settings, Features. **Not tried with real accounts yet.**
+- Cloud drives: connect your own Google Drive or OneDrive and copy files from it to a site or a coding workspace. Off by default; switch it on under Settings, Features. Not tried with real accounts yet.
 - Install with one line: `curl … | sudo sh` downloads the package of the newest release and starts the setup. The README has the line
 
 ### Changes

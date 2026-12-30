@@ -324,6 +324,13 @@ type GitPoint struct {
 	Reason string `json:"reason"`
 }
 
+type ReviewFinding struct {
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Severity string `json:"severity"`
+	Problem  string `json:"problem"`
+}
+
 type CodingScreen struct {
 	ID   int64  `json:"id"`
 	At   int64  `json:"at"`
@@ -7107,6 +7114,74 @@ func (v CodingGitBranchIn) Redact() CodingGitBranchIn {
 type CodingGitBranchOut struct {
 }
 
+type CodingReviewIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Tool      string `json:"tool"`
+	Model     string `json:"model"`
+	Key       string `json:"key"`
+	Focus     string `json:"focus"`
+	Minutes   int    `json:"minutes"`
+	BudgetUsd int    `json:"budget_usd"`
+}
+
+func (v CodingReviewIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	switch v.Tool {
+	case "claude-code":
+	default:
+		return validate.Errorf("tool", "not an allowed value")
+	}
+	switch v.Model {
+	case "haiku", "sonnet", "opus":
+	default:
+		return validate.Errorf("model", "not an allowed value")
+	}
+	if err := validate.CloudCredential(v.Key); err != nil {
+		return validate.Wrap("key", err)
+	}
+	if err := validate.LongText(v.Focus); err != nil {
+		return validate.Wrap("focus", err)
+	}
+	if v.Minutes < 1 {
+		return validate.Errorf("minutes", "too small")
+	}
+	if v.Minutes > 30 {
+		return validate.Errorf("minutes", "too large")
+	}
+	if v.BudgetUsd < 1 {
+		return validate.Errorf("budget_usd", "too small")
+	}
+	if v.BudgetUsd > 20 {
+		return validate.Errorf("budget_usd", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingReviewIn) Redact() CodingReviewIn {
+	if v.Key != "" {
+		v.Key = redacted
+	}
+	if v.Focus != "" {
+		v.Focus = redacted
+	}
+	return v
+}
+
+type CodingReviewOut struct {
+	Findings  []ReviewFinding `json:"findings"`
+	CostCents int             `json:"cost_cents"`
+	Files     int             `json:"files"`
+	LeftOut   int             `json:"left_out"`
+	Cut       bool            `json:"cut"`
+}
+
 type CodingDiskIn struct {
 	Workspace string `json:"workspace"`
 }
@@ -7678,6 +7753,8 @@ type Handler interface {
 	CodingGitRestore(ctx context.Context, in CodingGitRestoreIn) (CodingGitRestoreOut, error)
 	// CodingGitBranch: Start a branch in a folder of its own next to the project (a Git worktree), so that a second agent can work there.
 	CodingGitBranch(ctx context.Context, in CodingGitBranchIn) (CodingGitBranchOut, error)
+	// CodingReview: Let a second model look for mistakes in what a project hasn't pushed yet. It gets a copy, without network tools, sign-ins or anything else of the server.
+	CodingReview(ctx context.Context, in CodingReviewIn) (CodingReviewOut, error)
 	// CodingDisk: What a workspace uses on the disk.
 	CodingDisk(ctx context.Context, in CodingDiskIn) (CodingDiskOut, error)
 	// CodingClean: Delete the caches of a workspace.
@@ -7896,6 +7973,7 @@ func Table(h Handler) map[string]Op {
 		"coding.git_keep":           define(true, 300*time.Second, h.CodingGitKeep),
 		"coding.git_restore":        define(true, 300*time.Second, h.CodingGitRestore),
 		"coding.git_branch":         define(true, 300*time.Second, h.CodingGitBranch),
+		"coding.review":             define(true, 2400*time.Second, h.CodingReview),
 		"coding.disk":               define(false, 120*time.Second, h.CodingDisk),
 		"coding.clean":              define(true, 300*time.Second, h.CodingClean),
 		"coding.variable_list":      define(false, 30*time.Second, h.CodingVariableList),
@@ -8890,6 +8968,11 @@ func (c *Client) CodingGitRestore(ctx context.Context, in CodingGitRestoreIn) (C
 // CodingGitBranch: Start a branch in a folder of its own next to the project (a Git worktree), so that a second agent can work there.
 func (c *Client) CodingGitBranch(ctx context.Context, in CodingGitBranchIn) (CodingGitBranchOut, error) {
 	return call[CodingGitBranchIn, CodingGitBranchOut](ctx, c, "coding.git_branch", 300*time.Second, in)
+}
+
+// CodingReview: Let a second model look for mistakes in what a project hasn't pushed yet. It gets a copy, without network tools, sign-ins or anything else of the server.
+func (c *Client) CodingReview(ctx context.Context, in CodingReviewIn) (CodingReviewOut, error) {
+	return call[CodingReviewIn, CodingReviewOut](ctx, c, "coding.review", 2400*time.Second, in)
 }
 
 // CodingDisk: What a workspace uses on the disk.

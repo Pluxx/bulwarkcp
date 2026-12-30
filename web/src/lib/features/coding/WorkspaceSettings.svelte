@@ -5,6 +5,7 @@
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import Instructions from './Instructions.svelte';
   import { codingOptions } from './queries.ts';
+  import Reviewer from './Reviewer.svelte';
   import Variables from './Variables.svelte';
 
   const t = messages('coding.shared', { coding: 'Agents', title: 'Workspace settings' });
@@ -15,6 +16,7 @@
 
 <PageHeader title={t('title')} parents={[{ label: t('coding'), href: '/coding' }, ...(workspace ? [{ label: workspace.name, href: `/coding/${id}` }] : [])]} />
 <Page>
+  <Reviewer workspace={id} />
   <Instructions workspace={id} />
   <Variables workspace={id} />
 </Page>

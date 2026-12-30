@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { countEntries, parseChangelog, SECTIONS, searchChangelog } from '../../src/lib/features/about/changelog.ts';
+import { countEntries, markMatches, parseChangelog, SECTIONS, searchChangelog } from '../../src/lib/features/about/changelog.ts';
 
 const root = new URL('../../../', import.meta.url);
 const versions = parseChangelog(readFileSync(new URL('CHANGELOG.md', root), 'utf8'));
@@ -29,5 +29,14 @@ describe('the changelog', () => {
     expect(searchChangelog(list, 'security 0.1.0')[0]!.day).toBe('2026-12-25');
     expect(searchChangelog(list, 'nowhere')).toEqual([]);
     expect(countEntries(searchChangelog(list, ' '))).toBe(3);
+  });
+  it('marks what was found, with accents and in every place', () => {
+    const marked = (text: string, search: string) => markMatches(text, search).map((piece) => (piece.match ? `[${piece.text}]` : piece.text)).join('');
+    expect(marked('Café menu, cafe', 'CAFE menu')).toBe('[Café] [menu], [cafe]');
+    expect(marked('Cafe\u0301s', 'cafe')).toBe('[Cafe\u0301]s');
+    expect(marked('The ﬁle 😀 file', 'file')).toBe('The [ﬁle] 😀 [file]');
+    expect(marked('backups', 'back ackup')).toBe('[backup]s');
+    expect(marked('a.b (c)', '.')).toBe('a[.]b (c)');
+    expect(marked('Same', ' ')).toBe('Same');
   });
 });

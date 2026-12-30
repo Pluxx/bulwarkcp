@@ -2757,6 +2757,101 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/GitDiff'}
         default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/reviewer:
+    get:
+      operationId: getReviewer
+      summary: The second model that checks the projects of a workspace
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Reviewer'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setReviewer
+      summary: Switch the reviewer on, or change it. Its key is never shown again
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewerInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: removeReviewer
+      summary: Switch the reviewer off and delete its key
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/review:
+    get:
+      operationId: getReview
+      summary: What the reviewer said last about a project
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: folder
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Review'}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: startReview
+      summary: Have the changes of a project checked that are not pushed yet
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PointInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
   /coding/workspaces/{id}/git/commit:
     post:
       operationId: commitChanges
@@ -8002,6 +8097,55 @@ components:
       required: [folder]
       properties:
         folder: {type: string, description: Folder of the new branch}
+    Reviewer:
+      type: object
+      required: [enabled, tool, model, focus, minutes, budget_usd, daily, used_today, busy, default_focus]
+      properties:
+        enabled: {type: boolean}
+        tool: {type: string, enum: [claude-code]}
+        model: {$ref: '#/components/schemas/ReviewModel'}
+        focus: {type: string, description: What it looks for}
+        default_focus: {type: string}
+        minutes: {type: integer}
+        budget_usd: {type: integer}
+        daily: {type: integer}
+        used_today: {type: integer}
+        busy: {type: boolean, description: 'A review runs somewhere on this server. There is only one at a time'}
+    ReviewModel:
+      type: string
+      enum: [haiku, sonnet, opus]
+    ReviewerInput:
+      type: object
+      required: [tool, model, focus, minutes, budget_usd, daily]
+      properties:
+        tool: {type: string, enum: [claude-code]}
+        model: {$ref: '#/components/schemas/ReviewModel'}
+        key: {type: string, maxLength: 1000, description: API key. Needed the first time; later empty keeps the stored one}
+        focus: {type: string, minLength: 1, maxLength: 2000}
+        minutes: {type: integer, minimum: 1, maximum: 30}
+        budget_usd: {type: integer, minimum: 1, maximum: 20, description: 'For each review, as the tool estimates it'}
+        daily: {type: integer, minimum: 1, maximum: 100}
+    Review:
+      type: object
+      required: [job_id, at, model, seconds, cost_cents, files, left_out, cut, findings]
+      properties:
+        job_id: {type: integer, format: int64, description: 'Of the review that waits or runs for this project; 0: none'}
+        at: {type: integer, format: int64, description: '0: never checked, and nothing below counts'}
+        model: {type: string}
+        seconds: {type: integer}
+        cost_cents: {type: integer}
+        files: {type: integer, description: That the reviewer could read}
+        left_out: {type: integer, description: 'Too large, not text, or could hold secrets'}
+        cut: {type: boolean, description: The changes were too many to show them all}
+        findings: {type: array, items: {$ref: '#/components/schemas/ReviewFinding'}}
+    ReviewFinding:
+      type: object
+      required: [file, line, severity, problem]
+      properties:
+        file: {type: string}
+        line: {type: integer}
+        severity: {type: string, enum: [serious, medium, small]}
+        problem: {type: string, description: Text of a model}
     WorkspaceDisk:
       type: object
       required: [bytes, cache_bytes]

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,7 +12,7 @@ import (
 )
 
 // A backup of the panel must hold no byte of a drive, also not in free pages or a log next to the file.
-func TestBackupCopyHasNoDrives(t *testing.T) {
+func TestBackupCopyHasNoAccounts(t *testing.T) {
 	folder := t.TempDir()
 	st, err := store.Open(filepath.Join(folder, "panel.db"))
 	if err != nil {
@@ -30,6 +31,13 @@ func TestBackupCopyHasNoDrives(t *testing.T) {
 		func() error {
 			_, err := st.CreateDrive(t.Context(), db.CreateDriveParams{UserID: 1, Name: "Mine", Kind: "gdrive", AccountEnc: sealed, CreatedAt: 1, UsedAt: 1})
 			return err
+		},
+		func() error {
+			w, err := st.CreateWorkspace(t.Context(), db.CreateWorkspaceParams{Name: "demo", CreatedAt: 1})
+			if err != nil {
+				return err
+			}
+			return errors.Join(st.SetReviewer(t.Context(), db.SetReviewerParams{WorkspaceID: w.ID, KeyEnc: sealed}), st.SaveReview(t.Context(), db.SaveReviewParams{WorkspaceID: w.ID, Findings: named}))
 		},
 		func() error {
 			id, err := st.CreateJob(t.Context(), db.CreateJobParams{Kind: "drive.copy", Title: "Copy", ArgsEnc: []byte(named), CreatedAt: 1})
@@ -56,7 +64,7 @@ func TestBackupCopyHasNoDrives(t *testing.T) {
 	}
 	content, err := os.ReadFile(out)
 	if err != nil || bytes.Contains(content, []byte("sealed-token-")) || bytes.Contains(content, []byte(named)) {
-		t.Fatal("the copy holds what belongs to a drive", err)
+		t.Fatal("the copy holds what belongs to a drive or reviewer", err)
 	}
 	if left, err := st.CountDrives(t.Context(), 1); err != nil || left != 1 {
 		t.Error("the panel itself lost its drive", left, err)

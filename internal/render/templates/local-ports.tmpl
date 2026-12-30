@@ -110,6 +110,9 @@ table inet bulwarkcp_local {
 {{- end}}
 		meta skuid @tenants goto tenant
 		meta skuid 61184-65519 meta skgid 65534 goto fetch comment "Git and benchmarks: strangers choose the address"
+{{- if .Reviewer}}
+		meta skuid {{.Reviewer}} goto fetch comment "Reads code of strangers"
+{{- end}}
 		meta skuid 61184-65519 goto metadata comment "Users that systemd makes for one service, such as packs"
 {{- if .StorageGID}}
 		meta skuid 0 meta skgid {{.StorageGID}} goto storage comment "Backups"

@@ -69,7 +69,7 @@ test('the box at the top is short and leads to the whole alert', async ({ page, 
 
 test('an alert leads to where it is solved', async ({ page, start }) => {
   await start();
-  await page.goto('/');
+  await page.goto('/monitoring/alerts');
   await expect(page.getByRole('button', { name: 'Try again: blog.example.org' })).toBeVisible();
   await page.getByRole('link', { name: 'BulwarkCP 0.2.0 is available' }).click();
   await expect(page).toHaveURL('/system/updates');
@@ -159,8 +159,33 @@ test('the search knows other words, sub-pages and parts of a site', async ({ pag
 test('first steps on a new panel', async ({ page, start }) => {
   await start({ empty: '1' });
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'First steps' }).getByRole('link')).toHaveText(['Create your first site', 'Add a place for backups', 'Add a notification channel']);
-  await expect(page.getByText('No open alerts')).toBeVisible();
+  const button = page.getByRole('button', { name: 'First steps' });
+  await button.click();
+  const steps = page.getByRole('dialog', { name: 'First steps' });
+  await expect(steps.getByRole('link')).toHaveText(['Create your first site', 'Add a place for backups', 'Add a notification channel']);
+  await expectAccessible(page);
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveCount(0);
+  await expect(page.locator('#main')).toBeFocused();
+  await page.reload();
+  await expect(page.getByText('None yet')).toBeVisible();
+  await expect(button).toHaveCount(0);
+});
+
+test('the first steps lead on, and a panel with sites has none', async ({ page, start }) => {
+  await start({ empty: '1' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'First steps' }).click();
+  await page.getByRole('link', { name: 'Add a place for backups' }).click();
+  await expect(page).toHaveURL('/backups/targets');
+  await expect(page.getByRole('button', { name: 'First steps' })).toHaveCount(0);
+  await page.evaluate(() => localStorage.removeItem('bcp.first-steps'));
+  await start();
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /^Sites 1 failed|^Sites/ }).first()).toBeVisible();
+  await settled(page);
+  await expect(page.getByRole('button', { name: 'First steps' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Open alerts' })).toHaveCount(0);
 });
 
 test('folded settings show what is set and open for an error', async ({ page, start }) => {

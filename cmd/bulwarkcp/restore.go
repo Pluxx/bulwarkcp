@@ -616,13 +616,13 @@ func copyDatabase([]string) error {
 	return errors.Join(copyForBackup(context.Background(), st, server.PanelDatabaseCopy), st.Close())
 }
 
-// copyForBackup leaves out the drives: whoever holds a backup of the panel and its password could open them elsewhere. The copy gets
+// copyForBackup leaves out the drives and the keys and answers of reviewers: whoever holds a backup of the panel and its password could use them elsewhere. The copy gets
 // its name only without them.
 func copyForBackup(ctx context.Context, st *store.Store, file string) error {
 	full := file + ".full"
 	err := st.Backup(ctx, full)
 	if err == nil {
-		err = leaveOutDrives(ctx, full)
+		err = leaveOutAccounts(ctx, full)
 	}
 	if err == nil {
 		err = os.Rename(full, file)
@@ -630,13 +630,13 @@ func copyForBackup(ctx context.Context, st *store.Store, file string) error {
 	return errors.Join(err, store.Remove(full, full+"-wal", full+"-shm"))
 }
 
-func leaveOutDrives(ctx context.Context, file string) error {
+func leaveOutAccounts(ctx context.Context, file string) error {
 	copied, err := store.Open(file)
 	if err != nil {
 		return err
 	}
 	err = copied.Tx(ctx, func(q *db.Queries) error {
-		return errors.Join(q.DeleteAllDrives(ctx), q.DeleteDriveCopyJobs(ctx), q.DeleteJobLogEvents(ctx))
+		return errors.Join(q.DeleteAllDrives(ctx), q.DeleteAllReviewers(ctx), q.DeleteAllReviews(ctx), q.DeleteDriveCopyJobs(ctx), q.DeleteJobLogEvents(ctx))
 	})
 	if err == nil {
 		_, err = copied.DB.ExecContext(ctx, "VACUUM") // or the deleted rows stay in free pages

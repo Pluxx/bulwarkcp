@@ -7,7 +7,7 @@
   import { arrangement, complete, move, type Block } from './arrangement.svelte.ts';
 
   const t = messages('overview.arrange', {
-    title: 'Arrange the overview', text: 'For this browser only. Open alerts always stay at the top.', numbers: 'Numbers', hardware: 'Hardware', server: 'Load of the server', jobs: 'Recent jobs', software: 'Software',
+    title: 'Arrange the overview', text: 'For this browser only.', numbers: 'Numbers', hardware: 'Hardware', server: 'Load of the server', jobs: 'Recent jobs', software: 'Software',
     up: 'Move {name} up', down: 'Move {name} down', moved: '{name}: place {place} of {count}', usual: 'Usual order', done: 'Done',
   });
   /** `among` are the blocks that this person gets at all. */

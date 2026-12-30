@@ -8,7 +8,7 @@
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import SearchField from '#lib/ui/SearchField.svelte';
   import changelog from '../../../../../CHANGELOG.md?raw';
-  import { countEntries, parseChangelog, searchChangelog } from './changelog.ts';
+  import { countEntries, markMatches, parseChangelog, searchChangelog } from './changelog.ts';
 
   const t = messages('about', {
     title: 'About', text: 'A hosting panel for one server.', version: 'Version {version}', licence: 'Licence', source: 'Source code',
@@ -20,6 +20,8 @@
   const shown = $derived(searchChangelog(versions, search));
   const installed = $derived(session.info?.version);
 </script>
+
+{#snippet marked(text: string)}{#each markMatches(text, search) as piece, i (i)}{#if piece.match}<mark>{piece.text}</mark>{:else}{piece.text}{/if}{/each}{/snippet}
 
 <PageHeader title={t('title')} />
 <Page>
@@ -47,15 +49,15 @@
     {#each shown as { version, day, sections } (version)}
       <article class="card grid gap-3 p-4" aria-labelledby="v{version}">
         <h3 id="v{version}" class="flex flex-wrap items-baseline gap-x-3 text-[14px] font-semibold">
-          {version}
+          <span>{@render marked(version)}</span>
           <span class="text-xs font-normal text-muted">{day ? date(Date.parse(`${day}T12:00:00Z`) / 1000) : t('unreleased')}</span>
           {#if version === installed}<span class="text-xs font-normal text-accent">{t('current')}</span>{/if}
         </h3>
         {#each sections as { name, entries } (name)}
           <div class="grid gap-1 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-4">
-            <h4 class="text-[13px] font-medium text-muted">{t(name)}</h4>
-            <ul lang="en" class="grid max-w-prose list-disc gap-1 ps-4 text-[13px]">
-              {#each entries as entry (entry)}<li>{entry}</li>{/each}
+            <h4 class="text-[13px] font-medium text-muted">{@render marked(t(name))}</h4>
+            <ul lang="en" class="grid list-disc gap-1 ps-4 text-[13px]">
+              {#each entries as entry (entry)}<li>{@render marked(entry)}</li>{/each}
             </ul>
           </div>
         {/each}

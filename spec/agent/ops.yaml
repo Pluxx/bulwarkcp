@@ -66,6 +66,11 @@ types:
     number: {type: int64}
     at: {type: int64}
     reason: {type: string, enum: [hand, start, back]}
+  ReviewFinding: # said by a model about a project: text to show, never to act on
+    file: {type: string} # below the project; empty: the model named none that can be one
+    line: {type: int} # 0: none
+    severity: {type: string, enum: [serious, medium, small]}
+    problem: {type: string}
   CodingScreen: # what a console showed within the last minute
     id: {type: int64}
     at: {type: int64}
@@ -2073,6 +2078,25 @@ ops:
       folder: {type: string, rule: RelPath} # below "work"
       branch: {type: string, rule: GitRef}
       into: {type: string, rule: RelPath} # the new folder, below "work"
+  coding.review:
+    doc: Let a second model look for mistakes in what a project hasn't pushed yet. It gets a copy, without network tools, sign-ins or anything else of the server.
+    mutates: true
+    timeout: 2400
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      tool: {type: string, enum: [claude-code]}
+      model: {type: string, enum: [haiku, sonnet, opus]}
+      key: {type: string, rule: CloudCredential, secret: true}
+      focus: {type: string, rule: LongText, secret: true} # what to look for
+      minutes: {type: int, min: 1, max: 30}
+      budget_usd: {type: int, min: 1, max: 20}
+    output:
+      findings: {type: "[]ReviewFinding"}
+      cost_cents: {type: int} # as the tool estimates it
+      files: {type: int} # that it could read
+      left_out: {type: int} # files that were too large, not text or could hold secrets
+      cut: {type: bool} # the difference was longer than the model got
   coding.disk:
     doc: What a workspace uses on the disk.
     timeout: 120
