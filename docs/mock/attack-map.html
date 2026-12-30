@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Attack map mock</title>
+<meta name="claude:search" content="Mock of a screen in a hosting panel: a world map under Security that shows where failed SSH sign-ins, failed panel sign-ins and searches for holes come from, with animated curves, a list of countries and the most active addresses. A switch turns it on; it starts switched off.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eff1f4,#0e1013);--card:light-dark(#fff,#181b20);--soft:light-dark(#eaecef,#292d35);--line:light-dark(#e0e3e8,#2c3038);--edge:light-dark(#7d8592,#7f8896);--ink:light-dark(#14171c,#eceef1);--mute:light-dark(#474e5a,#b6bcc6);--land:light-dark(#c3c9d2,#3d434e);--ssh:light-dark(#b3203a,#f0627a);--panel:light-dark(#8a4600,#f2b65c);--web:light-dark(#14171c,#eceef1);--bar:light-dark(#b3203a,#c2334c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:24px 20px 48px;display:grid;gap:16px}
+h1{font-size:23px;margin:0;letter-spacing:-.012em}h2{font-size:15px;margin:0}p{margin:0}
+nav{display:flex;gap:20px;border-bottom:1px solid var(--line)}nav span{padding:8px 0;color:var(--mute)}nav .on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px var(--ssh)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:5px}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:14px 16px}.row>div{flex:1 1 300px}
+.mute{color:var(--mute);font-size:13px}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:5px;min-height:36px;padding:0 12px;cursor:pointer}
+@media(pointer:coarse){button{min-height:44px}}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+[role=switch]{width:46px;min-height:26px;height:26px;border-radius:13px;padding:2px;background:var(--soft)}[role=switch]::before{content:"";display:block;width:20px;height:20px;border-radius:50%;background:var(--edge);transition:translate .3s}
+[role=switch][aria-checked=true]{background:var(--bar);border-color:var(--bar)}[role=switch][aria-checked=true]::before{translate:20px;background:#fff}
+.seg{display:flex;border:1px solid var(--edge);border-radius:5px;overflow:hidden}.seg button{border:0;border-radius:0}.seg [aria-pressed=true]{background:var(--ink);color:var(--card)}
+.map{position:relative;aspect-ratio:180/72;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.kinds{display:flex;flex-wrap:wrap;gap:6px 18px;padding:0 16px 14px;font-size:13px}.kinds i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-inline-end:7px}
+.flag{display:inline-block;width:20px;height:14px;border-radius:2px;outline:1px solid var(--line);vertical-align:-2px;margin-inline-end:7px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:start;font-weight:400;color:var(--mute)}th,td{padding:8px 16px;border-top:1px solid var(--line)}td:last-child,th:last-child{text-align:end}
+.fill{height:19px;background:var(--soft);border-radius:2px;overflow:hidden}.fill b{display:block;height:100%;background:var(--bar)}
+input{font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--edge);border-radius:5px;width:120px;min-height:36px;padding:0 8px}.map.set{cursor:crosshair}
+[hidden]{display:none!important}
+@media(max-width:600px){main{padding:16px 12px}th,td{padding:8px 10px}}
+</style></head><body><main>
+<h1>Security</h1>
+<nav aria-label="Security"><span>Checks</span><span>SSH</span><span class="on" aria-current="page">Attack map</span></nav>
+<section class="card row"><div><h2 id="sw">Attack map</h2><p class="mute">Shows from which countries strangers try to get in. Counted on this server from its own logs; no address is sent anywhere. Off means: nothing is counted or loaded.</p></div>
+<button role="switch" aria-checked="false" aria-labelledby="sw" id="switch"></button></section>
+<div id="off" class="card" style="padding:40px 16px;text-align:center"><h2>The attack map is switched off</h2><p class="mute">Switch it on above. The first picture takes about a minute.</p></div>
+<div id="on" hidden style="display:grid;gap:16px">
+<section class="card" aria-labelledby="m"><div class="row"><div><h2 id="m"></h2><p class="mute" id="sub"></p></div>
+<div class="seg" style="flex:none" role="group" aria-label="Time"><button aria-pressed="false" data-h="1">1 hour</button><button aria-pressed="true" data-h="24">24 hours</button><button aria-pressed="false" data-h="168">7 days</button></div>
+<button id="place" aria-expanded="false" aria-controls="where">Place of the server</button><button id="pause">Pause</button></div>
+<form id="where" class="row" hidden style="border-top:1px solid var(--line)"><div><p><strong>Click on the map where the server stands</strong>, or type its coordinates.</p><p class="mute">The panel guesses the country from the address of the server. Your hosting company names the data centre. The place stays on this server.</p></div>
+<label>Latitude<br><input id="lat" type="number" min="-60" max="84" step="0.01" required></label><label>Longitude<br><input id="lon" type="number" min="-180" max="180" step="0.01" required></label><button>Done</button></form>
+<div class="map" id="map"><canvas id="land" aria-hidden="true"></canvas><canvas id="fly" role="img" aria-label="World map with curves from the countries of the attackers to this server. The table below has the same numbers."></canvas></div>
+<div class="kinds"><span><i style="background:var(--ssh)"></i>SSH sign-in</span><span><i style="background:var(--panel)"></i>Panel sign-in</span><span><i style="background:var(--web)"></i>Search for holes in websites</span></div></section>
+<div class="two"><section class="card"><div class="row"><h2>Countries</h2></div><table><thead><tr><th>Country</th><th style="width:40%">Share</th><th>Attempts</th></tr></thead><tbody id="countries"></tbody></table></section>
+<section class="card"><div class="row"><h2>Most active addresses</h2></div><table><thead><tr><th>Address</th><th>What</th><th>Attempts</th></tr></thead><tbody id="sources"></tbody></table><p class="mute" style="padding:12px 16px;border-top:1px solid var(--line)">Read from the logs when you open this page and not stored. The country says where a network is registered, not where a person is.</p></section></div>
+</div>
+<p class="mute">Mock with made-up numbers.</p>
+</main><script>{
+const W=180,H=72,bits=Uint8Array.from(atob("AAAAAAAAf4AP/AAAAAAAAAAAAAAAAAAAAAAAAX/z///+AAAAAAAABAAAAAAAAAAAAAYd8P///wAA+AAAAAA8AAAAAAAAAAAwAnw////4AAIAAAAAAGAAAAAAAAAAADivwAf//wAAAAADAAf/wAHYAAAAAADoi3sAP//gAAAAAMAD///sAAAAgBgACfwz/AD/+gAAAwAEHf///+/8gBAP/7/nJdjwD/+AAAH/AA7f///////f4P//////h8H/gAAAf/6//f////////Mf/////9H4D8AeAA+ev///////////AP/////4A0B4AAAD5/////////////Af3////gHgA4AAAH5///////////LwAHgH///gHkAAAAAH4/////////+CIAABAB///4D+AAAAGCx/////////4A8AAIAAf///n/gAAAOCD/////////wA4AAAAAf///n/wAAAbP///////////AgAAAAAP/////wAAADf//////////9AAAAAAAF////0YAAAB///////////9AAAAAAAD////8EAAAB///////////5AAAAAAAD////2AAAAB/f5fP//////wAAAAAAAD////gAAAAfxnwPP//////jAAAAAAAD////AAAAAPCb3/n/////+CAAAAAAAD///8AAAAAfALf/n////+ECAAAAAAAB///8AAAAAGHQP/n/////mMAAAAAAAA///8AAAAAH+Ai///////E8AAAAAAAAf//wAAAAAP/AA///////BgAAAAAAAAP//gAAAAAf/73///////gAAAAAAAAAD/AQAAAAAf////f/////gAAAAAAAAAF+AQAAAAB///+/n/////AAAAAAAAAAC+AAAAAAB///+f0H////AAAAAAAAAAAeAwAAAAD////f/B///8gAAAAAAAAAAeGEAAAAH////v+B/z/AAAAAAAAAAAAPMAgAAAD////n+A/B+gAAAAAAAAAAAD8AAAAAD////n4AeB/AgAAAAAAAAAAAPAAAAAH////3gAcAfAgAAAAAAAAAAADAAAAAD////6AAcAfggAAAAAAAAAAABDwAAAD////8wAMATAIAAAAAAAAAAAAr/AAAB/////gAKASAAAAAAAAAAAAAAH/gAAA/////gACAAAIAAAAAAAAAAAAH/8AAAaH///AAAAsGAAAAAAAAAAAAAH/+AAAAB//+AAAAUOAAAAAAAAAAAAAP/+AAAAB//8AAAAYegAAAAAAAAAAAAP//gAAAD//4AAAAMeBgAAAAAAAAAAAP//8AAAB//wAAAAGdiuAAAAAAAAAAAf///AAAA//wAAAACAQHgAAAAAAAAAAP///gAAA//wAAAABwAHwgAAAAAAAAAH///AAAA//wAAAAACIDQIAAAAAAAAAH//+AAAAf/wAAAAAAAAAAAAAAAAAAAD//+AAAA//wgAAAAABxAAAAAAAAAAAD//+AAAA//wgAAAAAPxgBAAAAAAAAAA//8AAAA//jgAAAAAf5gAAAAAAAAAAAf/8AAAA//DgAAAAAf/gAAAAAAAAAAAf/8AAAAf/DAAAAAD//4CAAAAAAAAAAf/wAAAAf/DAAAAAH//4AAAAAAAAAAAf/AAAAAf+CAAAAAH//8AAAAAAAAAAAf/AAAAAP8AAAAAAH//+AAAAAAAAAAA/+AAAAAP8AAAAAAH//+AAAAAAAAAAA/+AAAAAH4AAAAAAD//+AAAAAAAAAAA/8AAAAAHwAAAAAADwf8AAAAAAAAAAA/gAAAAAAAAAAAAACAH4AIAAAAAAAAB/wAAAAAAAAAAAAAAAD4AEAAAAAAAAB+AAAAAAAAAAAAAAAAAAAGAAAAAAAAB6AAAAAAAAAAAAAAAAAwAMAAAAAAAAA8AAAAAAAAAAAAAAAAAQAYAAAAAAAAB4AAAAAAAAAAAAAAAAAAAwAAAAAAAAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAACAAAAAAAAAAAAAAAAADgAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"),c=>c.charCodeAt(0));
+const $=i=>document.getElementById(i),fmt=new Intl.NumberFormat("en");
+let here=[8.68,50.11]; // the server: longitude, latitude
+const base=[["China",103.9,36.6,1840,"ssh"],["United States",-99.1,39.5,1312,"web"],["Russia",60,57,905,"ssh"],["Netherlands",5.5,52.3,744,"panel"],["Brazil",-53.1,-10.8,398,"ssh"],["India",79.6,22.9,371,"ssh"],["Vietnam",106.3,16.7,290,"web"],["Nigeria",8,9.5,96,"panel"],["Argentina",-65.1,-35.2,71,"ssh"]];
+const addr=[["203.0.113.24","SSH sign-in",612,"RU","180deg,#fff 33%,#0039a6 33% 66%,#d52b1e 66%"],["198.51.100.7","SSH sign-in",488,"NL","180deg,#ae1c28 33%,#fff 33% 66%,#21468b 66%"],["192.0.2.180","Search for holes",301,"FR","90deg,#0055a4 33%,#fff 33% 66%,#ef4135 66%"],["203.0.113.91","Panel sign-in",44,"NG","90deg,#008751 33%,#fff 33% 66%,#008751 66%"]];
+const kind={ssh:"--ssh",panel:"--panel",web:"--web"};
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let hours=24,on=false,paused=still.matches,visible=true,frame=0,flights=[],next=0,last=0,w=0,h=0,col={};
+const xy=(lon,lat)=>[(lon+180)/360*w,(84-lat)/144*h];
+const rows=()=>base.map(r=>({name:r[0],at:[r[1],r[2]],n:Math.max(1,Math.round(r[3]*(hours/24)**.9)),kind:r[4]}));
+let data=rows();
+function text(){
+ const sum=data.reduce((s,r)=>s+r.n,0);
+ $("m").textContent=fmt.format(sum)+" attempts from "+data.length+" countries";
+ $("sub").textContent="The curves replay the counts of this time. They are not live.";
+ $("countries").innerHTML=data.map(r=>`<tr><td>${r.name}</td><td><div class="fill"><b style="width:${r.n/data[0].n*100}%"></b></div></td><td>${fmt.format(r.n)}</td></tr>`).join("");
+ $("sources").innerHTML=addr.map(a=>`<tr><td><i class="flag" style="background:linear-gradient(${a[4]})"></i>${a[3]} · ${a[0]}</td><td>${a[1]}</td><td>${fmt.format(Math.max(1,Math.round(a[2]*(hours/24)**.9)))}</td></tr>`).join("");
+}
+function size(c){const d=Math.min(devicePixelRatio||1,2);c.width=w*d;c.height=h*d;const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);return g}
+function land(){ // drawn once for each size and theme
+ w=$("map").clientWidth;h=$("map").clientHeight;if(!w)return;
+ const css=getComputedStyle(document.documentElement),g0=size($("land"));size($("fly"));
+ // light-dark() has to be resolved by an element
+ const probe=document.createElement("i");document.body.append(probe);for(const k of["ssh","panel","web","land"]){probe.style.color=`var(--${k})`;col[k]=getComputedStyle(probe).color}probe.remove();
+ const s=w/W,r=Math.max(.7,s*.34);g0.fillStyle=col.land;g0.beginPath();
+ for(let k=0;k<W*H;k++)if(bits[k>>3]&(128>>(k&7))){const x=(k%W+.5)*s,y=((k/W|0)+.5)*s;g0.moveTo(x+r,y);g0.arc(x,y,r,0,7)}
+ g0.fill();
+ const max=data[0].n;for(const d of data){const [x,y]=xy(...d.at);g0.globalAlpha=.22;g0.fillStyle=col[d.kind];g0.beginPath();g0.arc(x,y,s*(1.5+3.5*Math.sqrt(d.n/max)),0,7);g0.fill();g0.globalAlpha=1;g0.beginPath();g0.arc(x,y,Math.max(2,s*.6),0,7);g0.fill()}
+ if(paused)draw(0);
+}
+function curve(d){const [x1,y1]=xy(...d.at),[x2,y2]=xy(...here),l=Math.hypot(x2-x1,y2-y1);return{x1,y1,x2,y2,cx:(x1+x2)/2,cy:Math.max(4,Math.min(y1,y2)-l*.28),c:col[d.kind],t:0,ms:1100+l*1.6}}
+const pt=(f,t)=>{const u=1-t;return[u*u*f.x1+2*u*t*f.cx+t*t*f.x2,u*u*f.y1+2*u*t*f.cy+t*t*f.y2]};
+function trace(g,f,a,b,n){const p=pt(f,a);g.beginPath();g.moveTo(...p);for(let i=1;i<=n;i++)g.lineTo(...pt(f,a+(b-a)*i/n));g.stroke()}
+function draw(dt){
+ const g=$("fly").getContext("2d");g.clearRect(0,0,w,h);g.lineCap="round";
+ const [hx,hy]=xy(...here);
+ if(paused){g.lineWidth=1.4;g.globalAlpha=.6;for(const d of data){const f=curve(d);g.strokeStyle=f.c;trace(g,f,0,1,40)}g.globalAlpha=1}
+ else for(const f of flights){
+  f.t+=dt/f.ms;const q=Math.min(1,f.t),e=q*q*(3-2*q),tail=Math.max(0,e-.38),fade=f.t>1?Math.max(0,1-(f.t-1)*2.2):1;
+  g.strokeStyle=f.c;g.globalAlpha=.16*fade;g.lineWidth=1;trace(g,f,0,e,28);
+  if(f.t<1){for(let i=0;i<4;i++){g.globalAlpha=.2+.22*i;g.lineWidth=1+.5*i;trace(g,f,tail+(e-tail)*i/4,e,8)}g.globalAlpha=1;g.fillStyle=f.c;g.beginPath();g.arc(...pt(f,e),2.6,0,7);g.fill()}
+  else{const k=(f.t-1)*2.2;g.globalAlpha=Math.max(0,.7*(1-k));g.lineWidth=1.5;g.beginPath();g.arc(hx,hy,4+k*16,0,7);g.stroke()}
+ }
+ g.globalAlpha=1;g.fillStyle=col.web;g.beginPath();g.arc(hx,hy,4,0,7);g.fill();g.strokeStyle=col.web;g.lineWidth=1;g.beginPath();g.arc(hx,hy,7,0,7);g.stroke();
+}
+function pick(){const s=data.reduce((a,d)=>a+Math.sqrt(d.n),0);let r=Math.random()*s;return data.find(d=>(r-=Math.sqrt(d.n))<0)||data[0]}
+function tick(now){
+ frame=requestAnimationFrame(tick);const dt=now-last;if(dt<32)return;last=now;
+ if(now>next&&flights.length<8){flights.push(curve(pick()));next=now+260+Math.random()*520}
+ flights=flights.filter(f=>f.t<1.46);draw(Math.min(dt,60));
+}
+function run(){const go=on&&visible&&!paused&&!document.hidden;if(go&&!frame){last=performance.now();frame=requestAnimationFrame(tick)}else if(!go&&frame){cancelAnimationFrame(frame);frame=0}if(on&&paused)draw(0);$("pause").textContent=paused?"Play":"Pause"}
+$("switch").onclick=()=>{on=!on;$("switch").setAttribute("aria-checked",on);$("on").hidden=!on;$("off").hidden=on;if(on){text();land()}run()};
+function put(lon,lat){here=[Math.max(-180,Math.min(180,lon)),Math.max(-60,Math.min(84,lat))];flights=[];draw(0)}
+function fields(){$("lon").value=here[0].toFixed(2);$("lat").value=here[1].toFixed(2)}
+function placing(open){$("where").hidden=!open;$("place").setAttribute("aria-expanded",open);$("map").classList.toggle("set",open);if(open)fields()}
+$("place").onclick=()=>placing($("where").hidden);
+$("where").onsubmit=e=>{e.preventDefault();placing(false);$("place").focus()};
+for(const i of["lat","lon"])$(i).oninput=()=>{if($("lat").value&&$("lon").value)put(+$("lon").value,+$("lat").value)};
+$("map").onclick=e=>{if($("where").hidden)return;const b=$("map").getBoundingClientRect();put((e.clientX-b.left)/b.width*360-180,84-(e.clientY-b.top)/b.height*144);fields()};
+$("pause").onclick=()=>{paused=!paused;flights=[];run()};
+document.querySelectorAll("[data-h]").forEach(b=>b.onclick=()=>{hours=+b.dataset.h;document.querySelectorAll("[data-h]").forEach(o=>o.setAttribute("aria-pressed",o===b));data=rows();text();land()});
+const resized=new ResizeObserver(()=>{if(on){flights=[];land()}});resized.observe($("map"));
+const seen=new IntersectionObserver(e=>{visible=e[0].isIntersecting;run()});seen.observe($("map"));
+const themed=new MutationObserver(()=>on&&land());themed.observe(document.documentElement,{attributes:true});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>on&&land());
+document.addEventListener("visibilitychange",run);
+$("switch").click();
+}</script></body></html>
