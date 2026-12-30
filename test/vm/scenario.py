@@ -2236,7 +2236,7 @@ def coding_agents():
     assert old.is_dir() and not old.is_symlink() and old.stat().st_uid == 0, old
     owner.job("DELETE", f"/coding/workspaces/{dashed['id']}")
     assert not sh("getent", "passwd", "a_my-shop_2", check=False)
-    add = lambda workspace, tool, folder=".", sleep=0: owner.call("POST", f"/coding/workspaces/{workspace['id']}/consoles", {"tool": tool, "folder": folder, "sleep_minutes": sleep})["id"]
+    add = lambda workspace, tool, folder=".", sleep=0, **more: owner.call("POST", f"/coding/workspaces/{workspace['id']}/consoles", {"tool": tool, "folder": folder, "sleep_minutes": sleep, **more})["id"]
     show = lambda number: Terminal(owner, number, place="coding/consoles")
     stop = lambda number: owner.call("POST", f"/coding/consoles/{number}/sleep", want=204)
     cut = lambda shell: shell.stream.fp.raw._sock.shutdown(socket.SHUT_RDWR)
@@ -2299,10 +2299,63 @@ def coding_agents():
     cut(shell)
     until(lambda: quiet not in awake(), 150)
 
-    for tool in ("claude-code", "codex", "opencode", "antigravity", "mistral-vibe", "pi"):
+    # From a repository to a commit, with real Git in the sandbox.
+    git = f"/coding/workspaces/{demo['id']}/git"
+    work = pathlib.Path("/srv/agents/demo/work")
+    owner.job("POST", git + "/clone", {"address": "https://github.com/octocat/Hello-World.git", "folder": "clients/hello", "key": ""}, timeout=120)
+    assert "clients/hello" in owner.call("GET", git)
+    status = lambda folder="clients/hello": owner.call("GET", f"{git}/status?folder={folder}")
+    assert status()["upstream"] and status()["changes"] == [], status()
+    save = lambda path, text: owner.call("PUT", f"/coding/workspaces/{demo['id']}/files/content", {"path": path, "text": text})
+    save("clients/hello/README", "changed by an agent\n")
+    save("clients/hello/new.txt", "new\n")
+    assert {(c["path"], c["kind"]) for c in status()["changes"]} == {("README", "changed"), ("new.txt", "new")}, status()
+    assert "+changed by an agent" in owner.call("GET", f"{git}/diff?folder=clients/hello&path=README&untracked=false")["text"]
+    assert "+new" in owner.call("GET", f"{git}/diff?folder=clients/hello&path=new.txt&untracked=true")["text"]
+    points = lambda: owner.call("GET", f"{git}/points?folder=clients/hello")
+    owner.call("POST", git + "/points", {"folder": "clients/hello"}, want=204)
+    save("clients/hello/README", "broken\n")
+    owner.call("POST", git + "/restore", {"folder": "clients/hello", "number": points()[0]["number"]}, want=204)
+    assert (work / "clients/hello/README").read_text() == "changed by an agent\n" and [p["reason"] for p in points()] == ["back", "hand"], points()
+    owner.call("POST", git + "/discard", {"folder": "clients/hello", "path": "README"}, want=204)
+    assert [c["path"] for c in status()["changes"]] == ["new.txt"], status()
+    # Whatever a hook of the repository starts stays in the sandbox.
+    hook = work / "clients/hello/.git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\n(id -un; ls /srv /var/lib/bulwarkcp /srv/agents) >../../hook.txt 2>&1\nexit 0\n")
+    hook.chmod(0o755)
+    owner.call("POST", git + "/commit", {"folder": "clients/hello", "message": "From the panel"}, want=204)
+    assert status()["ahead"] == 1 and not status()["changes"], status()
+    seen = (work / "hook.txt").read_text()
+    assert "a_demo" in seen and "sites" not in seen and "other" not in seen and "panel.db" not in seen, seen
+    assert owner.call("POST", git + "/branch", {"folder": "clients/hello", "branch": "fix/cart"})["folder"] == "clients/hello-fix-cart"
+    assert status("clients/hello-fix-cart")["branch"] == "fix/cart" and owner.call("GET", f"{git}/points?folder=clients/hello-fix-cart") == []
+    owner.call("POST", git + "/sync", {"folder": "clients/hello", "push": True}, want=409)  # nobody is signed in there
+    disk = f"/coding/workspaces/{demo['id']}/disk"
+    (work.parent / "home/.cache").mkdir(exist_ok=True)
+    (work.parent / "home/.cache/big").write_bytes(b"x" * 3_000_000)
+    sh("chown", "-R", "a_demo:", str(work.parent / "home/.cache"))
+    assert owner.call("GET", disk)["cache_bytes"] > 3_000_000
+    owner.call("POST", disk + "/clean", want=204)
+    assert not (work.parent / "home/.cache").exists() and (work / "clients/hello/new.txt").exists()
+
+    # A reply reaches the program, and the console says whether it works.
+    number = add(demo, "shell", "clients/hello")
+    owner.call("POST", f"/coding/consoles/{number}/text", {"text": "yes"}, want=409)
+    shell = show(number)
+    time.sleep(1)
+    owner.call("POST", f"/coding/consoles/{number}/text", {"text": "yes"}, want=409)  # nobody knows what a shell waits for
+    shell.run("for i in $(seq 20); do echo $i; done")
+    state = lambda: next(c["state"] for w in find().values() for c in w["consoles"] if c["id"] == number)
+    until(lambda: state() == "working", 40)
+    stop(number)
+    until(lambda: state() == "asleep", 20)
+
+    # All six are "claude-code", "codex", "opencode", "antigravity", "mistral-vibe" and "pi". They write gigabytes,
+    # so the others are only needed after a change to how agents are installed or started.
+    for tool in os.environ["AGENTS"].split(","):
         owner.job("PUT", f"/coding/tools/{tool}", timeout=900)
         version = next(t["version"] for t in owner.call("GET", "/coding")["tools"] if t["id"] == tool)
-        number = add(demo, tool, tool)
+        number = add(demo, tool, tool, task="review")  # also the name of a command of some tools
         shell = show(number)
         time.sleep(15)
         plain = re.sub(r"\x1b(\[[0-9;?<>=]*[a-zA-Z]|\][^\x07]*\x07)", "", shell.text)

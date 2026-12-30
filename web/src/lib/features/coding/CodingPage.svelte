@@ -18,7 +18,7 @@
     title: 'Agents', create: 'Create workspace', small: 'This server has less than 2 GB of memory. Coding agents need more, so no console starts here.',
     settings: 'Programs and settings', noAgent: 'No agent is installed yet.', choose: 'Choose one',
   });
-  const query = createQuery(() => ({ ...codingOptions(), enabled: allowed('getCoding'), refetchInterval: ({ state }) => (state.data && awake(state.data.workspaces).length ? 60_000 : false) }));
+  const query = createQuery(() => ({ ...codingOptions(), enabled: allowed('getCoding'), refetchInterval: ({ state }) => (state.data && awake(state.data.workspaces).length ? 15_000 : false) }));
   let creating = $state(false);
 </script>
 

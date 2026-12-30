@@ -9,6 +9,8 @@ type Tool struct {
 	ID, Name, Vendor, License string
 	// Command starts it and Continue takes up the last conversation of its folder. Words may not contain spaces.
 	Command, Continue []string
+	// Task comes before the first task of a new conversation; most tools take it as it is.
+	Task string
 	// AnyModel: it comes from nobody who makes models, and the person chooses the provider.
 	AnyModel bool
 	// Npm, Direct, Github or Python is where it comes from; all nil: from its vendor's apt repository.
@@ -16,6 +18,8 @@ type Tool struct {
 	Direct *DirectPackage
 	Github *GithubPackage
 	Python *PythonPackage
+	// EndOfTurn: the panel can tell that the tool waits for the next message and not for a choice, where Enter would accept the first one.
+	EndOfTurn bool
 	// DiskMB and MemoryMB are measured, the second one at the start screen. December 2026.
 	DiskMB, MemoryMB int
 }
@@ -91,7 +95,7 @@ var (
 var Tools = []Tool{
 	{ID: Shell, Name: "Shell", Command: []string{"/bin/bash"}, MemoryMB: 5},
 	{
-		ID: "claude-code", Name: "Claude Code", Vendor: "Anthropic", License: "proprietary", DiskMB: 312, MemoryMB: 136,
+		ID: "claude-code", Name: "Claude Code", Vendor: "Anthropic", License: "proprietary", EndOfTurn: true, DiskMB: 312, MemoryMB: 136,
 		Command: claudeCommand, Continue: slices.Concat(claudeCommand, []string{"--continue"}),
 	},
 	{
@@ -104,14 +108,14 @@ var Tools = []Tool{
 	},
 	{
 		ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", License: "MIT", AnyModel: true, DiskMB: 275, MemoryMB: 371,
-		Command: opencodeCommand, Continue: slices.Concat(opencodeCommand, []string{"--continue"}),
+		Task: "--prompt", Command: opencodeCommand, Continue: slices.Concat(opencodeCommand, []string{"--continue"}),
 		Npm: &NpmPackage{Strip: 1, MaxMB: 300, Builds: map[string]NpmBuild{
 			"amd64": {Package: "@opencode/cli-linux-x64", Baseline: "@opencode/cli-linux-x64-baseline"}, "arm64": {Package: "@opencode/cli-linux-arm64"},
 		}},
 	},
 	{
 		ID: "antigravity", Name: "Antigravity", Vendor: "Google", License: "proprietary", DiskMB: 360, MemoryMB: 123,
-		Command: antigravityCommand, Continue: slices.Concat(antigravityCommand, []string{"--continue"}),
+		Task: "--prompt-interactive", Command: antigravityCommand, Continue: slices.Concat(antigravityCommand, []string{"--continue"}),
 		Direct: &DirectPackage{MaxMB: 300, Files: "https://storage.googleapis.com/antigravity-public/antigravity-cli/", Manifests: map[string]string{
 			"amd64": antigravityManifests + "linux_amd64.json", "arm64": antigravityManifests + "linux_arm64.json",
 		}},
@@ -122,7 +126,7 @@ var Tools = []Tool{
 		Python: &PythonPackage{Package: "mistral-vibe", Version: "3.13"},
 	},
 	{
-		ID: "pi", Name: "Pi", Vendor: "Earendil Works", License: "MIT", AnyModel: true, DiskMB: 126, MemoryMB: 114,
+		ID: "pi", Name: "Pi", Vendor: "Earendil Works", License: "MIT", AnyModel: true, EndOfTurn: true, DiskMB: 126, MemoryMB: 114,
 		Command: piCommand, Continue: slices.Concat(piCommand, []string{"--continue"}),
 		Github: &GithubPackage{Repo: "earendil-works/pi", MaxMB: 200, Files: map[string]string{"amd64": "pi-linux-x64.tar.gz", "arm64": "pi-linux-arm64.tar.gz"}},
 	},

@@ -1,0 +1,85 @@
+#!/bin/sh
+# Restore points of a project: its files as a commit that no branch knows, so it is never pushed. Each worktree has its own. Runs as the user of a workspace, in
+# its sandbox, inside a Git repository:
+#   points create <reason>  keeps the files as they are, unless nothing changed since the newest point
+#   points list             <number> <time> <reason> per line, newest first
+#   points restore <number> brings the files back; what is there now becomes a point first. Commits and branches stay
+# Files that .gitignore leaves out now are neither kept nor touched, even where the point still has them.
+set -eu
+refs=refs/worktree/bulwarkcp keep=30
+cd "$(git rev-parse --show-toplevel)"
+[ "$1" = unsaved ] || {
+    exec 9>"$(git rev-parse --git-path bulwarkcp.lock)"
+    flock -w 30 9
+}
+
+index=$(git rev-parse --git-path bulwarkcp-index)
+
+create() {
+    rm -f "$index" "$index.lock" # left over if the last run was ended
+    trap 'rm -f "$index" "$index.lock"' EXIT
+    cp "$(git rev-parse --git-path index)" "$index" 2>/dev/null || true # spares reading every file again
+    GIT_INDEX_FILE=$index git add --all
+    tree=$(GIT_INDEX_FILE=$index git write-tree)
+    newest=$(git for-each-ref --count=1 --sort=-refname --format='%(refname)' $refs)
+    [ -z "$newest" ] || [ "$(git rev-parse "$newest^{tree}")" != "$tree" ] || return 0
+    number=$(date +%s)
+    # Always above the newest: a number that the cleaning set free would make this point the oldest.
+    last=${newest##*/}
+    [ "$number" -gt "${last:-0}" ] || number=$((last + 1))
+    commit=$(printf '%s\n' "$1" | git -c user.name=BulwarkCP -c user.email=points@localhost commit-tree "$tree")
+    git update-ref "$refs/$number" "$commit"
+    git for-each-ref --sort=-refname --format='%(refname)' $refs | tail -n +$((keep + 1)) | while read -r old; do git update-ref -d "$old"; done
+}
+
+# Prints the given paths where something is that the tree of the first argument doesn't have.
+unsaved() {
+    now=$1
+    shift
+    for file; do
+        found=
+        if [ -d "$file" ] && [ ! -L "$file" ]; then
+            [ -z "$(env -u GIT_INDEX_FILE git ls-files --others -- ":(literal)$file" | head -n 1)" ] || found=1
+        elif [ -e "$file" ] || [ -L "$file" ]; then
+            found=1
+        fi
+        above=$file
+        while [ -z "$found" ] && [ "$above" != "${above%/*}" ]; do
+            above=${above%/*}
+            if [ -L "$above" ] || { [ -e "$above" ] && [ ! -d "$above" ]; }; then git cat-file -e "$now:$above" 2>/dev/null || found=1; fi
+        done
+        [ -z "$found" ] || printf '%s\0' "$file"
+    done
+}
+
+case $1 in
+create) create "$2" ;;
+unsaved)
+    shift
+    unsaved "$@"
+    ;;
+list) git for-each-ref --sort=-refname --format='%(refname:lstrip=3) %(creatordate:unix) %(subject)' $refs ;;
+restore)
+    point=$(git rev-parse -q --verify "$refs/$2^{commit}") || {
+        echo "This point is gone." >&2
+        exit 1
+    }
+    for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
+        [ ! -e "$(git rev-parse --git-path $state)" ] || {
+            echo "A merge or rebase is not finished. Finish or abort it first." >&2
+            exit 1
+        }
+    done
+    create back
+    git add --all # so that files which came later are known, and go
+    now=$(git write-tree)
+    # What the point has and the kept files lack may still be there as an ignored file, which nothing would bring back.
+    export GIT_INDEX_FILE="$index"
+    git read-tree "$point"
+    git diff-tree -r -z --name-only --no-renames --diff-filter=A "$now" "$point" | xargs -0 -r "$0" unsaved "$now" | git update-index -z --force-remove --stdin
+    wanted=$(git write-tree)
+    unset GIT_INDEX_FILE
+    git read-tree --reset -u "$wanted"
+    if git rev-parse -q --verify HEAD >/dev/null; then git reset -q; else git read-tree --empty; fi
+    ;;
+esac

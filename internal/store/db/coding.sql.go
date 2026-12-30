@@ -10,7 +10,7 @@ import (
 )
 
 const createConsole = `-- name: CreateConsole :one
-INSERT INTO coding_consoles (workspace_id, tool, folder, sleep_minutes, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at
+INSERT INTO coding_consoles (workspace_id, tool, folder, sleep_minutes, created_at, task) VALUES (?, ?, ?, ?, ?, ?) RETURNING id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at, task
 `
 
 type CreateConsoleParams struct {
@@ -19,6 +19,7 @@ type CreateConsoleParams struct {
 	Folder       string
 	SleepMinutes int64
 	CreatedAt    int64
+	Task         string
 }
 
 func (q *Queries) CreateConsole(ctx context.Context, arg CreateConsoleParams) (CodingConsole, error) {
@@ -28,6 +29,7 @@ func (q *Queries) CreateConsole(ctx context.Context, arg CreateConsoleParams) (C
 		arg.Folder,
 		arg.SleepMinutes,
 		arg.CreatedAt,
+		arg.Task,
 	)
 	var i CodingConsole
 	err := row.Scan(
@@ -40,6 +42,7 @@ func (q *Queries) CreateConsole(ctx context.Context, arg CreateConsoleParams) (C
 		&i.CreatedAt,
 		&i.Title,
 		&i.SignaledAt,
+		&i.Task,
 	)
 	return i, err
 }
@@ -95,7 +98,7 @@ func (q *Queries) DeleteWorkspace(ctx context.Context, id int64) error {
 }
 
 const getConsole = `-- name: GetConsole :one
-SELECT c.id, c.workspace_id, c.tool, c.folder, c.sleep_minutes, c.started, c.created_at, c.title, c.signaled_at, w.name AS workspace, w.state AS workspace_state FROM coding_consoles c JOIN coding_workspaces w ON w.id = c.workspace_id WHERE c.id = ?
+SELECT c.id, c.workspace_id, c.tool, c.folder, c.sleep_minutes, c.started, c.created_at, c.title, c.signaled_at, c.task, w.name AS workspace, w.state AS workspace_state FROM coding_consoles c JOIN coding_workspaces w ON w.id = c.workspace_id WHERE c.id = ?
 `
 
 type GetConsoleRow struct {
@@ -108,6 +111,7 @@ type GetConsoleRow struct {
 	CreatedAt      int64
 	Title          string
 	SignaledAt     int64
+	Task           string
 	Workspace      string
 	WorkspaceState string
 }
@@ -125,6 +129,7 @@ func (q *Queries) GetConsole(ctx context.Context, id int64) (GetConsoleRow, erro
 		&i.CreatedAt,
 		&i.Title,
 		&i.SignaledAt,
+		&i.Task,
 		&i.Workspace,
 		&i.WorkspaceState,
 	)
@@ -149,7 +154,7 @@ func (q *Queries) GetWorkspace(ctx context.Context, id int64) (CodingWorkspace, 
 }
 
 const keepConsole = `-- name: KeepConsole :exec
-INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at, task) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type KeepConsoleParams struct {
@@ -162,6 +167,7 @@ type KeepConsoleParams struct {
 	CreatedAt    int64
 	Title        string
 	SignaledAt   int64
+	Task         string
 }
 
 func (q *Queries) KeepConsole(ctx context.Context, arg KeepConsoleParams) error {
@@ -175,6 +181,7 @@ func (q *Queries) KeepConsole(ctx context.Context, arg KeepConsoleParams) error 
 		arg.CreatedAt,
 		arg.Title,
 		arg.SignaledAt,
+		arg.Task,
 	)
 	return err
 }
@@ -203,7 +210,7 @@ func (q *Queries) KeepWorkspace(ctx context.Context, arg KeepWorkspaceParams) er
 }
 
 const listConsoles = `-- name: ListConsoles :many
-SELECT id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at FROM coding_consoles ORDER BY id
+SELECT id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at, task FROM coding_consoles ORDER BY id
 `
 
 func (q *Queries) ListConsoles(ctx context.Context) ([]CodingConsole, error) {
@@ -225,6 +232,7 @@ func (q *Queries) ListConsoles(ctx context.Context) ([]CodingConsole, error) {
 			&i.CreatedAt,
 			&i.Title,
 			&i.SignaledAt,
+			&i.Task,
 		); err != nil {
 			return nil, err
 		}
@@ -273,7 +281,7 @@ func (q *Queries) ListWorkspaces(ctx context.Context) ([]CodingWorkspace, error)
 }
 
 const setConsoleStarted = `-- name: SetConsoleStarted :execrows
-UPDATE coding_consoles SET started = 1 WHERE id = ?
+UPDATE coding_consoles SET started = 1, task = '' WHERE id = ?
 `
 
 func (q *Queries) SetConsoleStarted(ctx context.Context, id int64) (int64, error) {

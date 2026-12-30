@@ -20,6 +20,7 @@ export const keys = {
   coding: ['coding'],
   /** Not below `coding`: every change of a console would read the folders again. */
   workspaceFiles: (id: number, ...part: unknown[]) => ['workspace-files', id, ...part],
+  workspaceGit: (id: number, ...part: unknown[]) => ['workspace-git', id, ...part],
   databases: { all: ['databases'], memory: ['databases', 'memory'], slow: (engine: string) => ['databases', 'slow', engine], list: (filter: object = {}) => ['databases', 'list', filter] },
   certificates: ['certificates'],
   dnsAccounts: ['dns-accounts'],

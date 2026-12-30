@@ -95,6 +95,26 @@ func changeWorkspace(ctx context.Context, r *Run, a WorkspaceArgs) error {
 	return err
 }
 
+type RepositoryArgs struct {
+	Workspace int64  `json:"workspace"`
+	Address   string `json:"address"`
+	Folder    string `json:"folder"`
+	Key       string `json:"key,omitempty"`
+}
+
+func RepositorySpec(w db.CodingWorkspace, a RepositoryArgs) Spec {
+	return Spec{Kind: "coding.clone", Title: "Clone a repository into " + w.Name, Lock: fmt.Sprintf("workspace:%d", w.ID), Args: a}
+}
+
+func cloneRepository(ctx context.Context, r *Run, a RepositoryArgs) error {
+	w, err := r.Store.GetWorkspace(ctx, a.Workspace)
+	if err != nil {
+		return fmt.Errorf("find the workspace: %w", err)
+	}
+	_, err = r.Agent.CodingGitClone(ctx, ops.CodingGitCloneIn{Workspace: w.Name, Folder: a.Folder, Address: a.Address, Key: a.Key})
+	return err
+}
+
 // failWorkspace is for one whose job the end of the worker cut off. It can be deleted, also when half of it is gone.
 func failWorkspace(ctx context.Context, d *Deps, job db.Job) error {
 	var a WorkspaceArgs
@@ -113,4 +133,5 @@ func PublishCoding(ctx context.Context, d *Deps) error {
 func init() {
 	Handle("coding.tool", changeCodingTool)
 	Handle(workspaceKind, changeWorkspace)
+	Handle("coding.clone", cloneRepository)
 }

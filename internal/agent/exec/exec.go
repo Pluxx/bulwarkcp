@@ -75,6 +75,7 @@ var (
 	SiteMail        = Bin{"/usr/lib/bulwarkcp/bulwarkcp-mail"}
 	SiteShell       = Bin{"/usr/lib/bulwarkcp/site-shell"}
 	CodingConsole   = Bin{"/usr/lib/bulwarkcp/coding/console"}
+	CodingPoints    = Bin{"/usr/lib/bulwarkcp/coding/points"}
 )
 
 const maxOutput = 4 << 20

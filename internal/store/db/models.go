@@ -270,6 +270,7 @@ type CodingConsole struct {
 	CreatedAt    int64
 	Title        string
 	SignaledAt   int64
+	Task         string
 }
 
 type CodingWorkspace struct {

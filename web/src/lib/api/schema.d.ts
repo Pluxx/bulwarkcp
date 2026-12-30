@@ -1887,6 +1887,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coding/workspaces/{id}/git": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Folders of a workspace that Git manages */
+        get: operations["listRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clone a repository into a workspace */
+        post: operations["cloneRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Branch and changes of a repository */
+        get: operations["getGitStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What changed in a file since the last commit */
+        get: operations["getGitDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit all changes of a repository */
+        post: operations["commitChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring a file back as it was in the last commit */
+        post: operations["discardChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Push the commits, or pull new ones */
+        post: operations["syncRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Restore points of a repository, newest first */
+        get: operations["listGitPoints"];
+        put?: never;
+        /** Keep the files as they are now as a restore point */
+        post: operations["createGitPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bring the files of a restore point back */
+        post: operations["restoreGitPoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/git/branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a branch in a folder of its own, next to the project */
+        post: operations["createWorktree"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/disk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a workspace uses on the disk */
+        get: operations["getWorkspaceDisk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/disk/clean": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete the caches of a workspace */
+        post: operations["cleanWorkspace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coding/workspaces/{id}/keys": {
         parameters: {
             query?: never;
@@ -2244,6 +2449,23 @@ export interface paths {
         put?: never;
         /** End the program of a console; opening it goes on with the last conversation */
         post: operations["sleepConsole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/consoles/{id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Type a text into a console that is awake, and press Enter */
+        post: operations["sendToConsole"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5160,6 +5382,13 @@ export interface components {
             builtin: boolean;
         };
         CodingConsole: {
+            /** @description It waits for a message that can be sent without opening the console */
+            replies: boolean;
+            /**
+             * @description waiting: its program called for a person and wrote nothing since
+             * @enum {string}
+             */
+            state: "asleep" | "working" | "waiting" | "idle";
             /**
              * Format: int64
              * @description When it last woke up; 0: asleep or unknown
@@ -5239,12 +5468,94 @@ export interface components {
             /** @description Holds from the next time it wakes up */
             sleep_minutes: number;
         };
+        RepositoryInput: {
+            address: string;
+            folder: string;
+            /** @description Name of a project key; empty: none */
+            key: string;
+        };
+        GitStatus: {
+            branch: string;
+            /** @description Empty when the branch is only here */
+            upstream: string;
+            ahead: number;
+            behind: number;
+            /** @description No commit yet */
+            empty: boolean;
+            /** @description There are more changes than listed */
+            more: boolean;
+            changes: components["schemas"]["GitChange"][];
+        };
+        GitChange: {
+            /** @description From the top of the repository; a new folder ends with / */
+            path: string;
+            /** @enum {string} */
+            kind: "new" | "added" | "changed" | "deleted" | "conflict";
+        };
+        GitDiff: {
+            text: string;
+            /** @description The text was cut */
+            more: boolean;
+        };
+        CommitInput: {
+            folder: string;
+            message: string;
+        };
+        DiscardInput: {
+            folder: string;
+            path: string;
+        };
+        SyncInput: {
+            folder: string;
+            push: boolean;
+        };
+        GitPoint: {
+            /** Format: int64 */
+            number: number;
+            /** Format: int64 */
+            at: number;
+            /**
+             * @description By hand, before an agent started, or before going back to another point
+             * @enum {string}
+             */
+            reason: "hand" | "start" | "back";
+        };
+        PointInput: {
+            folder: string;
+        };
+        RestorePointInput: {
+            folder: string;
+            /** Format: int64 */
+            number: number;
+        };
+        BranchInput: {
+            folder: string;
+            branch: string;
+        };
+        Worktree: {
+            /** @description Folder of the new branch */
+            folder: string;
+        };
+        WorkspaceDisk: {
+            /** Format: int64 */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description What programs downloaded and get again when they need it
+             */
+            cache_bytes: number;
+        };
+        ConsoleText: {
+            text: string;
+        };
         CodingConsoleInput: {
             tool: string;
             /** @description Below the folder of the projects; "." is that itself */
             folder: string;
             /** @description Without output and viewer; 0: never */
             sleep_minutes: number;
+            /** @description What the agent begins with */
+            task?: string;
         };
         KeptTerminal: {
             id: string;
@@ -11950,6 +12261,329 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listRepositories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cloneRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getGitStatus: {
+        parameters: {
+            query: {
+                folder: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitStatus"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getGitDiff: {
+        parameters: {
+            query: {
+                folder: string;
+                path: string;
+                untracked: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitDiff"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    commitChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    discardChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    syncRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listGitPoints: {
+        parameters: {
+            query: {
+                folder: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitPoint"][];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createGitPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreGitPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestorePointInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWorktree: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Worktree"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkspaceDisk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkspaceDisk"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cleanWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listProjectKeys: {
         parameters: {
             query?: never;
@@ -12602,6 +13236,31 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    sendToConsole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsoleText"];
+            };
+        };
         responses: {
             /** @description Done */
             204: {

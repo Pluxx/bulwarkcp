@@ -1,11 +1,12 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { messages } from '#lib/i18n/index.ts';
-  import { session } from '#lib/session.svelte.ts';
+  import { allowed, session } from '#lib/session.svelte.ts';
   import Icon from '#lib/ui/Icon.svelte';
   import Logo from '#lib/ui/Logo.svelte';
   import LanguageMenu from './LanguageMenu.svelte';
   import { isCurrent, navigation } from './nav.ts';
+  import WaitingAgents from './WaitingAgents.svelte';
   import { tip } from '#lib/ui/tip.ts';
 
   const t = messages('shell.sidebar', { label: 'Sections', collapse: 'Collapse sidebar', expand: 'Expand sidebar', close: 'Close menu', home: 'BulwarkCP, overview', about: 'About and changelog', version: 'Version' });
@@ -67,7 +68,7 @@
         {#each group.items as item (item.id)}
           <li>
             <a class="nav-row" href={item.href} data-tip={narrow ? item.label : undefined} aria-current={isCurrent(item.href, page.url.pathname) ? (page.url.pathname === item.href ? 'page' : 'true') : undefined} onclick={onclose}>
-              <Icon name={item.icon} /><span>{item.label}</span>
+              <Icon name={item.icon} /><span>{item.label}</span>{#if item.id === 'coding' && allowed('getCoding')}<WaitingAgents />{/if}
             </a>
           </li>
         {/each}

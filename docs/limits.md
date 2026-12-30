@@ -190,7 +190,10 @@
 - An update of Codex, OpenCode, Antigravity, Mistral Vibe or Pi deletes the old version. Consoles that are awake keep running with it, but helper programs of the old version are gone: wake them again.
 - The sandbox that Codex and Claude Code can build themselves doesn't work inside a workspace, because it needs parts of the kernel that stay closed. The workspace is the sandbox.
 - Programs in a workspace reach each other over TCP, not over UDP: nothing could tell which program of the server gets a datagram.
-- A workspace has no limit for the disk. Workspaces have no database, Docker or preview address yet.
+- Restore points hold the files of a Git project, the newest 30 for each folder. They don't hold files that `.gitignore` leaves out, commits, databases or anything outside the folder, and they are on the same disk: they are no backup. Of a repository inside the project only the commit is held, and a project with an inner repository that has no commit yet gets no point. What was staged is not told apart from the rest. A project whose files take longer than 20 seconds to read gets none when a console starts.
+- "Git changes" is for everyday work: it commits all files of the list, pulls only if no merge is needed, and pushes the current branch. Merges, conflicts and history are for the console.
+- "Working", "Waiting for you" and "Idle" are read from the bell and the output of a program, every 15 seconds. A program that rings no bell is never shown as waiting. The box takes an answer only from Claude Code at the end of its turn and from Pi: of the others the panel can't tell whether they wait for a message or for a permission, where Enter would accept the first choice.
+- A workspace has no limit for the disk; it only shows the use. Workspaces have no database, Docker or preview address yet.
 - Every administrator can open every console. Who loses that right is cut off, but the console goes on.
 - Tried without an account only: start, sleep, waking, updates and removal. Signing in, long work and arm64 were never tried.
 

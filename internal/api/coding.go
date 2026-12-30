@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -70,16 +71,39 @@ func codingTools(installed []ops.CodingTool) []apigen.CodingTool {
 }
 
 func consoleOut(c db.CodingConsole, awake *ops.CodingConsole) apigen.CodingConsole {
-	out := apigen.CodingConsole{ID: c.ID, Title: c.Title, Tool: c.Tool, Folder: c.Folder, SleepMinutes: int(c.SleepMinutes), Usage: []apigen.CodingUsage{}}
+	out := apigen.CodingConsole{State: apigen.CodingConsoleStateAsleep, ID: c.ID, Title: c.Title, Tool: c.Tool, Folder: c.Folder, SleepMinutes: int(c.SleepMinutes), Usage: []apigen.CodingUsage{}}
 	if awake != nil {
 		for _, u := range awake.Usage {
 			if u.Tool == c.Tool {
 				out.Usage = append(out.Usage, apigen.CodingUsage{Name: u.Name, Minutes: u.Minutes, Percent: u.Percent, ResetsAt: u.ResetsAt})
 			}
 		}
+		out.State = consoleState(awake, time.Now().Unix())
+		out.Replies = takesReply(c.Tool, awake, time.Now().Unix())
 		out.Awake, out.StartedAt, out.MemoryMb = true, awake.StartedAt, awake.MemoryMB
 	}
 	return out
+}
+
+const (
+	noteEvery = 15 // seconds between two looks at a console, see packaging/coding/console
+	settling  = 5  // seconds in which a program may still draw after its call
+)
+
+// takesReply is false where Enter could accept a choice that the person hasn't seen, such as a permission.
+func takesReply(id string, c *ops.CodingConsole, now int64) bool {
+	tool, _ := coding.Find(id)
+	return tool.EndOfTurn && !c.Asks && consoleState(c, now) == apigen.CodingConsoleStateWaiting
+}
+
+func consoleState(c *ops.CodingConsole, now int64) apigen.CodingConsoleState {
+	switch {
+	case c.WaitingAt > 0 && c.ActiveAt <= c.WaitingAt+settling:
+		return apigen.CodingConsoleStateWaiting
+	case now-c.ActiveAt <= 2*noteEvery:
+		return apigen.CodingConsoleStateWorking
+	}
+	return apigen.CodingConsoleStateIdle
 }
 
 // vendorTool finds one that can be installed.
@@ -159,6 +183,16 @@ func (s *Server) CreateConsole(ctx context.Context, in apigen.CreateConsoleReque
 	if err := validate.RelPath(folder); err != nil || in.Body.Folder == "" {
 		return nil, badInput("folder", "Use a folder inside the workspace, such as shop or clients/shop.")
 	}
+	task := ""
+	if in.Body.Task != nil && *in.Body.Task != "" {
+		task = *in.Body.Task
+		if tool.ID == coding.Shell {
+			return nil, badInput("task", "A shell takes no task. Choose an agent.")
+		}
+		if err := validate.LongText(task); err != nil {
+			return nil, badInput("task", "%s", sentence(err))
+		}
+	}
 	var row db.CodingConsole
 	err := s.Store.Tx(ctx, func(q *db.Queries) error {
 		w, err := q.GetWorkspace(ctx, in.ID)
@@ -183,7 +217,7 @@ func (s *Server) CreateConsole(ctx context.Context, in apigen.CreateConsoleReque
 		}
 		note(ctx, "name", w.Name)
 		note(ctx, "tool", tool.ID)
-		row, err = q.CreateConsole(ctx, db.CreateConsoleParams{WorkspaceID: w.ID, Tool: tool.ID, Folder: folder, SleepMinutes: int64(in.Body.SleepMinutes), CreatedAt: time.Now().Unix()})
+		row, err = q.CreateConsole(ctx, db.CreateConsoleParams{WorkspaceID: w.ID, Tool: tool.ID, Folder: folder, SleepMinutes: int64(in.Body.SleepMinutes), CreatedAt: time.Now().Unix(), Task: task})
 		if store.IsUnique(err) {
 			return badInput("folder", "This tool has a console in this folder already. Two would mix up their conversations.")
 		}
@@ -279,6 +313,11 @@ func (s *Server) OpenConsole(ctx context.Context, in apigen.OpenConsoleRequestOb
 		return nil, errWorkspaceBusy
 	}
 	t, err := s.openTerminal(ctx, terminalPlace{console: row.ID}, *in.Body, func(ctx context.Context, number int) error {
+		if row.Task != "" {
+			if _, err := s.Agent.CodingConsoleTask(ctx, ops.CodingConsoleTaskIn{ID: row.ID, Workspace: row.Workspace, Task: row.Task}); err != nil {
+				return err
+			}
+		}
 		start := ops.CodingConsoleStartIn{ID: row.ID, Workspace: row.Workspace, Tool: row.Tool, Folder: row.Folder, SleepMinutes: int(row.SleepMinutes), Resume: row.Started != 0}
 		if _, err := s.Agent.CodingConsoleStart(ctx, start); err != nil {
 			return err
@@ -297,6 +336,32 @@ func (s *Server) OpenConsole(ctx context.Context, in apigen.OpenConsoleRequestOb
 	}
 	s.codingChanged(ctx)
 	return apigen.OpenConsole200JSONResponse{ID: t.id}, nil
+}
+
+func (s *Server) SendToConsole(ctx context.Context, in apigen.SendToConsoleRequestObject) (apigen.SendToConsoleResponseObject, error) {
+	if err := validate.LongText(in.Body.Text); err != nil {
+		return nil, badInput("text", "%s", sentence(err))
+	}
+	row, err := s.console(ctx, in.ID)
+	if err != nil {
+		return nil, err
+	}
+	status, err := s.Agent.CodingStatus(ctx, ops.CodingStatusIn{})
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(status.Consoles, func(c ops.CodingConsole) bool { return c.ID == row.ID })
+	if i < 0 {
+		return nil, problem(http.StatusConflict, "conflict", "This console sleeps. Open it first.")
+	}
+	if !takesReply(row.Tool, &status.Consoles[i], time.Now().Unix()) {
+		return nil, problem(http.StatusConflict, "conflict", "This console doesn't wait for a message right now. Open it to see what it needs.")
+	}
+	if _, err := s.Agent.CodingConsoleSend(agentCtx(ctx), ops.CodingConsoleSendIn{ID: row.ID, Workspace: row.Workspace, Text: in.Body.Text}); err != nil {
+		return nil, err
+	}
+	s.codingChanged(ctx)
+	return apigen.SendToConsole204Response{}, nil
 }
 
 func (s *Server) StreamConsole(ctx context.Context, in apigen.StreamConsoleRequestObject) (apigen.StreamConsoleResponseObject, error) {

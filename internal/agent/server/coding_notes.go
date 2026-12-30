@@ -42,6 +42,8 @@ func readNotes(home string, c *ops.CodingConsole, now time.Time) {
 	name := fmt.Sprintf("%s/%d", notesFolder, c.ID)
 	c.StartedAt = changedAt(root, name, now) // the socket of tmux
 	c.WaitingAt = changedAt(root, name+".waiting", now)
+	c.Asks = len(readEnd(root, name+".waiting")) > 0 // see claude.json
+	c.ActiveAt = changedAt(root, name+".active", now)
 	line := readEnd(root, name+".usage")
 	c.Usage = append(append(c.Usage, claudeUsage(line, now)...), antigravityUsage(line, now)...)
 	c.Usage = append(c.Usage, codexUsage(readEnd(root, newestSession(root)), now)...)

@@ -3,6 +3,21 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.17 (2026-12-30)
+
+### General
+- Coding agents: the whole way from a repository to a pushed commit works in the panel, also on a phone.
+
+### Changes
+- Agents: clone a repository into a workspace, with the deploy key of the project
+- Agents: "Git changes" shows what an agent has changed. Commit, push, pull, or discard single files. New files that you discard go to the trash
+- Agents: each box says whether its agent works, waits for you or is idle. Those that wait come first, and the menu counts them
+- Agents: answer Claude Code and Pi in their box when they wait for your next message, without opening the console
+- Agents: restore points. The files of a project are kept each time a console starts, or by hand, and you can go back to them
+- Agents: "Parallel branch" gives a second agent its own folder of the same project (a Git worktree)
+- Agents: a workspace shows how much disk space it uses, and its caches can be deleted
+- Agents: give a new console its first task, and the agent begins with it
+
 ## 0.1.16 (2026-12-30)
 
 ### General

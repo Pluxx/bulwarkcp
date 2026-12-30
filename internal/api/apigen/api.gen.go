@@ -766,6 +766,30 @@ func (e CloudSignInInputKind) Valid() bool {
 	}
 }
 
+// Defines values for CodingConsoleState.
+const (
+	CodingConsoleStateAsleep  CodingConsoleState = "asleep"
+	CodingConsoleStateIdle    CodingConsoleState = "idle"
+	CodingConsoleStateWaiting CodingConsoleState = "waiting"
+	CodingConsoleStateWorking CodingConsoleState = "working"
+)
+
+// Valid indicates whether the value is a known member of the CodingConsoleState enum.
+func (e CodingConsoleState) Valid() bool {
+	switch e {
+	case CodingConsoleStateAsleep:
+		return true
+	case CodingConsoleStateIdle:
+		return true
+	case CodingConsoleStateWaiting:
+		return true
+	case CodingConsoleStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CodingWorkspaceState.
 const (
 	CodingWorkspaceStateDeleting CodingWorkspaceState = "deleting"
@@ -1273,6 +1297,54 @@ func (e FirewallRuleInputProtocol) Valid() bool {
 	case FirewallRuleInputProtocolTCP:
 		return true
 	case FirewallRuleInputProtocolUDP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitChangeKind.
+const (
+	GitChangeKindAdded    GitChangeKind = "added"
+	GitChangeKindChanged  GitChangeKind = "changed"
+	GitChangeKindConflict GitChangeKind = "conflict"
+	GitChangeKindDeleted  GitChangeKind = "deleted"
+	GitChangeKindNew      GitChangeKind = "new"
+)
+
+// Valid indicates whether the value is a known member of the GitChangeKind enum.
+func (e GitChangeKind) Valid() bool {
+	switch e {
+	case GitChangeKindAdded:
+		return true
+	case GitChangeKindChanged:
+		return true
+	case GitChangeKindConflict:
+		return true
+	case GitChangeKindDeleted:
+		return true
+	case GitChangeKindNew:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GitPointReason.
+const (
+	GitPointReasonBack  GitPointReason = "back"
+	GitPointReasonHand  GitPointReason = "hand"
+	GitPointReasonStart GitPointReason = "start"
+)
+
+// Valid indicates whether the value is a known member of the GitPointReason enum.
+func (e GitPointReason) Valid() bool {
+	switch e {
+	case GitPointReasonBack:
+		return true
+	case GitPointReasonHand:
+		return true
+	case GitPointReasonStart:
 		return true
 	default:
 		return false
@@ -3952,6 +4024,12 @@ type BlocksInput struct {
 	Web bool `json:"web"`
 }
 
+// BranchInput defines model for BranchInput.
+type BranchInput struct {
+	Branch string `json:"branch"`
+	Folder string `json:"folder"`
+}
+
 // Certificate defines model for Certificate.
 type Certificate struct {
 	Challenge    CertificateChallenge `json:"challenge"`
@@ -4142,14 +4220,20 @@ type Coding struct {
 
 // CodingConsole defines model for CodingConsole.
 type CodingConsole struct {
-	Awake        bool   `json:"awake"`
-	Folder       string `json:"folder"`
-	ID           int64  `json:"id"`
-	MemoryMb     int    `json:"memory_mb"`
-	SleepMinutes int    `json:"sleep_minutes"`
+	Awake    bool   `json:"awake"`
+	Folder   string `json:"folder"`
+	ID       int64  `json:"id"`
+	MemoryMb int    `json:"memory_mb"`
+
+	// Replies It waits for a message that can be sent without opening the console
+	Replies      bool `json:"replies"`
+	SleepMinutes int  `json:"sleep_minutes"`
 
 	// StartedAt When it last woke up; 0: asleep or unknown
 	StartedAt int64 `json:"started_at"`
+
+	// State waiting: its program called for a person and wrote nothing since
+	State CodingConsoleState `json:"state"`
 
 	// Title Chosen by a person; empty: tool and folder name it
 	Title string `json:"title"`
@@ -4159,14 +4243,20 @@ type CodingConsole struct {
 	Usage []CodingUsage `json:"usage"`
 }
 
+// CodingConsoleState waiting: its program called for a person and wrote nothing since
+type CodingConsoleState string
+
 // CodingConsoleInput defines model for CodingConsoleInput.
 type CodingConsoleInput struct {
 	// Folder Below the folder of the projects; "." is that itself
 	Folder string `json:"folder"`
 
 	// SleepMinutes Without output and viewer; 0: never
-	SleepMinutes int    `json:"sleep_minutes"`
-	Tool         string `json:"tool"`
+	SleepMinutes int `json:"sleep_minutes"`
+
+	// Task What the agent begins with
+	Task *string `json:"task,omitempty"`
+	Tool string  `json:"tool"`
 }
 
 // CodingConsoleSettings defines model for CodingConsoleSettings.
@@ -4218,6 +4308,12 @@ type CodingWorkspace struct {
 
 // CodingWorkspaceState defines model for CodingWorkspace.State.
 type CodingWorkspaceState string
+
+// CommitInput defines model for CommitInput.
+type CommitInput struct {
+	Folder  string `json:"folder"`
+	Message string `json:"message"`
+}
 
 // ComponentInfo defines model for ComponentInfo.
 type ComponentInfo struct {
@@ -4335,6 +4431,11 @@ type ConsoleScreen struct {
 	ID int64 `json:"id"`
 
 	// Text With the escape sequences of its colours
+	Text string `json:"text"`
+}
+
+// ConsoleText defines model for ConsoleText.
+type ConsoleText struct {
 	Text string `json:"text"`
 }
 
@@ -4535,6 +4636,12 @@ type DiagnosisJob struct {
 	FinishedAt int64  `json:"finished_at"`
 	ID         int64  `json:"id"`
 	Title      string `json:"title"`
+}
+
+// DiscardInput defines model for DiscardInput.
+type DiscardInput struct {
+	Folder string `json:"folder"`
+	Path   string `json:"path"`
 }
 
 // Disk defines model for Disk.
@@ -4929,6 +5036,17 @@ type FirewallRuleInput struct {
 // FirewallRuleInputProtocol defines model for FirewallRuleInput.Protocol.
 type FirewallRuleInputProtocol string
 
+// GitChange defines model for GitChange.
+type GitChange struct {
+	Kind GitChangeKind `json:"kind"`
+
+	// Path From the top of the repository; a new folder ends with /
+	Path string `json:"path"`
+}
+
+// GitChangeKind defines model for GitChange.Kind.
+type GitChangeKind string
+
 // GitDeploy defines model for GitDeploy.
 type GitDeploy struct {
 	// AvailableSteps Build steps the server runs
@@ -4969,6 +5087,25 @@ type GitDeployInput struct {
 	Shared     []string         `json:"shared"`
 }
 
+// GitDiff defines model for GitDiff.
+type GitDiff struct {
+	// More The text was cut
+	More bool   `json:"more"`
+	Text string `json:"text"`
+}
+
+// GitPoint defines model for GitPoint.
+type GitPoint struct {
+	At     int64 `json:"at"`
+	Number int64 `json:"number"`
+
+	// Reason By hand, before an agent started, or before going back to another point
+	Reason GitPointReason `json:"reason"`
+}
+
+// GitPointReason By hand, before an agent started, or before going back to another point
+type GitPointReason string
+
 // GitRelease defines model for GitRelease.
 type GitRelease struct {
 	// Author Name of the author
@@ -4978,6 +5115,23 @@ type GitRelease struct {
 
 	// Subject First line of the commit message. Text of the repository: show it only as text
 	Subject string `json:"subject"`
+}
+
+// GitStatus defines model for GitStatus.
+type GitStatus struct {
+	Ahead   int         `json:"ahead"`
+	Behind  int         `json:"behind"`
+	Branch  string      `json:"branch"`
+	Changes []GitChange `json:"changes"`
+
+	// Empty No commit yet
+	Empty bool `json:"empty"`
+
+	// More There are more changes than listed
+	More bool `json:"more"`
+
+	// Upstream Empty when the branch is only here
+	Upstream string `json:"upstream"`
 }
 
 // Hardware Unknown values are empty or 0
@@ -5893,6 +6047,11 @@ type PhpVersionInput struct {
 	Version string  `json:"version"`
 }
 
+// PointInput defines model for PointInput.
+type PointInput struct {
+	Folder string `json:"folder"`
+}
+
 // Preview defines model for Preview.
 type Preview struct {
 	Branch string `json:"branch"`
@@ -6265,6 +6424,15 @@ type RepairReport struct {
 	Fixed bool `json:"fixed"`
 }
 
+// RepositoryInput defines model for RepositoryInput.
+type RepositoryInput struct {
+	Address string `json:"address"`
+	Folder  string `json:"folder"`
+
+	// Key Name of a project key; empty: none
+	Key string `json:"key"`
+}
+
 // RequestPoint defines model for RequestPoint.
 type RequestPoint struct {
 	At       int64 `json:"at"`
@@ -6298,6 +6466,12 @@ type RestoreInput struct {
 
 // RestoreInputPlace The target it is at. Default first
 type RestoreInputPlace string
+
+// RestorePointInput defines model for RestorePointInput.
+type RestorePointInput struct {
+	Folder string `json:"folder"`
+	Number int64  `json:"number"`
+}
 
 // Revision defines model for Revision.
 type Revision struct {
@@ -7139,6 +7313,12 @@ type SwapInput struct {
 	SizeMb int `json:"size_mb"`
 }
 
+// SyncInput defines model for SyncInput.
+type SyncInput struct {
+	Folder string `json:"folder"`
+	Push   bool   `json:"push"`
+}
+
 // System defines model for System.
 type System struct {
 	// Addresses Public addresses that the domains of sites should point to. Empty when unknown
@@ -7555,9 +7735,23 @@ type Worker struct {
 	Name     string `json:"name"`
 }
 
+// WorkspaceDisk defines model for WorkspaceDisk.
+type WorkspaceDisk struct {
+	Bytes int64 `json:"bytes"`
+
+	// CacheBytes What programs downloaded and get again when they need it
+	CacheBytes int64 `json:"cache_bytes"`
+}
+
 // WorkspaceInput defines model for WorkspaceInput.
 type WorkspaceInput struct {
 	Name string `json:"name"`
+}
+
+// Worktree defines model for Worktree.
+type Worktree struct {
+	// Folder Folder of the new branch
+	Folder string `json:"folder"`
 }
 
 // AiProviderID defines model for AiProviderID.
@@ -7621,6 +7815,23 @@ type WorkspaceUploadFileParams struct {
 type WorkspaceSearchFilesParams struct {
 	Path string `form:"path" json:"path"`
 	Text string `form:"text" json:"text"`
+}
+
+// GetGitDiffParams defines parameters for GetGitDiff.
+type GetGitDiffParams struct {
+	Folder    string `form:"folder" json:"folder"`
+	Path      string `form:"path" json:"path"`
+	Untracked bool   `form:"untracked" json:"untracked"`
+}
+
+// ListGitPointsParams defines parameters for ListGitPoints.
+type ListGitPointsParams struct {
+	Folder string `form:"folder" json:"folder"`
+}
+
+// GetGitStatusParams defines parameters for GetGitStatus.
+type GetGitStatusParams struct {
+	Folder string `form:"folder" json:"folder"`
 }
 
 // ListDatabasesParams defines parameters for ListDatabases.
@@ -7980,6 +8191,9 @@ type OpenConsoleJSONRequestBody = TerminalSize
 // WriteConsoleJSONRequestBody defines body for WriteConsole for application/json ContentType.
 type WriteConsoleJSONRequestBody = TerminalInput
 
+// SendToConsoleJSONRequestBody defines body for SendToConsole for application/json ContentType.
+type SendToConsoleJSONRequestBody = ConsoleText
+
 // SubscribePushJSONRequestBody defines body for SubscribePush for application/json ContentType.
 type SubscribePushJSONRequestBody = PushSubscription
 
@@ -8018,6 +8232,27 @@ type WorkspaceDeleteTrashJSONRequestBody = TrashIds
 
 // WorkspaceRestoreTrashJSONRequestBody defines body for WorkspaceRestoreTrash for application/json ContentType.
 type WorkspaceRestoreTrashJSONRequestBody = TrashIds
+
+// CreateWorktreeJSONRequestBody defines body for CreateWorktree for application/json ContentType.
+type CreateWorktreeJSONRequestBody = BranchInput
+
+// CloneRepositoryJSONRequestBody defines body for CloneRepository for application/json ContentType.
+type CloneRepositoryJSONRequestBody = RepositoryInput
+
+// CommitChangesJSONRequestBody defines body for CommitChanges for application/json ContentType.
+type CommitChangesJSONRequestBody = CommitInput
+
+// DiscardChangeJSONRequestBody defines body for DiscardChange for application/json ContentType.
+type DiscardChangeJSONRequestBody = DiscardInput
+
+// CreateGitPointJSONRequestBody defines body for CreateGitPoint for application/json ContentType.
+type CreateGitPointJSONRequestBody = PointInput
+
+// RestoreGitPointJSONRequestBody defines body for RestoreGitPoint for application/json ContentType.
+type RestoreGitPointJSONRequestBody = RestorePointInput
+
+// SyncRepositoryJSONRequestBody defines body for SyncRepository for application/json ContentType.
+type SyncRepositoryJSONRequestBody = SyncInput
 
 // CreateProjectKeyJSONRequestBody defines body for CreateProjectKey for application/json ContentType.
 type CreateProjectKeyJSONRequestBody = ProjectKeyInput
@@ -8591,6 +8826,9 @@ type ServerInterface interface {
 	// WriteConsole Type into a console or change its size
 	// (POST /coding/consoles/{id}/terminal/{terminal})
 	WriteConsole(w http.ResponseWriter, r *http.Request, id int64, terminal string)
+	// SendToConsole Type a text into a console that is awake, and press Enter
+	// (POST /coding/consoles/{id}/text)
+	SendToConsole(w http.ResponseWriter, r *http.Request, id int64)
 	// UnsubscribePush End the notifications of this browser
 	// (DELETE /coding/notifications)
 	UnsubscribePush(w http.ResponseWriter, r *http.Request)
@@ -8618,6 +8856,12 @@ type ServerInterface interface {
 	// CreateConsole Add a console to a workspace
 	// (POST /coding/workspaces/{id}/consoles)
 	CreateConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// GetWorkspaceDisk What a workspace uses on the disk
+	// (GET /coding/workspaces/{id}/disk)
+	GetWorkspaceDisk(w http.ResponseWriter, r *http.Request, id int64)
+	// CleanWorkspace Delete the caches of a workspace
+	// (POST /coding/workspaces/{id}/disk/clean)
+	CleanWorkspace(w http.ResponseWriter, r *http.Request, id int64)
 	// WorkspaceListFiles List a folder
 	// (GET /coding/workspaces/{id}/files)
 	WorkspaceListFiles(w http.ResponseWriter, r *http.Request, id int64, params WorkspaceListFilesParams)
@@ -8669,6 +8913,39 @@ type ServerInterface interface {
 	// WorkspaceRestoreTrash Put files from the trash back where they were
 	// (POST /coding/workspaces/{id}/files/trash/restore)
 	WorkspaceRestoreTrash(w http.ResponseWriter, r *http.Request, id int64)
+	// ListRepositories Folders of a workspace that Git manages
+	// (GET /coding/workspaces/{id}/git)
+	ListRepositories(w http.ResponseWriter, r *http.Request, id int64)
+	// CreateWorktree Start a branch in a folder of its own, next to the project
+	// (POST /coding/workspaces/{id}/git/branch)
+	CreateWorktree(w http.ResponseWriter, r *http.Request, id int64)
+	// CloneRepository Clone a repository into a workspace
+	// (POST /coding/workspaces/{id}/git/clone)
+	CloneRepository(w http.ResponseWriter, r *http.Request, id int64)
+	// CommitChanges Commit all changes of a repository
+	// (POST /coding/workspaces/{id}/git/commit)
+	CommitChanges(w http.ResponseWriter, r *http.Request, id int64)
+	// GetGitDiff What changed in a file since the last commit
+	// (GET /coding/workspaces/{id}/git/diff)
+	GetGitDiff(w http.ResponseWriter, r *http.Request, id int64, params GetGitDiffParams)
+	// DiscardChange Bring a file back as it was in the last commit
+	// (POST /coding/workspaces/{id}/git/discard)
+	DiscardChange(w http.ResponseWriter, r *http.Request, id int64)
+	// ListGitPoints Restore points of a repository, newest first
+	// (GET /coding/workspaces/{id}/git/points)
+	ListGitPoints(w http.ResponseWriter, r *http.Request, id int64, params ListGitPointsParams)
+	// CreateGitPoint Keep the files as they are now as a restore point
+	// (POST /coding/workspaces/{id}/git/points)
+	CreateGitPoint(w http.ResponseWriter, r *http.Request, id int64)
+	// RestoreGitPoint Bring the files of a restore point back
+	// (POST /coding/workspaces/{id}/git/restore)
+	RestoreGitPoint(w http.ResponseWriter, r *http.Request, id int64)
+	// GetGitStatus Branch and changes of a repository
+	// (GET /coding/workspaces/{id}/git/status)
+	GetGitStatus(w http.ResponseWriter, r *http.Request, id int64, params GetGitStatusParams)
+	// SyncRepository Push the commits, or pull new ones
+	// (POST /coding/workspaces/{id}/git/sync)
+	SyncRepository(w http.ResponseWriter, r *http.Request, id int64)
 	// ListProjectKeys Public halves of the project keys of a workspace
 	// (GET /coding/workspaces/{id}/keys)
 	ListProjectKeys(w http.ResponseWriter, r *http.Request, id int64)
@@ -11066,6 +11343,32 @@ func (siw *ServerInterfaceWrapper) WriteConsole(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// SendToConsole operation middleware
+func (siw *ServerInterfaceWrapper) SendToConsole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendToConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UnsubscribePush operation middleware
 func (siw *ServerInterfaceWrapper) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
 
@@ -11231,6 +11534,58 @@ func (siw *ServerInterfaceWrapper) CreateConsole(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateConsole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkspaceDisk operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkspaceDisk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkspaceDisk(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CleanWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) CleanWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CleanWorkspace(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11805,6 +12160,366 @@ func (siw *ServerInterfaceWrapper) WorkspaceRestoreTrash(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WorkspaceRestoreTrash(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRepositories operation middleware
+func (siw *ServerInterfaceWrapper) ListRepositories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRepositories(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorktree operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorktree(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorktree(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloneRepository operation middleware
+func (siw *ServerInterfaceWrapper) CloneRepository(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloneRepository(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommitChanges operation middleware
+func (siw *ServerInterfaceWrapper) CommitChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommitChanges(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGitDiff operation middleware
+func (siw *ServerInterfaceWrapper) GetGitDiff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGitDiffParams
+
+	// ------------- Required query parameter "folder" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "folder", r.URL.Query(), &params.Folder, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "untracked" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "untracked", r.URL.Query(), &params.Untracked, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "untracked"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "untracked", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGitDiff(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DiscardChange operation middleware
+func (siw *ServerInterfaceWrapper) DiscardChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiscardChange(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGitPoints operation middleware
+func (siw *ServerInterfaceWrapper) ListGitPoints(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGitPointsParams
+
+	// ------------- Required query parameter "folder" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "folder", r.URL.Query(), &params.Folder, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGitPoints(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateGitPoint operation middleware
+func (siw *ServerInterfaceWrapper) CreateGitPoint(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGitPoint(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreGitPoint operation middleware
+func (siw *ServerInterfaceWrapper) RestoreGitPoint(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreGitPoint(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetGitStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetGitStatus(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetGitStatusParams
+
+	// ------------- Required query parameter "folder" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "folder", r.URL.Query(), &params.Folder, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "folder"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "folder", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetGitStatus(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SyncRepository operation middleware
+func (siw *ServerInterfaceWrapper) SyncRepository(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SyncRepository(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19387,6 +20102,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces", wrapper.CreateWorkspace)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}", wrapper.DeleteWorkspace)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/consoles", wrapper.CreateConsole)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git", wrapper.ListRepositories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/clone", wrapper.CloneRepository)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/status", wrapper.GetGitStatus)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/diff", wrapper.GetGitDiff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/commit", wrapper.CommitChanges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/discard", wrapper.DiscardChange)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/sync", wrapper.SyncRepository)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/points", wrapper.ListGitPoints)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/points", wrapper.CreateGitPoint)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/restore", wrapper.RestoreGitPoint)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/branch", wrapper.CreateWorktree)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/disk", wrapper.GetWorkspaceDisk)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/disk/clean", wrapper.CleanWorkspace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/keys", wrapper.ListProjectKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/keys", wrapper.CreateProjectKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}/keys/{name}", wrapper.DeleteProjectKey)
@@ -19414,6 +20142,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.DeleteConsole)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.UpdateConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/sleep", wrapper.SleepConsole)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/text", wrapper.SendToConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/terminal", wrapper.OpenConsole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/consoles/{id}/terminal/{terminal}", wrapper.StreamConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/terminal/{terminal}", wrapper.WriteConsole)
@@ -22334,6 +23063,40 @@ func (response WriteConsoledefaultJSONResponse) VisitWriteConsoleResponse(w http
 	return err
 }
 
+type SendToConsoleRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SendToConsoleJSONRequestBody
+}
+
+type SendToConsoleResponseObject interface {
+	VisitSendToConsoleResponse(w http.ResponseWriter) error
+}
+
+type SendToConsole204Response struct {
+}
+
+func (response SendToConsole204Response) VisitSendToConsoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SendToConsoledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SendToConsoledefaultJSONResponse) VisitSendToConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UnsubscribePushRequestObject struct {
 }
 
@@ -22660,6 +23423,78 @@ type CreateConsoledefaultJSONResponse struct {
 }
 
 func (response CreateConsoledefaultJSONResponse) VisitCreateConsoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceDiskRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetWorkspaceDiskResponseObject interface {
+	VisitGetWorkspaceDiskResponse(w http.ResponseWriter) error
+}
+
+type GetWorkspaceDisk200JSONResponse WorkspaceDisk
+
+func (response GetWorkspaceDisk200JSONResponse) VisitGetWorkspaceDiskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkspaceDiskdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetWorkspaceDiskdefaultJSONResponse) VisitGetWorkspaceDiskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CleanWorkspaceRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type CleanWorkspaceResponseObject interface {
+	VisitCleanWorkspaceResponse(w http.ResponseWriter) error
+}
+
+type CleanWorkspace204Response struct {
+}
+
+func (response CleanWorkspace204Response) VisitCleanWorkspaceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CleanWorkspacedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CleanWorkspacedefaultJSONResponse) VisitCleanWorkspaceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -23315,6 +24150,415 @@ type WorkspaceRestoreTrashdefaultJSONResponse struct {
 }
 
 func (response WorkspaceRestoreTrashdefaultJSONResponse) VisitWorkspaceRestoreTrashResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRepositoriesRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type ListRepositoriesResponseObject interface {
+	VisitListRepositoriesResponse(w http.ResponseWriter) error
+}
+
+type ListRepositories200JSONResponse []string
+
+func (response ListRepositories200JSONResponse) VisitListRepositoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRepositoriesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListRepositoriesdefaultJSONResponse) VisitListRepositoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorktreeRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CreateWorktreeJSONRequestBody
+}
+
+type CreateWorktreeResponseObject interface {
+	VisitCreateWorktreeResponse(w http.ResponseWriter) error
+}
+
+type CreateWorktree201JSONResponse Worktree
+
+func (response CreateWorktree201JSONResponse) VisitCreateWorktreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateWorktreedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateWorktreedefaultJSONResponse) VisitCreateWorktreeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneRepositoryRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CloneRepositoryJSONRequestBody
+}
+
+type CloneRepositoryResponseObject interface {
+	VisitCloneRepositoryResponse(w http.ResponseWriter) error
+}
+
+type CloneRepository202JSONResponse JobRef
+
+func (response CloneRepository202JSONResponse) VisitCloneRepositoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloneRepositorydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CloneRepositorydefaultJSONResponse) VisitCloneRepositoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommitChangesRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CommitChangesJSONRequestBody
+}
+
+type CommitChangesResponseObject interface {
+	VisitCommitChangesResponse(w http.ResponseWriter) error
+}
+
+type CommitChanges204Response struct {
+}
+
+func (response CommitChanges204Response) VisitCommitChangesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CommitChangesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CommitChangesdefaultJSONResponse) VisitCommitChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitDiffRequestObject struct {
+	ID     int64 `json:"id"`
+	Params GetGitDiffParams
+}
+
+type GetGitDiffResponseObject interface {
+	VisitGetGitDiffResponse(w http.ResponseWriter) error
+}
+
+type GetGitDiff200JSONResponse GitDiff
+
+func (response GetGitDiff200JSONResponse) VisitGetGitDiffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitDiffdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetGitDiffdefaultJSONResponse) VisitGetGitDiffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DiscardChangeRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *DiscardChangeJSONRequestBody
+}
+
+type DiscardChangeResponseObject interface {
+	VisitDiscardChangeResponse(w http.ResponseWriter) error
+}
+
+type DiscardChange204Response struct {
+}
+
+func (response DiscardChange204Response) VisitDiscardChangeResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DiscardChangedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DiscardChangedefaultJSONResponse) VisitDiscardChangeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitPointsRequestObject struct {
+	ID     int64 `json:"id"`
+	Params ListGitPointsParams
+}
+
+type ListGitPointsResponseObject interface {
+	VisitListGitPointsResponse(w http.ResponseWriter) error
+}
+
+type ListGitPoints200JSONResponse []GitPoint
+
+func (response ListGitPoints200JSONResponse) VisitListGitPointsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGitPointsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListGitPointsdefaultJSONResponse) VisitListGitPointsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGitPointRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CreateGitPointJSONRequestBody
+}
+
+type CreateGitPointResponseObject interface {
+	VisitCreateGitPointResponse(w http.ResponseWriter) error
+}
+
+type CreateGitPoint204Response struct {
+}
+
+func (response CreateGitPoint204Response) VisitCreateGitPointResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CreateGitPointdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateGitPointdefaultJSONResponse) VisitCreateGitPointResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreGitPointRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *RestoreGitPointJSONRequestBody
+}
+
+type RestoreGitPointResponseObject interface {
+	VisitRestoreGitPointResponse(w http.ResponseWriter) error
+}
+
+type RestoreGitPoint204Response struct {
+}
+
+func (response RestoreGitPoint204Response) VisitRestoreGitPointResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RestoreGitPointdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response RestoreGitPointdefaultJSONResponse) VisitRestoreGitPointResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitStatusRequestObject struct {
+	ID     int64 `json:"id"`
+	Params GetGitStatusParams
+}
+
+type GetGitStatusResponseObject interface {
+	VisitGetGitStatusResponse(w http.ResponseWriter) error
+}
+
+type GetGitStatus200JSONResponse GitStatus
+
+func (response GetGitStatus200JSONResponse) VisitGetGitStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetGitStatusdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetGitStatusdefaultJSONResponse) VisitGetGitStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SyncRepositoryRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SyncRepositoryJSONRequestBody
+}
+
+type SyncRepositoryResponseObject interface {
+	VisitSyncRepositoryResponse(w http.ResponseWriter) error
+}
+
+type SyncRepository204Response struct {
+}
+
+func (response SyncRepository204Response) VisitSyncRepositoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SyncRepositorydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SyncRepositorydefaultJSONResponse) VisitSyncRepositoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -34818,6 +36062,9 @@ type StrictServerInterface interface {
 	// WriteConsole Type into a console or change its size
 	// (POST /coding/consoles/{id}/terminal/{terminal})
 	WriteConsole(ctx context.Context, request WriteConsoleRequestObject) (WriteConsoleResponseObject, error)
+	// SendToConsole Type a text into a console that is awake, and press Enter
+	// (POST /coding/consoles/{id}/text)
+	SendToConsole(ctx context.Context, request SendToConsoleRequestObject) (SendToConsoleResponseObject, error)
 	// UnsubscribePush End the notifications of this browser
 	// (DELETE /coding/notifications)
 	UnsubscribePush(ctx context.Context, request UnsubscribePushRequestObject) (UnsubscribePushResponseObject, error)
@@ -34845,6 +36092,12 @@ type StrictServerInterface interface {
 	// CreateConsole Add a console to a workspace
 	// (POST /coding/workspaces/{id}/consoles)
 	CreateConsole(ctx context.Context, request CreateConsoleRequestObject) (CreateConsoleResponseObject, error)
+	// GetWorkspaceDisk What a workspace uses on the disk
+	// (GET /coding/workspaces/{id}/disk)
+	GetWorkspaceDisk(ctx context.Context, request GetWorkspaceDiskRequestObject) (GetWorkspaceDiskResponseObject, error)
+	// CleanWorkspace Delete the caches of a workspace
+	// (POST /coding/workspaces/{id}/disk/clean)
+	CleanWorkspace(ctx context.Context, request CleanWorkspaceRequestObject) (CleanWorkspaceResponseObject, error)
 	// WorkspaceListFiles List a folder
 	// (GET /coding/workspaces/{id}/files)
 	WorkspaceListFiles(ctx context.Context, request WorkspaceListFilesRequestObject) (WorkspaceListFilesResponseObject, error)
@@ -34896,6 +36149,39 @@ type StrictServerInterface interface {
 	// WorkspaceRestoreTrash Put files from the trash back where they were
 	// (POST /coding/workspaces/{id}/files/trash/restore)
 	WorkspaceRestoreTrash(ctx context.Context, request WorkspaceRestoreTrashRequestObject) (WorkspaceRestoreTrashResponseObject, error)
+	// ListRepositories Folders of a workspace that Git manages
+	// (GET /coding/workspaces/{id}/git)
+	ListRepositories(ctx context.Context, request ListRepositoriesRequestObject) (ListRepositoriesResponseObject, error)
+	// CreateWorktree Start a branch in a folder of its own, next to the project
+	// (POST /coding/workspaces/{id}/git/branch)
+	CreateWorktree(ctx context.Context, request CreateWorktreeRequestObject) (CreateWorktreeResponseObject, error)
+	// CloneRepository Clone a repository into a workspace
+	// (POST /coding/workspaces/{id}/git/clone)
+	CloneRepository(ctx context.Context, request CloneRepositoryRequestObject) (CloneRepositoryResponseObject, error)
+	// CommitChanges Commit all changes of a repository
+	// (POST /coding/workspaces/{id}/git/commit)
+	CommitChanges(ctx context.Context, request CommitChangesRequestObject) (CommitChangesResponseObject, error)
+	// GetGitDiff What changed in a file since the last commit
+	// (GET /coding/workspaces/{id}/git/diff)
+	GetGitDiff(ctx context.Context, request GetGitDiffRequestObject) (GetGitDiffResponseObject, error)
+	// DiscardChange Bring a file back as it was in the last commit
+	// (POST /coding/workspaces/{id}/git/discard)
+	DiscardChange(ctx context.Context, request DiscardChangeRequestObject) (DiscardChangeResponseObject, error)
+	// ListGitPoints Restore points of a repository, newest first
+	// (GET /coding/workspaces/{id}/git/points)
+	ListGitPoints(ctx context.Context, request ListGitPointsRequestObject) (ListGitPointsResponseObject, error)
+	// CreateGitPoint Keep the files as they are now as a restore point
+	// (POST /coding/workspaces/{id}/git/points)
+	CreateGitPoint(ctx context.Context, request CreateGitPointRequestObject) (CreateGitPointResponseObject, error)
+	// RestoreGitPoint Bring the files of a restore point back
+	// (POST /coding/workspaces/{id}/git/restore)
+	RestoreGitPoint(ctx context.Context, request RestoreGitPointRequestObject) (RestoreGitPointResponseObject, error)
+	// GetGitStatus Branch and changes of a repository
+	// (GET /coding/workspaces/{id}/git/status)
+	GetGitStatus(ctx context.Context, request GetGitStatusRequestObject) (GetGitStatusResponseObject, error)
+	// SyncRepository Push the commits, or pull new ones
+	// (POST /coding/workspaces/{id}/git/sync)
+	SyncRepository(ctx context.Context, request SyncRepositoryRequestObject) (SyncRepositoryResponseObject, error)
 	// ListProjectKeys Public halves of the project keys of a workspace
 	// (GET /coding/workspaces/{id}/keys)
 	ListProjectKeys(ctx context.Context, request ListProjectKeysRequestObject) (ListProjectKeysResponseObject, error)
@@ -37833,6 +39119,39 @@ func (sh *strictHandler) WriteConsole(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// SendToConsole operation middleware
+func (sh *strictHandler) SendToConsole(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SendToConsoleRequestObject
+
+	request.ID = id
+
+	var body SendToConsoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendToConsole(ctx, request.(SendToConsoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendToConsole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendToConsoleResponseObject); ok {
+		if err := validResponse.VisitSendToConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // UnsubscribePush operation middleware
 func (sh *strictHandler) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
 	var request UnsubscribePushRequestObject
@@ -38071,6 +39390,58 @@ func (sh *strictHandler) CreateConsole(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateConsoleResponseObject); ok {
 		if err := validResponse.VisitCreateConsoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkspaceDisk operation middleware
+func (sh *strictHandler) GetWorkspaceDisk(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetWorkspaceDiskRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWorkspaceDisk(ctx, request.(GetWorkspaceDiskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkspaceDisk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkspaceDiskResponseObject); ok {
+		if err := validResponse.VisitGetWorkspaceDiskResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CleanWorkspace operation middleware
+func (sh *strictHandler) CleanWorkspace(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CleanWorkspaceRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CleanWorkspace(ctx, request.(CleanWorkspaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CleanWorkspace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CleanWorkspaceResponseObject); ok {
+		if err := validResponse.VisitCleanWorkspaceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -38590,6 +39961,344 @@ func (sh *strictHandler) WorkspaceRestoreTrash(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WorkspaceRestoreTrashResponseObject); ok {
 		if err := validResponse.VisitWorkspaceRestoreTrashResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRepositories operation middleware
+func (sh *strictHandler) ListRepositories(w http.ResponseWriter, r *http.Request, id int64) {
+	var request ListRepositoriesRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRepositories(ctx, request.(ListRepositoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRepositories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRepositoriesResponseObject); ok {
+		if err := validResponse.VisitListRepositoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateWorktree operation middleware
+func (sh *strictHandler) CreateWorktree(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CreateWorktreeRequestObject
+
+	request.ID = id
+
+	var body CreateWorktreeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateWorktree(ctx, request.(CreateWorktreeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateWorktree")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateWorktreeResponseObject); ok {
+		if err := validResponse.VisitCreateWorktreeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CloneRepository operation middleware
+func (sh *strictHandler) CloneRepository(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CloneRepositoryRequestObject
+
+	request.ID = id
+
+	var body CloneRepositoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CloneRepository(ctx, request.(CloneRepositoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloneRepository")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CloneRepositoryResponseObject); ok {
+		if err := validResponse.VisitCloneRepositoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CommitChanges operation middleware
+func (sh *strictHandler) CommitChanges(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CommitChangesRequestObject
+
+	request.ID = id
+
+	var body CommitChangesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CommitChanges(ctx, request.(CommitChangesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CommitChanges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CommitChangesResponseObject); ok {
+		if err := validResponse.VisitCommitChangesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGitDiff operation middleware
+func (sh *strictHandler) GetGitDiff(w http.ResponseWriter, r *http.Request, id int64, params GetGitDiffParams) {
+	var request GetGitDiffRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGitDiff(ctx, request.(GetGitDiffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGitDiff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGitDiffResponseObject); ok {
+		if err := validResponse.VisitGetGitDiffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DiscardChange operation middleware
+func (sh *strictHandler) DiscardChange(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DiscardChangeRequestObject
+
+	request.ID = id
+
+	var body DiscardChangeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DiscardChange(ctx, request.(DiscardChangeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DiscardChange")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DiscardChangeResponseObject); ok {
+		if err := validResponse.VisitDiscardChangeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGitPoints operation middleware
+func (sh *strictHandler) ListGitPoints(w http.ResponseWriter, r *http.Request, id int64, params ListGitPointsParams) {
+	var request ListGitPointsRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGitPoints(ctx, request.(ListGitPointsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGitPoints")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGitPointsResponseObject); ok {
+		if err := validResponse.VisitListGitPointsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateGitPoint operation middleware
+func (sh *strictHandler) CreateGitPoint(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CreateGitPointRequestObject
+
+	request.ID = id
+
+	var body CreateGitPointJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateGitPoint(ctx, request.(CreateGitPointRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateGitPoint")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateGitPointResponseObject); ok {
+		if err := validResponse.VisitCreateGitPointResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreGitPoint operation middleware
+func (sh *strictHandler) RestoreGitPoint(w http.ResponseWriter, r *http.Request, id int64) {
+	var request RestoreGitPointRequestObject
+
+	request.ID = id
+
+	var body RestoreGitPointJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreGitPoint(ctx, request.(RestoreGitPointRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreGitPoint")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreGitPointResponseObject); ok {
+		if err := validResponse.VisitRestoreGitPointResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetGitStatus operation middleware
+func (sh *strictHandler) GetGitStatus(w http.ResponseWriter, r *http.Request, id int64, params GetGitStatusParams) {
+	var request GetGitStatusRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetGitStatus(ctx, request.(GetGitStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetGitStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetGitStatusResponseObject); ok {
+		if err := validResponse.VisitGetGitStatusResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SyncRepository operation middleware
+func (sh *strictHandler) SyncRepository(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SyncRepositoryRequestObject
+
+	request.ID = id
+
+	var body SyncRepositoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SyncRepository(ctx, request.(SyncRepositoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SyncRepository")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SyncRepositoryResponseObject); ok {
+		if err := validResponse.VisitSyncRepositoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

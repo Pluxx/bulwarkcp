@@ -54,6 +54,13 @@ types:
     minutes: {type: int} # length of the window; 0: unknown
     percent: {type: int}
     resets_at: {type: int64}
+  GitChange:
+    path: {type: string} # from the top of the repository; a new folder ends with /
+    kind: {type: string, enum: [new, added, changed, deleted, conflict]}
+  GitPoint: # a restore point, see packaging/coding/points
+    number: {type: int64}
+    at: {type: int64}
+    reason: {type: string, enum: [hand, start, back]}
   CodingScreen: # what a console showed within the last minute
     id: {type: int64}
     at: {type: int64}
@@ -64,7 +71,9 @@ types:
     memory_mb: {type: int}
     usage: {type: "[]CodingUsage"} # of all tools in its workspace
     started_at: {type: int64} # 0: unknown
+    active_at: {type: int64} # when its screen last changed, within some 15 seconds; 0: unknown
     waiting_at: {type: int64} # when its program last asked for a person; 0: never
+    asks: {type: bool} # it waits for a choice, not for a message
   Finding: # something that is not as the panel left it
     area: {type: string, enum: [service, file, unit, rights, user, database]}
     name: {type: string}
@@ -1866,6 +1875,131 @@ ops:
       id: {type: int64, min: 1, max: 1000000000}
       workspace: {type: string, rule: WorkspaceName}
       terminal: {type: int, min: 0, max: 1048575}
+  coding.console_task:
+    doc: Leave the first task for a console that starts next.
+    mutates: true
+    input:
+      id: {type: int64, min: 1, max: 1000000000}
+      workspace: {type: string, rule: WorkspaceName}
+      task: {type: string, rule: LongText}
+  coding.console_send:
+    doc: Type a text into a console that is awake, and press Enter.
+    mutates: true
+    timeout: 30
+    input:
+      id: {type: int64, min: 1, max: 1000000000}
+      workspace: {type: string, rule: WorkspaceName}
+      text: {type: string, rule: LongText}
+  coding.git_list:
+    doc: The folders of a workspace that Git manages, up to three levels deep.
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+    output:
+      folders: {type: "[]string"}
+  coding.git_clone:
+    doc: Clone a repository into a new folder, with a project key if one is named. The folder keeps using that key.
+    mutates: true
+    timeout: 1000
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      address: {type: string, rule: GitURL}
+      key: {type: string, rule: OptionalProjectKey}
+  coding.git_status:
+    doc: Branch and changes of a repository. Git runs inside the sandbox of the workspace, as in all git operations here.
+    timeout: 60
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+    output:
+      branch: {type: string}
+      upstream: {type: string} # empty: the branch is only here
+      ahead: {type: int}
+      behind: {type: int}
+      empty: {type: bool} # no commit yet
+      changes: {type: "[]GitChange"}
+      more: {type: bool} # than are listed
+  coding.git_diff:
+    doc: What changed in one file since the last commit.
+    timeout: 60
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      path: {type: string, rule: FilePath}
+      untracked: {type: bool}
+    output:
+      text: {type: string}
+      more: {type: bool}
+  coding.git_commit:
+    doc: Commit all changes of a repository.
+    mutates: true
+    timeout: 300
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      message: {type: string, rule: LongText}
+  coding.git_discard:
+    doc: Bring a file back as it was in the last commit.
+    mutates: true
+    timeout: 60
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      path: {type: string, rule: FilePath}
+  coding.git_sync:
+    doc: Push the branch, or pull what is new without a merge.
+    mutates: true
+    timeout: 1000
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      push: {type: bool}
+  coding.git_points:
+    doc: The restore points of a repository, newest first.
+    timeout: 60
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+    output:
+      points: {type: "[]GitPoint"}
+  coding.git_keep:
+    doc: Keep the files of a repository as a restore point, unless nothing changed since the newest one.
+    mutates: true
+    timeout: 300
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+  coding.git_restore:
+    doc: Bring the files of a restore point back. What is there now becomes a point first.
+    mutates: true
+    timeout: 300
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      number: {type: int64, min: 1, max: 100000000000}
+  coding.git_branch:
+    doc: Start a branch in a folder of its own next to the project (a Git worktree), so that a second agent can work there.
+    mutates: true
+    timeout: 300
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      folder: {type: string, rule: RelPath} # below "work"
+      branch: {type: string, rule: GitRef}
+      into: {type: string, rule: RelPath} # the new folder, below "work"
+  coding.disk:
+    doc: What a workspace uses on the disk.
+    timeout: 120
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+    output:
+      bytes: {type: int64}
+      cache_bytes: {type: int64} # what programs downloaded and get again when they need it
+  coding.clean:
+    doc: Delete the caches of a workspace.
+    mutates: true
+    timeout: 300
+    input:
+      workspace: {type: string, rule: WorkspaceName}
   coding.stop_all:
     doc: End all consoles.
     mutates: true

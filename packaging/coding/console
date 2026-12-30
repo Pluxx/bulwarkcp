@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs a program in a terminal that stays, and shows it. The agent starts it as the user of a workspace, inside its sandbox:
-#   console start <workspace> <console> <folder> <minutes without output until it sleeps, 0: never> <PATH> <command> <command to go on, or "">
+#   console start <workspace> <console> <folder> <minutes without output until it sleeps, 0: never> <PATH> <command> <command to go on, or ""> <option before a task, or "">
+#   console send <workspace> <console>: types what it reads, and Enter
 #   console view <workspace> <console>
 #   console usage: the status line of Claude Code and Antigravity
 # The commands come from internal/coding and are split at spaces on purpose. It is sh, because it stays in memory while a tool goes on.
@@ -9,37 +10,54 @@ set -eu
 case $1 in
 start)
     export HOME="/srv/agents/$2/home" LANG=C.UTF-8 SHELL=/bin/bash COLORTERM=truecolor
-    export PATH="$HOME/.local/bin:$6" BCP_FOLDER="/srv/agents/$2/work/$4" BCP_SILENCE=$(($5 * 60)) BCP_COMMAND="$7" BCP_AGAIN="$8"
+    export PATH="$HOME/.local/bin:$6" BCP_FOLDER="/srv/agents/$2/work/$4" BCP_SILENCE=$(($5 * 60)) BCP_COMMAND="$7" BCP_AGAIN="$8" BCP_TASK="$9"
     mkdir -p "$BCP_FOLDER" "$HOME/.consoles"
     mkdir -p -m 700 "$HOME/.ssh"
     socket="$HOME/.consoles/$3"
     export BCP_WAITING="$socket.waiting" # touching it calls the person, see claude.json and tmux.conf
-    rm -f "$socket" "$socket.screen" "$BCP_WAITING"
+    rm -f "$socket" "$socket.screen" "$socket.active" "$BCP_WAITING"
     # With -D, tmux reads its settings and starts the program only when the first client asks for something.
     (
         tries=0
         until tmux -S "$socket" has-session 2>/dev/null || [ $((tries += 1)) -gt 100 ]; do sleep 0.1; done
         # What is on the screen, once a minute, for the overview of the panel. It goes when the console ends.
-        trap 'rm -f "$socket.screen" "$socket.screen.new"; exit 0' TERM HUP
+        # Every 15 seconds it notes whether the program wrote something.
+        trap 'rm -f "$socket.screen" "$socket.screen.new" "$socket.active"; exit 0' TERM HUP
         sleep 5
-        while tmux -S "$socket" capture-pane -p -e -t main >"$socket.screen.new" 2>/dev/null; do
-            if cmp -s "$socket.screen.new" "$socket.screen"; then touch "$socket.screen"; else mv "$socket.screen.new" "$socket.screen"; fi
-            sleep 60 &
+        round=0 last=
+        while now=$(tmux -S "$socket" display-message -p -t main '#{window_activity}' 2>/dev/null); do
+            [ "$now" = "$last" ] || touch -d "@$now" "$socket.active"
+            last=$now
+            if [ $((round % 4)) = 0 ] || [ "$BCP_WAITING" -nt "$socket.screen" ]; then
+                tmux -S "$socket" capture-pane -p -e -t main >"$socket.screen.new" 2>/dev/null || break
+                if cmp -s "$socket.screen.new" "$socket.screen"; then touch "$socket.screen"; else mv "$socket.screen.new" "$socket.screen"; fi
+            fi
+            round=$((round + 1))
+            sleep 15 &
             wait $!
         done
-        rm -f "$socket.screen" "$socket.screen.new"
+        rm -f "$socket.screen" "$socket.screen.new" "$socket.active"
     ) &
     exec tmux -S "$socket" -f /usr/lib/bulwarkcp/coding/tmux.conf -D
     ;;
 run) # inside tmux
     cd "$BCP_FOLDER"
-    command=$BCP_COMMAND again=$BCP_AGAIN
+    command=$BCP_COMMAND again=$BCP_AGAIN option=$BCP_TASK task=
+    note="${BCP_WAITING%.waiting}.task"
+    if [ -f "$note" ]; then
+        task=$(cat "$note")
+        rm -f "$note"
+        task=" $task" # else it could be an option or a command of the tool
+    fi
     for tool in "claude .claude/settings.json" "antigravity .gemini/antigravity-cli/settings.json"; do
         grep -qs '"statusLine"' "$HOME/${tool#* }" || continue # a person's own line stays, and the panel then knows no usage
         command=$(echo "$command" | sed "s|/coding/${tool%% *}\.json|/coding/${tool%% *}-own-line.json|")
         again=$(echo "$again" | sed "s|/coding/${tool%% *}\.json|/coding/${tool%% *}-own-line.json|")
     done
-    unset BCP_FOLDER BCP_SILENCE BCP_COMMAND BCP_AGAIN
+    # So that everything the agent does now can be taken back, see points. Does nothing where Git is not used.
+    timeout 20 /usr/lib/bulwarkcp/coding/points create start >/dev/null 2>&1 || true
+    unset BCP_FOLDER BCP_SILENCE BCP_COMMAND BCP_AGAIN BCP_TASK
+    [ -z "$task" ] || exec $command $option "$task"
     if [ -n "$again" ]; then
         began=$(date +%s)
         $again && exit 0
@@ -50,6 +68,13 @@ run) # inside tmux
 usage) # Claude Code and Antigravity tell their status line how much of the subscription is used. The panel shows it, so the line stays empty.
     note="${BCP_WAITING%.waiting}.usage"
     head -c 200000 >"$note.new" && mv "$note.new" "$note"
+    ;;
+send)
+    socket="/srv/agents/$2/home/.consoles/$3"
+    tmux -S "$socket" load-buffer -b panel -
+    tmux -S "$socket" paste-buffer -b panel -d -p -t main
+    sleep 0.3 # a program that takes a paste as a whole needs a moment before Enter
+    tmux -S "$socket" send-keys -t main Enter
     ;;
 view)
     export TERM=xterm-256color LANG=C.UTF-8

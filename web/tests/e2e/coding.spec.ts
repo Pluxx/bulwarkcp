@@ -292,3 +292,89 @@ test('a console that runs has a box with its screen, which opens it', async ({ p
   await confirmIdentity(page);
   await expect(rows(page)).toContainText('current$');
 });
+
+test('a waiting agent gets its answer in the box, and the menu counts it', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding');
+  await expect(page.getByRole('navigation').getByRole('link', { name: /^Agents\s+1 agent waits for you$/ })).toBeVisible();
+  await page.getByLabel('Answer Claude Code · shop').fill('Yes, go on');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await confirmIdentity(page);
+  await expect(page.getByLabel('Answer Claude Code · shop')).toHaveCount(0);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Running for' })).toContainText('Working');
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Agents', exact: true })).toBeVisible();
+});
+
+test('a project is cloned, and an agent begins with a task', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1');
+  await page.getByRole('button', { name: 'Clone project' }).click();
+  const clone = page.getByRole('dialog', { name: 'Clone project' });
+  await clone.getByLabel('Address of the repository').fill('git@github.com:me/blog.git');
+  await expect(clone.getByLabel('Folder')).toHaveValue('blog');
+  await expectAccessible(page);
+  await clone.getByRole('button', { name: 'Clone', exact: true }).click();
+  await expect(clone).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add console' }).first().click();
+  const add = page.getByRole('dialog', { name: 'Add console' });
+  await add.getByLabel('Folder of the project').fill('blog');
+  await add.getByLabel('First task').fill('Fix the tests');
+  await add.getByRole('button', { name: 'Add console' }).click();
+  await expect(page.getByRole('tab', { name: 'Claude Code · blog' })).toBeVisible();
+  await page.goto('/coding/1/changes');
+  await expect(page.getByLabel('Project').getByRole('option')).toHaveText(['shop', 'blog']);
+});
+
+test('changes are looked at, discarded, committed and pushed', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1/changes');
+  const files = page.getByRole('list', { name: 'Changed files' });
+  await expect(files.getByRole('listitem')).toHaveCount(3);
+  await files.getByRole('button', { name: 'README.md Changed' }).click();
+  await expect(page.getByRole('region', { name: 'Changes in README.md' })).toContainText('new line in README.md');
+  await expectAccessible(page);
+  await files.getByRole('button', { name: 'Discard: src/old.js' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Discard' }).click();
+  await confirmIdentity(page);
+  await expect(files.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Push' })).toBeDisabled();
+  await page.getByLabel('What changed').fill('Tidy up');
+  await page.getByRole('button', { name: 'Commit' }).click();
+  await expect(page.getByText('Nothing has changed since the last commit.')).toBeVisible();
+  await expect(page.getByText('1 commit to push')).toBeVisible();
+  await page.getByRole('button', { name: 'Push' }).click();
+  await expect(page.getByText('1 commit to push')).toHaveCount(0);
+});
+
+test('the files of a project go back to a restore point', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1/changes');
+  const points = page.getByRole('list', { name: 'Restore points' }).getByRole('listitem');
+  await expect(points).toHaveText([/Before a console started/]);
+  await page.getByRole('button', { name: 'Keep now' }).click();
+  await confirmIdentity(page);
+  await expect(points).toHaveText([/By hand/, /Before a console started/]);
+  await expectAccessible(page);
+  await points.last().getByRole('button').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Go back' }).click();
+  await expect(points).toHaveText([/Before going back/, /By hand/, /Before a console started/]);
+  await expect(page.getByText('Nothing has changed since the last commit.')).toBeVisible();
+});
+
+test('a second agent gets a branch in its own folder, and caches are cleaned', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1/changes');
+  await page.getByRole('button', { name: 'Parallel branch' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Parallel branch' });
+  await dialog.getByLabel('Name of the branch').fill('fix/cart');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Create branch' }).click();
+  await confirmIdentity(page);
+  await expect(page.getByLabel('Project')).toHaveValue('shop-fix-cart');
+  await page.goto('/coding/1');
+  await page.getByRole('button', { name: 'Delete caches' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete caches' }).click();
+  await expect(page.getByRole('button', { name: 'Delete caches' })).toHaveCount(0);
+  await expect(page.getByText('on the disk')).toBeVisible();
+});

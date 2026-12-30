@@ -254,7 +254,7 @@ func (a *Agent) CodingConsoleStart(ctx context.Context, in ops.CodingConsoleStar
 	}
 	args := []string{
 		"start", w.name, strconv.FormatInt(in.ID, 10), in.Folder, strconv.Itoa(in.SleepMinutes), siteops.SearchPath(),
-		strings.Join(tool.Command, " "), resume,
+		strings.Join(tool.Command, " "), resume, tool.Task,
 	}
 	return out, exec.Detach(ctx, consoleUnit(in.ID), exec.Cmd{Bin: exec.CodingConsole, Args: args}, siteops.WorkspaceSandbox(w.name, limits)...)
 }

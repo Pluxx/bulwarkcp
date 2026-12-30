@@ -18,4 +18,10 @@ The signature proves what the registry delivered, not that the vendor's account 
 
 **Accounts.** People sign in inside the console, with the dialog of the tool. The panel never asks for these accounts, stores or reads them, and backups don't hold them.
 
+**Git from the panel.** Settings, hooks and filters of a repository can start any program, and an agent may have written them. So every Git command of the panel runs in the sandbox of the workspace as its user, where that gains nothing, and its answers are only text.
+What changes something needs a confirmed identity, like a console, because a hook is a command too.
+Restore points are commits below `refs/worktree/bulwarkcp`: no branch knows them, so no push takes them along, and each worktree has its own. Going back keeps the present state first, and leaves alone what it can't keep, such as ignored files.
+
+**Answers without opening the console** go only where the panel knows that a tool waits for the next message (`EndOfTurn`). A bell alone could also mean a permission, and Enter would accept its first choice, unseen.
+
 **Not offered to AI agents.** No operation has `x-mcp`: an AI must not open a console.

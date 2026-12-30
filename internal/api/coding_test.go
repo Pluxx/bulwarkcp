@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
@@ -196,4 +197,89 @@ func TestPushSubscriptions(t *testing.T) {
 		t.Error("a browser that signed out still gets notifications")
 	}
 	old.want(401, "", "PUT", "/coding/notifications", body)
+}
+
+func TestConsoleState(t *testing.T) {
+	const now = 1000
+	for _, c := range []struct {
+		waiting, active int64
+		want            string
+	}{{0, 0, "idle"}, {0, 990, "working"}, {0, 900, "idle"}, {900, 903, "waiting"}, {900, 990, "working"}, {900, 950, "idle"}} {
+		if got := consoleState(&ops.CodingConsole{WaitingAt: c.waiting, ActiveAt: c.active}, now); string(got) != c.want {
+			t.Errorf("%+v: %s", c, got)
+		}
+	}
+}
+
+func TestTaskAndText(t *testing.T) {
+	a, agent, w := newCodingAPI(t)
+	admin, dev := a.as(auth.RoleAdmin), a.as(auth.RoleDeveloper)
+	consoles := fmt.Sprintf("/coding/workspaces/%d/consoles", w.ID)
+	body := func(tool, task string) map[string]any {
+		return map[string]any{"tool": tool, "folder": ".", "sleep_minutes": 0, "task": task}
+	}
+	admin.want(422, "", "POST", consoles, body("shell", "do it"))
+	admin.want(422, "", "POST", consoles, body("codex", "a\x1bb"))
+	id := admin.want(200, "", "POST", consoles, body("pi", "Fix the\ntests"))["id"]
+	text := fmt.Sprintf("/coding/consoles/%v/text", id)
+	agent.set("coding.status", ops.CodingStatusOut{})
+	admin.want(409, "conflict", "POST", text, map[string]string{"text": "yes"})
+	now := time.Now().Unix()
+	for _, c := range []ops.CodingConsole{{ActiveAt: now}, {WaitingAt: now, ActiveAt: now, Asks: true}} {
+		c.ID, c.Workspace = 1, "demo"
+		agent.set("coding.status", ops.CodingStatusOut{Consoles: []ops.CodingConsole{c}})
+		admin.want(409, "conflict", "POST", text, map[string]string{"text": "yes"})
+	}
+	agent.set("coding.status", ops.CodingStatusOut{Consoles: []ops.CodingConsole{{ID: 1, Workspace: "demo", WaitingAt: now, ActiveAt: now}}})
+	admin.want(204, "", "POST", text, map[string]string{"text": "yes"})
+	admin.want(422, "", "POST", text, map[string]string{"text": "\x03"})
+	dev.want(403, "", "POST", text, map[string]string{"text": "yes"})
+}
+
+func TestGitOfAWorkspace(t *testing.T) {
+	a, agent, w := newCodingAPI(t)
+	admin, dev := a.as(auth.RoleAdmin), a.as(auth.RoleDeveloper)
+	base := fmt.Sprintf("/coding/workspaces/%d/git", w.ID)
+	clone := func(address, folder, key string) map[string]string {
+		return map[string]string{"address": address, "folder": folder, "key": key}
+	}
+	for _, bad := range []map[string]string{
+		clone("ext::sh -c id", "shop", ""), clone("--upload-pack=x", "shop", ""), clone("file:///etc", "shop", ""), clone("git@github.com:a/b.git", "../x", ""),
+		clone("git@github.com:a/b.git", ".", ""), clone("git@github.com:a/b.git", "shop", "x y"),
+	} {
+		admin.want(422, "", "POST", base+"/clone", bad)
+	}
+	admin.want(202, "", "POST", base+"/clone", clone("git@github.com:a/b.git", "clients/shop", "shop"))
+	agent.set("coding.git_status", ops.CodingGitStatusOut{Branch: "main", Changes: []ops.GitChange{{Path: "a", Kind: "new"}}})
+	if got := admin.want(200, "", "GET", base+"/status?folder=shop", nil); got["branch"] != "main" {
+		t.Error(got)
+	}
+	admin.want(422, "", "GET", base+"/status?folder=../x", nil)
+	admin.want(422, "", "GET", base+"/diff?folder=shop&path=../../etc/passwd&untracked=true", nil)
+	admin.want(422, "", "POST", base+"/commit", map[string]string{"folder": "shop", "message": " "})
+	admin.want(204, "", "POST", base+"/commit", map[string]string{"folder": "shop", "message": "Done"})
+	admin.want(422, "", "POST", base+"/discard", map[string]string{"folder": "shop", "path": "/etc/passwd"})
+	admin.want(204, "", "POST", base+"/sync", map[string]any{"folder": "shop", "push": true})
+	branch := func(folder, name string) map[string]string {
+		return map[string]string{"folder": folder, "branch": name}
+	}
+	if got := admin.want(201, "", "POST", base+"/branch", branch("clients/shop", "fix/cart")); got["folder"] != "clients/shop-fix-cart" {
+		t.Error(got)
+	}
+	for _, bad := range []map[string]string{branch("shop", "--force"), branch("shop", "/../../x"), branch("shop", ""), branch(".", "fix")} {
+		admin.want(422, "", "POST", base+"/branch", bad)
+	}
+	disk := fmt.Sprintf("/coding/workspaces/%d/disk", w.ID)
+	agent.set("coding.disk", ops.CodingDiskOut{Bytes: 5, CacheBytes: 2})
+	if got := admin.want(200, "", "GET", disk, nil); got["cache_bytes"] != 2.0 {
+		t.Error(got)
+	}
+	admin.want(204, "", "POST", disk+"/clean", nil)
+	dev.want(403, "", "POST", disk+"/clean", nil)
+	admin.want(204, "", "POST", base+"/points", map[string]string{"folder": "shop"})
+	admin.want(422, "", "POST", base+"/points", map[string]string{"folder": "../x"})
+	admin.want(204, "", "POST", base+"/restore", map[string]any{"folder": "shop", "number": 5})
+	admin.want(422, "", "POST", base+"/restore", map[string]any{"folder": "shop", "number": 0})
+	dev.want(403, "", "POST", base+"/restore", map[string]any{"folder": "shop", "number": 5})
+	dev.want(403, "", "POST", base+"/sync", map[string]any{"folder": "shop", "push": true})
 }

@@ -306,6 +306,17 @@ type CodingUsage struct {
 	ResetsAt int64  `json:"resets_at"`
 }
 
+type GitChange struct {
+	Path string `json:"path"`
+	Kind string `json:"kind"`
+}
+
+type GitPoint struct {
+	Number int64  `json:"number"`
+	At     int64  `json:"at"`
+	Reason string `json:"reason"`
+}
+
 type CodingScreen struct {
 	ID   int64  `json:"id"`
 	At   int64  `json:"at"`
@@ -318,7 +329,9 @@ type CodingConsole struct {
 	MemoryMB  int           `json:"memory_mb"`
 	Usage     []CodingUsage `json:"usage"`
 	StartedAt int64         `json:"started_at"`
+	ActiveAt  int64         `json:"active_at"`
 	WaitingAt int64         `json:"waiting_at"`
+	Asks      bool          `json:"asks"`
 }
 
 type Finding struct {
@@ -6431,6 +6444,403 @@ func (v CodingConsoleViewIn) Redact() CodingConsoleViewIn {
 type CodingConsoleViewOut struct {
 }
 
+type CodingConsoleTaskIn struct {
+	ID        int64  `json:"id"`
+	Workspace string `json:"workspace"`
+	Task      string `json:"task"`
+}
+
+func (v CodingConsoleTaskIn) Validate() error {
+	if v.ID < 1 {
+		return validate.Errorf("id", "too small")
+	}
+	if v.ID > 1000000000 {
+		return validate.Errorf("id", "too large")
+	}
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.LongText(v.Task); err != nil {
+		return validate.Wrap("task", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingConsoleTaskIn) Redact() CodingConsoleTaskIn {
+	return v
+}
+
+type CodingConsoleTaskOut struct {
+}
+
+type CodingConsoleSendIn struct {
+	ID        int64  `json:"id"`
+	Workspace string `json:"workspace"`
+	Text      string `json:"text"`
+}
+
+func (v CodingConsoleSendIn) Validate() error {
+	if v.ID < 1 {
+		return validate.Errorf("id", "too small")
+	}
+	if v.ID > 1000000000 {
+		return validate.Errorf("id", "too large")
+	}
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.LongText(v.Text); err != nil {
+		return validate.Wrap("text", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingConsoleSendIn) Redact() CodingConsoleSendIn {
+	return v
+}
+
+type CodingConsoleSendOut struct {
+}
+
+type CodingGitListIn struct {
+	Workspace string `json:"workspace"`
+}
+
+func (v CodingGitListIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitListIn) Redact() CodingGitListIn {
+	return v
+}
+
+type CodingGitListOut struct {
+	Folders []string `json:"folders"`
+}
+
+type CodingGitCloneIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Address   string `json:"address"`
+	Key       string `json:"key"`
+}
+
+func (v CodingGitCloneIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if err := validate.GitURL(v.Address); err != nil {
+		return validate.Wrap("address", err)
+	}
+	if err := validate.OptionalProjectKey(v.Key); err != nil {
+		return validate.Wrap("key", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitCloneIn) Redact() CodingGitCloneIn {
+	return v
+}
+
+type CodingGitCloneOut struct {
+}
+
+type CodingGitStatusIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+}
+
+func (v CodingGitStatusIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitStatusIn) Redact() CodingGitStatusIn {
+	return v
+}
+
+type CodingGitStatusOut struct {
+	Branch   string      `json:"branch"`
+	Upstream string      `json:"upstream"`
+	Ahead    int         `json:"ahead"`
+	Behind   int         `json:"behind"`
+	Empty    bool        `json:"empty"`
+	Changes  []GitChange `json:"changes"`
+	More     bool        `json:"more"`
+}
+
+type CodingGitDiffIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Path      string `json:"path"`
+	Untracked bool   `json:"untracked"`
+}
+
+func (v CodingGitDiffIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if err := validate.FilePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitDiffIn) Redact() CodingGitDiffIn {
+	return v
+}
+
+type CodingGitDiffOut struct {
+	Text string `json:"text"`
+	More bool   `json:"more"`
+}
+
+type CodingGitCommitIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Message   string `json:"message"`
+}
+
+func (v CodingGitCommitIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if err := validate.LongText(v.Message); err != nil {
+		return validate.Wrap("message", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitCommitIn) Redact() CodingGitCommitIn {
+	return v
+}
+
+type CodingGitCommitOut struct {
+}
+
+type CodingGitDiscardIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Path      string `json:"path"`
+}
+
+func (v CodingGitDiscardIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if err := validate.FilePath(v.Path); err != nil {
+		return validate.Wrap("path", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitDiscardIn) Redact() CodingGitDiscardIn {
+	return v
+}
+
+type CodingGitDiscardOut struct {
+}
+
+type CodingGitSyncIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Push      bool   `json:"push"`
+}
+
+func (v CodingGitSyncIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitSyncIn) Redact() CodingGitSyncIn {
+	return v
+}
+
+type CodingGitSyncOut struct {
+}
+
+type CodingGitPointsIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+}
+
+func (v CodingGitPointsIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitPointsIn) Redact() CodingGitPointsIn {
+	return v
+}
+
+type CodingGitPointsOut struct {
+	Points []GitPoint `json:"points"`
+}
+
+type CodingGitKeepIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+}
+
+func (v CodingGitKeepIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitKeepIn) Redact() CodingGitKeepIn {
+	return v
+}
+
+type CodingGitKeepOut struct {
+}
+
+type CodingGitRestoreIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Number    int64  `json:"number"`
+}
+
+func (v CodingGitRestoreIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if v.Number < 1 {
+		return validate.Errorf("number", "too small")
+	}
+	if v.Number > 100000000000 {
+		return validate.Errorf("number", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitRestoreIn) Redact() CodingGitRestoreIn {
+	return v
+}
+
+type CodingGitRestoreOut struct {
+}
+
+type CodingGitBranchIn struct {
+	Workspace string `json:"workspace"`
+	Folder    string `json:"folder"`
+	Branch    string `json:"branch"`
+	Into      string `json:"into"`
+}
+
+func (v CodingGitBranchIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.RelPath(v.Folder); err != nil {
+		return validate.Wrap("folder", err)
+	}
+	if err := validate.GitRef(v.Branch); err != nil {
+		return validate.Wrap("branch", err)
+	}
+	if err := validate.RelPath(v.Into); err != nil {
+		return validate.Wrap("into", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingGitBranchIn) Redact() CodingGitBranchIn {
+	return v
+}
+
+type CodingGitBranchOut struct {
+}
+
+type CodingDiskIn struct {
+	Workspace string `json:"workspace"`
+}
+
+func (v CodingDiskIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingDiskIn) Redact() CodingDiskIn {
+	return v
+}
+
+type CodingDiskOut struct {
+	Bytes      int64 `json:"bytes"`
+	CacheBytes int64 `json:"cache_bytes"`
+}
+
+type CodingCleanIn struct {
+	Workspace string `json:"workspace"`
+}
+
+func (v CodingCleanIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingCleanIn) Redact() CodingCleanIn {
+	return v
+}
+
+type CodingCleanOut struct {
+}
+
 type CodingStopAllIn struct {
 }
 
@@ -6802,6 +7212,36 @@ type Handler interface {
 	CodingConsoleStop(ctx context.Context, in CodingConsoleStopIn) (CodingConsoleStopOut, error)
 	// CodingConsoleView: Show a console on a pseudo-terminal that the panel has opened. site.terminal_end ends the view, never the console.
 	CodingConsoleView(ctx context.Context, in CodingConsoleViewIn) (CodingConsoleViewOut, error)
+	// CodingConsoleTask: Leave the first task for a console that starts next.
+	CodingConsoleTask(ctx context.Context, in CodingConsoleTaskIn) (CodingConsoleTaskOut, error)
+	// CodingConsoleSend: Type a text into a console that is awake, and press Enter.
+	CodingConsoleSend(ctx context.Context, in CodingConsoleSendIn) (CodingConsoleSendOut, error)
+	// CodingGitList: The folders of a workspace that Git manages, up to three levels deep.
+	CodingGitList(ctx context.Context, in CodingGitListIn) (CodingGitListOut, error)
+	// CodingGitClone: Clone a repository into a new folder, with a project key if one is named. The folder keeps using that key.
+	CodingGitClone(ctx context.Context, in CodingGitCloneIn) (CodingGitCloneOut, error)
+	// CodingGitStatus: Branch and changes of a repository. Git runs inside the sandbox of the workspace, as in all git operations here.
+	CodingGitStatus(ctx context.Context, in CodingGitStatusIn) (CodingGitStatusOut, error)
+	// CodingGitDiff: What changed in one file since the last commit.
+	CodingGitDiff(ctx context.Context, in CodingGitDiffIn) (CodingGitDiffOut, error)
+	// CodingGitCommit: Commit all changes of a repository.
+	CodingGitCommit(ctx context.Context, in CodingGitCommitIn) (CodingGitCommitOut, error)
+	// CodingGitDiscard: Bring a file back as it was in the last commit.
+	CodingGitDiscard(ctx context.Context, in CodingGitDiscardIn) (CodingGitDiscardOut, error)
+	// CodingGitSync: Push the branch, or pull what is new without a merge.
+	CodingGitSync(ctx context.Context, in CodingGitSyncIn) (CodingGitSyncOut, error)
+	// CodingGitPoints: The restore points of a repository, newest first.
+	CodingGitPoints(ctx context.Context, in CodingGitPointsIn) (CodingGitPointsOut, error)
+	// CodingGitKeep: Keep the files of a repository as a restore point, unless nothing changed since the newest one.
+	CodingGitKeep(ctx context.Context, in CodingGitKeepIn) (CodingGitKeepOut, error)
+	// CodingGitRestore: Bring the files of a restore point back. What is there now becomes a point first.
+	CodingGitRestore(ctx context.Context, in CodingGitRestoreIn) (CodingGitRestoreOut, error)
+	// CodingGitBranch: Start a branch in a folder of its own next to the project (a Git worktree), so that a second agent can work there.
+	CodingGitBranch(ctx context.Context, in CodingGitBranchIn) (CodingGitBranchOut, error)
+	// CodingDisk: What a workspace uses on the disk.
+	CodingDisk(ctx context.Context, in CodingDiskIn) (CodingDiskOut, error)
+	// CodingClean: Delete the caches of a workspace.
+	CodingClean(ctx context.Context, in CodingCleanIn) (CodingCleanOut, error)
 	// CodingStopAll: End all consoles.
 	CodingStopAll(ctx context.Context, in CodingStopAllIn) (CodingStopAllOut, error)
 }
@@ -6986,6 +7426,21 @@ func Table(h Handler) map[string]Op {
 		"coding.console_start":      define(true, 60*time.Second, h.CodingConsoleStart),
 		"coding.console_stop":       define(true, 60*time.Second, h.CodingConsoleStop),
 		"coding.console_view":       define(true, 30*time.Second, h.CodingConsoleView),
+		"coding.console_task":       define(true, 30*time.Second, h.CodingConsoleTask),
+		"coding.console_send":       define(true, 30*time.Second, h.CodingConsoleSend),
+		"coding.git_list":           define(false, 30*time.Second, h.CodingGitList),
+		"coding.git_clone":          define(true, 1000*time.Second, h.CodingGitClone),
+		"coding.git_status":         define(false, 60*time.Second, h.CodingGitStatus),
+		"coding.git_diff":           define(false, 60*time.Second, h.CodingGitDiff),
+		"coding.git_commit":         define(true, 300*time.Second, h.CodingGitCommit),
+		"coding.git_discard":        define(true, 60*time.Second, h.CodingGitDiscard),
+		"coding.git_sync":           define(true, 1000*time.Second, h.CodingGitSync),
+		"coding.git_points":         define(false, 60*time.Second, h.CodingGitPoints),
+		"coding.git_keep":           define(true, 300*time.Second, h.CodingGitKeep),
+		"coding.git_restore":        define(true, 300*time.Second, h.CodingGitRestore),
+		"coding.git_branch":         define(true, 300*time.Second, h.CodingGitBranch),
+		"coding.disk":               define(false, 120*time.Second, h.CodingDisk),
+		"coding.clean":              define(true, 300*time.Second, h.CodingClean),
 		"coding.stop_all":           define(true, 60*time.Second, h.CodingStopAll),
 	}
 }
@@ -7873,6 +8328,81 @@ func (c *Client) CodingConsoleStop(ctx context.Context, in CodingConsoleStopIn) 
 // CodingConsoleView: Show a console on a pseudo-terminal that the panel has opened. site.terminal_end ends the view, never the console.
 func (c *Client) CodingConsoleView(ctx context.Context, in CodingConsoleViewIn) (CodingConsoleViewOut, error) {
 	return call[CodingConsoleViewIn, CodingConsoleViewOut](ctx, c, "coding.console_view", 30*time.Second, in)
+}
+
+// CodingConsoleTask: Leave the first task for a console that starts next.
+func (c *Client) CodingConsoleTask(ctx context.Context, in CodingConsoleTaskIn) (CodingConsoleTaskOut, error) {
+	return call[CodingConsoleTaskIn, CodingConsoleTaskOut](ctx, c, "coding.console_task", 30*time.Second, in)
+}
+
+// CodingConsoleSend: Type a text into a console that is awake, and press Enter.
+func (c *Client) CodingConsoleSend(ctx context.Context, in CodingConsoleSendIn) (CodingConsoleSendOut, error) {
+	return call[CodingConsoleSendIn, CodingConsoleSendOut](ctx, c, "coding.console_send", 30*time.Second, in)
+}
+
+// CodingGitList: The folders of a workspace that Git manages, up to three levels deep.
+func (c *Client) CodingGitList(ctx context.Context, in CodingGitListIn) (CodingGitListOut, error) {
+	return call[CodingGitListIn, CodingGitListOut](ctx, c, "coding.git_list", 30*time.Second, in)
+}
+
+// CodingGitClone: Clone a repository into a new folder, with a project key if one is named. The folder keeps using that key.
+func (c *Client) CodingGitClone(ctx context.Context, in CodingGitCloneIn) (CodingGitCloneOut, error) {
+	return call[CodingGitCloneIn, CodingGitCloneOut](ctx, c, "coding.git_clone", 1000*time.Second, in)
+}
+
+// CodingGitStatus: Branch and changes of a repository. Git runs inside the sandbox of the workspace, as in all git operations here.
+func (c *Client) CodingGitStatus(ctx context.Context, in CodingGitStatusIn) (CodingGitStatusOut, error) {
+	return call[CodingGitStatusIn, CodingGitStatusOut](ctx, c, "coding.git_status", 60*time.Second, in)
+}
+
+// CodingGitDiff: What changed in one file since the last commit.
+func (c *Client) CodingGitDiff(ctx context.Context, in CodingGitDiffIn) (CodingGitDiffOut, error) {
+	return call[CodingGitDiffIn, CodingGitDiffOut](ctx, c, "coding.git_diff", 60*time.Second, in)
+}
+
+// CodingGitCommit: Commit all changes of a repository.
+func (c *Client) CodingGitCommit(ctx context.Context, in CodingGitCommitIn) (CodingGitCommitOut, error) {
+	return call[CodingGitCommitIn, CodingGitCommitOut](ctx, c, "coding.git_commit", 300*time.Second, in)
+}
+
+// CodingGitDiscard: Bring a file back as it was in the last commit.
+func (c *Client) CodingGitDiscard(ctx context.Context, in CodingGitDiscardIn) (CodingGitDiscardOut, error) {
+	return call[CodingGitDiscardIn, CodingGitDiscardOut](ctx, c, "coding.git_discard", 60*time.Second, in)
+}
+
+// CodingGitSync: Push the branch, or pull what is new without a merge.
+func (c *Client) CodingGitSync(ctx context.Context, in CodingGitSyncIn) (CodingGitSyncOut, error) {
+	return call[CodingGitSyncIn, CodingGitSyncOut](ctx, c, "coding.git_sync", 1000*time.Second, in)
+}
+
+// CodingGitPoints: The restore points of a repository, newest first.
+func (c *Client) CodingGitPoints(ctx context.Context, in CodingGitPointsIn) (CodingGitPointsOut, error) {
+	return call[CodingGitPointsIn, CodingGitPointsOut](ctx, c, "coding.git_points", 60*time.Second, in)
+}
+
+// CodingGitKeep: Keep the files of a repository as a restore point, unless nothing changed since the newest one.
+func (c *Client) CodingGitKeep(ctx context.Context, in CodingGitKeepIn) (CodingGitKeepOut, error) {
+	return call[CodingGitKeepIn, CodingGitKeepOut](ctx, c, "coding.git_keep", 300*time.Second, in)
+}
+
+// CodingGitRestore: Bring the files of a restore point back. What is there now becomes a point first.
+func (c *Client) CodingGitRestore(ctx context.Context, in CodingGitRestoreIn) (CodingGitRestoreOut, error) {
+	return call[CodingGitRestoreIn, CodingGitRestoreOut](ctx, c, "coding.git_restore", 300*time.Second, in)
+}
+
+// CodingGitBranch: Start a branch in a folder of its own next to the project (a Git worktree), so that a second agent can work there.
+func (c *Client) CodingGitBranch(ctx context.Context, in CodingGitBranchIn) (CodingGitBranchOut, error) {
+	return call[CodingGitBranchIn, CodingGitBranchOut](ctx, c, "coding.git_branch", 300*time.Second, in)
+}
+
+// CodingDisk: What a workspace uses on the disk.
+func (c *Client) CodingDisk(ctx context.Context, in CodingDiskIn) (CodingDiskOut, error) {
+	return call[CodingDiskIn, CodingDiskOut](ctx, c, "coding.disk", 120*time.Second, in)
+}
+
+// CodingClean: Delete the caches of a workspace.
+func (c *Client) CodingClean(ctx context.Context, in CodingCleanIn) (CodingCleanOut, error) {
+	return call[CodingCleanIn, CodingCleanOut](ctx, c, "coding.clean", 300*time.Second, in)
 }
 
 // CodingStopAll: End all consoles.

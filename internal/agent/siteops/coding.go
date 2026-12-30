@@ -43,3 +43,6 @@ func WorkspaceSandbox(workspace string, limits coding.Limits) []string {
 		"TimeoutStopSec=10",
 	}, isolation...)
 }
+
+// TaskFile is below the home folder of a workspace.
+func TaskFile(console int64) string { return fmt.Sprintf(".consoles/%d.task", console) }

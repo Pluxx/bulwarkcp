@@ -8,11 +8,11 @@
 
   const t = messages('coding.running', { title: 'Running now' });
   let { workspaces, tools }: { workspaces: Workspace[]; tools: Tool[] } = $props();
-  const running = $derived(workspaces.flatMap((workspace) => workspace.consoles.filter(({ awake }) => awake).map((console) => ({ workspace, console }))));
+  const running = $derived(workspaces.flatMap((workspace) => workspace.consoles.filter(({ awake }) => awake).map((console) => ({ workspace, console }))).toSorted((a, b) => Number(b.console.state === 'waiting') - Number(a.console.state === 'waiting')));
   const screens = createQuery(() => ({
     queryKey: ['console-screens'], queryFn: () => ok(api.GET('/coding/screens')), enabled: running.length > 0,
     // A console draws its picture each minute, the first one after a few seconds.
-    refetchInterval: ({ state }) => (running.every(({ console }) => state.data?.some(({ id }) => id === console.id)) ? 60_000 : 10_000),
+    refetchInterval: ({ state }) => (running.every(({ console }) => state.data?.some(({ id }) => id === console.id)) ? 15_000 : 10_000),
   }));
   let now = $state(Date.now() / 1000);
   onMount(() => {

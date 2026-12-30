@@ -21,8 +21,8 @@ const { get: stateOf } = perWorld((): Pick<S['Coding'], 'tools' | 'workspaces'> 
   ],
   workspaces: [
     { id: 1, name: 'demo', state: 'ready', last_error: '', consoles: [
-      { id: 11, title: '', tool: 'claude-code', folder: 'shop', sleep_minutes: 60, awake: true, started_at: inHours(-2), memory_mb: 212, usage: [{ name: '', minutes: 300, percent: 23, resets_at: inHours(2) }, { name: '', minutes: 10_080, percent: 41, resets_at: inHours(50) }] },
-      { id: 12, title: '', tool: 'shell', folder: '.', sleep_minutes: 0, awake: false, started_at: 0, memory_mb: 0, usage: [] },
+      { id: 11, title: '', tool: 'claude-code', folder: 'shop', sleep_minutes: 60, awake: true, state: 'waiting', replies: true, started_at: inHours(-2), memory_mb: 212, usage: [{ name: '', minutes: 300, percent: 23, resets_at: inHours(2) }, { name: '', minutes: 10_080, percent: 41, resets_at: inHours(50) }] },
+      { id: 12, title: '', tool: 'shell', folder: '.', sleep_minutes: 0, awake: false, state: 'asleep', replies: false, started_at: 0, memory_mb: 0, usage: [] },
     ] },
     { id: 2, name: 'broken', state: 'failed', last_error: 'No space left on device', consoles: [] },
   ],
@@ -48,11 +48,19 @@ function keysOf({ world, params }: Call): S['ProjectKey'][] {
   return keys.get(workspace) ?? keys.set(workspace, []).get(workspace)!;
 }
 
+const cleaned = new WeakSet<Call['world']>();
+const gits = new WeakMap<S['CodingWorkspace'], { folders: string[]; status: S['GitStatus']; points: S['GitPoint'][] }>();
+function gitOf({ world, params }: Call) {
+  const workspace = find(stateOf(world).workspaces, params.id);
+  const seeded = { folders: ['shop'], points: [{ number: 1, at: world.now() - 3600, reason: 'start' as const }], status: { branch: 'main', upstream: 'origin/main', ahead: 0, behind: 0, empty: false, more: false, changes: [{ path: 'README.md', kind: 'changed' }, { path: 'src/old.js', kind: 'deleted' }, { path: 'src/index.js', kind: 'new' }] } satisfies S['GitStatus'] };
+  return gits.get(workspace) ?? gits.set(workspace, seeded).get(workspace)!;
+}
+
 function consoleOf(world: World, id: string | undefined) {
   const list = stateOf(world).workspaces.find(({ consoles }) => consoles.some((one) => one.id === Number(id)))?.consoles ?? [];
   return { list, one: find(list, id) };
 }
-const wake = (one: S['CodingConsole'], awake: boolean) => Object.assign(one, { awake, started_at: awake ? inHours(0) : 0, memory_mb: awake ? 140 : 0 });
+const wake = (one: S['CodingConsole'], awake: boolean) => Object.assign(one, { awake, state: awake ? 'idle' : 'asleep', started_at: awake ? inHours(0) : 0, memory_mb: awake ? 140 : 0 });
 const setVersion = ({ world, params }: Call, version: string) => () => {
   stateOf(world).tools.find(({ id }) => id === params.tool)!.version = version;
   world.emit('coding', {});
@@ -78,7 +86,7 @@ export const codingHandlers = {
   createConsole({ world, params, body }) {
     const { consoles } = find(stateOf(world).workspaces, params.id);
     if (consoles.some(({ tool, folder }) => tool === body.tool && folder === body.folder)) throw new MockError(422, 'invalid', 'This tool has a console in this folder already. Two would mix up their conversations.', 'folder');
-    const row = { id: world.id(), title: '', ...body, awake: false, started_at: 0, memory_mb: 0, usage: [] };
+    const row = { id: world.id(), title: '', ...body, awake: false, state: 'asleep', replies: false, started_at: 0, memory_mb: 0, usage: [] };
     consoles.push(row);
     world.emit('coding', {});
     return row;
@@ -93,6 +101,45 @@ export const codingHandlers = {
   listConsoleScreens: ({ world }): S['ConsoleScreen'][] => stateOf(world).workspaces.flatMap(({ consoles }) => consoles).filter(({ awake }) => awake).map(({ id }) => ({
     id, at: inHours(0), text: `\u001b[1mClaude Code\u001b[0m\n\n\u001b[32m●\u001b[39m I changed the checkout and ran the tests.\n  \u001b[38;5;244mnpm test: 42 passed\u001b[39m\n\n\u001b[7m Anything else? \u001b[27m\n${'─'.repeat(100)}\n>`,
   })),
+  sendToConsole({ world, params }) {
+    Object.assign(consoleOf(world, params.id).one, { state: 'working', replies: false });
+    world.emit('coding', {});
+  },
+  listRepositories: (call) => gitOf(call).folders,
+  cloneRepository: (call) => startJob(call.world, 'coding.clone', 'Clone a repository into demo', { onDone: () => gitOf(call).folders.push((call.body as S['RepositoryInput']).folder) }),
+  getGitStatus: (call) => gitOf(call).status,
+  getGitDiff: (call): S['GitDiff'] => ({ more: false, text: `diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n # Shop\n-old line\n+new line in ${call.query.get('path')}\n` }),
+  commitChanges(call) {
+    const { status } = gitOf(call);
+    Object.assign(status, { changes: [], ahead: status.ahead + 1 });
+  },
+  discardChange(call) {
+    const { status } = gitOf(call);
+    status.changes = status.changes.filter(({ path }) => path !== (call.body as S['DiscardInput']).path);
+  },
+  createWorktree(call) {
+    const { folder, branch } = call.body as S['BranchInput'];
+    const into = `${folder}-${branch.replaceAll('/', '-')}`;
+    gitOf(call).folders.push(into);
+    return { folder: into };
+  },
+  getWorkspaceDisk: ({ world }) => ({ bytes: 3 * 1024 ** 3, cache_bytes: cleaned.has(world) ? 0 : 900 * 1024 ** 2 }),
+  cleanWorkspace({ world }) {
+    cleaned.add(world);
+  },
+  listGitPoints: (call) => gitOf(call).points,
+  createGitPoint(call) {
+    const { points } = gitOf(call);
+    points.unshift({ number: points.length + 1, at: call.world.now(), reason: 'hand' });
+  },
+  restoreGitPoint(call) {
+    const { points, status } = gitOf(call);
+    points.unshift({ number: points.length + 1, at: call.world.now(), reason: 'back' });
+    status.changes = [];
+  },
+  syncRepository(call) {
+    if ((call.body as S['SyncInput']).push) gitOf(call).status.ahead = 0;
+  },
   listProjectKeys: (call) => keysOf(call),
   createProjectKey(call) {
     const list = keysOf(call);

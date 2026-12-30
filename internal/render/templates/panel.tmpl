@@ -29,6 +29,11 @@ server {
         internal;
         return 404;
     }
+    # A push or the hooks of a commit take their time, see coding.git_sync.
+    location ~ "^/api/coding/workspaces/[0-9]+/git/" {
+        proxy_read_timeout 1000s;
+        proxy_pass http://unix:/run/bulwarkcp-api/api.sock;
+    }
     # Answers that go on for as long as the page is open; a terminal may be silent for hours.
     location ~ "^/api/(?:events|ai/ask|sites/[0-9]+/terminal|coding/consoles/[0-9]+/terminal)(?:/|$)" {
         proxy_buffering off;

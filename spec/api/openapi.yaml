@@ -2632,6 +2632,276 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/CodingConsole'}
         default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git:
+    get:
+      operationId: listRepositories
+      summary: Folders of a workspace that Git manages
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/clone:
+    post:
+      operationId: cloneRepository
+      summary: Clone a repository into a workspace
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RepositoryInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/status:
+    get:
+      operationId: getGitStatus
+      summary: Branch and changes of a repository
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: folder
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GitStatus'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/diff:
+    get:
+      operationId: getGitDiff
+      summary: What changed in a file since the last commit
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: folder
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1000}
+      - name: path
+        in: query
+        required: true
+        schema: {type: string, maxLength: 1000}
+      - name: untracked
+        in: query
+        required: true
+        schema: {type: boolean}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GitDiff'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/commit:
+    post:
+      operationId: commitChanges
+      summary: Commit all changes of a repository
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CommitInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/discard:
+    post:
+      operationId: discardChange
+      summary: Bring a file back as it was in the last commit
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DiscardInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/sync:
+    post:
+      operationId: syncRepository
+      summary: Push the commits, or pull new ones
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SyncInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/points:
+    get:
+      operationId: listGitPoints
+      summary: Restore points of a repository, newest first
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: folder
+        in: query
+        required: true
+        schema: {type: string, maxLength: 200}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/GitPoint'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createGitPoint
+      summary: Keep the files as they are now as a restore point
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PointInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/restore:
+    post:
+      operationId: restoreGitPoint
+      summary: Bring the files of a restore point back
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RestorePointInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/git/branch:
+    post:
+      operationId: createWorktree
+      summary: Start a branch in a folder of its own, next to the project
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BranchInput'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Worktree'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/disk:
+    get:
+      operationId: getWorkspaceDisk
+      summary: What a workspace uses on the disk
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WorkspaceDisk'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/disk/clean:
+    post:
+      operationId: cleanWorkspace
+      summary: Delete the caches of a workspace
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
   /coding/workspaces/{id}/keys:
     get:
       operationId: listProjectKeys
@@ -3166,6 +3436,26 @@ paths:
         in: path
         required: true
         schema: {type: integer, format: int64}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/consoles/{id}/text:
+    post:
+      operationId: sendToConsole
+      summary: Type a text into a console that is awake, and press Enter
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConsoleText'}
       responses:
         '204': {description: Done}
         default: {$ref: '#/components/responses/Error'}
@@ -7245,8 +7535,10 @@ components:
         builtin: {type: boolean, description: Always there}
     CodingConsole:
       type: object
-      required: [id, title, tool, folder, sleep_minutes, awake, started_at, memory_mb, usage]
+      required: [replies, id, title, tool, folder, sleep_minutes, awake, state, started_at, memory_mb, usage]
       properties:
+        replies: {type: boolean, description: It waits for a message that can be sent without opening the console}
+        state: {type: string, enum: [asleep, working, waiting, idle], description: 'waiting: its program called for a person and wrote nothing since'}
         started_at: {type: integer, format: int64, description: 'When it last woke up; 0: asleep or unknown'}
         usage:
           type: array
@@ -7336,6 +7628,96 @@ components:
       properties:
         title: {type: string, maxLength: 60}
         sleep_minutes: {type: integer, minimum: 0, maximum: 1440, description: 'Holds from the next time it wakes up'}
+    RepositoryInput:
+      type: object
+      required: [address, folder, key]
+      properties:
+        address: {type: string, maxLength: 500}
+        folder: {type: string, maxLength: 200}
+        key: {type: string, maxLength: 40, description: 'Name of a project key; empty: none'}
+    GitStatus:
+      type: object
+      required: [branch, upstream, ahead, behind, empty, changes, more]
+      properties:
+        branch: {type: string}
+        upstream: {type: string, description: Empty when the branch is only here}
+        ahead: {type: integer}
+        behind: {type: integer}
+        empty: {type: boolean, description: No commit yet}
+        more: {type: boolean, description: There are more changes than listed}
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/GitChange'}
+    GitChange:
+      type: object
+      required: [path, kind]
+      properties:
+        path: {type: string, description: From the top of the repository; a new folder ends with /}
+        kind: {type: string, enum: [new, added, changed, deleted, conflict]}
+    GitDiff:
+      type: object
+      required: [text, more]
+      properties:
+        text: {type: string}
+        more: {type: boolean, description: The text was cut}
+    CommitInput:
+      type: object
+      required: [folder, message]
+      properties:
+        folder: {type: string, maxLength: 200}
+        message: {type: string, minLength: 1, maxLength: 5000}
+    DiscardInput:
+      type: object
+      required: [folder, path]
+      properties:
+        folder: {type: string, maxLength: 200}
+        path: {type: string, maxLength: 1000}
+    SyncInput:
+      type: object
+      required: [folder, push]
+      properties:
+        folder: {type: string, maxLength: 200}
+        push: {type: boolean}
+    GitPoint:
+      type: object
+      required: [number, at, reason]
+      properties:
+        number: {type: integer, format: int64}
+        at: {type: integer, format: int64}
+        reason: {type: string, enum: [hand, start, back], description: 'By hand, before an agent started, or before going back to another point'}
+    PointInput:
+      type: object
+      required: [folder]
+      properties:
+        folder: {type: string, maxLength: 200}
+    RestorePointInput:
+      type: object
+      required: [folder, number]
+      properties:
+        folder: {type: string, maxLength: 200}
+        number: {type: integer, format: int64, minimum: 1, maximum: 100000000000}
+    BranchInput:
+      type: object
+      required: [folder, branch]
+      properties:
+        folder: {type: string, maxLength: 200}
+        branch: {type: string, maxLength: 100}
+    Worktree:
+      type: object
+      required: [folder]
+      properties:
+        folder: {type: string, description: Folder of the new branch}
+    WorkspaceDisk:
+      type: object
+      required: [bytes, cache_bytes]
+      properties:
+        bytes: {type: integer, format: int64}
+        cache_bytes: {type: integer, format: int64, description: What programs downloaded and get again when they need it}
+    ConsoleText:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 5000}
     CodingConsoleInput:
       type: object
       required: [tool, folder, sleep_minutes]
@@ -7343,6 +7725,7 @@ components:
         tool: {type: string, maxLength: 32}
         folder: {type: string, maxLength: 200, description: 'Below the folder of the projects; "." is that itself'}
         sleep_minutes: {type: integer, minimum: 0, maximum: 1440, description: 'Without output and viewer; 0: never'}
+        task: {type: string, maxLength: 5000, description: What the agent begins with}
     KeptTerminal:
       type: object
       required: [id, site_id, site, opened_at]

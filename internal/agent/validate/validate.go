@@ -188,6 +188,24 @@ func RelPath(s string) error {
 	return nil
 }
 
+// LongText is what a person writes to an agent or into a commit.
+func LongText(s string) error {
+	if strings.TrimSpace(s) == "" || len(s) > 20_000 || !utf8.ValidString(s) {
+		return errors.New("use 1 to 20000 bytes of text")
+	}
+	if strings.ContainsFunc(s, func(r rune) bool { return r != '\n' && r != '\t' && unicode.IsControl(r) }) {
+		return errors.New("contains control characters")
+	}
+	return nil
+}
+
+func OptionalProjectKey(s string) error {
+	if s == "" {
+		return nil
+	}
+	return ProjectKeyName(s)
+}
+
 // CodingTool is a program that a console can run.
 func CodingTool(s string) error {
 	if _, found := coding.Find(s); !found {

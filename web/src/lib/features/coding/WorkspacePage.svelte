@@ -10,20 +10,23 @@
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import SubTabs from '#lib/ui/SubTabs.svelte';
   import AddConsole from './AddConsole.svelte';
+  import CloneProject from './CloneProject.svelte';
   import ConsoleView from './ConsoleView.svelte';
+  import DiskUse from './DiskUse.svelte';
   import ProjectKeys from './ProjectKeys.svelte';
   import PushSwitch from './PushSwitch.svelte';
   import { awake, codingOptions, consoleName, nextAwake } from './queries.ts';
   import { removeWorkspace } from './remove.ts';
   import { highest } from './usage.ts';
 
-  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', files: 'Files', keys: 'Deploy keys', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.', switch: 'Ctrl+Shift+← or → switches between the consoles that are awake, and so does Ctrl+Alt unless your desktop uses it.' });
+  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', files: 'Files', changes: 'Git changes', clone: 'Clone project', keys: 'Deploy keys', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.', switch: 'Ctrl+Shift+← or → switches between the consoles that are awake, and so does Ctrl+Alt unless your desktop uses it.' });
   let { id }: { id: number } = $props();
   // The usage of a subscription changes without an event.
   const query = createQuery(() => ({ ...codingOptions(), refetchInterval: ({ state }) => (state.data?.workspaces.some((one) => one.id === id && awake([one]).length) ? 60_000 : false) }));
   const workspace = $derived(query.data?.workspaces.find((one) => one.id === id && one.state === 'ready'));
   let adding = $state(false);
   let showKeys = $state(false);
+  let cloning = $state(false);
   let current = $state<string>();
   /** Reached with the keys or a link: it opens at once if it is awake. */
   let switchedTo = $state(page.url.searchParams.get('console') ?? undefined);
@@ -61,6 +64,8 @@
   {#snippet actions()}
     {#if workspace}
       <a class="btn btn-sm" href="/coding/{id}/files"><Icon name="folder" />{t('files')}</a>
+      <a class="btn btn-sm" href="/coding/{id}/changes"><Icon name="git-branch" />{t('changes')}</a>
+      <button type="button" class="btn btn-sm" onclick={() => (cloning = true)}><Icon name="download" />{t('clone')}</button>
       <button type="button" class="btn btn-sm" onclick={() => (showKeys = true)}><Icon name="key" />{t('keys')}</button>
       <button type="button" class="btn btn-sm" onclick={remove}><Icon name="trash" />{t('remove')}</button>
       <button type="button" class="btn btn-sm btn-primary" onclick={() => (adding = true)}><Icon name="plus" />{t('add')}</button>
@@ -86,6 +91,8 @@
       {/if}
     {/snippet}
   </Load>
+  {#if workspace}<DiskUse workspace={id} />{/if}
 </Page>
 {#if adding && workspace && query.data}<AddConsole {workspace} tools={query.data.tools} onadded={(added) => (current = String(added))} onclose={() => (adding = false)} />{/if}
+{#if cloning && workspace}<CloneProject {workspace} onclose={() => (cloning = false)} />{/if}
 {#if showKeys && workspace}<ProjectKeys {workspace} onclose={() => (showKeys = false)} />{/if}
