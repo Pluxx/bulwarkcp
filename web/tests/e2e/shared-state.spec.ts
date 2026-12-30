@@ -10,6 +10,10 @@ async function elsewhere(page: Page, method: 'put' | 'post', path: string, data:
   expect(response.ok()).toBe(true);
 }
 const get = async (page: Page, path: string) => (await page.context().request.get(`/api${path}`)).json();
+async function budgetElsewhere(page: Page, budget_cents: number) {
+  const { enabled, provider, model, small_model, files, summary, consent } = await get(page, '/ai/settings');
+  await elsewhere(page, 'put', '/ai/settings', { enabled, provider, model, small_model, files, summary, consent, budget_cents });
+}
 const confirmIdentity = (page: Page) => elsewhere(page, 'post', '/reauth', { code: '123456' });
 
 test('another person signs in in another tab: nothing is done in their name and nothing stays on screen', async ({ page, start }) => {
@@ -99,7 +103,7 @@ test('AI settings: a change made elsewhere is not overwritten without a warning'
   await settled(page);
   await confirmIdentity(page);
   await page.getByLabel('Read files of sites').check();
-  await elsewhere(page, 'put', '/ai/settings', { ...(await get(page, '/ai/settings')), budget_cents: 5000 });
+  await budgetElsewhere(page, 5000);
   await expect(page.getByText('were changed elsewhere')).toBeVisible();
   expect(await get(page, '/ai/settings')).toMatchObject({ files: false, budget_cents: 5000 });
   await page.getByRole('button', { name: 'Load the current settings' }).click();
@@ -115,11 +119,11 @@ test('AI settings: saving keeps what changed elsewhere, even if no event told of
   await page.goto('/agents/settings');
   await settled(page);
   const budget = page.getByLabel('Budget per month in US dollars');
-  await elsewhere(page, 'put', '/ai/settings', { ...(await get(page, '/ai/settings')), budget_cents: 5000 });
+  await budgetElsewhere(page, 5000);
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('Settings saved')).toBeVisible();
   await expect(budget).toHaveValue('50');
-  await elsewhere(page, 'put', '/ai/settings', { ...(await get(page, '/ai/settings')), budget_cents: 7000 });
+  await budgetElsewhere(page, 7000);
   await page.getByLabel('Read files of sites').check();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByText('were changed elsewhere')).toBeVisible();

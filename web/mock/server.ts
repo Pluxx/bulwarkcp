@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { parse } from 'yaml';
+import { problems, type Schema } from './contract.ts';
 import { handlers, MockError, startJob, type Call } from './handlers.ts';
 import { twoPlaces } from './backups.ts';
 import { answerAssistant } from './assistant.ts';
@@ -17,8 +18,7 @@ import { streamTerminal } from './terminal.ts';
 import { valueAt } from './metrics.ts';
 import { FEATURES, newWorld, type World } from './world.ts';
 
-type Schema = { $ref?: string; type?: string; enum?: unknown[]; properties?: Record<string, Schema>; items?: Schema };
-type Operation = { operationId: string; 'x-role': string; 'x-reauth'?: boolean; 'x-feature'?: string; 'x-customer'?: boolean; responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
+type Operation = { operationId: string; 'x-role': string; 'x-reauth'?: boolean; 'x-feature'?: string; 'x-customer'?: boolean; requestBody?: { content?: Record<string, { schema: Schema }> }; responses: Record<string, { content?: Record<string, { schema: Schema }> }> };
 type Route = { method: string; pattern: RegExp; operation: Operation };
 
 const spec = parse(readFileSync(new URL('../../spec/api/openapi.yaml', import.meta.url), 'utf8')) as { paths: Record<string, Record<string, Operation>>; components: { schemas: Record<string, Schema> } };
@@ -36,7 +36,7 @@ function example(schema: Schema): unknown {
   if (schema.$ref) return example(spec.components.schemas[schema.$ref.split('/').at(-1)!]!);
   if (schema.enum) return schema.enum[0];
   if (schema.properties) return Object.fromEntries(Object.entries(schema.properties).map(([key, value]) => [key, example(value)]));
-  return { array: [], object: {}, string: '', boolean: false }[schema.type ?? 'object'] ?? 1;
+  return { array: [], object: {}, string: '', boolean: false }[String(schema.type ?? 'object')] ?? 1;
 }
 
 const worlds = new Map<string, World>();
@@ -96,6 +96,11 @@ function sendEvents(world: World, request: IncomingMessage, response: ServerResp
   });
 }
 
+/** Fails the call, and with it the test. */
+function hold(found: string[]): void {
+  if (found.length) throw new Error(`Not like the spec: ${found.slice(0, 5).join('; ')}`);
+}
+
 /** Connect-style middleware for everything under /api. */
 export function mockMiddleware() {
   return async (request: IncomingMessage, response: ServerResponse, next: () => void): Promise<void> => {
@@ -128,6 +133,8 @@ export function mockMiddleware() {
       const { operation } = route;
       check(world, request, operation);
       const call: Call = { world, params: Object.fromEntries(Object.entries(route.pattern.exec(url.pathname)?.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)])), query: url.searchParams, body: await readBody(request) };
+      const asked = operation.requestBody?.content?.['application/json']?.schema;
+      if (asked && call.body !== '') hold(problems(spec.components.schemas, asked, call.body, `${operation.operationId} sends`));
       if (operation.operationId === 'streamEvents') return sendEvents(world, request, response);
       if (operation.operationId === 'streamTerminal' || operation.operationId === 'streamConsole') return streamTerminal(call, response);
       if (operation.operationId === 'askAssistant') return await answerAssistant(call, response);
@@ -136,6 +143,8 @@ export function mockMiddleware() {
       const handler = handlers[operation.operationId as keyof typeof handlers];
       const schema = Object.values(operation.responses[status]?.content ?? {})[0]?.schema;
       const result = handler ? handler(call) : status === 202 ? startJob(world, operation.operationId, operation.operationId, { siteId: Number(call.params.site_id) || undefined }) : schema && example(schema);
+      const promised = operation.responses[status]?.content?.['application/json']?.schema;
+      if (promised) hold(problems(spec.components.schemas, promised, result, `${operation.operationId} answers`));
       if (status === 204) response.writeHead(204).end();
       else if (Buffer.isBuffer(result)) response.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" }).end(result) // like internal/api/files.go;
       else json(status, result);

@@ -88,7 +88,7 @@ export const codingHandlers = {
     const row = Object.assign(find(workspaces, params.id), { state: 'deleting' });
     return startJob(world, 'coding.workspace', `Delete workspace ${row.name} and its files`, { onDone: () => (drop(workspaces, params.id), world.emit('coding', {})) });
   },
-  createConsole({ world, params, body }) {
+  createConsole({ world, params, body: { task: _, ...body } }) {
     const { consoles } = find(stateOf(world).workspaces, params.id);
     if (consoles.some(({ tool, folder }) => tool === body.tool && folder === body.folder)) throw new MockError(422, 'invalid', 'This tool has a console in this folder already. Two would mix up their conversations.', 'folder');
     const row = { id: world.id(), title: '', ...body, awake: false, state: 'asleep', replies: false, started_at: 0, memory_mb: 0, usage: [] };
