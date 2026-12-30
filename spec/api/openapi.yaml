@@ -2902,6 +2902,122 @@ paths:
       responses:
         '204': {description: Done}
         default: {$ref: '#/components/responses/Error'}
+  /coding/consoles/{id}/plan:
+    put:
+      operationId: setConsolePlan
+      summary: Choose when an agent begins with a task by itself
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ConsolePlan'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/variables:
+    get:
+      operationId: listWorkspaceVariables
+      summary: Names of the variables that every console gets
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {type: array, items: {type: string}}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/variables/{name}:
+    put:
+      operationId: setWorkspaceVariable
+      summary: Set a variable. It is never shown again
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: name
+        in: path
+        required: true
+        schema: {type: string, maxLength: 64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VariableInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteWorkspaceVariable
+      summary: Delete a variable
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      - name: name
+        in: path
+        required: true
+        schema: {type: string, maxLength: 64}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/instructions:
+    get:
+      operationId: getInstructions
+      summary: Instructions for all agents of a workspace
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Instructions'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setInstructions
+      summary: Save the instructions, or remove them with an empty text
+      x-role: admin
+      x-reauth: true
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstructionsInput'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
   /coding/workspaces/{id}/keys:
     get:
       operationId: listProjectKeys
@@ -7538,6 +7654,7 @@ components:
       required: [replies, id, title, tool, folder, sleep_minutes, awake, state, started_at, memory_mb, usage]
       properties:
         replies: {type: boolean, description: It waits for a message that can be sent without opening the console}
+        plan: {$ref: '#/components/schemas/ConsolePlan'}
         state: {type: string, enum: [asleep, working, waiting, idle], description: 'waiting: its program called for a person and wrote nothing since'}
         started_at: {type: integer, format: int64, description: 'When it last woke up; 0: asleep or unknown'}
         usage:
@@ -7713,6 +7830,36 @@ components:
       properties:
         bytes: {type: integer, format: int64}
         cache_bytes: {type: integer, format: int64, description: What programs downloaded and get again when they need it}
+    ConsolePlan:
+      type: object
+      required: [enabled, days, hour, minute, task, limit_minutes]
+      properties:
+        enabled: {type: boolean}
+        days:
+          description: Weekdays, 0 is Sunday. All seven mean every day
+          type: array
+          maxItems: 7
+          items: {type: integer, minimum: 0, maximum: 6}
+        hour: {type: integer, minimum: 0, maximum: 23}
+        minute: {type: integer, minimum: 0, maximum: 59}
+        task: {type: string, maxLength: 20000}
+        limit_minutes: {type: integer, minimum: 5, maximum: 720, description: 'After that the console goes to sleep, unless somebody has opened it'}
+    VariableInput:
+      type: object
+      required: [value]
+      properties:
+        value: {type: string, maxLength: 8000}
+    Instructions:
+      type: object
+      required: [text, own]
+      properties:
+        text: {type: string}
+        own: {type: array, items: {type: string}, description: Agents that have instructions of their own and don't read these}
+    InstructionsInput:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, maxLength: 20000}
     ConsoleText:
       type: object
       required: [text]

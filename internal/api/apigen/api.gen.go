@@ -4220,10 +4220,11 @@ type Coding struct {
 
 // CodingConsole defines model for CodingConsole.
 type CodingConsole struct {
-	Awake    bool   `json:"awake"`
-	Folder   string `json:"folder"`
-	ID       int64  `json:"id"`
-	MemoryMb int    `json:"memory_mb"`
+	Awake    bool         `json:"awake"`
+	Folder   string       `json:"folder"`
+	ID       int64        `json:"id"`
+	MemoryMb int          `json:"memory_mb"`
+	Plan     *ConsolePlan `json:"plan,omitempty"`
 
 	// Replies It waits for a message that can be sent without opening the console
 	Replies      bool `json:"replies"`
@@ -4423,6 +4424,19 @@ type ConnectingApp struct {
 type ConsoleInput struct {
 	Command string  `json:"command"`
 	Service *string `json:"service,omitempty"`
+}
+
+// ConsolePlan defines model for ConsolePlan.
+type ConsolePlan struct {
+	// Days Weekdays, 0 is Sunday. All seven mean every day
+	Days    []int `json:"days"`
+	Enabled bool  `json:"enabled"`
+	Hour    int   `json:"hour"`
+
+	// LimitMinutes After that the console goes to sleep, unless somebody has opened it
+	LimitMinutes int    `json:"limit_minutes"`
+	Minute       int    `json:"minute"`
+	Task         string `json:"task"`
 }
 
 // ConsoleScreen defines model for ConsoleScreen.
@@ -5183,6 +5197,18 @@ type HeldPackages struct {
 // ID defines model for Id.
 type ID struct {
 	ID int64 `json:"id"`
+}
+
+// Instructions defines model for Instructions.
+type Instructions struct {
+	// Own Agents that have instructions of their own and don't read these
+	Own  []string `json:"own"`
+	Text string   `json:"text"`
+}
+
+// InstructionsInput defines model for InstructionsInput.
+type InstructionsInput struct {
+	Text string `json:"text"`
 }
 
 // Invite defines model for Invite.
@@ -7604,6 +7630,11 @@ type UserUpdate struct {
 // UserUpdateRole defines model for UserUpdate.Role.
 type UserUpdateRole string
 
+// VariableInput defines model for VariableInput.
+type VariableInput struct {
+	Value string `json:"value"`
+}
+
 // WebAuthnOptions defines model for WebAuthnOptions.
 type WebAuthnOptions struct {
 	Options map[string]any `json:"options"`
@@ -8185,6 +8216,9 @@ type UpdateChannelJSONRequestBody = ChannelInput
 // UpdateConsoleJSONRequestBody defines body for UpdateConsole for application/json ContentType.
 type UpdateConsoleJSONRequestBody = CodingConsoleSettings
 
+// SetConsolePlanJSONRequestBody defines body for SetConsolePlan for application/json ContentType.
+type SetConsolePlanJSONRequestBody = ConsolePlan
+
 // OpenConsoleJSONRequestBody defines body for OpenConsole for application/json ContentType.
 type OpenConsoleJSONRequestBody = TerminalSize
 
@@ -8254,8 +8288,14 @@ type RestoreGitPointJSONRequestBody = RestorePointInput
 // SyncRepositoryJSONRequestBody defines body for SyncRepository for application/json ContentType.
 type SyncRepositoryJSONRequestBody = SyncInput
 
+// SetInstructionsJSONRequestBody defines body for SetInstructions for application/json ContentType.
+type SetInstructionsJSONRequestBody = InstructionsInput
+
 // CreateProjectKeyJSONRequestBody defines body for CreateProjectKey for application/json ContentType.
 type CreateProjectKeyJSONRequestBody = ProjectKeyInput
+
+// SetWorkspaceVariableJSONRequestBody defines body for SetWorkspaceVariable for application/json ContentType.
+type SetWorkspaceVariableJSONRequestBody = VariableInput
 
 // CheckComposeJSONRequestBody defines body for CheckCompose for application/json ContentType.
 type CheckComposeJSONRequestBody = ComposeCheckInput
@@ -8814,6 +8854,9 @@ type ServerInterface interface {
 	// UpdateConsole Change the name of a console and when it goes to sleep
 	// (PUT /coding/consoles/{id})
 	UpdateConsole(w http.ResponseWriter, r *http.Request, id int64)
+	// SetConsolePlan Choose when an agent begins with a task by itself
+	// (PUT /coding/consoles/{id}/plan)
+	SetConsolePlan(w http.ResponseWriter, r *http.Request, id int64)
 	// SleepConsole End the program of a console; opening it goes on with the last conversation
 	// (POST /coding/consoles/{id}/sleep)
 	SleepConsole(w http.ResponseWriter, r *http.Request, id int64)
@@ -8946,6 +8989,12 @@ type ServerInterface interface {
 	// SyncRepository Push the commits, or pull new ones
 	// (POST /coding/workspaces/{id}/git/sync)
 	SyncRepository(w http.ResponseWriter, r *http.Request, id int64)
+	// GetInstructions Instructions for all agents of a workspace
+	// (GET /coding/workspaces/{id}/instructions)
+	GetInstructions(w http.ResponseWriter, r *http.Request, id int64)
+	// SetInstructions Save the instructions, or remove them with an empty text
+	// (PUT /coding/workspaces/{id}/instructions)
+	SetInstructions(w http.ResponseWriter, r *http.Request, id int64)
 	// ListProjectKeys Public halves of the project keys of a workspace
 	// (GET /coding/workspaces/{id}/keys)
 	ListProjectKeys(w http.ResponseWriter, r *http.Request, id int64)
@@ -8955,6 +9004,15 @@ type ServerInterface interface {
 	// DeleteProjectKey Delete a project key
 	// (DELETE /coding/workspaces/{id}/keys/{name})
 	DeleteProjectKey(w http.ResponseWriter, r *http.Request, id int64, name string)
+	// ListWorkspaceVariables Names of the variables that every console gets
+	// (GET /coding/workspaces/{id}/variables)
+	ListWorkspaceVariables(w http.ResponseWriter, r *http.Request, id int64)
+	// DeleteWorkspaceVariable Delete a variable
+	// (DELETE /coding/workspaces/{id}/variables/{name})
+	DeleteWorkspaceVariable(w http.ResponseWriter, r *http.Request, id int64, name string)
+	// SetWorkspaceVariable Set a variable. It is never shown again
+	// (PUT /coding/workspaces/{id}/variables/{name})
+	SetWorkspaceVariable(w http.ResponseWriter, r *http.Request, id int64, name string)
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(w http.ResponseWriter, r *http.Request)
@@ -11221,6 +11279,32 @@ func (siw *ServerInterfaceWrapper) UpdateConsole(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// SetConsolePlan operation middleware
+func (siw *ServerInterfaceWrapper) SetConsolePlan(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConsolePlan(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SleepConsole operation middleware
 func (siw *ServerInterfaceWrapper) SleepConsole(w http.ResponseWriter, r *http.Request) {
 
@@ -12529,6 +12613,58 @@ func (siw *ServerInterfaceWrapper) SyncRepository(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetInstructions operation middleware
+func (siw *ServerInterfaceWrapper) GetInstructions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstructions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetInstructions operation middleware
+func (siw *ServerInterfaceWrapper) SetInstructions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetInstructions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProjectKeys operation middleware
 func (siw *ServerInterfaceWrapper) ListProjectKeys(w http.ResponseWriter, r *http.Request) {
 
@@ -12607,6 +12743,102 @@ func (siw *ServerInterfaceWrapper) DeleteProjectKey(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteProjectKey(w, r, id, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkspaceVariables operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspaceVariables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspaceVariables(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkspaceVariable operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkspaceVariable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkspaceVariable(w, r, id, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWorkspaceVariable operation middleware
+func (siw *ServerInterfaceWrapper) SetWorkspaceVariable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWorkspaceVariable(w, r, id, name)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20115,6 +20347,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/branch", wrapper.CreateWorktree)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/disk", wrapper.GetWorkspaceDisk)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/disk/clean", wrapper.CleanWorkspace)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/consoles/{id}/plan", wrapper.SetConsolePlan)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/variables", wrapper.ListWorkspaceVariables)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}/variables/{name}", wrapper.DeleteWorkspaceVariable)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/variables/{name}", wrapper.SetWorkspaceVariable)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/instructions", wrapper.GetInstructions)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/instructions", wrapper.SetInstructions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/keys", wrapper.ListProjectKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/keys", wrapper.CreateProjectKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}/keys/{name}", wrapper.DeleteProjectKey)
@@ -22909,6 +23147,40 @@ func (response UpdateConsoledefaultJSONResponse) VisitUpdateConsoleResponse(w ht
 	return err
 }
 
+type SetConsolePlanRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetConsolePlanJSONRequestBody
+}
+
+type SetConsolePlanResponseObject interface {
+	VisitSetConsolePlanResponse(w http.ResponseWriter) error
+}
+
+type SetConsolePlan204Response struct {
+}
+
+func (response SetConsolePlan204Response) VisitSetConsolePlanResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetConsolePlandefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetConsolePlandefaultJSONResponse) VisitSetConsolePlanResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SleepConsoleRequestObject struct {
 	ID int64 `json:"id"`
 }
@@ -24570,6 +24842,79 @@ func (response SyncRepositorydefaultJSONResponse) VisitSyncRepositoryResponse(w 
 	return err
 }
 
+type GetInstructionsRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetInstructionsResponseObject interface {
+	VisitGetInstructionsResponse(w http.ResponseWriter) error
+}
+
+type GetInstructions200JSONResponse Instructions
+
+func (response GetInstructions200JSONResponse) VisitGetInstructionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstructionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetInstructionsdefaultJSONResponse) VisitGetInstructionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetInstructionsRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetInstructionsJSONRequestBody
+}
+
+type SetInstructionsResponseObject interface {
+	VisitSetInstructionsResponse(w http.ResponseWriter) error
+}
+
+type SetInstructions204Response struct {
+}
+
+func (response SetInstructions204Response) VisitSetInstructionsResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetInstructionsdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetInstructionsdefaultJSONResponse) VisitSetInstructionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProjectKeysRequestObject struct {
 	ID int64 `json:"id"`
 }
@@ -24672,6 +25017,114 @@ type DeleteProjectKeydefaultJSONResponse struct {
 }
 
 func (response DeleteProjectKeydefaultJSONResponse) VisitDeleteProjectKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkspaceVariablesRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type ListWorkspaceVariablesResponseObject interface {
+	VisitListWorkspaceVariablesResponse(w http.ResponseWriter) error
+}
+
+type ListWorkspaceVariables200JSONResponse []string
+
+func (response ListWorkspaceVariables200JSONResponse) VisitListWorkspaceVariablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkspaceVariablesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ListWorkspaceVariablesdefaultJSONResponse) VisitListWorkspaceVariablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteWorkspaceVariableRequestObject struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+type DeleteWorkspaceVariableResponseObject interface {
+	VisitDeleteWorkspaceVariableResponse(w http.ResponseWriter) error
+}
+
+type DeleteWorkspaceVariable204Response struct {
+}
+
+func (response DeleteWorkspaceVariable204Response) VisitDeleteWorkspaceVariableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteWorkspaceVariabledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteWorkspaceVariabledefaultJSONResponse) VisitDeleteWorkspaceVariableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWorkspaceVariableRequestObject struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Body *SetWorkspaceVariableJSONRequestBody
+}
+
+type SetWorkspaceVariableResponseObject interface {
+	VisitSetWorkspaceVariableResponse(w http.ResponseWriter) error
+}
+
+type SetWorkspaceVariable204Response struct {
+}
+
+func (response SetWorkspaceVariable204Response) VisitSetWorkspaceVariableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetWorkspaceVariabledefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetWorkspaceVariabledefaultJSONResponse) VisitSetWorkspaceVariableResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -36050,6 +36503,9 @@ type StrictServerInterface interface {
 	// UpdateConsole Change the name of a console and when it goes to sleep
 	// (PUT /coding/consoles/{id})
 	UpdateConsole(ctx context.Context, request UpdateConsoleRequestObject) (UpdateConsoleResponseObject, error)
+	// SetConsolePlan Choose when an agent begins with a task by itself
+	// (PUT /coding/consoles/{id}/plan)
+	SetConsolePlan(ctx context.Context, request SetConsolePlanRequestObject) (SetConsolePlanResponseObject, error)
 	// SleepConsole End the program of a console; opening it goes on with the last conversation
 	// (POST /coding/consoles/{id}/sleep)
 	SleepConsole(ctx context.Context, request SleepConsoleRequestObject) (SleepConsoleResponseObject, error)
@@ -36182,6 +36638,12 @@ type StrictServerInterface interface {
 	// SyncRepository Push the commits, or pull new ones
 	// (POST /coding/workspaces/{id}/git/sync)
 	SyncRepository(ctx context.Context, request SyncRepositoryRequestObject) (SyncRepositoryResponseObject, error)
+	// GetInstructions Instructions for all agents of a workspace
+	// (GET /coding/workspaces/{id}/instructions)
+	GetInstructions(ctx context.Context, request GetInstructionsRequestObject) (GetInstructionsResponseObject, error)
+	// SetInstructions Save the instructions, or remove them with an empty text
+	// (PUT /coding/workspaces/{id}/instructions)
+	SetInstructions(ctx context.Context, request SetInstructionsRequestObject) (SetInstructionsResponseObject, error)
 	// ListProjectKeys Public halves of the project keys of a workspace
 	// (GET /coding/workspaces/{id}/keys)
 	ListProjectKeys(ctx context.Context, request ListProjectKeysRequestObject) (ListProjectKeysResponseObject, error)
@@ -36191,6 +36653,15 @@ type StrictServerInterface interface {
 	// DeleteProjectKey Delete a project key
 	// (DELETE /coding/workspaces/{id}/keys/{name})
 	DeleteProjectKey(ctx context.Context, request DeleteProjectKeyRequestObject) (DeleteProjectKeyResponseObject, error)
+	// ListWorkspaceVariables Names of the variables that every console gets
+	// (GET /coding/workspaces/{id}/variables)
+	ListWorkspaceVariables(ctx context.Context, request ListWorkspaceVariablesRequestObject) (ListWorkspaceVariablesResponseObject, error)
+	// DeleteWorkspaceVariable Delete a variable
+	// (DELETE /coding/workspaces/{id}/variables/{name})
+	DeleteWorkspaceVariable(ctx context.Context, request DeleteWorkspaceVariableRequestObject) (DeleteWorkspaceVariableResponseObject, error)
+	// SetWorkspaceVariable Set a variable. It is never shown again
+	// (PUT /coding/workspaces/{id}/variables/{name})
+	SetWorkspaceVariable(ctx context.Context, request SetWorkspaceVariableRequestObject) (SetWorkspaceVariableResponseObject, error)
 	// CheckCompose Lint a Compose file
 	// (POST /compose/check)
 	CheckCompose(ctx context.Context, request CheckComposeRequestObject) (CheckComposeResponseObject, error)
@@ -38999,6 +39470,39 @@ func (sh *strictHandler) UpdateConsole(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// SetConsolePlan operation middleware
+func (sh *strictHandler) SetConsolePlan(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetConsolePlanRequestObject
+
+	request.ID = id
+
+	var body SetConsolePlanJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetConsolePlan(ctx, request.(SetConsolePlanRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetConsolePlan")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetConsolePlanResponseObject); ok {
+		if err := validResponse.VisitSetConsolePlanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SleepConsole operation middleware
 func (sh *strictHandler) SleepConsole(w http.ResponseWriter, r *http.Request, id int64) {
 	var request SleepConsoleRequestObject
@@ -40306,6 +40810,65 @@ func (sh *strictHandler) SyncRepository(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetInstructions operation middleware
+func (sh *strictHandler) GetInstructions(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetInstructionsRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInstructions(ctx, request.(GetInstructionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInstructions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInstructionsResponseObject); ok {
+		if err := validResponse.VisitGetInstructionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetInstructions operation middleware
+func (sh *strictHandler) SetInstructions(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetInstructionsRequestObject
+
+	request.ID = id
+
+	var body SetInstructionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetInstructions(ctx, request.(SetInstructionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetInstructions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetInstructionsResponseObject); ok {
+		if err := validResponse.VisitSetInstructionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListProjectKeys operation middleware
 func (sh *strictHandler) ListProjectKeys(w http.ResponseWriter, r *http.Request, id int64) {
 	var request ListProjectKeysRequestObject
@@ -40385,6 +40948,93 @@ func (sh *strictHandler) DeleteProjectKey(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteProjectKeyResponseObject); ok {
 		if err := validResponse.VisitDeleteProjectKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWorkspaceVariables operation middleware
+func (sh *strictHandler) ListWorkspaceVariables(w http.ResponseWriter, r *http.Request, id int64) {
+	var request ListWorkspaceVariablesRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWorkspaceVariables(ctx, request.(ListWorkspaceVariablesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWorkspaceVariables")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkspaceVariablesResponseObject); ok {
+		if err := validResponse.VisitListWorkspaceVariablesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteWorkspaceVariable operation middleware
+func (sh *strictHandler) DeleteWorkspaceVariable(w http.ResponseWriter, r *http.Request, id int64, name string) {
+	var request DeleteWorkspaceVariableRequestObject
+
+	request.ID = id
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteWorkspaceVariable(ctx, request.(DeleteWorkspaceVariableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteWorkspaceVariable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteWorkspaceVariableResponseObject); ok {
+		if err := validResponse.VisitDeleteWorkspaceVariableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetWorkspaceVariable operation middleware
+func (sh *strictHandler) SetWorkspaceVariable(w http.ResponseWriter, r *http.Request, id int64, name string) {
+	var request SetWorkspaceVariableRequestObject
+
+	request.ID = id
+	request.Name = name
+
+	var body SetWorkspaceVariableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetWorkspaceVariable(ctx, request.(SetWorkspaceVariableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetWorkspaceVariable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetWorkspaceVariableResponseObject); ok {
+		if err := validResponse.VisitSetWorkspaceVariableResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

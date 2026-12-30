@@ -5859,7 +5859,9 @@
    "settings": "Ajustes",
    "restart": "Reiniciar",
    "restartTitle": "¿Reiniciar esta consola?",
-   "restartText": "Lo que se ejecuta en ella termina. Un agente continúa con su última conversación."
+   "restartText": "Lo que se ejecuta en ella termina. Un agente continúa con su última conversación.",
+   "plan": "Programar tarea",
+   "planned": "Tarea programada"
   },
   "coding.create": {
    "title": "Crear espacio de trabajo",
@@ -5912,7 +5914,8 @@
    "keys": "Claves de despliegue",
    "files": "Archivos",
    "changes": "Cambios de Git",
-   "clone": "Clonar proyecto"
+   "clone": "Clonar proyecto",
+   "settings": "Ajustes"
   },
   "coding.remove": {
    "title": "¿Eliminar el espacio de trabajo {name}?",
@@ -6328,6 +6331,49 @@
    "clean": "Eliminar cachés",
    "title": "¿Eliminar {size} de cachés?",
    "text": "Los programas vuelven a descargar lo que necesitan, como paquetes y navegadores de prueba. Los proyectos, inicios de sesión y ajustes se conservan."
+  },
+  "coding.plan": {
+   "title": "Tarea programada",
+   "text": "A esa hora la consola se activa y el agente empieza una conversación nueva con la tarea. Si la consola ya está activa, la tarea se omite.",
+   "enabled": "Iniciar según el horario",
+   "task": "Tarea",
+   "taskHelp": "Indique también qué hacer con el resultado, como un commit en una rama.",
+   "days": "Estos días",
+   "time": "A las",
+   "zone": "Hora del servidor, {zone}.",
+   "limit": "Termina como máximo tras",
+   "limitHelp": "Limita lo que puede costar una ejecución. Al abrir la consola se quita el límite.",
+   "asks": "Un agente que pide permiso le espera. Permítale antes lo que necesita.",
+   "noDays": "Elija al menos un día.",
+   "noTime": "Indique una hora.",
+   "save": "Guardar",
+   "cancel": "Cancelar"
+  },
+  "coding.instructions": {
+   "title": "Instrucciones para todos los agentes",
+   "text": "Cada agente del espacio de trabajo las lee al arrancar, en todos los proyectos: sus reglas para código, pruebas o commits. También cuenta un AGENTS.md o CLAUDE.md del proyecto.",
+   "label": "Instrucciones",
+   "help": "Vacío las elimina. Un texto nuevo vale desde la próxima conversación.",
+   "own": "Tiene un archivo propio y no lee estas: {names}",
+   "save": "Guardar",
+   "saved": "Guardado"
+  },
+  "coding.variables": {
+   "title": "Variables",
+   "text": "Cada consola del espacio de trabajo las recibe desde su próximo arranque, como una clave para una API. Así no tienen que estar en un proyecto ni en una conversación. Los agentes pueden leerlas: use claves con pocos permisos.",
+   "none": "Aún no hay variables.",
+   "name": "Nombre",
+   "value": "Valor",
+   "help": "No se vuelve a mostrar. El mismo nombre sustituye el valor.",
+   "add": "Guardar variable",
+   "remove": "Eliminar",
+   "removeOf": "Eliminar {name}",
+   "question": "¿Eliminar la variable {name}?",
+   "warning": "Las consolas activas la conservan hasta que se reinicien."
+  },
+  "coding.shared": {
+   "coding": "Agentes",
+   "title": "Ajustes del espacio de trabajo"
   }
  },
  "server": {
@@ -7549,6 +7595,7 @@
   "Pings and error messages sent.": "Pings y mensajes de error enviados.",
   "Placeholder certificate": "Certificado provisional",
   "Planned restart of stack {0}": "Reinicio planificado del stack {0}",
+  "Planned task in {0}": "Tarea programada en {0}",
   "Player names separated by commas": "Nombres de jugadores separados por comas",
   "Player names separated by commas. Empty lets everyone in": "Nombres de jugadores separados por comas. Si está vacío, permite entrar a todos",
   "Players": "Jugadores",
@@ -8077,9 +8124,11 @@
   "The connection ended before the file was complete.": "La conexión terminó antes de que el archivo estuviera completo.",
   "The connection failed.": "Falló la conexión.",
   "The connection was refused. Nothing listens on this port.": "Se rechazó la conexión. No hay nada escuchando en este puerto.",
+  "The console needs this name for itself.": "La consola necesita este nombre para sí misma.",
   "The console of the app does not answer.": "La consola de la aplicación no responde.",
   "The console of the app doesn't answer.": "La consola de la aplicación no responde.",
   "The console of this app runs in {0}.": "La consola de esta aplicación se ejecuta en {0}.",
+  "The console was awake, so the task was not started": "La consola estaba activa, así que la tarea no se inició",
   "The container {0} is dead.": "El contenedor {0} ha dejado de funcionar por completo.",
   "The container {0} is unhealthy.": "El contenedor {0} no está en buen estado.",
   "The container {0} stops again and again.": "El contenedor {0} se detiene una y otra vez.",
@@ -8357,8 +8406,10 @@
   "The plan for the backup of the panel itself has this target. Choose another one there first.": "El plan de la copia del propio panel usa este destino. Elija allí otro primero.",
   "The plan may remove the backup again": "El plan puede eliminar de nuevo la copia de seguridad",
   "The plan was changed meanwhile, so the stack was not restarted": "El plan cambió mientras tanto, por lo que el stack no se reinició",
+  "The plan was changed meanwhile, so the task was not started": "El plan cambió entretanto, así que la tarea no se inició",
   "The planned restart of the server did not happen": "No se produjo el reinicio programado del servidor",
   "The planned time is long over, so the stack was not restarted": "La hora prevista ya pasó hace tiempo, así que el stack no se reinició",
+  "The planned time is long over, so the task was not started": "La hora prevista pasó hace mucho, así que la tarea no se inició",
   "The policy can't be used: {0}": "No se puede usar la política: {0}",
   "The policy of this agent doesn't allow this action.": "La política de este agente no permite esta acción.",
   "The policy of this agent doesn't allow this any more.": "La política de este agente ya no lo permite.",
@@ -8905,6 +8956,7 @@
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "Use de 1 a 32 letras minúsculas, dígitos y guiones bajos, empezando por una letra.",
   "Use 1 to 40 letters, digits, - and _, not - or _ first.": "Use de 1 a 40 letras, cifras, - y _, sin empezar por - o _.",
   "Use 1 to 60 letters, digits and . _ @ -.": "Use de 1 a 60 letras, dígitos y . _ @ -.",
+  "Use 1 to 64 capital letters, digits and _, no digit first.": "Use de 1 a 64 mayúsculas, cifras y _, sin cifra al principio.",
   "Use 12 to 512 characters without line breaks.": "Use de 12 a 512 caracteres sin saltos de línea.",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "Use de 12 a 64 letras, cifras y signos, sin acentos: los programas para archivos ZIP no coinciden en otros.",
   "Use 16 to 128 letters, digits, - and _.": "Use de 16 a 128 letras, dígitos, - y _.",

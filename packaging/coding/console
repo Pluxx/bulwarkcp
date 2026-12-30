@@ -57,6 +57,10 @@ run) # inside tmux
     # So that everything the agent does now can be taken back, see points. Does nothing where Git is not used.
     timeout 20 /usr/lib/bulwarkcp/coding/points create start >/dev/null 2>&1 || true
     unset BCP_FOLDER BCP_SILENCE BCP_COMMAND BCP_AGAIN BCP_TASK
+    for file in "$HOME"/.variables/*; do # what the panel keeps for all consoles of the workspace
+        case ${file##*/} in "" | *[!A-Z0-9_]* | [0-9]*) continue ;; esac
+        [ ! -f "$file" ] || export "${file##*/}=$(cat "$file")"
+    done
     [ -z "$task" ] || exec $command $option "$task"
     if [ -n "$again" ]; then
         began=$(date +%s)

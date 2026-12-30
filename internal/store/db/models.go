@@ -273,6 +273,17 @@ type CodingConsole struct {
 	Task         string
 }
 
+type CodingPlan struct {
+	ConsoleID    int64
+	Enabled      int64
+	Days         int64
+	Minute       int64
+	Task         string
+	LimitMinutes int64
+	DoneAt       int64
+	StopAt       int64
+}
+
 type CodingWorkspace struct {
 	ID        int64
 	Name      string

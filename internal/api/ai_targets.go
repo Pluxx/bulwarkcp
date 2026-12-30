@@ -72,6 +72,9 @@ func ownProgram(tool string, args, before map[string]any) bool {
 		return true
 	case "create_site", "update_site":
 		config, _ := body["config"].(map[string]any)
+		if newWorker(config["workers"], before["workers"]) {
+			return true
+		}
 		if before == nil {
 			command, _ := config["command"].([]any)
 			return config["kind"] == "app" || len(command) > 0
@@ -82,6 +85,24 @@ func ownProgram(tool string, args, before map[string]any) bool {
 		return steersProgram(name)
 	}
 	return false
+}
+
+// newWorker: a worker has a command of its own and starts again after every reboot. Only its command decides, not its name or number.
+func newWorker(workers, before any) bool {
+	known := map[string]bool{}
+	for _, command := range workerCommands(before) {
+		known[command] = true
+	}
+	return slices.ContainsFunc(workerCommands(workers), func(command string) bool { return !known[command] })
+}
+
+func workerCommands(workers any) (commands []string) {
+	list, _ := workers.([]any)
+	for _, one := range list {
+		worker, _ := one.(map[string]any)
+		commands = append(commands, toJSON(worker["command"]))
+	}
+	return commands
 }
 
 // programVariable names variables that make a shell or an interpreter run or load something, such as NODE_OPTIONS=--import=data:….

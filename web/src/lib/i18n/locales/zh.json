@@ -5859,7 +5859,9 @@
    "settings": "设置",
    "restart": "重新启动",
    "restartTitle": "重新启动此控制台？",
-   "restartText": "其中运行的内容会结束。代理会继续上一次对话。"
+   "restartText": "其中运行的内容会结束。代理会继续上一次对话。",
+   "plan": "计划任务",
+   "planned": "任务已计划"
   },
   "coding.create": {
    "title": "创建工作区",
@@ -5912,7 +5914,8 @@
    "keys": "部署密钥",
    "files": "文件",
    "changes": "Git 更改",
-   "clone": "克隆项目"
+   "clone": "克隆项目",
+   "settings": "设置"
   },
   "coding.remove": {
    "title": "删除工作区 {name}？",
@@ -6328,6 +6331,49 @@
    "clean": "删除缓存",
    "title": "删除 {size} 缓存？",
    "text": "程序会重新下载所需内容，例如软件包和测试浏览器。项目、登录和设置会保留。"
+  },
+  "coding.plan": {
+   "title": "计划任务",
+   "text": "到此时间，控制台会被唤醒，代理以该任务开始新的对话。如果控制台当时已在运行，则跳过该任务。",
+   "enabled": "按计划启动",
+   "task": "任务",
+   "taskHelp": "也请说明如何处理结果，例如提交到某个分支。",
+   "days": "在这些日子",
+   "time": "时间",
+   "zone": "服务器时间，{zone}。",
+   "limit": "最长运行时间",
+   "limitHelp": "限制一次运行的花费。打开控制台会解除限制。",
+   "asks": "请求许可的代理会等待您。请事先允许它所需的操作。",
+   "noDays": "请至少选择一天。",
+   "noTime": "请输入时间。",
+   "save": "保存",
+   "cancel": "取消"
+  },
+  "coding.instructions": {
+   "title": "所有代理的说明",
+   "text": "工作区的每个代理在每个项目启动时都会读取：您对代码、测试或提交的规则。项目中的 AGENTS.md 或 CLAUDE.md 同样有效。",
+   "label": "说明",
+   "help": "留空则删除。新内容从下一次对话起生效。",
+   "own": "有自己的文件，不读取此说明：{names}",
+   "save": "保存",
+   "saved": "已保存"
+  },
+  "coding.variables": {
+   "title": "变量",
+   "text": "工作区的每个控制台从下次启动起都会获得这些变量，例如 API 密钥，因此无需写在项目或对话中。代理可以读取它们：请使用权限较少的密钥。",
+   "none": "还没有变量。",
+   "name": "名称",
+   "value": "值",
+   "help": "不会再次显示。相同名称会替换原值。",
+   "add": "保存变量",
+   "remove": "删除",
+   "removeOf": "删除 {name}",
+   "question": "删除变量 {name}？",
+   "warning": "运行中的控制台会保留它，直到重新启动。"
+  },
+  "coding.shared": {
+   "coding": "代理",
+   "title": "工作区设置"
   }
  },
  "server": {
@@ -7549,6 +7595,7 @@
   "Pings and error messages sent.": "发送的 Ping 和错误消息。",
   "Placeholder certificate": "占位证书",
   "Planned restart of stack {0}": "堆栈 {0} 的计划重启",
+  "Planned task in {0}": "{0} 中的计划任务",
   "Player names separated by commas": "用逗号分隔的玩家名称",
   "Player names separated by commas. Empty lets everyone in": "用逗号分隔的玩家名称。留空则允许所有人加入",
   "Players": "玩家",
@@ -8077,9 +8124,11 @@
   "The connection ended before the file was complete.": "文件传输完成前连接已中断。",
   "The connection failed.": "连接失败。",
   "The connection was refused. Nothing listens on this port.": "连接被拒绝，此端口上没有服务在监听。",
+  "The console needs this name for itself.": "控制台自身需要使用此名称。",
   "The console of the app does not answer.": "应用的控制台没有响应。",
   "The console of the app doesn't answer.": "应用的控制台没有响应。",
   "The console of this app runs in {0}.": "此应用的控制台运行于 {0}。",
+  "The console was awake, so the task was not started": "控制台正在运行，因此未启动任务",
   "The container {0} is dead.": "容器 {0} 已无法运行。",
   "The container {0} is unhealthy.": "容器 {0} 状态异常。",
   "The container {0} stops again and again.": "容器 {0} 反复停止。",
@@ -8357,8 +8406,10 @@
   "The plan for the backup of the panel itself has this target. Choose another one there first.": "面板本身的备份计划使用此目标。请先在那里选择其他目标。",
   "The plan may remove the backup again": "计划可能会再次删除该备份",
   "The plan was changed meanwhile, so the stack was not restarted": "计划已在此期间更改，因此未重启堆栈",
+  "The plan was changed meanwhile, so the task was not started": "计划已在此期间更改，因此未启动任务",
   "The planned restart of the server did not happen": "服务器的计划重启未能执行",
   "The planned time is long over, so the stack was not restarted": "计划时间早已过去，因此未重启堆栈",
+  "The planned time is long over, so the task was not started": "计划时间早已过去，因此未启动任务",
   "The policy can't be used: {0}": "无法使用该策略：{0}",
   "The policy of this agent doesn't allow this action.": "此智能体的策略不允许此操作。",
   "The policy of this agent doesn't allow this any more.": "此智能体的策略已不再允许此操作。",
@@ -8905,6 +8956,7 @@
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "请使用 1 至 32 个小写字母、数字和下划线，并以字母开头。",
   "Use 1 to 40 letters, digits, - and _, not - or _ first.": "请使用 1 到 40 个字母、数字、- 和 _，且不要以 - 或 _ 开头。",
   "Use 1 to 60 letters, digits and . _ @ -.": "请使用 1 至 60 个字符，仅限字母、数字及 . _ @ -。",
+  "Use 1 to 64 capital letters, digits and _, no digit first.": "请使用 1 到 64 个大写字母、数字和 _，首位不能是数字。",
   "Use 12 to 512 characters without line breaks.": "请使用 12 至 512 个不含换行符的字符。",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "请使用 12 到 64 个不带重音的字母、数字和符号：不同 ZIP 程序对其他字符的处理不一致。",
   "Use 16 to 128 letters, digits, - and _.": "请使用 16 至 128 个字符，仅限字母、数字、- 和 _。",

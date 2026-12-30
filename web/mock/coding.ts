@@ -48,6 +48,11 @@ function keysOf({ world, params }: Call): S['ProjectKey'][] {
   return keys.get(workspace) ?? keys.set(workspace, []).get(workspace)!;
 }
 
+const setups = new WeakMap<S['CodingWorkspace'], { variables: string[]; instructions: S['Instructions'] }>();
+function setupOf({ world, params }: Call) {
+  const workspace = find(stateOf(world).workspaces, params.id);
+  return setups.get(workspace) ?? setups.set(workspace, { variables: ['SHOP_API_KEY'], instructions: { text: 'Write tests for every change.', own: ['Codex'] } }).get(workspace)!;
+}
 const cleaned = new WeakSet<Call['world']>();
 const gits = new WeakMap<S['CodingWorkspace'], { folders: string[]; status: S['GitStatus']; points: S['GitPoint'][] }>();
 function gitOf({ world, params }: Call) {
@@ -101,6 +106,23 @@ export const codingHandlers = {
   listConsoleScreens: ({ world }): S['ConsoleScreen'][] => stateOf(world).workspaces.flatMap(({ consoles }) => consoles).filter(({ awake }) => awake).map(({ id }) => ({
     id, at: inHours(0), text: `\u001b[1mClaude Code\u001b[0m\n\n\u001b[32m●\u001b[39m I changed the checkout and ran the tests.\n  \u001b[38;5;244mnpm test: 42 passed\u001b[39m\n\n\u001b[7m Anything else? \u001b[27m\n${'─'.repeat(100)}\n>`,
   })),
+  setConsolePlan({ world, params, body }) {
+    consoleOf(world, params.id).one.plan = body as S['ConsolePlan'];
+    world.emit('coding', {});
+  },
+  listWorkspaceVariables: (call) => setupOf(call).variables,
+  setWorkspaceVariable(call) {
+    const setup = setupOf(call);
+    setup.variables = [...new Set([...setup.variables, call.params.name!])].toSorted();
+  },
+  deleteWorkspaceVariable(call) {
+    const setup = setupOf(call);
+    setup.variables = setup.variables.filter((name) => name !== call.params.name);
+  },
+  getInstructions: (call) => setupOf(call).instructions,
+  setInstructions(call) {
+    setupOf(call).instructions.text = (call.body as S['InstructionsInput']).text;
+  },
   sendToConsole({ world, params }) {
     Object.assign(consoleOf(world, params.id).one, { state: 'working', replies: false });
     world.emit('coding', {});

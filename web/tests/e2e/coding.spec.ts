@@ -378,3 +378,38 @@ test('a second agent gets a branch in its own folder, and caches are cleaned', a
   await expect(page.getByRole('button', { name: 'Delete caches' })).toHaveCount(0);
   await expect(page.getByText('on the disk')).toBeVisible();
 });
+
+test('an agent gets a planned task with a limit', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1');
+  await page.getByRole('button', { name: 'Plan a task' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Planned task' });
+  await dialog.getByLabel('Task', { exact: true }).fill('Update the packages on a branch');
+  await dialog.getByLabel('Sunday').uncheck();
+  await dialog.getByLabel('At', { exact: true }).fill('06:15');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await confirmIdentity(page);
+  await page.getByRole('button', { name: 'Task is planned' }).click();
+  await expect(dialog.getByLabel('At', { exact: true })).toHaveValue('06:15');
+  await expect(dialog.getByLabel('Sunday')).not.toBeChecked();
+});
+
+test('instructions and variables count for the whole workspace', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1/settings');
+  await expect(page.getByText('doesn’t read these: Codex')).toBeVisible();
+  await page.getByLabel('Instructions', { exact: true }).fill('Use tabs.');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await confirmIdentity(page);
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await page.getByLabel('Name', { exact: true }).fill('mail_key');
+  await page.getByLabel('Value', { exact: true }).fill('s3cret');
+  await page.getByRole('button', { name: 'Save variable' }).click();
+  const names = page.getByRole('list', { name: 'Variables' });
+  await expect(names).toContainText('MAIL_KEY');
+  await expect(page.getByLabel('Value', { exact: true })).toHaveValue('');
+  await names.getByRole('button', { name: 'Delete SHOP_API_KEY' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+  await expect(names.getByRole('listitem')).toHaveCount(1);
+});

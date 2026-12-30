@@ -10,13 +10,14 @@
   import EmptyState from '#lib/ui/EmptyState.svelte';
   import Icon from '#lib/ui/Icon.svelte';
   import State from '#lib/ui/State.svelte';
+  import ConsolePlan from './ConsolePlan.svelte';
   import ConsoleSettings from './ConsoleSettings.svelte';
   import UsageMeters from './UsageMeters.svelte';
   import { consoleName, type Console, type Tool, type Workspace } from './queries.ts';
   import WorkspaceTerminal from './WorkspaceTerminal.svelte';
 
   const t = messages('coding.console', {
-    label: 'Console {name}', awake: 'Awake', asleep: 'Asleep', memory: '{memory} of memory', open: 'Open', wake: 'Wake up', goesOn: 'The program goes on when you leave this page or close the browser.', sleeps: 'It uses no memory now. An agent takes up its last conversation, a shell starts anew.',
+    plan: 'Plan a task', planned: 'Task is planned', label: 'Console {name}', awake: 'Awake', asleep: 'Asleep', memory: '{memory} of memory', open: 'Open', wake: 'Wake up', goesOn: 'The program goes on when you leave this page or close the browser.', sleeps: 'It uses no memory now. An agent takes up its last conversation, a shell starts anew.',
     sleep: 'Put to sleep', sleepTitle: 'Put this console to sleep?', sleepText: 'Its program and everything started in it end now. Files stay.', remove: 'Remove', settings: 'Settings', restart: 'Restart', restartTitle: 'Restart this console?', restartText: 'What runs in it ends. An agent goes on with its last conversation.', removeTitle: 'Remove this console?', removeText: 'Its program ends. The files of the project stay, and so do the conversations of an agent.',
   });
   type Props = { console: Console; workspace: Workspace; tools: Tool[]; /** Shows the terminal at once. */ opened?: boolean; /** Counts up each time a notification asks for this console. */ call?: number };
@@ -38,6 +39,7 @@
     if (await confirmAction({ title: t('sleepTitle'), body: t('sleepText'), action: t('sleep') })) await attempt(() => ok(api.POST('/coding/consoles/{id}/sleep', path)));
   }
   let settings = $state(false);
+  let planning = $state(false);
   /** A restart needs a new terminal. */
   let run = $state(0);
   async function restart() {
@@ -62,6 +64,7 @@
   {#if console.awake}<span class="text-xs text-muted tabular-nums">{t('memory', { memory: bytes(console.memory_mb * 1024 ** 2) })}</span>{/if}
   <UsageMeters usage={console.usage} />
   <div class="ms-auto flex flex-wrap gap-2">
+    {#if console.tool !== 'shell'}<button type="button" class="btn btn-sm" onclick={() => (planning = true)}><Icon name="calendar" />{console.plan?.enabled ? t('planned') : t('plan')}</button>{/if}
     <button type="button" class="btn btn-sm" onclick={() => (settings = true)}><Icon name="settings" />{t('settings')}</button>
     {#if console.awake}
       <button type="button" class="btn btn-sm" onclick={restart}><Icon name="refresh" />{t('restart')}</button>
@@ -79,4 +82,5 @@
     </EmptyState>
   </div>
 {/if}
+{#if planning}<ConsolePlan {console} onsaved={refresh} onclose={() => (planning = false)} />{/if}
 {#if settings}<ConsoleSettings {console} onsaved={refresh} onclose={() => (settings = false)} />{/if}

@@ -24,4 +24,8 @@ Restore points are commits below `refs/worktree/bulwarkcp`: no branch knows them
 
 **Answers without opening the console** go only where the panel knows that a tool waits for the next message (`EndOfTurn`). A bell alone could also mean a permission, and Enter would accept its first choice, unseen.
 
+**Planned tasks** always have a limit, because nobody watches what they cost. The end also comes when the feature was switched off. Whoever opens the console takes over, and the limit is gone.
+
+**Variables** are files in the home folder of the workspace, so its agents can read them. The panel never shows a value again, and the logs don't hold it.
+
 **Not offered to AI agents.** No operation has `x-mcp`: an AI must not open a console.

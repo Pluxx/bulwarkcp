@@ -283,3 +283,42 @@ func TestGitOfAWorkspace(t *testing.T) {
 	dev.want(403, "", "POST", base+"/restore", map[string]any{"folder": "shop", "number": 5})
 	dev.want(403, "", "POST", base+"/sync", map[string]any{"folder": "shop", "push": true})
 }
+
+func TestCodingSetup(t *testing.T) {
+	a, agent, w := newCodingAPI(t)
+	admin, dev := a.as(auth.RoleAdmin), a.as(auth.RoleDeveloper)
+	base := fmt.Sprintf("/coding/workspaces/%d", w.ID)
+	plan := func(task string, days ...int) map[string]any {
+		return map[string]any{"enabled": true, "days": days, "hour": 5, "minute": 30, "task": task, "limit_minutes": 60}
+	}
+	console := func(tool string) string {
+		id := admin.want(200, "", "POST", base+"/consoles", map[string]any{"tool": tool, "folder": ".", "sleep_minutes": 0})["id"]
+		return fmt.Sprintf("/coding/consoles/%v/plan", id)
+	}
+	pi := console("pi")
+	admin.want(422, "", "PUT", console("shell"), plan("x", 1))
+	admin.want(422, "", "PUT", pi, plan("x"))
+	admin.want(422, "", "PUT", pi, plan(" ", 1))
+	admin.want(204, "", "PUT", pi, plan("Update the packages", 1, 3))
+	dev.want(403, "", "PUT", pi, plan("x", 1))
+	agent.set("coding.status", ops.CodingStatusOut{})
+	saved, err := a.Store.ListCodingPlans(t.Context())
+	if err != nil || len(saved) != 1 || saved[0].Days != 1<<1|1<<3 || saved[0].Minute != 330 {
+		t.Errorf("%+v %v", saved, err)
+	}
+
+	value := map[string]string{"value": "s3cret"}
+	admin.want(204, "", "PUT", base+"/variables/API_KEY", value)
+	for _, name := range []string{"PATH", "BCP_TASK", "LD_PRELOAD", "OPTIND", "task", "1A"} {
+		admin.want(422, "", "PUT", base+"/variables/"+name, value)
+	}
+	admin.want(204, "", "DELETE", base+"/variables/API_KEY", nil)
+	dev.want(403, "", "GET", base+"/variables", nil)
+
+	agent.set("coding.instructions", ops.CodingInstructionsOut{Text: "Use tabs.", Own: []string{"codex"}})
+	if got := admin.want(200, "", "GET", base+"/instructions", nil); got["text"] != "Use tabs." || fmt.Sprint(got["own"]) != "[Codex]" {
+		t.Error(got)
+	}
+	admin.want(204, "", "PUT", base+"/instructions", map[string]string{"text": ""})
+	admin.want(422, "", "PUT", base+"/instructions", map[string]string{"text": "a\x1bb"})
+}

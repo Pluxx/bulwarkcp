@@ -709,6 +709,10 @@ func TestOwnProgramsNeedAPerson(t *testing.T) {
 	r.propose("update_site", update(shop, map[string]any{"kind": "static", "command": []string{}, "port": 0}))
 	r.propose("update_site", update(plain, map[string]any{"kind": "app", "command": []string{"node", "-e", "1"}, "port": 3001}))
 	r.propose("update_site", update(plain, map[string]any{"kind": "php"}))
+	worker := func(command ...string) map[string]any {
+		return map[string]any{"workers": []any{map[string]any{"name": "w", "command": command, "count": 1, "memory_mb": 128}}}
+	}
+	r.propose("update_site", update(plain, worker("sh", "-c", "env")))
 	r.propose("set_env", env("NODE_OPTIONS"))
 	r.propose("set_env", env("npm_config_script_shell"))
 
@@ -749,6 +753,22 @@ func TestOwnProgramsNeedAPerson(t *testing.T) {
 func TestOwnProgram(t *testing.T) {
 	config := func(kind string, command ...any) map[string]any {
 		return map[string]any{"body": map[string]any{"config": map[string]any{"kind": kind, "command": command}}}
+	}
+	workers := func(commands ...string) map[string]any {
+		list := []any{}
+		for _, command := range commands {
+			list = append(list, map[string]any{"name": "w", "command": []any{command}})
+		}
+		return map[string]any{"kind": "php", "workers": list}
+	}
+	with := func(config map[string]any) map[string]any {
+		return map[string]any{"body": map[string]any{"config": config}}
+	}
+	if !ownProgram("create_site", with(workers("a")), nil) || !ownProgram("update_site", with(workers("a", "b")), workers("a")) {
+		t.Error("a new worker needs no person")
+	}
+	if ownProgram("update_site", with(workers("a")), workers("a", "b")) || ownProgram("update_site", with(workers()), workers("a")) {
+		t.Error("a worker less needs a person")
 	}
 	for name, c := range map[string]struct {
 		tool string

@@ -3,6 +3,19 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.18 (2026-12-30)
+
+### General
+- Coding agents: tasks that start by themselves, and one place for the rules and keys of a workspace.
+
+### Changes
+- Agents: plan a task for chosen days and a time. The agent begins a new conversation with it, and the console goes to sleep after a limit that you set
+- Agents: "Settings" of a workspace holds instructions that all six agents read in every project (AGENTS.md)
+- Agents: variables such as API keys, which every console of the workspace gets. Their values are not shown again
+
+### Security
+- AI access: a new worker of a site, or a new command for one, always needs a person who approves it. Before, an agent that may change sites without approval could add one by itself
+
 ## 0.1.17 (2026-12-30)
 
 ### General

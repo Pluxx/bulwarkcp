@@ -2092,6 +2092,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coding/consoles/{id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose when an agent begins with a task by itself */
+        put: operations["setConsolePlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Names of the variables that every console gets */
+        get: operations["listWorkspaceVariables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/variables/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set a variable. It is never shown again */
+        put: operations["setWorkspaceVariable"];
+        post?: never;
+        /** Delete a variable */
+        delete: operations["deleteWorkspaceVariable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/instructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Instructions for all agents of a workspace */
+        get: operations["getInstructions"];
+        /** Save the instructions, or remove them with an empty text */
+        put: operations["setInstructions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coding/workspaces/{id}/keys": {
         parameters: {
             query?: never;
@@ -5384,6 +5454,7 @@ export interface components {
         CodingConsole: {
             /** @description It waits for a message that can be sent without opening the console */
             replies: boolean;
+            plan?: components["schemas"]["ConsolePlan"];
             /**
              * @description waiting: its program called for a person and wrote nothing since
              * @enum {string}
@@ -5544,6 +5615,27 @@ export interface components {
              * @description What programs downloaded and get again when they need it
              */
             cache_bytes: number;
+        };
+        ConsolePlan: {
+            enabled: boolean;
+            /** @description Weekdays, 0 is Sunday. All seven mean every day */
+            days: number[];
+            hour: number;
+            minute: number;
+            task: string;
+            /** @description After that the console goes to sleep, unless somebody has opened it */
+            limit_minutes: number;
+        };
+        VariableInput: {
+            value: string;
+        };
+        Instructions: {
+            text: string;
+            /** @description Agents that have instructions of their own and don't read these */
+            own: string[];
+        };
+        InstructionsInput: {
+            text: string;
         };
         ConsoleText: {
             text: string;
@@ -12573,6 +12665,150 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setConsolePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsolePlan"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkspaceVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string[];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setWorkspaceVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VariableInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteWorkspaceVariable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstructions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instructions"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setInstructions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstructionsInput"];
+            };
+        };
         responses: {
             /** @description Done */
             204: {

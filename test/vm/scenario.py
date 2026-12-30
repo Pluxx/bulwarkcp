@@ -4,6 +4,7 @@ import base64
 import concurrent.futures
 import contextlib
 import ctypes
+import datetime
 import fcntl
 import hashlib
 import hmac
@@ -2338,11 +2339,19 @@ def coding_agents():
     owner.call("POST", disk + "/clean", want=204)
     assert not (work.parent / "home/.cache").exists() and (work / "clients/hello/new.txt").exists()
 
+    # What all consoles share: variables, and instructions where each tool looks for them.
+    shared = f"/coding/workspaces/{demo['id']}"
+    owner.call("PUT", shared + "/variables/SHOP_KEY", {"value": "it's $HOME `id`"}, want=204)
+    owner.call("PUT", shared + "/instructions", {"text": "Use tabs."}, want=204)
+    assert owner.call("GET", shared + "/variables") == ["SHOP_KEY"] and owner.call("GET", shared + "/instructions") == {"text": "Use tabs.", "own": []}
+    assert all((work.parent / "home" / f).read_text() == "Use tabs." for f in (".claude/CLAUDE.md", ".codex/AGENTS.md", ".config/opencode/AGENTS.md", ".gemini/AGENTS.md", ".vibe/AGENTS.md", ".pi/agent/AGENTS.md"))
+
     # A reply reaches the program, and the console says whether it works.
     number = add(demo, "shell", "clients/hello")
     owner.call("POST", f"/coding/consoles/{number}/text", {"text": "yes"}, want=409)
     shell = show(number)
     time.sleep(1)
+    assert "it's $HOME `id`" in shell.run('printf %s "$SHOP_KEY"'), shell.text[-400:]
     owner.call("POST", f"/coding/consoles/{number}/text", {"text": "yes"}, want=409)  # nobody knows what a shell waits for
     shell.run("for i in $(seq 20); do echo $i; done")
     state = lambda: next(c["state"] for w in find().values() for c in w["consoles"] if c["id"] == number)
@@ -2368,6 +2377,17 @@ def coding_agents():
         shell = show(number)  # takes up a conversation that never was
         time.sleep(12)
         assert not shell.ended and number in awake(), shell.text[-800:]
+        stop(number)
+        until(lambda: number not in awake(), 20)
+        # A planned task starts without anybody looking, and has an end.
+        soon = datetime.datetime.now() + datetime.timedelta(minutes=1)
+        owner.call("PUT", f"/coding/consoles/{number}/plan", {"enabled": True, "days": list(range(7)), "hour": soon.hour, "minute": soon.minute, "task": "Say hello", "limit_minutes": 5}, want=204)
+        until(lambda: number in awake(), 110)
+        end = sqlite3.connect("/var/lib/bulwarkcp/panel.db").execute("SELECT stop_at FROM coding_plans WHERE console_id = ?", (number,)).fetchone()[0]
+        assert 200 < end - time.time() < 310, end
+        shell = show(number)  # who looks takes over, and the end is gone
+        time.sleep(2)
+        assert sqlite3.connect("/var/lib/bulwarkcp/panel.db").execute("SELECT stop_at FROM coding_plans WHERE console_id = ?", (number,)).fetchone()[0] == 0
         stop(number)
         owner.job("DELETE", f"/coding/tools/{tool}")
         assert not next(t["version"] for t in owner.call("GET", "/coding")["tools"] if t["id"] == tool)

@@ -5859,7 +5859,9 @@
    "settings": "Einstellungen",
    "restart": "Neu starten",
    "restartTitle": "Diese Konsole neu starten?",
-   "restartText": "Was darin läuft, endet. Ein Agent macht mit seinem letzten Gespräch weiter."
+   "restartText": "Was darin läuft, endet. Ein Agent macht mit seinem letzten Gespräch weiter.",
+   "plan": "Aufgabe planen",
+   "planned": "Aufgabe ist geplant"
   },
   "coding.create": {
    "title": "Arbeitsbereich erstellen",
@@ -5912,7 +5914,8 @@
    "keys": "Deploy-Schlüssel",
    "files": "Dateien",
    "changes": "Git-Änderungen",
-   "clone": "Projekt klonen"
+   "clone": "Projekt klonen",
+   "settings": "Einstellungen"
   },
   "coding.remove": {
    "title": "Den Arbeitsbereich {name} löschen?",
@@ -6328,6 +6331,49 @@
    "clean": "Caches löschen",
    "title": "{size} Caches löschen?",
    "text": "Programme laden wieder herunter, was sie brauchen, etwa Pakete und Testbrowser. Projekte, Anmeldungen und Einstellungen bleiben."
+  },
+  "coding.plan": {
+   "title": "Geplante Aufgabe",
+   "text": "Zu dieser Zeit wacht die Konsole auf, und der Agent beginnt mit der Aufgabe ein neues Gespräch. Ist die Konsole dann schon wach, fällt die Aufgabe aus.",
+   "enabled": "Nach Zeitplan starten",
+   "task": "Aufgabe",
+   "taskHelp": "Sagen Sie auch, was mit dem Ergebnis geschehen soll, etwa ein Commit auf einem Branch.",
+   "days": "An diesen Tagen",
+   "time": "Um",
+   "zone": "Zeit des Servers, {zone}.",
+   "limit": "Endet spätestens nach",
+   "limitHelp": "Begrenzt, was ein Lauf kosten kann. Wer die Konsole öffnet, hebt die Grenze auf.",
+   "asks": "Ein Agent, der um Erlaubnis fragt, wartet auf Sie. Erlauben Sie ihm vorher, was er braucht.",
+   "noDays": "Wählen Sie mindestens einen Tag.",
+   "noTime": "Geben Sie eine Uhrzeit ein.",
+   "save": "Speichern",
+   "cancel": "Abbrechen"
+  },
+  "coding.instructions": {
+   "title": "Anweisungen für alle Agenten",
+   "text": "Jeder Agent des Arbeitsbereichs liest das beim Start, in jedem Projekt: Ihre Regeln für Code, Tests oder Commits. Eine AGENTS.md oder CLAUDE.md eines Projekts gilt zusätzlich.",
+   "label": "Anweisungen",
+   "help": "Leer entfernt sie. Ein neuer Text gilt ab dem nächsten Gespräch.",
+   "own": "Hat eine eigene Datei und liest diese nicht: {names}",
+   "save": "Speichern",
+   "saved": "Gespeichert"
+  },
+  "coding.variables": {
+   "title": "Variablen",
+   "text": "Jede Konsole des Arbeitsbereichs bekommt sie ab dem nächsten Start, etwa einen Schlüssel für eine API. So müssen sie in keinem Projekt und keinem Gespräch stehen. Die Agenten können sie lesen: Nehmen Sie Schlüssel mit wenigen Rechten.",
+   "none": "Es gibt noch keine Variable.",
+   "name": "Name",
+   "value": "Wert",
+   "help": "Er wird nicht wieder angezeigt. Derselbe Name ersetzt den Wert.",
+   "add": "Variable speichern",
+   "remove": "Löschen",
+   "removeOf": "{name} löschen",
+   "question": "Variable {name} löschen?",
+   "warning": "Wache Konsolen behalten sie, bis sie neu starten."
+  },
+  "coding.shared": {
+   "coding": "Agenten",
+   "title": "Einstellungen des Arbeitsbereichs"
   }
  },
  "server": {
@@ -7549,6 +7595,7 @@
   "Pings and error messages sent.": "Gesendete Pings und Fehlermeldungen.",
   "Placeholder certificate": "Platzhalter-Zertifikat",
   "Planned restart of stack {0}": "Geplanter Neustart von Stack {0}",
+  "Planned task in {0}": "Geplante Aufgabe in {0}",
   "Player names separated by commas": "Spielernamen durch Kommas getrennt",
   "Player names separated by commas. Empty lets everyone in": "Spielernamen durch Kommas getrennt. Leer lässt alle hinein",
   "Players": "Spieler",
@@ -8077,9 +8124,11 @@
   "The connection ended before the file was complete.": "Die Verbindung endete, bevor die Datei vollständig war.",
   "The connection failed.": "Die Verbindung ist fehlgeschlagen.",
   "The connection was refused. Nothing listens on this port.": "Die Verbindung wurde abgelehnt. Auf diesem Port lauscht nichts.",
+  "The console needs this name for itself.": "Diesen Namen braucht die Konsole selbst.",
   "The console of the app does not answer.": "Die Konsole der App antwortet nicht.",
   "The console of the app doesn't answer.": "Die Konsole der App antwortet nicht.",
   "The console of this app runs in {0}.": "Die Konsole dieser App läuft in {0}.",
+  "The console was awake, so the task was not started": "Die Konsole war wach, deshalb wurde die Aufgabe nicht gestartet",
   "The container {0} is dead.": "Der Container {0} ist nicht mehr funktionsfähig.",
   "The container {0} is unhealthy.": "Der Container {0} meldet einen Fehlerzustand.",
   "The container {0} stops again and again.": "Der Container {0} stoppt immer wieder.",
@@ -8357,8 +8406,10 @@
   "The plan for the backup of the panel itself has this target. Choose another one there first.": "Der Plan für das Backup des Panels selbst verwendet dieses Ziel. Wählen Sie dort zuerst ein anderes.",
   "The plan may remove the backup again": "Der Plan darf das Backup wieder entfernen",
   "The plan was changed meanwhile, so the stack was not restarted": "Der Plan wurde inzwischen geändert, daher wurde der Stack nicht neu gestartet",
+  "The plan was changed meanwhile, so the task was not started": "Der Plan wurde inzwischen geändert, deshalb wurde die Aufgabe nicht gestartet",
   "The planned restart of the server did not happen": "Der geplante Neustart des Servers fand nicht statt",
   "The planned time is long over, so the stack was not restarted": "Die geplante Zeit ist längst vorbei, daher wurde der Stack nicht neu gestartet",
+  "The planned time is long over, so the task was not started": "Die geplante Zeit ist lange vorbei, deshalb wurde die Aufgabe nicht gestartet",
   "The policy can't be used: {0}": "Die Richtlinie kann nicht verwendet werden: {0}",
   "The policy of this agent doesn't allow this action.": "Die Richtlinie dieses Agenten erlaubt diese Aktion nicht.",
   "The policy of this agent doesn't allow this any more.": "Die Richtlinie dieses Agenten erlaubt dies nicht mehr.",
@@ -8905,6 +8956,7 @@
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "1 bis 32 Kleinbuchstaben, Ziffern und Unterstriche verwenden, beginnend mit einem Buchstaben.",
   "Use 1 to 40 letters, digits, - and _, not - or _ first.": "Verwenden Sie 1 bis 40 Buchstaben, Ziffern, - und _, am Anfang weder - noch _.",
   "Use 1 to 60 letters, digits and . _ @ -.": "1 bis 60 Buchstaben, Ziffern und . _ @ - verwenden.",
+  "Use 1 to 64 capital letters, digits and _, no digit first.": "Verwenden Sie 1 bis 64 Großbuchstaben, Ziffern und _, keine Ziffer am Anfang.",
   "Use 12 to 512 characters without line breaks.": "12 bis 512 Zeichen ohne Zeilenumbrüche verwenden.",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "Verwenden Sie 12 bis 64 Buchstaben, Ziffern und Zeichen, ohne Umlaute und Akzente: Bei anderen sind sich ZIP-Programme nicht einig.",
   "Use 16 to 128 letters, digits, - and _.": "16 bis 128 Buchstaben, Ziffern, - und _ verwenden.",

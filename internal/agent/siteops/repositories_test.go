@@ -37,7 +37,7 @@ func TestWriteTask(t *testing.T) {
 	}
 	defer root.Close()
 	for _, task := range []string{"first", "second"} {
-		if _, err := WriteTask(t.Context(), root, ops.CodingConsoleTaskIn{ID: 7, Task: task}); err != nil {
+		if _, err := WriteTask(t.Context(), root, ops.CodingConsoleStartIn{ID: 7, Task: task}); err != nil {
 			t.Fatal(err)
 		}
 		if data, err := os.ReadFile(dir + "/.consoles/7.task"); err != nil || string(data) != task {

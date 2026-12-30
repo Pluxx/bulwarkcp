@@ -119,8 +119,7 @@
   and `127.0.0.2`.
 - Never tried: arm64, FrankenPHP with Laravel, a real mail provider, real DNS providers, and Google Drive and OneDrive with a real account (only
   with stand-ins).
-- Scheduled commands that were missed while the server was off are made up only if they are set to. A site can't have daemons of its own, such as queue workers,
-  except as a Node.js app or a Docker stack.
+- Scheduled commands that were missed while the server was off are made up only if they are set to.
 - A PHP update that is set back reopens the holes it closed (ADR 013).
 - The history of settings knows that a password or variable changed, but not its value, so nobody can go back from such a change there. Values of a site's variables, its logins,
   switched features, and the settings of AI, alerts and backups are only in the audit log. The history of a site ends when it is deleted for good (ADR 033).
@@ -193,6 +192,9 @@
 - Restore points hold the files of a Git project, the newest 30 for each folder. They don't hold files that `.gitignore` leaves out, commits, databases or anything outside the folder, and they are on the same disk: they are no backup. Of a repository inside the project only the commit is held, and a project with an inner repository that has no commit yet gets no point. What was staged is not told apart from the rest. A project whose files take longer than 20 seconds to read gets none when a console starts.
 - "Git changes" is for everyday work: it commits all files of the list, pulls only if no merge is needed, and pushes the current branch. Merges, conflicts and history are for the console.
 - "Working", "Waiting for you" and "Idle" are read from the bell and the output of a program, every 15 seconds. A program that rings no bell is never shown as waiting. The box takes an answer only from Claude Code at the end of its turn and from Pi: of the others the panel can't tell whether they wait for a message or for a permission, where Enter would accept the first choice.
+- A planned task needs a signed-in agent, and one that asks for permission waits until somebody answers or the limit ends it. It is left out if the console is awake then, or the server was off for more than 30 minutes after the time. The limit is one of time; the panel doesn't see what a run costs. An end that falls into a time when the panel is stopped happens once it runs again. A task that starts while `bulwarkcp restore-panel` waits for your yes has no end afterwards: look at the consoles after a restore.
+- The variables of a workspace are files in its home folder, readable for everything that runs in it. They keep keys out of projects and conversations, not away from an agent. They aren't in any backup.
+- Shared instructions are links to one file at the place where each agent looks. An agent that has a file of its own there keeps it, and the page names it.
 - A workspace has no limit for the disk; it only shows the use. Workspaces have no database, Docker or preview address yet.
 - Every administrator can open every console. Who loses that right is cut off, but the console goes on.
 - Tried without an account only: start, sleep, waking, updates and removal. Signing in, long work and arm64 were never tried.

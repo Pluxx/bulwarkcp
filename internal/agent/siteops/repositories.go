@@ -68,14 +68,17 @@ func ignoreGone(err error) error {
 	return err
 }
 
-// WriteTask leaves the first task of a console where its program looks for it. root is the home folder of the workspace.
-func WriteTask(_ context.Context, root *os.Root, in ops.CodingConsoleTaskIn) (struct{}, error) {
+// WriteTask leaves the task of a console where its program looks for it, or takes an old one away. root is the home folder of the workspace.
+func WriteTask(_ context.Context, root *os.Root, in ops.CodingConsoleStartIn) (struct{}, error) {
 	if err := root.Mkdir(".consoles", 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 		return struct{}{}, err
 	}
 	name := TaskFile(in.ID)
 	if err := root.Remove(name); err != nil && !isMissing(err) {
 		return struct{}{}, err
+	}
+	if in.Task == "" {
+		return struct{}{}, nil
 	}
 	return struct{}{}, newKeyFile(root, name, []byte(in.Task), 0o600)
 }

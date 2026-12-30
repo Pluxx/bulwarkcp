@@ -160,6 +160,16 @@ func (m *Move) keepWorkspaces(ctx context.Context) error {
 			return err
 		}
 	}
+	plans, err := m.Here.ListCodingPlans(ctx)
+	if err != nil {
+		return err
+	}
+	for _, p := range plans {
+		p.DoneAt = max(p.DoneAt, time.Now().Unix()) // what is due before the copy takes over still starts here, not twice
+		if err := m.q.KeepCodingPlan(ctx, db.KeepCodingPlanParams(p)); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

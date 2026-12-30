@@ -301,11 +301,6 @@ func (a *Agent) CodingClean(ctx context.Context, in ops.CodingCleanIn) (out ops.
 	return out, err
 }
 
-func (a *Agent) CodingConsoleTask(ctx context.Context, in ops.CodingConsoleTaskIn) (out ops.CodingConsoleTaskOut, err error) {
-	_, err = asSite[struct{}](ctx, validate.WorkspaceMark+in.Workspace, opConsoleTask, in)
-	return out, err
-}
-
 // CodingConsoleSend types a text into a console and presses Enter.
 func (a *Agent) CodingConsoleSend(ctx context.Context, in ops.CodingConsoleSendIn) (out ops.CodingConsoleSendOut, err error) {
 	w, err := findWorkspace(in.Workspace)

@@ -6354,6 +6354,7 @@ type CodingConsoleStartIn struct {
 	Folder       string `json:"folder"`
 	SleepMinutes int    `json:"sleep_minutes"`
 	Resume       bool   `json:"resume"`
+	Task         string `json:"task"`
 }
 
 func (v CodingConsoleStartIn) Validate() error {
@@ -6378,15 +6379,22 @@ func (v CodingConsoleStartIn) Validate() error {
 	if v.SleepMinutes > 1440 {
 		return validate.Errorf("sleep_minutes", "too large")
 	}
+	if err := validate.OptionalText(v.Task); err != nil {
+		return validate.Wrap("task", err)
+	}
 	return nil
 }
 
 // Redact returns a copy that is safe to log.
 func (v CodingConsoleStartIn) Redact() CodingConsoleStartIn {
+	if v.Task != "" {
+		v.Task = redacted
+	}
 	return v
 }
 
 type CodingConsoleStartOut struct {
+	Started bool `json:"started"`
 }
 
 type CodingConsoleStopIn struct {
@@ -6444,36 +6452,6 @@ func (v CodingConsoleViewIn) Redact() CodingConsoleViewIn {
 type CodingConsoleViewOut struct {
 }
 
-type CodingConsoleTaskIn struct {
-	ID        int64  `json:"id"`
-	Workspace string `json:"workspace"`
-	Task      string `json:"task"`
-}
-
-func (v CodingConsoleTaskIn) Validate() error {
-	if v.ID < 1 {
-		return validate.Errorf("id", "too small")
-	}
-	if v.ID > 1000000000 {
-		return validate.Errorf("id", "too large")
-	}
-	if err := validate.WorkspaceName(v.Workspace); err != nil {
-		return validate.Wrap("workspace", err)
-	}
-	if err := validate.LongText(v.Task); err != nil {
-		return validate.Wrap("task", err)
-	}
-	return nil
-}
-
-// Redact returns a copy that is safe to log.
-func (v CodingConsoleTaskIn) Redact() CodingConsoleTaskIn {
-	return v
-}
-
-type CodingConsoleTaskOut struct {
-}
-
 type CodingConsoleSendIn struct {
 	ID        int64  `json:"id"`
 	Workspace string `json:"workspace"`
@@ -6498,6 +6476,9 @@ func (v CodingConsoleSendIn) Validate() error {
 
 // Redact returns a copy that is safe to log.
 func (v CodingConsoleSendIn) Redact() CodingConsoleSendIn {
+	if v.Text != "" {
+		v.Text = redacted
+	}
 	return v
 }
 
@@ -6636,6 +6617,9 @@ func (v CodingGitCommitIn) Validate() error {
 
 // Redact returns a copy that is safe to log.
 func (v CodingGitCommitIn) Redact() CodingGitCommitIn {
+	if v.Message != "" {
+		v.Message = redacted
+	}
 	return v
 }
 
@@ -6839,6 +6823,126 @@ func (v CodingCleanIn) Redact() CodingCleanIn {
 }
 
 type CodingCleanOut struct {
+}
+
+type CodingVariableListIn struct {
+	Workspace string `json:"workspace"`
+}
+
+func (v CodingVariableListIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingVariableListIn) Redact() CodingVariableListIn {
+	return v
+}
+
+type CodingVariableListOut struct {
+	Names []string `json:"names"`
+}
+
+type CodingVariableSetIn struct {
+	Workspace string `json:"workspace"`
+	Name      string `json:"name"`
+	Value     string `json:"value"`
+}
+
+func (v CodingVariableSetIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.ConsoleVariable(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	if err := validate.EnvValue(v.Value); err != nil {
+		return validate.Wrap("value", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingVariableSetIn) Redact() CodingVariableSetIn {
+	if v.Value != "" {
+		v.Value = redacted
+	}
+	return v
+}
+
+type CodingVariableSetOut struct {
+}
+
+type CodingVariableDeleteIn struct {
+	Workspace string `json:"workspace"`
+	Name      string `json:"name"`
+}
+
+func (v CodingVariableDeleteIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.ConsoleVariable(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingVariableDeleteIn) Redact() CodingVariableDeleteIn {
+	return v
+}
+
+type CodingVariableDeleteOut struct {
+}
+
+type CodingInstructionsIn struct {
+	Workspace string `json:"workspace"`
+}
+
+func (v CodingInstructionsIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingInstructionsIn) Redact() CodingInstructionsIn {
+	return v
+}
+
+type CodingInstructionsOut struct {
+	Text string   `json:"text"`
+	Own  []string `json:"own"`
+}
+
+type CodingInstructionsSetIn struct {
+	Workspace string `json:"workspace"`
+	Text      string `json:"text"`
+}
+
+func (v CodingInstructionsSetIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if err := validate.OptionalText(v.Text); err != nil {
+		return validate.Wrap("text", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingInstructionsSetIn) Redact() CodingInstructionsSetIn {
+	if v.Text != "" {
+		v.Text = redacted
+	}
+	return v
+}
+
+type CodingInstructionsSetOut struct {
 }
 
 type CodingStopAllIn struct {
@@ -7212,8 +7316,6 @@ type Handler interface {
 	CodingConsoleStop(ctx context.Context, in CodingConsoleStopIn) (CodingConsoleStopOut, error)
 	// CodingConsoleView: Show a console on a pseudo-terminal that the panel has opened. site.terminal_end ends the view, never the console.
 	CodingConsoleView(ctx context.Context, in CodingConsoleViewIn) (CodingConsoleViewOut, error)
-	// CodingConsoleTask: Leave the first task for a console that starts next.
-	CodingConsoleTask(ctx context.Context, in CodingConsoleTaskIn) (CodingConsoleTaskOut, error)
 	// CodingConsoleSend: Type a text into a console that is awake, and press Enter.
 	CodingConsoleSend(ctx context.Context, in CodingConsoleSendIn) (CodingConsoleSendOut, error)
 	// CodingGitList: The folders of a workspace that Git manages, up to three levels deep.
@@ -7242,6 +7344,16 @@ type Handler interface {
 	CodingDisk(ctx context.Context, in CodingDiskIn) (CodingDiskOut, error)
 	// CodingClean: Delete the caches of a workspace.
 	CodingClean(ctx context.Context, in CodingCleanIn) (CodingCleanOut, error)
+	// CodingVariableList: The names of the variables that every console of a workspace gets.
+	CodingVariableList(ctx context.Context, in CodingVariableListIn) (CodingVariableListOut, error)
+	// CodingVariableSet: Set a variable. The agents of the workspace can read it.
+	CodingVariableSet(ctx context.Context, in CodingVariableSetIn) (CodingVariableSetOut, error)
+	// CodingVariableDelete: Delete a variable.
+	CodingVariableDelete(ctx context.Context, in CodingVariableDeleteIn) (CodingVariableDeleteOut, error)
+	// CodingInstructions: The instructions for all agents of a workspace, and the tools that have their own.
+	CodingInstructions(ctx context.Context, in CodingInstructionsIn) (CodingInstructionsOut, error)
+	// CodingInstructionsSet: Save the instructions, or remove them with an empty text.
+	CodingInstructionsSet(ctx context.Context, in CodingInstructionsSetIn) (CodingInstructionsSetOut, error)
 	// CodingStopAll: End all consoles.
 	CodingStopAll(ctx context.Context, in CodingStopAllIn) (CodingStopAllOut, error)
 }
@@ -7426,7 +7538,6 @@ func Table(h Handler) map[string]Op {
 		"coding.console_start":      define(true, 60*time.Second, h.CodingConsoleStart),
 		"coding.console_stop":       define(true, 60*time.Second, h.CodingConsoleStop),
 		"coding.console_view":       define(true, 30*time.Second, h.CodingConsoleView),
-		"coding.console_task":       define(true, 30*time.Second, h.CodingConsoleTask),
 		"coding.console_send":       define(true, 30*time.Second, h.CodingConsoleSend),
 		"coding.git_list":           define(false, 30*time.Second, h.CodingGitList),
 		"coding.git_clone":          define(true, 1000*time.Second, h.CodingGitClone),
@@ -7441,6 +7552,11 @@ func Table(h Handler) map[string]Op {
 		"coding.git_branch":         define(true, 300*time.Second, h.CodingGitBranch),
 		"coding.disk":               define(false, 120*time.Second, h.CodingDisk),
 		"coding.clean":              define(true, 300*time.Second, h.CodingClean),
+		"coding.variable_list":      define(false, 30*time.Second, h.CodingVariableList),
+		"coding.variable_set":       define(true, 30*time.Second, h.CodingVariableSet),
+		"coding.variable_delete":    define(true, 30*time.Second, h.CodingVariableDelete),
+		"coding.instructions":       define(false, 30*time.Second, h.CodingInstructions),
+		"coding.instructions_set":   define(true, 30*time.Second, h.CodingInstructionsSet),
 		"coding.stop_all":           define(true, 60*time.Second, h.CodingStopAll),
 	}
 }
@@ -8330,11 +8446,6 @@ func (c *Client) CodingConsoleView(ctx context.Context, in CodingConsoleViewIn) 
 	return call[CodingConsoleViewIn, CodingConsoleViewOut](ctx, c, "coding.console_view", 30*time.Second, in)
 }
 
-// CodingConsoleTask: Leave the first task for a console that starts next.
-func (c *Client) CodingConsoleTask(ctx context.Context, in CodingConsoleTaskIn) (CodingConsoleTaskOut, error) {
-	return call[CodingConsoleTaskIn, CodingConsoleTaskOut](ctx, c, "coding.console_task", 30*time.Second, in)
-}
-
 // CodingConsoleSend: Type a text into a console that is awake, and press Enter.
 func (c *Client) CodingConsoleSend(ctx context.Context, in CodingConsoleSendIn) (CodingConsoleSendOut, error) {
 	return call[CodingConsoleSendIn, CodingConsoleSendOut](ctx, c, "coding.console_send", 30*time.Second, in)
@@ -8403,6 +8514,31 @@ func (c *Client) CodingDisk(ctx context.Context, in CodingDiskIn) (CodingDiskOut
 // CodingClean: Delete the caches of a workspace.
 func (c *Client) CodingClean(ctx context.Context, in CodingCleanIn) (CodingCleanOut, error) {
 	return call[CodingCleanIn, CodingCleanOut](ctx, c, "coding.clean", 300*time.Second, in)
+}
+
+// CodingVariableList: The names of the variables that every console of a workspace gets.
+func (c *Client) CodingVariableList(ctx context.Context, in CodingVariableListIn) (CodingVariableListOut, error) {
+	return call[CodingVariableListIn, CodingVariableListOut](ctx, c, "coding.variable_list", 30*time.Second, in)
+}
+
+// CodingVariableSet: Set a variable. The agents of the workspace can read it.
+func (c *Client) CodingVariableSet(ctx context.Context, in CodingVariableSetIn) (CodingVariableSetOut, error) {
+	return call[CodingVariableSetIn, CodingVariableSetOut](ctx, c, "coding.variable_set", 30*time.Second, in)
+}
+
+// CodingVariableDelete: Delete a variable.
+func (c *Client) CodingVariableDelete(ctx context.Context, in CodingVariableDeleteIn) (CodingVariableDeleteOut, error) {
+	return call[CodingVariableDeleteIn, CodingVariableDeleteOut](ctx, c, "coding.variable_delete", 30*time.Second, in)
+}
+
+// CodingInstructions: The instructions for all agents of a workspace, and the tools that have their own.
+func (c *Client) CodingInstructions(ctx context.Context, in CodingInstructionsIn) (CodingInstructionsOut, error) {
+	return call[CodingInstructionsIn, CodingInstructionsOut](ctx, c, "coding.instructions", 30*time.Second, in)
+}
+
+// CodingInstructionsSet: Save the instructions, or remove them with an empty text.
+func (c *Client) CodingInstructionsSet(ctx context.Context, in CodingInstructionsSetIn) (CodingInstructionsSetOut, error) {
+	return call[CodingInstructionsSetIn, CodingInstructionsSetOut](ctx, c, "coding.instructions_set", 30*time.Second, in)
 }
 
 // CodingStopAll: End all consoles.

@@ -199,6 +199,27 @@ func LongText(s string) error {
 	return nil
 }
 
+// OptionalText is a LongText that may be empty.
+func OptionalText(s string) error {
+	if s == "" {
+		return nil
+	}
+	return LongText(s)
+}
+
+var consoleVariable = pattern(`[A-Z_][A-Z0-9_]{0,63}`, "use 1 to 64 capital letters, digits and _, no digit first")
+
+// ConsoleVariable leaves out the names that the console itself needs. In small letters they could replace a variable of its script.
+func ConsoleVariable(s string) error {
+	if err := consoleVariable(s); err != nil {
+		return err
+	}
+	if slices.Contains([]string{"PATH", "HOME", "SHELL", "TERM", "PWD", "IFS", "ENV", "OPTIND", "OPTARG", "LINENO"}, s) || strings.HasPrefix(s, "BCP_") || strings.HasPrefix(s, "LD_") || strings.HasPrefix(s, "TMUX") {
+		return errors.New("the console needs this name for itself")
+	}
+	return nil
+}
+
 func OptionalProjectKey(s string) error {
 	if s == "" {
 		return nil

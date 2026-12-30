@@ -5859,7 +5859,9 @@
    "settings": "Réglages",
    "restart": "Redémarrer",
    "restartTitle": "Redémarrer cette console ?",
-   "restartText": "Ce qui s’y exécute se termine. Un agent reprend sa dernière conversation."
+   "restartText": "Ce qui s’y exécute se termine. Un agent reprend sa dernière conversation.",
+   "plan": "Planifier une tâche",
+   "planned": "Tâche planifiée"
   },
   "coding.create": {
    "title": "Créer un espace de travail",
@@ -5912,7 +5914,8 @@
    "keys": "Clés de déploiement",
    "files": "Fichiers",
    "changes": "Modifications Git",
-   "clone": "Cloner un projet"
+   "clone": "Cloner un projet",
+   "settings": "Réglages"
   },
   "coding.remove": {
    "title": "Supprimer l’espace de travail {name} ?",
@@ -6328,6 +6331,49 @@
    "clean": "Supprimer les caches",
    "title": "Supprimer {size} de caches ?",
    "text": "Les programmes téléchargent de nouveau ce qu’il leur faut, comme les paquets et les navigateurs de test. Projets, connexions et réglages restent."
+  },
+  "coding.plan": {
+   "title": "Tâche planifiée",
+   "text": "À cette heure, la console se réveille et l’agent commence une nouvelle conversation avec la tâche. Si la console est déjà active, la tâche est omise.",
+   "enabled": "Démarrer selon l’horaire",
+   "task": "Tâche",
+   "taskHelp": "Dites aussi quoi faire du résultat, par exemple un commit sur une branche.",
+   "days": "Ces jours-là",
+   "time": "À",
+   "zone": "Heure du serveur, {zone}.",
+   "limit": "Se termine au plus tard après",
+   "limitHelp": "Limite ce qu’une exécution peut coûter. Ouvrir la console lève la limite.",
+   "asks": "Un agent qui demande une autorisation vous attend. Autorisez d’avance ce dont il a besoin.",
+   "noDays": "Choisissez au moins un jour.",
+   "noTime": "Indiquez une heure.",
+   "save": "Enregistrer",
+   "cancel": "Annuler"
+  },
+  "coding.instructions": {
+   "title": "Instructions pour tous les agents",
+   "text": "Chaque agent de l’espace de travail les lit au démarrage, dans tous les projets : vos règles pour le code, les tests ou les commits. Un AGENTS.md ou CLAUDE.md du projet compte aussi.",
+   "label": "Instructions",
+   "help": "Vide les supprime. Un nouveau texte vaut dès la prochaine conversation.",
+   "own": "A son propre fichier et ne lit pas celles-ci : {names}",
+   "save": "Enregistrer",
+   "saved": "Enregistré"
+  },
+  "coding.variables": {
+   "title": "Variables",
+   "text": "Chaque console de l’espace de travail les reçoit à son prochain démarrage, par exemple une clé d’API. Elles n’ont donc pas à figurer dans un projet ou une conversation. Les agents peuvent les lire : utilisez des clés avec peu de droits.",
+   "none": "Il n’y a pas encore de variable.",
+   "name": "Nom",
+   "value": "Valeur",
+   "help": "Elle n’est plus affichée. Le même nom remplace la valeur.",
+   "add": "Enregistrer la variable",
+   "remove": "Supprimer",
+   "removeOf": "Supprimer {name}",
+   "question": "Supprimer la variable {name} ?",
+   "warning": "Les consoles actives la gardent jusqu’à leur redémarrage."
+  },
+  "coding.shared": {
+   "coding": "Agents",
+   "title": "Réglages de l’espace de travail"
   }
  },
  "server": {
@@ -7549,6 +7595,7 @@
   "Pings and error messages sent.": "Pings et messages d’erreur envoyés.",
   "Placeholder certificate": "Certificat provisoire",
   "Planned restart of stack {0}": "Redémarrage planifié du stack {0}",
+  "Planned task in {0}": "Tâche planifiée dans {0}",
   "Player names separated by commas": "Noms des joueurs séparés par des virgules",
   "Player names separated by commas. Empty lets everyone in": "Noms des joueurs séparés par des virgules. Laisser vide autorise tout le monde",
   "Players": "Joueurs",
@@ -8077,9 +8124,11 @@
   "The connection ended before the file was complete.": "La connexion s’est terminée avant que le fichier soit complet.",
   "The connection failed.": "La connexion a échoué.",
   "The connection was refused. Nothing listens on this port.": "La connexion a été refusée. Rien n’écoute sur ce port.",
+  "The console needs this name for itself.": "La console a besoin de ce nom pour elle-même.",
   "The console of the app does not answer.": "La console de l’application ne répond pas.",
   "The console of the app doesn't answer.": "La console de l’application ne répond pas.",
   "The console of this app runs in {0}.": "La console de cette application s’exécute dans {0}.",
+  "The console was awake, so the task was not started": "La console était active, la tâche n’a donc pas démarré",
   "The container {0} is dead.": "Le conteneur {0} est hors d’état de fonctionner.",
   "The container {0} is unhealthy.": "Le conteneur {0} n’est pas en bon état.",
   "The container {0} stops again and again.": "Le conteneur {0} s’arrête sans cesse.",
@@ -8357,8 +8406,10 @@
   "The plan for the backup of the panel itself has this target. Choose another one there first.": "Le plan de sauvegarde du panneau lui-même utilise cette cible. Choisissez-y d’abord une autre.",
   "The plan may remove the backup again": "Le plan peut à nouveau supprimer la sauvegarde",
   "The plan was changed meanwhile, so the stack was not restarted": "La planification a été modifiée entre-temps, le stack n’a donc pas été redémarré",
+  "The plan was changed meanwhile, so the task was not started": "Le plan a changé entre-temps, la tâche n’a donc pas démarré",
   "The planned restart of the server did not happen": "Le redémarrage planifié du serveur n’a pas eu lieu",
   "The planned time is long over, so the stack was not restarted": "L’heure prévue est largement dépassée, le stack n’a donc pas été redémarré",
+  "The planned time is long over, so the task was not started": "L’heure prévue est passée depuis longtemps, la tâche n’a donc pas démarré",
   "The policy can't be used: {0}": "La politique ne peut pas être utilisée : {0}",
   "The policy of this agent doesn't allow this action.": "La politique de cet agent n’autorise pas cette action.",
   "The policy of this agent doesn't allow this any more.": "La politique de cet agent ne l’autorise plus.",
@@ -8905,6 +8956,7 @@
   "Use 1 to 32 lowercase letters, digits and underscores, starting with a letter.": "Utilisez 1 à 32 lettres minuscules, chiffres et tirets bas, en commençant par une lettre.",
   "Use 1 to 40 letters, digits, - and _, not - or _ first.": "Utilisez 1 à 40 lettres, chiffres, - et _, sans commencer par - ou _.",
   "Use 1 to 60 letters, digits and . _ @ -.": "Utilisez 1 à 60 lettres, chiffres et . _ @ -.",
+  "Use 1 to 64 capital letters, digits and _, no digit first.": "Utilisez de 1 à 64 majuscules, chiffres et _, sans chiffre au début.",
   "Use 12 to 512 characters without line breaks.": "Utilisez 12 à 512 caractères sans saut de ligne.",
   "Use 12 to 64 letters, digits and signs, without accents: programs for ZIP files disagree about others.": "Utilisez 12 à 64 lettres, chiffres et signes, sans accents : les programmes pour fichiers ZIP divergent sur les autres.",
   "Use 16 to 128 letters, digits, - and _.": "Utilisez 16 à 128 lettres, chiffres, - et _.",

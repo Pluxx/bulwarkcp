@@ -18,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/coding"
 )
 
@@ -256,7 +257,21 @@ func (a *Agent) CodingConsoleStart(ctx context.Context, in ops.CodingConsoleStar
 		"start", w.name, strconv.FormatInt(in.ID, 10), in.Folder, strconv.Itoa(in.SleepMinutes), siteops.SearchPath(),
 		strings.Join(tool.Command, " "), resume, tool.Task,
 	}
-	return out, exec.Detach(ctx, consoleUnit(in.ID), exec.Cmd{Bin: exec.CodingConsole, Args: args}, siteops.WorkspaceSandbox(w.name, limits)...)
+	// Only now is it certain that the task is for this start: a leftover would begin at some later one.
+	if err := consoleTask(ctx, in); err != nil {
+		return out, err
+	}
+	if err := exec.Detach(ctx, consoleUnit(in.ID), exec.Cmd{Bin: exec.CodingConsole, Args: args}, siteops.WorkspaceSandbox(w.name, limits)...); err != nil {
+		in.Task = ""
+		return out, errors.Join(err, consoleTask(context.WithoutCancel(ctx), in))
+	}
+	out.Started = true
+	return out, nil
+}
+
+func consoleTask(ctx context.Context, in ops.CodingConsoleStartIn) error {
+	_, err := asSite[struct{}](ctx, validate.WorkspaceMark+in.Workspace, opConsoleTask, in)
+	return err
 }
 
 // consoleRoom keeps the sites and databases from being pushed out of memory.

@@ -9,6 +9,23 @@ import (
 	"context"
 )
 
+const claimCodingPlanStop = `-- name: ClaimCodingPlanStop :execrows
+UPDATE coding_plans SET stop_at = 0 WHERE console_id = ? AND stop_at = ?
+`
+
+type ClaimCodingPlanStopParams struct {
+	ConsoleID int64
+	StopAt    int64
+}
+
+func (q *Queries) ClaimCodingPlanStop(ctx context.Context, arg ClaimCodingPlanStopParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, claimCodingPlanStop, arg.ConsoleID, arg.StopAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const createConsole = `-- name: CreateConsole :one
 INSERT INTO coding_consoles (workspace_id, tool, folder, sleep_minutes, created_at, task) VALUES (?, ?, ?, ?, ?, ?) RETURNING id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at, task
 `
@@ -97,6 +114,26 @@ func (q *Queries) DeleteWorkspace(ctx context.Context, id int64) error {
 	return err
 }
 
+const getCodingPlan = `-- name: GetCodingPlan :one
+SELECT console_id, enabled, days, minute, task, limit_minutes, done_at, stop_at FROM coding_plans WHERE console_id = ?
+`
+
+func (q *Queries) GetCodingPlan(ctx context.Context, consoleID int64) (CodingPlan, error) {
+	row := q.db.QueryRowContext(ctx, getCodingPlan, consoleID)
+	var i CodingPlan
+	err := row.Scan(
+		&i.ConsoleID,
+		&i.Enabled,
+		&i.Days,
+		&i.Minute,
+		&i.Task,
+		&i.LimitMinutes,
+		&i.DoneAt,
+		&i.StopAt,
+	)
+	return i, err
+}
+
 const getConsole = `-- name: GetConsole :one
 SELECT c.id, c.workspace_id, c.tool, c.folder, c.sleep_minutes, c.started, c.created_at, c.title, c.signaled_at, c.task, w.name AS workspace, w.state AS workspace_state FROM coding_consoles c JOIN coding_workspaces w ON w.id = c.workspace_id WHERE c.id = ?
 `
@@ -153,6 +190,35 @@ func (q *Queries) GetWorkspace(ctx context.Context, id int64) (CodingWorkspace, 
 	return i, err
 }
 
+const keepCodingPlan = `-- name: KeepCodingPlan :exec
+INSERT INTO coding_plans (console_id, enabled, days, minute, task, limit_minutes, done_at, stop_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type KeepCodingPlanParams struct {
+	ConsoleID    int64
+	Enabled      int64
+	Days         int64
+	Minute       int64
+	Task         string
+	LimitMinutes int64
+	DoneAt       int64
+	StopAt       int64
+}
+
+func (q *Queries) KeepCodingPlan(ctx context.Context, arg KeepCodingPlanParams) error {
+	_, err := q.db.ExecContext(ctx, keepCodingPlan,
+		arg.ConsoleID,
+		arg.Enabled,
+		arg.Days,
+		arg.Minute,
+		arg.Task,
+		arg.LimitMinutes,
+		arg.DoneAt,
+		arg.StopAt,
+	)
+	return err
+}
+
 const keepConsole = `-- name: KeepConsole :exec
 INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at, task) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
@@ -207,6 +273,42 @@ func (q *Queries) KeepWorkspace(ctx context.Context, arg KeepWorkspaceParams) er
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const listCodingPlans = `-- name: ListCodingPlans :many
+SELECT console_id, enabled, days, minute, task, limit_minutes, done_at, stop_at FROM coding_plans
+`
+
+func (q *Queries) ListCodingPlans(ctx context.Context) ([]CodingPlan, error) {
+	rows, err := q.db.QueryContext(ctx, listCodingPlans)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CodingPlan{}
+	for rows.Next() {
+		var i CodingPlan
+		if err := rows.Scan(
+			&i.ConsoleID,
+			&i.Enabled,
+			&i.Days,
+			&i.Minute,
+			&i.Task,
+			&i.LimitMinutes,
+			&i.DoneAt,
+			&i.StopAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listConsoles = `-- name: ListConsoles :many
@@ -278,6 +380,75 @@ func (q *Queries) ListWorkspaces(ctx context.Context) ([]CodingWorkspace, error)
 		return nil, err
 	}
 	return items, nil
+}
+
+const markConsoleStarted = `-- name: MarkConsoleStarted :execrows
+UPDATE coding_consoles SET started = 1 WHERE id = ?
+`
+
+func (q *Queries) MarkConsoleStarted(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markConsoleStarted, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setCodingPlan = `-- name: SetCodingPlan :exec
+INSERT INTO coding_plans (console_id, enabled, days, minute, task, limit_minutes, done_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (console_id) DO UPDATE SET enabled = excluded.enabled, days = excluded.days, minute = excluded.minute, task = excluded.task,
+    limit_minutes = excluded.limit_minutes, done_at = excluded.done_at
+`
+
+type SetCodingPlanParams struct {
+	ConsoleID    int64
+	Enabled      int64
+	Days         int64
+	Minute       int64
+	Task         string
+	LimitMinutes int64
+	DoneAt       int64
+}
+
+func (q *Queries) SetCodingPlan(ctx context.Context, arg SetCodingPlanParams) error {
+	_, err := q.db.ExecContext(ctx, setCodingPlan,
+		arg.ConsoleID,
+		arg.Enabled,
+		arg.Days,
+		arg.Minute,
+		arg.Task,
+		arg.LimitMinutes,
+		arg.DoneAt,
+	)
+	return err
+}
+
+const setCodingPlanDone = `-- name: SetCodingPlanDone :exec
+UPDATE coding_plans SET done_at = ? WHERE console_id = ?
+`
+
+type SetCodingPlanDoneParams struct {
+	DoneAt    int64
+	ConsoleID int64
+}
+
+func (q *Queries) SetCodingPlanDone(ctx context.Context, arg SetCodingPlanDoneParams) error {
+	_, err := q.db.ExecContext(ctx, setCodingPlanDone, arg.DoneAt, arg.ConsoleID)
+	return err
+}
+
+const setCodingPlanStop = `-- name: SetCodingPlanStop :exec
+UPDATE coding_plans SET stop_at = ? WHERE console_id = ?
+`
+
+type SetCodingPlanStopParams struct {
+	StopAt    int64
+	ConsoleID int64
+}
+
+func (q *Queries) SetCodingPlanStop(ctx context.Context, arg SetCodingPlanStopParams) error {
+	_, err := q.db.ExecContext(ctx, setCodingPlanStop, arg.StopAt, arg.ConsoleID)
+	return err
 }
 
 const setConsoleStarted = `-- name: SetConsoleStarted :execrows

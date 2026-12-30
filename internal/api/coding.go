@@ -39,6 +39,10 @@ func (s *Server) GetCoding(ctx context.Context, _ apigen.GetCodingRequestObject)
 	if err != nil {
 		return nil, err
 	}
+	plans, err := s.consolePlans(ctx)
+	if err != nil {
+		return nil, err
+	}
 	awake := map[int64]*ops.CodingConsole{}
 	for i, c := range status.Consoles {
 		awake[c.ID] = &status.Consoles[i]
@@ -52,7 +56,9 @@ func (s *Server) GetCoding(ctx context.Context, _ apigen.GetCodingRequestObject)
 		row := apigen.CodingWorkspace{ID: w.ID, Name: w.Name, State: apigen.CodingWorkspaceState(w.State), LastError: w.LastError, Consoles: []apigen.CodingConsole{}}
 		for _, c := range consoles {
 			if c.WorkspaceID == w.ID {
-				row.Consoles = append(row.Consoles, consoleOut(c, awake[c.ID]))
+				one := consoleOut(c, awake[c.ID])
+				one.Plan = plans[c.ID]
+				row.Consoles = append(row.Consoles, one)
 			}
 		}
 		out.Workspaces = append(out.Workspaces, row)
@@ -313,23 +319,26 @@ func (s *Server) OpenConsole(ctx context.Context, in apigen.OpenConsoleRequestOb
 		return nil, errWorkspaceBusy
 	}
 	t, err := s.openTerminal(ctx, terminalPlace{console: row.ID}, *in.Body, func(ctx context.Context, number int) error {
-		if row.Task != "" {
-			if _, err := s.Agent.CodingConsoleTask(ctx, ops.CodingConsoleTaskIn{ID: row.ID, Workspace: row.Workspace, Task: row.Task}); err != nil {
-				return err
-			}
-		}
-		start := ops.CodingConsoleStartIn{ID: row.ID, Workspace: row.Workspace, Tool: row.Tool, Folder: row.Folder, SleepMinutes: int(row.SleepMinutes), Resume: row.Started != 0}
-		if _, err := s.Agent.CodingConsoleStart(ctx, start); err != nil {
+		start := ops.CodingConsoleStartIn{ID: row.ID, Workspace: row.Workspace, Tool: row.Tool, Folder: row.Folder, SleepMinutes: int(row.SleepMinutes), Resume: row.Started != 0, Task: row.Task}
+		out, err := s.Agent.CodingConsoleStart(ctx, start)
+		if err != nil {
 			return err
 		}
-		if n, err := s.Store.SetConsoleStarted(ctx, row.ID); err != nil {
+		mark := s.Store.MarkConsoleStarted // its first task waits for the next start
+		if out.Started {
+			mark = s.Store.SetConsoleStarted
+		}
+		if n, err := mark(ctx, row.ID); err != nil {
 			return err
 		} else if n == 0 { // deleted meanwhile, and nothing in the panel would show it any more
 			_, err := s.Agent.CodingConsoleStop(ctx, ops.CodingConsoleStopIn{ID: row.ID})
 			return errors.Join(errNotFound, err)
 		}
-		_, err := s.Agent.CodingConsoleView(ctx, ops.CodingConsoleViewIn{ID: row.ID, Workspace: row.Workspace, Terminal: number})
-		return err
+		if _, err = s.Agent.CodingConsoleView(ctx, ops.CodingConsoleViewIn{ID: row.ID, Workspace: row.Workspace, Terminal: number}); err != nil {
+			return err
+		}
+		// Whoever looks takes over from a planned run, which then has no end any more.
+		return s.Store.SetCodingPlanStop(ctx, db.SetCodingPlanStopParams{ConsoleID: row.ID})
 	})
 	if err != nil {
 		return nil, err

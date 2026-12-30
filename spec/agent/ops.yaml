@@ -1861,6 +1861,9 @@ ops:
       folder: {type: string, rule: RelPath} # below "work"; "." is that itself
       sleep_minutes: {type: int, min: 0, max: 1440} # without output and viewer; 0 means never
       resume: {type: bool} # the last conversation of the folder
+      task: {type: string, rule: OptionalText, secret: true} # what the tool begins with; one that was left before is forgotten
+    output:
+      started: {type: bool} # false: it was awake already
   coding.console_stop:
     doc: End the program in a console with everything it started.
     mutates: true
@@ -1875,13 +1878,6 @@ ops:
       id: {type: int64, min: 1, max: 1000000000}
       workspace: {type: string, rule: WorkspaceName}
       terminal: {type: int, min: 0, max: 1048575}
-  coding.console_task:
-    doc: Leave the first task for a console that starts next.
-    mutates: true
-    input:
-      id: {type: int64, min: 1, max: 1000000000}
-      workspace: {type: string, rule: WorkspaceName}
-      task: {type: string, rule: LongText}
   coding.console_send:
     doc: Type a text into a console that is awake, and press Enter.
     mutates: true
@@ -1889,7 +1885,7 @@ ops:
     input:
       id: {type: int64, min: 1, max: 1000000000}
       workspace: {type: string, rule: WorkspaceName}
-      text: {type: string, rule: LongText}
+      text: {type: string, rule: LongText, secret: true}
   coding.git_list:
     doc: The folders of a workspace that Git manages, up to three levels deep.
     input:
@@ -1937,7 +1933,7 @@ ops:
     input:
       workspace: {type: string, rule: WorkspaceName}
       folder: {type: string, rule: RelPath} # below "work"
-      message: {type: string, rule: LongText}
+      message: {type: string, rule: LongText, secret: true}
   coding.git_discard:
     doc: Bring a file back as it was in the last commit.
     mutates: true
@@ -2000,6 +1996,38 @@ ops:
     timeout: 300
     input:
       workspace: {type: string, rule: WorkspaceName}
+  coding.variable_list:
+    doc: The names of the variables that every console of a workspace gets.
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+    output:
+      names: {type: "[]string"}
+  coding.variable_set:
+    doc: Set a variable. The agents of the workspace can read it.
+    mutates: true
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      name: {type: string, rule: ConsoleVariable}
+      value: {type: string, rule: EnvValue, secret: true}
+  coding.variable_delete:
+    doc: Delete a variable.
+    mutates: true
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      name: {type: string, rule: ConsoleVariable}
+  coding.instructions:
+    doc: The instructions for all agents of a workspace, and the tools that have their own.
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+    output:
+      text: {type: string}
+      own: {type: "[]string"}
+  coding.instructions_set:
+    doc: Save the instructions, or remove them with an empty text.
+    mutates: true
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      text: {type: string, rule: OptionalText, secret: true}
   coding.stop_all:
     doc: End all consoles.
     mutates: true

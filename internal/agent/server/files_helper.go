@@ -95,7 +95,7 @@ func siteRoot(site, op string) (*os.Root, error) {
 	if op == opDumps || op == opDumpRead {
 		return os.OpenRoot(sitePath(site) + "/backups")
 	}
-	if op == opKeyList || op == opKeyCreate || op == opKeyDelete || op == opConsoleTask {
+	if inHome(op) {
 		name, ok := strings.CutPrefix(site, validate.WorkspaceMark)
 		if !ok {
 			return nil, errors.New("only workspaces have project keys")

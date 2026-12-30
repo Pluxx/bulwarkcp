@@ -29,3 +29,21 @@ INSERT INTO coding_workspaces (id, name, state, last_error, created_at) VALUES (
 INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at, task) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- name: SignalConsole :execrows
 UPDATE coding_consoles SET signaled_at = sqlc.arg(at) WHERE id = sqlc.arg(id) AND signaled_at < sqlc.arg(at);
+-- name: GetCodingPlan :one
+SELECT * FROM coding_plans WHERE console_id = ?;
+-- name: ListCodingPlans :many
+SELECT * FROM coding_plans;
+-- name: SetCodingPlan :exec
+INSERT INTO coding_plans (console_id, enabled, days, minute, task, limit_minutes, done_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (console_id) DO UPDATE SET enabled = excluded.enabled, days = excluded.days, minute = excluded.minute, task = excluded.task,
+    limit_minutes = excluded.limit_minutes, done_at = excluded.done_at;
+-- name: SetCodingPlanDone :exec
+UPDATE coding_plans SET done_at = ? WHERE console_id = ?;
+-- name: SetCodingPlanStop :exec
+UPDATE coding_plans SET stop_at = ? WHERE console_id = ?;
+-- name: ClaimCodingPlanStop :execrows
+UPDATE coding_plans SET stop_at = 0 WHERE console_id = ? AND stop_at = ?;
+-- name: KeepCodingPlan :exec
+INSERT INTO coding_plans (console_id, enabled, days, minute, task, limit_minutes, done_at, stop_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+-- name: MarkConsoleStarted :execrows
+UPDATE coding_consoles SET started = 1 WHERE id = ?;

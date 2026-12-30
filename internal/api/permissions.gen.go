@@ -90,6 +90,7 @@ var permissions = map[string]Permission{
 	"DeleteUptime":             {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "uptime", Summary: "Delete an uptime check", Route: "DELETE /uptime/{id}"},
 	"DeleteUser":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a user", Route: "DELETE /users/{id}"},
 	"DeleteWorkspace":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Delete a workspace with its files", Route: "DELETE /coding/workspaces/{id}"},
+	"DeleteWorkspaceVariable":  {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Delete a variable", Route: "DELETE /coding/workspaces/{id}/variables/{name}"},
 	"DeployHook":               {Role: auth.RolePublic, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Push webhook, verified by HMAC or GitLab secret token", Route: "POST /hooks/{site_id}", MaxBody: 3145728, RawBody: true},
 	"DeploySite":               {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Deploy now", Route: "POST /sites/{site_id}/git/deploy"},
 	"DiagnoseSite":             {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "", Summary: "What is wrong with a site", Route: "GET /sites/{site_id}/diagnosis"},
@@ -132,6 +133,7 @@ var permissions = map[string]Permission{
 	"GetGitDiff":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "What changed in a file since the last commit", Route: "GET /coding/workspaces/{id}/git/diff"},
 	"GetGitStatus":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Branch and changes of a repository", Route: "GET /coding/workspaces/{id}/git/status"},
 	"GetHardware":              {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Processor, memory, disks and network cards of the server", Route: "GET /system/hardware"},
+	"GetInstructions":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Instructions for all agents of a workspace", Route: "GET /coding/workspaces/{id}/instructions"},
 	"GetJob":                   {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Job with log", Route: "GET /jobs/{id}"},
 	"GetKnownHoles":            {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Known security holes in the PHP packages of the sites", Route: "GET /security/holes"},
 	"GetLogCheck":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "logcheck", Summary: "The last log check, its settings and earlier results", Route: "GET /log-check"},
@@ -235,6 +237,7 @@ var permissions = map[string]Permission{
 	"ListUptime":               {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "uptime", Summary: "Uptime checks", Route: "GET /uptime"},
 	"ListUsers":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Users", Route: "GET /users"},
 	"ListWordPressExtensions":  {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "", Summary: "Plugins and themes, from the last look", Route: "GET /sites/{site_id}/wordpress/extensions"},
+	"ListWorkspaceVariables":   {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Names of the variables that every console gets", Route: "GET /coding/workspaces/{id}/variables"},
 	"LoadSavegame":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Load the uploaded savegame into the game", Route: "POST /stacks/{id}/savegame"},
 	"Login":                    {Role: auth.RolePublic, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Sign in with a password", Route: "POST /login", Body: shapeLoginInput},
 	"LoginPasskeyBegin":        {Role: auth.RolePublic, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Start a passkey sign-in", Route: "POST /login/passkey/begin"},
@@ -312,6 +315,7 @@ var permissions = map[string]Permission{
 	"SetBanProbes":             {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Whether fail2ban also blocks who searches websites for holes", Route: "PUT /firewall/bans/probes", Body: shapeProbesInput},
 	"SetBasicAuth":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Add or change a password-protected user", Route: "PUT /sites/{site_id}/basic-auth", Body: shapeBasicAuthInput},
 	"SetBlocks":                {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Block countries and networks", Route: "PUT /firewall/blocks", Body: shapeBlocksInput},
+	"SetConsolePlan":           {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Choose when an agent begins with a task by itself", Route: "PUT /coding/consoles/{id}/plan", Body: shapeConsolePlan},
 	"SetDatabaseMemory":        {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "Change the memory profile of a database server. It restarts", Route: "PUT /database-memory", Body: shapeDatabaseMemoryInput},
 	"SetDisplay":               {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "How the panel shows things to this account", Route: "PUT /account/display", Body: shapeDisplayInput},
 	"SetDomainExpiry":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Look up the end of domain registrations, or stop", Route: "PUT /domain-expiry", Body: shapeDomainExpiryInput},
@@ -320,6 +324,7 @@ var permissions = map[string]Permission{
 	"SetEnvBatch":              {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Set several environment variables with one restart", Route: "PUT /sites/{site_id}/env/batch", MaxBody: 262144, Body: shapeEnvBatch},
 	"SetFeature":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Switch an optional feature on or off", Route: "PUT /features/{name}", Body: shapeFeatureInput},
 	"SetGitDeploy":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Configure Git deployment", Route: "PUT /sites/{site_id}/git", Body: shapeGitDeployInput},
+	"SetInstructions":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Save the instructions, or remove them with an empty text", Route: "PUT /coding/workspaces/{id}/instructions", Body: shapeInstructionsInput},
 	"SetKnownHoles":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Look for known holes in PHP packages once a day, or not", Route: "PUT /security/holes", Body: shapeKnownHolesInput},
 	"SetMail":                  {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "mail", Summary: "Change the mail provider", Route: "PUT /mail", Body: shapeMailInput},
 	"SetPanelBackup":           {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change the backup plan of the panel", Route: "PUT /panel-backup", Body: shapePanelBackupPlan},
@@ -339,6 +344,7 @@ var permissions = map[string]Permission{
 	"SetTime":                  {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change the time zone or set the clock over the network", Route: "PUT /system/time", Body: shapeTimeInput},
 	"SetWordPressHoles":        {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Set the Wordfence key, and look once a day or not", Route: "PUT /security/wordpress-holes", Body: shapeWordPressHolesInput},
 	"SetWordPressUpdates":      {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Update WordPress on its own or not", Route: "PUT /sites/{site_id}/wordpress", Body: shapeWordPressAuto},
+	"SetWorkspaceVariable":     {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Set a variable. It is never shown again", Route: "PUT /coding/workspaces/{id}/variables/{name}", Body: shapeVariableInput},
 	"Setup":                    {Role: auth.RolePublic, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Create an account from a one-time link", Route: "POST /setup", Body: shapeSetupInput},
 	"ShowDatabasePassword":     {Role: auth.RoleDeveloper, Customer: true, Reauth: true, Site: false, Write: true, Tier: "", Feature: "databases", Summary: "Show the password", Route: "POST /databases/{id}/password"},
 	"ShowStackModule":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Page of a module for a stack, or the change that one of its buttons proposes. Changes nothing", Route: "POST /stacks/{id}/modules/{module}", MaxBody: 65536, Body: shapeModuleCall},
@@ -516,6 +522,8 @@ var shapeConnectRequest = &shape{Fields: map[string]*shape{"client_id": {Max: 50
 
 var shapeConsoleInput = &shape{Fields: map[string]*shape{"command": {Max: 1000}, "service": {Max: 63}}}
 
+var shapeConsolePlan = &shape{Fields: map[string]*shape{"days": {Max: 7, Items: &shape{Min: 0, Max: 6, Number: true}}, "enabled": {}, "hour": {Min: 0, Max: 23, Number: true}, "limit_minutes": {Min: 5, Max: 720, Number: true}, "minute": {Min: 0, Max: 59, Number: true}, "task": {Max: 20000}}}
+
 var shapeConsoleText = &shape{Fields: map[string]*shape{"text": {Max: 5000}}}
 
 var shapeCronInput = &shape{Fields: map[string]*shape{"alert": {}, "catch_up": {}, "command": {Max: 32, Items: &shape{Max: 4096}}, "enabled": {}, "name": {Max: 60}, "once_at": {}, "schedule": {Max: 100}, "timeout_s": {}}}
@@ -561,6 +569,8 @@ var shapeFileWrite = &shape{Fields: map[string]*shape{"etag": {Max: 64}, "path":
 var shapeFirewallRuleInput = &shape{Fields: map[string]*shape{"comment": {Max: 80}, "enabled": {}, "port": {Min: 1, Max: 65535, Number: true}, "port_end": {Min: 0, Max: 65535, Number: true}, "protocol": {Enum: []string{"tcp", "udp"}}, "rate_per_minute": {}, "sources": {Max: 200, Items: &shape{Max: 50}}}}
 
 var shapeGitDeployInput = &shape{Fields: map[string]*shape{"build": {Max: 10, Items: &shape{Max: 40}}, "check_path": {Max: 500}, "keep": {Min: 1, Max: 20, Number: true}, "previews": shapePreviewSettings, "ref": {Max: 200}, "repository": {Max: 1000}, "shared": {Max: 32, Items: &shape{Max: 500}}}}
+
+var shapeInstructionsInput = &shape{Fields: map[string]*shape{"text": {Max: 20000}}}
 
 var shapeInviteInput = &shape{Fields: map[string]*shape{"customer": shapeCustomerLimits, "email": {Max: 200}, "role": {Enum: []string{"owner", "admin", "developer", "viewer", "customer"}}, "site_ids": {Max: 1000, Items: &shape{}}}}
 
@@ -709,6 +719,8 @@ var shapeUptimeInput = &shape{Fields: map[string]*shape{"alert_after": {Min: 1, 
 var shapeUptimeOptions = &shape{Fields: map[string]*shape{"max_age_minutes": {Min: 1, Max: 5256000, Number: true}, "max_bytes": {}, "min_bytes": {}, "warn_days": {Min: 1, Max: 90, Number: true}}}
 
 var shapeUserUpdate = &shape{Fields: map[string]*shape{"customer": shapeCustomerLimits, "disabled": {}, "role": {Enum: []string{"owner", "admin", "developer", "viewer", "customer"}}, "site_ids": {Max: 1000, Items: &shape{}}}}
+
+var shapeVariableInput = &shape{Fields: map[string]*shape{"value": {Max: 8000}}}
 
 var shapeWebAuthnResponse = &shape{Fields: map[string]*shape{"name": {Max: 60}, "response": {Free: true}}}
 

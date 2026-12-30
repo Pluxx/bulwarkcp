@@ -19,7 +19,7 @@
   import { removeWorkspace } from './remove.ts';
   import { highest } from './usage.ts';
 
-  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', files: 'Files', changes: 'Git changes', clone: 'Clone project', keys: 'Deploy keys', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.', switch: 'Ctrl+Shift+← or → switches between the consoles that are awake, and so does Ctrl+Alt unless your desktop uses it.' });
+  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', files: 'Files', changes: 'Git changes', clone: 'Clone project', keys: 'Deploy keys', settings: 'Settings', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.', switch: 'Ctrl+Shift+← or → switches between the consoles that are awake, and so does Ctrl+Alt unless your desktop uses it.' });
   let { id }: { id: number } = $props();
   // The usage of a subscription changes without an event.
   const query = createQuery(() => ({ ...codingOptions(), refetchInterval: ({ state }) => (state.data?.workspaces.some((one) => one.id === id && awake([one]).length) ? 60_000 : false) }));
@@ -67,6 +67,7 @@
       <a class="btn btn-sm" href="/coding/{id}/changes"><Icon name="git-branch" />{t('changes')}</a>
       <button type="button" class="btn btn-sm" onclick={() => (cloning = true)}><Icon name="download" />{t('clone')}</button>
       <button type="button" class="btn btn-sm" onclick={() => (showKeys = true)}><Icon name="key" />{t('keys')}</button>
+      <a class="btn btn-sm" href="/coding/{id}/settings"><Icon name="settings" />{t('settings')}</a>
       <button type="button" class="btn btn-sm" onclick={remove}><Icon name="trash" />{t('remove')}</button>
       <button type="button" class="btn btn-sm btn-primary" onclick={() => (adding = true)}><Icon name="plus" />{t('add')}</button>
     {/if}
