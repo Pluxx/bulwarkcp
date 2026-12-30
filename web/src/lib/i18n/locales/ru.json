@@ -7883,6 +7883,7 @@
   "Set the storage limits of the sites": "Установить лимиты хранилища сайтов",
   "Set up Git deployment first.": "Сначала настройте развёртывание через Git.",
   "Set up an authenticator app first. The panel opens at an IP address, where a passkey alone couldn't sign you in.": "Сначала настройте приложение-аутентификатор. Панель открывается по IP-адресу, где войти с одним лишь ключом доступа нельзя.",
+  "Set up from the backup of {0}. There may be a newer one: {1}": "Настроено из резервной копии от {0}. Возможно, есть более новая: {1}",
   "Set up mail for the sites: {0}": "Настроить почту для сайтов: {0}",
   "Set up the server again": "Настроить сервер заново",
   "Set up the swap file": "Настроить файл подкачки",

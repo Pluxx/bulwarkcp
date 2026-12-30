@@ -7883,6 +7883,7 @@
   "Set the storage limits of the sites": "사이트의 저장 공간 한도 설정",
   "Set up Git deployment first.": "먼저 Git 배포를 설정하십시오.",
   "Set up an authenticator app first. The panel opens at an IP address, where a passkey alone couldn't sign you in.": "먼저 인증 앱을 설정하세요. 패널이 IP 주소로 열려 있어 패스키만으로는 로그인할 수 없습니다.",
+  "Set up from the backup of {0}. There may be a newer one: {1}": "{0} 백업으로 설정했습니다. 더 최신 백업이 있을 수 있습니다: {1}",
   "Set up mail for the sites: {0}": "사이트용 메일 설정: {0}",
   "Set up the server again": "서버 다시 설정",
   "Set up the swap file": "스왑 파일 설정",

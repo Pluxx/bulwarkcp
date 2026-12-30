@@ -7883,6 +7883,7 @@
   "Set the storage limits of the sites": "De opslaglimieten van de sites instellen",
   "Set up Git deployment first.": "Stel eerst Git-deployment in.",
   "Set up an authenticator app first. The panel opens at an IP address, where a passkey alone couldn't sign you in.": "Stel eerst een authenticator-app in. Het paneel opent op een IP-adres, waar u zich met alleen een passkey niet zou kunnen aanmelden.",
+  "Set up from the backup of {0}. There may be a newer one: {1}": "Ingericht vanuit de back-up van {0}. Misschien is er een nieuwere: {1}",
   "Set up mail for the sites: {0}": "Mail voor de sites instellen: {0}",
   "Set up the server again": "De server opnieuw inrichten",
   "Set up the swap file": "Het swapbestand instellen",

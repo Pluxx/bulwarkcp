@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/store"
@@ -87,6 +88,11 @@ type noData string
 
 func (e noData) Error() string { return string(e) }
 
+// remark is for something that is set up, but not without a doubt that people have to know of.
+type remark string
+
+func (e remark) Error() string { return string(e) }
+
 // rebuildPanel does one after the other, and a failure of one doesn't stop the rest.
 func rebuildPanel(ctx context.Context, r *Run, _ struct{}) error {
 	items, err := r.Store.ListRebuildItems(ctx)
@@ -134,9 +140,13 @@ func rebuildOne(ctx context.Context, r *Run, item db.RebuildItem, notes rebuildN
 	}
 	clean := context.WithoutCancel(ctx)
 	var without noData
+	var doubt remark
 	switch {
 	case err == nil:
 		return setRebuildState(clean, r, item.ID, RebuildDone, "")
+	case errors.As(err, &doubt):
+		r.Printf("%v", err)
+		return setRebuildState(clean, r, item.ID, RebuildDone, err.Error())
 	case errors.As(err, &without):
 		r.Printf("%v", err)
 		return setRebuildState(clean, r, item.ID, RebuildSkipped, err.Error())
@@ -247,7 +257,8 @@ func rebuildTheSite(ctx context.Context, r *Run, name string, notes rebuildNotes
 	}
 	data := rebuildFiles(ctx, r, site, databases, from)
 	var without noData
-	if data != nil && !errors.As(data, &without) {
+	var doubt remark
+	if data != nil && !errors.As(data, &without) && !errors.As(data, &doubt) {
 		return data // its scheduled commands must not work on half of the data
 	}
 	if err := bringBack(ctx, r, site); err != nil {
@@ -337,9 +348,20 @@ func rebuildDatabase(ctx context.Context, r *Run, d db.Database) error {
 	return errors.Join(err, setDatabaseState(clean, r, d, state))
 }
 
-// newestBackup looks at the first place and, if nothing is there or it can't be reached, at the second.
-func newestBackup(ctx context.Context, r *Run, site db.Site, from rebuildSource) (*BackupPlace, SavedBackup, error) {
+// newestBackup looks at both places. doubt names a place without a backup, or one that can't be read: it may have had a newer one.
+func newestBackup(ctx context.Context, r *Run, site db.Site, from rebuildSource) (place *BackupPlace, backup SavedBackup, doubt, err error) {
+	type placed struct {
+		SavedBackup
+		place *BackupPlace
+	}
+	host := func(b SavedBackup) string {
+		if b.Zip != nil { // the panel knows only its own files
+			return from.from
+		}
+		return b.Host
+	}
 	var problems []error
+	var all []placed
 	for _, name := range []string{FirstPlace, SecondPlace} {
 		plan, place, err := OpenBackup(ctx, r.Store.Queries, r.Box, site.ID, name)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -353,21 +375,21 @@ func newestBackup(ctx context.Context, r *Run, site db.Site, from rebuildSource)
 			problems = append(problems, err)
 			continue
 		}
-		found, ok := newest(from, list, func(b SavedBackup) string {
-			if b.Zip != nil { // the panel knows only its own files
-				return from.from
-			}
-			return b.Host
-		})
-		if ok {
-			return place, found, nil
+		if _, ok := newest(from, list, host); !ok { // none, or only those of this panel itself, which have nothing worth restoring yet
+			problems = append(problems, noBackupThere(place.Target))
 		}
-		problems = append(problems, noBackupThere(place.Target))
+		for _, b := range list {
+			all = append(all, placed{b, place})
+		}
+	}
+	slices.SortStableFunc(all, func(a, b placed) int { return b.at().Compare(a.at()) })
+	if found, ok := newest(from, all, func(b placed) string { return host(b.SavedBackup) }); ok {
+		return found.place, found.SavedBackup, errors.Join(problems...), nil
 	}
 	if len(problems) == 0 {
-		return nil, SavedBackup{}, noData("Set up without its files and data: the site has no backup plan.")
+		return nil, backup, nil, noData("Set up without its files and data: the site has no backup plan.")
 	}
-	return nil, SavedBackup{}, errors.Join(problems...)
+	return nil, backup, nil, errors.Join(problems...)
 }
 
 // noBackupThere says it differently for backups that stayed on the other server. Whole sentences, because they are translated.
@@ -383,7 +405,7 @@ func rebuildFiles(ctx context.Context, r *Run, site db.Site, databases []db.Data
 	if err := installRestic(ctx, r); err != nil {
 		return err
 	}
-	place, backup, err := newestBackup(ctx, r, site, from)
+	place, backup, doubt, err := newestBackup(ctx, r, site, from)
 	if err != nil {
 		return err
 	}
@@ -401,7 +423,10 @@ func rebuildFiles(ctx context.Context, r *Run, site db.Site, databases []db.Data
 			return err
 		}
 	}
-	return overwriteWith(ctx, r, site, place, backup, dumps)
+	if err := overwriteWith(ctx, r, site, place, backup, dumps); err != nil || doubt == nil {
+		return err
+	}
+	return remark(fmt.Sprintf("Set up from the backup of %s. There may be a newer one: %v", backup.at().In(clock.Zone()).Format("2006-01-02 15:04"), doubt))
 }
 
 func overwriteWith(ctx context.Context, r *Run, site db.Site, place *BackupPlace, backup SavedBackup, dumps []databaseDump) error {

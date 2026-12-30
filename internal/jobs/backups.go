@@ -533,6 +533,17 @@ func restorableDatabases(ctx context.Context, r *Run, siteID int64, snapshot str
 	return found, nil
 }
 
+// databasesLeft are those of the site that a restore didn't touch.
+func databasesLeft(ctx context.Context, r *Run, siteID int64, restored []databaseDump) (names []string, err error) {
+	rows, err := r.Store.DatabasesOfSite(ctx, &siteID)
+	for _, d := range rows {
+		if !slices.ContainsFunc(restored, func(done databaseDump) bool { return done.ID == d.ID }) {
+			names = append(names, d.Name)
+		}
+	}
+	return names, err
+}
+
 // restoreFiles unpacks over the live files or into a copy. passing marks a copy that is only needed for its database dumps: it may take as
 // much as the site itself, because it goes away again.
 func restoreFiles(ctx context.Context, r *Run, site db.Site, p *BackupPlace, b SavedBackup, inPlace, passing bool, only string) error {
@@ -703,6 +714,15 @@ func restoreInPlace(ctx context.Context, r *Run, site db.Site, place *BackupPlac
 	}
 	if a.Files {
 		r.Result += " Files that are not in the snapshot were kept."
+	}
+	if a.Databases {
+		skipped, err := databasesLeft(ctx, r, site.ID, databases)
+		if err != nil {
+			return err
+		}
+		if len(skipped) > 0 {
+			r.Result += fmt.Sprintf(" Without a dump in the snapshot, these databases stayed as they are: %s.", strings.Join(skipped, ", "))
+		}
 	}
 	if len(databases) == 0 {
 		return nil

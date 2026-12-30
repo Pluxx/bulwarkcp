@@ -48,6 +48,9 @@ func pickUp(ctx context.Context, d *Deps, job db.Job) error {
 	if job.Kind == workspaceKind {
 		return failWorkspace(ctx, d, job)
 	}
+	if job.Kind == "firewall.block" { // canceled or not: the server may have the new ones already
+		return reloadBlocks(ctx, d, time.Time{})
+	}
 	if job.Cancel != 0 {
 		return nil
 	}

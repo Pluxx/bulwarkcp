@@ -362,6 +362,36 @@ func TestRebuildTakesNoHalfData(t *testing.T) {
 	}
 }
 
+func TestRebuildTakesTheNewestOfBothPlaces(t *testing.T) {
+	r, agent := newRun(t)
+	site := newSite(t, r, "shop")
+	planBoth(t, r, site, FormatSnapshots, "", newTarget(t, r, "disk", "local:main"), newTarget(t, r, "drive", "gdrive:x"))
+	unreachable := ""
+	agent.on("backup.list", func(in map[string]any) (any, error) {
+		repository, _ := in["repository"].(string)
+		if repository == unreachable {
+			return nil, errors.New("no answer")
+		}
+		at := time.Now()
+		if repository == "local:main" { // it stopped weeks ago
+			at = at.Add(-30 * 24 * time.Hour)
+		}
+		return ops.BackupListOut{Snapshots: []ops.Snapshot{snapshotAt(newer(repository), at)}}, nil
+	})
+	from := rebuildSource{from: "bulwarkcp", own: "bulwarkcp-0a0b0c0d"}
+	for _, c := range []struct{ unreachable, want string }{{"", "gdrive:x"}, {"local:main", "gdrive:x"}, {"gdrive:x", "local:main"}} {
+		unreachable = c.unreachable
+		place, _, doubt, err := newestBackup(t.Context(), r, site, from)
+		if err != nil || place.Target.Repository != c.want || (doubt != nil) != (c.unreachable != "") {
+			t.Errorf("without %q: %+v, doubt %v, %v", c.unreachable, place, doubt, err)
+		}
+	}
+	var doubt remark
+	if err := rebuildFiles(t.Context(), r, site, nil, from); !errors.As(err, &doubt) {
+		t.Errorf("nobody is told that the newer backup could not be read: %v", err)
+	}
+}
+
 func TestOnlyOwnFilesAreRemoved(t *testing.T) {
 	r, _ := newRun(t)
 	files := []db.BackupFile{{ID: 2, CreatedAt: 200}, {ID: 1, CreatedAt: 100}}

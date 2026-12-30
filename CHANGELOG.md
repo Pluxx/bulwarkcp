@@ -3,6 +3,17 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.25 (2026-12-30)
+
+### General
+- The last part of the audit: restoring the panel, backups and blocked networks. Two medium and two low problems, all fixed.
+
+### Bug fixes
+- Move to a new server: "Set up all" takes the newest backup of both places. It took the one of the first place, even if that was weeks old. If a place can't be read or has no backup, the list says so
+- Blocked countries and networks: if a change is canceled or the panel is killed while the server loads it, the server goes back to what the panel shows
+- Restores: the result names databases that stayed as they were because the backup has no dump of them
+- `bulwarkcp restore-panel` names sites that are in the trash of the backup but live on this server
+
 ## 0.1.24 (2026-12-30)
 
 ### General

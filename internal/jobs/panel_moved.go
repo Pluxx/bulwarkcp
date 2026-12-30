@@ -150,9 +150,14 @@ func (m *Move) takenOver(ctx context.Context) (names []string, err error) {
 		return nil, err
 	}
 	for _, s := range sites {
-		if s.State != "trashed" && slices.Contains(m.Facts.Sites, s.Name) {
-			names = append(names, s.Name)
+		if !slices.Contains(m.Facts.Sites, s.Name) {
+			continue
 		}
+		name := s.Name
+		if s.State == "trashed" { // it came back after the backup
+			name += " (in the trash of the backup: restore it from there in the panel, its files are still live)"
+		}
+		names = append(names, name)
 	}
 	stacks, err := m.From.ListStacks(ctx)
 	for _, s := range stacks {

@@ -174,6 +174,9 @@ func TestRestore(t *testing.T) {
 	if err := restore(); err != nil {
 		t.Fatal(err)
 	}
+	if strings.Contains(r.Result, "stayed as they are") {
+		t.Errorf("%q", r.Result)
+	}
 	if got := agent.inputs("site.apply", "site")[applies:]; len(got) != 2 || got[0].(map[string]any)["suspended"] != true || got[1].(map[string]any)["suspended"] == true {
 		t.Fatalf("the site was not offline while its files were replaced, and online afterwards: %v", got)
 	}
@@ -182,6 +185,11 @@ func TestRestore(t *testing.T) {
 	}
 	if !slices.Contains(agent.inputs("file.delete", "path"), any(copied)) {
 		t.Fatal("the side copy stays after a successful restore")
+	}
+
+	newDatabase(t, r, site, "later", DatabaseActive)
+	if err := restore(); err != nil || !strings.Contains(r.Result, "stayed as they are: later.") {
+		t.Fatalf("nobody is told that a database was left out: %q %v", r.Result, err)
 	}
 
 	// A copy somebody unpacked on purpose is not this job's to delete.

@@ -96,6 +96,15 @@ func applyBlocks(ctx context.Context, r *Run, a blocksArgs) error {
 		}
 	}
 	res, err := r.Agent.FirewallBlock(ctx, ops.FirewallBlockIn{Countries: a.Countries, Networks: a.Networks, Allow: a.Allow, Web: a.Web, Caller: a.Caller})
+	if err != nil && (ctx.Err() != nil || ops.ErrorCode(err) == "") { // the agent may have gone on to the end without anybody listening
+		switch clean := context.WithoutCancel(ctx); {
+		case !a.Refresh:
+			return errors.Join(err, reloadBlocks(clean, r.Deps, time.Time{}))
+		case ctx.Err() == nil: // it was to bring them back itself; an agent that doesn't answer must not get a flood of jobs
+			return errors.Join(err, reloadBlocks(clean, r.Deps, time.Now().Add(blocksPause)))
+		}
+		return err
+	}
 	if err != nil {
 		return err
 	}
@@ -104,6 +113,20 @@ func applyBlocks(ctx context.Context, r *Run, a blocksArgs) error {
 	ctx = context.WithoutCancel(ctx)
 	return errors.Join(storeBlocks(history.Undo(ctx, a.Undoes), r.Deps, a.Blocks),
 		events.Publish(ctx, r.Store, events.Event{Type: "firewall", Data: map[string]any{}}))
+}
+
+const blocksPause = 10 * time.Minute
+
+// reloadBlocks brings the server back to what the panel shows, by a job of its own: loading the networks of countries takes a while.
+func reloadBlocks(ctx context.Context, d *Deps, after time.Time) error {
+	b, err := ActiveBlocks(ctx, d.Store)
+	if err != nil {
+		return err
+	}
+	spec := BlocksSpec(b, "")
+	spec.Actor, spec.After = "system", after
+	spec.Args = blocksArgs{Blocks: b, Expected: &b, Refresh: true}
+	return enqueueAndWake(ctx, d, spec)
 }
 
 // refreshBlocks loads the networks of the chosen countries again when they are a week old.

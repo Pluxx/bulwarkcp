@@ -7883,6 +7883,7 @@
   "Set the storage limits of the sites": "Speicherlimits der Websites setzen",
   "Set up Git deployment first.": "Richten Sie zuerst das Git-Deployment ein.",
   "Set up an authenticator app first. The panel opens at an IP address, where a passkey alone couldn't sign you in.": "Richten Sie zuerst eine Authenticator-App ein. Das Panel wird über eine IP-Adresse geöffnet, wo Sie sich mit einem Passkey allein nicht anmelden könnten.",
+  "Set up from the backup of {0}. There may be a newer one: {1}": "Eingerichtet aus dem Backup vom {0}. Vielleicht gibt es ein neueres: {1}",
   "Set up mail for the sites: {0}": "Mail für die Websites einrichten: {0}",
   "Set up the server again": "Server wieder einrichten",
   "Set up the swap file": "Swap-Datei einrichten",

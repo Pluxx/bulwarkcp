@@ -1435,6 +1435,7 @@
  "Set the storage limits of the sites",
  "Set up Git deployment first.",
  "Set up an authenticator app first. The panel opens at an IP address, where a passkey alone couldn't sign you in.",
+ "Set up from the backup of {0}. There may be a newer one: {1}",
  "Set up mail for the sites: {0}",
  "Set up the server again",
  "Set up the swap file",

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
@@ -93,6 +94,11 @@ func (a *Agent) FirewallBlock(ctx context.Context, in ops.FirewallBlockIn) (out 
 		return out, err
 	}
 	defer unlock()
+	ctx, done, err := toTheEnd(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer done()
 	if _, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"enable", render.BlocksUnit}}); err != nil {
 		return out, fmt.Errorf("load the blocked networks at boot: %w", err)
 	}
@@ -109,12 +115,26 @@ func (a *Agent) FirewallBlock(ctx context.Context, in ops.FirewallBlockIn) (out 
 	return out, nil
 }
 
+// toTheEnd is for the part where the record and the loaded rules must not differ: nftables may be done although its caller gave up.
+func toTheEnd(ctx context.Context) (context.Context, context.CancelFunc, error) {
+	if err := ctx.Err(); err != nil {
+		return ctx, nil, err
+	}
+	ctx, done := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+	return ctx, done, nil
+}
+
 func removeBlocks(ctx context.Context) error {
 	unlock, err := lockFirewall()
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	ctx, done, err := toTheEnd(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	// Without the file, too: this is the way back after a lock-out, so it must not trust any record.
 	if _, err := hostNft(ctx, removeBlock, "-f", "-"); err != nil {
 		return installed("nftables", err)

@@ -7883,6 +7883,7 @@
   "Set the storage limits of the sites": "サイトのストレージの上限を設定",
   "Set up Git deployment first.": "先に Git デプロイを設定してください。",
   "Set up an authenticator app first. The panel opens at an IP address, where a passkey alone couldn't sign you in.": "先に認証アプリを設定してください。パネルは IP アドレスで開かれており、パスキーだけではサインインできません。",
+  "Set up from the backup of {0}. There may be a newer one: {1}": "{0} のバックアップから設定しました。より新しいものがある可能性があります: {1}",
   "Set up mail for the sites: {0}": "サイトのメールを設定：{0}",
   "Set up the server again": "サーバーを再設定",
   "Set up the swap file": "スワップファイルを設定",

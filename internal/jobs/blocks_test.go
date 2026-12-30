@@ -1,6 +1,9 @@
 package jobs
 
 import (
+	"context"
+	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -61,5 +64,59 @@ func TestBlocks(t *testing.T) {
 	last = nil
 	if err := applyBlocks(t.Context(), r, blocksArgs{Blocks: active, Expected: &active, Refresh: true}); err != nil || last != nil {
 		t.Fatalf("the refresh undid a change: %v %v", last, err)
+	}
+}
+
+// The agent goes on to the end when a change is canceled, so the server has to be brought back to what the panel shows.
+func TestCanceledBlocksAreTakenBack(t *testing.T) {
+	r, agent := newRun(t)
+	before := Blocks{Networks: []string{"198.51.100.0/24"}}
+	if err := storeBlocks(t.Context(), r.Deps, before); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	agent.on("firewall.block", func(map[string]any) (any, error) {
+		cancel()
+		return nil, errors.New("canceled")
+	})
+	if err := applyBlocks(ctx, r, blocksArgs{Blocks: Blocks{Networks: []string{"203.0.113.0/24"}}}); err == nil {
+		t.Fatal("no error")
+	}
+	back := func(want int) {
+		t.Helper()
+		jobs := jobsIn(t, r.Deps, "queued")
+		if len(jobs) != want {
+			t.Fatalf("%d jobs", len(jobs))
+		}
+		var a blocksArgs
+		if err := r.Box.OpenJSON(argsLabel, jobs[0].ArgsEnc, &a); err != nil || !a.same(before) || !a.Refresh {
+			t.Errorf("%+v %v", a, err)
+		}
+	}
+	back(1)
+	execSQL(t, r.Deps, "UPDATE jobs SET state = 'running'") // and then the worker is killed
+	if err := pickUpInterrupted(t.Context(), r.Deps); err != nil {
+		t.Fatal(err)
+	}
+	back(1)
+	// That one fails as well: it waits before the next try, and whoever cancels it ends the chain.
+	again := blocksArgs{Blocks: before, Expected: &before, Refresh: true}
+	if err := applyBlocks(ctx, r, again); err == nil {
+		t.Fatal("no error")
+	}
+	back(1)
+	r.Agent = &ops.Client{Socket: filepath.Join(t.TempDir(), "nobody")} // an agent that is down
+	if err := applyBlocks(t.Context(), r, again); err == nil {
+		t.Fatal("no error")
+	}
+	back(2)
+	waiting := 0
+	for _, j := range jobsIn(t, r.Deps, "queued") {
+		if j.RunAfter > time.Now().Unix() {
+			waiting++
+		}
+	}
+	if waiting != 1 {
+		t.Errorf("%d jobs wait before they try again", waiting)
 	}
 }
