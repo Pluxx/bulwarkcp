@@ -122,7 +122,7 @@ func (q *Queries) CreateConsole(ctx context.Context, arg CreateConsoleParams) (C
 }
 
 const createWorkspace = `-- name: CreateWorkspace :one
-INSERT INTO coding_workspaces (name, created_at) VALUES (?, ?) RETURNING id, name, state, last_error, created_at
+INSERT INTO coding_workspaces (name, created_at) VALUES (?, ?) RETURNING id, name, state, last_error, created_at, board
 `
 
 type CreateWorkspaceParams struct {
@@ -140,6 +140,7 @@ func (q *Queries) CreateWorkspace(ctx context.Context, arg CreateWorkspaceParams
 		&i.State,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.Board,
 	)
 	return i, err
 }
@@ -319,7 +320,7 @@ func (q *Queries) GetReviewer(ctx context.Context, workspaceID int64) (CodingRev
 }
 
 const getWorkspace = `-- name: GetWorkspace :one
-SELECT id, name, state, last_error, created_at FROM coding_workspaces WHERE id = ?
+SELECT id, name, state, last_error, created_at, board FROM coding_workspaces WHERE id = ?
 `
 
 func (q *Queries) GetWorkspace(ctx context.Context, id int64) (CodingWorkspace, error) {
@@ -331,6 +332,7 @@ func (q *Queries) GetWorkspace(ctx context.Context, id int64) (CodingWorkspace, 
 		&i.State,
 		&i.LastError,
 		&i.CreatedAt,
+		&i.Board,
 	)
 	return i, err
 }
@@ -398,7 +400,7 @@ func (q *Queries) KeepConsole(ctx context.Context, arg KeepConsoleParams) error 
 }
 
 const keepWorkspace = `-- name: KeepWorkspace :exec
-INSERT INTO coding_workspaces (id, name, state, last_error, created_at) VALUES (?, ?, ?, ?, ?)
+INSERT INTO coding_workspaces (id, name, state, last_error, created_at, board) VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type KeepWorkspaceParams struct {
@@ -407,6 +409,7 @@ type KeepWorkspaceParams struct {
 	State     string
 	LastError string
 	CreatedAt int64
+	Board     int64
 }
 
 func (q *Queries) KeepWorkspace(ctx context.Context, arg KeepWorkspaceParams) error {
@@ -416,6 +419,7 @@ func (q *Queries) KeepWorkspace(ctx context.Context, arg KeepWorkspaceParams) er
 		arg.State,
 		arg.LastError,
 		arg.CreatedAt,
+		arg.Board,
 	)
 	return err
 }
@@ -535,7 +539,7 @@ func (q *Queries) ListReviewers(ctx context.Context) ([]CodingReviewer, error) {
 }
 
 const listWorkspaces = `-- name: ListWorkspaces :many
-SELECT id, name, state, last_error, created_at FROM coding_workspaces ORDER BY name
+SELECT id, name, state, last_error, created_at, board FROM coding_workspaces ORDER BY name
 `
 
 func (q *Queries) ListWorkspaces(ctx context.Context) ([]CodingWorkspace, error) {
@@ -553,6 +557,7 @@ func (q *Queries) ListWorkspaces(ctx context.Context) ([]CodingWorkspace, error)
 			&i.State,
 			&i.LastError,
 			&i.CreatedAt,
+			&i.Board,
 		); err != nil {
 			return nil, err
 		}

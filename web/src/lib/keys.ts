@@ -22,6 +22,9 @@ export const keys = {
   workspaceFiles: (id: number, ...part: unknown[]) => ['workspace-files', id, ...part],
   workspaceGit: (id: number, ...part: unknown[]) => ['workspace-git', id, ...part],
   workspaceReviewer: (id: number) => ['workspace-reviewer', id],
+  boards: { all: ['boards'], one: (workspace: number) => ['boards', workspace] },
+  /** Not below `boards`: the text that somebody reads before the start must not change under their eyes. */
+  card: (id: number, ...part: [string?]) => ['board-card', id, ...part],
   databases: { all: ['databases'], memory: ['databases', 'memory'], slow: (engine: string) => ['databases', 'slow', engine], list: (filter: object = {}) => ['databases', 'list', filter] },
   certificates: ['certificates'],
   dnsAccounts: ['dns-accounts'],

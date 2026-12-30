@@ -21,6 +21,7 @@ import (
 	"bulwarkcp/internal/events"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/history"
+	"bulwarkcp/internal/issues"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/secrets"
 	"bulwarkcp/internal/store"
@@ -57,6 +58,8 @@ type Server struct {
 	Log         *slog.Logger
 	Version     string
 	Scripts     jobs.ScriptRunner // nil outside of tests
+	Issues      *issues.Client    // nil outside of tests
+	fetching    sync.Mutex        // of issues
 	scripts     scriptCalls
 	sources     limiter // sign-ins by where they come from; strangers can fill it
 	logins      limiter // sign-ins by account and listener; strangers can't make up a key

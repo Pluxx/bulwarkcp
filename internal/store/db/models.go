@@ -262,6 +262,26 @@ type Channel struct {
 	LastError   string
 }
 
+type CodingCard struct {
+	ID          int64
+	WorkspaceID int64
+	Title       string
+	Text        string
+	Tool        string
+	Folder      string
+	State       string
+	Version     int64
+	ConsoleID   int64
+	SourceID    int64
+	Branch      string
+	Link        string
+	Hidden      int64
+	Cut         int64
+	CreatedAt   int64
+	StartedAt   int64
+	DoneAt      int64
+}
+
 type CodingConsole struct {
 	ID           int64
 	WorkspaceID  int64
@@ -315,12 +335,23 @@ type CodingReviewer struct {
 	JobFolder   string
 }
 
+type CodingSource struct {
+	ID          int64
+	WorkspaceID int64
+	Kind        string
+	Host        string
+	Project     string
+	Folder      string
+	KeyEnc      []byte
+}
+
 type CodingWorkspace struct {
 	ID        int64
 	Name      string
 	State     string
 	LastError string
 	CreatedAt int64
+	Board     int64
 }
 
 type ComposerProject struct {

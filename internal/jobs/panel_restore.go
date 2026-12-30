@@ -152,7 +152,7 @@ func (m *Move) keepWorkspaces(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := m.keepReviewers(ctx); err != nil {
+	if err := errors.Join(m.keepReviewers(ctx), m.keepBoards(ctx)); err != nil {
 		return err
 	}
 	consoles, err := m.Here.ListConsoles(ctx)

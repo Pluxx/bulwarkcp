@@ -26,7 +26,7 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
     case 'dns-records':
       return [keys.dnsRecords];
     case 'coding':
-      return [keys.coding];
+      return [keys.coding, keys.boards.all];
     case 'system':
       // One step of the setup after a return, which can be dozens in a row.
       if (event.data?.rebuild) return [keys.panelRebuild];

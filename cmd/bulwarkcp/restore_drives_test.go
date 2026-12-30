@@ -37,7 +37,8 @@ func TestBackupCopyHasNoAccounts(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			return errors.Join(st.SetReviewer(t.Context(), db.SetReviewerParams{WorkspaceID: w.ID, KeyEnc: sealed}), st.SaveReview(t.Context(), db.SaveReviewParams{WorkspaceID: w.ID, Findings: named}))
+			return errors.Join(st.SetReviewer(t.Context(), db.SetReviewerParams{WorkspaceID: w.ID, KeyEnc: sealed}), st.SaveReview(t.Context(), db.SaveReviewParams{WorkspaceID: w.ID, Findings: named}),
+				second(st.CreateCard(t.Context(), db.CreateCardParams{WorkspaceID: w.ID, Title: "x", Text: named})), second(st.CreateSource(t.Context(), db.CreateSourceParams{WorkspaceID: w.ID, KeyEnc: sealed})))
 		},
 		func() error {
 			id, err := st.CreateJob(t.Context(), db.CreateJobParams{Kind: "drive.copy", Title: "Copy", ArgsEnc: []byte(named), CreatedAt: 1})
@@ -64,9 +65,11 @@ func TestBackupCopyHasNoAccounts(t *testing.T) {
 	}
 	content, err := os.ReadFile(out)
 	if err != nil || bytes.Contains(content, []byte("sealed-token-")) || bytes.Contains(content, []byte(named)) {
-		t.Fatal("the copy holds what belongs to a drive or reviewer", err)
+		t.Fatal("the copy holds what belongs to a drive, reviewer or board", err)
 	}
 	if left, err := st.CountDrives(t.Context(), 1); err != nil || left != 1 {
 		t.Error("the panel itself lost its drive", left, err)
 	}
 }
+
+func second[T any](_ T, err error) error { return err }

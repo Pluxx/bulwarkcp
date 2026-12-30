@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
+  import { page } from '$app/state';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
   import { attempt } from '#lib/attempt.ts';
@@ -24,10 +25,10 @@
   import RestorePoints from './RestorePoints.svelte';
   import Review from './Review.svelte';
   import { unpushed } from './review.ts';
-  import { codingOptions } from './queries.ts';
+  import { codingOptions, gitStatusOptions, repositoriesOptions } from './queries.ts';
 
   const t = messages('coding.changes', {
-    coding: 'Agents', title: 'Git changes', consoles: 'Consoles', project: 'Project', none: 'No project with Git', noneText: 'Clone one in the workspace, or start Git in a folder there.', refresh: 'Look again',
+    coding: 'Agents', title: 'Git changes', consoles: 'Consoles', board: 'Board', project: 'Project', none: 'No project with Git', noneText: 'Clone one in the workspace, or start Git in a folder there.', refresh: 'Look again',
     branch: 'Branch {branch}', local: 'not pushed yet', ahead: '1 commit to push|{count} commits to push', behind: '1 commit to pull|{count} commits to pull', pull: 'Pull', parallel: 'Parallel branch', push: 'Push', clean: 'Nothing has changed since the last commit.',
     message: 'What changed', messageHelp: 'All files of the list go into the commit.', commit: 'Commit', more: 'There are more changes than this list shows. A commit takes them as well.', files: 'Changed files',
     discardTitle: 'Discard the changes in {path}?', discardText: 'The file goes back to the last commit. What changed since then is lost.', trashTitle: 'Discard {path}?', trashText: 'It is new, so it goes to the trash of the file manager.', discard: 'Discard',
@@ -36,8 +37,9 @@
   const coding = createQuery(() => codingOptions());
   const workspace = $derived(coding.data?.workspaces.find((one) => one.id === id));
   const path = $derived({ id });
-  const projects = createQuery(() => ({ queryKey: keys.workspaceGit(id, 'projects'), queryFn: () => ok(api.GET('/coding/workspaces/{id}/git', { params: { path } })) }));
-  let chosen = $state<string>();
+  const projects = createQuery(() => repositoriesOptions(id));
+  /** A task of the board links to its folder. */
+  let chosen = $state(page.url.searchParams.get('folder') ?? undefined);
   const folder = $derived(chosen !== undefined && projects.data?.includes(chosen) ? chosen : projects.data?.[0]);
   /** Stays with the project that was shown, also when the list gets longer. */
   $effect(() => {
@@ -47,9 +49,7 @@
     chosen = project;
     message = '';
   }
-  const status = createQuery(() => ({
-    queryKey: keys.workspaceGit(id, 'status', folder), queryFn: () => ok(api.GET('/coding/workspaces/{id}/git/status', { params: { path, query: { folder: folder! } } })), enabled: folder !== undefined,
-  }));
+  const status = createQuery(() => ({ ...gitStatusOptions(id, folder!), enabled: folder !== undefined }));
   const again = () => queryClient.invalidateQueries({ queryKey: keys.workspaceGit(id) });
   $effect(() => onEvent('job', ({ data }) => {
     if (data.kind === 'coding.clone' && isOver(data.state)) void again();
@@ -93,6 +93,7 @@
 <PageHeader title={t('title')} parents={[{ label: t('coding'), href: '/coding' }, ...(workspace ? [{ label: workspace.name, href: `/coding/${id}` }] : [])]}>
   {#snippet actions()}
     <button type="button" class="btn btn-sm" onclick={again}><Icon name="refresh" />{t('refresh')}</button>
+    {#if workspace?.board}<a class="btn btn-sm" href="/coding/{id}/board"><Icon name="layout-dashboard" />{t('board')}</a>{/if}
     <a class="btn btn-sm" href="/coding/{id}"><Icon name="terminal" />{t('consoles')}</a>
   {/snippet}
 </PageHeader>

@@ -514,6 +514,27 @@ func (e BanReportTools) Valid() bool {
 	}
 }
 
+// Defines values for BoardCardState.
+const (
+	BoardCardStateDone    BoardCardState = "done"
+	BoardCardStateStarted BoardCardState = "started"
+	BoardCardStateTodo    BoardCardState = "todo"
+)
+
+// Valid indicates whether the value is a known member of the BoardCardState enum.
+func (e BoardCardState) Valid() bool {
+	switch e {
+	case BoardCardStateDone:
+		return true
+	case BoardCardStateStarted:
+		return true
+	case BoardCardStateTodo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CertificateChallenge.
 const (
 	CertificateChallengeDns01  CertificateChallenge = "dns-01"
@@ -2674,6 +2695,24 @@ func (e SlowQueriesInputEngine) Valid() bool {
 	}
 }
 
+// Defines values for SourceKind.
+const (
+	Github SourceKind = "github"
+	Gitlab SourceKind = "gitlab"
+)
+
+// Valid indicates whether the value is a known member of the SourceKind enum.
+func (e SourceKind) Valid() bool {
+	switch e {
+	case Github:
+		return true
+	case Gitlab:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SSHInputRootLogin.
 const (
 	SSHInputRootLoginKeys SSHInputRootLogin = "keys"
@@ -4162,10 +4201,109 @@ type BlocksInput struct {
 	Web bool `json:"web"`
 }
 
+// Board defines model for Board.
+type Board struct {
+	Cards   []BoardCard   `json:"cards"`
+	Enabled bool          `json:"enabled"`
+	Sources []BoardSource `json:"sources"`
+}
+
+// BoardCard defines model for BoardCard.
+type BoardCard struct {
+	// ConsoleID 0: never started. The console can be gone
+	ConsoleID int64 `json:"console_id"`
+	CreatedAt int64 `json:"created_at"`
+
+	// Cut The issue was too long and lost its end
+	Cut    bool   `json:"cut"`
+	DoneAt int64  `json:"done_at"`
+	Folder string `json:"folder"`
+
+	// Hidden The issue has parts that its own page does not show
+	Hidden bool  `json:"hidden"`
+	ID     int64 `json:"id"`
+
+	// Link Of the issue, whose text is from somebody else; empty: written here
+	Link      string `json:"link"`
+	StartedAt int64  `json:"started_at"`
+
+	// State started: its console says whether the agent is at work or waits
+	State   BoardCardState `json:"state"`
+	Title   string         `json:"title"`
+	Tool    string         `json:"tool"`
+	Version int64          `json:"version"`
+}
+
+// BoardCardState started: its console says whether the agent is at work or waits
+type BoardCardState string
+
+// BoardCardText defines model for BoardCardText.
+type BoardCardText struct {
+	Card BoardCard `json:"card"`
+
+	// Task Exactly what the agent gets
+	Task string `json:"task"`
+	Text string `json:"text"`
+}
+
+// BoardInput defines model for BoardInput.
+type BoardInput struct {
+	Enabled bool `json:"enabled"`
+}
+
+// BoardIssue defines model for BoardIssue.
+type BoardIssue struct {
+	Author string `json:"author"`
+
+	// CardID The card that exists already; 0: none
+	CardID    int64  `json:"card_id"`
+	CreatedAt int64  `json:"created_at"`
+	Link      string `json:"link"`
+	Number    int64  `json:"number"`
+	Title     string `json:"title"`
+}
+
+// BoardSource defines model for BoardSource.
+type BoardSource struct {
+	Folder  string     `json:"folder"`
+	HasKey  bool       `json:"has_key"`
+	Host    string     `json:"host"`
+	ID      int64      `json:"id"`
+	Kind    SourceKind `json:"kind"`
+	Project string     `json:"project"`
+}
+
 // BranchInput defines model for BranchInput.
 type BranchInput struct {
 	Branch string `json:"branch"`
 	Folder string `json:"folder"`
+}
+
+// CardChange defines model for CardChange.
+type CardChange struct {
+	Folder  string `json:"folder"`
+	Text    string `json:"text"`
+	Title   string `json:"title"`
+	Tool    string `json:"tool"`
+	Version int64  `json:"version"`
+}
+
+// CardInput defines model for CardInput.
+type CardInput struct {
+	Folder string `json:"folder"`
+	Text   string `json:"text"`
+	Title  string `json:"title"`
+	Tool   string `json:"tool"`
+}
+
+// CardStarted defines model for CardStarted.
+type CardStarted struct {
+	ConsoleID int64 `json:"console_id"`
+}
+
+// CardVersion defines model for CardVersion.
+type CardVersion struct {
+	Version int64 `json:"version"`
 }
 
 // Certificate defines model for Certificate.
@@ -4438,6 +4576,8 @@ type CodingUsage struct {
 
 // CodingWorkspace defines model for CodingWorkspace.
 type CodingWorkspace struct {
+	// Board It has a board of tasks
+	Board     bool                 `json:"board"`
 	Consoles  []CodingConsole      `json:"consoles"`
 	ID        int64                `json:"id"`
 	LastError string               `json:"last_error"`
@@ -5427,6 +5567,20 @@ type ID struct {
 	ID int64 `json:"id"`
 }
 
+// ImportInput defines model for ImportInput.
+type ImportInput struct {
+	Numbers []int64 `json:"numbers"`
+	Tool    string  `json:"tool"`
+}
+
+// ImportResult defines model for ImportResult.
+type ImportResult struct {
+	Added int `json:"added"`
+
+	// Problem Why it stopped; empty: all are there
+	Problem string `json:"problem"`
+}
+
 // Instructions defines model for Instructions.
 type Instructions struct {
 	// Own Agents that have instructions of their own and don't read these
@@ -5456,6 +5610,14 @@ type InviteInput struct {
 
 // InviteInputRole defines model for InviteInput.Role.
 type InviteInputRole string
+
+// IssueList defines model for IssueList.
+type IssueList struct {
+	Issues []BoardIssue `json:"issues"`
+
+	// More There are or may be older ones
+	More bool `json:"more"`
+}
 
 // Job defines model for Job.
 type Job struct {
@@ -6485,6 +6647,14 @@ type ProjectKeyInput struct {
 	Name string `json:"name"`
 }
 
+// Proposal defines model for Proposal.
+type Proposal struct {
+	Branch string `json:"branch"`
+
+	// URL Page of the connected repository; empty: no connection, or the branch is the main one
+	URL string `json:"url"`
+}
+
 // PushKey defines model for PushKey.
 type PushKey struct {
 	Key string `json:"key"`
@@ -7346,6 +7516,24 @@ type Software struct {
 	CheckedAt int64     `json:"checked_at"`
 	Programs  []Program `json:"programs"`
 }
+
+// SourceInput defines model for SourceInput.
+type SourceInput struct {
+	Folder string `json:"folder"`
+
+	// Host github.com, gitlab.com or a server of one's own
+	Host string `json:"host"`
+
+	// Key Only for reading issues; empty: a public repository
+	Key  *string    `json:"key,omitempty"`
+	Kind SourceKind `json:"kind"`
+
+	// Project Such as shop/website
+	Project string `json:"project"`
+}
+
+// SourceKind defines model for SourceKind.
+type SourceKind string
 
 // SourceNotice Copyright notice as the data source sends it
 type SourceNotice struct {
@@ -8557,6 +8745,12 @@ type CreateChannelJSONRequestBody = ChannelInput
 // UpdateChannelJSONRequestBody defines body for UpdateChannel for application/json ContentType.
 type UpdateChannelJSONRequestBody = ChannelInput
 
+// UpdateCardJSONRequestBody defines body for UpdateCard for application/json ContentType.
+type UpdateCardJSONRequestBody = CardChange
+
+// StartCardJSONRequestBody defines body for StartCard for application/json ContentType.
+type StartCardJSONRequestBody = CardVersion
+
 // UpdateConsoleJSONRequestBody defines body for UpdateConsole for application/json ContentType.
 type UpdateConsoleJSONRequestBody = CodingConsoleSettings
 
@@ -8572,8 +8766,17 @@ type WriteConsoleJSONRequestBody = TerminalInput
 // SendToConsoleJSONRequestBody defines body for SendToConsole for application/json ContentType.
 type SendToConsoleJSONRequestBody = ConsoleText
 
+// ImportIssuesJSONRequestBody defines body for ImportIssues for application/json ContentType.
+type ImportIssuesJSONRequestBody = ImportInput
+
 // CreateWorkspaceJSONRequestBody defines body for CreateWorkspace for application/json ContentType.
 type CreateWorkspaceJSONRequestBody = WorkspaceInput
+
+// SetBoardJSONRequestBody defines body for SetBoard for application/json ContentType.
+type SetBoardJSONRequestBody = BoardInput
+
+// CreateCardJSONRequestBody defines body for CreateCard for application/json ContentType.
+type CreateCardJSONRequestBody = CardInput
 
 // CreateConsoleJSONRequestBody defines body for CreateConsole for application/json ContentType.
 type CreateConsoleJSONRequestBody = CodingConsoleInput
@@ -8640,6 +8843,9 @@ type CreateProjectKeyJSONRequestBody = ProjectKeyInput
 
 // SetReviewerJSONRequestBody defines body for SetReviewer for application/json ContentType.
 type SetReviewerJSONRequestBody = ReviewerInput
+
+// CreateSourceJSONRequestBody defines body for CreateSource for application/json ContentType.
+type CreateSourceJSONRequestBody = SourceInput
 
 // SetWorkspaceVariableJSONRequestBody defines body for SetWorkspaceVariable for application/json ContentType.
 type SetWorkspaceVariableJSONRequestBody = VariableInput
@@ -9213,6 +9419,27 @@ type ServerInterface interface {
 	// GetCoding Coding agents, workspaces and consoles
 	// (GET /coding)
 	GetCoding(w http.ResponseWriter, r *http.Request)
+	// DeleteCard Delete a task that is not at work
+	// (DELETE /coding/cards/{id})
+	DeleteCard(w http.ResponseWriter, r *http.Request, id int64)
+	// GetCard A task with its whole text
+	// (GET /coding/cards/{id})
+	GetCard(w http.ResponseWriter, r *http.Request, id int64)
+	// UpdateCard Change a task that has not started
+	// (PUT /coding/cards/{id})
+	UpdateCard(w http.ResponseWriter, r *http.Request, id int64)
+	// FinishCard Mark a task as done and put its console to sleep
+	// (POST /coding/cards/{id}/finish)
+	FinishCard(w http.ResponseWriter, r *http.Request, id int64)
+	// GetProposal Where a person can open a pull request for the branch of a task
+	// (GET /coding/cards/{id}/proposal)
+	GetProposal(w http.ResponseWriter, r *http.Request, id int64)
+	// ReopenCard Put a task back to those that have not started, and its console to sleep
+	// (POST /coding/cards/{id}/reopen)
+	ReopenCard(w http.ResponseWriter, r *http.Request, id int64)
+	// StartCard Give the task to its agent, in a new conversation. Needs the version that was shown
+	// (POST /coding/cards/{id}/start)
+	StartCard(w http.ResponseWriter, r *http.Request, id int64)
 	// DeleteConsole End a console and take it off the list; files stay
 	// (DELETE /coding/consoles/{id})
 	DeleteConsole(w http.ResponseWriter, r *http.Request, id int64)
@@ -9240,6 +9467,15 @@ type ServerInterface interface {
 	// ListConsoleScreens What the awake consoles showed within the last minute
 	// (GET /coding/screens)
 	ListConsoleScreens(w http.ResponseWriter, r *http.Request)
+	// DeleteSource Disconnect a repository and delete its key; its cards stay
+	// (DELETE /coding/sources/{id})
+	DeleteSource(w http.ResponseWriter, r *http.Request, id int64)
+	// ImportIssues Make cards of the chosen issues. Nothing starts
+	// (POST /coding/sources/{id}/cards)
+	ImportIssues(w http.ResponseWriter, r *http.Request, id int64)
+	// FetchIssues Ask the repository for its newest open issues; nothing is stored
+	// (POST /coding/sources/{id}/issues)
+	FetchIssues(w http.ResponseWriter, r *http.Request, id int64)
 	// RemoveCodingTool Delete the program of a coding agent
 	// (DELETE /coding/tools/{tool})
 	RemoveCodingTool(w http.ResponseWriter, r *http.Request, tool string)
@@ -9252,6 +9488,15 @@ type ServerInterface interface {
 	// DeleteWorkspace Delete a workspace with its files
 	// (DELETE /coding/workspaces/{id})
 	DeleteWorkspace(w http.ResponseWriter, r *http.Request, id int64)
+	// GetBoard Tasks of a workspace and the repositories they can come from
+	// (GET /coding/workspaces/{id}/board)
+	GetBoard(w http.ResponseWriter, r *http.Request, id int64)
+	// SetBoard Switch the board of a workspace on or off; its cards stay
+	// (PUT /coding/workspaces/{id}/board)
+	SetBoard(w http.ResponseWriter, r *http.Request, id int64)
+	// CreateCard Write down a task. Nothing starts
+	// (POST /coding/workspaces/{id}/cards)
+	CreateCard(w http.ResponseWriter, r *http.Request, id int64)
 	// CreateConsole Add a console to a workspace
 	// (POST /coding/workspaces/{id}/consoles)
 	CreateConsole(w http.ResponseWriter, r *http.Request, id int64)
@@ -9375,6 +9620,9 @@ type ServerInterface interface {
 	// SetReviewer Switch the reviewer on, or change it. Its key is never shown again
 	// (PUT /coding/workspaces/{id}/reviewer)
 	SetReviewer(w http.ResponseWriter, r *http.Request, id int64)
+	// CreateSource Connect a repository, only to read its issues. Its key is never shown again
+	// (POST /coding/workspaces/{id}/sources)
+	CreateSource(w http.ResponseWriter, r *http.Request, id int64)
 	// ListWorkspaceVariables Names of the variables that every console gets
 	// (GET /coding/workspaces/{id}/variables)
 	ListWorkspaceVariables(w http.ResponseWriter, r *http.Request, id int64)
@@ -11670,6 +11918,188 @@ func (siw *ServerInterfaceWrapper) GetCoding(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteCard operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCard operation middleware
+func (siw *ServerInterfaceWrapper) GetCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCard operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishCard operation middleware
+func (siw *ServerInterfaceWrapper) FinishCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishCard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProposal operation middleware
+func (siw *ServerInterfaceWrapper) GetProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProposal(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReopenCard operation middleware
+func (siw *ServerInterfaceWrapper) ReopenCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReopenCard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartCard operation middleware
+func (siw *ServerInterfaceWrapper) StartCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartCard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteConsole operation middleware
 func (siw *ServerInterfaceWrapper) DeleteConsole(w http.ResponseWriter, r *http.Request) {
 
@@ -11910,6 +12340,84 @@ func (siw *ServerInterfaceWrapper) ListConsoleScreens(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteSource operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSource(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportIssues operation middleware
+func (siw *ServerInterfaceWrapper) ImportIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportIssues(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FetchIssues operation middleware
+func (siw *ServerInterfaceWrapper) FetchIssues(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FetchIssues(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveCodingTool operation middleware
 func (siw *ServerInterfaceWrapper) RemoveCodingTool(w http.ResponseWriter, r *http.Request) {
 
@@ -11993,6 +12501,84 @@ func (siw *ServerInterfaceWrapper) DeleteWorkspace(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteWorkspace(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBoard operation middleware
+func (siw *ServerInterfaceWrapper) GetBoard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBoard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetBoard operation middleware
+func (siw *ServerInterfaceWrapper) SetBoard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetBoard(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCard operation middleware
+func (siw *ServerInterfaceWrapper) CreateCard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCard(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13290,6 +13876,32 @@ func (siw *ServerInterfaceWrapper) SetReviewer(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetReviewer(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSource operation middleware
+func (siw *ServerInterfaceWrapper) CreateSource(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSource(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21116,6 +21728,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/git/clone", wrapper.CloneRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/status", wrapper.GetGitStatus)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/git/diff", wrapper.GetGitDiff)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/board", wrapper.GetBoard)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/board", wrapper.SetBoard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/cards", wrapper.CreateCard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/sources", wrapper.CreateSource)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/sources/{id}", wrapper.DeleteSource)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/sources/{id}/issues", wrapper.FetchIssues)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/sources/{id}/cards", wrapper.ImportIssues)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/cards/{id}", wrapper.DeleteCard)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/cards/{id}", wrapper.GetCard)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/cards/{id}", wrapper.UpdateCard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/cards/{id}/start", wrapper.StartCard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/cards/{id}/finish", wrapper.FinishCard)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/cards/{id}/reopen", wrapper.ReopenCard)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/cards/{id}/proposal", wrapper.GetProposal)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/workspaces/{id}/reviewer", wrapper.RemoveReviewer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/reviewer", wrapper.GetReviewer)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/reviewer", wrapper.SetReviewer)
@@ -23973,6 +24599,257 @@ func (response GetCodingdefaultJSONResponse) VisitGetCodingResponse(w http.Respo
 	return err
 }
 
+type DeleteCardRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DeleteCardResponseObject interface {
+	VisitDeleteCardResponse(w http.ResponseWriter) error
+}
+
+type DeleteCard204Response struct {
+}
+
+func (response DeleteCard204Response) VisitDeleteCardResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteCarddefaultJSONResponse) VisitDeleteCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCardRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetCardResponseObject interface {
+	VisitGetCardResponse(w http.ResponseWriter) error
+}
+
+type GetCard200JSONResponse BoardCardText
+
+func (response GetCard200JSONResponse) VisitGetCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetCarddefaultJSONResponse) VisitGetCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCardRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *UpdateCardJSONRequestBody
+}
+
+type UpdateCardResponseObject interface {
+	VisitUpdateCardResponse(w http.ResponseWriter) error
+}
+
+type UpdateCard204Response struct {
+}
+
+func (response UpdateCard204Response) VisitUpdateCardResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UpdateCarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UpdateCarddefaultJSONResponse) VisitUpdateCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishCardRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type FinishCardResponseObject interface {
+	VisitFinishCardResponse(w http.ResponseWriter) error
+}
+
+type FinishCard204Response struct {
+}
+
+func (response FinishCard204Response) VisitFinishCardResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type FinishCarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FinishCarddefaultJSONResponse) VisitFinishCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProposalRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetProposalResponseObject interface {
+	VisitGetProposalResponse(w http.ResponseWriter) error
+}
+
+type GetProposal200JSONResponse Proposal
+
+func (response GetProposal200JSONResponse) VisitGetProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProposaldefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetProposaldefaultJSONResponse) VisitGetProposalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenCardRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type ReopenCardResponseObject interface {
+	VisitReopenCardResponse(w http.ResponseWriter) error
+}
+
+type ReopenCard204Response struct {
+}
+
+func (response ReopenCard204Response) VisitReopenCardResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReopenCarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ReopenCarddefaultJSONResponse) VisitReopenCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCardRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *StartCardJSONRequestBody
+}
+
+type StartCardResponseObject interface {
+	VisitStartCardResponse(w http.ResponseWriter) error
+}
+
+type StartCard200JSONResponse CardStarted
+
+func (response StartCard200JSONResponse) VisitStartCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartCarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response StartCarddefaultJSONResponse) VisitStartCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteConsoleRequestObject struct {
 	ID int64 `json:"id"`
 }
@@ -24300,6 +25177,118 @@ func (response ListConsoleScreensdefaultJSONResponse) VisitListConsoleScreensRes
 	return err
 }
 
+type DeleteSourceRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DeleteSourceResponseObject interface {
+	VisitDeleteSourceResponse(w http.ResponseWriter) error
+}
+
+type DeleteSource204Response struct {
+}
+
+func (response DeleteSource204Response) VisitDeleteSourceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteSourcedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteSourcedefaultJSONResponse) VisitDeleteSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportIssuesRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *ImportIssuesJSONRequestBody
+}
+
+type ImportIssuesResponseObject interface {
+	VisitImportIssuesResponse(w http.ResponseWriter) error
+}
+
+type ImportIssues200JSONResponse ImportResult
+
+func (response ImportIssues200JSONResponse) VisitImportIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportIssuesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response ImportIssuesdefaultJSONResponse) VisitImportIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchIssuesRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type FetchIssuesResponseObject interface {
+	VisitFetchIssuesResponse(w http.ResponseWriter) error
+}
+
+type FetchIssues200JSONResponse IssueList
+
+func (response FetchIssues200JSONResponse) VisitFetchIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FetchIssuesdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response FetchIssuesdefaultJSONResponse) VisitFetchIssuesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveCodingToolRequestObject struct {
 	Tool string `json:"tool"`
 }
@@ -24445,6 +25434,119 @@ type DeleteWorkspacedefaultJSONResponse struct {
 }
 
 func (response DeleteWorkspacedefaultJSONResponse) VisitDeleteWorkspaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBoardRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetBoardResponseObject interface {
+	VisitGetBoardResponse(w http.ResponseWriter) error
+}
+
+type GetBoard200JSONResponse Board
+
+func (response GetBoard200JSONResponse) VisitGetBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBoarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetBoarddefaultJSONResponse) VisitGetBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetBoardRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetBoardJSONRequestBody
+}
+
+type SetBoardResponseObject interface {
+	VisitSetBoardResponse(w http.ResponseWriter) error
+}
+
+type SetBoard204Response struct {
+}
+
+func (response SetBoard204Response) VisitSetBoardResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetBoarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetBoarddefaultJSONResponse) VisitSetBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCardRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CreateCardJSONRequestBody
+}
+
+type CreateCardResponseObject interface {
+	VisitCreateCardResponse(w http.ResponseWriter) error
+}
+
+type CreateCard201JSONResponse BoardCard
+
+func (response CreateCard201JSONResponse) VisitCreateCardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCarddefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateCarddefaultJSONResponse) VisitCreateCardResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -25993,6 +27095,46 @@ type SetReviewerdefaultJSONResponse struct {
 }
 
 func (response SetReviewerdefaultJSONResponse) VisitSetReviewerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSourceRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *CreateSourceJSONRequestBody
+}
+
+type CreateSourceResponseObject interface {
+	VisitCreateSourceResponse(w http.ResponseWriter) error
+}
+
+type CreateSource201JSONResponse BoardSource
+
+func (response CreateSource201JSONResponse) VisitCreateSourceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSourcedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response CreateSourcedefaultJSONResponse) VisitCreateSourceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -37866,6 +39008,27 @@ type StrictServerInterface interface {
 	// GetCoding Coding agents, workspaces and consoles
 	// (GET /coding)
 	GetCoding(ctx context.Context, request GetCodingRequestObject) (GetCodingResponseObject, error)
+	// DeleteCard Delete a task that is not at work
+	// (DELETE /coding/cards/{id})
+	DeleteCard(ctx context.Context, request DeleteCardRequestObject) (DeleteCardResponseObject, error)
+	// GetCard A task with its whole text
+	// (GET /coding/cards/{id})
+	GetCard(ctx context.Context, request GetCardRequestObject) (GetCardResponseObject, error)
+	// UpdateCard Change a task that has not started
+	// (PUT /coding/cards/{id})
+	UpdateCard(ctx context.Context, request UpdateCardRequestObject) (UpdateCardResponseObject, error)
+	// FinishCard Mark a task as done and put its console to sleep
+	// (POST /coding/cards/{id}/finish)
+	FinishCard(ctx context.Context, request FinishCardRequestObject) (FinishCardResponseObject, error)
+	// GetProposal Where a person can open a pull request for the branch of a task
+	// (GET /coding/cards/{id}/proposal)
+	GetProposal(ctx context.Context, request GetProposalRequestObject) (GetProposalResponseObject, error)
+	// ReopenCard Put a task back to those that have not started, and its console to sleep
+	// (POST /coding/cards/{id}/reopen)
+	ReopenCard(ctx context.Context, request ReopenCardRequestObject) (ReopenCardResponseObject, error)
+	// StartCard Give the task to its agent, in a new conversation. Needs the version that was shown
+	// (POST /coding/cards/{id}/start)
+	StartCard(ctx context.Context, request StartCardRequestObject) (StartCardResponseObject, error)
 	// DeleteConsole End a console and take it off the list; files stay
 	// (DELETE /coding/consoles/{id})
 	DeleteConsole(ctx context.Context, request DeleteConsoleRequestObject) (DeleteConsoleResponseObject, error)
@@ -37893,6 +39056,15 @@ type StrictServerInterface interface {
 	// ListConsoleScreens What the awake consoles showed within the last minute
 	// (GET /coding/screens)
 	ListConsoleScreens(ctx context.Context, request ListConsoleScreensRequestObject) (ListConsoleScreensResponseObject, error)
+	// DeleteSource Disconnect a repository and delete its key; its cards stay
+	// (DELETE /coding/sources/{id})
+	DeleteSource(ctx context.Context, request DeleteSourceRequestObject) (DeleteSourceResponseObject, error)
+	// ImportIssues Make cards of the chosen issues. Nothing starts
+	// (POST /coding/sources/{id}/cards)
+	ImportIssues(ctx context.Context, request ImportIssuesRequestObject) (ImportIssuesResponseObject, error)
+	// FetchIssues Ask the repository for its newest open issues; nothing is stored
+	// (POST /coding/sources/{id}/issues)
+	FetchIssues(ctx context.Context, request FetchIssuesRequestObject) (FetchIssuesResponseObject, error)
 	// RemoveCodingTool Delete the program of a coding agent
 	// (DELETE /coding/tools/{tool})
 	RemoveCodingTool(ctx context.Context, request RemoveCodingToolRequestObject) (RemoveCodingToolResponseObject, error)
@@ -37905,6 +39077,15 @@ type StrictServerInterface interface {
 	// DeleteWorkspace Delete a workspace with its files
 	// (DELETE /coding/workspaces/{id})
 	DeleteWorkspace(ctx context.Context, request DeleteWorkspaceRequestObject) (DeleteWorkspaceResponseObject, error)
+	// GetBoard Tasks of a workspace and the repositories they can come from
+	// (GET /coding/workspaces/{id}/board)
+	GetBoard(ctx context.Context, request GetBoardRequestObject) (GetBoardResponseObject, error)
+	// SetBoard Switch the board of a workspace on or off; its cards stay
+	// (PUT /coding/workspaces/{id}/board)
+	SetBoard(ctx context.Context, request SetBoardRequestObject) (SetBoardResponseObject, error)
+	// CreateCard Write down a task. Nothing starts
+	// (POST /coding/workspaces/{id}/cards)
+	CreateCard(ctx context.Context, request CreateCardRequestObject) (CreateCardResponseObject, error)
 	// CreateConsole Add a console to a workspace
 	// (POST /coding/workspaces/{id}/consoles)
 	CreateConsole(ctx context.Context, request CreateConsoleRequestObject) (CreateConsoleResponseObject, error)
@@ -38028,6 +39209,9 @@ type StrictServerInterface interface {
 	// SetReviewer Switch the reviewer on, or change it. Its key is never shown again
 	// (PUT /coding/workspaces/{id}/reviewer)
 	SetReviewer(ctx context.Context, request SetReviewerRequestObject) (SetReviewerResponseObject, error)
+	// CreateSource Connect a repository, only to read its issues. Its key is never shown again
+	// (POST /coding/workspaces/{id}/sources)
+	CreateSource(ctx context.Context, request CreateSourceRequestObject) (CreateSourceResponseObject, error)
 	// ListWorkspaceVariables Names of the variables that every console gets
 	// (GET /coding/workspaces/{id}/variables)
 	ListWorkspaceVariables(ctx context.Context, request ListWorkspaceVariablesRequestObject) (ListWorkspaceVariablesResponseObject, error)
@@ -40895,6 +42079,202 @@ func (sh *strictHandler) GetCoding(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// DeleteCard operation middleware
+func (sh *strictHandler) DeleteCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeleteCardRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCard(ctx, request.(DeleteCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCardResponseObject); ok {
+		if err := validResponse.VisitDeleteCardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCard operation middleware
+func (sh *strictHandler) GetCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetCardRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCard(ctx, request.(GetCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCardResponseObject); ok {
+		if err := validResponse.VisitGetCardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCard operation middleware
+func (sh *strictHandler) UpdateCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request UpdateCardRequestObject
+
+	request.ID = id
+
+	var body UpdateCardJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCard(ctx, request.(UpdateCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCardResponseObject); ok {
+		if err := validResponse.VisitUpdateCardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishCard operation middleware
+func (sh *strictHandler) FinishCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request FinishCardRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishCard(ctx, request.(FinishCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishCardResponseObject); ok {
+		if err := validResponse.VisitFinishCardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProposal operation middleware
+func (sh *strictHandler) GetProposal(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetProposalRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProposal(ctx, request.(GetProposalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProposal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProposalResponseObject); ok {
+		if err := validResponse.VisitGetProposalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReopenCard operation middleware
+func (sh *strictHandler) ReopenCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request ReopenCardRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReopenCard(ctx, request.(ReopenCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReopenCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReopenCardResponseObject); ok {
+		if err := validResponse.VisitReopenCardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartCard operation middleware
+func (sh *strictHandler) StartCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request StartCardRequestObject
+
+	request.ID = id
+
+	var body StartCardJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartCard(ctx, request.(StartCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartCardResponseObject); ok {
+		if err := validResponse.VisitStartCardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteConsole operation middleware
 func (sh *strictHandler) DeleteConsole(w http.ResponseWriter, r *http.Request, id int64) {
 	var request DeleteConsoleRequestObject
@@ -41164,6 +42544,91 @@ func (sh *strictHandler) ListConsoleScreens(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// DeleteSource operation middleware
+func (sh *strictHandler) DeleteSource(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeleteSourceRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteSource(ctx, request.(DeleteSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSourceResponseObject); ok {
+		if err := validResponse.VisitDeleteSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportIssues operation middleware
+func (sh *strictHandler) ImportIssues(w http.ResponseWriter, r *http.Request, id int64) {
+	var request ImportIssuesRequestObject
+
+	request.ID = id
+
+	var body ImportIssuesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportIssues(ctx, request.(ImportIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportIssuesResponseObject); ok {
+		if err := validResponse.VisitImportIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FetchIssues operation middleware
+func (sh *strictHandler) FetchIssues(w http.ResponseWriter, r *http.Request, id int64) {
+	var request FetchIssuesRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FetchIssues(ctx, request.(FetchIssuesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FetchIssues")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FetchIssuesResponseObject); ok {
+		if err := validResponse.VisitFetchIssuesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RemoveCodingTool operation middleware
 func (sh *strictHandler) RemoveCodingTool(w http.ResponseWriter, r *http.Request, tool string) {
 	var request RemoveCodingToolRequestObject
@@ -41266,6 +42731,98 @@ func (sh *strictHandler) DeleteWorkspace(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteWorkspaceResponseObject); ok {
 		if err := validResponse.VisitDeleteWorkspaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBoard operation middleware
+func (sh *strictHandler) GetBoard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetBoardRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBoard(ctx, request.(GetBoardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBoard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBoardResponseObject); ok {
+		if err := validResponse.VisitGetBoardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetBoard operation middleware
+func (sh *strictHandler) SetBoard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetBoardRequestObject
+
+	request.ID = id
+
+	var body SetBoardJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetBoard(ctx, request.(SetBoardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetBoard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetBoardResponseObject); ok {
+		if err := validResponse.VisitSetBoardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCard operation middleware
+func (sh *strictHandler) CreateCard(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CreateCardRequestObject
+
+	request.ID = id
+
+	var body CreateCardJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCard(ctx, request.(CreateCardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCardResponseObject); ok {
+		if err := validResponse.VisitCreateCardResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -42498,6 +44055,39 @@ func (sh *strictHandler) SetReviewer(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetReviewerResponseObject); ok {
 		if err := validResponse.VisitSetReviewerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSource operation middleware
+func (sh *strictHandler) CreateSource(w http.ResponseWriter, r *http.Request, id int64) {
+	var request CreateSourceRequestObject
+
+	request.ID = id
+
+	var body CreateSourceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSource(ctx, request.(CreateSourceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSource")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSourceResponseObject); ok {
+		if err := validResponse.VisitCreateSourceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

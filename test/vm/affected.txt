@@ -299,6 +299,9 @@ path internal/jobs/ai*                          @agents
 path internal/*/backups*                        @backups
 path internal/*/certificates.go                 certificate_and_https,panel_at_an_address
 path internal/*/coding_review*                  reviewer
+path internal/*/coding_board*                   board
+path internal/api/coding_sources*               board
+path internal/issues/*                          board
 path internal/*/coding*                         coding_agents
 path internal/*/container_apps*                 docker_app                              apps_panel.py
 path internal/*/cron*                           @cron

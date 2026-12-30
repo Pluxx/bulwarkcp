@@ -20,13 +20,16 @@ const { get: stateOf } = perWorld((): Pick<S['Coding'], 'tools' | 'workspaces'> 
     { id: 'mistral-vibe', name: 'Mistral Vibe', vendor: 'Mistral AI', any_model: false, license: 'Apache-2.0', disk_mb: 600, memory_mb: 240, version: '', builtin: false },
   ],
   workspaces: [
-    { id: 1, name: 'demo', state: 'ready', last_error: '', consoles: [
+    { id: 1, name: 'demo', state: 'ready', last_error: '', board: false, consoles: [
       { id: 11, title: '', tool: 'claude-code', folder: 'shop', sleep_minutes: 60, awake: true, state: 'waiting', replies: true, started_at: inHours(-2), memory_mb: 212, usage: [{ name: '', minutes: 300, percent: 23, resets_at: inHours(2) }, { name: '', minutes: 10_080, percent: 41, resets_at: inHours(50) }] },
       { id: 12, title: '', tool: 'shell', folder: '.', sleep_minutes: 0, awake: false, state: 'asleep', replies: false, started_at: 0, memory_mb: 0, usage: [] },
     ] },
-    { id: 2, name: 'broken', state: 'failed', last_error: 'No space left on device', consoles: [] },
+    { id: 2, name: 'broken', state: 'failed', last_error: 'No space left on device', board: false, consoles: [] },
   ],
 }));
+
+/** For the board, whose tasks work in consoles. */
+export const workspacesOf = (world: World) => stateOf(world).workspaces;
 
 const trees = new WeakMap<S['CodingWorkspace'], FileTree>();
 export function treeOf({ world, params }: Call): FileTree {
@@ -70,10 +73,10 @@ const FINDINGS: S['ReviewFinding'][] = [
   { file: 'src/a-long-folder-name/another-long-folder-name/coupon-validation.js', line: 21, severity: 'medium', problem: 'A coupon that expired today stays valid until midnight UTC, not in the time zone of the shop.' },
 ];
 const cleaned = new WeakSet<Call['world']>();
-const gits = new WeakMap<S['CodingWorkspace'], { folders: string[]; status: S['GitStatus']; points: S['GitPoint'][] }>();
-function gitOf({ world, params }: Call) {
+const gits = new WeakMap<S['CodingWorkspace'], { folders: string[]; /** Of a folder; else that of the status. */ branches: Record<string, string>; status: S['GitStatus']; points: S['GitPoint'][] }>();
+export function gitOf({ world, params }: Pick<Call, 'world' | 'params'>) {
   const workspace = find(stateOf(world).workspaces, params.id);
-  const seeded = { folders: ['shop'], points: [{ number: 1, at: world.now() - 3600, reason: 'start' as const }], status: { branch: 'main', upstream: 'origin/main', ahead: 0, behind: 0, empty: false, more: false, changes: [{ path: 'README.md', kind: 'changed' }, { path: 'src/old.js', kind: 'deleted' }, { path: 'src/index.js', kind: 'new' }] } satisfies S['GitStatus'] };
+  const seeded = { folders: ['shop'], branches: {}, points: [{ number: 1, at: world.now() - 3600, reason: 'start' as const }], status: { branch: 'main', upstream: 'origin/main', ahead: 0, behind: 0, empty: false, more: false, changes: [{ path: 'README.md', kind: 'changed' }, { path: 'src/old.js', kind: 'deleted' }, { path: 'src/index.js', kind: 'new' }] } satisfies S['GitStatus'] };
   return gits.get(workspace) ?? gits.set(workspace, seeded).get(workspace)!;
 }
 
@@ -89,13 +92,13 @@ const setVersion = ({ world, params }: Call, version: string) => () => {
 
 export const codingHandlers = {
   ...workspaceFileHandlers,
-  getCoding: ({ world }): S['Coding'] => ({ ...stateOf(world), enough_memory: true, available_mb: 5120, console_mb: 1982, max_awake: 2 }),
+  getCoding: ({ world }): S['Coding'] => ({ ...stateOf(world), enough_memory: true, available_mb: 5120, console_mb: 1982, max_awake: stateOf(world).workspaces.some(({ board }) => board) ? 6 : 2 }),
   installCodingTool: (call) => startJob(call.world, 'coding.tool', `Install ${call.params.tool}`, { onDone: setVersion(call, '1.2.3') }),
   removeCodingTool: (call) => startJob(call.world, 'coding.tool', `Remove ${call.params.tool}`, { onDone: setVersion(call, '') }),
   createWorkspace({ world, body }) {
     const { workspaces } = stateOf(world);
     if (workspaces.some(({ name }) => name === body.name)) throw new MockError(422, 'invalid', 'A workspace with this name exists already.', 'name');
-    const row: S['CodingWorkspace'] = { id: world.id(), name: body.name, state: 'pending', last_error: '', consoles: [] };
+    const row: S['CodingWorkspace'] = { id: world.id(), name: body.name, state: 'pending', last_error: '', board: false, consoles: [] };
     workspaces.push(row);
     return startJob(world, 'coding.workspace', `Create workspace ${body.name}`, { onDone: () => ((row.state = 'ready'), world.emit('coding', {})) });
   },
@@ -145,7 +148,10 @@ export const codingHandlers = {
   },
   listRepositories: (call) => gitOf(call).folders,
   cloneRepository: (call) => startJob(call.world, 'coding.clone', 'Clone a repository into demo', { onDone: () => gitOf(call).folders.push((call.body as S['RepositoryInput']).folder) }),
-  getGitStatus: (call) => gitOf(call).status,
+  getGitStatus(call): S['GitStatus'] {
+    const { status, branches } = gitOf(call);
+    return { ...status, branch: branches[call.query.get('folder') ?? ''] ?? status.branch };
+  },
   getGitDiff: (call): S['GitDiff'] => ({ more: false, text: `diff --git a/x b/x\n--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n # Shop\n-old line\n+new line in ${call.query.get('path')}\n` }),
   commitChanges(call) {
     const { status } = gitOf(call);
@@ -158,7 +164,10 @@ export const codingHandlers = {
   createWorktree(call) {
     const { folder, branch } = call.body as S['BranchInput'];
     const into = `${folder}-${branch.replaceAll('/', '-')}`;
-    gitOf(call).folders.push(into);
+    const { folders, branches } = gitOf(call);
+    if (folders.includes(into)) throw new MockError(422, 'invalid', 'This branch exists already.', 'branch');
+    folders.push(into);
+    branches[into] = branch;
     return { folder: into };
   },
   getWorkspaceDisk: ({ world }) => ({ bytes: 3 * 1024 ** 3, cache_bytes: cleaned.has(world) ? 0 : 900 * 1024 ** 2 }),

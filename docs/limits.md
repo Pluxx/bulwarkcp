@@ -201,6 +201,10 @@
 - A workspace has no limit for the disk; it only shows the use. Workspaces have no database, Docker or preview address yet.
 - Every administrator can open every console. Who loses that right is cut off, but the console goes on.
 - Tried without an account only: start, sleep, waking, updates and removal. Signing in, long work and arm64 were never tried.
+- The board (ADR 050) knows only from Claude Code and Pi that they have finished; other agents are "maybe finished" when they are quiet. These marks come from the workspace, so an agent can lie about them. A card has no time limit.
+- After going back from 0.1.36 to 0.1.35, the older version doesn't know boards: its backups hold the cards and the sealed keys of connections, a restore of its backup deletes the boards, and planned tasks also start in the folder of a card.
+- Text of an issue is written by strangers. The panel shows it before the start and marks it, but can't tell whether it is an attack: whoever starts it gives it to an agent that can do what the workspace can.
+- Issues come from GitHub and GitLab over HTTPS on port 443 at a public address. A server in a private network can't be reached. Comments, pictures and changes of an issue after it became a card are not loaded.
 - The reviewer (ADR 049) works with Claude Code and an API key of Anthropic only, not with a plan. It misses mistakes and names some that are none: in a trial it found 5 of 10 known ones.
   Files are left out by their name (`.env`, keys, settings of agents), size (1 MB) and kind (no text). A password in ordinary code goes to Anthropic, and so does one in a file with an unusual name.
   The money for each check is an estimate of Claude Code. There is one check at a time on a server; commits of a project without a server of its own aren't checked, only what came after the last one.

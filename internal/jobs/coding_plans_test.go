@@ -89,6 +89,23 @@ func TestCodingPlans(t *testing.T) {
 	}
 	agent.on("coding.status", func(map[string]any) (any, error) { return ops.CodingStatusOut{}, nil })
 	awake = false
+	card, err := r.Store.CreateCard(ctx, db.CreateCardParams{WorkspaceID: w.ID, Title: "x", Tool: "codex", Folder: "shop/theme", CreatedAt: 1})
+	if err == nil {
+		_, err = r.Store.StartCard(ctx, db.StartCardParams{ConsoleID: 99, StartedAt: 1, ID: card.ID, Version: 1})
+	}
+	if err == nil {
+		err = r.Store.SetBoard(ctx, db.SetBoardParams{Board: 1, ID: w.ID})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(at) // a card has the folder
+	if calls["start"] != 0 {
+		t.Fatal("started in the folder of a card")
+	}
+	if err := r.Store.SetBoard(ctx, db.SetBoardParams{ID: w.ID}); err != nil { // nobody could see what is in the way
+		t.Fatal(err)
+	}
 	// A refusal leaves no end behind. Without an answer it may run, so it keeps one.
 	works := agent.reply["coding.console_start"]
 	stopAfter := func(ctx context.Context, answer func(map[string]any) (any, error)) int64 {

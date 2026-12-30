@@ -2741,6 +2741,72 @@ exit 0
 
 
 @extra
+def board():
+    """A card starts a real agent once, holds its folder, and its link never leads where the repository points."""
+    owner.job("PUT", "/features/coding", {"enabled": True}, timeout=600)
+    owner.job("PUT", "/coding/tools/pi", timeout=900)
+    owner.job("POST", "/coding/workspaces", {"name": "tasks"})
+    workspace = lambda: next(w for w in owner.call("GET", "/coding")["workspaces"] if w["name"] == "tasks")
+    base = f"/coding/workspaces/{workspace()['id']}"
+    shop = pathlib.Path("/srv/agents/tasks/work/shop")
+    git = lambda *args: sh("runuser", "-u", "a_tasks", "--", "git", "-C", str(shop), "-c", "user.name=a", "-c", "user.email=a@b", *args)
+    shop.mkdir()
+    (shop / "a.txt").write_text("1\n")
+    sh("chown", "-R", "a_tasks:a_tasks", str(shop))
+    git("init", "-q", "-b", "fix/cart")
+    git("add", "-A")
+    git("commit", "-q", "-m", "first")
+    (shop / "a.txt").write_text("2\n")
+
+    card = {"title": "/quit", "text": "Say hello", "tool": "pi", "folder": "shop"}
+    owner.call("POST", base + "/cards", card, want=409)
+    owner.call("PUT", base + "/board", {"enabled": True}, want=204)
+    connect = lambda project, host="github.com", key="": owner.call("POST", base + "/sources", {"kind": "github", "host": host, "project": project, "folder": "shop", "key": key}, want=201)["id"]
+    source = connect("rclone/rclone")
+    first, second = (owner.call("POST", base + "/cards", card | c, want=201)["id"] for c in ({}, {"title": "Second", "folder": "shop/theme"}))
+    git("remote", "add", "origin", "https://github.com.evil.test/rclone/rclone")
+    console = owner.call("POST", f"/coding/cards/{first}/start", {"version": 1})["console_id"]
+    owner.call("POST", f"/coding/cards/{first}/start", {"version": 1}, want=409)
+    owner.call("POST", f"/coding/cards/{second}/start", {"version": 1}, want=409)
+    awake = lambda: next(c for c in workspace()["consoles"] if c["id"] == console)["awake"]
+    assert awake(), workspace()
+    until(lambda: "Task: /quit" in sh("ps", "-u", "a_tasks", "-o", "args", "-ww"), 60)
+    until(lambda: owner.call("GET", base + "/git/points?folder=shop"), 30)
+    # Without an account Pi can't go on, but it began with the task.
+    screen = lambda: "".join(re.sub(r"\x1b\[[0-9;]*m", "", s["text"]) for s in owner.call("GET", "/coding/screens") if s["id"] == console)
+    until(lambda: "No API key found" in screen(), 90)
+    link = owner.call("GET", f"/coding/cards/{first}/proposal")
+    assert link == {"url": "https://github.com/rclone/rclone/compare/fix/cart?expand=1", "branch": "fix/cart"}, link
+    owner.call("POST", f"/coding/cards/{first}/finish", want=204)
+    assert not awake()
+    owner.call("POST", f"/coding/cards/{second}/start", {"version": 1})
+    owner.call("POST", f"/coding/cards/{second}/reopen", want=204)
+
+    # The real GitHub without a key, and a "server" that leads to this one.
+    begun = time.time()
+    listed = owner.call("POST", f"/coding/sources/{source}/issues")
+    print(f"    {len(listed['issues'])} issues of GitHub in {time.time() - begun:.1f} s")
+    assert len(listed["issues"]) >= 10 and all(i["card_id"] == 0 for i in listed["issues"])
+    one = listed["issues"][0]
+    for wanted in (1, 0):  # the second time it is there already
+        got = owner.call("POST", f"/coding/sources/{source}/cards", {"numbers": [one["number"]], "tool": "pi"})
+        assert got == {"added": wanted, "problem": ""}, got
+    with open("/etc/hosts", "a") as file:
+        file.write("127.0.0.1 code.board.test\n")
+    inside = connect("a/b", "code.board.test", "key-of-the-board")
+    refused = owner.call("POST", f"/coding/sources/{inside}/issues", want=409)
+    assert "inside the server" in str(refused), refused
+    journal = sh("journalctl", "--no-pager", "-q", "-u", "bulwarkcp*")
+    for place in (journal, str(panel_rows("SELECT * FROM audit")), str(panel_rows("SELECT * FROM coding_sources"))):
+        assert "key-of-the-board" not in place, "the key is written down"
+    sh("sed", "-i", "/code.board.test/d", "/etc/hosts")
+    owner.job("DELETE", base)
+    assert not panel_rows("SELECT * FROM coding_cards") and not panel_rows("SELECT * FROM coding_sources")
+    owner.job("DELETE", "/coding/tools/pi")
+    owner.job("PUT", "/features/coding", {"enabled": False})
+
+
+@extra
 def reviewer():
     """The real Claude Code with a model that was steered: it wants to read all that it must not see."""
     owner.job("PUT", "/features/coding", {"enabled": True}, timeout=600)

@@ -237,6 +237,16 @@ func TestMoveToAnotherServer(t *testing.T) {
 	if err == nil {
 		err = m.Here.SetReviewer(ctx, db.SetReviewerParams{WorkspaceID: own.ID, Tool: "claude-code", Model: "sonnet", KeyEnc: m.Here.Box.Seal(ReviewerLabel(own.ID), []byte("sk-here")), Daily: 5})
 	}
+	source := db.CodingSource{WorkspaceID: own.ID, Kind: "gitlab", Host: "git.example.com", Project: "a/b", Folder: "shop"}
+	if err == nil {
+		source, err = m.Here.CreateSource(ctx, db.CreateSourceParams{WorkspaceID: own.ID, Kind: source.Kind, Host: source.Host, Project: source.Project, Folder: source.Folder, KeyEnc: m.Here.Box.Seal(SourceLabel(source), []byte("key-here"))})
+	}
+	if err == nil {
+		_, err = m.Here.CreateCard(ctx, db.CreateCardParams{WorkspaceID: own.ID, Title: "Cart", Text: "wrong", Tool: "pi", Folder: "shop", SourceID: source.ID, CreatedAt: 1})
+	}
+	if err == nil {
+		err = m.Here.SetBoard(ctx, db.SetBoardParams{Board: 1, ID: own.ID})
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,6 +284,14 @@ func TestMoveToAnotherServer(t *testing.T) {
 		t.Error("the reviewer is gone", err)
 	} else if key, err := m.From.Box.Open(ReviewerLabel(reviewer.WorkspaceID), reviewer.KeyEnc); err != nil || string(key) != "sk-here" {
 		t.Errorf("the key of the reviewer: %q, %v", key, err)
+	}
+	cards, err := r.Store.ListCards(ctx, workspaces[0].ID)
+	if err != nil || workspaces[0].Board != 1 || len(cards) != 1 || cards[0].Text != "wrong" {
+		t.Errorf("the board: %+v, %v", cards, err)
+	} else if kept, err := r.Store.GetSource(ctx, cards[0].SourceID); err != nil {
+		t.Error("the connection is gone", err)
+	} else if key, err := m.From.Box.Open(SourceLabel(kept), kept.KeyEnc); err != nil || string(key) != "key-here" {
+		t.Errorf("the key of the connection: %q, %v", key, err)
 	}
 	if n := openAlerts(t, r); n != 0 || len(jobsIn(t, r.Deps, "queued")) != 0 {
 		t.Errorf("%d alerts, jobs %v", n, jobsIn(t, r.Deps, "queued"))

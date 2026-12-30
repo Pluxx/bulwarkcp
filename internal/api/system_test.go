@@ -8,6 +8,8 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
+	"io"
 	"maps"
 	"math/big"
 	"net"
@@ -32,7 +34,7 @@ import (
 	"bulwarkcp/internal/store/db"
 )
 
-// systemAgent answers each operation with a fixed output.
+// systemAgent answers each operation with a fixed output or what a function makes of the input. An io error hangs up without an answer.
 type systemAgent struct {
 	mu     sync.Mutex
 	output map[string]any
@@ -62,6 +64,14 @@ func (a *systemAgent) serve(conn net.Conn) {
 	a.calls[req.Op]++
 	res := proto.Response{Done: true, Output: json.RawMessage("{}")}
 	if out, ok := a.output[req.Op]; ok {
+		if answer, ok := out.(func(map[string]any) any); ok {
+			in := map[string]any{}
+			_ = json.Unmarshal(req.Input, &in)
+			out = answer(in)
+		}
+		if err, failed := out.(error); failed && errors.Is(err, io.ErrUnexpectedEOF) {
+			return
+		}
 		if e, failed := out.(*proto.Error); failed {
 			res.Error = e
 		} else {

@@ -53,7 +53,7 @@ func (s *Server) GetCoding(ctx context.Context, _ apigen.GetCodingRequestObject)
 		EnoughMemory: status.TotalMB >= coding.MinMemory, AvailableMb: status.AvailableMB, ConsoleMb: limits.Max, MaxAwake: limits.Awake,
 	}
 	for _, w := range workspaces {
-		row := apigen.CodingWorkspace{ID: w.ID, Name: w.Name, State: apigen.CodingWorkspaceState(w.State), LastError: w.LastError, Consoles: []apigen.CodingConsole{}}
+		row := apigen.CodingWorkspace{ID: w.ID, Name: w.Name, State: apigen.CodingWorkspaceState(w.State), LastError: w.LastError, Board: w.Board != 0, Consoles: []apigen.CodingConsole{}}
 		for _, c := range consoles {
 			if c.WorkspaceID == w.ID {
 				one := consoleOut(c, awake[c.ID])
@@ -106,7 +106,7 @@ func consoleState(c *ops.CodingConsole, now int64) apigen.CodingConsoleState {
 	switch {
 	case c.WaitingAt > 0 && c.ActiveAt <= c.WaitingAt+settling:
 		return apigen.CodingConsoleStateWaiting
-	case now-c.ActiveAt <= 2*noteEvery:
+	case now-c.ActiveAt <= 2*noteEvery, c.ActiveAt == 0 && now-c.StartedAt <= 2*noteEvery: // it hasn't been looked at yet
 		return apigen.CodingConsoleStateWorking
 	}
 	return apigen.CodingConsoleStateIdle

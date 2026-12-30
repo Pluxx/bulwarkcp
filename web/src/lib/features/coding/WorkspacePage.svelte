@@ -19,7 +19,7 @@
   import { removeWorkspace } from './remove.ts';
   import { highest } from './usage.ts';
 
-  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', files: 'Files', changes: 'Git changes', clone: 'Clone project', keys: 'Deploy keys', settings: 'Settings', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.', switch: 'Ctrl+Shift+← or → switches between the consoles that are awake, and so does Ctrl+Alt unless your desktop uses it.' });
+  const t = messages('coding.workspace', { coding: 'Agents', add: 'Add console', files: 'Files', board: 'Board', changes: 'Git changes', clone: 'Clone project', keys: 'Deploy keys', settings: 'Settings', remove: 'Delete workspace', consoles: 'Consoles', none: 'No console yet', noneText: 'A console keeps its program running while you are away. Start with a shell to clone a project, or with an agent.', gone: 'This workspace doesn’t exist, or it isn’t ready yet.', switch: 'Ctrl+Shift+← or → switches between the consoles that are awake, and so does Ctrl+Alt unless your desktop uses it.' });
   let { id }: { id: number } = $props();
   // The usage of a subscription changes without an event.
   const query = createQuery(() => ({ ...codingOptions(), refetchInterval: ({ state }) => (state.data?.workspaces.some((one) => one.id === id && awake([one]).length) ? 60_000 : false) }));
@@ -63,6 +63,7 @@
 <PageHeader title={workspace?.name ?? t('coding')} note={highest(workspace?.consoles ?? [])} parents={[{ label: t('coding'), href: '/coding' }]}>
   {#snippet actions()}
     {#if workspace}
+      {#if workspace.board}<a class="btn btn-sm" href="/coding/{id}/board"><Icon name="layout-dashboard" />{t('board')}</a>{/if}
       <a class="btn btn-sm" href="/coding/{id}/files"><Icon name="folder" />{t('files')}</a>
       <a class="btn btn-sm" href="/coding/{id}/changes"><Icon name="git-branch" />{t('changes')}</a>
       <button type="button" class="btn btn-sm" onclick={() => (cloning = true)}><Icon name="download" />{t('clone')}</button>

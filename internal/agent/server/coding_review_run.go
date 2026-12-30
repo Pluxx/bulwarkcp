@@ -17,6 +17,7 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
+	"bulwarkcp/internal/coding"
 )
 
 func init() { Helpers["review"] = reviewHelper }
@@ -179,7 +180,7 @@ func readReview(said []byte, budget int, failed error) (out reviewAnswer, err er
 		return out, proto.Errorf("failed", "The answer of the reviewer can't be read.")
 	}
 	if r.IsError && r.Result != "" {
-		fmt.Fprintln(os.Stderr, plainWords(r.Result, 300))
+		fmt.Fprintln(os.Stderr, coding.PlainWords(r.Result, 300))
 	}
 	switch {
 	case r.Subtype == "error_max_budget_usd":

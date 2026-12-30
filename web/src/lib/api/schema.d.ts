@@ -1974,6 +1974,196 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coding/workspaces/{id}/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tasks of a workspace and the repositories they can come from */
+        get: operations["getBoard"];
+        /** Switch the board of a workspace on or off; its cards stay */
+        put: operations["setBoard"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write down a task. Nothing starts */
+        post: operations["createCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect a repository, only to read its issues. Its key is never shown again */
+        post: operations["createSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect a repository and delete its key; its cards stay */
+        delete: operations["deleteSource"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/sources/{id}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask the repository for its newest open issues; nothing is stored */
+        post: operations["fetchIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/sources/{id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make cards of the chosen issues. Nothing starts */
+        post: operations["importIssues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/cards/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A task with its whole text */
+        get: operations["getCard"];
+        /** Change a task that has not started */
+        put: operations["updateCard"];
+        post?: never;
+        /** Delete a task that is not at work */
+        delete: operations["deleteCard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/cards/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Give the task to its agent, in a new conversation. Needs the version that was shown */
+        post: operations["startCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/cards/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a task as done and put its console to sleep */
+        post: operations["finishCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/cards/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a task back to those that have not started, and its console to sleep */
+        post: operations["reopenCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/cards/{id}/proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where a person can open a pull request for the branch of a task */
+        get: operations["getProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coding/workspaces/{id}/reviewer": {
         parameters: {
             query?: never;
@@ -5682,12 +5872,135 @@ export interface components {
         ProjectKeyInput: {
             name: string;
         };
+        Board: {
+            enabled: boolean;
+            cards: components["schemas"]["BoardCard"][];
+            sources: components["schemas"]["BoardSource"][];
+        };
+        BoardInput: {
+            enabled: boolean;
+        };
+        BoardCard: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            tool: string;
+            folder: string;
+            /**
+             * @description started: its console says whether the agent is at work or waits
+             * @enum {string}
+             */
+            state: "todo" | "started" | "done";
+            /** Format: int64 */
+            version: number;
+            /**
+             * Format: int64
+             * @description 0: never started. The console can be gone
+             */
+            console_id: number;
+            /** @description Of the issue, whose text is from somebody else; empty: written here */
+            link: string;
+            /** @description The issue has parts that its own page does not show */
+            hidden: boolean;
+            /** @description The issue was too long and lost its end */
+            cut: boolean;
+            /** Format: int64 */
+            created_at: number;
+            /** Format: int64 */
+            started_at: number;
+            /** Format: int64 */
+            done_at: number;
+        };
+        BoardCardText: {
+            card: components["schemas"]["BoardCard"];
+            text: string;
+            /** @description Exactly what the agent gets */
+            task: string;
+        };
+        CardInput: {
+            title: string;
+            text: string;
+            tool: string;
+            folder: string;
+        };
+        CardChange: {
+            /** Format: int64 */
+            version: number;
+            title: string;
+            text: string;
+            tool: string;
+            folder: string;
+        };
+        CardVersion: {
+            /** Format: int64 */
+            version: number;
+        };
+        CardStarted: {
+            /** Format: int64 */
+            console_id: number;
+        };
+        Proposal: {
+            /** @description Page of the connected repository; empty: no connection, or the branch is the main one */
+            url: string;
+            branch: string;
+        };
+        BoardSource: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["SourceKind"];
+            host: string;
+            project: string;
+            folder: string;
+            has_key: boolean;
+        };
+        /** @enum {string} */
+        SourceKind: "github" | "gitlab";
+        SourceInput: {
+            kind: components["schemas"]["SourceKind"];
+            /** @description github.com, gitlab.com or a server of one's own */
+            host: string;
+            /** @description Such as shop/website */
+            project: string;
+            folder: string;
+            /** @description Only for reading issues; empty: a public repository */
+            key?: string;
+        };
+        BoardIssue: {
+            /** Format: int64 */
+            number: number;
+            title: string;
+            author: string;
+            link: string;
+            /** Format: int64 */
+            created_at: number;
+            /**
+             * Format: int64
+             * @description The card that exists already; 0: none
+             */
+            card_id: number;
+        };
+        IssueList: {
+            issues: components["schemas"]["BoardIssue"][];
+            /** @description There are or may be older ones */
+            more: boolean;
+        };
+        ImportInput: {
+            numbers: number[];
+            tool: string;
+        };
+        ImportResult: {
+            added: number;
+            /** @description Why it stopped; empty: all are there */
+            problem: string;
+        };
         CodingWorkspace: {
             /** Format: int64 */
             id: number;
             name: string;
             /** @enum {string} */
             state: "pending" | "ready" | "failed" | "deleting";
+            /** @description It has a board of tasks */
+            board: boolean;
             last_error: string;
             consoles: components["schemas"]["CodingConsole"][];
         };
@@ -12871,6 +13184,340 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitDiff"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Board"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardInput"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCard"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardSource"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    importIssues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardCardText"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardChange"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardVersion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardStarted"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    reopenCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
                 };
             };
             default: components["responses"]["Error"];

@@ -56,6 +56,7 @@ One word per thing, in every text of the interface:
 | Site name | short name of a site, also its folder and user on the server | system name |
 | Variables | of a site or stack | environment, env |
 | Stack | one running Docker app with its containers | Docker stack, project |
+| Task | what an agent should do: a card of the board, or a planned one | card, ticket |
 | Module | a script that an owner adds and that gives stacks a page (the LLM Module is a package) | plugin, extension |
 | App | what the catalogue offers, and a site that runs its own server | |
 | Notification channel | where alerts are sent; "channel" once that is clear | notifications |
@@ -93,6 +94,8 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
 - **Changes that can lock people out** (firewall, SSH) run on trial (`lib/trial.svelte.ts`, `Countdown.svelte`): the dialog says what happens and for whom, then a
   countdown runs with one button to keep the change. Nothing done means the old settings return. A reload doesn't end the trial.
 - **Features that are off** are not shown at all: no greyed-out navigation, no advertising. Only their switch explains them. The one exception is Terminal, which people who can switch it on always see.
+- **Board** (`features/coding/board`): columns are sections with a count and a sentence when they are empty, below each other on a phone with a link to what waits. A card opens a dialog
+  and moves only by its buttons. Text of somebody else stands in full, as plain text, below a warning that says so, before anything can start with it.
 - **Sidebar:** its switch sits at the top left and stays there; below the name is the version. Narrow shows only icons, at the same height as before.
 - **Tooltips:** never the `title` of HTML, which comes late and not for the keyboard. Icon buttons with an `aria-label` have one by themselves; elsewhere spread `tip(text)`
   from `ui/tip.ts`, or set `data-tip` when it only repeats a text that may be cut off. Nothing important may be found in a tooltip alone: touch has none.

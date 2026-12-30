@@ -3,6 +3,18 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.36 (unreleased)
+
+### General
+- Board for coding workspaces: write down tasks or take them from issues of GitHub and GitLab, also from a server of your own. One click gives a task to its agent, and the board shows which one is at work, which one waits for you and what is done. Off by default; switch it on in the settings of a workspace
+
+### Changes
+- No task starts by itself. You see the whole text first, with a warning if it comes from somebody else or has parts that the page of the issue doesn't show
+- Two tasks never work in the same folder. A task can get a branch and a folder of its own instead
+- The panel only reads issues, and only when you click. Public repositories need no key
+- The link for a pull request leads to the repository that you connected, no matter what the project itself says
+- Backups of the panel leave boards and the keys of their connections out
+
 ## 0.1.35 (2026-12-30)
 
 ### General

@@ -6,6 +6,7 @@ import { assistantHandlers } from './assistant.ts';
 import { terminalHandlers } from './terminal.ts';
 import { benchmark } from './benchmark.ts';
 import { backupHandlers } from './backups.ts';
+import { boardHandlers } from './board.ts';
 import { codingHandlers } from './coding.ts';
 import type { FileTree } from './sites.ts';
 import { careHandlers, catalogOf } from './care.ts';
@@ -435,6 +436,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   ...historyHandlers,
   ...terminalHandlers,
   ...codingHandlers,
+  ...boardHandlers,
   ...careHandlers,
   ...dailyServerHandlers,
   ...driveHandlers,

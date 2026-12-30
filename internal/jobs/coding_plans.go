@@ -114,6 +114,10 @@ func startCodingRun(ctx context.Context, r *Run, a CodingRunArgs) error {
 		r.Result = wasAwake // before the end is stored, which would hit the person or run that is at work there
 		return nil
 	}
+	if held, err := FolderHeld(ctx, r.Store.Queries, c.WorkspaceID, c.Folder); err != nil || held {
+		r.Result = "A task of the board is at work in this folder, so the planned one was not started"
+		return err
+	}
 	start := ops.CodingConsoleStartIn{ID: c.ID, Workspace: c.Workspace, Tool: c.Tool, Folder: c.Folder, SleepMinutes: int(c.SleepMinutes), Task: p.Task}
 	// The end is stored first: the start can succeed without an answer that arrives here.
 	stopAt := now.Add(time.Duration(p.LimitMinutes) * time.Minute).Unix()

@@ -12,8 +12,18 @@ export const codingOptions = () => queryOptions({ queryKey: keys.coding, queryFn
 
 export const reviewerOptions = (id: number) => queryOptions({ queryKey: keys.workspaceReviewer(id), queryFn: () => ok(api.GET('/coding/workspaces/{id}/reviewer', { params: { path: { id } } })) });
 
+export const boardOptions = (workspace: number) => queryOptions({ queryKey: keys.boards.one(workspace), queryFn: () => ok(api.GET('/coding/workspaces/{id}/board', { params: { path: { id: workspace } } })) });
+
+/** Read anew whenever somebody opens it, and not while they read. */
+export const cardOptions = (id: number) => queryOptions({ queryKey: keys.card(id), queryFn: () => ok(api.GET('/coding/cards/{id}', { params: { path: { id } } })), staleTime: 0, gcTime: 0 });
+
+export const repositoriesOptions = (workspace: number) => queryOptions({ queryKey: keys.workspaceGit(workspace, 'projects'), queryFn: () => ok(api.GET('/coding/workspaces/{id}/git', { params: { path: { id: workspace } } })) });
+
+export const gitStatusOptions = (workspace: number, folder: string) =>
+  queryOptions({ queryKey: keys.workspaceGit(workspace, 'status', folder), queryFn: () => ok(api.GET('/coding/workspaces/{id}/git/status', { params: { path: { id: workspace }, query: { folder } } })) });
+
 export const isReady = ({ version, builtin }: Tool) => builtin || version !== '';
-const toolName = (tools: Tool[], id: string) => tools.find((tool) => tool.id === id)?.name ?? id;
+export const toolName = (tools: Tool[], id: string) => tools.find((tool) => tool.id === id)?.name ?? id;
 export const awake = (workspaces: Workspace[]) => workspaces.flatMap(({ consoles }) => consoles).filter((console) => console.awake);
 export const waiting = (workspaces: Workspace[]) => awake(workspaces).filter(({ state }) => state === 'waiting');
 /** The chosen title, else program and folder; "." is the folder of all projects. */

@@ -13,7 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
-	"unicode"
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
@@ -284,14 +283,14 @@ func (r *reviewRelay) run(from io.Reader, to io.Writer) error {
 func cleanFindings(all []ops.ReviewFinding, sent map[string]bool) []ops.ReviewFinding {
 	out := []ops.ReviewFinding{}
 	for _, f := range all {
-		if f.Problem = plainWords(f.Problem, maxProblemRunes); f.Problem == "" || len(out) == maxFindings {
+		if f.Problem = coding.PlainWords(f.Problem, maxProblemRunes); f.Problem == "" || len(out) == maxFindings {
 			continue
 		}
 		f.File = strings.TrimPrefix(strings.TrimPrefix(f.File, reviewWork+"/"), "./")
 		if inside, ok := strings.CutPrefix(f.File, "src/"); ok && sent[inside] && !sent[f.File] { // a project can have a folder of this name, too
 			f.File = inside
 		}
-		if !sent[f.File] || plainWords(f.File, len(f.File)) != f.File { // else it would be a second field for any text
+		if !sent[f.File] || coding.PlainWords(f.File, len(f.File)) != f.File { // else it would be a second field for any text
 			f.File = ""
 		}
 		if f.Line < 0 || f.Line > 10_000_000 || f.File == "" {
@@ -303,25 +302,6 @@ func cleanFindings(all []ops.ReviewFinding, sent map[string]bool) []ops.ReviewFi
 		out = append(out, f)
 	}
 	return out
-}
-
-// plainWords drops what a person can't see but another model would read.
-func plainWords(s string, most int) string {
-	s = strings.Map(func(r rune) rune {
-		switch {
-		case r == '\n':
-			return r
-		case r == '\t' || unicode.In(r, unicode.Zl, unicode.Zp):
-			return ' '
-		case r == unicode.ReplacementChar || unicode.In(r, unicode.Cc, unicode.Cf, unicode.Co, unicode.Cs, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point):
-			return -1
-		}
-		return r
-	}, strings.ToValidUTF8(s, ""))
-	if runes := []rune(s); len(runes) > most {
-		s = string(runes[:most]) + "…"
-	}
-	return strings.TrimSpace(s)
 }
 
 func writeReviewEnd(to io.Writer, end reviewEnd) error {

@@ -16,6 +16,9 @@ const PAGES: [string, string, Start?][] = [
   ['backups without a target', '/docker/1?tab=backups', { scripts: 'untargeted' }],
   ['no modules', '/system/components?tab=modules', { scripts: 'none' }],
   ['coding switched off', '/coding', { features: 'none' }],
+  ['board of tasks', '/coding/1/board', { board: '1' }],
+  ['settings with a board', '/coding/1/settings', { board: '1' }],
+  ['board switched off', '/coding/1/board'],
   ['docker switched off', '/docker', { features: 'none' }],
   ['not found', '/nothing/here'],
 ];
