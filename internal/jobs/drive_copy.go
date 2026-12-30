@@ -111,7 +111,7 @@ func (c *driveCopy) run(ctx context.Context) error {
 		chosen[path.Dir(p)] = append(chosen[path.Dir(p)], path.Base(p))
 	}
 	for _, folder := range slices.Sorted(maps.Keys(chosen)) {
-		entries, err := c.list(ctx, folder)
+		list, err := c.list(ctx, folder)
 		if err != nil {
 			if err := c.failed(ctx, "A folder of the drive", err); err != nil {
 				return err
@@ -119,13 +119,13 @@ func (c *driveCopy) run(ctx context.Context) error {
 			continue
 		}
 		for _, name := range chosen[folder] {
-			i := slices.IndexFunc(entries, func(e ops.DriveEntry) bool { return e.Name == name })
+			i := slices.IndexFunc(list.Entries, func(e ops.DriveEntry) bool { return e.Name == name })
 			if i < 0 {
 				c.failures++
-				c.Printf("%s is not in the drive any more, or its name occurs twice", strconv.Quote(name))
+				c.Printf("%s is not in the drive any more, its name occurs twice, or its folder has too many entries", strconv.Quote(name))
 				continue
 			}
-			if err := c.visit(ctx, entries[i], path.Join(folder, name), c.args.Folder, 0); err != nil {
+			if err := c.visit(ctx, list.Entries[i], path.Join(folder, name), c.args.Folder, 0); err != nil {
 				return err
 			}
 		}
@@ -197,11 +197,19 @@ func (c *driveCopy) folder(ctx context.Context, from, target string, depth int) 
 		return c.failed(ctx, target, err)
 	}
 	c.made++
-	entries, err := c.list(ctx, from)
+	list, err := c.list(ctx, from)
 	if err != nil {
 		return c.failed(ctx, target, err)
 	}
-	for _, e := range entries {
+	if list.Truncated {
+		c.failures++
+		c.Printf("A folder has too many entries to list them all. The rest was not copied")
+	}
+	if list.Twice > 0 {
+		c.skipped += list.Twice
+		c.Printf("%d names occur more than once in a folder of the drive and were left out. Rename them there", list.Twice)
+	}
+	for _, e := range list.Entries {
 		if err := c.visit(ctx, e, path.Join(from, e.Name), target, depth+1); err != nil {
 			return err
 		}
@@ -247,25 +255,13 @@ func (c *driveCopy) onDrive(ctx context.Context, call func(db.Drife, ops.CloudAc
 	})
 }
 
-func (c *driveCopy) list(ctx context.Context, folder string) ([]ops.DriveEntry, error) {
-	var out ops.DriveListOut
-	err := c.onDrive(ctx, func(drive db.Drife, account ops.CloudAccount) (string, error) {
+func (c *driveCopy) list(ctx context.Context, folder string) (out ops.DriveListOut, err error) {
+	err = c.onDrive(ctx, func(drive db.Drife, account ops.CloudAccount) (string, error) {
 		var err error
 		out, err = c.Agent.DriveList(ctx, ops.DriveListIn{Kind: drive.Kind, Account: account, Path: folder})
 		return out.Token, err
 	})
-	if err != nil {
-		return nil, err
-	}
-	if out.Truncated {
-		c.failures++
-		c.Printf("A folder has too many entries to list them all. The rest was not copied")
-	}
-	if out.Twice > 0 {
-		c.skipped += out.Twice
-		c.Printf("%d names occur more than once in a folder of the drive and were left out. Rename them there", out.Twice)
-	}
-	return out.Entries, nil
+	return out, err
 }
 
 func (c *driveCopy) skip(target, why string) error {

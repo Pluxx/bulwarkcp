@@ -289,7 +289,11 @@ func (w *Worker) execute(ctx context.Context, job db.Job) {
 		job.State, job.Error = "failed", err.Error()
 	}
 	w.finish(job)
-	measureAfter(ctx, w.Deps, job)
+	if !stopped { // canceling a copy must not cancel its measurement
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), measureLimit)
+		defer cancel()
+		measureAfter(ctx, w.Deps, job)
+	}
 }
 
 const (

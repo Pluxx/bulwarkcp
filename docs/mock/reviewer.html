@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reviewer for a workspace</title>
+<meta name="claude:search" content="Clickable mock-up of a reviewer for coding agents in a hosting panel: switch on a reviewer, have changes checked, watch it work, send findings to the agent, and a later project board. A quiet white interface with a dark sidebar and dark red marks. Also called agent studio prototype.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eff1f4,#0e1013);--sheet:light-dark(#fff,#181b20);--two:light-dark(#f6f7f9,#1e2127);--three:light-dark(#eaecef,#292d35);--line:light-dark(#e0e3e8,#2c3038);--edge:light-dark(#7d8592,#7f8896);--ink:light-dark(#14171c,#eceef1);--muted:light-dark(#474e5a,#b6bcc6);--fill:light-dark(#1b1f27,#eceef1);--onfill:light-dark(#fff,#14171c);--mark:light-dark(#b3203a,#f0627a);--soft:light-dark(#f8ebee,#3a1f27);--bad:light-dark(#c1121f,#ff9a9a);--warn:light-dark(#8a4600,#f2b65c);--good:light-dark(#17692f,#86d98f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans",system-ui,sans-serif;overflow-x:clip}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.tour{background:var(--mark);color:light-dark(#fff,#14171c);padding:10px 16px;display:flex;gap:8px 16px;align-items:center;flex-wrap:wrap}
+.tour p{margin:0;flex:1 1 300px}.tour button{background:none;border:1px solid currentColor;border-radius:4px;min-height:40px;padding:0 14px;cursor:pointer}
+.app{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:calc(100vh - 62px)}
+.side{background:#14171c;color:#eceef1;padding:16px 10px}.side b{display:flex;gap:10px;align-items:center;padding:0 8px 18px;font-size:16px}
+.side span{display:block;padding:8px 10px;border-radius:4px;color:#b6bcc6}.side .on{background:#292d35;color:#fff}
+main{padding:20px clamp(14px,3vw,32px) 60px;max-width:1120px;width:100%}
+.crumb{color:var(--muted);font-size:13px}h1{font-size:22px;line-height:1.2;margin:2px 0 14px}h2{font-size:15px;margin:0}
+p{margin:0}.muted{color:var(--muted)}.small{font-size:13px}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:18px}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;cursor:pointer;white-space:nowrap;flex:none;color:var(--muted);min-height:44px}
+nav [aria-current]{border-color:var(--mark);color:var(--ink);font-weight:600}nav button:focus-visible{outline-offset:-2px}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:5px;box-shadow:0 1px 3px #0001;padding:16px;margin-bottom:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1 1 220px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.two .card{margin:0;display:flex;flex-direction:column;gap:10px;align-items:flex-start}.two .card p{flex:1}
+.btn{border:1px solid var(--edge);background:var(--sheet);border-radius:4px;min-height:38px;padding:0 14px;cursor:pointer}.btn:hover{background:var(--three)}
+.main{background:var(--fill);color:var(--onfill);border-color:var(--fill)}.main:hover{background:var(--fill);opacity:.88}
+.btn[disabled]{opacity:.5;cursor:default}
+.state{font-weight:600;font-size:13px}.good{color:var(--good)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.term{background:#0e1013;color:#dfe3e8;border-radius:5px;padding:14px;font:13px/1.6 "Noto Sans Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;min-height:230px}
+.term i{color:#f7b6c1;font-style:normal}.term u{color:#9da5b1;text-decoration:none}
+.busy{background:var(--soft);border-radius:5px;padding:10px 14px;margin-bottom:12px}
+ul{list-style:none;margin:0;padding:0}.files li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font:13px/1.5 "Noto Sans Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.find li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--mark)}code{font:13px "Noto Sans Mono",ui-monospace,monospace;overflow-wrap:anywhere}
+.board{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}
+.col{background:var(--three);border-radius:5px;padding:10px;min-height:220px}.col h2{margin-bottom:10px}.col .card{padding:12px;margin-bottom:10px;font-size:14px}.wait{border-color:var(--warn)}
+dialog{border:1px solid var(--line);border-radius:6px;background:var(--sheet);color:var(--ink);padding:20px;width:min(520px,calc(100vw - 24px));box-shadow:0 20px 60px #0006}dialog::backdrop{background:#0008}
+dialog label,summary{display:block;font-weight:600;margin:14px 0 4px}summary{cursor:pointer}summary::before{content:'▸ '}[open]>summary::before{content:'▾ '}#other{margin-top:6px}dialog select,dialog input,dialog textarea{width:100%;border:1px solid var(--edge);border-radius:4px;background:var(--sheet);min-height:42px;padding:8px 10px;font-size:16px}
+dialog .row{justify-content:flex-end;margin-top:18px}.gone{background:var(--two);border-radius:4px;padding:10px 12px;margin-top:14px;font-size:13px}
+.toast{position:fixed;right:16px;bottom:16px;left:16px;margin-left:auto;max-width:380px;background:var(--fill);color:var(--onfill);padding:12px 16px;border-radius:5px}.toast:empty{display:none}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}.col{min-height:0}.col:nth-child(4){order:-1}.app{display:block}.side{padding:10px 12px}.side b{padding:0}.side span{display:none}.btn{min-height:44px}}
+</style>
+</head>
+<body>
+<div class="tour"><p id="hint" aria-live="polite"></p><button id="reset">Start again</button></div>
+<div class="app">
+<aside class="side"><b><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#b3203a"/><path d="M6 6h14v7h2v9H6z" fill="#fff"/><path d="M10 9h6v3h-6zM10 15h8v4h-8z" fill="#d9667a"/></svg>BulwarkCP</b><span>Dashboard</span><span>Sites</span><span>Databases</span><span class="on">Agents</span><span>Backups</span><span>Settings</span></aside>
+<main>
+<div class="crumb">Agents</div><h1>Workspace “shop”</h1>
+<nav id="tabs" aria-label="Workspace"></nav>
+<div id="view"></div>
+<p class="small muted">Mock-up with sample content. Nothing here is connected to a server.</p>
+</main></div>
+<dialog id="setup" aria-labelledby="st"><form method="dialog"><h2 id="st"></h2><p class="muted small" id="sd"></p>
+<label for="tool">Who helps?</label><select id="tool"><option value="OpenCode">OpenCode</option><option value="Claude Code">Claude Code</option></select>
+<p class="small muted" id="other">A different maker than your agent finds more: this workspace works with Claude Code.</p>
+<label for="key">API key</label><input id="key" type="password" autocomplete="off" placeholder="Nothing needed in this mock-up" aria-describedby="keyh"><p class="small muted" id="keyh">Stored encrypted and never shown again. It is billed by use, apart from a subscription.</p><p class="gone"><b>What leaves the server:</b> a copy of the project and its changes goes to <span id="firm">OpenCode Go</span>. Files with passwords (<code>.env</code>), keys and everything Git ignores stay here.</p>
+<details><summary>More settings</summary><label for="mins">Longest time</label><select id="mins"><option>5 minutes</option><option selected>10 minutes</option><option>20 minutes</option></select><label for="calls">At most each day</label><select id="calls"><option>10 calls</option><option selected>20 calls</option><option>50 calls</option></select><label for="ins">What it should look for</label><textarea id="ins" rows="3">Mistakes that break something, security holes, missing tests. No remarks on style.</textarea></details>
+<div class="row"><button class="btn" value="no">Cancel</button><button class="btn main" value="yes">Switch on</button></div></form></dialog>
+<dialog id="send" aria-labelledby="se"><form method="dialog"><h2 id="se">Send to the agent</h2><p class="muted small">This text goes into the console “Claude Code”. You can change it first.</p><label for="msg">Message</label><textarea id="msg" rows="8"></textarea><div class="row"><button class="btn" value="no">Cancel</button><button class="btn main" value="yes">Send</button></div></form></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>{
+const $=i=>document.getElementById(i),V=$('view')
+const roles={reviewer:['Reviewer','Reads what changed and names mistakes. It can’t change anything.']}
+const finds=[['bad','Serious','src/Cart.php, line 48','A negative number of items is accepted, so the total can go below zero.'],['warn','Medium','src/Coupon.php, line 21','A coupon that has expired today is still valid until midnight UTC, not in the shop’s time zone.'],['warn','Medium','tests/CartTest.php','No test covers an empty cart.']]
+const start=()=>({tab:'helpers',on:{},run:0,done:0,sent:0,picked:[0,1],board:[['Newsletter sign-up','To do'],['Faster product search','To do'],['Coupons in the cart','At work'],['Order email in Dutch','In check'],['Delete old carts','Waits for you'],['New footer','Done']]})
+let s=start(),timer,role
+const tabs={consoles:'Consoles',changes:'Git changes',helpers:'Reviewer',board:'Board (later)'}
+const say=t=>{$('toast').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('toast').textContent='',4500)}
+const busy=()=>s.run?`<div class="busy row"><span class="grow"><b>Reviewer</b> reads 3 changed files · <span id="clock">0:0${s.run}</span></span><button class="btn" data-do="stop">Stop</button></div>`:''
+const hint=()=>s.tab==='board'?'Later step: you start a card with one click; whatever waits for you stands out.':!s.on.reviewer?'1 of 4: switch on the Reviewer.':s.run?'3 of 4: it works by itself. You could close the page.':!s.done?'2 of 4: open “Git changes” and have the changes checked.':!s.sent?'4 of 4: read what was found and send it to the agent.':'Done. Have a look at the board too: a later step.'
+const views={
+helpers:()=>`<div class="two">${Object.entries(roles).map(([k,[n,d]])=>`<section class="card"><div class="row" style="width:100%"><h2 class="grow">${n}</h2>${s.on[k]?'<span class="state good">✓ On</span>':'<span class="state muted">Off</span>'}</div><p class="muted">${d}</p>${s.on[k]?`<span class="small">${s.on[k]} · ${k==='reviewer'&&(s.done||s.run)?1:0} of 20 calls today</span><div class="row"><button class="btn" data-set="${k}">Change</button><button class="btn" data-off="${k}">Switch off</button></div>`:`<button class="btn ${k==='reviewer'?'main':''}" data-set="${k}">Switch on</button>`}</section>`).join('')}</div><br>${s.on.reviewer?`<section class="card"><h2>How it is used</h2><p class="muted">Press “Have it checked” under Git changes. The reviewer reads a copy of the project and hands you a list.</p></section>`:''}${s.done?`<section class="card row"><span class="grow"><b>Last check</b><br><span class="small muted">Today, 14:32 · 3 findings</span></span><button class="btn" data-tab="changes">Open</button></section>`:''}`,
+changes:()=>`${busy()}<section class="card"><div class="row"><div class="grow"><h2>3 changed files</h2><span class="small muted">Branch coupons · not pushed yet</span></div>${s.on.reviewer?`<button class="btn ${s.done?'':'main'}" data-do="check" ${s.run?'disabled':''}>${s.done?'Check again':'Have it checked'}</button>`:'<button class="btn" data-tab="helpers">Set up a reviewer</button>'}<button class="btn">Commit</button></div><br><ul class="files"><li><span class="warn">changed</span>src/Cart.php</li><li><span class="good">new</span>src/Coupon.php</li><li><span class="warn">changed</span>tests/CartTest.php</li></ul></section>${s.done?`<section class="card"><div class="row"><div class="grow"><h2>3 findings</h2><span class="small muted">${s.on.reviewer||'OpenCode'} · 1 min 12 s</span></div><button class="btn ${s.sent?'':'main'}" data-do="send" ${s.picked.length?'':'disabled'}>Send ${s.picked.length} to the agent</button></div><br><ul class="find">${finds.map(([c,w,f,t],i)=>`<li><input type="checkbox" id="f${i}" data-pick="${i}" ${s.picked.includes(i)?'checked':''}><label for="f${i}"><span class="state ${c}">${w}</span> <code>${f}</code><br>${t}</label></li>`).join('')}</ul><p class="small muted">A reviewer misses things and is sometimes wrong. A check without findings is no proof.</p></section>`:''}`,
+consoles:()=>`${busy()}<section class="card"><div class="row"><h2 class="grow">Claude Code</h2><span class="state good">● Awake</span></div><br><div class="term"><u>&gt; Add coupons to the cart</u>
+I added the class Coupon and use it in Cart.
+Tests: 14 passed.
+${s.sent?`
+<u>&gt; A second model says the following …</u>
+I correct the negative number first and add a test for it.`:''}</div></section>`,
+board:()=>`<div class="board">${['To do','At work','In check','Waits for you','Done'].map(c=>`<section class="col"><h2>${c}</h2>${s.board.map(([n,w],i)=>w!==c?'':`<div class="card ${c==='Waits for you'?'wait':''}">${n}${c==='To do'?`<br><br><button class="btn" data-go="${i}">Start</button>`:c==='Waits for you'?`<br><span class="small warn">Built and checked, no findings</span><br><br><button class="btn main" data-ok="${i}">Accept</button>`:c==='In check'?'<br><span class="small muted">Reviewer, round 1 of 2</span>':c==='At work'?'<br><span class="small muted">Claude Code · 6 min</span>':''}</div>`).join('')}</section>`).join('')}</div>`}
+const draw=()=>{const f=document.activeElement?.id;$('tabs').innerHTML=Object.entries(tabs).map(([k,n])=>`<button id="t-${k}" data-tab="${k}" ${s.tab===k?'aria-current="page"':''}>${n}</button>`).join('');V.innerHTML=views[s.tab]();$('hint').textContent=hint();if(f)$(f)?.focus()}
+const tick=()=>{s.run++;if(s.run>6){clearInterval(timer);s.run=0;s.done=1;say('The reviewer is done: 3 findings.');draw()}else if($('clock'))$('clock').textContent='0:0'+s.run}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset
+if(d.tab){s.tab=d.tab;draw()}
+if(d.set){role=d.set;$('st').textContent=(s.on[role]?'Change: ':'Switch on: ')+roles[role][0];$('sd').textContent=roles[role][1];$('setup').returnValue='';$('setup').showModal()}
+if(d.off){delete s.on[d.off];draw()}
+if(d.do==='check'){s.run=1;s.done=0;s.sent=0;clearInterval(timer);timer=setInterval(tick,900);draw()}
+if(d.do==='stop'){clearInterval(timer);s.run=0;say('Stopped. Nothing was changed.');draw()}
+if(d.do==='send'){$('msg').value='A second model says the following about your changes. Check each point before you change something:\n'+s.picked.map(i=>`- ${finds[i][2]}: ${finds[i][3]}`).join('\n');$('send').returnValue='';$('send').showModal()}
+if(d.go){s.board[d.go][1]='At work';say('Started. The agent works in a branch of its own.');draw()}
+if(d.ok){s.board[d.ok][1]='Done';say('Accepted and merged.');draw()}
+if(b.id==='reset'){clearInterval(timer);s=start();draw()}})
+document.addEventListener('change',e=>{const i=e.target.dataset.pick;if(i!==undefined){s.picked=e.target.checked?[...s.picked,+i].sort():s.picked.filter(x=>x!==+i);draw()}
+if(e.target.id==='tool'){const c=e.target.value==='Claude Code';$('firm').textContent=c?'Anthropic':'OpenCode Go';$('other').textContent=c?'The same maker as your agent: it may overlook the same things.':'A different maker than your agent finds more: this workspace works with Claude Code.'}})
+$('setup').addEventListener('close',()=>{if($('setup').returnValue==='yes'){s.on[role]=$('tool').value;say(roles[role][0]+' is on.');draw()}})
+$('send').addEventListener('close',()=>{if($('send').returnValue==='yes'){s.sent=1;s.tab='consoles';say('Sent to Claude Code.');draw()}})
+draw()
+}</script>
+</body>
+</html>

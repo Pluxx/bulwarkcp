@@ -29,6 +29,8 @@ type fakeDrive struct {
 	fetched, made []string
 	deleted       []string
 	before        func(path string) error // of each fetch
+	cut           string                  // the folder with too many entries
+	twice         map[string]int
 }
 
 func newFakeDrive(agent *opsAgent) *fakeDrive {
@@ -38,7 +40,7 @@ func newFakeDrive(agent *opsAgent) *fakeDrive {
 		if !ok {
 			return nil, proto.Errorf("not_found", "no such folder")
 		}
-		return ops.DriveListOut{Entries: entries}, nil
+		return ops.DriveListOut{Entries: entries, Truncated: f.cut == in["path"], Twice: f.twice[in["path"].(string)]}, nil
 	})
 	agent.on("drive.fetch", func(in map[string]any) (any, error) {
 		if f.before != nil {
@@ -168,6 +170,44 @@ func TestDriveCopy(t *testing.T) {
 	d.args.Overwrite = false
 	if err := d.copy(t, "old.txt"); err == nil || d.r.Result != "0 copied, 1 skipped, 0 failed" {
 		t.Error("nothing was copied", err)
+	}
+}
+
+// The folder around a chosen file is read only to find it.
+func TestDriveCopyCountsOnlyWhatWasChosen(t *testing.T) {
+	d := newDriveTest(t)
+	d.drive.folders["."], d.drive.folders["web"] = []ops.DriveEntry{folder("web"), file("a.txt")}, []ops.DriveEntry{file("b.txt")}
+	d.drive.cut, d.drive.twice = ".", map[string]int{".": 2, "web": 1}
+	if err := d.copy(t, "a.txt"); err != nil || d.r.Result != "1 copied, 0 skipped, 0 failed" {
+		t.Error(d.r.Result, err)
+	}
+	d.drive.cut = "web"
+	if err := d.copy(t, "web"); err == nil || d.r.Result != "1 copied, 1 skipped, 1 failed" {
+		t.Error(d.r.Result, err)
+	}
+}
+
+func TestCanceledDriveCopyIsMeasured(t *testing.T) {
+	d := newDriveTest(t)
+	server := newQuotas(t, d.agent)
+	server.folder["shop"] = 7 << 20
+	d.drive.folders["."] = []ops.DriveEntry{file("a.txt")}
+	args := d.args
+	args.Paths = []string{"a.txt"}
+	sealed, err := d.r.Box.SealJSON(argsLabel, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		cause error
+		want  int64
+	}{{context.Canceled, 0}, {errCanceled, 7 << 20}} { // the end of the worker, and a person
+		ctx, cancel := context.WithCancelCause(t.Context())
+		d.drive.before = func(string) error { cancel(c.cause); return nil }
+		(&Worker{Deps: d.r.Deps}).execute(ctx, db.Job{ID: d.r.Job.ID, Kind: DriveCopyKind, ArgsEnc: sealed, SiteID: &d.args.SiteID})
+		if site, err := d.r.Store.GetSite(t.Context(), d.args.SiteID); err != nil || site.DiskBytes != c.want {
+			t.Errorf("%v: %d bytes, %v", c.cause, site.DiskBytes, err)
+		}
 	}
 }
 

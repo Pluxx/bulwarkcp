@@ -5,6 +5,7 @@
 #   points list             <number> <time> <reason> per line, newest first
 #   points restore <number> brings the files back; what is there now becomes a point first. Commits and branches stay
 # Files that .gitignore leaves out now are neither kept nor touched, even where the point still has them.
+# shellcheck disable=SC2030,SC2031 # the other index is for a subshell
 set -eu
 refs=refs/worktree/bulwarkcp keep=30
 cd "$(git rev-parse --show-toplevel)"
@@ -15,11 +16,20 @@ cd "$(git rev-parse --show-toplevel)"
 
 index=$(git rev-parse --git-path bulwarkcp-index)
 
+# An empty repository inside the project can't be added and is left out. Everything else has to be in.
+add_all() {
+    git add --all --ignore-errors 2>/dev/null && return
+    git diff-files --quiet --ignore-submodules=dirty && [ -z "$(git ls-files -oz --exclude-standard | grep -zv '/$' | head -c 1)" ] || {
+        echo "Some files could not be read." >&2
+        return 1
+    }
+}
+
 create() {
     rm -f "$index" "$index.lock" # left over if the last run was ended
     trap 'rm -f "$index" "$index.lock"' EXIT
     cp "$(git rev-parse --git-path index)" "$index" 2>/dev/null || true # spares reading every file again
-    GIT_INDEX_FILE=$index git add --all
+    (export GIT_INDEX_FILE="$index" && add_all)
     tree=$(GIT_INDEX_FILE=$index git write-tree)
     newest=$(git for-each-ref --count=1 --sort=-refname --format='%(refname)' $refs)
     [ -z "$newest" ] || [ "$(git rev-parse "$newest^{tree}")" != "$tree" ] || return 0
@@ -72,7 +82,7 @@ restore)
         }
     done
     create back
-    git add --all # so that files which came later are known, and go
+    add_all # so that files which came later are known, and go
     now=$(git write-tree)
     # What the point has and the kept files lack may still be there as an ignored file, which nothing would bring back.
     export GIT_INDEX_FILE="$index"

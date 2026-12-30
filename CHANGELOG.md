@@ -3,6 +3,16 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.35 (unreleased)
+
+### General
+- Corrections for coding projects, cloud drives and planned tasks
+
+### Bug fixes
+- Restore points of a coding project: an empty Git repository inside the project no longer keeps every point from being made
+- Copying from a cloud drive: a canceled copy now counts towards the storage of the site at once, and a crowded folder in the drive no longer makes the copy of a single file look failed
+- Planned tasks of coding agents keep their time limit also when the panel is restarted while one begins
+
 ## 0.1.34 (2026-12-30)
 
 ### General

@@ -105,19 +105,24 @@ func startCodingRun(ctx context.Context, r *Run, a CodingRunArgs) error {
 		return nil
 	}
 	start := ops.CodingConsoleStartIn{ID: c.ID, Workspace: c.Workspace, Tool: c.Tool, Folder: c.Folder, SleepMinutes: int(c.SleepMinutes), Task: p.Task}
+	// The end is stored first: the start can succeed without an answer that arrives here.
+	stopAt := now.Add(time.Duration(p.LimitMinutes) * time.Minute).Unix()
+	if err := r.Store.SetCodingPlanStop(ctx, db.SetCodingPlanStopParams{StopAt: stopAt, ConsoleID: c.ID}); err != nil {
+		return err
+	}
 	out, err := r.Agent.CodingConsoleStart(ctx, start)
+	ctx = context.WithoutCancel(ctx) // from here on it may run, and needs its end
+	if !out.Started && (err == nil || ops.ErrorCode(err) != "") {
+		_, clearErr := r.Store.ClaimCodingPlanStop(ctx, db.ClaimCodingPlanStopParams{ConsoleID: c.ID, StopAt: stopAt})
+		if err == nil {
+			r.Result = "The console was awake, so the task was not started"
+		}
+		return errors.Join(err, clearErr)
+	}
 	if err != nil {
 		return err
 	}
-	if !out.Started {
-		r.Result = "The console was awake, so the task was not started"
-		return nil
-	}
-	ctx = context.WithoutCancel(ctx) // from here on it runs, and needs its end
 	n, err := r.Store.MarkConsoleStarted(ctx, c.ID)
-	if err == nil {
-		err = r.Store.SetCodingPlanStop(ctx, db.SetCodingPlanStopParams{StopAt: now.Add(time.Duration(p.LimitMinutes) * time.Minute).Unix(), ConsoleID: c.ID})
-	}
 	// Deleted or switched off meanwhile, and nothing in the panel would show it any more; or without an end.
 	if err != nil || n == 0 || !features.Enabled(ctx, r.Store, codingFeature) {
 		_, stopErr := r.Agent.CodingConsoleStop(ctx, ops.CodingConsoleStopIn{ID: c.ID})

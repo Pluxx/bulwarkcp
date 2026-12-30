@@ -1,10 +1,12 @@
 package jobs
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/features"
 	"bulwarkcp/internal/store/db"
@@ -75,6 +77,32 @@ func TestCodingPlans(t *testing.T) {
 		t.Fatal(calls, saved, err)
 	}
 	awake = false
+	// A refusal leaves no end behind. Without an answer it may run, so it keeps one.
+	works := agent.reply["coding.console_start"]
+	stopAfter := func(ctx context.Context, answer func(map[string]any) (any, error)) int64 {
+		t.Helper()
+		agent.on("coding.console_start", answer)
+		if err := startCodingRun(ctx, r, CodingRunArgs{ConsoleID: c.ID, At: at.Unix()}); err == nil {
+			t.Error("no error")
+		}
+		saved, err := r.Store.GetCodingPlan(t.Context(), c.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved.StopAt
+	}
+	if stop := stopAfter(ctx, func(map[string]any) (any, error) { return nil, proto.Errorf("conflict", "no memory") }); stop != 0 {
+		t.Error("refused, and it has an end:", stop)
+	}
+	gone, cancel := context.WithCancel(ctx)
+	if stop := stopAfter(gone, func(map[string]any) (any, error) {
+		cancel()
+		time.Sleep(50 * time.Millisecond)
+		return ops.CodingConsoleStartOut{Started: true}, nil
+	}); stop == 0 {
+		t.Error("it may run without an end")
+	}
+	agent.on("coding.console_start", works)
 	run(at)
 	saved, err := r.Store.GetCodingPlan(ctx, c.ID)
 	if err != nil || calls["start"] != 1 || saved.StopAt < now.Add(29*time.Minute).Unix() {

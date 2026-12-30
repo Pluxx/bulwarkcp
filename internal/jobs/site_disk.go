@@ -110,6 +110,8 @@ func storeMeasure(ctx context.Context, d *Deps, site db.Site, size int64, kernel
 	return events.Publish(ctx, d.Store, events.Event{Type: "site", SiteID: &site.ID, Data: map[string]any{"id": site.ID}})
 }
 
+const measureLimit = 15 * time.Minute
+
 // measureAfter runs once the job is over, so nobody waits for it. If it fails, the daily measurement makes up for it.
 func measureAfter(ctx context.Context, d *Deps, job db.Job) {
 	// A copy from a drive keeps what it has copied, also when it fails later or is canceled.
