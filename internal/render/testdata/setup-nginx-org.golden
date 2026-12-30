@@ -251,11 +251,17 @@ ExecStartPost=-/usr/lib/bulwarkcp/bulwarkcp-agent ssh-guard
 WantedBy=multi-user.target
 ===== /etc/systemd/system/nftables.service.d/50-bulwarkcp.conf -rw-r--r--
 # Managed by BulwarkCP; changes are overwritten.
-# nftables.service clears all tables, also those of others, each time it starts, reloads or stops.
+# nftables.service clears all tables, also those of others, each time it starts, reloads or stops. The units that load them at boot count
+# as active then and don't run again: "firewall-again" loads the firewall and the blocked networks, if those units are switched on.
 [Service]
+# For the lock of the firewall; the unit makes /etc read-only.
+ReadWritePaths=-/etc/bulwarkcp/firewall
 ExecStartPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecStartPost=-/usr/lib/bulwarkcp/bulwarkcp-agent firewall-again
 ExecReload=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecReload=-/usr/lib/bulwarkcp/bulwarkcp-agent firewall-again
 ExecStopPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/local.nft
+ExecStopPost=-/usr/lib/bulwarkcp/bulwarkcp-agent firewall-again
 ===== /etc/bulwarkcp/nginx/ldb.conf -rw-r--r--
 # Managed by BulwarkCP; changes are overwritten.
 # LDB gets its own cookies only: cookies are shared across ports, and the panel's session must not reach it.

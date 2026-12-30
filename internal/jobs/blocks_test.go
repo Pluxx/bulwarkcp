@@ -52,4 +52,14 @@ func TestBlocks(t *testing.T) {
 	if n := queued(); n != 1 {
 		t.Fatalf("%d jobs for an old list", n)
 	}
+	// It must not bring back the old ones when somebody changes them meanwhile.
+	newer := active
+	newer.Networks = []string{"198.51.100.0/24"}
+	if err := storeBlocks(t.Context(), r.Deps, newer); err != nil {
+		t.Fatal(err)
+	}
+	last = nil
+	if err := applyBlocks(t.Context(), r, blocksArgs{Blocks: active, Expected: &active, Refresh: true}); err != nil || last != nil {
+		t.Fatalf("the refresh undid a change: %v %v", last, err)
+	}
 }

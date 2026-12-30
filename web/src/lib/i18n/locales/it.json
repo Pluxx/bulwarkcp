@@ -3222,7 +3222,10 @@
    "site": "Sito",
    "accountWords": "password 2fa secondo fattore passkey sessioni",
    "logoutWords": "esci disconnetti logout",
-   "close": "Chiudi la ricerca"
+   "close": "Chiudi la ricerca",
+   "recent": "Aperti di recente",
+   "shortcuts": "Scorciatoie da tastiera",
+   "shortcutsWords": "tasti scorciatoie aiuto"
   },
   "shell": {
    "skip": "Vai al contenuto"
@@ -3234,7 +3237,8 @@
    "close": "Chiudi menu",
    "home": "BulwarkCP, panoramica",
    "about": "Informazioni e registro delle modifiche",
-   "version": "Versione"
+   "version": "Versione",
+   "recent": "Aperti di recente"
   },
   "shell.top": {
    "menu": "Apri menu",
@@ -6204,8 +6208,6 @@
    "remove": "Elimina il prompt salvato: {prompt}"
   },
   "coding.push": {
-   "label": "Avvisami quando un agente attende",
-   "waiting": "La attende",
    "help": "Inviato cifrato tramite il servizio push del produttore del Suo browser, e solo ai browser in cui lo attiva. Termina con la disconnessione.",
    "impossible": "Serve un certificato di cui il browser si fida. Su iPhone o iPad aggiunga prima il pannello alla schermata Home.",
    "denied": "Il browser blocca le notifiche di questo pannello. Le consenta nelle impostazioni del sito, accanto all’indirizzo, e riattivi questa opzione."
@@ -6374,6 +6376,34 @@
   "coding.shared": {
    "coding": "Agenti",
    "title": "Impostazioni dello spazio di lavoro"
+  },
+  "notifications": {
+   "title": "Notifiche in questo browser",
+   "text": "Anche quando il pannello è chiuso.",
+   "alerts": "Avvisi",
+   "alertsText": "Avvertimenti e avvisi critici. Quelli silenziati aspettano la fine del silenzio.",
+   "jobs": "Le mie attività",
+   "jobsText": "Quando ne termina una avviata da lei, se è fallita o è durata più di 20 secondi. Non mentre guarda il pannello.",
+   "agents": "Agenti di programmazione che mi aspettano"
+  },
+  "notifications.texts": {
+   "waiting": "La attende",
+   "done": "Terminata",
+   "failed": "Non riuscita"
+  },
+  "coding.pushSwitch": {
+   "label": "Avvisami quando un agente attende"
+  },
+  "shell.shortcuts": {
+   "title": "Scorciatoie da tastiera",
+   "search": "Cerca",
+   "jobs": "Mostra o chiudi le attività",
+   "help": "Questa panoramica",
+   "pages": "Vai a una pagina",
+   "pagesText": "Prema i due tasti uno dopo l’altro.",
+   "single": "Scorciatoie di una o due lettere",
+   "singleText": "Le disattivi se comanda il computer con la voce o preme spesso tasti per errore. Ctrl K funziona sempre.",
+   "actions": "Ovunque"
   }
  },
  "server": {

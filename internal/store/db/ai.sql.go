@@ -1050,7 +1050,7 @@ func (q *Queries) NextChangeSet(ctx context.Context, arg NextChangeSetParams) (i
 }
 
 const openJobsOfAgents = `-- name: OpenJobsOfAgents :many
-SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs
 WHERE state IN ('queued', 'running') AND id IN (SELECT c.job_id FROM change_sets c WHERE c.agent_id IS NOT NULL AND (?1 IS NULL OR c.agent_id = ?1))
 ORDER BY id
 `
@@ -1082,6 +1082,7 @@ func (q *Queries) OpenJobsOfAgents(ctx context.Context, agentID interface{}) ([]
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Pushed,
 		); err != nil {
 			return nil, err
 		}

@@ -931,6 +931,30 @@ def firewall_reverts_or_stays():
 
 
 @step
+def firewall_survives_nftables():
+    owner.job("PUT", "/firewall/blocks", {"countries": [], "networks": ["198.51.100.0/24"], "allow": [], "web": False})
+    parts = ["policy drop", "198.51.100.0/24", "table inet bulwarkcp_local"]
+    for action in ["restart", "reload", "stop", "start"]:
+        sh("systemctl", action, "nftables.service")
+        rules = sh("nft", "list", "ruleset")
+        assert all(part in rules for part in parts), (action, [part for part in parts if part not in rules])
+    # New rules that wait for their confirmation go on waiting.
+    owner.call("POST", "/firewall/rules", {"port": 7778, "port_end": 7778, "protocol": "tcp", "sources": [], "rate_per_minute": 0, "comment": "trial", "enabled": True})
+    pending = owner.call("POST", "/firewall/apply")
+    sh("systemctl", "reload", "nftables.service")
+    assert "7778" in sh("nft", "list", "ruleset") and owner.call("GET", "/firewall")["pending"]
+    owner.call("POST", "/firewall/confirm", {"token": pending["confirm_token"]})
+    # A firewall that somebody switched off stays off.
+    sh("systemctl", "disable", "bulwarkcp-firewall.service")
+    sh("systemctl", "restart", "nftables.service")
+    assert "policy drop" not in sh("nft", "list", "ruleset")
+    sh("systemctl", "enable", "bulwarkcp-firewall.service")
+    sh("systemctl", "restart", "nftables.service")
+    assert "7778" in sh("nft", "list", "ruleset")
+    owner.job("PUT", "/firewall/blocks", {"countries": [], "networks": [], "allow": [], "web": False})
+
+
+@step
 def sites_cannot_reach_the_panel():
     write("beta", "public/spy2.php", """<?php foreach (['http://127.0.0.1:8443/api/session', 'http://[::1]:8443/api/session'] as $u) {
         $r = @file_get_contents($u, false, stream_context_create(['http' => ['timeout' => 3, 'ignore_errors' => true]])); if ($r) echo "REACHED $u\\n"; } echo 'end';""")

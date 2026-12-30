@@ -254,12 +254,11 @@ test('notifications are turned on and off, within the security policy', async ({
   await start();
   // Headless browsers have no push service: the subscription is made up, the service worker is real.
   await page.addInitScript(() => {
-    let current: object | null = null;
-    const made = { endpoint: 'https://push.example.com/1', getKey: () => new Uint8Array([4, 1, 2]).buffer, unsubscribe: async () => ((current = null), true) };
+    const made = { endpoint: 'https://push.example.com/1', getKey: () => new Uint8Array([4, 1, 2]).buffer, unsubscribe: async () => (sessionStorage.removeItem('made'), true) };
     Object.defineProperty(Notification, 'permission', { get: () => 'granted' });
     Notification.requestPermission = async () => 'granted';
-    PushManager.prototype.getSubscription = async () => current as PushSubscription | null;
-    PushManager.prototype.subscribe = async () => (current = made) as never;
+    PushManager.prototype.getSubscription = async () => (sessionStorage.getItem('made') ? made : null) as PushSubscription | null;
+    PushManager.prototype.subscribe = async () => (sessionStorage.setItem('made', '1'), made) as never;
     // Chromium doesn't show the test what a page with a service worker sends.
     const sent: string[] = [];
     const send = window.fetch;
@@ -276,6 +275,16 @@ test('notifications are turned on and off, within the security policy', async ({
   await expect.poll(() => page.evaluate(() => (window as never as { sent: string[] }).sent.map((body) => JSON.parse(body)))).toMatchObject([{ endpoint: 'https://push.example.com/1', text: 'Waits for you' }]);
   await expect(toggle).toBeChecked();
   await expectAccessible(page);
+  // The account has a switch for each kind, and the choice outlasts the page.
+  await page.goto('/account');
+  const alerts = page.getByRole('switch', { name: 'Alerts' });
+  await expect(page.getByRole('switch', { name: 'Coding agents that wait for me' })).toBeChecked();
+  await alerts.click();
+  await expect(alerts).toBeChecked();
+  await expect.poll(() => page.evaluate(() => (window as never as { sent: string[] }).sent.map((body) => JSON.parse(body)).at(-1))).toMatchObject({ alerts: true, jobs: false });
+  await expectAccessible(page);
+  await page.goto('/coding/settings');
+  await expect(toggle).toBeChecked();
   await toggle.click();
   await expect(toggle).not.toBeChecked();
 });

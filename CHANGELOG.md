@@ -3,6 +3,24 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.19 (2026-12-30)
+
+### General
+- Quicker daily use: notifications for alerts and jobs, sites and stacks you opened last, and keyboard shortcuts.
+
+### Changes
+- Account: "Notifications in this browser" for alerts and for your own jobs that failed or took longer than 20 seconds, also when the panel is closed. For owners and admins
+- Sidebar and search show the sites and stacks you opened last
+- Keyboard shortcuts: press ? for the list, G and a letter for a page, / for the search. They can be turned off there
+
+### Bug fixes
+- Blocked countries: the weekly refresh could undo a change that somebody made at the same time
+- Account: the setting for email addresses had no space around it
+
+### Security
+- Firewall: the rules and the blocked countries and networks stay when nftables is restarted or reloaded. Before, they were gone until the next restart of the server
+- The panel's own port on the server refuses coding agents, builds and connections that are already closed, as a second barrier behind the firewall
+
 ## 0.1.18 (2026-12-30)
 
 ### General

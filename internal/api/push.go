@@ -38,7 +38,10 @@ func (s *Server) SubscribePush(ctx context.Context, in apigen.SubscribePushReque
 		return nil, err
 	}
 	browser := sha256.Sum256([]byte(b.Endpoint))
-	err = s.Store.SavePushSubscription(ctx, db.SavePushSubscriptionParams{SessionID: session.ID, Browser: browser[:], TargetEnc: sealed, Text: b.Text, CreatedAt: time.Now().Unix()})
+	err = s.Store.SavePushSubscription(ctx, db.SavePushSubscriptionParams{
+		SessionID: session.ID, Browser: browser[:], TargetEnc: sealed, Text: b.Text, DoneText: b.Done, FailedText: b.Failed,
+		Agents: flag(b.Agents), Alerts: flag(b.Alerts), Jobs: flag(b.Jobs), CreatedAt: time.Now().Unix(),
+	})
 	return apigen.SubscribePush204Response{}, err
 }
 

@@ -9,6 +9,46 @@ import (
 	"context"
 )
 
+const alertsToPush = `-- name: AlertsToPush :many
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held, push_at FROM alerts WHERE push_at != 0 AND resolved_at = 0 ORDER BY id
+`
+
+func (q *Queries) AlertsToPush(ctx context.Context) ([]Alert, error) {
+	rows, err := q.db.QueryContext(ctx, alertsToPush)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Alert{}
+	for rows.Next() {
+		var i Alert
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Severity,
+			&i.Title,
+			&i.Detail,
+			&i.SiteID,
+			&i.OpenedAt,
+			&i.ResolvedAt,
+			&i.Notified,
+			&i.Cause,
+			&i.Held,
+			&i.PushAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deletePushSubscription = `-- name: DeletePushSubscription :exec
 DELETE FROM push_subscriptions WHERE session_id = ?
 `
@@ -27,27 +67,91 @@ func (q *Queries) ForgetPushSubscription(ctx context.Context, id int64) error {
 	return err
 }
 
+const jobsToPush = `-- name: JobsToPush :many
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs WHERE pushed = 0 AND user_id IS NOT NULL AND finished_at > ?1
+  AND (state = 'failed' OR (state = 'done' AND finished_at - started_at >= CAST(?2 AS INTEGER))) ORDER BY id LIMIT 50
+`
+
+type JobsToPushParams struct {
+	After   int64
+	Seconds int64
+}
+
+// Only what somebody may have left alone: they see the end of a short job themselves.
+func (q *Queries) JobsToPush(ctx context.Context, arg JobsToPushParams) ([]Job, error) {
+	rows, err := q.db.QueryContext(ctx, jobsToPush, arg.After, arg.Seconds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Job{}
+	for rows.Next() {
+		var i Job
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Title,
+			&i.ArgsEnc,
+			&i.State,
+			&i.LockKey,
+			&i.SiteID,
+			&i.StackID,
+			&i.UserID,
+			&i.Actor,
+			&i.Error,
+			&i.Result,
+			&i.Cancel,
+			&i.RunAfter,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.Pushed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAdminPushSubscriptions = `-- name: ListAdminPushSubscriptions :many
-SELECT p.id, p.session_id, p.browser, p.target_enc, p.text, p.created_at FROM push_subscriptions p JOIN sessions s ON s.id = p.session_id JOIN users u ON u.id = s.user_id
+SELECT p.id, p.session_id, p.browser, p.target_enc, p.text, p.created_at, p.agents, p.alerts, p.jobs, p.done_text, p.failed_text, s.user_id FROM push_subscriptions p JOIN sessions s ON s.id = p.session_id JOIN users u ON u.id = s.user_id
 WHERE s.state = 'full' AND u.disabled = 0 AND u.role IN ('owner', 'admin') ORDER BY p.id
 `
 
-func (q *Queries) ListAdminPushSubscriptions(ctx context.Context) ([]PushSubscription, error) {
+type ListAdminPushSubscriptionsRow struct {
+	PushSubscription PushSubscription
+	UserID           int64
+}
+
+func (q *Queries) ListAdminPushSubscriptions(ctx context.Context) ([]ListAdminPushSubscriptionsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listAdminPushSubscriptions)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []PushSubscription{}
+	items := []ListAdminPushSubscriptionsRow{}
 	for rows.Next() {
-		var i PushSubscription
+		var i ListAdminPushSubscriptionsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.SessionID,
-			&i.Browser,
-			&i.TargetEnc,
-			&i.Text,
-			&i.CreatedAt,
+			&i.PushSubscription.ID,
+			&i.PushSubscription.SessionID,
+			&i.PushSubscription.Browser,
+			&i.PushSubscription.TargetEnc,
+			&i.PushSubscription.Text,
+			&i.PushSubscription.CreatedAt,
+			&i.PushSubscription.Agents,
+			&i.PushSubscription.Alerts,
+			&i.PushSubscription.Jobs,
+			&i.PushSubscription.DoneText,
+			&i.PushSubscription.FailedText,
+			&i.UserID,
 		); err != nil {
 			return nil, err
 		}
@@ -63,15 +167,20 @@ func (q *Queries) ListAdminPushSubscriptions(ctx context.Context) ([]PushSubscri
 }
 
 const savePushSubscription = `-- name: SavePushSubscription :exec
-INSERT OR REPLACE INTO push_subscriptions (session_id, browser, target_enc, text, created_at) VALUES (?, ?, ?, ?, ?)
+INSERT OR REPLACE INTO push_subscriptions (session_id, browser, target_enc, text, done_text, failed_text, agents, alerts, jobs, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type SavePushSubscriptionParams struct {
-	SessionID int64
-	Browser   []byte
-	TargetEnc []byte
-	Text      string
-	CreatedAt int64
+	SessionID  int64
+	Browser    []byte
+	TargetEnc  []byte
+	Text       string
+	DoneText   string
+	FailedText string
+	Agents     int64
+	Alerts     int64
+	Jobs       int64
+	CreatedAt  int64
 }
 
 func (q *Queries) SavePushSubscription(ctx context.Context, arg SavePushSubscriptionParams) error {
@@ -80,7 +189,42 @@ func (q *Queries) SavePushSubscription(ctx context.Context, arg SavePushSubscrip
 		arg.Browser,
 		arg.TargetEnc,
 		arg.Text,
+		arg.DoneText,
+		arg.FailedText,
+		arg.Agents,
+		arg.Alerts,
+		arg.Jobs,
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const setAlertPush = `-- name: SetAlertPush :execrows
+UPDATE alerts SET push_at = ?1 WHERE id = ?2 AND push_at = ?3
+`
+
+type SetAlertPushParams struct {
+	PushAt int64
+	ID     int64
+	Was    int64
+}
+
+func (q *Queries) SetAlertPush(ctx context.Context, arg SetAlertPushParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setAlertPush, arg.PushAt, arg.ID, arg.Was)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setJobPushed = `-- name: SetJobPushed :execrows
+UPDATE jobs SET pushed = 1 WHERE id = ? AND pushed = 0
+`
+
+func (q *Queries) SetJobPushed(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setJobPushed, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

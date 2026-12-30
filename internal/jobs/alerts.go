@@ -67,15 +67,16 @@ func RaiseAlert(ctx context.Context, d *Deps, a Alert) error {
 
 // storeAlert returns 0 when the alert is open already and neither becomes more severe nor has another cause.
 func storeAlert(ctx context.Context, q *db.Queries, a Alert) (int64, error) {
+	now := time.Now().Unix()
 	open, err := q.OpenAlert(ctx, a.Key)
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
-		return q.CreateAlert(ctx, db.CreateAlertParams{Key: a.Key, Severity: a.Severity, Title: a.Title, Detail: a.Detail, Cause: a.Cause, SiteID: a.SiteID, OpenedAt: time.Now().Unix()})
+		return q.CreateAlert(ctx, db.CreateAlertParams{Key: a.Key, Severity: a.Severity, Title: a.Title, Detail: a.Detail, Cause: a.Cause, SiteID: a.SiteID, OpenedAt: now, PushAt: now})
 	case err != nil, severityRank[a.Severity] < severityRank[open.Severity], a.Severity == open.Severity && a.Cause == open.Cause:
 		return 0, err
 	}
 	return open.ID, errors.Join(
-		q.ChangeAlert(ctx, db.ChangeAlertParams{Severity: a.Severity, Title: a.Title, Detail: a.Detail, Cause: a.Cause, ID: open.ID}),
+		q.ChangeAlert(ctx, db.ChangeAlertParams{Severity: a.Severity, Title: a.Title, Detail: a.Detail, Cause: a.Cause, PushAt: now, ID: open.ID}),
 		q.ForgetAlertReads(ctx, open.ID), // it is news again
 	)
 }

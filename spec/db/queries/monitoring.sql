@@ -85,9 +85,9 @@ SELECT * FROM alerts WHERE (CAST(sqlc.arg(only_open) AS INTEGER) = 0 OR resolved
 -- name: OpenAlertsBelow :many
 SELECT * FROM alerts WHERE resolved_at = 0 AND substr(key, 1, length(CAST(sqlc.arg(prefix) AS TEXT))) = CAST(sqlc.arg(prefix) AS TEXT) ORDER BY id;
 -- name: CreateAlert :one
-INSERT INTO alerts (key, severity, title, detail, cause, site_id, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id;
+INSERT INTO alerts (key, severity, title, detail, cause, site_id, opened_at, push_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id;
 -- name: ChangeAlert :exec
-UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ? WHERE id = ?;
+UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ?, push_at = ? WHERE id = ?;
 -- name: ResolveAlert :many
 UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING *;
 -- name: SetAlertNotified :exec

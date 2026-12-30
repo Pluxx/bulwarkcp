@@ -17,10 +17,12 @@
   import { afterTyping } from '#lib/ui/typed.svelte.ts';
   import { navigation } from './nav.ts';
   import { places, siteParts, wordsOf } from './places.ts';
+  import { recentLinks } from './recentLinks.svelte.ts';
+  import { shortcuts } from './shortcuts.svelte.ts';
 
   const t = messages('palette', { close: 'Close search',
     label: 'Search and commands', placeholder: 'Search, or type “logs” or “restart”…', results: 'Results', none: 'Nothing found for “{query}”',
-    create: 'Create site', jobs: 'Show jobs', account: 'Account and security', light: 'Use the light theme', dark: 'Use the dark theme', logout: 'Sign out', goTo: 'Go to', action: 'Action', site: 'Site',
+    create: 'Create site', jobs: 'Show jobs', account: 'Account and security', light: 'Use the light theme', dark: 'Use the dark theme', logout: 'Sign out', goTo: 'Go to', action: 'Action', site: 'Site', recent: 'Recently opened', shortcuts: 'Keyboard shortcuts', shortcutsWords: 'keys hotkeys help',
     accountWords: 'password 2fa two factor passkey sessions', logoutWords: 'log out logout',
   });
   type Entry = { id: string; title: string; detail: string; icon: IconName; run: () => void; /** Also found by these. */ words?: string };
@@ -40,6 +42,7 @@
 
   const sites = createQuery(() => sitesOptions());
   const open = (href: string) => () => void goto(href);
+  const recent = recentLinks();
   const actions = $derived<Entry[]>([
     ...(allowed('createSite') && !limitReached('sites') ? [{ id: 'create', title: t('create'), detail: t('action'), icon: 'plus' as const, run: open('/sites/new') }] : []),
     ...navigation().flatMap(({ items }) => items).map((item) => ({ id: item.id, title: item.label, detail: t('goTo'), icon: item.icon, run: open(item.href), words: wordsOf(item.id) })),
@@ -48,11 +51,12 @@
     theme.current === 'dark'
       ? { id: 'theme', title: t('light'), detail: t('action'), icon: 'sun', run: () => theme.set('light') }
       : { id: 'theme', title: t('dark'), detail: t('action'), icon: 'moon', run: () => theme.set('dark') },
+    { id: 'shortcuts', title: t('shortcuts'), detail: t('action'), icon: 'terminal', run: () => (shortcuts.help = true), words: t('shortcutsWords') },
     { id: 'logout', title: t('logout'), detail: t('action'), icon: 'log-out', run: () => void logout().catch(toastError), words: t('logoutWords') },
   ]);
   const entries = $derived.by<Entry[]>(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const all: Entry[] = words.length ? [...actions, ...places().map(({ href, ...place }) => ({ ...place, id: `place-${place.id}`, detail: t('goTo'), run: open(href) }))] : actions;
+    const all: Entry[] = words.length ? [...actions, ...places().map(({ href, ...place }) => ({ ...place, id: `place-${place.id}`, detail: t('goTo'), run: open(href) }))] : [...recent().slice(0, 5).map(({ href, ...link }) => ({ ...link, id: `recent-${link.id}`, detail: t('recent'), run: open(href) })), ...actions];
     // Titles before other words, so that "settings" is the page of that name. From the start of a word: "log out" isn't "About and changelog".
     const inTitle = (entry: Entry) => words.every((word) => ` ${entry.title.toLowerCase()}`.includes(` ${word}`));
     const own = all.filter((entry) => words.every((word) => `${entry.title} ${entry.words ?? ''}`.toLowerCase().includes(word)));

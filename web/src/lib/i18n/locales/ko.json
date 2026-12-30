@@ -3222,7 +3222,10 @@
    "site": "사이트",
    "accountWords": "비밀번호 2fa 2단계 인증 패스키 세션",
    "logoutWords": "로그아웃",
-   "close": "검색 닫기"
+   "close": "검색 닫기",
+   "recent": "최근에 연 항목",
+   "shortcuts": "키보드 단축키",
+   "shortcutsWords": "키 단축키 도움말"
   },
   "shell": {
    "skip": "본문으로 건너뛰기"
@@ -3234,7 +3237,8 @@
    "close": "메뉴 닫기",
    "home": "BulwarkCP, 개요",
    "about": "정보 및 변경 기록",
-   "version": "버전"
+   "version": "버전",
+   "recent": "최근에 연 항목"
   },
   "shell.top": {
    "menu": "메뉴 열기",
@@ -6204,8 +6208,6 @@
    "remove": "저장한 프롬프트 삭제: {prompt}"
   },
   "coding.push": {
-   "label": "에이전트가 기다릴 때 알림",
-   "waiting": "기다리고 있습니다",
    "help": "브라우저 제조사의 푸시 서비스를 통해 암호화되어, 켜 둔 브라우저에만 전송됩니다. 로그아웃하면 끝납니다.",
    "impossible": "브라우저가 신뢰하는 인증서가 필요합니다. iPhone이나 iPad에서는 먼저 패널을 홈 화면에 추가하세요.",
    "denied": "브라우저가 이 패널의 알림을 차단합니다. 주소 옆의 사이트 설정에서 허용한 뒤 다시 켜세요."
@@ -6374,6 +6376,34 @@
   "coding.shared": {
    "coding": "에이전트",
    "title": "워크스페이스 설정"
+  },
+  "notifications": {
+   "title": "이 브라우저의 알림",
+   "text": "패널을 닫아도 옵니다.",
+   "alerts": "경고",
+   "alertsText": "경고와 심각한 경고입니다. 음소거된 경고는 음소거가 끝날 때까지 기다립니다.",
+   "jobs": "내 작업",
+   "jobsText": "직접 시작한 작업이 실패했거나 20초보다 오래 걸려 끝났을 때 알립니다. 패널을 보는 동안에는 알리지 않습니다.",
+   "agents": "나를 기다리는 코딩 에이전트"
+  },
+  "notifications.texts": {
+   "waiting": "기다리고 있습니다",
+   "done": "완료",
+   "failed": "실패"
+  },
+  "coding.pushSwitch": {
+   "label": "에이전트가 기다릴 때 알림"
+  },
+  "shell.shortcuts": {
+   "title": "키보드 단축키",
+   "search": "검색",
+   "jobs": "작업 표시 또는 닫기",
+   "help": "이 목록",
+   "pages": "페이지로 이동",
+   "pagesText": "두 키를 차례로 누르세요.",
+   "single": "한두 글자 단축키",
+   "singleText": "음성으로 컴퓨터를 조작하거나 실수로 키를 자주 누른다면 끄세요. Ctrl K는 항상 작동합니다.",
+   "actions": "어디서나"
   }
  },
  "server": {

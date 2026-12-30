@@ -3222,7 +3222,10 @@
    "site": "网站",
    "accountWords": "密码 两步验证 双重验证 通行密钥 会话",
    "logoutWords": "退出 注销 退出登录",
-   "close": "关闭搜索"
+   "close": "关闭搜索",
+   "recent": "最近打开",
+   "shortcuts": "键盘快捷键",
+   "shortcutsWords": "按键 快捷键 帮助"
   },
   "shell": {
    "skip": "跳到内容"
@@ -3234,7 +3237,8 @@
    "close": "关闭菜单",
    "home": "BulwarkCP，概览",
    "about": "关于和更新日志",
-   "version": "版本"
+   "version": "版本",
+   "recent": "最近打开"
   },
   "shell.top": {
    "menu": "打开菜单",
@@ -6204,8 +6208,6 @@
    "remove": "删除已保存的提示词：{prompt}"
   },
   "coding.push": {
-   "label": "代理等待时通知我",
-   "waiting": "正在等您",
    "help": "通过浏览器厂商的推送服务加密发送，且仅发送到您启用的浏览器。退出登录后停止。",
    "impossible": "需要浏览器信任的证书。在 iPhone 或 iPad 上，请先将面板添加到主屏幕。",
    "denied": "浏览器阻止了此面板的通知。请在地址旁的网站设置中允许，然后重新开启。"
@@ -6374,6 +6376,34 @@
   "coding.shared": {
    "coding": "代理",
    "title": "工作区设置"
+  },
+  "notifications": {
+   "title": "此浏览器中的通知",
+   "text": "面板关闭时也会收到。",
+   "alerts": "警报",
+   "alertsText": "警告和严重警报。已静音的警报会等到静音结束。",
+   "jobs": "我的任务",
+   "jobsText": "您启动的任务失败，或用时超过 20 秒后结束时通知。您正在查看面板时不会通知。",
+   "agents": "正在等待我的编程代理"
+  },
+  "notifications.texts": {
+   "waiting": "正在等您",
+   "done": "已完成",
+   "failed": "失败"
+  },
+  "coding.pushSwitch": {
+   "label": "代理等待时通知我"
+  },
+  "shell.shortcuts": {
+   "title": "键盘快捷键",
+   "search": "搜索",
+   "jobs": "显示或关闭任务",
+   "help": "此列表",
+   "pages": "转到页面",
+   "pagesText": "请依次按下两个键。",
+   "single": "一个或两个字母的快捷键",
+   "singleText": "如果您用语音控制电脑，或经常误按按键，请将其关闭。Ctrl K 始终可用。",
+   "actions": "任何位置"
   }
  },
  "server": {

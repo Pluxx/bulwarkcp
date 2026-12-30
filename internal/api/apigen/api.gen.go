@@ -6255,11 +6255,25 @@ type PushKey struct {
 
 // PushSubscription defines model for PushSubscription.
 type PushSubscription struct {
-	Auth     string `json:"auth"`
-	Endpoint string `json:"endpoint"`
-	Key      string `json:"key"`
+	// Agents Coding agents that wait
+	Agents bool `json:"agents"`
 
-	// Text What the notification says, in the language of the browser
+	// Alerts Warnings and critical alerts
+	Alerts bool   `json:"alerts"`
+	Auth   string `json:"auth"`
+
+	// Done The same for a job that succeeded
+	Done     string `json:"done"`
+	Endpoint string `json:"endpoint"`
+
+	// Failed The same for a job that failed
+	Failed string `json:"failed"`
+
+	// Jobs Jobs of this person that took a while or failed
+	Jobs bool   `json:"jobs"`
+	Key  string `json:"key"`
+
+	// Text What it says when an agent waits, in the language of the browser
 	Text string `json:"text"`
 }
 
@@ -8135,6 +8149,9 @@ type ListUptimeParams struct {
 // SetDisplayJSONRequestBody defines body for SetDisplay for application/json ContentType.
 type SetDisplayJSONRequestBody = DisplayInput
 
+// SubscribePushJSONRequestBody defines body for SubscribePush for application/json ContentType.
+type SubscribePushJSONRequestBody = PushSubscription
+
 // PasskeyFinishJSONRequestBody defines body for PasskeyFinish for application/json ContentType.
 type PasskeyFinishJSONRequestBody = WebAuthnResponse
 
@@ -8227,9 +8244,6 @@ type WriteConsoleJSONRequestBody = TerminalInput
 
 // SendToConsoleJSONRequestBody defines body for SendToConsole for application/json ContentType.
 type SendToConsoleJSONRequestBody = ConsoleText
-
-// SubscribePushJSONRequestBody defines body for SubscribePush for application/json ContentType.
-type SubscribePushJSONRequestBody = PushSubscription
 
 // CreateWorkspaceJSONRequestBody defines body for CreateWorkspace for application/json ContentType.
 type CreateWorkspaceJSONRequestBody = WorkspaceInput
@@ -8653,6 +8667,15 @@ type ServerInterface interface {
 	// SetDisplay How the panel shows things to this account
 	// (PUT /account/display)
 	SetDisplay(w http.ResponseWriter, r *http.Request)
+	// UnsubscribePush End the notifications of this browser
+	// (DELETE /account/notifications)
+	UnsubscribePush(w http.ResponseWriter, r *http.Request)
+	// GetPushKey Key with which a browser subscribes to notifications
+	// (GET /account/notifications)
+	GetPushKey(w http.ResponseWriter, r *http.Request)
+	// SubscribePush Choose what this browser shows notifications of; ends with the session
+	// (PUT /account/notifications)
+	SubscribePush(w http.ResponseWriter, r *http.Request)
 	// ListPasskeys Own passkeys
 	// (GET /account/passkeys)
 	ListPasskeys(w http.ResponseWriter, r *http.Request)
@@ -8872,15 +8895,6 @@ type ServerInterface interface {
 	// SendToConsole Type a text into a console that is awake, and press Enter
 	// (POST /coding/consoles/{id}/text)
 	SendToConsole(w http.ResponseWriter, r *http.Request, id int64)
-	// UnsubscribePush End the notifications of this browser
-	// (DELETE /coding/notifications)
-	UnsubscribePush(w http.ResponseWriter, r *http.Request)
-	// GetPushKey Key with which a browser subscribes to notifications of coding agents
-	// (GET /coding/notifications)
-	GetPushKey(w http.ResponseWriter, r *http.Request)
-	// SubscribePush Send a notification to this browser when a coding agent waits; ends with the session
-	// (PUT /coding/notifications)
-	SubscribePush(w http.ResponseWriter, r *http.Request)
 	// ListConsoleScreens What the awake consoles showed within the last minute
 	// (GET /coding/screens)
 	ListConsoleScreens(w http.ResponseWriter, r *http.Request)
@@ -9905,6 +9919,48 @@ func (siw *ServerInterfaceWrapper) SetDisplay(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDisplay(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnsubscribePush operation middleware
+func (siw *ServerInterfaceWrapper) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnsubscribePush(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPushKey operation middleware
+func (siw *ServerInterfaceWrapper) GetPushKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPushKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubscribePush operation middleware
+func (siw *ServerInterfaceWrapper) SubscribePush(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubscribePush(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11444,48 +11500,6 @@ func (siw *ServerInterfaceWrapper) SendToConsole(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendToConsole(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UnsubscribePush operation middleware
-func (siw *ServerInterfaceWrapper) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UnsubscribePush(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetPushKey operation middleware
-func (siw *ServerInterfaceWrapper) GetPushKey(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPushKey(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SubscribePush operation middleware
-func (siw *ServerInterfaceWrapper) SubscribePush(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SubscribePush(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20213,6 +20227,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reauth/passkey/begin", wrapper.ReauthPasskeyBegin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/reauth/passkey/finish", wrapper.ReauthPasskeyFinish)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/account/password", wrapper.ChangePassword)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/account/notifications", wrapper.UnsubscribePush)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/account/notifications", wrapper.GetPushKey)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/account/notifications", wrapper.SubscribePush)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/account/display", wrapper.SetDisplay)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/account/totp/begin", wrapper.TotpBegin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/account/totp/confirm", wrapper.TotpConfirm)
@@ -20374,9 +20391,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/archive", wrapper.WorkspaceArchiveFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/extract", wrapper.WorkspaceExtractFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/screens", wrapper.ListConsoleScreens)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/notifications", wrapper.UnsubscribePush)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/notifications", wrapper.GetPushKey)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/notifications", wrapper.SubscribePush)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.DeleteConsole)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.UpdateConsole)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/consoles/{id}/sleep", wrapper.SleepConsole)
@@ -20642,6 +20656,109 @@ type SetDisplaydefaultJSONResponse struct {
 }
 
 func (response SetDisplaydefaultJSONResponse) VisitSetDisplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnsubscribePushRequestObject struct {
+}
+
+type UnsubscribePushResponseObject interface {
+	VisitUnsubscribePushResponse(w http.ResponseWriter) error
+}
+
+type UnsubscribePush204Response struct {
+}
+
+func (response UnsubscribePush204Response) VisitUnsubscribePushResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnsubscribePushdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response UnsubscribePushdefaultJSONResponse) VisitUnsubscribePushResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushKeyRequestObject struct {
+}
+
+type GetPushKeyResponseObject interface {
+	VisitGetPushKeyResponse(w http.ResponseWriter) error
+}
+
+type GetPushKey200JSONResponse PushKey
+
+func (response GetPushKey200JSONResponse) VisitGetPushKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPushKeydefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetPushKeydefaultJSONResponse) VisitGetPushKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubscribePushRequestObject struct {
+	Body *SubscribePushJSONRequestBody
+}
+
+type SubscribePushResponseObject interface {
+	VisitSubscribePushResponse(w http.ResponseWriter) error
+}
+
+type SubscribePush204Response struct {
+}
+
+func (response SubscribePush204Response) VisitSubscribePushResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SubscribePushdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SubscribePushdefaultJSONResponse) VisitSubscribePushResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -23358,109 +23475,6 @@ type SendToConsoledefaultJSONResponse struct {
 }
 
 func (response SendToConsoledefaultJSONResponse) VisitSendToConsoleResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UnsubscribePushRequestObject struct {
-}
-
-type UnsubscribePushResponseObject interface {
-	VisitUnsubscribePushResponse(w http.ResponseWriter) error
-}
-
-type UnsubscribePush204Response struct {
-}
-
-func (response UnsubscribePush204Response) VisitUnsubscribePushResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type UnsubscribePushdefaultJSONResponse struct {
-	Body       Error
-	StatusCode int
-}
-
-func (response UnsubscribePushdefaultJSONResponse) VisitUnsubscribePushResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetPushKeyRequestObject struct {
-}
-
-type GetPushKeyResponseObject interface {
-	VisitGetPushKeyResponse(w http.ResponseWriter) error
-}
-
-type GetPushKey200JSONResponse PushKey
-
-func (response GetPushKey200JSONResponse) VisitGetPushKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetPushKeydefaultJSONResponse struct {
-	Body       Error
-	StatusCode int
-}
-
-func (response GetPushKeydefaultJSONResponse) VisitGetPushKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SubscribePushRequestObject struct {
-	Body *SubscribePushJSONRequestBody
-}
-
-type SubscribePushResponseObject interface {
-	VisitSubscribePushResponse(w http.ResponseWriter) error
-}
-
-type SubscribePush204Response struct {
-}
-
-func (response SubscribePush204Response) VisitSubscribePushResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type SubscribePushdefaultJSONResponse struct {
-	Body       Error
-	StatusCode int
-}
-
-func (response SubscribePushdefaultJSONResponse) VisitSubscribePushResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -36302,6 +36316,15 @@ type StrictServerInterface interface {
 	// SetDisplay How the panel shows things to this account
 	// (PUT /account/display)
 	SetDisplay(ctx context.Context, request SetDisplayRequestObject) (SetDisplayResponseObject, error)
+	// UnsubscribePush End the notifications of this browser
+	// (DELETE /account/notifications)
+	UnsubscribePush(ctx context.Context, request UnsubscribePushRequestObject) (UnsubscribePushResponseObject, error)
+	// GetPushKey Key with which a browser subscribes to notifications
+	// (GET /account/notifications)
+	GetPushKey(ctx context.Context, request GetPushKeyRequestObject) (GetPushKeyResponseObject, error)
+	// SubscribePush Choose what this browser shows notifications of; ends with the session
+	// (PUT /account/notifications)
+	SubscribePush(ctx context.Context, request SubscribePushRequestObject) (SubscribePushResponseObject, error)
 	// ListPasskeys Own passkeys
 	// (GET /account/passkeys)
 	ListPasskeys(ctx context.Context, request ListPasskeysRequestObject) (ListPasskeysResponseObject, error)
@@ -36521,15 +36544,6 @@ type StrictServerInterface interface {
 	// SendToConsole Type a text into a console that is awake, and press Enter
 	// (POST /coding/consoles/{id}/text)
 	SendToConsole(ctx context.Context, request SendToConsoleRequestObject) (SendToConsoleResponseObject, error)
-	// UnsubscribePush End the notifications of this browser
-	// (DELETE /coding/notifications)
-	UnsubscribePush(ctx context.Context, request UnsubscribePushRequestObject) (UnsubscribePushResponseObject, error)
-	// GetPushKey Key with which a browser subscribes to notifications of coding agents
-	// (GET /coding/notifications)
-	GetPushKey(ctx context.Context, request GetPushKeyRequestObject) (GetPushKeyResponseObject, error)
-	// SubscribePush Send a notification to this browser when a coding agent waits; ends with the session
-	// (PUT /coding/notifications)
-	SubscribePush(ctx context.Context, request SubscribePushRequestObject) (SubscribePushResponseObject, error)
 	// ListConsoleScreens What the awake consoles showed within the last minute
 	// (GET /coding/screens)
 	ListConsoleScreens(ctx context.Context, request ListConsoleScreensRequestObject) (ListConsoleScreensResponseObject, error)
@@ -37606,6 +37620,85 @@ func (sh *strictHandler) SetDisplay(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetDisplayResponseObject); ok {
 		if err := validResponse.VisitSetDisplayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnsubscribePush operation middleware
+func (sh *strictHandler) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
+	var request UnsubscribePushRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnsubscribePush(ctx, request.(UnsubscribePushRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnsubscribePush")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnsubscribePushResponseObject); ok {
+		if err := validResponse.VisitUnsubscribePushResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPushKey operation middleware
+func (sh *strictHandler) GetPushKey(w http.ResponseWriter, r *http.Request) {
+	var request GetPushKeyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPushKey(ctx, request.(GetPushKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPushKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPushKeyResponseObject); ok {
+		if err := validResponse.VisitGetPushKeyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubscribePush operation middleware
+func (sh *strictHandler) SubscribePush(w http.ResponseWriter, r *http.Request) {
+	var request SubscribePushRequestObject
+
+	var body SubscribePushJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubscribePush(ctx, request.(SubscribePushRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubscribePush")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubscribePushResponseObject); ok {
+		if err := validResponse.VisitSubscribePushResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -39649,85 +39742,6 @@ func (sh *strictHandler) SendToConsole(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendToConsoleResponseObject); ok {
 		if err := validResponse.VisitSendToConsoleResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UnsubscribePush operation middleware
-func (sh *strictHandler) UnsubscribePush(w http.ResponseWriter, r *http.Request) {
-	var request UnsubscribePushRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UnsubscribePush(ctx, request.(UnsubscribePushRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UnsubscribePush")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UnsubscribePushResponseObject); ok {
-		if err := validResponse.VisitUnsubscribePushResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetPushKey operation middleware
-func (sh *strictHandler) GetPushKey(w http.ResponseWriter, r *http.Request) {
-	var request GetPushKeyRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetPushKey(ctx, request.(GetPushKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetPushKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetPushKeyResponseObject); ok {
-		if err := validResponse.VisitGetPushKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SubscribePush operation middleware
-func (sh *strictHandler) SubscribePush(w http.ResponseWriter, r *http.Request) {
-	var request SubscribePushRequestObject
-
-	var body SubscribePushJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SubscribePush(ctx, request.(SubscribePushRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SubscribePush")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SubscribePushResponseObject); ok {
-		if err := validResponse.VisitSubscribePushResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

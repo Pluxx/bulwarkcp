@@ -37,6 +37,7 @@ type blocksArgs struct {
 	Undoes int64  `json:"undoes,omitempty"` // a change in the history
 	// Expected are the blocks that the change was made for, if it must not overwrite others.
 	Expected *Blocks `json:"expected,omitempty"`
+	Refresh  bool    `json:"refresh,omitempty"`
 }
 
 // BlocksSpec carries the address of the person, so that nobody locks themselves out.
@@ -88,6 +89,9 @@ func applyBlocks(ctx context.Context, r *Run, a blocksArgs) error {
 			return err
 		}
 		if !now.same(*a.Expected) {
+			if a.Refresh { // new ones came in while this waited, with networks of today
+				return nil
+			}
 			return errors.New("nothing was changed: the blocked countries and networks are different ones by now")
 		}
 	}
@@ -110,6 +114,7 @@ func refreshBlocks(ctx context.Context, d *Deps) error {
 	}
 	spec := BlocksSpec(b, "")
 	spec.Title, spec.Actor = "Refresh the networks of blocked countries", "system"
+	spec.Args = blocksArgs{Blocks: b, Expected: &b, Refresh: true}
 	return enqueueAndWake(ctx, d, spec)
 }
 

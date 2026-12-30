@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"os/user"
 	"strconv"
 	"testing"
 	"time"
@@ -30,14 +31,25 @@ func TestFindsOwner(t *testing.T) {
 	if _, err := find("/proc/net/tcp", netip.AddrPortFrom(client.Addr(), 1), server); !errors.Is(err, errNoOwner) {
 		t.Fatalf("unknown connection: %v", err)
 	}
+	conn.Close()
+	time.Sleep(100 * time.Millisecond) // the kernel needs a moment to take the socket from its owner
+	if uid, err := find("/proc/net/tcp", client, server); !errors.Is(err, errNoOwner) {
+		t.Fatalf("a closed connection belongs to %q: %v", uid, err)
+	}
 	if got := kernelForm(netip.MustParseAddrPort("127.0.0.1:8443"), true); got != "0000000000000000FFFF00000100007F:20FB" {
 		t.Fatalf("IPv6 form: %s", got)
 	}
 }
 
 func TestRefusesSites(t *testing.T) {
-	for name, want := range map[string]bool{"root": true, "tran": true, "s_shop": false, "c_game": false, "www-data": false, "": false} {
-		if allowed(name) != want {
+	for name, c := range map[string]struct {
+		home string
+		want bool
+	}{
+		"root": {"/root", true}, "s_shop": {"/srv/sites/shop", false}, "c_game": {"/srv/stacks/game", false}, "a_demo": {"/srv/agents/demo", false}, "b_app": {"/var/lib/bulwarkcp-builds/app", false},
+		"a_miller": {"/home/a_miller", true}, "bob": {"/srv/bob", true}, "www-data": {"/var/www", false},
+	} {
+		if allowed(&user.User{Username: name, HomeDir: c.home}) != c.want {
 			t.Errorf("%q", name)
 		}
 	}
@@ -46,10 +58,10 @@ func TestRefusesSites(t *testing.T) {
 		t.Fatal(err)
 	}
 	names := []string{"s_shop", "root"}
-	l := &listener{inner, slog.New(slog.NewTextHandler(io.Discard, nil)), func(netip.AddrPort, netip.AddrPort) (string, error) {
+	l := &listener{inner, slog.New(slog.NewTextHandler(io.Discard, nil)), func(netip.AddrPort, netip.AddrPort) (*user.User, error) {
 		name := names[0]
 		names = names[1:]
-		return name, nil
+		return &user.User{Username: name, HomeDir: "/srv/sites/shop"}, nil
 	}}
 	defer l.Close()
 	site, err := net.Dial("tcp", inner.Addr().String())

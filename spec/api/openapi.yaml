@@ -191,6 +191,37 @@ paths:
       responses:
         '204': {description: OK}
         default: {$ref: '#/components/responses/Error'}
+  /account/notifications:
+    get:
+      operationId: getPushKey
+      summary: Key with which a browser subscribes to notifications
+      x-role: admin
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PushKey'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: subscribePush
+      summary: Choose what this browser shows notifications of; ends with the session
+      x-role: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PushSubscription'}
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: unsubscribePush
+      summary: End the notifications of this browser
+      x-role: admin
+      responses:
+        '204': {description: Done}
+        default: {$ref: '#/components/responses/Error'}
   /account/display:
     put:
       operationId: setDisplay
@@ -3474,40 +3505,6 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/ConsoleScreen'}
-        default: {$ref: '#/components/responses/Error'}
-  /coding/notifications:
-    get:
-      operationId: getPushKey
-      summary: Key with which a browser subscribes to notifications of coding agents
-      x-role: admin
-      x-feature: coding
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/PushKey'}
-        default: {$ref: '#/components/responses/Error'}
-    put:
-      operationId: subscribePush
-      summary: Send a notification to this browser when a coding agent waits; ends with the session
-      x-role: admin
-      x-feature: coding
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/PushSubscription'}
-      responses:
-        '204': {description: Done}
-        default: {$ref: '#/components/responses/Error'}
-    delete:
-      operationId: unsubscribePush
-      summary: End the notifications of this browser
-      x-role: admin
-      x-feature: coding
-      responses:
-        '204': {description: Done}
         default: {$ref: '#/components/responses/Error'}
   /coding/consoles/{id}:
     put:
@@ -7725,12 +7722,17 @@ components:
         key: {type: string}
     PushSubscription:
       type: object
-      required: [endpoint, key, auth, text]
+      required: [endpoint, key, auth, text, done, failed, agents, alerts, jobs]
       properties:
         endpoint: {type: string, maxLength: 1000}
         key: {type: string, maxLength: 200}
         auth: {type: string, maxLength: 100}
-        text: {type: string, maxLength: 200, description: 'What the notification says, in the language of the browser'}
+        text: {type: string, maxLength: 200, description: 'What it says when an agent waits, in the language of the browser'}
+        done: {type: string, maxLength: 200, description: The same for a job that succeeded}
+        failed: {type: string, maxLength: 200, description: The same for a job that failed}
+        agents: {type: boolean, description: Coding agents that wait}
+        alerts: {type: boolean, description: Warnings and critical alerts}
+        jobs: {type: boolean, description: Jobs of this person that took a while or failed}
     CodingUsage:
       type: object
       required: [name, minutes, percent, resets_at]

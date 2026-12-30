@@ -208,6 +208,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/account/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Key with which a browser subscribes to notifications */
+        get: operations["getPushKey"];
+        /** Choose what this browser shows notifications of; ends with the session */
+        put: operations["subscribePush"];
+        post?: never;
+        /** End the notifications of this browser */
+        delete: operations["unsubscribePush"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/account/display": {
         parameters: {
             query?: never;
@@ -2466,25 +2485,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/coding/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Key with which a browser subscribes to notifications of coding agents */
-        get: operations["getPushKey"];
-        /** Send a notification to this browser when a coding agent waits; ends with the session */
-        put: operations["subscribePush"];
-        post?: never;
-        /** End the notifications of this browser */
-        delete: operations["unsubscribePush"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5522,8 +5522,18 @@ export interface components {
             endpoint: string;
             key: string;
             auth: string;
-            /** @description What the notification says, in the language of the browser */
+            /** @description What it says when an agent waits, in the language of the browser */
             text: string;
+            /** @description The same for a job that succeeded */
+            done: string;
+            /** @description The same for a job that failed */
+            failed: string;
+            /** @description Coding agents that wait */
+            agents: boolean;
+            /** @description Warnings and critical alerts */
+            alerts: boolean;
+            /** @description Jobs of this person that took a while or failed */
+            jobs: boolean;
         };
         CodingUsage: {
             /** @description Of the limit; empty if the agent gives it none */
@@ -9405,6 +9415,69 @@ export interface operations {
         };
         responses: {
             /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPushKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    subscribePush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscription"];
+            };
+        };
+        responses: {
+            /** @description Done */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unsubscribePush: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -13349,69 +13422,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConsoleScreen"][];
                 };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    getPushKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PushKey"];
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    subscribePush: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PushSubscription"];
-            };
-        };
-        responses: {
-            /** @description Done */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    unsubscribePush: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Done */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             default: components["responses"]["Error"];
         };

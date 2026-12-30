@@ -81,6 +81,7 @@ type Alert struct {
 	Notified   int64
 	Cause      string
 	Held       int64
+	PushAt     int64
 }
 
 type AlertMute struct {
@@ -443,6 +444,7 @@ type Job struct {
 	CreatedAt  int64
 	StartedAt  int64
 	FinishedAt int64
+	Pushed     int64
 }
 
 type JobLog struct {
@@ -544,12 +546,17 @@ type Preview struct {
 }
 
 type PushSubscription struct {
-	ID        int64
-	SessionID int64
-	Browser   []byte
-	TargetEnc []byte
-	Text      string
-	CreatedAt int64
+	ID         int64
+	SessionID  int64
+	Browser    []byte
+	TargetEnc  []byte
+	Text       string
+	CreatedAt  int64
+	Agents     int64
+	Alerts     int64
+	Jobs       int64
+	DoneText   string
+	FailedText string
 }
 
 type RebuildItem struct {

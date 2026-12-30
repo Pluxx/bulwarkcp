@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { createInfiniteQuery } from '@tanstack/svelte-query';
+  import { page } from '$app/state';
   import { api, ok } from '#lib/api/client.ts';
   import type { Job } from '#lib/api/types.ts';
   import { duration } from '#lib/format.ts';
@@ -26,6 +28,11 @@
   }));
   const jobs = $derived(query.data?.pages.flat());
   const took = (job: Job) => (job.started_at && job.finished_at ? job.finished_at - job.started_at : undefined);
+  // Where a notification leads.
+  onMount(() => {
+    const id = Number(page.url.searchParams.get('job'));
+    if (Number.isInteger(id) && id > 0) jobsPanel.show(id);
+  });
   const columns: Column<Job>[] = [
     { key: 'title', label: t('job'), value: (j) => j.title, cell: title },
     { key: 'state', label: t('state'), value: (j) => j.state, cell: status },

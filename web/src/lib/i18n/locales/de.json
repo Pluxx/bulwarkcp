@@ -3222,7 +3222,10 @@
    "site": "Website",
    "accountWords": "passwort 2fa zwei faktor passkey sitzungen",
    "logoutWords": "abmelden ausloggen logout",
-   "close": "Suche schließen"
+   "close": "Suche schließen",
+   "recent": "Zuletzt geöffnet",
+   "shortcuts": "Tastenkürzel",
+   "shortcutsWords": "tasten kürzel hotkeys hilfe"
   },
   "shell": {
    "skip": "Zum Inhalt springen"
@@ -3234,7 +3237,8 @@
    "close": "Menü schließen",
    "home": "BulwarkCP, Übersicht",
    "about": "Über und Änderungsprotokoll",
-   "version": "Version"
+   "version": "Version",
+   "recent": "Zuletzt geöffnet"
   },
   "shell.top": {
    "menu": "Menü öffnen",
@@ -6204,8 +6208,6 @@
    "remove": "Gespeicherten Prompt löschen: {prompt}"
   },
   "coding.push": {
-   "label": "Benachrichtigen, wenn ein Agent wartet",
-   "waiting": "Wartet auf Sie",
    "help": "Kommt verschlüsselt über den Push-Dienst Ihres Browser-Herstellers, nur in Browser, in denen Sie es einschalten. Endet mit der Abmeldung.",
    "impossible": "Dafür ist ein Zertifikat nötig, dem der Browser vertraut. Legen Sie das Panel auf einem iPhone oder iPad zuerst auf den Home-Bildschirm.",
    "denied": "Der Browser blockiert Benachrichtigungen dieses Panels. Erlauben Sie sie in den Website-Einstellungen neben der Adresse und schalten Sie dies wieder ein."
@@ -6374,6 +6376,34 @@
   "coding.shared": {
    "coding": "Agenten",
    "title": "Einstellungen des Arbeitsbereichs"
+  },
+  "notifications": {
+   "title": "Benachrichtigungen in diesem Browser",
+   "text": "Auch wenn das Panel geschlossen ist.",
+   "alerts": "Warnmeldungen",
+   "alertsText": "Warnungen und kritische. Stummgeschaltete warten, bis die Stummschaltung endet.",
+   "jobs": "Meine Aufträge",
+   "jobsText": "Wenn ein Auftrag endet, den Sie gestartet haben, und er fehlschlug oder länger als 20 Sekunden dauerte. Nicht, solange Sie das Panel ansehen.",
+   "agents": "Coding-Agenten, die auf mich warten"
+  },
+  "notifications.texts": {
+   "waiting": "Wartet auf Sie",
+   "done": "Fertig",
+   "failed": "Fehlgeschlagen"
+  },
+  "coding.pushSwitch": {
+   "label": "Benachrichtigen, wenn ein Agent wartet"
+  },
+  "shell.shortcuts": {
+   "title": "Tastenkürzel",
+   "search": "Suche",
+   "jobs": "Aufträge öffnen oder schließen",
+   "help": "Diese Übersicht",
+   "pages": "Zu einer Seite gehen",
+   "pagesText": "Drücken Sie beide Tasten nacheinander.",
+   "single": "Kürzel aus einem oder zwei Buchstaben",
+   "singleText": "Schalten Sie sie aus, wenn Sie den Computer per Sprache steuern oder oft versehentlich Tasten drücken. Strg K geht immer.",
+   "actions": "Überall"
   }
  },
  "server": {

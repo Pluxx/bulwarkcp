@@ -6,10 +6,11 @@
   import Logo from '#lib/ui/Logo.svelte';
   import LanguageMenu from './LanguageMenu.svelte';
   import { isCurrent, navigation } from './nav.ts';
+  import { recentLinks } from './recentLinks.svelte.ts';
   import WaitingAgents from './WaitingAgents.svelte';
   import { tip } from '#lib/ui/tip.ts';
 
-  const t = messages('shell.sidebar', { label: 'Sections', collapse: 'Collapse sidebar', expand: 'Expand sidebar', close: 'Close menu', home: 'BulwarkCP, overview', about: 'About and changelog', version: 'Version' });
+  const t = messages('shell.sidebar', { label: 'Sections', collapse: 'Collapse sidebar', expand: 'Expand sidebar', close: 'Close menu', home: 'BulwarkCP, overview', about: 'About and changelog', version: 'Version', recent: 'Recently opened' });
   let { open, onclose }: { open: boolean; onclose: () => void } = $props();
 
   const KEY = 'bcp.sidebar';
@@ -23,6 +24,9 @@
   /** Only icons, on wide screens. */
   let narrow = $state(read());
   let panel: HTMLElement;
+  const SHOWN = 4;
+  const links = recentLinks();
+  const recent = $derived(narrow && !open ? [] : links().slice(0, SHOWN));
 
   function toggle() {
     narrow = !narrow;
@@ -74,6 +78,12 @@
         {/each}
       </ul>
     {/each}
+    {#if recent.length}
+      <h2 id="nav-recent" class="nav-group px-2.5 pt-4 pb-1 text-xs font-medium tracking-normal whitespace-nowrap text-subtle"><span>{t('recent')}</span></h2>
+      <ul class="flex flex-col gap-0.5" aria-labelledby="nav-recent">
+        {#each recent as { id, href, title, icon } (id)}<li><a class="nav-row" {href} onclick={onclose}><Icon name={icon} /><span class="truncate">{title}</span></a></li>{/each}
+      </ul>
+    {/if}
   </nav>
   <!-- The top bar of a phone has no room for it. -->
   <div class="border-t border-border px-2.5 py-2 pb-[max(.5rem,env(safe-area-inset-bottom))] empty:hidden sm:hidden"><LanguageMenu named class="nav-row" /></div>

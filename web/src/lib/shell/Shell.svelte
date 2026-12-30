@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { afterNavigate } from '$app/navigation';
+  import { page } from '$app/state';
   import { assistantPanel } from '#lib/assistant.svelte.ts';
   import { startEvents } from '#lib/events/index.svelte.ts';
   import { messages } from '#lib/i18n/index.ts';
   import { announceJobs, jobsPanel, jobWindow } from '#lib/jobs.svelte.ts';
+  import { recentlyOpened } from '#lib/recent.svelte.ts';
   import { allowed } from '#lib/session.svelte.ts';
+  import { shortcuts } from './shortcuts.svelte.ts';
   import Sidebar from './Sidebar.svelte';
   import TopBar from './TopBar.svelte';
 
@@ -18,6 +21,7 @@
   onMount(() => {
     const stopEvents = startEvents();
     const stopToasts = announceJobs();
+    if (allowed('subscribePush')) void import('#lib/features/notifications/wishes.svelte.ts').then(({ pushWishes }) => pushWishes.visit()).catch(() => {}); // the next visit tries again
     // So that Ctrl K opens at once: keys typed while it loads would be lost. Safari has no requestIdleCallback.
     const preload = setTimeout(() => void import('./Palette.svelte').catch(() => {}), 1000); // without a connection it is loaded when needed
     return () => {
@@ -26,6 +30,7 @@
       clearTimeout(preload);
     };
   });
+  $effect(() => recentlyOpened.visit(page.url.pathname)); // afterNavigate misses the first page, which is there before the shell
   afterNavigate(({ type }) => {
     menuOpen = false;
     if (type !== 'enter') main.scrollTop = 0;
@@ -34,7 +39,7 @@
     if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       searching = !searching;
-    }
+    } else shortcuts.press(event, () => (searching = true));
   }
 </script>
 
@@ -61,4 +66,5 @@
   </div>
 </div>
 {#if jobWindow.id !== undefined}{#await import('#lib/features/jobs/JobWindow.svelte') then { default: JobWindow }}<JobWindow id={jobWindow.id} />{/await}{/if}
+{#if shortcuts.help}{#await import('./ShortcutHelp.svelte') then { default: ShortcutHelp }}<ShortcutHelp />{/await}{/if}
 {#if searching}{#await import('./Palette.svelte') then { default: Palette }}<Palette onclose={() => (searching = false)} />{/await}{/if}

@@ -3222,7 +3222,10 @@
    "site": "Sitio",
    "accountWords": "contraseña 2fa segundo factor clave acceso sesiones",
    "logoutWords": "cerrar sesión salir",
-   "close": "Cerrar la búsqueda"
+   "close": "Cerrar la búsqueda",
+   "recent": "Abiertos recientemente",
+   "shortcuts": "Atajos de teclado",
+   "shortcutsWords": "teclas atajos ayuda"
   },
   "shell": {
    "skip": "Saltar al contenido"
@@ -3234,7 +3237,8 @@
    "close": "Cerrar menú",
    "home": "BulwarkCP, resumen",
    "about": "Acerca de y registro de cambios",
-   "version": "Versión"
+   "version": "Versión",
+   "recent": "Abiertos recientemente"
   },
   "shell.top": {
    "menu": "Abrir menú",
@@ -6204,8 +6208,6 @@
    "remove": "Eliminar el prompt guardado: {prompt}"
   },
   "coding.push": {
-   "label": "Avisarme cuando un agente espera",
-   "waiting": "Le espera",
    "help": "Se envía cifrado por el servicio push del fabricante de su navegador, y solo a los navegadores donde lo active. Termina al cerrar la sesión.",
    "impossible": "Requiere un certificado en el que el navegador confíe. En un iPhone o iPad, añada antes el panel a la pantalla de inicio.",
    "denied": "El navegador bloquea las notificaciones de este panel. Permítalas en los ajustes del sitio, junto a la dirección, y vuelva a activar esto."
@@ -6374,6 +6376,34 @@
   "coding.shared": {
    "coding": "Agentes",
    "title": "Ajustes del espacio de trabajo"
+  },
+  "notifications": {
+   "title": "Notificaciones en este navegador",
+   "text": "También con el panel cerrado.",
+   "alerts": "Alertas",
+   "alertsText": "Advertencias y críticas. Las silenciadas esperan hasta que termine el silencio.",
+   "jobs": "Mis tareas",
+   "jobsText": "Cuando termina una que usted inició, si falló o tardó más de 20 segundos. No mientras mira el panel.",
+   "agents": "Agentes de programación que me esperan"
+  },
+  "notifications.texts": {
+   "waiting": "Le espera",
+   "done": "Terminada",
+   "failed": "Ha fallado"
+  },
+  "coding.pushSwitch": {
+   "label": "Avisarme cuando un agente espera"
+  },
+  "shell.shortcuts": {
+   "title": "Atajos de teclado",
+   "search": "Buscar",
+   "jobs": "Mostrar o cerrar las tareas",
+   "help": "Este resumen",
+   "pages": "Ir a una página",
+   "pagesText": "Pulse las dos teclas una tras otra.",
+   "single": "Atajos de una o dos letras",
+   "singleText": "Desactívelos si controla el ordenador por voz o pulsa teclas sin querer. Ctrl K funciona siempre.",
+   "actions": "En todas partes"
   }
  },
  "server": {

@@ -143,7 +143,7 @@ var permissions = map[string]Permission{
 	"GetPanelRebuild":          {Role: auth.RoleOwner, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "What still has to be set up after the panel came back on another server", Route: "GET /panel-rebuild"},
 	"GetPanelUpdate":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Version of the panel, offered update and last result", Route: "GET /system/panel-update"},
 	"GetProbe":                 {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Small repeated measurements of disk and network, oldest first", Route: "GET /system/probe"},
-	"GetPushKey":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Key with which a browser subscribes to notifications of coding agents", Route: "GET /coding/notifications"},
+	"GetPushKey":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Key with which a browser subscribes to notifications", Route: "GET /account/notifications"},
 	"GetQuota":                 {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "quota", Summary: "Limits in the file system", Route: "GET /system/quota"},
 	"GetRepair":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "What the last look found", Route: "GET /repair"},
 	"GetRevision":              {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: false, Write: false, Tier: "observe", Feature: "", Summary: "Settings before and after a change", Route: "GET /revisions/{id}"},
@@ -360,7 +360,7 @@ var permissions = map[string]Permission{
 	"StreamConsole":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: false, Tier: "", Feature: "coding", Summary: "Output of a console; the console goes on when this stream ends", Route: "GET /coding/consoles/{id}/terminal/{terminal}"},
 	"StreamEvents":             {Role: auth.RoleUser, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Live events (SSE)", Route: "GET /events"},
 	"StreamTerminal":           {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: true, Write: false, Tier: "", Feature: "terminal", Summary: "Output of a terminal, first what it remembers; it closes when this stream ends, unless it is kept", Route: "GET /sites/{site_id}/terminal/{terminal}"},
-	"SubscribePush":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Send a notification to this browser when a coding agent waits; ends with the session", Route: "PUT /coding/notifications", Body: shapePushSubscription},
+	"SubscribePush":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Choose what this browser shows notifications of; ends with the session", Route: "PUT /account/notifications", Body: shapePushSubscription},
 	"SuspendSite":              {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: true, Write: true, Tier: "change", Feature: "", Summary: "Take a site offline", Route: "POST /sites/{site_id}/suspend"},
 	"SyncDNSRecord":            {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Look at the records of a domain again", Route: "POST /dns-records/{id}"},
 	"SyncRepository":           {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Push the commits, or pull new ones", Route: "POST /coding/workspaces/{id}/git/sync", Body: shapeSyncInput},
@@ -373,7 +373,7 @@ var permissions = map[string]Permission{
 	"TrashSite":                {Role: auth.RoleAdmin, Customer: true, Reauth: true, Site: true, Write: true, Tier: "destructive", Feature: "", Summary: "Move a site to the trash for 7 days", Route: "DELETE /sites/{site_id}"},
 	"UndoChangeSet":            {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Undo an applied change", Route: "POST /change-sets/{id}/undo"},
 	"UndoRevision":             {Role: auth.RoleDeveloper, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Go back to the settings before a change", Route: "POST /revisions/{id}/undo"},
-	"UnsubscribePush":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "End the notifications of this browser", Route: "DELETE /coding/notifications"},
+	"UnsubscribePush":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "End the notifications of this browser", Route: "DELETE /account/notifications"},
 	"UpdateAgent":              {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "agents", Summary: "Change the policy of an agent", Route: "PUT /agents/{id}", Body: shapeAgentInput},
 	"UpdateAiProvider":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Set the key, the region or the address for a provider of language models", Route: "PUT /ai/providers/{provider}", Body: shapeAiProviderInput},
 	"UpdateAiSettings":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change AI settings", Route: "PUT /ai/settings", Body: shapeAiSettingsInput},
@@ -634,7 +634,7 @@ var shapeProcessEnd = &shape{Fields: map[string]*shape{"force": {}, "pid": {Min:
 
 var shapeProjectKeyInput = &shape{Fields: map[string]*shape{"name": {Max: 40}}}
 
-var shapePushSubscription = &shape{Fields: map[string]*shape{"auth": {Max: 100}, "endpoint": {Max: 1000}, "key": {Max: 200}, "text": {Max: 200}}}
+var shapePushSubscription = &shape{Fields: map[string]*shape{"agents": {}, "alerts": {}, "auth": {Max: 100}, "done": {Max: 200}, "endpoint": {Max: 1000}, "failed": {Max: 200}, "jobs": {}, "key": {Max: 200}, "text": {Max: 200}}}
 
 var shapeReauthInput = &shape{Fields: map[string]*shape{"code": {Max: 40}, "password": {Max: 500}}}
 

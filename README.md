@@ -49,7 +49,7 @@ Everything marked with ○ is optional and off until you choose it. What is off 
 |---|---|
 | **Accounts** | Owner, admin, developer and viewer. Passkeys and a second factor, which you can make optional |
 | **Customers** | People who manage only their own sites, within the limits you set for sites, storage, memory and processor |
-| **Interface** | Light and dark, on phones too, there also as an app on the home screen, usable with the keyboard alone, built for WCAG 2.2 AA. Ten languages |
+| **Interface** | Light and dark, on phones too, there also as an app on the home screen, usable with the keyboard alone and with shortcuts, notifications in the browser if you want them, built for WCAG 2.2 AA. Ten languages |
 | **Log check** ○ | Compares sign-ins, errors and typical attacks with the usual numbers of your server. Works without AI |
 | **LLM Module** ○ | A package of its own for Claude, Gemini, OpenAI, Mistral, DeepSeek or your own model: an assistant, and a second opinion for the log check |
 | **Coding agents** ○ | Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi in consoles that go on when you close the browser. Clone a project, see what the agent changed, commit and push, or go back to a restore point. Each workspace has a user of its own and sees no site; you install only the agents you want and sign in with your own account |

@@ -12,6 +12,7 @@ import (
 	"net/netip"
 	"os"
 	"os/user"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -21,7 +22,7 @@ var errNoOwner = errors.New("the connection has no known owner")
 type listener struct {
 	net.Listener
 	log   *slog.Logger
-	owner func(client, server netip.AddrPort) (string, error)
+	owner func(client, server netip.AddrPort) (*user.User, error)
 }
 
 // Listen wraps a TCP listener on a loopback address.
@@ -36,21 +37,33 @@ func (l *listener) Accept() (net.Conn, error) {
 			return nil, err
 		}
 		client, server := conn.RemoteAddr().(*net.TCPAddr).AddrPort(), conn.LocalAddr().(*net.TCPAddr).AddrPort()
-		name, err := l.owner(client, server)
-		if err == nil && allowed(name) {
+		who, err := l.owner(client, server)
+		if err == nil && allowed(who) {
 			return conn, nil
+		}
+		name := ""
+		if who != nil {
+			name = who.Username
 		}
 		l.log.Warn("refused a local connection", "user", name, "error", err)
 		conn.Close()
 	}
 }
 
-// allowed refuses sites (s_), container stacks (c_) and the web server, which could be told to forward to the panel.
-func allowed(name string) bool {
-	return name != "" && !strings.HasPrefix(name, "s_") && !strings.HasPrefix(name, "c_") && !slices.Contains([]string{"www-data", "nginx", "nobody"}, name)
+// guests are the users of sites, container stacks, workspaces of coding agents and builds.
+// People can have such a name, too, but not a home folder there.
+var (
+	guests     = regexp.MustCompile(`^[scab]_`)
+	guestHomes = regexp.MustCompile(`^(/srv|/var/lib/bulwarkcp-builds)/`)
+)
+
+// allowed refuses them and the web server, which could be told to forward to the panel.
+func allowed(who *user.User) bool {
+	guest := guests.MatchString(who.Username) && guestHomes.MatchString(who.HomeDir)
+	return !guest && !slices.Contains([]string{"www-data", "nginx", "nobody"}, who.Username)
 }
 
-func owner(client, server netip.AddrPort) (string, error) {
+func owner(client, server netip.AddrPort) (*user.User, error) {
 	// A program may also reach an IPv4 address through an IPv6 socket.
 	for _, table := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
 		uid, err := find(table, client, server)
@@ -58,16 +71,15 @@ func owner(client, server netip.AddrPort) (string, error) {
 			continue
 		}
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		u, err := user.LookupId(uid)
-		if err != nil {
-			return "", err
-		}
-		return u.Username, nil
+		return user.LookupId(uid)
 	}
-	return "", errNoOwner
+	return nil, errNoOwner
 }
+
+// established is the state in which a socket still has an owner. Of one that was closed, the kernel says that it is root's.
+const established = "01"
 
 func find(table string, client, server netip.AddrPort) (uid string, err error) {
 	f, err := os.Open(table)
@@ -80,7 +92,7 @@ func find(table string, client, server netip.AddrPort) (uid string, err error) {
 	lines := bufio.NewScanner(f)
 	for lines.Scan() {
 		fields := strings.Fields(lines.Text())
-		if len(fields) > 7 && fields[1] == local && fields[2] == remote {
+		if len(fields) > 7 && fields[1] == local && fields[2] == remote && fields[3] == established {
 			return fields[7], nil
 		}
 	}

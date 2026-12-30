@@ -48,7 +48,7 @@ Kept, because sites and the firewall use it:
   /var/lib/bulwarkcp-backups              backups on this server; their passwords are in the database above
   /etc/systemd/system/bulwarkcp*          services of the sites and the firewall
   /etc/nginx/conf.d/bulwarkcp*.conf       nginx reads the sites through these; delete them before /etc/bulwarkcp
-  /etc/ssh/sshd_config.d/{00,50}-bulwarkcp.conf, /etc/logrotate.d/bulwarkcp, /etc/tmpfiles.d/bulwarkcp*, /etc/sysctl.d/60-bulwarkcp.conf
+  /etc/systemd/system/nftables.service.d/50-bulwarkcp.conf, /etc/ssh/sshd_config.d/{00,50}-bulwarkcp.conf, /etc/logrotate.d/bulwarkcp, /etc/tmpfiles.d/bulwarkcp*, /etc/sysctl.d/60-bulwarkcp.conf
   /bulwarkcp.swap                         swap file, if you made one, with its service bulwarkcp.swap.swap
   /srv/agents                             workspaces of coding agents
   /opt/bulwarkcp                          Node.js of the sites, rclone, Codex and OpenCode

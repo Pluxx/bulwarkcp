@@ -3222,7 +3222,10 @@
    "site": "Site",
    "accountWords": "mot de passe 2fa second facteur clé d’accès sessions",
    "logoutWords": "déconnexion se déconnecter",
-   "close": "Fermer la recherche"
+   "close": "Fermer la recherche",
+   "recent": "Ouverts récemment",
+   "shortcuts": "Raccourcis clavier",
+   "shortcutsWords": "touches raccourcis aide"
   },
   "shell": {
    "skip": "Aller au contenu"
@@ -3234,7 +3237,8 @@
    "close": "Fermer le menu",
    "home": "BulwarkCP, vue d’ensemble",
    "about": "À propos et journal des modifications",
-   "version": "Version"
+   "version": "Version",
+   "recent": "Ouverts récemment"
   },
   "shell.top": {
    "menu": "Ouvrir le menu",
@@ -6204,8 +6208,6 @@
    "remove": "Supprimer le prompt enregistré : {prompt}"
   },
   "coding.push": {
-   "label": "M’avertir quand un agent attend",
-   "waiting": "Vous attend",
    "help": "Envoyé chiffré par le service push de l’éditeur de votre navigateur, et seulement aux navigateurs où vous l’activez. S’arrête à la déconnexion.",
    "impossible": "Il faut un certificat auquel le navigateur fait confiance. Sur un iPhone ou un iPad, ajoutez d’abord le panneau à l’écran d’accueil.",
    "denied": "Le navigateur bloque les notifications de ce panneau. Autorisez-les dans les réglages du site, à côté de l’adresse, puis réactivez cette option."
@@ -6374,6 +6376,34 @@
   "coding.shared": {
    "coding": "Agents",
    "title": "Réglages de l’espace de travail"
+  },
+  "notifications": {
+   "title": "Notifications dans ce navigateur",
+   "text": "Même quand le panneau est fermé.",
+   "alerts": "Alertes",
+   "alertsText": "Avertissements et alertes critiques. Celles en sourdine attendent la fin de la sourdine.",
+   "jobs": "Mes tâches",
+   "jobsText": "Quand une tâche que vous avez lancée se termine, si elle a échoué ou duré plus de 20 secondes. Pas pendant que vous regardez le panneau.",
+   "agents": "Agents de code qui m’attendent"
+  },
+  "notifications.texts": {
+   "waiting": "Vous attend",
+   "done": "Terminée",
+   "failed": "Échec"
+  },
+  "coding.pushSwitch": {
+   "label": "M’avertir quand un agent attend"
+  },
+  "shell.shortcuts": {
+   "title": "Raccourcis clavier",
+   "search": "Rechercher",
+   "jobs": "Afficher ou fermer les tâches",
+   "help": "Cet aperçu",
+   "pages": "Aller à une page",
+   "pagesText": "Appuyez sur les deux touches l’une après l’autre.",
+   "single": "Raccourcis d’une ou deux lettres",
+   "singleText": "Désactivez-les si vous commandez l’ordinateur à la voix ou appuyez souvent sur des touches par erreur. Ctrl K fonctionne toujours.",
+   "actions": "Partout"
   }
  },
  "server": {

@@ -46,13 +46,18 @@ func SetMute(ctx context.Context, q *db.Queries, siteID *int64, hours int, now t
 	return q.AddMute(ctx, db.AddMuteParams{SiteID: siteID, Until: now.Add(time.Duration(hours) * time.Hour).Unix()})
 }
 
-// holdIfMuted keeps a message back. What is open is sent when the mute ends; that something was solved is not.
-func holdIfMuted(ctx context.Context, r *Run, alert db.Alert, resolved bool) (bool, error) {
+func isMuted(ctx context.Context, q *db.Queries, alert db.Alert, now time.Time) (bool, error) {
 	if alert.Severity == "critical" && isSecurityAlert(alert.Key) {
 		return false, nil
 	}
-	until, err := MutedUntil(ctx, r.Store.Queries, alert.SiteID, time.Now())
-	if err != nil || until == 0 {
+	until, err := MutedUntil(ctx, q, alert.SiteID, now)
+	return until != 0, err
+}
+
+// holdIfMuted keeps a message back. What is open is sent when the mute ends; that something was solved is not.
+func holdIfMuted(ctx context.Context, r *Run, alert db.Alert, resolved bool) (bool, error) {
+	muted, err := isMuted(ctx, r.Store.Queries, alert, time.Now())
+	if err != nil || !muted {
 		return false, err
 	}
 	r.Result = "Alerts are muted, so no message was sent."

@@ -172,11 +172,11 @@ func TestConsoleSettings(t *testing.T) {
 func TestPushSubscriptions(t *testing.T) {
 	a, _, _ := newCodingAPI(t)
 	admin := a.as(auth.RoleAdmin)
-	first := fmt.Sprint(admin.want(200, "", "GET", "/coding/notifications", nil))
-	if second := fmt.Sprint(admin.want(200, "", "GET", "/coding/notifications", nil)); first != second || len(first) < 80 {
+	first := fmt.Sprint(admin.want(200, "", "GET", "/account/notifications", nil))
+	if second := fmt.Sprint(admin.want(200, "", "GET", "/account/notifications", nil)); first != second || len(first) < 80 {
 		t.Errorf("the key changes: %s %s", first, second)
 	}
-	body := map[string]string{"endpoint": "https://fcm.googleapis.com/fcm/send/x", "key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "auth": "BTBZMqHH6r4Tts7J_aSIgg", "text": "waits"}
+	body := map[string]any{"endpoint": "https://fcm.googleapis.com/fcm/send/x", "key": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4", "auth": "BTBZMqHH6r4Tts7J_aSIgg", "text": "waits", "done": "done", "failed": "failed", "agents": true, "alerts": true, "jobs": false}
 	count := func() int {
 		rows, err := a.Store.ListAdminPushSubscriptions(t.Context())
 		if err != nil {
@@ -184,19 +184,19 @@ func TestPushSubscriptions(t *testing.T) {
 		}
 		return len(rows)
 	}
-	admin.want(204, "", "PUT", "/coding/notifications", body)
-	admin.want(204, "", "PUT", "/coding/notifications", body)
+	admin.want(204, "", "PUT", "/account/notifications", body)
+	admin.want(204, "", "PUT", "/account/notifications", body)
 	if count() != 1 {
 		t.Error(count())
 	}
-	a.as(auth.RoleDeveloper).want(403, "", "PUT", "/coding/notifications", body)
-	admin.want(422, "", "PUT", "/coding/notifications", map[string]string{"endpoint": "https://127.0.0.1/x", "key": body["key"], "auth": body["auth"], "text": "waits"})
+	a.as(auth.RoleDeveloper).want(403, "", "PUT", "/account/notifications", body)
+	admin.want(422, "", "PUT", "/account/notifications", map[string]any{"endpoint": "https://127.0.0.1/x", "key": body["key"], "auth": body["auth"], "text": "waits", "done": "", "failed": "", "agents": true, "alerts": false, "jobs": false})
 	old := admin
 	a.exec("DELETE FROM sessions")
 	if count() != 0 {
 		t.Error("a browser that signed out still gets notifications")
 	}
-	old.want(401, "", "PUT", "/coding/notifications", body)
+	old.want(401, "", "PUT", "/account/notifications", body)
 }
 
 func TestConsoleState(t *testing.T) {

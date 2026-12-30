@@ -20,5 +20,5 @@
 </script>
 
 <Section title={t('title')} text={t('text')}>
-  <Select label={t('label')} bind:value={minutes} {options} onchange={save} class="[&>select]:max-w-sm" />
+  <div class="p-4"><Select label={t('label')} bind:value={minutes} {options} onchange={save} class="[&>select]:max-w-sm" /></div>
 </Section>

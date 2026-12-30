@@ -146,7 +146,7 @@ UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
           SELECT 1 FROM jobs r JOIN customer_sites a ON a.site_id = r.site_id JOIN customer_sites b ON b.user_id = a.user_id
           WHERE r.state = 'running' AND r.kind <> 'backup.run' AND b.site_id = j.site_id))
         AND (SELECT count(DISTINCT r.id) FROM jobs r JOIN customer_sites a ON a.site_id = r.site_id WHERE r.state = 'running') < 2))
-    ORDER BY j.id LIMIT 1) RETURNING id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at
+    ORDER BY j.id LIMIT 1) RETURNING id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed
 `
 
 // Jobs with the same lock run in order. One that waits for its time holds up nobody.
@@ -176,6 +176,7 @@ func (q *Queries) ClaimJob(ctx context.Context, now int64) (Job, error) {
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Pushed,
 	)
 	return i, err
 }
@@ -185,7 +186,7 @@ UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
     SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= ?1 AND j.kind IN ('system.ping', 'system.reboot_check', 'alert.notify')
       AND (j.lock_key = '' OR NOT EXISTS (
         SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= ?1))))
-    ORDER BY j.id LIMIT 1) RETURNING id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at
+    ORDER BY j.id LIMIT 1) RETURNING id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed
 `
 
 // For the places that long jobs can't take. None of these kinds belongs to a site or stack, so only the lock counts.
@@ -210,6 +211,7 @@ func (q *Queries) ClaimUrgentJob(ctx context.Context, now int64) (Job, error) {
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Pushed,
 	)
 	return i, err
 }
@@ -416,7 +418,7 @@ func (q *Queries) FirstEventID(ctx context.Context) (int64, error) {
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE id = ?
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs WHERE id = ?
 `
 
 func (q *Queries) GetJob(ctx context.Context, id int64) (Job, error) {
@@ -440,6 +442,7 @@ func (q *Queries) GetJob(ctx context.Context, id int64) (Job, error) {
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.Pushed,
 	)
 	return i, err
 }
@@ -542,7 +545,7 @@ func (q *Queries) ListAudit(ctx context.Context, arg ListAuditParams) ([]Audit, 
 }
 
 const listJobs = `-- name: ListJobs :many
-SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE (?1 IS NULL OR id < ?1)
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs WHERE (?1 IS NULL OR id < ?1)
   AND (?2 IS NULL OR site_id = ?2)
   AND (?3 IS NULL OR stack_id = ?3)
   AND (?4 IS NULL OR state = ?4)
@@ -588,6 +591,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Pushed,
 		); err != nil {
 			return nil, err
 		}
@@ -603,7 +607,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 }
 
 const listVisibleJobs = `-- name: ListVisibleJobs :many
-SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE (?1 IS NULL OR id < ?1)
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs WHERE (?1 IS NULL OR id < ?1)
   AND (?2 IS NULL OR site_id = ?2)
   AND (?3 IS NULL OR stack_id = ?3)
   AND (?4 IS NULL OR state = ?4)
@@ -663,6 +667,7 @@ func (q *Queries) ListVisibleJobs(ctx context.Context, arg ListVisibleJobsParams
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Pushed,
 		); err != nil {
 			return nil, err
 		}
@@ -678,7 +683,7 @@ func (q *Queries) ListVisibleJobs(ctx context.Context, arg ListVisibleJobsParams
 }
 
 const openJobsOfSite = `-- name: OpenJobsOfSite :many
-SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE site_id = ? AND state IN ('queued', 'running') ORDER BY id
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs WHERE site_id = ? AND state IN ('queued', 'running') ORDER BY id
 `
 
 func (q *Queries) OpenJobsOfSite(ctx context.Context, siteID *int64) ([]Job, error) {
@@ -708,6 +713,7 @@ func (q *Queries) OpenJobsOfSite(ctx context.Context, siteID *int64) ([]Job, err
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Pushed,
 		); err != nil {
 			return nil, err
 		}
@@ -723,7 +729,7 @@ func (q *Queries) OpenJobsOfSite(ctx context.Context, siteID *int64) ([]Job, err
 }
 
 const queuedAfter = `-- name: QueuedAfter :many
-SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE state = 'queued' AND kind = ? AND lock_key = ? AND id > ? ORDER BY id
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs WHERE state = 'queued' AND kind = ? AND lock_key = ? AND id > ? ORDER BY id
 `
 
 type QueuedAfterParams struct {
@@ -759,6 +765,7 @@ func (q *Queries) QueuedAfter(ctx context.Context, arg QueuedAfterParams) ([]Job
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Pushed,
 		); err != nil {
 			return nil, err
 		}

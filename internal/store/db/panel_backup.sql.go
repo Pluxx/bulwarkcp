@@ -213,7 +213,7 @@ func (q *Queries) ListRebuildItems(ctx context.Context) ([]RebuildItem, error) {
 }
 
 const openJobsOfStack = `-- name: OpenJobsOfStack :many
-SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at FROM jobs WHERE stack_id = ? AND state IN ('queued', 'running')
+SELECT id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed FROM jobs WHERE stack_id = ? AND state IN ('queued', 'running')
 `
 
 func (q *Queries) OpenJobsOfStack(ctx context.Context, stackID *int64) ([]Job, error) {
@@ -243,6 +243,7 @@ func (q *Queries) OpenJobsOfStack(ctx context.Context, stackID *int64) ([]Job, e
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Pushed,
 		); err != nil {
 			return nil, err
 		}

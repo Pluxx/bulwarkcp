@@ -219,7 +219,7 @@ func (q *Queries) AllDomains(ctx context.Context) ([]string, error) {
 }
 
 const changeAlert = `-- name: ChangeAlert :exec
-UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ? WHERE id = ?
+UPDATE alerts SET severity = ?, title = ?, detail = ?, cause = ?, push_at = ? WHERE id = ?
 `
 
 type ChangeAlertParams struct {
@@ -227,6 +227,7 @@ type ChangeAlertParams struct {
 	Title    string
 	Detail   string
 	Cause    string
+	PushAt   int64
 	ID       int64
 }
 
@@ -236,6 +237,7 @@ func (q *Queries) ChangeAlert(ctx context.Context, arg ChangeAlertParams) error 
 		arg.Title,
 		arg.Detail,
 		arg.Cause,
+		arg.PushAt,
 		arg.ID,
 	)
 	return err
@@ -346,7 +348,7 @@ func (q *Queries) ConfirmOutage(ctx context.Context, arg ConfirmOutageParams) er
 }
 
 const createAlert = `-- name: CreateAlert :one
-INSERT INTO alerts (key, severity, title, detail, cause, site_id, opened_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO alerts (key, severity, title, detail, cause, site_id, opened_at, push_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type CreateAlertParams struct {
@@ -357,6 +359,7 @@ type CreateAlertParams struct {
 	Cause    string
 	SiteID   *int64
 	OpenedAt int64
+	PushAt   int64
 }
 
 func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) (int64, error) {
@@ -368,6 +371,7 @@ func (q *Queries) CreateAlert(ctx context.Context, arg CreateAlertParams) (int64
 		arg.Cause,
 		arg.SiteID,
 		arg.OpenedAt,
+		arg.PushAt,
 	)
 	var id int64
 	err := row.Scan(&id)
@@ -748,7 +752,7 @@ func (q *Queries) ForgetAlertReads(ctx context.Context, alertID int64) error {
 }
 
 const getAlert = `-- name: GetAlert :one
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE id = ?
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held, push_at FROM alerts WHERE id = ?
 `
 
 func (q *Queries) GetAlert(ctx context.Context, id int64) (Alert, error) {
@@ -766,6 +770,7 @@ func (q *Queries) GetAlert(ctx context.Context, id int64) (Alert, error) {
 		&i.Notified,
 		&i.Cause,
 		&i.Held,
+		&i.PushAt,
 	)
 	return i, err
 }
@@ -827,7 +832,7 @@ func (q *Queries) GetVisit(ctx context.Context, userID int64) (Visit, error) {
 }
 
 const heldAlerts = `-- name: HeldAlerts :many
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts a WHERE a.held != 0 AND a.resolved_at = 0
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held, push_at FROM alerts a WHERE a.held != 0 AND a.resolved_at = 0
   AND NOT EXISTS (SELECT 1 FROM alert_mutes m WHERE m.until > CAST(?1 AS INTEGER) AND (m.site_id IS NULL OR m.site_id = a.site_id)) ORDER BY a.id LIMIT 100
 `
 
@@ -853,6 +858,7 @@ func (q *Queries) HeldAlerts(ctx context.Context, now int64) ([]Alert, error) {
 			&i.Notified,
 			&i.Cause,
 			&i.Held,
+			&i.PushAt,
 		); err != nil {
 			return nil, err
 		}
@@ -948,7 +954,7 @@ func (q *Queries) ListAlertReads(ctx context.Context, userID int64) ([]int64, er
 }
 
 const listAlerts = `-- name: ListAlerts :many
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE (CAST(?1 AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held, push_at FROM alerts WHERE (CAST(?1 AS INTEGER) = 0 OR resolved_at = 0) ORDER BY resolved_at = 0 DESC, id DESC LIMIT 200
 `
 
 func (q *Queries) ListAlerts(ctx context.Context, onlyOpen int64) ([]Alert, error) {
@@ -972,6 +978,7 @@ func (q *Queries) ListAlerts(ctx context.Context, onlyOpen int64) ([]Alert, erro
 			&i.Notified,
 			&i.Cause,
 			&i.Held,
+			&i.PushAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1177,7 +1184,7 @@ func (q *Queries) MetricStacks(ctx context.Context) ([]string, error) {
 }
 
 const openAlert = `-- name: OpenAlert :one
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE key = ? AND resolved_at = 0
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held, push_at FROM alerts WHERE key = ? AND resolved_at = 0
 `
 
 func (q *Queries) OpenAlert(ctx context.Context, key string) (Alert, error) {
@@ -1195,12 +1202,13 @@ func (q *Queries) OpenAlert(ctx context.Context, key string) (Alert, error) {
 		&i.Notified,
 		&i.Cause,
 		&i.Held,
+		&i.PushAt,
 	)
 	return i, err
 }
 
 const openAlertsBelow = `-- name: OpenAlertsBelow :many
-SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held FROM alerts WHERE resolved_at = 0 AND substr(key, 1, length(CAST(?1 AS TEXT))) = CAST(?1 AS TEXT) ORDER BY id
+SELECT id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held, push_at FROM alerts WHERE resolved_at = 0 AND substr(key, 1, length(CAST(?1 AS TEXT))) = CAST(?1 AS TEXT) ORDER BY id
 `
 
 func (q *Queries) OpenAlertsBelow(ctx context.Context, prefix string) ([]Alert, error) {
@@ -1224,6 +1232,7 @@ func (q *Queries) OpenAlertsBelow(ctx context.Context, prefix string) ([]Alert, 
 			&i.Notified,
 			&i.Cause,
 			&i.Held,
+			&i.PushAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1398,7 +1407,7 @@ func (q *Queries) RequestsByDomain(ctx context.Context, arg RequestsByDomainPara
 }
 
 const resolveAlert = `-- name: ResolveAlert :many
-UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held
+UPDATE alerts SET resolved_at = ? WHERE key = ? AND resolved_at = 0 RETURNING id, "key", severity, title, detail, site_id, opened_at, resolved_at, notified, cause, held, push_at
 `
 
 type ResolveAlertParams struct {
@@ -1427,6 +1436,7 @@ func (q *Queries) ResolveAlert(ctx context.Context, arg ResolveAlertParams) ([]A
 			&i.Notified,
 			&i.Cause,
 			&i.Held,
+			&i.PushAt,
 		); err != nil {
 			return nil, err
 		}

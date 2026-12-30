@@ -3222,7 +3222,10 @@
    "site": "Site",
    "accountWords": "wachtwoord 2fa tweede factor passkey sessies",
    "logoutWords": "uitloggen",
-   "close": "Zoeken sluiten"
+   "close": "Zoeken sluiten",
+   "recent": "Onlangs geopend",
+   "shortcuts": "Sneltoetsen",
+   "shortcutsWords": "toetsen sneltoetsen hulp"
   },
   "shell": {
    "skip": "Naar de inhoud"
@@ -3234,7 +3237,8 @@
    "close": "Menu sluiten",
    "home": "BulwarkCP, overzicht",
    "about": "Over en wijzigingslogboek",
-   "version": "Versie"
+   "version": "Versie",
+   "recent": "Onlangs geopend"
   },
   "shell.top": {
    "menu": "Menu openen",
@@ -6204,8 +6208,6 @@
    "remove": "Opgeslagen prompt verwijderen: {prompt}"
   },
   "coding.push": {
-   "label": "Melden wanneer een agent wacht",
-   "waiting": "Wacht op u",
    "help": "Versleuteld verstuurd via de pushdienst van de maker van uw browser, en alleen naar browsers waarin u dit aanzet. Stopt wanneer u zich afmeldt.",
    "impossible": "Hiervoor is een certificaat nodig dat de browser vertrouwt. Zet het paneel op een iPhone of iPad eerst op het beginscherm.",
    "denied": "De browser blokkeert meldingen van dit paneel. Sta ze toe in de site-instellingen naast het adres en zet dit weer aan."
@@ -6374,6 +6376,34 @@
   "coding.shared": {
    "coding": "Agents",
    "title": "Instellingen van de werkruimte"
+  },
+  "notifications": {
+   "title": "Meldingen in deze browser",
+   "text": "Ook als het paneel gesloten is.",
+   "alerts": "Waarschuwingen",
+   "alertsText": "Waarschuwingen en kritieke meldingen. Gedempte wachten tot het dempen eindigt.",
+   "jobs": "Mijn taken",
+   "jobsText": "Wanneer een taak eindigt die u hebt gestart, als die mislukte of langer dan 20 seconden duurde. Niet terwijl u het paneel bekijkt.",
+   "agents": "Codeeragents die op mij wachten"
+  },
+  "notifications.texts": {
+   "waiting": "Wacht op u",
+   "done": "Klaar",
+   "failed": "Mislukt"
+  },
+  "coding.pushSwitch": {
+   "label": "Melden wanneer een agent wacht"
+  },
+  "shell.shortcuts": {
+   "title": "Sneltoetsen",
+   "search": "Zoeken",
+   "jobs": "Taken tonen of sluiten",
+   "help": "Dit overzicht",
+   "pages": "Naar een pagina gaan",
+   "pagesText": "Druk beide toetsen na elkaar in.",
+   "single": "Sneltoetsen van een of twee letters",
+   "singleText": "Zet ze uit als u de computer met uw stem bedient of vaak per ongeluk toetsen indrukt. Ctrl K werkt altijd.",
+   "actions": "Overal"
   }
  },
  "server": {

@@ -17,6 +17,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
+	"bulwarkcp/internal/render"
 )
 
 // The state between firewall.apply and firewall.confirm lives in files, because it has to survive a crash of the agent:
@@ -56,6 +57,14 @@ func init() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		return addSSHPorts(ctx, directNft)
+	}
+	Helpers["firewall-again"] = func([]string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		return loadFirewallAgain(ctx, directNft, func(unit string) bool {
+			_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"is-enabled", "--quiet", unit}})
+			return err == nil
+		})
 	}
 }
 
@@ -169,6 +178,39 @@ func revertFirewall(ctx context.Context, nft nftRunner, id string) error {
 		return nil
 	}
 	return restoreConfirmed(ctx, nft)
+}
+
+// loadFirewallAgain is for the moment after nftables.service has cleared all tables. Rules on trial stay on trial: with the confirmed ones
+// a person would test something else than what they confirm.
+func loadFirewallAgain(ctx context.Context, nft nftRunner, enabled func(unit string) bool) error {
+	unlock, err := lockFirewall()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	pending, err := readPending()
+	switch {
+	case err != nil:
+	case pending != nil:
+		_, err = nft(ctx, pending.Rules, "-f", "-")
+	case enabled(render.FirewallUnit):
+		if err = loadIfThere(ctx, nft, firewallRules); err == nil {
+			err = addSSHPorts(ctx, nft)
+		}
+	}
+	if enabled(render.BlocksUnit) {
+		err = errors.Join(err, loadIfThere(ctx, nft, blocksFile))
+	}
+	return err
+}
+
+func loadIfThere(ctx context.Context, nft nftRunner, file string) error {
+	rules, err := os.ReadFile(file)
+	if err != nil {
+		return ignoreMissing(err)
+	}
+	_, err = nft(ctx, string(rules), "-f", "-")
+	return err
 }
 
 // restoreConfirmed loads the confirmed rules, or removes the table when there are none. The caller holds the lock.
