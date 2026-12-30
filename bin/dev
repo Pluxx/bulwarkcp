@@ -13,9 +13,25 @@ tty=()
 [[ -t 0 && -t 1 ]] && tty=(-it)
 [[ $# -gt 0 ]] || set -- bash
 
+free_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
+
+# Go's build cache grows by gigabytes a day, so it lives in the computer's /tmp, if that is in RAM. It is emptied when it gets large or
+# memory gets short, but never under a running build: each one holds the lock until its container ends.
+cache=()
+gocache=/tmp/bulwarkcp-go-build-$(id -u)
+if [[ $(findmnt -no FSTYPE /tmp) == tmpfs ]] && { mkdir -m 700 "$gocache" 2>/dev/null || [[ -d $gocache && ! -L $gocache && -O $gocache ]]; }; then
+    exec 9<"$gocache"
+    if flock -xn 9 && { (($(du -sm "$gocache" | cut -f1) > 8192)) || (($(free_mb) < 8192)); }; then
+        find "$gocache" -mindepth 1 -delete
+    fi
+    flock -s 9
+    (($(free_mb) < 8192)) || cache=(-v "$gocache:/go-build" -e GOCACHE=/go-build)
+fi
+
 # Compilers and tests write gigabytes to /tmp: in RAM they spare the SSD, but only while that can't push the computer into swap.
 ram=()
-free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
-((free_mb < 8192)) || ram=(--tmpfs "/tmp:rw,exec,nosuid,nodev,mode=1777,size=4g")
-exec docker run --rm "${tty[@]}" "${ram[@]}" --user "$(id -u):$(id -g)" \
+free_mb=$(free_mb)
+ram_mb=$((free_mb / 2 < 12288 ? free_mb / 2 : 12288))
+((free_mb < 8192)) || ram=(--tmpfs "/tmp:rw,exec,nosuid,nodev,mode=1777,size=${ram_mb}m")
+exec docker run --rm "${tty[@]}" "${ram[@]}" "${cache[@]}" --user "$(id -u):$(id -g)" \
     -v "$root:/work" -v bulwarkcp-cache:/cache "$image" "$@"

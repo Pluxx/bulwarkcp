@@ -10,15 +10,21 @@ bin/vm reset   NAME [fresh|ready]   go back to a snapshot, default "fresh" (disc
 bin/vm install NAME X.deb
 bin/vm shell   NAME                 root shell
 bin/vm start|stop NAME
+bin/vm free    NAME                 delete the copy of a -ram VM and give its memory back
+bin/vm pick                         the VM for tests: test-ram, or test when memory is short
 bin/vm list
 
 NAME: test, test-2604, test-debian  for tests
+      test-ram, test-debian-ram     copies of test and test-debian in RAM, for the SSD's sake. Reset makes them; a reboot deletes them
       clean, debian                 demos with sites on them: don't reset
       dev, client, t1 to t9
 One VM runs at a time, and only while 4 GB of memory stay free. MORE_VMS=1 allows a second one.
 TXT
     exit "${1:-0}"
 }
+
+ram_folder=/dev/shm/bulwarkcp-vms
+ram_disk_mb=12288 # the most that the disk and the snapshot of a -ram VM take
 
 state() { incus list "^$1\$" -f csv -c s; }
 
@@ -37,16 +43,59 @@ network_config() {
         "${bridge%.*}" "$1" "$bridge"
 }
 
-start_vm() {
+available_mb() { awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo; }
+
+check_room() {
     local others free needed
-    [[ $(state "$1") != RUNNING ]] || return 0
     others=$(incus list '^bcp-' status=running -f csv -c n)
     [[ -z $others || ${MORE_VMS:-} == 1 ]] || { echo "$1: ${others//$'\n'/, } is running; stop it first, or set MORE_VMS=1" >&2; exit 1; }
-    free=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+    free=$(available_mb)
     needed=$((${memory%GiB} * 1024 + 4096))
+    [[ -z ${base:-} ]] || needed=$((needed + ram_disk_mb))
     ((free >= needed)) || { echo "$1: needs $needed MB of available memory, there are $free; more would go to swap on the SSD" >&2; exit 1; }
+}
+
+start_vm() {
+    [[ $(state "$1") != RUNNING ]] || return 0
+    [[ -z ${base:-} || -f $ram_folder/$1 ]] || { echo "$1: its copy in RAM is gone; run: bin/vm reset ${1#bcp-} ready" >&2; exit 1; }
+    check_room "$1"
     spare_ssd "$1"
     incus start "$1"
+}
+
+# After a reboot Incus still lists the VM, but its disk is gone. Incus looks for a storage pool that was missing once a minute.
+free_ram_vm() {
+    local tries=0
+    rm -f "$ram_folder/$1"
+    if [[ -n $(state "$1") ]]; then
+        [[ -d $ram_folder ]] || mkdir -m 711 "$ram_folder"
+        [[ $(state "$1") != RUNNING ]] || incus stop --force "$1"
+        until incus delete "$1" </dev/null; do
+            ((++tries < 16)) || { echo "$1: Incus can't delete the old copy" >&2; exit 1; }
+            sleep 5
+        done
+    fi
+    # A pool that lost its folder can't take a new copy. This fails, as it should, while the other VM is in it.
+    incus storage delete ram >/dev/null 2>&1 || true
+}
+
+# The file named after the VM says which snapshot the copy was made from. It lies next to the copy, so it disappears together with it.
+reset_ram_vm() {
+    local vm=$1 snapshot=$2 origin
+    origin="$snapshot $(incus query "/1.0/instances/$base/snapshots/$snapshot" | jq -er .created_at)"
+    [[ $(state "$vm") != RUNNING ]] || incus stop --force "$vm"
+    if [[ -f $ram_folder/$vm && $(<"$ram_folder/$vm") == "$origin" ]]; then
+        incus snapshot restore "$vm" "$snapshot"
+        return
+    fi
+    free_ram_vm "$vm"
+    check_room "$vm"
+    echo "$vm: copying $base/$snapshot to RAM, about two minutes; the next reset takes seconds" >&2
+    [[ -d $ram_folder ]] || mkdir -m 711 "$ram_folder"
+    incus storage show ram >/dev/null 2>&1 || incus storage create ram dir source="$ram_folder" </dev/null
+    incus copy --quiet "$base/$snapshot" "$vm" --storage ram -c boot.autostart=false </dev/null
+    incus snapshot create "$vm" "$snapshot" </dev/null
+    echo "$origin" >"$ram_folder/$vm"
 }
 
 wait_ready() {
@@ -61,7 +110,15 @@ wait_ready() {
 action=${1:-}
 case $action in
     list) exec incus list '^bcp-' ;;
-    create | prepare | reset | install | shell | start | stop) ;;
+    pick)
+        if [[ $(state bcp-test) != RUNNING && ($(state bcp-test-ram) == RUNNING || $(available_mb) -ge $((3072 + 4096 + ram_disk_mb))) ]]; then
+            echo test-ram
+        else
+            echo test
+        fi
+        exit
+        ;;
+    create | prepare | reset | install | shell | start | stop | free) ;;
     '' | -h | --help) usage ;;
     *) usage 1 >&2 ;;
 esac
@@ -72,6 +129,7 @@ case ${2:-} in
     test) cpus=2 memory=3GiB address=41 ;;
     test-2604) cpus=2 memory=3GiB address=43 image=images:ubuntu/26.04/cloud agent_drive=1 ;;
     test-debian) cpus=2 memory=3GiB address=42 image=images:debian/13/cloud ;;
+    test-ram | test-debian-ram) memory=3GiB base=bcp-${2%-ram} ;;
     clean) cpus=2 memory=2GiB ;;
     debian) cpus=2 memory=2GiB image=images:debian/13/cloud ;;
     client) cpus=1 memory=1GiB ;;
@@ -79,6 +137,10 @@ case ${2:-} in
     *) usage 1 >&2 ;;
 esac
 vm=bcp-$2
+case $action:${base:+ram} in
+    create:ram | prepare:ram) echo "$2 is a copy: $action ${2%-ram}, then reset $2" >&2; exit 1 ;;
+    free:) echo "$2 is not in RAM" >&2; exit 1 ;;
+esac
 
 case $action in
     create)
@@ -103,9 +165,13 @@ case $action in
         ;;
     reset)
         snapshot=${3:-fresh}
-        incus snapshot show "$vm" "$snapshot" >/dev/null
-        [[ $(state "$vm") != RUNNING ]] || incus stop --force "$vm"
-        incus snapshot restore "$vm" "$snapshot"
+        if [[ -n ${base:-} ]]; then
+            reset_ram_vm "$vm" "$snapshot"
+        else
+            incus snapshot show "$vm" "$snapshot" >/dev/null
+            [[ $(state "$vm") != RUNNING ]] || incus stop --force "$vm"
+            incus snapshot restore "$vm" "$snapshot"
+        fi
         start_vm "$vm"
         wait_ready "$vm"
         ;;
@@ -121,4 +187,5 @@ case $action in
         wait_ready "$vm"
         ;;
     stop) incus stop "$vm" ;;
+    free) free_ram_vm "$vm" ;;
 esac

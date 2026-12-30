@@ -7,7 +7,7 @@ umask 022 # for the folders in the packages
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 (($# == 4)) || { sed -n 3,4p "$0" >&2; exit 1; }
 name=$1 panel=$2 pack=$3 agentcall=$4
-[[ $name =~ ^(test|test-2604|test-debian|clean|debian|t[1-9])$ ]] || { echo "$name is not a test VM" >&2; exit 1; }
+[[ $name =~ ^(test|test-ram|test-2604|test-debian|test-debian-ram|clean|debian|t[1-9])$ ]] || { echo "$name is not a test VM" >&2; exit 1; }
 vm=bcp-$name
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
