@@ -163,10 +163,10 @@ More: [the dark theme](docs/screenshots/overview-dark.png), [the terminal of a s
    curl -fsSL https://raw.githubusercontent.com/Pluxx/bulwarkcp/main/packaging/install.sh | sudo sh -s -- --yes --php=8.4 --database=mariadb --ldb
 
    # A certain version
-   curl -fsSL https://raw.githubusercontent.com/Pluxx/bulwarkcp/main/packaging/install.sh | sudo BULWARKCP_VERSION=0.1.34 sh
+   curl -fsSL https://raw.githubusercontent.com/Pluxx/bulwarkcp/main/packaging/install.sh | sudo BULWARKCP_VERSION=0.1.35 sh
 
    # A package that you built yourself (see Develop) and copied to the server
-   sudo sh install.sh bulwarkcp_0.1.34_amd64.deb
+   sudo sh install.sh bulwarkcp_0.1.35_amd64.deb
    ```
 
    </details>

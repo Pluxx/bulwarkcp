@@ -3,7 +3,7 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
-## 0.1.35 (unreleased)
+## 0.1.35 (2026-12-30)
 
 ### General
 - Reviewer for coding workspaces: with one click, a second model reads what an agent changed and lists the mistakes it finds. Off by default; switch it on in the settings of a workspace. It needs Claude Code on the server and an API key of Anthropic, which is billed by use. Not tried with a real key inside the panel yet.
