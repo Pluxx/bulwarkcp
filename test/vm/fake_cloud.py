@@ -253,6 +253,8 @@ class Requests(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             self.handle_one()
+        except ConnectionError:
+            self.close_connection = True  # the program was stopped in the middle, which some tests do on purpose
         except Exception as error:
             self.cloud.problems.append(f"{self.command} {self.headers.get('Host')} {self.path}: {error!r}")
             self.reply(500, {"error": {"message": repr(error)}})
