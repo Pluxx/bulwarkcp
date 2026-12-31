@@ -3,6 +3,7 @@ package reviewtools
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -168,6 +169,19 @@ func TestTheLimitCountsWhatWasGiven(t *testing.T) {
 }
 
 // A project is no copy that somebody cleaned: what a review leaves out doesn't exist here.
+func TestClosedFoldersDontEndTheSearch(t *testing.T) {
+	folder, saved := t.TempDir(), ""
+	if err := errors.Join(os.Mkdir(filepath.Join(folder, "cache"), 0), os.WriteFile(filepath.Join(folder, "shop.py"), []byte("NEEDLE\n"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	got := ask(t, folder, &saved, `{"name":"search","arguments":{"pattern":"NEEDLE"}}`, `{"name":"list_files"}`, `{"name":"list_files","arguments":{"folder":"none"}}`)
+	for i, want := range []string{"shop.py:1", "shop.py (7 bytes)", `"isError":true`} {
+		if !strings.Contains(got[i], want) {
+			t.Errorf("%d: %s", i, got[i])
+		}
+	}
+}
+
 func TestProjectHidesSecrets(t *testing.T) {
 	folder := t.TempDir()
 	for _, name := range []string{"shop.py", ".env", "sub/.env.local", ".claude/settings.json", "id_rsa", "node_modules/a/index.js"} {

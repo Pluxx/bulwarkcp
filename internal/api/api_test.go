@@ -388,4 +388,9 @@ func TestEventAccess(t *testing.T) {
 			t.Errorf("%+v: %v", c.event, got)
 		}
 	}
+	admin := a.as(auth.RoleAdmin).user
+	review := db.Event{Type: "job.log", AdminOnly: 1, Data: `{"id":1,"lines":["x"],"review":true}`}
+	if !mayReceive(&auth.Principal{User: admin, Session: &db.Session{}}, review) || mayReceive(&auth.Principal{User: admin, Token: &db.ApiToken{}}, review) {
+		t.Error("the log of a review is for an administrator in a browser, not for a token")
+	}
 }

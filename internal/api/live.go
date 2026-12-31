@@ -32,9 +32,10 @@ const heartbeat = 25 * time.Second
 func mayReceive(p *auth.Principal, e db.Event) bool {
 	if e.Type == "job.log" {
 		var line struct {
-			Only *int64 `json:"only"`
+			Only   *int64 `json:"only"`
+			Review bool   `json:"review"`
 		}
-		if json.Unmarshal([]byte(e.Data), &line) != nil || line.Only != nil && !ownsDriveLog(p, line.Only) {
+		if json.Unmarshal([]byte(e.Data), &line) != nil || line.Only != nil && !ownsDriveLog(p, line.Only) || line.Review && !administratorInBrowser(p) {
 			return false
 		}
 	}

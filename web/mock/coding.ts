@@ -196,6 +196,7 @@ export const codingHandlers = {
   setHelpers({ world, params, body }) {
     const wanted = (body as S['HelpersInput']).helpers;
     if (wanted.some(({ model }) => model.includes(' '))) throw new MockError(422, 'invalid', 'Not the name of a model.', 'model');
+    if (wanted.some(({ tool, model }) => ['opencode', 'pi'].includes(tool) && !model.includes('/'))) throw new MockError(422, 'invalid', 'It needs a model with its company, such as deepseek/deepseek-flash.', 'model');
     helpers.set(find(stateOf(world).workspaces, params.id), wanted);
   },
   getReviewer(call): S['Reviewer'] {

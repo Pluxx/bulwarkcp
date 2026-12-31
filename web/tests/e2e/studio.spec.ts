@@ -105,6 +105,29 @@ test('agents may ask each other: switched on, changed and off, with the keyboard
   await expect(section.getByRole('button', { name: 'Set up helpers' })).toBeFocused();
 });
 
+test('an agent for any company asks for its model', async ({ page, start }) => {
+  await start();
+  await page.goto('/coding/1/settings');
+  await settled(page);
+  await send(page, 'PUT', '/coding/tools/pi');
+  await expect(async () => {
+    await page.reload();
+    await page.getByRole('region', { name: 'Agents may ask each other' }).getByRole('button', { name: 'Set up helpers' }).click();
+    await expect(page.getByRole('group', { name: 'review' }).getByLabel('Agent')).toHaveValue('pi', { timeout: 500 });
+  }).toPass();
+  const on = page.getByRole('dialog', { name: 'Let agents ask each other' });
+  const review = on.getByRole('group', { name: 'review' });
+  await expect(on.getByLabel('Model')).toHaveCount(1);
+  await review.getByLabel('Model').fill('flash');
+  await on.getByRole('button', { name: 'Switch on' }).click();
+  await expect(review.getByText('Name the company and the model')).toBeVisible();
+  await expectAccessible(page);
+  await review.getByLabel('Model').fill('deepseek/deepseek-flash');
+  await on.getByRole('button', { name: 'Switch on' }).click();
+  await confirmIdentity(page);
+  await expect(page.getByRole('list', { name: 'Helpers' })).toContainText('Pi, deepseek/deepseek-flash');
+});
+
 test('without an agent that can be asked, the settings say so', async ({ page, start }) => {
   await start();
   await page.route('**/workspaces/1/helpers', (route) => route.fulfill({ json: { helpers: [], tools: [] } }));

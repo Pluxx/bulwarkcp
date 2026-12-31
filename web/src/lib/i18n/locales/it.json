@@ -7096,7 +7096,8 @@
    "review": "dopo una modifica più grande, per cercare errori",
    "second": "prima di una decisione difficile",
    "on": "Attiva",
-   "cancel": "Annulla"
+   "cancel": "Annulla",
+   "noModel": "Indicare il fornitore e il modello, separati da una barra."
   },
   "coding.helpers.form": {
    "change": "Modifica l’aiutante {name}",
@@ -7104,15 +7105,14 @@
    "nameHelp": "Lettere minuscole, cifre e trattini, ad esempio test-ideas. Gli altri agenti lo chiamano con questo nome.",
    "form": "Usa lettere minuscole, cifre e trattini, e inizia con una lettera.",
    "taken": "Un altro aiutante ha questo nome.",
-   "model": "Modello (facoltativo)",
-   "modelHelp": "Come lo chiama l’agente stesso. Vuoto: quello che usa già.",
    "when": "Quando consultarlo",
    "whenHelp": "Ad esempio “prima di una decisione difficile”. Gli agenti lo leggono e decidono di conseguenza.",
    "noWhen": "Indica quando gli agenti devono consultarlo.",
    "submitAdd": "Aggiungi",
    "save": "Salva",
    "cancel": "Annulla",
-   "add": "Aggiungi un aiutante"
+   "add": "Aggiungi un aiutante",
+   "noModel": "Indicare il fornitore e il modello, separati da una barra."
   },
   "coding.board.fetch": {
    "cards": "Recupera schede",
@@ -7259,6 +7259,12 @@
    "other_route": "Le risposte ai dispositivi prendono una via sbagliata",
    "other_routeText": "Un altro programma su questo server, spesso una seconda VPN, le invia altrove. Guardare quali route imposta per {network}, oppure arrestarlo, e controllare di nuovo.",
    "again": "Controlla di nuovo"
+  },
+  "coding.helpers.model": {
+   "optional": "Modello (facoltativo)",
+   "optionalHelp": "Come lo chiama l’agente stesso. Vuoto: quello che usa già.",
+   "model": "Modello",
+   "help": "Con il suo fornitore, ad esempio deepseek/deepseek-flash. Questo agente funziona con molti fornitori e deve sapere quale usare."
   }
  },
  "server": {

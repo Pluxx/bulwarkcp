@@ -7096,7 +7096,8 @@
    "review": "nach einer größeren Änderung, um Fehler zu suchen",
    "second": "vor einer schwierigen Entscheidung",
    "on": "Einschalten",
-   "cancel": "Abbrechen"
+   "cancel": "Abbrechen",
+   "noModel": "Geben Sie Anbieter und Modell an, mit einem Schrägstrich dazwischen."
   },
   "coding.helpers.form": {
    "change": "Helfer {name} ändern",
@@ -7104,15 +7105,14 @@
    "nameHelp": "Kleinbuchstaben, Ziffern und Bindestriche, etwa test-ideas. Unter diesem Namen rufen ihn die anderen Agenten.",
    "form": "Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche und beginnen Sie mit einem Buchstaben.",
    "taken": "Ein anderer Helfer hat diesen Namen.",
-   "model": "Modell (optional)",
-   "modelHelp": "So, wie der Agent selbst es nennt. Leer: das, das er ohnehin verwendet.",
    "when": "Wann er gefragt wird",
    "whenHelp": "Etwa „vor einer schwierigen Entscheidung“. Die Agenten lesen das und entscheiden danach.",
    "noWhen": "Geben Sie an, wann die Agenten ihn fragen sollen.",
    "submitAdd": "Hinzufügen",
    "save": "Speichern",
    "cancel": "Abbrechen",
-   "add": "Helfer hinzufügen"
+   "add": "Helfer hinzufügen",
+   "noModel": "Geben Sie Anbieter und Modell an, mit einem Schrägstrich dazwischen."
   },
   "coding.board.fetch": {
    "cards": "Karten holen",
@@ -7259,6 +7259,12 @@
    "other_route": "Antworten an Geräte nehmen einen falschen Weg",
    "other_routeText": "Ein anderes Programm auf diesem Server, oft ein zweites VPN, schickt sie woandershin. Sehen Sie nach, welche Routen es für {network} setzt, oder beenden Sie es, und prüfen Sie erneut.",
    "again": "Erneut prüfen"
+  },
+  "coding.helpers.model": {
+   "optional": "Modell (optional)",
+   "optionalHelp": "So, wie der Agent selbst es nennt. Leer: das, das er ohnehin verwendet.",
+   "model": "Modell",
+   "help": "Mit seinem Anbieter, etwa deepseek/deepseek-flash. Dieser Agent arbeitet mit vielen Anbietern und muss wissen, mit welchem."
   }
  },
  "server": {

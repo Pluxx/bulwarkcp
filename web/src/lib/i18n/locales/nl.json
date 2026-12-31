@@ -7096,7 +7096,8 @@
    "review": "na een grotere wijziging, om fouten te zoeken",
    "second": "voor een moeilijke beslissing",
    "on": "Inschakelen",
-   "cancel": "Annuleren"
+   "cancel": "Annuleren",
+   "noModel": "Noem de aanbieder en het model, met een schuine streep ertussen."
   },
   "coding.helpers.form": {
    "change": "Helper {name} wijzigen",
@@ -7104,15 +7105,14 @@
    "nameHelp": "Kleine letters, cijfers en streepjes, zoals test-ideas. De andere agents roepen hem met deze naam.",
    "form": "Gebruik kleine letters, cijfers en streepjes, en begin met een letter.",
    "taken": "Een andere helper heeft deze naam.",
-   "model": "Model (optioneel)",
-   "modelHelp": "Zoals de agent het zelf noemt. Leeg: het model dat hij toch al gebruikt.",
    "when": "Wanneer hem te vragen",
    "whenHelp": "Zoals “voor een moeilijke beslissing”. De agents lezen dit en beslissen daarnaar.",
    "noWhen": "Geef aan wanneer de agents hem moeten vragen.",
    "submitAdd": "Toevoegen",
    "save": "Opslaan",
    "cancel": "Annuleren",
-   "add": "Helper toevoegen"
+   "add": "Helper toevoegen",
+   "noModel": "Noem de aanbieder en het model, met een schuine streep ertussen."
   },
   "coding.board.fetch": {
    "cards": "Kaarten ophalen",
@@ -7259,6 +7259,12 @@
    "other_route": "Antwoorden aan apparaten nemen een verkeerde weg",
    "other_routeText": "Een ander programma op deze server, vaak een tweede VPN, stuurt ze ergens anders heen. Kijk welke routes het voor {network} instelt, of stop het, en controleer opnieuw.",
    "again": "Opnieuw controleren"
+  },
+  "coding.helpers.model": {
+   "optional": "Model (optioneel)",
+   "optionalHelp": "Zoals de agent het zelf noemt. Leeg: het model dat hij toch al gebruikt.",
+   "model": "Model",
+   "help": "Met de aanbieder, bijvoorbeeld deepseek/deepseek-flash. Deze agent werkt met veel aanbieders en moet weten met welke."
   }
  },
  "server": {

@@ -193,8 +193,11 @@ func (s *server) walk(folder string, each func(name string, size int64) error) e
 		folder = "."
 	}
 	return fs.WalkDir(s.root.FS(), folder, func(name string, d fs.DirEntry, err error) error {
-		if err != nil {
+		if err != nil && name == folder {
 			return errors.New("This folder can't be read.") //nolint:staticcheck // for the model
+		}
+		if err != nil { // a closed folder, or one that a build just deleted
+			return fs.SkipDir
 		}
 		if s.save == nil && name != "." && (!Readable(name) || d.Name() == packages) {
 			if d.IsDir() {
@@ -207,7 +210,7 @@ func (s *server) walk(folder string, each func(name string, size int64) error) e
 		}
 		st, err := d.Info()
 		if err != nil {
-			return err
+			return nil //nolint:nilerr // deleted meanwhile
 		}
 		return each(name, st.Size())
 	})
