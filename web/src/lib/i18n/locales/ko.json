@@ -6640,6 +6640,7 @@
    "agent": "에이전트",
    "others": "설치되지 않음: {names}",
    "install": "더 설치하기",
+   "untested": "이 {name} 버전은 제한 사항을 테스트한 버전보다 최신입니다.",
    "provider": "제공업체",
    "model": "모델",
    "modelHelp": "제안: {names}. {company}의 다른 모델도 입력할 수 있습니다.",

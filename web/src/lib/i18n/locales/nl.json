@@ -6640,6 +6640,7 @@
    "agent": "Agent",
    "others": "Niet geïnstalleerd: {names}.",
    "install": "Meer installeren",
+   "untested": "Deze versie van {name} is nieuwer dan de versie waarvan de grenzen zijn getest.",
    "provider": "Aanbieder",
    "model": "Model",
    "modelHelp": "Suggesties: {names}. U kunt elk ander model van {company} invoeren.",

@@ -6640,6 +6640,7 @@
    "agent": "エージェント",
    "others": "未インストール: {names}",
    "install": "ほかをインストール",
+   "untested": "この {name} のバージョンは、制限の動作を確認したバージョンより新しいものです。",
    "provider": "プロバイダー",
    "model": "モデル",
    "modelHelp": "候補: {names}。{company} のほかのモデルも入力できます。",

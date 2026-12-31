@@ -6640,6 +6640,7 @@
    "agent": "Agente",
    "others": "Non installati: {names}.",
    "install": "Installane altri",
+   "untested": "Questa versione di {name} è più recente di quella i cui limiti sono stati verificati.",
    "provider": "Fornitore",
    "model": "Modello",
    "modelHelp": "Suggerimenti: {names}. Puoi inserire qualsiasi altro modello di {company}.",

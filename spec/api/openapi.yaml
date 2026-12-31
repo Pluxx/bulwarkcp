@@ -8648,7 +8648,7 @@ components:
       enum: ['', anthropic, openai, google, mistral, deepseek, openrouter, opencode, opencode-go]
     ReviewerChoice:
       type: object
-      required: [tool, name, installed, vendor, providers, models, budget]
+      required: [tool, name, installed, untested, vendor, providers, models, budget]
       properties:
         tool: {$ref: '#/components/schemas/ReviewTool'}
         name: {type: string}
@@ -8657,6 +8657,7 @@ components:
         providers: {type: array, items: {$ref: '#/components/schemas/ReviewProvider'}, description: Empty if the tool has only one}
         models: {type: array, items: {type: string}, description: Suggestions; any other name can be entered. The first one is the default. Empty if the provider decides}
         budget: {type: boolean, description: The tool can stop at an amount of money}
+        untested: {type: boolean, description: The installed version is newer than the one whose limits were tested}
     ReviewerInput:
       type: object
       required: [tool, provider, model, focus, minutes, budget_usd, daily]

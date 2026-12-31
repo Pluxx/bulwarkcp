@@ -10,7 +10,9 @@ import (
 	"math"
 	"os"
 	"path"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"bulwarkcp/internal/agent/exec"
@@ -18,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
 	"bulwarkcp/internal/coding"
+	"bulwarkcp/internal/coding/reviewtools"
 )
 
 func init() { Helpers["review"] = reviewHelper }
@@ -135,7 +138,7 @@ func (j reviewJob) command() exec.Cmd {
 		Args: []string{
 			"-p", "--safe-mode", "--tools", "Read,Grep,Glob", "--permission-prompts", "none", "--setting-sources", "", "--settings", `{"disableAllHooks":true}`,
 			"--strict-mcp-config", "--no-session-persistence", "--output-format", "json", "--json-schema", reviewSchema, "--model", j.Model,
-			"--max-turns", "80", "--max-budget-usd", fmt.Sprint(j.Budget),
+			"--max-turns", strconv.Itoa(reviewTurns), "--max-budget-usd", fmt.Sprint(j.Budget),
 		},
 		Env: []string{ // of this process, not of the unit
 			"HOME=" + reviewHome, "TMPDIR=" + reviewFolder + "/tmp", "ANTHROPIC_API_KEY=" + j.Key,
@@ -175,10 +178,16 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 	}
 	run, stop := context.WithCancel(ctx)
 	defer stop()
+	var over atomic.Bool
+	ignore, err := reviewtools.Meter(reviewMeter).Watch(func() { over.Store(true); stop() })
+	if err != nil {
+		return out, err
+	}
+	defer ignore()
 	var o reviewOutcome
 	c := p.command
 	c.Stdout = &reviewEvents{read: job.events(), outcome: &o, changed: func() {
-		if o.foreign != "" { // before it costs more
+		if o.foreign != "" || o.rounds > mostRounds(job.Tool) { // before it costs more
 			stop()
 		}
 	}}
@@ -189,6 +198,12 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 	}
 	if err := job.lastWords(stderr, &o); err != nil {
 		return out, err
+	}
+	if o.rounds > mostRounds(job.Tool) {
+		o.limit = "turns"
+	}
+	if over.Load() {
+		o.limit = "reading"
 	}
 	findings, saved, err := readFindings(reviewSaved)
 	if err != nil {
@@ -214,6 +229,8 @@ func (j reviewJob) events() func([]byte, *reviewOutcome) {
 		return codexEvent
 	case "opencode":
 		return opencodeEvent
+	case "antigravity":
+		return antigravityEvent
 	case "pi":
 		return piEvent(j.Model)
 	}

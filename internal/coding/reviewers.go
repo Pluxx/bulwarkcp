@@ -11,18 +11,21 @@ type Reviewer struct {
 	Models []string
 	// Budget: it ends by itself at an amount of money.
 	Budget bool
+	// Tried is the newest version whose limits were tried with a hostile project and a steered model. Some are lists of what is forbidden,
+	// so a later version could bring something new.
+	Tried string
 }
 
 var anyProvider = []string{"anthropic", "openai", "google", "mistral", "deepseek", "openrouter", "opencode", "opencode-go"}
 
 // Reviewers has the names of the models from the documentation of the vendors, December 2026.
 var Reviewers = []Reviewer{
-	{Tool: "claude-code", Models: []string{"sonnet", "haiku", "opus"}, Budget: true},
-	{Tool: "codex", Models: []string{"gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"}},
-	{Tool: "opencode", Providers: anyProvider},
-	{Tool: "antigravity", Models: []string{"gemini-4-carbon-medium", "gemini-4-carbon-high", "gemini-3.8-flash-medium"}},
-	{Tool: "mistral-vibe", Models: []string{"mistral-large-4-0", "mistral-5-flash"}, Budget: true},
-	{Tool: "pi", Providers: anyProvider},
+	{Tool: "claude-code", Models: []string{"sonnet", "haiku", "opus"}, Budget: true, Tried: "2.1.358"},
+	{Tool: "codex", Models: []string{"gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"}, Tried: "0.180.0"},
+	{Tool: "opencode", Providers: anyProvider, Tried: "2.7.0"},
+	{Tool: "antigravity", Models: []string{"gemini-4-carbon-medium", "gemini-4-carbon-high", "gemini-3.8-flash-medium"}, Tried: "1.6.6"},
+	{Tool: "mistral-vibe", Models: []string{"mistral-large-4-0", "mistral-5-flash"}, Budget: true, Tried: "3.2.10"},
+	{Tool: "pi", Providers: anyProvider, Tried: "1.12.0"},
 }
 
 func FindReviewer(tool string) (Reviewer, bool) {

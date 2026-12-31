@@ -211,8 +211,30 @@ func TestEndsOfReviewers(t *testing.T) {
 			t.Errorf("%s: %v instead of %q\n%s%s%s%s", test.tool, err, test.want, test.stdout, test.stderr, test.log, test.export)
 		}
 	}
-	if err := (reviewOutcome{late: true}).problem(reviewJob{}); !strings.Contains(err.Error(), "in time") {
-		t.Error(err)
+	for want, o := range map[string]reviewOutcome{"in time": {late: true}, "read as much": {limit: "reading", late: true, text: "interrupted"}, "come to an end": {limit: "turns", status: 500}} {
+		if err := o.problem(reviewJob{}); !strings.Contains(err.Error(), want) {
+			t.Error(want, err)
+		}
+	}
+}
+
+// Each line is one time that the tool sends the whole conversation, as it says so itself.
+func TestRoundsAreCounted(t *testing.T) {
+	for tool, c := range map[string]struct{ round, other string }{
+		"codex":       {`{"type":"item.completed","item":{"id":"item_7","type":"tool_call","tool":"exec"}}`, `{"type":"item.completed","item":{"type":"mcp_tool_call"}}` + "\n" + `{"type":"turn.completed"}` + "\n" + `{"type":"item.started","item":{"type":"tool_call"}}`},
+		"pi":          {`{"type":"message_end","message":{"role":"assistant","model":"m","stopReason":"toolUse"}}`, `{"type":"message_end","message":{"role":"toolResult"}}`},
+		"opencode":    {`{"type":"step_finish","part":{"cost":0}}`, `{"type":"text","part":{}}`},
+		"antigravity": {`{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"agent_response"}}`, `{"event":"step_update","step_update":{"state":"DONE","step_type":"tool"}}` + "\n" + `{"event":"step_update","step_update":{"state":"ACTIVE","step_type":"agent_response"}}`},
+	} {
+		var o reviewOutcome
+		stopped := false
+		events := &reviewEvents{read: reviewJob{Tool: tool, Model: "m"}.events(), outcome: &o, changed: func() { stopped = o.rounds > mostRounds(tool) }}
+		if _, err := io.WriteString(events, strings.Repeat(c.round+"\n"+c.other+"\n", mostRounds(tool))); err != nil || stopped {
+			t.Errorf("%s ends too early: %+v", tool, o)
+		}
+		if _, err := io.WriteString(events, c.round+"\n"); err != nil || !stopped {
+			t.Errorf("%s goes on: %+v", tool, o)
+		}
 	}
 }
 

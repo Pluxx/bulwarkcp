@@ -22,9 +22,10 @@ const (
 	// Name is that of the server; tools put it before the names of its functions.
 	Name = "review"
 
-	// These two bound what a run can cost where the agent has no limit of its own.
+	// These bound what a run can cost where the agent has no limit of its own. Who goes on calling after them is ended, see Meter.
 	maxCalls  = 150
 	maxOutput = 3 << 20
+	patience  = 5
 
 	maxAnswer   = 48 << 10 // of one call
 	maxLine     = 400
@@ -35,7 +36,6 @@ const (
 	maxFileRead = 2 << 20
 )
 
-// Limits says when a run ended because it asked too much.
 const limitText = "The limit of this review is reached. Call report now with what you have found."
 
 type request struct {
@@ -45,20 +45,19 @@ type request struct {
 }
 
 type server struct {
-	root   *os.Root
-	save   func(findings json.RawMessage) error
-	calls  int
-	output int
+	root  *os.Root
+	meter Meter
+	save  func(findings json.RawMessage) error
 }
 
 // Serve answers until its input ends. Only save leaves anything behind.
-func Serve(from io.Reader, to io.Writer, folder string, save func(findings json.RawMessage) error) error {
+func Serve(from io.Reader, to io.Writer, folder string, meter Meter, save func(findings json.RawMessage) error) error {
 	root, err := os.OpenRoot(folder)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	s := &server{root: root, save: save}
+	s := &server{root: root, meter: meter, save: save}
 	lines := bufio.NewScanner(from)
 	lines.Buffer(make([]byte, 64<<10), maxRequest)
 	out := json.NewEncoder(to)
@@ -78,7 +77,11 @@ func Serve(from io.Reader, to io.Writer, folder string, save func(findings json.
 			return err
 		}
 	}
-	return lines.Err()
+	if err := lines.Err(); err != nil { // such as a line that is too long: the tool may start another process and go on
+		_, countErr := s.meter.call()
+		return errors.Join(err, countErr)
+	}
+	return nil
 }
 
 func (s *server) answer(r request) (result any, ok bool) {
@@ -124,10 +127,14 @@ func (s *server) call(name string, with json.RawMessage) (string, error) {
 	if len(with) == 0 {
 		with = json.RawMessage("{}")
 	}
-	if name == "report" {
+	beyond, err := s.meter.call()
+	if err != nil {
+		return "", fmt.Errorf("count the calls: %w", err)
+	}
+	if name == "report" && beyond <= patience {
 		return s.report(with)
 	}
-	if s.calls++; s.calls > maxCalls || s.output > maxOutput {
+	if beyond > 0 {
 		return "", errors.New(limitText) //nolint:staticcheck // for the model
 	}
 	do, ok := map[string]func(json.RawMessage) (string, error){"list_files": s.list, "read_file": s.read, "search": s.search}[name]
@@ -135,8 +142,7 @@ func (s *server) call(name string, with json.RawMessage) (string, error) {
 		return "", errors.New("There is no such function.") //nolint:staticcheck // for the model
 	}
 	text, err := do(with)
-	s.output += len(text)
-	return text, err
+	return text, errors.Join(err, s.meter.gave(len(text)))
 }
 
 func (s *server) report(with json.RawMessage) (string, error) {

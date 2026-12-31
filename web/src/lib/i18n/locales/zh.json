@@ -6640,6 +6640,7 @@
    "agent": "智能体",
    "others": "未安装：{names}。",
    "install": "安装更多",
+   "untested": "此版本的 {name} 比已测试过限制的版本更新。",
    "provider": "提供商",
    "model": "模型",
    "modelHelp": "建议：{names}。也可以输入 {company} 的任何其他模型。",

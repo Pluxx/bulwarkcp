@@ -12,11 +12,18 @@ import (
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/api/apigen"
+	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/coding"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
 )
+
+// readsReviewLog: the program and the company behind the model write into it. Only an administrator in a browser reads that, no AI.
+func readsReviewLog(ctx context.Context) bool {
+	p := who(ctx)
+	return p.Session != nil && p.Token == nil && !byModel(ctx) && p.Role().Has(auth.RoleAdmin)
+}
 
 func reviewDay() string { return clock.Now().Format("2006-01-02") }
 
@@ -33,7 +40,7 @@ func (s *Server) GetReviewer(ctx context.Context, in apigen.GetReviewerRequestOb
 	if err != nil {
 		return nil, err
 	}
-	choice := coding.Reviewers[max(0, slices.IndexFunc(coding.Reviewers, func(r coding.Reviewer) bool { return installed[r.Tool] }))]
+	choice := coding.Reviewers[max(0, slices.IndexFunc(coding.Reviewers, func(r coding.Reviewer) bool { return installed[r.Tool] != "" }))]
 	out := apigen.GetReviewer200JSONResponse{
 		Tool: apigen.ReviewTool(choice.Tool), Model: strings.Join(choice.Models[:min(1, len(choice.Models))], ""), Focus: coding.ReviewFocus, DefaultFocus: coding.ReviewFocus,
 		Minutes: 10, BudgetUsd: 2, Daily: 20, Busy: len(active) > 0, Tools: reviewerChoices(installed),
@@ -53,23 +60,24 @@ func (s *Server) GetReviewer(ctx context.Context, in apigen.GetReviewerRequestOb
 	return out, nil
 }
 
-func (s *Server) installedTools(ctx context.Context) (map[string]bool, error) {
+// installedTools has the version of each tool, or nothing.
+func (s *Server) installedTools(ctx context.Context) (map[string]string, error) {
 	status, err := s.Agent.CodingStatus(ctx, ops.CodingStatusIn{})
 	if err != nil {
 		return nil, err
 	}
-	installed := map[string]bool{}
+	installed := map[string]string{}
 	for _, t := range status.Tools {
-		installed[t.ID] = t.Version != ""
+		installed[t.ID] = t.Version
 	}
 	return installed, nil
 }
 
-func reviewerChoices(installed map[string]bool) []apigen.ReviewerChoice {
+func reviewerChoices(installed map[string]string) []apigen.ReviewerChoice {
 	return mapAll(coding.Reviewers, func(r coding.Reviewer) apigen.ReviewerChoice {
 		tool, _ := coding.Find(r.Tool)
 		return apigen.ReviewerChoice{
-			Tool: apigen.ReviewTool(r.Tool), Name: tool.Name, Installed: installed[r.Tool], Vendor: r.Vendor(), Budget: r.Budget,
+			Tool: apigen.ReviewTool(r.Tool), Name: tool.Name, Installed: installed[r.Tool] != "", Untested: newerVersion(installed[r.Tool], r.Tried), Vendor: r.Vendor(), Budget: r.Budget,
 			Providers: mapAll(r.Providers, func(p string) apigen.ReviewProvider { return apigen.ReviewProvider(p) }), Models: append([]string{}, r.Models...),
 		}
 	})
@@ -103,7 +111,7 @@ func (s *Server) SetReviewer(ctx context.Context, in apigen.SetReviewerRequestOb
 	if err != nil {
 		return nil, err
 	}
-	if !installed[string(b.Tool)] {
+	if installed[string(b.Tool)] == "" {
 		return nil, badInput("tool", "This tool isn't installed. Install it on the page of the coding workspaces first.")
 	}
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {

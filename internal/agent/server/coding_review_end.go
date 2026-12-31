@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,8 +18,9 @@ import (
 type reviewOutcome struct {
 	status  int
 	text    string
-	limit   string // "money" or "turns"
+	limit   string // "money", "turns" or "reading"
 	dollars float64
+	rounds  int    // how often the tool asked the model, see mostRounds
 	foreign string // a model that the tool took instead of the one it was told
 	late    bool
 }
@@ -59,6 +61,8 @@ func (o reviewOutcome) problem(job reviewJob) error {
 		return proto.Errorf("failed", "The tool doesn't know the model %s and would take another one. Write its full name in the workspace settings.", job.Model)
 	case o.limit == "money":
 		return proto.Errorf("failed", "The check reached its limit of %d dollars.", job.Budget)
+	case o.limit == "reading":
+		return proto.Errorf("failed", "The reviewer read as much as it may and still didn't hand in anything. Check smaller changes.")
 	case o.limit == "turns":
 		return proto.Errorf("failed", "The reviewer didn't come to an end. Check smaller changes.")
 	case o.status == 402 || noCredit.MatchString(o.text) && !google:
@@ -120,11 +124,20 @@ func (e *reviewEvents) end() {
 
 func noEvents([]byte, *reviewOutcome) {}
 
+// mostRounds bounds how often the whole conversation is sent again. Codex names only its calls: each round but the last has one or more.
+func mostRounds(tool string) int {
+	if tool == "codex" {
+		return 2 * reviewTurns
+	}
+	return reviewTurns
+}
+
 func codexEvent(line []byte, o *reviewOutcome) {
 	var e struct {
 		Type    string
 		Message string
 		Error   struct{ Message string }
+		Item    struct{ Type string }
 	}
 	if json.Unmarshal(line, &e) != nil {
 		return
@@ -134,8 +147,12 @@ func codexEvent(line []byte, o *reviewOutcome) {
 		o.failed(0, e.Message)
 	case "turn.failed":
 		o.failed(0, e.Error.Message)
+	case "item.completed":
+		if !slices.Contains([]string{"agent_message", "reasoning", "error", "mcp_tool_call"}, e.Item.Type) { // the last is inside of a "tool_call", and Meter counts it
+			o.rounds++
+		}
 	case "turn.completed": // what went wrong before was tried again
-		*o = reviewOutcome{}
+		*o = reviewOutcome{rounds: o.rounds}
 	}
 }
 
@@ -155,7 +172,7 @@ func opencodeEvent(line []byte, o *reviewOutcome) {
 	case "error", "retry":
 		o.failed(e.Error.Status, e.Error.Message)
 	case "step_finish":
-		*o = reviewOutcome{dollars: o.dollars + e.Part.Cost}
+		*o = reviewOutcome{dollars: o.dollars + e.Part.Cost, rounds: o.rounds + 1}
 	}
 }
 
@@ -177,10 +194,23 @@ func piEvent(model string) func([]byte, *reviewOutcome) {
 		if e.Type != "message_end" {
 			return
 		}
-		*o = reviewOutcome{dollars: o.dollars + e.Message.Usage.Cost.Total, foreign: o.foreign}
+		*o = reviewOutcome{dollars: o.dollars + e.Message.Usage.Cost.Total, foreign: o.foreign, rounds: o.rounds + 1}
 		if e.Message.StopReason == "error" {
 			o.failed(0, e.Message.ErrorMessage)
 		}
+	}
+}
+
+func antigravityEvent(line []byte, o *reviewOutcome) {
+	var e struct {
+		Event string
+		Step  struct {
+			State string
+			Type  string `json:"step_type"`
+		} `json:"step_update"`
+	}
+	if json.Unmarshal(line, &e) == nil && e.Event == "step_update" && e.Step.Type == "agent_response" && e.Step.State == "DONE" {
+		o.rounds++
 	}
 }
 

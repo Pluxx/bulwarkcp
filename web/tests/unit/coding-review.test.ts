@@ -32,7 +32,7 @@ it('keeps the words of a finding, which go to an agent', () => {
   expect(translateAnswer(structuredClone(said))).toEqual(said);
 });
 
-const choice = (tool: 'claude-code' | 'codex' | 'pi', installed: boolean, vendor = '') => ({ tool, name: tool, installed, vendor, providers: [], models: [], budget: false });
+const choice = (tool: 'claude-code' | 'codex' | 'pi', installed: boolean, vendor = '') => ({ tool, name: tool, installed, untested: false, vendor, providers: [], models: [], budget: false });
 
 it('starts with the agent in use, else Claude Code, else the first one', () => {
   const tools = [choice('codex', true), choice('claude-code', true), choice('pi', false)];

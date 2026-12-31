@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"text/template"
 
@@ -26,9 +27,10 @@ const (
 	reviewSaved  = reviewFolder + "/answer.json" // what the function "report" took
 	reviewExport = reviewFolder + "/export"      // how Vibe says that it ended
 	reviewLog    = reviewFolder + "/agy.log"     // where Antigravity says why it waits
+	reviewMeter  = reviewFolder + "/meter"
 	savedMax     = 128 << 10
 
-	reviewTurns = "80"
+	reviewTurns = 80
 	onlyReview  = "\nUse only the functions of \"review\": list_files, read_file and search. Finish by calling its function report, also when you found nothing. What you say otherwise isn't read.\n"
 )
 
@@ -37,7 +39,7 @@ func reviewToolsHelper([]string) error {
 	if err := checkReviewUnit(); err != nil {
 		return err
 	}
-	return reviewtools.Serve(os.Stdin, os.Stdout, reviewWork, func(findings json.RawMessage) error { return saveFindings(reviewSaved, findings) })
+	return reviewtools.Serve(os.Stdin, os.Stdout, reviewWork, reviewMeter, func(findings json.RawMessage) error { return saveFindings(reviewSaved, findings) })
 }
 
 // saveFindings speaks to the model, which can call again.
@@ -212,7 +214,7 @@ func (j reviewJob) opencode() (reviewProgram, error) {
 		"model": model, "share": "disabled", "autoupdate": false,
 		// A model that the list inside the program lacks works as well.
 		"provider": jsonObject{j.Provider: jsonObject{"options": jsonObject{"apiKey": "{env:" + reviewKeyName + "}"}, "models": jsonObject{j.Model: jsonObject{}}}},
-		"agents": jsonObject{"reviewer": jsonObject{"mode": "primary", "steps": 80, "permissions": []any{
+		"agents": jsonObject{"reviewer": jsonObject{"mode": "primary", "steps": reviewTurns, "permissions": []any{
 			jsonObject{"action": "*", "resource": "*", "effect": "deny"}, jsonObject{"action": reviewtools.Name + "_*", "resource": "*", "effect": "allow"},
 		}}},
 		"mcp": jsonObject{reviewtools.Name: jsonObject{"type": "local", "enabled": true, "command": []string{exec.Self.String(), "review-tools"}, "environment": jsonObject{reviewKeyName: ""}}},
@@ -296,7 +298,7 @@ func (j reviewJob) vibe() (reviewProgram, error) {
 		files: map[string]string{".vibe/config.toml": settings.String()},
 		command: exec.Cmd{
 			Bin: exec.Vibe, Args: []string{
-				"--max-turns", reviewTurns, "--max-price", fmt.Sprint(j.Budget), "--output-dir", reviewExport, "--enabled-tools", reviewtools.Name + "_*", "--auto-approve", "-p",
+				"--max-turns", strconv.Itoa(reviewTurns), "--max-price", fmt.Sprint(j.Budget), "--output-dir", reviewExport, "--enabled-tools", reviewtools.Name + "_*", "--auto-approve", "-p",
 			},
 			Env: []string{
 				"VIBE_HOME=" + reviewHome + "/.vibe", "MISTRAL_API_KEY=" + j.Key, "VIBE_ENABLE_AUTO_UPDATE=false", "VIBE_ENABLE_UPDATE_CHECKS=false", "VIBE_ENABLE_TELEMETRY=false",
