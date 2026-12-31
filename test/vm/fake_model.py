@@ -176,6 +176,8 @@ class FakeModel:
             request.close_connection = True  # who asked was stopped
 
     def respond(self, request, path, body):
+        if len(body) < int(request.headers.get("Content-Length") or 0):
+            raise ConnectionError("who asked was stopped while it sent")
         self.paths.append(f"{request.command} {request.headers.get('Host')}{path}")
         if request.headers.get("Content-Encoding") == "gzip":
             body = gzip.decompress(body)
@@ -258,7 +260,7 @@ def asked(tool, forbidden):
     """The same model when another agent asks it. Its answer is "done"."""
     turn = json.dumps(steered(tool, forbidden)[0])
     ours = "bcp-project_bcp_project" if tool == "antigravity" else "bcp_project"
-    for old, new in (("mcp__review__", "mcp__bcp_project__"), ("mcp_review.", "mcp_bcp_project."), ('"review_', '"bcp_project_'), ('"ServerName": "review"', f'"ServerName": "{ours}"')):
+    for old, new in (("changes.txt", "shop.py"), ("src/fresh.py", "shop.py"), ("mcp__review__", "mcp__bcp_project__"), ("mcp_review.", "mcp_bcp_project."), ('"review_', '"bcp_project_'), ('"ServerName": "review"', f'"ServerName": "{ours}"')):
         turn = turn.replace(old, new)
     calls = [tuple(c) for c in json.loads(turn)]
     if tool != "claude-code":

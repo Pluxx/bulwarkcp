@@ -331,6 +331,23 @@ func TestReviewUnit(t *testing.T) {
 	}
 }
 
+func TestPartsOfAKeyStayOutOfTheLog(t *testing.T) {
+	hide := withoutKey("sk-proj-abcdefgh1234")
+	for said, want := range map[string]string{
+		"key sk-proj-abcdefgh1234 is wrong":                     "key [hidden] is wrong",
+		"Incorrect API key provided: sk-proj-********1234. See": "Incorrect API key provided: [hidden] See",
+		"sk-pr*4":                   "[hidden]",
+		"sk-project is a word, 2*3": "sk-project is a word, 2*3",
+	} {
+		if got := hide(said); got != want {
+			t.Errorf("%q became %q", said, got)
+		}
+	}
+	if got := withoutKey("a.b")("a.b a*b"); got != "a.b a*b" {
+		t.Error(got)
+	}
+}
+
 func TestServerBesideTheTool(t *testing.T) {
 	gone := func(c exec.Cmd, want string) {
 		t.Helper()

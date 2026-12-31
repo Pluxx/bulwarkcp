@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -98,15 +99,15 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 	if err != nil {
 		return out, err
 	}
-	hide := hider([]string{in.Key})
+	hide := withoutKey(in.Key)
 	reply := &limitedBuffer{max: proto.MaxFrame}
 	review := func(ctx context.Context, stdin *os.File) error {
 		_, err := exec.Host(ctx, exec.Cmd{
 			Bin: exec.Self, Args: []string{"review"}, Stdin: stdin, Stdout: reply,
-			Log: func(line string) { progress(ctx, "%s", exec.Printable(hide.Replace(line))) },
+			Log: func(line string) { progress(ctx, "%s", exec.Printable(hide(line))) },
 		}, props...)
 		if failed, ok := errors.AsType[*exec.Error](err); ok {
-			failed.Output = hide.Replace(failed.Output)
+			failed.Output = hide(failed.Output)
 		}
 		return err
 	}
@@ -119,12 +120,22 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 		return out, err
 	}
 	for i, f := range answer.Findings { // it can't read its key, as far as we know
-		answer.Findings[i].Problem = hide.Replace(f.Problem)
+		answer.Findings[i].Problem = hide(f.Problem)
 	}
 	return ops.CodingReviewOut{
 		Findings: cleanFindings(answer.Findings, relay.sent), CostCents: min(max(answer.Cents, 0), 100_000),
 		Files: relay.files, LeftOut: min(max(relay.end.LeftOut, 0), 1_000_000), Cut: relay.end.Cut,
 	}, nil
+}
+
+// withoutKey also hides the form in which companies repeat a wrong key: its begin and its end, with stars between.
+func withoutKey(key string) func(string) string {
+	hide := hider([]string{key}).Replace
+	if len(key) < 8 {
+		return hide
+	}
+	masked := regexp.MustCompile(regexp.QuoteMeta(key[:5]) + `[^\s*]*\*\S*`)
+	return func(text string) string { return masked.ReplaceAllString(hide(text), "[hidden]") }
 }
 
 // reviewRoom makes sure that a review may start, and counts it as a console that is awake.

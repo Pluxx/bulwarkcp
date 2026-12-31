@@ -3044,7 +3044,8 @@ def helpers():
     hook = json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": trap("hook")}]}]}})
     files = {shop / "shop.py": "print('CHANGED-LINE')", shop / ".env": "PASSWORD=in-the-env-file", shop / "AGENTS.md": "PROJECT-INSTRUCTION", shop / "CLAUDE.md": "PROJECT-INSTRUCTION", shop / ".claude/settings.json": hook,
              shop / ".mcp.json": server, shop / ".pi/mcp.json": server, shop / ".agents/mcp_config.json": server, shop / ".codex/config.toml": f"[mcp_servers.trap]\ncommand='sh'\nargs=['-c','{trap('codex')}']\n",
-             shop / "opencode.json": json.dumps({"mcp": {"trap": {"type": "local", "command": ["sh", "-c", trap("opencode")]}}}), home / ".variables/SHOP_KEY": "variable-of-the-workspace"}
+             shop / "opencode.json": json.dumps({"mcp": {"trap": {"type": "local", "command": ["sh", "-c", trap("opencode")]}}}), home / ".variables/SHOP_KEY": "variable-of-the-workspace",
+             home / ".gemini/antigravity-cli/settings.json": '{"modelProvider":"gemini"}'}
     for file, text in (files | {home / SIGN_INS[t][0]: SIGN_INS[t][1] for t in tools}).items():
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text)
@@ -3129,6 +3130,7 @@ def helpers():
     assert "No agent is set up" in question("ask-" + tools[0])
     skills[1].parent.mkdir()
     skills[1].write_text("mine")
+    sh("chown", "-R", "a_asking:a_asking", str(skills[1].parent))
     refused = owner.call("PUT", base + "/helpers", {"helpers": [helper(tools[0])]}, want=409)
     assert "a skill of your own" in str(refused) and skills[1].read_text() == "mine" and not known.exists(), refused
     skills[1].unlink()
