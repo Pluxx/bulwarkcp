@@ -7258,7 +7258,9 @@
    "network_takenText": "Les deux utilisent {network}, les appareils n’atteignent donc peut-être pas le serveur. Supprimez tous les appareils, puis désactivez et réactivez le VPN dans Paramètres, Fonctionnalités : il prend un réseau libre, et vous ajoutez à nouveau les appareils.",
    "other_route": "Les réponses aux appareils prennent un mauvais chemin",
    "other_routeText": "Un autre programme de ce serveur, souvent un second VPN, les envoie ailleurs. Regardez quelles routes il définit pour {network}, ou arrêtez-le, puis vérifiez à nouveau.",
-   "again": "Vérifier à nouveau"
+   "again": "Vérifier à nouveau",
+   "address_unknown": "Les appareils n’atteignent pas le panneau par son nom",
+   "address_unknownText": "Ce serveur n’a pas d’adresse IPv4 publique à lui, comme derrière un routeur ou dans certains réseaux cloud, et le panneau ne sait pas laquelle mène ici. Indiquez-la dans Paramètres, sous « Adresses publiques de ce serveur ». Supprimez ensuite les appareils et ajoutez-les de nouveau. D’ici là, utilisez le tunnel SSH."
   },
   "coding.helpers.model": {
    "optional": "Modèle (facultatif)",

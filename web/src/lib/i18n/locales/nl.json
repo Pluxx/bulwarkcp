@@ -7258,7 +7258,9 @@
    "network_takenText": "Beide gebruiken {network}, dus apparaten bereiken de server misschien niet. Verwijder alle apparaten en schakel de VPN daarna onder Instellingen, Functies uit en weer in: hij neemt een vrij netwerk en u voegt de apparaten opnieuw toe.",
    "other_route": "Antwoorden aan apparaten nemen een verkeerde weg",
    "other_routeText": "Een ander programma op deze server, vaak een tweede VPN, stuurt ze ergens anders heen. Kijk welke routes het voor {network} instelt, of stop het, en controleer opnieuw.",
-   "again": "Opnieuw controleren"
+   "again": "Opnieuw controleren",
+   "address_unknown": "Apparaten bereiken het paneel niet via de naam",
+   "address_unknownText": "Deze server heeft geen eigen openbaar IPv4-adres, zoals achter een router of in sommige cloudnetwerken, en het paneel weet niet welk adres hierheen leidt. Vul het in onder Instellingen, bij ‘Openbare adressen van deze server’. Verwijder daarna de apparaten en voeg ze opnieuw toe. Gebruik tot die tijd de SSH-tunnel."
   },
   "coding.helpers.model": {
    "optional": "Model (optioneel)",

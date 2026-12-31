@@ -7258,7 +7258,9 @@
    "network_takenText": "Beide verwenden {network}, daher erreichen Geräte den Server vielleicht nicht. Löschen Sie alle Geräte und schalten Sie dann das VPN unter Einstellungen, Funktionen aus und wieder ein: Es nimmt ein freies Netzwerk, und Sie fügen die Geräte neu hinzu.",
    "other_route": "Antworten an Geräte nehmen einen falschen Weg",
    "other_routeText": "Ein anderes Programm auf diesem Server, oft ein zweites VPN, schickt sie woandershin. Sehen Sie nach, welche Routen es für {network} setzt, oder beenden Sie es, und prüfen Sie erneut.",
-   "again": "Erneut prüfen"
+   "again": "Erneut prüfen",
+   "address_unknown": "Geräte erreichen das Panel nicht über seinen Namen",
+   "address_unknownText": "Dieser Server hat keine eigene öffentliche IPv4-Adresse, etwa hinter einem Router oder in manchen Cloud-Netzwerken, und das Panel weiß nicht, welche hierher führt. Tragen Sie sie unter Einstellungen bei „Öffentliche Adressen dieses Servers“ ein. Löschen Sie dann die Geräte und fügen Sie sie neu hinzu. Nutzen Sie bis dahin den SSH-Tunnel."
   },
   "coding.helpers.model": {
    "optional": "Modell (optional)",

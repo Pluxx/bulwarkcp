@@ -7258,7 +7258,9 @@
    "network_takenText": "Entrambe usano {network}, quindi i dispositivi potrebbero non raggiungere il server. Eliminare tutti i dispositivi, poi disattivare e riattivare la VPN in Impostazioni, Funzionalità: prenderà una rete libera e i dispositivi si potranno aggiungere di nuovo.",
    "other_route": "Le risposte ai dispositivi prendono una via sbagliata",
    "other_routeText": "Un altro programma su questo server, spesso una seconda VPN, le invia altrove. Guardare quali route imposta per {network}, oppure arrestarlo, e controllare di nuovo.",
-   "again": "Controlla di nuovo"
+   "again": "Controlla di nuovo",
+   "address_unknown": "I dispositivi non raggiungono il pannello tramite il suo nome",
+   "address_unknownText": "Questo server non ha un proprio indirizzo IPv4 pubblico, come dietro un router o in alcune reti cloud, e il pannello non sa quale porta qui. Inserirlo in Impostazioni, sotto «Indirizzi pubblici di questo server». Poi eliminare i dispositivi e aggiungerli di nuovo. Fino ad allora usare il tunnel SSH."
   },
   "coding.helpers.model": {
    "optional": "Modello (facoltativo)",

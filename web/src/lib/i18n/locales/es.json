@@ -7258,7 +7258,9 @@
    "network_takenText": "Ambas usan {network}, así que quizá los dispositivos no lleguen al servidor. Elimine todos los dispositivos y luego desactive y vuelva a activar la VPN en Ajustes, Funciones: tomará una red libre y podrá añadir de nuevo los dispositivos.",
    "other_route": "Las respuestas a los dispositivos toman un camino equivocado",
    "other_routeText": "Otro programa de este servidor, a menudo una segunda VPN, las envía a otra parte. Mire qué rutas establece para {network}, o deténgalo, y compruebe de nuevo.",
-   "again": "Comprobar de nuevo"
+   "again": "Comprobar de nuevo",
+   "address_unknown": "Los dispositivos no llegan al panel por su nombre",
+   "address_unknownText": "Este servidor no tiene una dirección IPv4 pública propia, como ocurre detrás de un router o en algunas redes en la nube, y el panel no sabe cuál lleva hasta aquí. Indíquela en Ajustes, en «Direcciones públicas de este servidor». Después elimine los dispositivos y vuelva a añadirlos. Hasta entonces, use el túnel SSH."
   },
   "coding.helpers.model": {
    "optional": "Modelo (opcional)",
