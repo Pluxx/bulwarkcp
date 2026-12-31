@@ -56,7 +56,7 @@ UPDATE jobs SET state = 'running', started_at = sqlc.arg(now) WHERE id = (
 -- For the places that long jobs can't take. None of these kinds belongs to a site or stack, so only the lock counts.
 -- name: ClaimUrgentJob :one
 UPDATE jobs SET state = 'running', started_at = sqlc.arg(now) WHERE id = (
-    SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= sqlc.arg(now) AND j.kind IN ('system.ping', 'system.reboot_check', 'alert.notify')
+    SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= sqlc.arg(now) AND j.kind IN ('system.ping', 'system.reboot_check', 'alert.notify', 'vpn.apply')
       AND (j.lock_key = '' OR NOT EXISTS (
         SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= sqlc.arg(now)))))
     ORDER BY j.id LIMIT 1) RETURNING *;

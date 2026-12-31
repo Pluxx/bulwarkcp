@@ -24,9 +24,10 @@
     offNoStacks: 'No stack is running. Docker’s background processes end. Your stacks and their data stay.',
     offDatabases: 'The database servers and LDB stop, and stay off after a restart of the server. This works only when no database is left.',
     offMail: 'Sites can no longer send through your mail provider.', offCoding: 'All consoles end now. The workspaces with their files and the installed agents stay.', offMap: 'The map and the flags in the audit log disappear, and the list of countries is deleted from this server.', offQuota: 'The file system no longer stops a site at its limit. The count every hour goes on, and all files stay.',
+    offVpn: 'All devices lose their connection now, also yours if you are here through the VPN. They stay in the list and work again once you switch the VPN on.',
     off: 'Switch off', onlyOwner: 'Only an owner can switch features on or off.',
   });
-  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'heartbeat', terminal: 'terminal', coding: 'terminal-ai', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'cloud', logcheck: 'report-search', diskhealth: 'hard-drive', mail: 'mail', quota: 'gauge', errors: 'circle-alert', drives: 'folder', attackmap: 'map' };
+  const ICONS: Record<FeatureName, IconName> = { docker: 'docker', databases: 'database', traffic: 'chart', uptime: 'heartbeat', terminal: 'terminal', coding: 'terminal-ai', ssh: 'key', assistant: 'sparkles', agents: 'bot', cloud: 'cloud', logcheck: 'report-search', diskhealth: 'hard-drive', mail: 'mail', quota: 'gauge', errors: 'circle-alert', drives: 'folder', attackmap: 'map', vpn: 'vpn' };
   const query = createQuery(() => ({ queryKey: keys.features, queryFn: () => ok(api.GET('/features')) }));
   let wanted = $state('');
   const fits = ({ title, summary }: Feature) => `${title} ${summary}`.toLowerCase().includes(wanted.trim().toLowerCase());
@@ -40,6 +41,7 @@
     if (name === 'quota') return t('offQuota');
     if (name === 'coding') return t('offCoding');
     if (name === 'attackmap') return t('offMap');
+    if (name === 'vpn') return t('offVpn');
     if (name !== 'docker') return t('offBody');
     const count = (await ok(api.GET('/stacks'))).filter((stack) => stack.state === 'active').length;
     return count ? t('offStacks', { count }) : t('offNoStacks');

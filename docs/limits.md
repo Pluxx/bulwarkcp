@@ -148,6 +148,19 @@
 - Recording slow queries of PostgreSQL restarts it once, and again after each of its own restarts. The panel asks first. A query that runs only once can be missing in the list on a very busy server (ADR 038).
 - Repair reports a changed firewall, SSH settings, and missing users, folders and databases, but doesn't touch them (ADR 037).
 
+## VPN
+- IPv4 only. Devices send IPv6 into the tunnel, too, where the server refuses it, so that nothing goes past it. Pages that exist only over IPv6 don't open.
+- "Only this server" is for the official WireGuard apps. `wg-quick` on Linux, macOS and BSD and many routers would send the tunnel into itself: choose "All traffic" there.
+- Behind a router (the server has no public address of its own), "Only this server" devices reach the server only as `10.77.0.1`, not by the name of the panel. If the name of the panel leads to a proxy such as
+  Cloudflare, enter the address of the server in the settings of the VPN, because such a proxy doesn't pass it on.
+- The panel opens the port in its own firewall only. If ufw or the firewall of your hosting provider closes it, open UDP 51820 there. The page of the VPN names ufw and other tables on the server; it can't see the provider's.
+- The interface starts after the network. In the seconds before, another program on the server could take the port; the VPN then starts once the port is free and its page is opened.
+- Switched off, the VPN keeps the key of the server as long as there are devices in the list, so their files work again later. Delete the devices first if the key has to go, too.
+- After a move of the panel to another server, devices have to be added again: the key of the server isn't in the backup.
+- Back in 0.1.36, the VPN goes on until the next restart of the server and can't be changed. Devices lose the panel there; the SSH tunnel works.
+- Private addresses are never blocked by fail2ban. Somebody who guesses passwords through the VPN is stopped by the lock of the account.
+- Containers and servers with a kernel of their provider may have no WireGuard. The panel says so when you switch the VPN on.
+
 ## File trash and kept backups
 - Only deleting in the file browser goes to the trash of a site. Files deleted over SFTP, by the website, cron jobs or a deploy are gone at once.
 - The trash is emptied after 7 days and counts towards the storage of the site until then. It is in no backup, staging copy or deploy.
@@ -203,6 +216,8 @@
 - Tried without an account only: start, sleep, waking, updates and removal. Signing in, long work and arm64 were never tried.
 - The board (ADR 050) knows only from Claude Code and Pi that they have finished; other agents are "maybe finished" when they are quiet. These marks come from the workspace, so an agent can lie about them. A card has no time limit.
 - After going back from 0.1.36 to 0.1.35, the older version doesn't know boards: its backups hold the cards and the sealed keys of connections, a restore of its backup deletes the boards, and planned tasks also start in the folder of a card.
+- Trello (ADR 050): of a board only 1,000 cards are asked for at once, so on a bigger one the newest may be missing. The date of a card is its last activity; Trello doesn't tell when it was made. A card of Trello has no link for a pull request unless GitHub or GitLab is connected in its folder.
+- The Studio page lists at most 200 entries. Of reviews it shows only the last one of each workspace. When a console went to sleep isn't recorded: one without a task shows as ended only if it called for a person in the last day and a browser with notifications for agents was told.
 - Text of an issue is written by strangers. The panel shows it before the start and marks it, but can't tell whether it is an attack: whoever starts it gives it to an agent that can do what the workspace can.
 - Issues come from GitHub and GitLab over HTTPS on port 443 at a public address. A server in a private network can't be reached. Comments, pictures and changes of an issue after it became a card are not loaded.
 - The reviewer (ADR 049) works with an API key only, not with a plan. It misses mistakes and names some that are none: in a trial it found 5 of 10 known ones.

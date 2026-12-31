@@ -4,6 +4,7 @@
   import Page from '#lib/ui/Page.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
   import BoardSettings from './board/BoardSettings.svelte';
+  import Helpers from './Helpers.svelte';
   import Instructions from './Instructions.svelte';
   import { codingOptions } from './queries.ts';
   import Reviewer from './Reviewer.svelte';
@@ -19,6 +20,7 @@
 <Page>
   <BoardSettings workspace={id} />
   <Reviewer workspace={id} />
+  <Helpers workspace={id} />
   <Instructions workspace={id} />
   <Variables workspace={id} />
 </Page>

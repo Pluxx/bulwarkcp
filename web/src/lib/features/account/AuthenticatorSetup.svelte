@@ -7,11 +7,11 @@
   import { refreshSession, session } from '#lib/session.svelte.ts';
   import CopyButton from '#lib/ui/CopyButton.svelte';
   import Notice from '#lib/ui/Notice.svelte';
+  import QrCode from '#lib/ui/QrCode.svelte';
   import SecretOnce from '#lib/ui/SecretOnce.svelte';
   import Skeleton from '#lib/ui/Skeleton.svelte';
   import SubmitButton from '#lib/ui/SubmitButton.svelte';
   import TextField from '#lib/ui/TextField.svelte';
-  import { readQr } from './qr.ts';
 
   const t = messages('account.totp', {
     scan: 'Scan this code with your authenticator app.', qr: 'QR code for the authenticator app', manual: 'Or type this key into the app', copy: 'Copy key',
@@ -25,7 +25,6 @@
   let codes = $state.raw<string[]>();
   let code = $state('');
   let stored = $state(false);
-  const qr = $derived(setup && readQr(setup.qr_svg));
 
   const start = new Form(async () => {
     setup = await ok(api.POST('/account/totp/begin'));
@@ -52,11 +51,9 @@
   <SecretOnce label={t('codes')} value={codes} note={t('codesNote')} file="bulwarkcp-recovery-codes.txt" />
   <label class="mt-4 flex min-h-6 items-center gap-2 text-[13px]"><input type="checkbox" class="checkbox" bind:checked={stored} />{t('saved')}</label>
   <button type="button" class="btn btn-primary mt-4" disabled={!stored} onclick={finish}>{t('done')}</button>
-{:else if setup && qr}
+{:else if setup}
   <form class="grid gap-4 sm:grid-cols-[11rem_1fr]" novalidate onsubmit={form.submit}>
-    <svg viewBox="0 0 {qr.size} {qr.size}" class="size-44 max-sm:mx-auto" role="img" aria-label={t('qr')} shape-rendering="crispEdges">
-      <path d="M0 0h{qr.size}v{qr.size}H0z" fill="#fff" /><path d={qr.path} fill="#000" />
-    </svg>
+    <QrCode svg={setup.qr_svg} label={t('qr')} class="size-44 max-sm:mx-auto" />
     <div class="grid min-w-0 content-start gap-4">
       <p class="text-[13px]">{t('scan')}</p>
       <div>

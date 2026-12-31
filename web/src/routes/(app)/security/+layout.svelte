@@ -8,11 +8,12 @@
   import Tabs from '#lib/ui/Tabs.svelte';
   import type { LayoutProps } from './$types';
 
-  const t = messages('security', { title: 'Security', audit: 'Audit log', checks: 'Checks', ssh: 'SSH', attacks: 'Attack map' });
+  const t = messages('security', { title: 'Security', audit: 'Audit log', checks: 'Checks', ssh: 'SSH', vpn: 'VPN', attacks: 'Attack map' });
   let { children }: LayoutProps = $props();
   const items = $derived([
     { id: '/security', href: '/security', label: t('checks'), icon: 'shield' as const },
     ...(allowed('getSsh') ? [{ id: '/security/ssh', href: '/security/ssh', label: t('ssh'), icon: 'key' as const }] : []),
+    ...(allowed('getVpn') ? [{ id: '/security/vpn', href: '/security/vpn', label: t('vpn'), icon: 'vpn' as const }] : []),
     // Also while the feature is off: the page then says what it does and has the switch.
     ...(mayCall('getAttacks') ? [{ id: '/security/attacks', href: '/security/attacks', label: t('attacks'), icon: 'map' as const }] : []),
   ]);

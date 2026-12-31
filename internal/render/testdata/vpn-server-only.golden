@@ -1,0 +1,61 @@
+===== /etc/bulwarkcp/firewall/vpn.nft -rw-------
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 052.
+# By name of the interface, so that the rules can be there before it.
+add table inet bulwarkcp_vpn
+delete table inet bulwarkcp_vpn
+table inet bulwarkcp_vpn {
+	# Has the interface while the panel's firewall is on, which then decides about the ports.
+	set firewall { type ifname; }
+
+	# Before conntrack, so that a forged packet can't use a connection either. Also on lo: no program here speaks for a device.
+	chain forged {
+		type filter hook prerouting priority raw; policy accept;
+		iifname "bcp-vpn" accept
+		ip saddr 10.77.0.0/24 drop
+		ip daddr 10.77.0.0/24 drop
+		ip6 saddr fd62:6370:766e:4d00::/64 drop
+		ip6 daddr fd62:6370:766e:4d00::/64 drop
+	}
+	# Refused at once, so that programs take IPv4 and nothing goes past the tunnel.
+	chain no_ipv6 {
+		type filter hook prerouting priority filter; policy accept;
+		iifname "bcp-vpn" meta nfproto ipv6 meta l4proto tcp reject with tcp reset
+		iifname "bcp-vpn" meta nfproto ipv6 reject with icmpv6 type no-route
+	}
+	chain input {
+		type filter hook input priority filter - 5; policy accept;
+		iifname != "bcp-vpn" accept
+		ct state related accept
+		fib daddr type != local drop
+		ip daddr != 10.77.0.1 ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 168.63.129.16/32, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4 } reject
+		iifname @firewall accept
+		icmp type echo-request accept
+		tcp dport { 22, 80, 443, 844 } accept
+		udp dport 443 accept
+		reject
+	}
+	# Towards devices only answers go out: no site, app or neighbour starts a connection to a phone.
+	chain output {
+		type filter hook output priority filter - 5; policy accept;
+		oifname != "bcp-vpn" accept
+		jump answers
+		reject
+	}
+	chain answers {
+		ct direction reply accept
+		icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+		icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+	}
+	chain forward {
+		type filter hook forward priority filter - 5; policy accept;
+		iifname "bcp-vpn" goto onwards
+		oifname "bcp-vpn" goto back
+	}
+	chain back {
+		ct direction reply accept
+		drop
+	}
+	chain onwards {
+		reject
+	}
+}

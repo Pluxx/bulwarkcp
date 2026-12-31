@@ -11,6 +11,7 @@ import (
 	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/sshports"
 	"bulwarkcp/internal/store/db"
+	"bulwarkcp/internal/vpn"
 )
 
 // takenPorts lists the TCP ports that other sites' apps, stacks and the panel listen on, with their owners.
@@ -21,6 +22,11 @@ func takenPorts(ctx context.Context, q *db.Queries, exceptSite int64) (map[int]s
 	}
 	for _, port := range sshports.Read() {
 		taken[port] = sshports.Owner
+	}
+	if port, err := jobs.VPNPort(ctx, q); err != nil {
+		return nil, err
+	} else if port != 0 {
+		taken[port] = vpn.Owner
 	}
 	stacks, err := q.ListStacks(ctx)
 	if err != nil {

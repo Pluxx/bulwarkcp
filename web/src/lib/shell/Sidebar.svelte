@@ -24,6 +24,7 @@
   /** Only icons, on wide screens. */
   let narrow = $state(read());
   let panel: HTMLElement;
+  let waitingAgents = $state(0);
   const SHOWN = 4;
   const links = recentLinks();
   const recent = $derived(narrow && !open ? [] : links().slice(0, SHOWN));
@@ -71,8 +72,8 @@
       <ul class="flex flex-col gap-0.5" aria-labelledby={group.label ? `nav-${i}` : undefined}>
         {#each group.items as item (item.id)}
           <li>
-            <a class="nav-row" href={item.href} data-tip={narrow ? item.label : undefined} aria-current={isCurrent(item.href, page.url.pathname) ? (page.url.pathname === item.href ? 'page' : 'true') : undefined} onclick={onclose}>
-              <Icon name={item.icon} /><span>{item.label}</span>{#if item.id === 'coding' && allowed('getCoding')}<WaitingAgents />{/if}
+            <a class="nav-row" href={item.id === 'coding' && waitingAgents ? '/coding/studio' : item.href} data-tip={narrow ? item.label : undefined} aria-current={isCurrent(item.href, page.url.pathname) ? (page.url.pathname === item.href ? 'page' : 'true') : undefined} onclick={onclose}>
+              <Icon name={item.icon} /><span>{item.label}</span>{#if item.id === 'coding' && allowed('getCoding')}<WaitingAgents bind:count={waitingAgents} />{/if}
             </a>
           </li>
         {/each}

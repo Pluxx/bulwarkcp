@@ -24,7 +24,7 @@ DELETE FROM coding_consoles WHERE id = ?;
 -- name: DeleteAllWorkspaces :exec
 DELETE FROM coding_workspaces;
 -- name: KeepWorkspace :exec
-INSERT INTO coding_workspaces (id, name, state, last_error, created_at, board) VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO coding_workspaces (id, name, state, last_error, created_at, board, helpers) VALUES (?, ?, ?, ?, ?, ?, ?);
 -- name: KeepConsole :exec
 INSERT INTO coding_consoles (id, workspace_id, tool, folder, sleep_minutes, started, created_at, title, signaled_at, task) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- name: SignalConsole :execrows
@@ -74,3 +74,5 @@ INSERT OR REPLACE INTO coding_reviews (workspace_id, folder, tool, model, at, se
 DELETE FROM coding_reviews;
 -- name: DeleteReviews :exec
 DELETE FROM coding_reviews WHERE workspace_id = ?;
+-- name: SetHelpers :exec
+UPDATE coding_workspaces SET helpers = ? WHERE id = ?;

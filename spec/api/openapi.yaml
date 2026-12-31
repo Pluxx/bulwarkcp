@@ -3844,6 +3844,56 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/JobRef'}
         default: {$ref: '#/components/responses/Error'}
+  /coding/studio:
+    get:
+      operationId: getStudio
+      summary: What waits for a person, is at work or has ended in the last day, across all workspaces
+      x-role: admin
+      x-feature: coding
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Studio'}
+        default: {$ref: '#/components/responses/Error'}
+  /coding/workspaces/{id}/helpers:
+    get:
+      operationId: getHelpers
+      summary: Agents that the agents of a workspace may ask
+      x-role: admin
+      x-feature: coding
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Helpers'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setHelpers
+      summary: Set which agents the agents of a workspace may ask; an empty list switches it off
+      x-role: admin
+      x-feature: coding
+      x-reauth: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HelpersInput'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
   /coding/screens:
     get:
       operationId: listConsoleScreens
@@ -7166,6 +7216,75 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SecurityReport'}
         default: {$ref: '#/components/responses/Error'}
+  /vpn:
+    get:
+      operationId: getVpn
+      summary: Settings and devices of the VPN
+      x-role: admin
+      x-feature: vpn
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vpn'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setVpn
+      summary: Change the settings of the VPN
+      x-role: owner
+      x-feature: vpn
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VpnInput'}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
+  /vpn/devices:
+    post:
+      operationId: addVpnDevice
+      summary: Add a device; its file and QR code are in the answer and never again
+      x-role: owner
+      x-feature: vpn
+      x-reauth: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VpnDeviceInput'}
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VpnDeviceAdded'}
+        default: {$ref: '#/components/responses/Error'}
+  /vpn/devices/{id}:
+    delete:
+      operationId: deleteVpnDevice
+      summary: Shut a device out
+      x-role: owner
+      x-feature: vpn
+      x-reauth: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: integer, format: int64}
+      responses:
+        '202':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/JobRef'}
+        default: {$ref: '#/components/responses/Error'}
   /security/attacks:
     get:
       operationId: getAttacks
@@ -8315,7 +8434,7 @@ components:
         project: {type: string}
         folder: {type: string}
         has_key: {type: boolean}
-    SourceKind: {type: string, enum: [github, gitlab]}
+    SourceKind: {type: string, enum: [github, gitlab, trello]}
     SourceInput:
       type: object
       required: [kind, host, project, folder]
@@ -11750,6 +11869,95 @@ components:
         cve: {type: string}
         link: {type: string, description: 'An https address, or empty'}
         severity: {type: string, enum: [critical, high, medium, low, unknown]}
+    Studio:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/StudioItem'}, description: What waits comes first, then what is at work}
+    StudioItem:
+      type: object
+      required: [kind, state, workspace_id, workspace, title, tool, folder, card_id, console_id, since, findings]
+      properties:
+        kind: {type: string, enum: [card, console, review]}
+        state: {type: string, enum: [waits, works, quiet, ended, failed, done], description: 'waits: called for a person; quiet: wrote nothing for a while; ended: its console sleeps or is gone'}
+        workspace_id: {type: integer, format: int64}
+        workspace: {type: string}
+        title: {type: string, description: Of the task; empty for others}
+        tool: {type: string}
+        folder: {type: string}
+        card_id: {type: integer, format: int64}
+        console_id: {type: integer, format: int64}
+        since: {type: integer, format: int64}
+        findings: {type: integer, description: Of a review}
+    Helpers:
+      type: object
+      required: [helpers, tools]
+      properties:
+        helpers: {type: array, items: {$ref: '#/components/schemas/Helper'}, description: Empty while it is off}
+        tools: {type: array, items: {type: string}, description: The installed ones}
+    HelpersInput:
+      type: object
+      required: [helpers]
+      properties:
+        helpers: {type: array, maxItems: 8, items: {$ref: '#/components/schemas/Helper'}}
+    Helper:
+      type: object
+      required: [name, tool, model, when]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 30, description: 'Small letters, digits and dashes'}
+        tool: {$ref: '#/components/schemas/ReviewTool'}
+        model: {type: string, maxLength: 100, description: 'Empty: what the agent uses anyway'}
+        when: {type: string, minLength: 1, maxLength: 300, description: When to ask it}
+    Vpn:
+      type: object
+      required: [network, port, internet, panel, panel_possible, dns, endpoint, up, current, warnings, devices]
+      properties:
+        network: {type: string}
+        port: {type: integer}
+        internet: {type: boolean, description: Devices reach the internet through the server}
+        panel: {type: boolean, description: Devices reach the panel}
+        panel_possible: {type: boolean, description: The panel is published at an address}
+        dns: {type: string}
+        endpoint: {type: string, description: 'Name or address that devices connect to. Empty: the panel knows none'}
+        up: {type: boolean}
+        current: {type: integer, format: int64, description: 'Device through which this request came; 0: none'}
+        warnings: {type: array, items: {type: string, enum: [forward_dropped, port_closed, network_taken, other_route]}}
+        devices: {type: array, items: {$ref: '#/components/schemas/VpnDevice'}}
+    VpnInput:
+      type: object
+      required: [port, internet, panel, dns, endpoint]
+      properties:
+        port: {type: integer, minimum: 1024, maximum: 65535}
+        internet: {type: boolean}
+        panel: {type: boolean}
+        dns: {type: string, maxLength: 100, description: 'Up to two addresses, separated by a comma'}
+        endpoint: {type: string, maxLength: 253, description: 'Empty: the name of the panel, else the public address of the server'}
+    VpnDevice:
+      type: object
+      required: [id, name, address, everything, created_at, handshake_at, received, sent]
+      properties:
+        id: {type: integer, format: int64}
+        name: {type: string}
+        address: {type: string}
+        everything: {type: boolean, description: 'All traffic; false: only this server'}
+        created_at: {type: integer, format: int64}
+        handshake_at: {type: integer, format: int64, description: '0: never'}
+        received: {type: integer, format: int64}
+        sent: {type: integer, format: int64}
+    VpnDeviceInput:
+      type: object
+      required: [name, everything]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 60}
+        everything: {type: boolean}
+    VpnDeviceAdded:
+      type: object
+      required: [job_id, id, config, qr_svg]
+      properties:
+        job_id: {type: integer, format: int64}
+        id: {type: integer, format: int64}
+        config: {type: string}
+        qr_svg: {type: string}
     MapPlace:
       type: object
       required: [lat, lon]
@@ -12331,7 +12539,7 @@ components:
         at: {type: integer, format: int64}
     FeatureName:
       type: string
-      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota, coding, drives, attackmap]
+      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota, coding, drives, attackmap, vpn]
     Feature:
       type: object
       required: [name, title, summary, enabled, cost, needs]

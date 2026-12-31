@@ -813,6 +813,8 @@ type PanelTarget struct {
 	Hostname    string   `json:"hostname"`
 	Certificate string   `json:"certificate"`
 	AllowIPs    []string `json:"allow_ips"`
+	// VPN: also for the devices of the VPN, which are never in the list itself.
+	VPN bool `json:"vpn,omitempty"`
 }
 
 // AppliedPanel is what the agent serves now; WantedPanel is what the settings ask for.
@@ -876,6 +878,8 @@ func applyPanel(ctx context.Context, r *Run, _ struct{}) error {
 		return err
 	}
 	if want.Hostname == "" {
+		panelMu.Lock()
+		defer panelMu.Unlock()
 		if _, err := r.Agent.PanelUnexpose(ctx, ops.PanelUnexposeIn{}); err != nil {
 			return err
 		}
@@ -890,7 +894,12 @@ func applyPanel(ctx context.Context, r *Run, _ struct{}) error {
 	}
 	want.Certificate = cert.Name
 	r.Printf("Opening the panel at %s", want.Hostname)
-	if _, err := r.Agent.PanelExpose(ctx, ops.PanelExposeIn{Hostname: want.Hostname, Certificate: cert.Name, AllowIPs: want.AllowIPs}); err != nil {
+	panelMu.Lock() // not before: the certificate can take minutes
+	defer panelMu.Unlock()
+	if want.VPN, err = vpnMayOpenPanel(ctx, r.Store.Queries); err != nil {
+		return err
+	}
+	if err := exposePanel(ctx, r, want); err != nil {
 		return err
 	}
 	r.Result = PanelURL(want.Hostname)

@@ -34,6 +34,11 @@ func (a *Agent) FirewallApply(ctx context.Context, in ops.FirewallApplyIn) (out 
 	if err != nil {
 		return out, err
 	}
+	vpnPort, err := vpnPort()
+	if err != nil {
+		return out, err
+	}
+	rules = withVPNPort(rules, vpnPort)
 	if _, err := hostNft(ctx, rules, "--check", "-f", "-"); err != nil {
 		return out, installed("nftables", err)
 	}
@@ -54,7 +59,7 @@ func (a *Agent) FirewallApply(ctx context.Context, in ops.FirewallApplyIn) (out 
 		cancelRevert(ctx, pending.ID)
 		return out, err
 	}
-	if _, err := hostNft(ctx, rules, "-f", "-"); err != nil {
+	if _, err := hostNft(ctx, rules+vpnFollows(true), "-f", "-"); err != nil {
 		undo, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoTimeout)
 		defer cancel()
 		return out, errors.Join(err, restoreConfirmed(undo, hostNft))

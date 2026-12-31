@@ -1,4 +1,5 @@
-// Package issues reads the issues of one repository at GitHub, GitLab or a server of one's own. It never writes there, see ADR 050.
+// Package issues reads the issues of one repository at GitHub, GitLab or a server of one's own, or the cards of a Trello board. It never
+// writes there, see ADR 050.
 package issues
 
 import (
@@ -37,7 +38,7 @@ const (
 	keptByLine = 1000   // bytes that are given up at most to end at a whole line
 )
 
-// Source is a repository. Host and Project went through Check, so they are safe in an address.
+// Source is a repository or a Trello board. Host and Project went through Check, so they are safe in an address.
 type Source struct{ Kind, Host, Project, Key string }
 
 // Issue holds text from strangers, without what nobody sees.
@@ -64,6 +65,9 @@ var (
 
 // Check allows only what can stand in the address of a repository.
 func (s Source) Check() error {
+	if s.Kind == Trello {
+		return s.checkBoard()
+	}
 	if strings.HasPrefix(s.Host, "*") || validate.Domain(s.Host) != nil {
 		return errors.New("enter only the name of the server, such as gitlab.example.com")
 	}
@@ -86,11 +90,18 @@ func (s Source) link(number int64) string {
 
 // Has reports whether a link of an issue belongs to this repository.
 func (s Source) Has(link string) bool {
+	if s.Kind == Trello {
+		return strings.HasPrefix(link, trelloCardPage)
+	}
 	return strings.HasPrefix(link, s.page()+"/issues/") || strings.HasPrefix(link, s.page()+"/-/issues/")
 }
 
-// Proposal is the page where a person opens a pull request. The branch comes from the workspace, which could try to add parameters.
+// Proposal is the page where a person opens a pull request; "": there is none at Trello. The branch comes from the workspace, which
+// could try to add parameters.
 func (s Source) Proposal(branch string) string {
+	if s.Kind == Trello {
+		return ""
+	}
 	if s.Kind == GitLab {
 		return s.page() + "/-/merge_requests/new?" + url.Values{"merge_request[source_branch]": {branch}}.Encode()
 	}
@@ -158,7 +169,11 @@ func (i *Issue) readText(a answer, s Source) {
 	if s.Kind == GitLab {
 		text = a.Description
 	}
-	i.Hidden = hides(a.Title) || hides(text)
+	i.setText(a.Title, text)
+}
+
+func (i *Issue) setText(title, text string) {
+	i.Hidden = hides(title) || hides(text)
 	text, long := clip(text, 4*maxText) // before it is worked on, which takes several times its memory
 	text = strings.ReplaceAll(text, "\t", "    ")
 	i.Text, i.Cut = clip(coding.PlainWords(text, len(text)), maxText)
@@ -200,6 +215,9 @@ func clip(s string, most int) (string, bool) {
 
 // List returns the newest open issues without their texts. More is true if there are or may be older ones.
 func (c Client) List(ctx context.Context, s Source) (out []Issue, more bool, err error) {
+	if s.Kind == Trello {
+		return c.boardCards(ctx, s)
+	}
 	query := url.Values{"per_page": {fmt.Sprint(perPage)}, "state": {"open"}}
 	if s.Kind == GitLab {
 		query = url.Values{"per_page": {fmt.Sprint(perPage)}, "state": {"opened"}, "confidential": {"false"}}
@@ -239,6 +257,9 @@ func (c Client) List(ctx context.Context, s Source) (out []Issue, more bool, err
 
 // One returns an open issue with its text.
 func (c Client) One(ctx context.Context, s Source, number int64) (Issue, error) {
+	if s.Kind == Trello {
+		return c.boardCard(ctx, s, number)
+	}
 	var a answer
 	if err := c.get(ctx, s, fmt.Sprintf("%s/%d", s.api(), number), maxIssue, func(d *json.Decoder) error { return d.Decode(&a) }); err != nil {
 		return Issue{}, err
@@ -261,6 +282,11 @@ func (c Client) get(ctx context.Context, s Source, address string, most int64, r
 	r.Header.Set("Accept", "application/json")
 	r.Header.Set("User-Agent", "BulwarkCP") // GitHub wants one
 	switch {
+	case s.Kind == Trello:
+		if !trelloKey.MatchString(s.Key) {
+			return ErrKey
+		}
+		r.Header.Set("Authorization", trelloAuthorization(s.Key))
 	case s.Key == "":
 	case s.Kind == GitLab:
 		r.Header.Set("PRIVATE-TOKEN", s.Key)
@@ -272,6 +298,9 @@ func (c Client) get(ctx context.Context, s Source, address string, most int64, r
 		return errors.New(netguard.Explain(err))
 	}
 	defer res.Body.Close()
+	if s.Kind == Trello && trelloRefusesKey(res) {
+		return ErrKey
+	}
 	if err := refusal(res); err != nil {
 		return err
 	}

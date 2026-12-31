@@ -1,5 +1,5 @@
 import type { components } from '../src/lib/api/schema.d.ts';
-import { gitOf, workspacesOf } from './coding.ts';
+import { gitOf, lastReview, workspacesOf } from './coding.ts';
 import { drop, find, MockError, type Call, type Handler } from './handlers.ts';
 import { DAY, perWorld } from './shared.ts';
 import type { World } from './world.ts';
@@ -26,7 +26,7 @@ const { get: boardOf } = perWorld((world): { cards: Card[]; sources: Source[]; s
       card(5, 'Dark mode for the invoice page', { text: 'Use the colours of the rest of the shop.\n\nCheck it with the longest invoice, and print one.' }),
       card(6, 'Totals differ by one cent with two tax rates', { tool: 'pi', text: HIDDEN, link: `${GITHUB}131`, hidden: true, cut: true }),
       card(7, 'Send a reminder before an offer ends', { folder: 'mails', text: 'Three days before, and only once.' }),
-      card(8, 'Update PHP packages', { state: 'done', console_id: 11, started_at: now - 1.2 * DAY, done_at: now - DAY }),
+      card(8, 'Update PHP packages', { state: 'done', console_id: 11, started_at: now - 1.2 * DAY, done_at: now - 0.8 * DAY }),
       card(9, 'Search box loses the focus', { folder: 'shop-search', state: 'done', console_id: 0, link: `${GITHUB}119`, started_at: now - 3.1 * DAY, done_at: now - 3 * DAY }),
     ],
     sources: [{ id: 1, workspace: 1, kind: 'github', host: 'github.com', project: 'example/webshop', folder: 'shop', has_key: true, key: 'github_pat_1' }],
@@ -66,7 +66,8 @@ const ISSUES: [number, string, string][] = [
 ];
 /** Number of the issue at which an import stops. */
 const MOVED = 122;
-const issueLink = ({ kind, host, project }: Source, number: number) => `https://${host}/${project}${kind === 'gitlab' ? '/-' : ''}/issues/${number}`;
+/** Trello's cards have a short link of eight signs. */
+const issueLink = ({ kind, host, project }: Source, number: number) => kind === 'trello' ? `https://trello.com/c/Card0${number}` : `https://${host}/${project}${kind === 'gitlab' ? '/-' : ''}/issues/${number}`;
 
 function newCard(world: World, more: Partial<Card> & Pick<Card, 'workspace' | 'title' | 'text' | 'tool' | 'folder'>): Card {
   const card: Card = { id: world.id(), state: 'todo', version: 1, console_id: 0, link: '', hidden: false, cut: false, created_at: world.now(), started_at: 0, done_at: 0, ...more };
@@ -80,7 +81,27 @@ function end(call: Call, state: 'done' | 'todo') {
   call.world.emit('coding', {});
 }
 
+const URGENCY: S['StudioItem']['state'][] = ['waits', 'failed', 'ended', 'quiet', 'works', 'done'];
+const STATES = { waiting: 'waits', working: 'works', idle: 'quiet', asleep: 'ended' } as const;
+function studioOf(world: World): S['StudioItem'][] {
+  const recent = world.now() - DAY;
+  const items = workspacesOf(world).filter(({ state }) => state === 'ready').flatMap((workspace): S['StudioItem'][] => {
+    const base = { workspace_id: workspace.id, workspace: workspace.name, title: '', card_id: 0, console_id: 0, findings: 0 };
+    const cards = workspace.board ? boardOf(world).cards.filter((card) => card.workspace === workspace.id) : [];
+    const started = cards.filter(({ state }) => state === 'started');
+    const review = lastReview(world, workspace.id);
+    return [
+      ...started.map((card): S['StudioItem'] => ({ ...base, kind: 'card', state: STATES[workspace.consoles.find(({ id }) => id === card.console_id)?.state ?? 'asleep'], title: card.title, tool: card.tool, folder: card.folder, card_id: card.id, console_id: card.console_id, since: card.started_at })),
+      ...cards.filter(({ state, done_at }) => state === 'done' && done_at >= recent).map((card): S['StudioItem'] => ({ ...base, kind: 'card', state: 'done', title: card.title, tool: card.tool, folder: card.folder, card_id: card.id, console_id: card.console_id, since: card.done_at })),
+      ...workspace.consoles.filter(({ id, awake }) => awake && !started.some(({ console_id }) => console_id === id)).map(({ id, state, tool, folder, started_at }): S['StudioItem'] => ({ ...base, kind: 'console', state: STATES[state], tool, folder, console_id: id, since: started_at })),
+      ...(review.job ? [{ ...base, kind: 'review' as const, state: review.job.state === 'done' ? 'done' as const : review.job.state === 'failed' ? 'failed' as const : 'works' as const, tool: review.tool, folder: review.folder, since: review.job.finished_at || review.job.started_at || world.now(), findings: review.findings }] : []),
+    ];
+  });
+  return items.toSorted((a, b) => URGENCY.indexOf(a.state) - URGENCY.indexOf(b.state) || b.since - a.since);
+}
+
 export const boardHandlers = {
+  getStudio: ({ world }): S['Studio'] => ({ items: studioOf(world) }),
   getBoard({ world, params }): S['Board'] {
     const { id, board } = find(workspacesOf(world), params.id);
     const { cards, sources } = boardOf(world);
@@ -139,14 +160,17 @@ export const boardHandlers = {
   getProposal(call): S['Proposal'] {
     const { workspace, folder } = cardOf(call);
     const branch = gitOf({ world: call.world, params: { id: String(workspace) } }).branches[folder];
-    const source = boardOf(call.world).sources[0];
+    const source = boardOf(call.world).sources.find(({ kind }) => kind !== 'trello');
     if (!branch || !source) return { url: '', branch: '' };
     const page = `https://${source.host}/${source.project}`;
     return { branch, url: source.kind === 'gitlab' ? `${page}/-/merge_requests/new?${new URLSearchParams({ 'merge_request[source_branch]': branch })}` : `${page}/compare/${branch}?expand=1` };
   },
   createSource({ world, params, body }): S['BoardSource'] {
     const { key = '', ...input } = body as S['SourceInput'];
-    if (!/^[\w.-]+(\/[\w.-]+)+$/.test(input.project)) throw new MockError(422, 'invalid', 'Enter the repository as in its address, such as shop/website.', 'project');
+    if (input.kind === 'trello') {
+      input.project = input.project.replace(/^https:\/\/trello\.com\/b\/(\w{8}).*$/, '$1');
+      if (!/^[\w-]+:[\w-]+$/.test(key)) throw new MockError(422, 'invalid', 'Enter the API key and the token as key:token.', 'key');
+    } else if (!/^[\w.-]+(\/[\w.-]+)+$/.test(input.project)) throw new MockError(422, 'invalid', 'Enter the repository as in its address, such as shop/website.', 'project');
     const { sources } = boardOf(world);
     if (sources.some(({ host, project }) => host === input.host && project === input.project)) throw new MockError(422, 'invalid', 'This repository is connected already. Remove the connection to change it.', 'project');
     const source: Source = { id: world.id(), workspace: Number(params.id), ...input, has_key: key !== '', key };
@@ -165,7 +189,7 @@ export const boardHandlers = {
     if (source.project.startsWith('empty/')) return { issues: [], more: false };
     return { more: true, issues: ISSUES.map(([number, title, author], i) => {
       const link = issueLink(source, number);
-      return { number, title, author, link, created_at: world.now() - (i + 1) * 0.8 * DAY, card_id: cards.find((card) => card.link === link)?.id ?? 0 };
+      return { number, title, author: source.kind === 'trello' ? '' : author, link, created_at: world.now() - (i + 1) * 0.8 * DAY, card_id: cards.find((card) => card.link === link)?.id ?? 0 };
     }) };
   },
   importIssues({ world, params, body }): S['ImportResult'] {

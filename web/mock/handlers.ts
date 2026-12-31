@@ -24,6 +24,7 @@ import { moduleHandlers, modulesOf } from './modules.ts';
 import { panelUpdateHandlers } from './panel-update.ts';
 import { dailySiteHandlers } from './site-daily.ts';
 import { siteHandlers } from './sites.ts';
+import { vpnHandlers } from './vpn.ts';
 import { DAY, MIB } from './shared.ts';
 import { mustFinish, type World } from './world.ts';
 
@@ -123,7 +124,7 @@ function marked(world: World, key: string) {
   return { ...(tags?.length && { tags }), ...(favourite && { favourite }) };
 }
 /** Shaped like the server's: one path on white. */
-function qrSvg(): string {
+export function qrSvg(): string {
   const cells: string[] = [];
   const finder = (x: number, y: number) => cells.push(`M${x} ${y}h7v7h-7zm1 1v5h5v-5zm1 1h3v3h-3z`);
   finder(4, 4), finder(22, 4), finder(4, 22);
@@ -414,6 +415,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     { name: 'diskhealth', title: 'Disk health', summary: 'Reads what the disks report about wear and errors, and warns before one fails.', cost: 'A few seconds of work once a day. Nothing keeps running.', needs: ['smartmontools'] },
     { name: 'mail', title: 'Mail for sites', summary: 'Sites send through your mail provider, without knowing its password.', cost: 'Memory only while a message is sent.', needs: [] },
     { name: 'quota', title: 'Storage limits in the file system', summary: 'The file system stops a site at its limit at once, instead of a count every hour.', cost: 'Almost nothing.', needs: ['quota'] },
+    { name: 'vpn', title: 'VPN', summary: 'Phones and computers reach this server from anywhere through a protected connection of WireGuard.', cost: 'Almost nothing: no program runs for it.', needs: ['wireguard-tools'] },
     { name: 'agents', title: 'AI agent access (MCP)', summary: 'Lets external AI agents use a limited set of tools with approvals.', cost: 'Almost nothing.', needs: [] },
   ].filter(({ name }) => name !== 'logcheck' || mayCheckLogs(world)).map((f) => ({ ...f, name: f.name as S['FeatureName'], enabled: world.features.has(f.name as S['FeatureName']) })),
   setFeature({ world, params, body }) {
@@ -443,4 +445,5 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   ...careHandlers,
   ...dailyServerHandlers,
   ...driveHandlers,
+  ...vpnHandlers,
 };

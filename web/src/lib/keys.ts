@@ -18,10 +18,13 @@ export const keys = {
   siteLooks: (id: number, ...part: [string, ...unknown[]]) => ['site-looks', id, ...part],
   terminals: ['terminals'],
   coding: ['coding'],
+  /** Below `coding`, because every change of a console or task shows there. */
+  studio: ['coding', 'studio'],
   /** Not below `coding`: every change of a console would read the folders again. */
   workspaceFiles: (id: number, ...part: unknown[]) => ['workspace-files', id, ...part],
   workspaceGit: (id: number, ...part: unknown[]) => ['workspace-git', id, ...part],
   workspaceReviewer: (id: number) => ['workspace-reviewer', id],
+  workspaceHelpers: (id: number) => ['workspace-helpers', id],
   boards: { all: ['boards'], one: (workspace: number) => ['boards', workspace] },
   /** Not below `boards`: the text that somebody reads before the start must not change under their eyes. */
   card: (id: number, ...part: [string?]) => ['board-card', id, ...part],
@@ -45,6 +48,7 @@ export const keys = {
   panelBackup: { all: ['panel-backup'], plan: ['panel-backup', 'plan'], snapshots: ['panel-backup', 'snapshots'] },
   panelRebuild: ['panel-rebuild'],
   ssh: ['ssh'],
+  vpn: ['vpn'],
   systemLog: (filter: object) => ['system-log', filter],
   diskHealth: ['disk-health'],
   mail: ['mail'],

@@ -240,7 +240,7 @@ func TestBuilderNumbers(t *testing.T) {
 	if err != nil || len(got) != 1 || !got[0].build || got[0].stack || got[0].uid != 66000 || len(got[0].extra) != 1 {
 		t.Fatalf("%+v, %v", got, err)
 	}
-	rules := localPorts(nil, got, nil)
+	rules := localPorts(nil, got, nil, 0)
 	if len(rules.Builds) != 2 || len(rules.Stacks)+len(rules.Sites) != 0 {
 		t.Errorf("rules: %+v", rules)
 	}

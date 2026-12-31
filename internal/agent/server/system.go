@@ -70,7 +70,7 @@ func installedComponents() []string {
 	for _, c := range [][2]string{
 		{"mariadb", "/usr/sbin/mariadbd"}, {"postgresql", "/etc/postgresql"}, {"docker", "/usr/bin/dockerd-rootless-setuptool.sh"},
 		{"crowdsec", "/usr/bin/crowdsec"}, {"fail2ban", "/usr/bin/fail2ban-client"}, {"memcached", "/usr/bin/memcached"}, {"redis", "/usr/bin/redis-server"},
-		{"restic", "/usr/bin/restic"}, {"rclone", exec.Rclone.String()}, {"tmux", "/usr/bin/tmux"}, {"smartmontools", exec.Smartctl.String()}, {"composer", "/usr/local/bin/composer"}, {"wp-cli", "/usr/local/bin/wp"}, {"ldb", render.LDBVhost},
+		{"restic", "/usr/bin/restic"}, {"rclone", exec.Rclone.String()}, {"tmux", "/usr/bin/tmux"}, {"wireguard", exec.Wg.String()}, {"smartmontools", exec.Smartctl.String()}, {"composer", "/usr/local/bin/composer"}, {"wp-cli", "/usr/local/bin/wp"}, {"ldb", render.LDBVhost},
 	} {
 		if exists(c[1]) {
 			found = append(found, c[0])

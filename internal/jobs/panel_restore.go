@@ -26,6 +26,7 @@ var machineSettings = []string{
 	SettingHostname, SettingHostnameWanted, SettingPanelIPs, SettingSetupIPs, settingPanelApplied, SettingServerIPs, SettingLookUpAddress, settingLookedUpIP, settingFirewallKept, settingFirewallPending, settingBlocks,
 	SettingHTTP2Off, SettingHTTP3Off, settingRestartFor, settingPanelRelease, settingPanelTried, settingRolloutID, settingBenchmarks, SettingPHPWayBack,
 	settingPacksChanged, settingSSHMove, settingProbePlan, settingProbeResults, metrics.TrafficPlanKey, metrics.TrafficMonthsKey,
+	"feature." + vpnFeature, settingVPNPort, settingVPNInternet, settingVPNPanel, settingVPNDNS, settingVPNEndpoint, settingVPNNetwork,
 }
 
 // PanelCopy is a database of the panel with the key that opens its secrets.
@@ -70,7 +71,7 @@ func (m *Move) Adapt(ctx context.Context) error {
 			{"end what was open", m.endOpenWork}, {"settings of the server", m.keepSettings}, {"firewall", m.keepFirewall},
 			{"former names", m.keepNames}, {"backups", m.shareTargets},
 			{"certificate of the panel", m.keepCertificate}, {"components", m.listComponents}, {"sites", m.listSites}, {"stacks", m.listStacks},
-			{"workspaces", m.keepWorkspaces},
+			{"workspaces", m.keepWorkspaces}, {"VPN", m.keepVPN},
 			{"notes", m.saveNotes},
 		} {
 			if err := step.run(ctx); err != nil {

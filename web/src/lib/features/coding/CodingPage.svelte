@@ -9,6 +9,7 @@
   import Notice from '#lib/ui/Notice.svelte';
   import Page from '#lib/ui/Page.svelte';
   import PageHeader from '#lib/ui/PageHeader.svelte';
+  import CodingTabs from './CodingTabs.svelte';
   import CreateWorkspace from './CreateWorkspace.svelte';
   import { awake, codingOptions, isReady } from './queries.ts';
   import RunningConsoles from './RunningConsoles.svelte';
@@ -22,7 +23,8 @@
   let creating = $state(false);
 </script>
 
-<PageHeader title={t('title')}>
+{#snippet tabs()}<CodingTabs current="workspaces" />{/snippet}
+<PageHeader title={t('title')} tabs={allowed('getStudio') ? tabs : undefined}>
   {#snippet actions()}
     {#if allowed('getCoding')}<a class="btn btn-sm btn-icon" href="/coding/settings" aria-label={t('settings')}><Icon name="settings" /></a>{/if}
     {#if allowed('createWorkspace')}<button type="button" class="btn btn-sm btn-primary" onclick={() => (creating = true)}><Icon name="plus" />{t('create')}</button>{/if}

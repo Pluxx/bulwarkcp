@@ -253,8 +253,8 @@ func (c portClaims) check(username string, ports []publishedPort) error {
 	return nil
 }
 
-func localPorts(claims portClaims, all []tenant, ssh []int) render.LocalPorts {
-	out := render.LocalPorts{SSH: ssh}
+func localPorts(claims portClaims, all []tenant, ssh []int, vpn int) render.LocalPorts {
+	out := render.LocalPorts{SSH: ssh, VPN: vpn}
 	for _, t := range all {
 		ids := append([]render.UIDRange{{First: t.uid, Last: t.uid}}, t.extra...)
 		switch {
@@ -268,7 +268,7 @@ func localPorts(claims portClaims, all []tenant, ssh []int) render.LocalPorts {
 			out.Sites = append(out.Sites, ids...)
 		}
 		for _, p := range claims[t.name] {
-			if _, ok := validate.ServicePortIn(p.Port, p.Port); ok || slices.Contains(ssh, p.Port) {
+			if _, ok := validate.ServicePortIn(p.Port, p.Port); ok || slices.Contains(ssh, p.Port) || p.Port == vpn {
 				continue // saved before these ports were refused: it can't answer, and all others keep their rules
 			}
 			out.Ports = append(out.Ports, render.OwnedPort{UID: t.uid, Protocol: p.Protocol, Port: p.Port})
@@ -289,7 +289,11 @@ func applyClaims(ctx context.Context, tx *fsx.Txn, claims portClaims, without st
 	if err != nil {
 		return err
 	}
-	rules := localPorts(claims, all, ssh)
+	vpn, err := vpnPort()
+	if err != nil {
+		return err
+	}
+	rules := localPorts(claims, all, ssh, vpn)
 	if rules.StorageGID, err = storageGroup(); err != nil {
 		return err
 	}
@@ -394,7 +398,7 @@ func (a *Agent) claimStackPorts(ctx context.Context, username, compose string) e
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(claims.check(username, ports), checkSSHFree(ctx, ports)); err != nil {
+	if err := errors.Join(claims.check(username, ports), checkSSHFree(ctx, ports), checkVPNFree(ports)); err != nil {
 		return err
 	}
 	before, err := readStackPorts(username)

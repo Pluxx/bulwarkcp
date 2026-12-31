@@ -163,6 +163,8 @@ func aptComponentFor(name string, release map[string]string) (aptComponent, erro
 		return aptComponent{packages: []string{"redis-server"}, mask: []string{"redis-server.service"}}, nil
 	case "tmux":
 		return aptComponent{packages: []string{"tmux"}}, nil
+	case "wireguard": // wg-quick comes along, but no unit of it is switched on
+		return aptComponent{packages: []string{"wireguard-tools"}}, nil
 	case "claude-code":
 		return aptComponent{
 			repo: &aptRepo{

@@ -15,7 +15,7 @@ import (
 var (
 	// These always go on to the end, or a site stays half made or half deleted, keys of a removed pack stay stored,
 	// or the server restarts in the middle of a restore. A restart is canceled itself, by the owner.
-	unstoppable = []string{"site.create", "site.apply", "site.trash", "site.restore", "site.purge", "site.suspend", "site.resume", "site.ssh_keys", "panel.apply", packRemove, AppControl, AppDelete, appRecover, rebootCheck}
+	unstoppable = []string{"site.create", "site.apply", "site.trash", "site.restore", "site.purge", "site.suspend", "site.resume", "site.ssh_keys", "panel.apply", vpnApply, packRemove, AppControl, AppDelete, appRecover, rebootCheck}
 	// These go back when they are canceled, but only once they run.
 	stoppableOnceRunning = []string{"nginx.protocols", AppCreate, AppSetUp}
 	// These take back what was stored for them if they are canceled before they run. It happens when it is their turn,

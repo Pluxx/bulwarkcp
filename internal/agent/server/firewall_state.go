@@ -61,10 +61,14 @@ func init() {
 	Helpers["firewall-again"] = func([]string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		return loadFirewallAgain(ctx, directNft, func(unit string) bool {
-			_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"is-enabled", "--quiet", unit}})
-			return err == nil
-		})
+		return loadFirewallAgain(ctx, directNft, unitEnabled(ctx))
+	}
+}
+
+func unitEnabled(ctx context.Context) func(unit string) bool {
+	return func(unit string) bool {
+		_, err := exec.Run(ctx, exec.Cmd{Bin: exec.Systemctl, Args: []string{"is-enabled", "--quiet", unit}})
+		return err == nil
 	}
 }
 
@@ -188,6 +192,10 @@ func loadFirewallAgain(ctx context.Context, nft nftRunner, enabled func(unit str
 		return err
 	}
 	defer unlock()
+	return firewallAgain(ctx, nft, enabled)
+}
+
+func firewallAgain(ctx context.Context, nft nftRunner, enabled func(unit string) bool) error {
 	pending, err := readPending()
 	switch {
 	case err != nil:
@@ -201,7 +209,7 @@ func loadFirewallAgain(ctx context.Context, nft nftRunner, enabled func(unit str
 	if enabled(render.BlocksUnit) {
 		err = errors.Join(err, loadIfThere(ctx, nft, blocksFile))
 	}
-	return err
+	return errors.Join(err, followFirewall(ctx, nft))
 }
 
 func loadIfThere(ctx context.Context, nft nftRunner, file string) error {
@@ -223,7 +231,7 @@ func restoreConfirmed(ctx context.Context, nft nftRunner) error {
 	if err != nil {
 		return err
 	}
-	if _, err := nft(ctx, string(rules), "-f", "-"); err != nil {
+	if _, err := nft(ctx, string(rules)+vpnFollows(confirmed), "-f", "-"); err != nil {
 		return fmt.Errorf("restore the confirmed firewall rules: %w", err)
 	}
 	// The pending rules are gone now, whatever happens next.

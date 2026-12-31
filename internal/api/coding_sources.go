@@ -33,6 +33,9 @@ func (s *Server) CreateSource(ctx context.Context, in apigen.CreateSourceRequest
 	if b.Key != nil {
 		source.Key = strings.TrimSpace(*b.Key)
 	}
+	if source.Kind == issues.Trello { // whatever the client sends
+		source.Host, source.Project = issues.TrelloHost, issues.TrelloBoard(source.Project)
+	}
 	folder := path.Clean(b.Folder)
 	switch err := source.Check(); {
 	case !b.Kind.Valid():
@@ -43,6 +46,8 @@ func (s *Server) CreateSource(ctx context.Context, in apigen.CreateSourceRequest
 		return nil, badInput("folder", "Use a folder inside the workspace, such as shop or clients/shop.")
 	case source.Key != "" && validate.CloudCredential(source.Key) != nil:
 		return nil, badInput("key", "This is no key. Copy it again, without spaces.")
+	case source.CheckKey() != nil:
+		return nil, badInput("key", "%s", sentence(source.CheckKey()))
 	}
 	w, err := s.board(ctx, in.ID)
 	if err != nil {
@@ -219,7 +224,7 @@ func (s *Server) GetProposal(ctx context.Context, in apigen.GetProposalRequestOb
 		return nil, err
 	}
 	row, found := cardSource(c, sources)
-	if !found {
+	if !found { // also without a repository: Trello has no pull requests
 		return out, nil
 	}
 	branch := c.Branch
@@ -240,12 +245,18 @@ func repositoryOf(s db.CodingSource) issues.Source {
 	return issues.Source{Kind: s.Kind, Host: s.Host, Project: s.Project}
 }
 
-// cardSource also finds a repository that was connected after the card was written, or again with a new key.
+// cardSource finds the repository for the pull request link, also one that was connected after the card was written, or again with a
+// new key. A Trello board is none, but its card may work in a branch folder beside the repository's.
 func cardSource(c db.CodingCard, all []db.CodingSource) (db.CodingSource, bool) {
+	folder := c.Folder
+	if i := slices.IndexFunc(all, func(s db.CodingSource) bool { return s.ID == c.SourceID && s.Kind == issues.Trello }); i >= 0 && strings.HasPrefix(folder, all[i].Folder+"-") {
+		folder = all[i].Folder
+	}
+	all = slices.DeleteFunc(slices.Clone(all), func(s db.CodingSource) bool { return s.Kind == issues.Trello })
 	for _, fits := range []func(db.CodingSource) bool{
 		func(s db.CodingSource) bool { return s.ID == c.SourceID },
 		func(s db.CodingSource) bool { return c.SourceID != 0 && repositoryOf(s).Has(c.Link) },
-		func(s db.CodingSource) bool { return s.Folder == c.Folder },
+		func(s db.CodingSource) bool { return s.Folder == folder },
 	} {
 		if i := slices.IndexFunc(all, fits); i >= 0 {
 			return all[i], true

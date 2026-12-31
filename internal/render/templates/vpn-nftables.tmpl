@@ -1,0 +1,6 @@
+# Managed by BulwarkCP; changes are overwritten.
+# nftables.service clears all tables each time it starts, reloads or stops. "firewall-again" comes after this and looks at the firewall.
+[Service]
+ExecStartPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft
+ExecReload=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft
+ExecStopPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft

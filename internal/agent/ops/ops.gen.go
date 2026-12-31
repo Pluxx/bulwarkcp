@@ -1014,6 +1014,76 @@ func (v LogSite) Redact() LogSite {
 	return v
 }
 
+type CodingHelper struct {
+	Name  string `json:"name"`
+	Tool  string `json:"tool"`
+	Model string `json:"model,omitempty"`
+	When  string `json:"when"`
+}
+
+func (v CodingHelper) Validate() error {
+	if err := validate.HelperName(v.Name); err != nil {
+		return validate.Wrap("name", err)
+	}
+	switch v.Tool {
+	case "claude-code", "codex", "opencode", "antigravity", "mistral-vibe", "pi":
+	default:
+		return validate.Errorf("tool", "not an allowed value")
+	}
+	if v.Model != "" {
+		if err := validate.ModelName(v.Model); err != nil {
+			return validate.Wrap("model", err)
+		}
+	}
+	if err := validate.HelperNote(v.When); err != nil {
+		return validate.Wrap("when", err)
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingHelper) Redact() CodingHelper {
+	return v
+}
+
+type VPNDevice struct {
+	PublicKey    string `json:"public_key"`
+	PresharedKey string `json:"preshared_key"`
+	Host         int    `json:"host"`
+	Everything   bool   `json:"everything"`
+}
+
+func (v VPNDevice) Validate() error {
+	if err := validate.WireGuardKey(v.PublicKey); err != nil {
+		return validate.Wrap("public_key", err)
+	}
+	if err := validate.WireGuardKey(v.PresharedKey); err != nil {
+		return validate.Wrap("preshared_key", err)
+	}
+	if v.Host < 2 {
+		return validate.Errorf("host", "too small")
+	}
+	if v.Host > 51 {
+		return validate.Errorf("host", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v VPNDevice) Redact() VPNDevice {
+	if v.PresharedKey != "" {
+		v.PresharedKey = redacted
+	}
+	return v
+}
+
+type VPNPeer struct {
+	Host        int   `json:"host"`
+	HandshakeAt int64 `json:"handshake_at"`
+	Received    int64 `json:"received"`
+	Sent        int64 `json:"sent"`
+}
+
 type AttackCountry struct {
 	Code  string `json:"code"`
 	SSH   int64  `json:"ssh"`
@@ -3863,6 +3933,81 @@ type FirewallShowOut struct {
 	Pending bool   `json:"pending"`
 }
 
+type VpnApplyIn struct {
+	Port     int         `json:"port"`
+	Internet bool        `json:"internet"`
+	Devices  []VPNDevice `json:"devices"`
+}
+
+func (v VpnApplyIn) Validate() error {
+	if v.Port < 1024 {
+		return validate.Errorf("port", "too small")
+	}
+	if v.Port > 65535 {
+		return validate.Errorf("port", "too large")
+	}
+	if n := len(v.Devices); n < 0 || n > 50 {
+		return validate.Errorf("devices", "wrong number of entries")
+	}
+	for _, x := range v.Devices {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("devices", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v VpnApplyIn) Redact() VpnApplyIn {
+	v.Devices = append([]VPNDevice(nil), v.Devices...)
+	for i := range v.Devices {
+		v.Devices[i] = v.Devices[i].Redact()
+	}
+	return v
+}
+
+type VpnApplyOut struct {
+	Network   string   `json:"network"`
+	PublicKey string   `json:"public_key"`
+	Warnings  []string `json:"warnings"`
+}
+
+type VpnStatusIn struct {
+}
+
+func (v VpnStatusIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v VpnStatusIn) Redact() VpnStatusIn {
+	return v
+}
+
+type VpnStatusOut struct {
+	Up        bool      `json:"up"`
+	Network   string    `json:"network"`
+	PublicKey string    `json:"public_key"`
+	Addresses []string  `json:"addresses"`
+	Devices   []VPNPeer `json:"devices"`
+	Warnings  []string  `json:"warnings"`
+}
+
+type VpnRemoveIn struct {
+}
+
+func (v VpnRemoveIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v VpnRemoveIn) Redact() VpnRemoveIn {
+	return v
+}
+
+type VpnRemoveOut struct {
+}
+
 type DriveListIn struct {
 	Kind    string       `json:"kind"`
 	Account CloudAccount `json:"account"`
@@ -5973,6 +6118,7 @@ type PanelExposeIn struct {
 	Hostname    string   `json:"hostname"`
 	Certificate string   `json:"certificate"`
 	AllowIPs    []string `json:"allow_ips"`
+	Vpn         bool     `json:"vpn,omitempty"`
 }
 
 func (v PanelExposeIn) Validate() error {
@@ -7443,6 +7589,34 @@ func (v CodingInstructionsSetIn) Redact() CodingInstructionsSetIn {
 type CodingInstructionsSetOut struct {
 }
 
+type CodingHelpersSetIn struct {
+	Workspace string         `json:"workspace"`
+	Helpers   []CodingHelper `json:"helpers"`
+}
+
+func (v CodingHelpersSetIn) Validate() error {
+	if err := validate.WorkspaceName(v.Workspace); err != nil {
+		return validate.Wrap("workspace", err)
+	}
+	if n := len(v.Helpers); n < 0 || n > 8 {
+		return validate.Errorf("helpers", "wrong number of entries")
+	}
+	for _, x := range v.Helpers {
+		if err := x.Validate(); err != nil {
+			return validate.Wrap("helpers", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CodingHelpersSetIn) Redact() CodingHelpersSetIn {
+	return v
+}
+
+type CodingHelpersSetOut struct {
+}
+
 type CodingStopAllIn struct {
 }
 
@@ -7680,6 +7854,12 @@ type Handler interface {
 	FirewallBlock(ctx context.Context, in FirewallBlockIn) (FirewallBlockOut, error)
 	// FirewallShow: The active ruleset.
 	FirewallShow(ctx context.Context, in FirewallShowIn) (FirewallShowOut, error)
+	// VpnApply: Bring the WireGuard interface, its rules and its forwarding to this state, now and at boot. Makes the key of the server the first time.
+	VpnApply(ctx context.Context, in VpnApplyIn) (VpnApplyOut, error)
+	// VpnStatus: When each device was last connected and what it has moved. Puts right what others have changed since, such as the forwarding of Docker.
+	VpnStatus(ctx context.Context, in VpnStatusIn) (VpnStatusOut, error)
+	// VpnRemove: Take away the interface, its rules and its forwarding. The key and the network go with the last device, so that the files of the others fit again later.
+	VpnRemove(ctx context.Context, in VpnRemoveIn) (VpnRemoveOut, error)
 	// DriveList: One folder of a person's Google Drive or OneDrive. Shortcuts and names that occur twice are left out and counted.
 	DriveList(ctx context.Context, in DriveListIn) (DriveListOut, error)
 	// DriveFetch: Copy one file from a drive into a site or workspace, as its user. The part of it that sees the token sees no site.
@@ -7878,6 +8058,8 @@ type Handler interface {
 	CodingInstructions(ctx context.Context, in CodingInstructionsIn) (CodingInstructionsOut, error)
 	// CodingInstructionsSet: Save the instructions, or remove them with an empty text.
 	CodingInstructionsSet(ctx context.Context, in CodingInstructionsSetIn) (CodingInstructionsSetOut, error)
+	// CodingHelpersSet: Which agents the agents of a workspace may ask, and how they learn of it. Empty takes it away.
+	CodingHelpersSet(ctx context.Context, in CodingHelpersSetIn) (CodingHelpersSetOut, error)
 	// CodingStopAll: End all consoles.
 	CodingStopAll(ctx context.Context, in CodingStopAllIn) (CodingStopAllOut, error)
 }
@@ -7995,6 +8177,9 @@ func Table(h Handler) map[string]Op {
 		"firewall.confirm":          define(true, 30*time.Second, h.FirewallConfirm),
 		"firewall.block":            define(true, 700*time.Second, h.FirewallBlock),
 		"firewall.show":             define(false, 30*time.Second, h.FirewallShow),
+		"vpn.apply":                 define(true, 60*time.Second, h.VpnApply),
+		"vpn.status":                define(false, 60*time.Second, h.VpnStatus),
+		"vpn.remove":                define(true, 60*time.Second, h.VpnRemove),
 		"drive.list":                define(false, 90*time.Second, h.DriveList),
 		"drive.fetch":               define(true, 14400*time.Second, h.DriveFetch),
 		"drive.mkdir":               define(true, 30*time.Second, h.DriveMkdir),
@@ -8094,6 +8279,7 @@ func Table(h Handler) map[string]Op {
 		"coding.variable_delete":    define(true, 30*time.Second, h.CodingVariableDelete),
 		"coding.instructions":       define(false, 30*time.Second, h.CodingInstructions),
 		"coding.instructions_set":   define(true, 30*time.Second, h.CodingInstructionsSet),
+		"coding.helpers_set":        define(true, 30*time.Second, h.CodingHelpersSet),
 		"coding.stop_all":           define(true, 60*time.Second, h.CodingStopAll),
 	}
 }
@@ -8648,6 +8834,21 @@ func (c *Client) FirewallShow(ctx context.Context, in FirewallShowIn) (FirewallS
 	return call[FirewallShowIn, FirewallShowOut](ctx, c, "firewall.show", 30*time.Second, in)
 }
 
+// VpnApply: Bring the WireGuard interface, its rules and its forwarding to this state, now and at boot. Makes the key of the server the first time.
+func (c *Client) VpnApply(ctx context.Context, in VpnApplyIn) (VpnApplyOut, error) {
+	return call[VpnApplyIn, VpnApplyOut](ctx, c, "vpn.apply", 60*time.Second, in)
+}
+
+// VpnStatus: When each device was last connected and what it has moved. Puts right what others have changed since, such as the forwarding of Docker.
+func (c *Client) VpnStatus(ctx context.Context, in VpnStatusIn) (VpnStatusOut, error) {
+	return call[VpnStatusIn, VpnStatusOut](ctx, c, "vpn.status", 60*time.Second, in)
+}
+
+// VpnRemove: Take away the interface, its rules and its forwarding. The key and the network go with the last device, so that the files of the others fit again later.
+func (c *Client) VpnRemove(ctx context.Context, in VpnRemoveIn) (VpnRemoveOut, error) {
+	return call[VpnRemoveIn, VpnRemoveOut](ctx, c, "vpn.remove", 60*time.Second, in)
+}
+
 // DriveList: One folder of a person's Google Drive or OneDrive. Shortcuts and names that occur twice are left out and counted.
 func (c *Client) DriveList(ctx context.Context, in DriveListIn) (DriveListOut, error) {
 	return call[DriveListIn, DriveListOut](ctx, c, "drive.list", 90*time.Second, in)
@@ -9141,6 +9342,11 @@ func (c *Client) CodingInstructions(ctx context.Context, in CodingInstructionsIn
 // CodingInstructionsSet: Save the instructions, or remove them with an empty text.
 func (c *Client) CodingInstructionsSet(ctx context.Context, in CodingInstructionsSetIn) (CodingInstructionsSetOut, error) {
 	return call[CodingInstructionsSetIn, CodingInstructionsSetOut](ctx, c, "coding.instructions_set", 30*time.Second, in)
+}
+
+// CodingHelpersSet: Which agents the agents of a workspace may ask, and how they learn of it. Empty takes it away.
+func (c *Client) CodingHelpersSet(ctx context.Context, in CodingHelpersSetIn) (CodingHelpersSetOut, error) {
+	return call[CodingHelpersSetIn, CodingHelpersSetOut](ctx, c, "coding.helpers_set", 30*time.Second, in)
 }
 
 // CodingStopAll: End all consoles.

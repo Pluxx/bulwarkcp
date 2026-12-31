@@ -6,9 +6,9 @@
   import BoardCard from './BoardCard.svelte';
 
   const t = messages('coding.board.columns', {
-    todo: 'To do', working: 'At work', waiting: 'Waits for you', done: 'Done', noTodo: 'Nothing planned. Write a task down, or get issues.', noWorking: 'No agent is at work.', noWaiting: 'Nothing waits for you.', noDone: 'Finished tasks stay here for 90 days.', more: 'Show 1 more|Show {count} more',
+    todo: 'To do', working: 'At work', waiting: 'Waits for you', done: 'Done', noTodoAll: 'Nothing planned. Write a task down, or get some from GitHub, GitLab or Trello.', noWorking: 'No agent is at work.', noWaiting: 'Nothing waits for you.', noDone: 'Finished tasks stay here for 90 days.', more: 'Show 1 more|Show {count} more',
   });
-  const EMPTY = { todo: 'noTodo', working: 'noWorking', waiting: 'noWaiting', done: 'noDone' } as const;
+  const EMPTY = { todo: 'noTodoAll', working: 'noWorking', waiting: 'noWaiting', done: 'noDone' } as const;
   const STEP = 20;
   let { column, cards, workspace, tools, onopen }: { column: Column; cards: Placed[]; workspace: number; tools: Tool[]; onopen: (placed: Placed) => void } = $props();
   let most = $state(STEP);

@@ -8,6 +8,9 @@ written afterwards from the commit history.
 ### General
 - Attack map under Security: a world map with the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Off by default. Counted on your server from its own logs; no address is sent anywhere
 - The reviewer for coding workspaces works with every coding agent: Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi, each with an API key of the company whose model you choose. Not tried with real keys inside the panel yet
+- The board also takes tasks from Trello: connect a board with your API key and token, and choose the cards you want. The panel only reads
+- VPN to your server: your phone and laptop reach the panel from anywhere, although it stays closed to the internet, and can send all their traffic through the server in a strange network. WireGuard of the kernel, set up with a QR code. Off by default
+- New page Studio under Agents: all workspaces at once, with what waits for you, what is at work and what ended in the last day
 
 ### Changes
 - Only Claude Code and Mistral Vibe stop a check at an amount of money. For the others the limits are minutes and checks a day; Codex and Antigravity don't say what a check cost
