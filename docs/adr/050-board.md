@@ -23,6 +23,11 @@ ADR 49 wanted a unit of its own for each step of a fixed order. **A card uses th
 
 **Storage:** `coding_cards`, `coding_sources`, a column `board` at the workspace. No new operation of the root agent.
 
+## Added in 0.1.37
+**Trello** is a third kind of connection, read only and by hand like the others. The host is always `api.trello.com`, the "project" is the short name of a board. It needs an API key and a token of the person with the right `read`; both go in the header `Authorization`, never in the address, where Trello's own examples put them. Archived cards and lists are left out. Unlike the narrow keys of GitHub and GitLab, such a token reads all boards of its account; the page says so and proposes an account that sees only this board. There is no link for a pull request: that needs GitHub or GitLab.
+
+**The page "Studio"** (`/coding/studio`) lists across all workspaces what waits for a person, what is at work, and what ended in the last day: cards, consoles, reviews. One request while the page is open, answered from what the boards ask anyway; nothing new is stored. People see only what they may see in the workspaces.
+
 ## Attack review
 An independent reviewer attacked the first version on 30 December: 11 points, all answered above. The gravest were the link built from the repository, planned tasks and cards in one console, and stored states that lie. The answers made the design smaller.
 
