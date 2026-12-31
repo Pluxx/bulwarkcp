@@ -24,7 +24,6 @@ for _ in $(seq 60); do [[ $(mono ExecMainExitTimestampMonotonic bulwarkcp-vpn.se
 journalctl -b --no-pager -u bulwarkcp-vpn-rules.service -o cat | grep -i 'bulwarkcp-agent:' && fail 'the interface did not come up early'
 early=$(mono ActiveEnterTimestampMonotonic bulwarkcp-vpn-rules.service)
 ((early > 0 && early < $(mono ActiveEnterTimestampMonotonic basic.target))) || fail 'the port was free while sites started'
-systemctl is-active --quiet bulwarkcp-vpn.path || fail 'nobody watches forwarding'
 [[ $(wg show bcp-vpn listen-port) == 51820 && $(wg show bcp-vpn peers | wc -l) == 1 ]] || fail 'the interface has other settings'
 nft list table inet bulwarkcp_vpn | grep masquerade >/dev/null || fail 'the rules are missing'
 [[ $(forwarding "$uplink") == 1 && $(forwarding bcp-vpn) == 1 ]] || fail 'devices are cut off from the internet'

@@ -180,7 +180,6 @@ func unloadVPNRules(ctx context.Context) error {
 	return errors.Join(ignoreMissing(os.Remove(render.VPNRulesPath)), openVPNPort(ctx, directNft, 0, unitEnabled(ctx)))
 }
 
-// up looks once more if somebody has changed forwarding meanwhile: systemd reports nothing while this runs.
 func (k vpnKernel) up(ctx context.Context) (vpnReport, error) {
 	state, server, err := k.state()
 	if err != nil {
@@ -189,19 +188,11 @@ func (k vpnKernel) up(ctx context.Context) (vpnReport, error) {
 	if state == nil || server == nil {
 		return vpnReport{}, errors.New("there is no VPN")
 	}
-	shared := k.shared()
-	err = k.bringUp(ctx, *state, *server, shared)
-	if now := k.shared(); err == nil && now != shared {
-		err = k.bringUp(ctx, *state, *server, now)
-	}
-	if err != nil {
+	if err := k.bringUp(ctx, *state, *server); err != nil {
 		return vpnReport{}, err
 	}
 	return k.look(ctx, *state, *server)
 }
-
-// shared: somebody else has switched on forwarding for the whole server.
-func (k vpnKernel) shared() bool { return k.read(forwardAll) == "1" }
 
 // early needs no network, and nothing is forwarded yet. The rules are loaded by then.
 func (k vpnKernel) early(ctx context.Context) error {
@@ -236,14 +227,18 @@ func (k vpnKernel) look(ctx context.Context, state ops.VpnApplyIn, server vpnSer
 }
 
 // bringUp: first the rules, then the interface, then forwarding, so that nothing gets through without rules.
-func (k vpnKernel) bringUp(ctx context.Context, state ops.VpnApplyIn, server vpnServer, shared bool) error {
-	onwards := onwardDevices(state)
+func (k vpnKernel) bringUp(ctx context.Context, state ops.VpnApplyIn, server vpnServer) error {
+	onwards, uplink := onwardDevices(state), defaultRoute(parseRoutes(k.read(routeTable)))
 	if len(onwards) == 0 { // before the rules that keep others from using it
 		if err := k.forward(ctx, ""); err != nil {
 			return err
 		}
 	}
-	rules, err := render.VPNRulesFile(render.VPNRules{Network: server.Network, Everything: onwards, SSH: sshports.Read(), Shared: shared})
+	wanted := render.VPNRules{Network: server.Network, Everything: onwards, SSH: sshports.Read()}
+	if len(onwards) > 0 && k.read(forwardAll) != "1" && (k.read(forwardingOf(uplink)) != "1" || slices.Contains(strings.Fields(k.read(vpnForwarding)), uplink)) {
+		wanted.Uplink = uplink // forwards for the VPN alone
+	}
+	rules, err := render.VPNRulesFile(wanted)
 	if err != nil {
 		return err
 	}
@@ -256,7 +251,6 @@ func (k vpnKernel) bringUp(ctx context.Context, state ops.VpnApplyIn, server vpn
 	if len(onwards) == 0 {
 		return nil
 	}
-	uplink := defaultRoute(parseRoutes(k.read(routeTable)))
 	if uplink == "" {
 		return errors.New("this server has no way to the internet over IPv4, so devices can't use it for theirs")
 	}

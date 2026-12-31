@@ -4369,12 +4369,12 @@ def vpn():
     settings = lambda **more: {"port": 51820, "internet": False, "panel": True, "dns": "9.9.9.9", "endpoint": "203.0.113.41"} | more
     clients = []
     panel = ["--resolve", "panel.test:443:203.0.113.41"]
+    way = sh("ip", "route", "show", "default").splitlines()[0].split()
     try:
         world, phone, laptop = (clients.append(VPNClient(name, number)) or clients[-1] for name, number in (("world", 8), ("phone", 10), ("laptop", 12)))
         sh("ip", "-n", "world", "address", "add", "192.0.2.10/32", "dev", "lo")
         sh("ip", "-n", "world", "address", "add", "192.168.77.7/32", "dev", "lo")
         sh("ip", "route", "add", "192.168.77.7/32", "via", world.outside)
-        sh("ip", "route", "add", "default", "via", world.outside, "metric", "1")
         before = forwarding("v-world")
 
         sh("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "30", "-subj", "/CN=panel.test",
@@ -4403,7 +4403,9 @@ def vpn():
         with listening_at("ip", "netns", "exec", "phone", port=8099):
             knock = ["curl", "-s", "-m", "3", "http://10.77.0.2:8099/"]
             assert phone.run("curl", "-s", "-m", "3", "http://127.0.0.1:8099/") == "127.0.0.1"
-            assert sh("runuser", "-u", "s_alpha", "--", *knock, check=False) == "" == sh(*knock, check=False), "a site reached a phone"
+            site = "s_alpha" if "alpha" in sites else "nobody"
+            assert sh("runuser", "-u", site, "--", "id", "-un") == site  # or the next line would prove nothing
+            assert sh("runuser", "-u", site, "--", *knock, check=False) == "" == sh(*knock, check=False), "a site reached a phone"
             assert laptop.run(*knock, check=False) == "" == world.run(*knock, check=False)
 
         # Without the firewall of the panel, the VPN opens nothing more.
@@ -4426,7 +4428,8 @@ def vpn():
         # An address of the VPN that comes in elsewhere gets no further than the first rule.
         sh("nft", "-f", "-", input="""table inet spoof {
             chain first { type filter hook prerouting priority -301; iifname "v-world" ip saddr 10.77.0.0/24 counter; }
-            chain after { type filter hook prerouting priority -299; iifname "v-world" ip saddr 10.77.0.0/24 counter; } }""")
+            chain after { type filter hook prerouting priority -299; iifname "v-world" ip saddr 10.77.0.0/24 counter; }
+            }""")
         sh("ip", "-n", "world", "address", "add", "10.77.0.9/32", "dev", "lo")
         world.run("ping", "-c2", "-W1", "-I", "10.77.0.9", "203.0.113.33", check=False)
         first, after = (int(n) for n in re.findall(r"counter packets (\d+)", sh("nft", "list", "table", "inet", "spoof")))
@@ -4441,7 +4444,8 @@ def vpn():
         for family in ("-4", "-6"):
             sh("ip", "-n", "laptop", family, "rule", "delete", "not", "fwmark", "7", "table", "7")
 
-        # The internet, for those who may.
+        # The internet, for those who may. "world" is the way there from now on.
+        sh("ip", "route", "replace", "default", "via", world.outside)
         assert forwarding("v-world") == before
         owner.job("PUT", "/vpn", settings(internet=True))
         laptop.connect(vpn_device("Laptop", True)["config"])
@@ -4455,20 +4459,31 @@ def vpn():
             owner.job("PUT", "/vpn", settings())
             assert laptop.code("http://192.0.2.10:8097/")[0] == "000" and forwarding("v-world") == before
 
-        # Somebody switches on forwarding for the whole server, as Docker does when it starts.
+        # Forwarding for the VPN is none for others. "phone" is a neighbour here, later a container of Docker, which starts after the VPN.
         if not shared:
-            alone = lambda: "for the VPN alone" in sh("nft", "list", "table", "inet", "bulwarkcp_vpn")
             owner.job("PUT", "/vpn", settings(internet=True))
-            assert alone()
-            sh("sysctl", "-qw", "vm.drop_caches=2")  # the watch has to outlive the cached entries of /proc
-            sh("sysctl", "-qw", "net.ipv4.ip_forward=1")
-            try:
-                until(lambda: not alone(), 15)
-            finally:
-                sh("sysctl", "-qw", "net.ipv4.ip_forward=0")
-            until(alone, 15)
-            assert forwarding("v-world") == "1", "devices have lost the internet"
+            sh("ip", "-n", "world", "route", "replace", "10.88.0.2/32", "via", "203.0.113.33")
+            sh("ip", "-n", "phone", "address", "add", "10.88.0.2/32", "dev", "lo")
+            sh("ip", "route", "replace", "10.88.0.2/32", "via", phone.outside)
+            ask = lambda client, address: client.run("curl", "-s", "-m", "2", f"http://{address}:8097/", check=False)
+            with listening_at("ip", "netns", "exec", "world", port=8097), listening_at("ip", "netns", "exec", "phone", port=8097):
+                assert ask(world, "10.88.0.2") == "" == ask(phone, "192.0.2.10"), "others get through the server"
+                sh("nft", "-f", "-", input="""table ip fake_docker {
+                    chain in { type nat hook prerouting priority dstnat; iifname "v-world" tcp dport 8096 dnat to 10.88.0.2:8097; }
+                    chain out { type nat hook postrouting priority srcnat; iifname "v-phone" oifname "v-world" masquerade; }
+                    }""")
+                sh("sysctl", "-qw", "net.ipv4.ip_forward=1")
+                try:
+                    assert ask(phone, "192.0.2.10") == "203.0.113.33", "a container started later has no internet"
+                    assert world.run("curl", "-s", "-m", "2", "http://203.0.113.33:8096/", check=False) == world.outside, "nor its published port"
+                    assert ask(world, "10.88.0.2") == "", "a stranger gets through"
+                    sh("systemctl", "start", "bulwarkcp-vpn.service")  # as systemd does when Docker starts
+                    assert ask(world, "10.88.0.2") == world.outside, "the server can't be a router"
+                finally:
+                    sh("nft", "delete", "table", "ip", "fake_docker")
+                    sh("sysctl", "-qw", "net.ipv4.ip_forward=0")
             owner.job("PUT", "/vpn", settings())
+        sh("ip", "route", "replace", *way)
 
         # The list of the panel takes no address of the VPN.
         wrong = owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"panel_ips": ["198.51.100.1/32", "10.77.0.2"]}, want=422)
@@ -4496,7 +4511,7 @@ def vpn():
         owner.job("PUT", "/features/vpn", {"enabled": False})
         assert not key.parent.exists()
     finally:
-        sh("ip", "route", "delete", "default", "metric", "1", check=False)
+        sh("ip", "route", "replace", *way)
         for client in clients:
             client.close()
         panel_named("", [])

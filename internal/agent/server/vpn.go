@@ -134,7 +134,7 @@ func enableVPN(ctx context.Context) error {
 	if err := systemctl(ctx, "enable", render.VPNRulesUnit, render.VPNUnit); err != nil {
 		return fmt.Errorf("start the VPN at boot: %w", err)
 	}
-	return systemctl(ctx, "enable", "--now", render.VPNWatch)
+	return nil
 }
 
 // reloadLocalPorts keeps sites and stacks off the port of the VPN.
@@ -161,8 +161,8 @@ func askHostVPN(ctx context.Context, sandbox []string, args ...string) (report v
 }
 
 func stopVPN(ctx context.Context) error {
-	// The units first: one that starts just now, such as after Docker, would bring the VPN up again.
-	if err := systemctl(ctx, "disable", "--now", render.VPNWatch, render.VPNUnit); err != nil {
+	// The unit first: if it starts just now, such as after Docker, it would bring the VPN up again.
+	if err := systemctl(ctx, "disable", "--now", render.VPNUnit); err != nil {
 		return err
 	}
 	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"vpn-down"}}, vpnWrites...); err != nil {
@@ -272,7 +272,7 @@ func (a *Agent) VpnRemove(ctx context.Context, _ ops.VpnRemoveIn) (out ops.VpnRe
 // forgetVPN: without devices nobody needs the key any more.
 func (a *Agent) forgetVPN(ctx context.Context, devices bool) error {
 	var tx fsx.Txn
-	for _, path := range []string{render.VPNDropIn, render.UnitDir + render.VPNUnit, render.UnitDir + render.VPNRulesUnit, render.UnitDir + render.VPNWatch, vpnStatePath} {
+	for _, path := range []string{render.VPNDropIn, render.UnitDir + render.VPNUnit, render.UnitDir + render.VPNRulesUnit, vpnStatePath} {
 		if _, err := tx.Remove(path); err != nil {
 			return errors.Join(fmt.Errorf("remove %s: %w", path, err), tx.Rollback())
 		}

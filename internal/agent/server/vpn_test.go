@@ -37,7 +37,6 @@ type fakeKernel struct {
 	fail   string // the step that fails
 	failed error
 	once   bool // fails only the first time
-	onRule func()
 	stdin  string
 	rules  render.File
 	args   []string
@@ -79,9 +78,6 @@ func (f *fakeKernel) kernel(state *ops.VpnApplyIn) vpnKernel {
 		},
 		rules: func(_ context.Context, _ int, file render.File) error {
 			f.rules = file
-			if f.onRule != nil {
-				f.onRule()
-			}
 			return f.step("rules")
 		},
 		unload: func(context.Context) error { return f.step("no rules") },
@@ -165,7 +161,7 @@ func TestVPNLeavesForwardingOfOthers(t *testing.T) {
 	if _, err := k.up(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(f.rules.Content, "for the VPN alone") {
+	if strings.Contains(f.rules.Content, "goto alone") {
 		t.Error("the traffic of Docker would be dropped")
 	}
 	if err := k.down(t.Context()); err != nil {
@@ -224,15 +220,20 @@ func TestVPNTakesItsPortEarly(t *testing.T) {
 	}
 }
 
-// Docker starts while the rules are being made, and systemd doesn't report that again.
-func TestVPNSeesForwardingThatOthersSwitchOn(t *testing.T) {
+// What comes in there and isn't for the VPN was dropped before and still is, unless somebody has switched on this interface by hand.
+func TestVPNGuardsItsUplink(t *testing.T) {
+	const guard = `iifname "eth0" meta nfproto ipv4 goto alone`
 	f := newFakeKernel()
-	f.onRule = func() { f.files[forwardAll] = "1" }
-	if _, err := f.kernel(vpnState(true, true)).up(t.Context()); err != nil {
-		t.Fatal(err)
+	k := f.kernel(vpnState(true, true))
+	for range 2 { // the second time, eth0 forwards already
+		if _, err := k.up(t.Context()); err != nil || !strings.Contains(f.rules.Content, guard) {
+			t.Error("others could send packets through this server:", err)
+		}
 	}
-	if strings.Contains(f.rules.Content, "for the VPN alone") {
-		t.Error("the traffic of Docker would be dropped")
+	f = newFakeKernel()
+	f.files[forwardingOf("eth0")] = "1"
+	if _, err := f.kernel(vpnState(true, true)).up(t.Context()); err != nil || strings.Contains(f.rules.Content, guard) {
+		t.Error("the packets of somebody else would be dropped:", err)
 	}
 }
 

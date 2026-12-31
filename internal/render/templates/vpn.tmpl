@@ -53,10 +53,19 @@ table inet bulwarkcp_vpn {
 {{- end}}
 		iifname "{{.Interface}}" goto onwards
 		oifname "{{.Interface}}" goto back
-{{- if and .Everything (not .Shared)}}
-		meta nfproto ipv4 drop comment "Forwarding is on for the VPN alone"
+{{- if .Uplink}}
+		iifname "{{.Uplink}}" meta nfproto ipv4 goto alone
 {{- end}}
 	}
+{{- if .Uplink}}
+	# Forwarding is on for this interface because of the VPN alone, so nobody else's packets pass that didn't before. Docker and others may
+	# start later: their answers and published ports go on.
+	chain alone {
+		ct direction reply accept
+		ct status dnat accept
+		drop
+	}
+{{- end}}
 	chain back {
 		ct direction reply accept
 		drop

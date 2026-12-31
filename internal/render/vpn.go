@@ -2,7 +2,9 @@ package render
 
 import (
 	"errors"
+	"fmt"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,15 +14,16 @@ import (
 )
 
 const (
-	// VPNRulesUnit loads the rules and takes the port before anything else runs, VPNUnit does the rest once the network is there, and
-	// VPNWatch starts that one again when somebody changes forwarding for the whole server.
+	// VPNRulesUnit loads the rules and takes the port before anything else runs, VPNUnit does the rest once the network is there.
 	VPNRulesUnit = "bulwarkcp-vpn-rules.service"
 	VPNUnit      = "bulwarkcp-vpn.service"
-	VPNWatch     = "bulwarkcp-vpn.path"
 	VPNRulesPath = ConfigDir + "firewall/vpn.nft"
 	// VPNDropIn comes before 50-bulwarkcp.conf by its name.
 	VPNDropIn = NftablesDropInDir + "/40-bulwarkcp-vpn.conf"
 )
+
+// interfaceName: Linux allows nearly everything, also quotes and the "*" of nftables.
+var interfaceName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@:-]{0,14}$`)
 
 // VPNRules describes who may talk to whom through the VPN.
 type VPNRules struct {
@@ -28,8 +31,8 @@ type VPNRules struct {
 	// Everything are the numbers of the devices that reach the internet through the server; empty: nothing is forwarded.
 	Everything []int
 	SSH        []int
-	// Shared: somebody else has switched on forwarding for the whole server, so other packets are theirs.
-	Shared bool
+	// Uplink is the interface that forwards for the VPN alone; empty while somebody else has switched on forwarding for the whole server.
+	Uplink string
 }
 
 // VPNRulesFile renders the rules for a server whose firewall is off: that is the stricter case, and the only one that is stored.
@@ -44,6 +47,9 @@ func VPNRulesFile(r VPNRules) (File, error) {
 		}
 		addresses = append(addresses, vpn.Address(r.Network, host).String())
 	}
+	if r.Uplink != "" && !interfaceName.MatchString(r.Uplink) {
+		return File{}, fmt.Errorf("the VPN can't use a network interface with the name %q", r.Uplink)
+	}
 	ports := []string{}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(r.SSH), 80, 443, validate.LDBPort)))) {
 		if p < 1 || p > 65535 {
@@ -53,7 +59,7 @@ func VPNRulesFile(r VPNRules) (File, error) {
 	}
 	content, err := execute("vpn.tmpl", map[string]any{
 		"Interface": vpn.Interface, "Network": r.Network, "Network6": vpn.Network6(r.Network), "Server": vpn.Server(r.Network),
-		"Closed": ofFamily(validate.ClosedNetworks, true), "Everything": strings.Join(addresses, ", "), "Ports": strings.Join(ports, ", "), "Shared": r.Shared,
+		"Closed": ofFamily(validate.ClosedNetworks, true), "Everything": strings.Join(addresses, ", "), "Ports": strings.Join(ports, ", "), "Uplink": r.Uplink,
 	})
 	return File{Path: VPNRulesPath, Content: content, Mode: 0o600}, err
 }
@@ -63,7 +69,6 @@ func VPNUnits() ([]File, error) {
 	return renderAll([]item{
 		{true, "vpn-rules-service.tmpl", File{Path: UnitDir + VPNRulesUnit}},
 		{true, "vpn-service.tmpl", File{Path: UnitDir + VPNUnit}},
-		{true, "vpn-path.tmpl", File{Path: UnitDir + VPNWatch}},
 		{true, "vpn-nftables.tmpl", File{Path: VPNDropIn}},
 	}, nil)
 }

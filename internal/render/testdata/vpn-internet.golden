@@ -52,7 +52,14 @@ table inet bulwarkcp_vpn {
 		oifname "bcp-vpn" tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu
 		iifname "bcp-vpn" goto onwards
 		oifname "bcp-vpn" goto back
-		meta nfproto ipv4 drop comment "Forwarding is on for the VPN alone"
+		iifname "eth0" meta nfproto ipv4 goto alone
+	}
+	# Forwarding is on for this interface because of the VPN alone, so nobody else's packets pass that didn't before. Docker and others may
+	# start later: their answers and published ports go on.
+	chain alone {
+		ct direction reply accept
+		ct status dnat accept
+		drop
 	}
 	chain back {
 		ct direction reply accept

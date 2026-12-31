@@ -18,8 +18,8 @@ func TestVPNFiles(t *testing.T) {
 	golden(t, "vpn-units", units)
 	for name, in := range map[string]VPNRules{
 		"vpn-server-only": {Network: vpnNetwork, SSH: []int{22}},
-		"vpn-internet":    {Network: vpnNetwork, Everything: []int{7, 2}, SSH: []int{222, 22, 443}},
-		"vpn-with-docker": {Network: vpnNetwork, Everything: []int{2}, Shared: true},
+		"vpn-internet":    {Network: vpnNetwork, Everything: []int{7, 2}, SSH: []int{222, 22, 443}, Uplink: "eth0"},
+		"vpn-with-docker": {Network: vpnNetwork, Everything: []int{2}},
 	} {
 		file, err := VPNRulesFile(in)
 		if err != nil {
@@ -44,8 +44,8 @@ func TestVPNTakesItsPortBeforeAnySite(t *testing.T) {
 		strings.Index(early, "vpn-early") < strings.Index(early, "/usr/sbin/nft") {
 		t.Error(early)
 	}
-	if strings.Contains(text[VPNUnit], "RemainAfterExit") || !strings.Contains(text[VPNUnit], "\nAfter=docker.service ") || !strings.Contains(text[VPNUnit], "\nWantedBy=docker.service ") || !strings.Contains(text[VPNWatch], "Unit="+VPNUnit) {
-		t.Error("a later start of Docker isn't noticed:\n", text[VPNUnit], text[VPNWatch])
+	if strings.Contains(text[VPNUnit], "RemainAfterExit") || !strings.Contains(text[VPNUnit], "\nAfter=docker.service ") || !strings.Contains(text[VPNUnit], "\nWantedBy=docker.service ") {
+		t.Error("a later start of Docker isn't noticed:\n", text[VPNUnit])
 	}
 }
 
@@ -59,6 +59,9 @@ func TestVPNRulesRefuseNonsense(t *testing.T) {
 		"the server":       {Network: vpnNetwork, Everything: []int{1}},
 		"another network":  {Network: vpnNetwork, Everything: []int{256}},
 		"port":             {Network: vpnNetwork, SSH: []int{0}},
+		"a quote":          {Network: vpnNetwork, Uplink: `eth0" accept`},
+		"all interfaces":   {Network: vpnNetwork, Uplink: "eth*"},
+		"a new line":       {Network: vpnNetwork, Uplink: "eth0\n"},
 	} {
 		if file, err := VPNRulesFile(in); err == nil {
 			t.Errorf("%s was accepted:\n%s", name, file.Content)

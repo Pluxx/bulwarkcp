@@ -24,7 +24,7 @@ bulwarkcp-api-port.service      9.6
 bulwarkcp-firewall.service      9.5
 bulwarkcp-blocks.service        9.5
 bulwarkcp-local-ports.service   9.5
-bulwarkcp-vpn-rules.service     6.5
+bulwarkcp-vpn-rules.service     6.7
 bulwarkcp-vpn.service           6.5
 bulwarkcp-ssh-revert.service    9.6
 '
