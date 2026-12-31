@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { countEntries, markMatches, parseChangelog, SECTIONS, searchChangelog } from '../../src/lib/features/about/changelog.ts';
 
 const root = new URL('../../../', import.meta.url);
+/** Skipped on purpose; its changes stand in the version after it. */
+const NEVER_PUBLISHED = ['0.1.36'];
 const versions = parseChangelog(readFileSync(new URL('CHANGELOG.md', root), 'utf8'));
 
 describe('the changelog', () => {
   it('starts with the version that is built and goes back to 0.1.0 without a gap', () => {
     const current = readFileSync(new URL('VERSION', root), 'utf8').trim();
     expect(versions[0]!.version).toBe(current);
-    expect(versions.map(({ version }) => version)).toEqual(Array.from({ length: Number(current.split('.')[2]) + 1 }, (_, i) => `0.1.${i}`).reverse());
+    expect(versions.map(({ version }) => version)).toEqual(Array.from({ length: Number(current.split('.')[2]) + 1 }, (_, i) => `0.1.${i}`).filter((version) => !NEVER_PUBLISHED.includes(version)).reverse());
   });
   it('has a general entry and sections in their order in every version', () => {
     for (const { version, sections } of versions) {

@@ -1,13 +1,14 @@
 # Changelog
 
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
-written afterwards from the commit history.
+written afterwards from the commit history. 0.1.36 was never published.
 
-## 0.1.37 (unreleased)
+## 0.1.37 (2026-12-31)
 
 ### General
 - Attack map under Security: a world map with the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Off by default. Counted on your server from its own logs; no address is sent anywhere
 - The reviewer for coding workspaces works with every coding agent: Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi, each with an API key of the company whose model you choose. Not tried with real keys inside the panel yet
+- Board for coding workspaces: write down tasks or take them from issues of GitHub and GitLab, also from a server of your own. One click gives a task to its agent, and the board shows which one is at work, which one waits for you and what is done. Off by default; switch it on in the settings of a workspace
 - The board also takes tasks from Trello: connect a board with your API key and token, and choose the cards you want. The panel only reads
 - Coding agents of a workspace can ask each other for a check or a second opinion, such as "ask Codex before a merge". You choose who can be asked and when. Off by default; it uses the sign-ins of the workspace, so it counts towards those plans
 - VPN to your server: your phone and laptop reach the panel from anywhere, although it stays closed to the internet, and can send all their traffic through the server in a strange network. WireGuard of the kernel, set up with a QR code. Off by default
@@ -20,13 +21,6 @@ written afterwards from the commit history.
 - After choosing another tool or company, the reviewer needs a new key: the old one is never sent to somebody else
 - A check ends when the project keeps the model reading without end. The dialog says when a coding agent is newer than the version that was tried with the reviewer
 - An update of a coding agent no longer takes the program away from a check that is running
-
-## 0.1.36 (unreleased)
-
-### General
-- Board for coding workspaces: write down tasks or take them from issues of GitHub and GitLab, also from a server of your own. One click gives a task to its agent, and the board shows which one is at work, which one waits for you and what is done. Off by default; switch it on in the settings of a workspace
-
-### Changes
 - No task starts by itself. You see the whole text first, with a warning if it comes from somebody else or has parts that the page of the issue doesn't show
 - Two tasks never work in the same folder. A task can get a branch and a folder of its own instead
 - The panel only reads issues, and only when you click. Public repositories need no key

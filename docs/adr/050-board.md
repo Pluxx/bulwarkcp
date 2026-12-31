@@ -1,4 +1,4 @@
-# 50. A board for coding workspaces, with issues from GitHub and GitLab (built in 0.1.36; Trello and the studio in 0.1.37)
+# 50. A board for coding workspaces, with issues from GitHub and GitLab (built in 0.1.37; 0.1.36 was never published)
 
 **Goal:** see at a glance what agents work on, what waits for a person and what is done, without watching consoles. Tasks can come from issues. Second step of the studio (ADR 49); its steps 2 and 3 in one design, built one after the other. Mock: `docs/mock/board.html`.
 
