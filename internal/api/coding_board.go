@@ -16,6 +16,7 @@ import (
 	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/clock"
 	"bulwarkcp/internal/coding"
+	"bulwarkcp/internal/issues"
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/store/db"
 )
@@ -132,9 +133,12 @@ func createCard(ctx context.Context, q *db.Queries, card db.CreateCardParams) (d
 	return q.CreateCard(ctx, card)
 }
 
-// sourceOf finds the repository in a folder, for the link to a pull request; 0: none is connected.
+// sourceOf finds the connection of a folder, a repository before a Trello board because of the link to a pull request; 0: none.
 func sourceOf(ctx context.Context, q *db.Queries, workspace int64, folder string) (int64, error) {
 	sources, err := q.ListSources(ctx, workspace)
+	slices.SortStableFunc(sources, func(a, b db.CodingSource) int {
+		return int(flag(a.Kind == issues.Trello) - flag(b.Kind == issues.Trello))
+	})
 	if i := slices.IndexFunc(sources, func(s db.CodingSource) bool { return s.Folder == folder }); i >= 0 {
 		return sources[i].ID, err
 	}
