@@ -16,11 +16,13 @@
     busy?: boolean;
     /** Closes without a question although something was typed, for a password or a confirmation. */
     disposable?: boolean;
+    /** The question before it closes over something marked with `data-untaken`, if the usual one doesn't fit. */
+    untaken?: { title: string; body: string; action: string };
     children: Snippet;
     footer?: Snippet;
   };
   /** Open as long as it is rendered: `{#if open}<Dialog …>{/if}`. Focus returns to where it was. */
-  let { title, onclose, size = 'md', onsubmit, busy = false, disposable = false, children, footer }: Props = $props();
+  let { title, onclose, size = 'md', onsubmit, busy = false, disposable = false, untaken = { title: t('onceTitle'), body: t('onceBody'), action: t('once') }, children, footer }: Props = $props();
   const id = $props.id();
   const width = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl', log: 'max-w-[68rem]' };
 
@@ -39,7 +41,7 @@
   async function dismiss(dialog: HTMLDialogElement) {
     if (busy) return;
     const question = dialog.querySelector('[data-untaken]')
-      ? { title: t('onceTitle'), body: t('onceBody'), action: t('once'), danger: true }
+      ? { ...untaken, danger: true }
       : hasInput(dialog) && { title: t('discardTitle'), body: t('discardBody', { title }), action: t('discard'), danger: true };
     if (!question || (await confirmAction(question))) onclose();
   }

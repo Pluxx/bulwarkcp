@@ -149,6 +149,7 @@ export type IconName =
   | 'users'
   | 'variable'
   | 'versions'
+  | 'vpn'
   | 'wallet'
   | 'world-cog'
   | 'wrench'

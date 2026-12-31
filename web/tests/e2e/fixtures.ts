@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
 
-export type Start = { state?: string; role?: string; features?: string; empty?: string; full?: string; confirm?: string; backups?: string; module?: string; logs?: string; scripts?: string; players?: string; apps?: string; care?: string; drives?: string; board?: string };
+export type Start = { state?: string; role?: string; features?: string; empty?: string; full?: string; confirm?: string; backups?: string; module?: string; logs?: string; scripts?: string; players?: string; apps?: string; care?: string; drives?: string; board?: string; vpn?: string };
 
 export const test = base.extend<{ start: (options?: Start) => Promise<void> }>({
   /** Gives the test its own mock server state. Any browser error, including a CSP violation, fails the test. */

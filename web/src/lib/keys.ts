@@ -48,6 +48,7 @@ export const keys = {
   panelBackup: { all: ['panel-backup'], plan: ['panel-backup', 'plan'], snapshots: ['panel-backup', 'snapshots'] },
   panelRebuild: ['panel-rebuild'],
   ssh: ['ssh'],
+  vpn: ['vpn'],
   systemLog: (filter: object) => ['system-log', filter],
   diskHealth: ['disk-health'],
   mail: ['mail'],

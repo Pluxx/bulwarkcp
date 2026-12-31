@@ -10,5 +10,5 @@ panel-left-close=layout-sidebar-left-collapse panel-left-open=layout-sidebar-lef
 plus power proxy=arrows-right-left puzzle refresh rename=cursor-text report-search restart=reload rotate-ccw=arrow-back-up rss save=device-floppy
 schema search send server settings shield=shield-check shield-lock shield-search shovel sliders=adjustments-horizontal smartphone=device-mobile sparkles
 square=player-stop star star-filled=filled/star stopwatch sun swords table template terminal=terminal-2 terminal-ai thermometer=temperature timer=hourglass
-toggle=toggle-right trash triangle-alert=alert-triangle unzip=folder-down updates=circle-arrow-up upload user user-plus users variable versions wallet
+toggle=toggle-right trash triangle-alert=alert-triangle unzip=folder-down updates=circle-arrow-up upload user user-plus users variable versions vpn=building-tunnel wallet
 world-cog wrench=tool x
