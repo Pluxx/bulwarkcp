@@ -93,6 +93,25 @@ func VPNPort(ctx context.Context, q *db.Queries) (int, error) {
 	return v.Port, err
 }
 
+// InsideVPN finds the first of these networks that lies in that of the VPN, also while it is switched off. Devices may open the panel
+// through the switch of the VPN alone: an address in the list would stay after its device is deleted, and pass to the next one.
+func InsideVPN(ctx context.Context, q *db.Queries, networks []string) (string, error) {
+	text, err := readSetting(ctx, q, settingVPNNetwork)
+	if err != nil || text == "" {
+		return "", err
+	}
+	network, err := vpn.ParseNetwork(text)
+	if err != nil {
+		return "", err
+	}
+	for _, n := range networks {
+		if OnlyVPN([]string{n}, network) {
+			return n, nil
+		}
+	}
+	return "", nil
+}
+
 // VPNNetwork is invalid while there is no VPN.
 func VPNNetwork(ctx context.Context, q *db.Queries) (netip.Prefix, error) {
 	if !features.EnabledIn(ctx, q, vpnFeature) {
@@ -187,8 +206,8 @@ func vpnDevices(ctx context.Context, d *Deps, without int64) ([]ops.VPNDevice, e
 	return out, nil
 }
 
-// vpnMayOpenPanel is what the settings ask for.
-func vpnMayOpenPanel(ctx context.Context, q *db.Queries) (bool, error) {
+// VPNMayOpenPanel is what the settings ask for.
+func VPNMayOpenPanel(ctx context.Context, q *db.Queries) (bool, error) {
 	if !features.EnabledIn(ctx, q, vpnFeature) {
 		return false, nil
 	}
@@ -275,6 +294,8 @@ func switchOffVPN(ctx context.Context, r *Run) error {
 	}
 	if len(devices) > 0 {
 		r.Printf("The key of the server stays for the %d devices in the list: switched on again, their files still work. Delete the devices first to remove it, too.", len(devices))
+	} else if err := r.Store.DeleteSetting(context.WithoutCancel(ctx), settingVPNNetwork); err != nil {
+		return err
 	}
 	return SwitchOff(context.WithoutCancel(ctx), r.Store, vpnFeature)
 }

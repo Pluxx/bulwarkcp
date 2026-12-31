@@ -154,10 +154,12 @@
 - Behind a router (the server has no public address of its own), "Only this server" devices reach the server only as `10.77.0.1`, not by the name of the panel. If the name of the panel leads to a proxy such as
   Cloudflare, enter the address of the server in the settings of the VPN, because such a proxy doesn't pass it on.
 - The panel opens the port in its own firewall only. If ufw or the firewall of your hosting provider closes it, open UDP 51820 there. The page of the VPN names ufw and other tables on the server; it can't see the provider's.
-- The interface starts after the network. In the seconds before, another program on the server could take the port; the VPN then starts once the port is free and its page is opened.
+- While the VPN is switched off, its port is free for any program on the server. If one has taken it, the VPN moves to the next port, or, with devices in the list, says who has it.
+- The page of the VPN only looks. If something on the server was changed by hand, any change on that page, or `sudo systemctl restart bulwarkcp-vpn`, sets it right again.
 - Switched off, the VPN keeps the key of the server as long as there are devices in the list, so their files work again later. Delete the devices first if the key has to go, too.
 - After a move of the panel to another server, devices have to be added again: the key of the server isn't in the backup.
-- Back in 0.1.36, the VPN goes on until the next restart of the server and can't be changed. Devices lose the panel there; the SSH tunnel works.
+- Switch the VPN off before you go back to 0.1.36. That version can't change it and closes the panel for devices; the SSH tunnel works. The interface stays until the next restart, the rules also after it. They know Docker, libvirt or LXD
+  only if one of them ran before: installed later, its containers get no connection. This removes the rules: `sudo systemctl disable --now bulwarkcp-vpn-rules bulwarkcp-vpn bulwarkcp-vpn.path; sudo rm /etc/bulwarkcp/firewall/vpn.nft; sudo nft delete table inet bulwarkcp_vpn`
 - Private addresses are never blocked by fail2ban. Somebody who guesses passwords through the VPN is stopped by the lock of the account.
 - Containers and servers with a kernel of their provider may have no WireGuard. The panel says so when you switch the VPN on.
 

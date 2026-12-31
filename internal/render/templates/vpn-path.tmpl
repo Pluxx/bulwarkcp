@@ -1,0 +1,13 @@
+# Managed by BulwarkCP; changes are overwritten.
+# Docker, libvirt, LXD and others switch on forwarding for the whole server when they start, perhaps for the first time in months. The rules
+# of the VPN have to let their packets through from then on. systemd watches the two settings, so no process runs for this.
+[Unit]
+Description=BulwarkCP look at the VPN when forwarding changes
+
+[Path]
+PathChanged=/proc/sys/net/ipv4/ip_forward
+PathChanged=/proc/sys/net/ipv4/conf/all/forwarding
+Unit=bulwarkcp-vpn.service
+
+[Install]
+WantedBy=multi-user.target

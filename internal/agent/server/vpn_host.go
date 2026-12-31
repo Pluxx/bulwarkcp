@@ -24,8 +24,8 @@ import (
 	"bulwarkcp/internal/vpn"
 )
 
-// This part runs in the network of the server, as a helper: at boot through a unit, otherwise in a unit of the agent. It can be repeated at
-// any time and then puts right what others have changed.
+// This part runs in the network of the server, as a helper: at boot through a unit, otherwise in a unit of the agent. "vpn-up" can be
+// repeated at any time and then puts right what others have changed; "vpn-show" changes nothing.
 const (
 	vpnLock = "/run/bulwarkcp-vpn.lock"
 	// vpnForwarding names the interfaces whose forwarding the VPN has switched on. Like the settings themselves, it is gone after a restart.
@@ -39,11 +39,32 @@ const (
 )
 
 var vpnSandbox = []string{
-	"CapabilityBoundingSet=CAP_NET_ADMIN", "NoNewPrivileges=yes", "ProtectSystem=strict", "ReadWritePaths=/etc/bulwarkcp/firewall /run",
-	"ProtectHome=yes", "PrivateTmp=yes",
+	"CapabilityBoundingSet=CAP_NET_ADMIN", "NoNewPrivileges=yes", "ProtectSystem=strict", "ProtectHome=yes", "PrivateTmp=yes",
 }
 
+var vpnWrites = append([]string{"ReadWritePaths=/etc/bulwarkcp/firewall /run"}, vpnSandbox...)
+
 func init() {
+	Helpers["vpn-show"] = func([]string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		report, err := serverVPN().show(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(report)
+	}
+	// Long before the network is there, so that no site can take the port. Without a VPN there is nothing to do.
+	Helpers["vpn-early"] = func([]string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		unlock, err := lockVPN()
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		return serverVPN().early(ctx)
+	}
 	Helpers["vpn-up"] = func(args []string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
 		defer cancel()
@@ -85,6 +106,7 @@ func lockVPN() (unlock func(), err error) {
 
 // vpnReport is what the agent, which has no network of its own, can't see.
 type vpnReport struct {
+	Up        bool               `json:"up"`
 	Warnings  []string           `json:"warnings"`
 	Addresses []netip.Addr       `json:"addresses"`
 	Peers     map[string]vpnPeer `json:"peers"` // by public key
@@ -158,45 +180,87 @@ func unloadVPNRules(ctx context.Context) error {
 	return errors.Join(ignoreMissing(os.Remove(render.VPNRulesPath)), openVPNPort(ctx, directNft, 0, unitEnabled(ctx)))
 }
 
-// up: first the rules, then the interface, then forwarding, so that nothing gets through without rules.
-func (k vpnKernel) up(ctx context.Context) (report vpnReport, err error) {
+// up looks once more if somebody has changed forwarding meanwhile: systemd reports nothing while this runs.
+func (k vpnKernel) up(ctx context.Context) (vpnReport, error) {
 	state, server, err := k.state()
 	if err != nil {
-		return report, err
+		return vpnReport{}, err
 	}
 	if state == nil || server == nil {
-		return report, errors.New("there is no VPN")
+		return vpnReport{}, errors.New("there is no VPN")
 	}
+	shared := k.shared()
+	err = k.bringUp(ctx, *state, *server, shared)
+	if now := k.shared(); err == nil && now != shared {
+		err = k.bringUp(ctx, *state, *server, now)
+	}
+	if err != nil {
+		return vpnReport{}, err
+	}
+	return k.look(ctx, *state, *server)
+}
+
+// shared: somebody else has switched on forwarding for the whole server.
+func (k vpnKernel) shared() bool { return k.read(forwardAll) == "1" }
+
+// early needs no network, and nothing is forwarded yet. The rules are loaded by then.
+func (k vpnKernel) early(ctx context.Context) error {
+	state, server, err := k.state()
+	if err != nil || state == nil || server == nil {
+		return err
+	}
+	return k.connect(ctx, *state, *server)
+}
+
+// show reports how things are.
+func (k vpnKernel) show(ctx context.Context) (vpnReport, error) {
+	state, server, err := k.state()
+	if err != nil {
+		return vpnReport{}, err
+	}
+	if state == nil || server == nil || k.read(vpnDevice+"/ifindex") == "" {
+		return vpnReport{Warnings: []string{}, Addresses: publicAddresses()}, nil
+	}
+	return k.look(ctx, *state, *server)
+}
+
+func (k vpnKernel) look(ctx context.Context, state ops.VpnApplyIn, server vpnServer) (report vpnReport, err error) {
 	routes := parseRoutes(k.read(routeTable))
-	uplink, shared := defaultRoute(routes), k.read(forwardAll) == "1"
-	onwards := onwardDevices(*state)
+	uplink, forwards := defaultRoute(routes), len(onwardDevices(state)) > 0
+	connected := k.read(vpnDevice+"/carrier") == "1" // unreadable while the interface is down
+	report.Up = connected && (!forwards || k.read(forwardingOf(uplink)) == "1" && k.read(forwardingOf(vpn.Interface)) == "1")
+	report.Warnings = k.warnings(ctx, state, server.Network, routes, forwards)
+	report.Addresses = publicAddresses()
+	report.Peers, err = k.peers(ctx)
+	return report, err
+}
+
+// bringUp: first the rules, then the interface, then forwarding, so that nothing gets through without rules.
+func (k vpnKernel) bringUp(ctx context.Context, state ops.VpnApplyIn, server vpnServer, shared bool) error {
+	onwards := onwardDevices(state)
 	if len(onwards) == 0 { // before the rules that keep others from using it
 		if err := k.forward(ctx, ""); err != nil {
-			return report, err
+			return err
 		}
 	}
 	rules, err := render.VPNRulesFile(render.VPNRules{Network: server.Network, Everything: onwards, SSH: sshports.Read(), Shared: shared})
 	if err != nil {
-		return report, err
+		return err
 	}
 	if err := k.rules(ctx, state.Port, rules); err != nil {
-		return report, err
+		return err
 	}
-	if err := k.connect(ctx, *state, *server); err != nil {
-		return report, err
+	if err := k.connect(ctx, state, server); err != nil {
+		return err
 	}
-	if len(onwards) > 0 {
-		if uplink == "" {
-			return report, errors.New("this server has no way to the internet over IPv4, so devices can't use it for theirs")
-		}
-		if err := k.forward(ctx, uplink); err != nil {
-			return report, err
-		}
+	if len(onwards) == 0 {
+		return nil
 	}
-	report.Warnings = k.warnings(ctx, *state, server.Network, routes, len(onwards) > 0)
-	report.Addresses = publicAddresses()
-	report.Peers, err = k.peers(ctx)
-	return report, err
+	uplink := defaultRoute(parseRoutes(k.read(routeTable)))
+	if uplink == "" {
+		return errors.New("this server has no way to the internet over IPv4, so devices can't use it for theirs")
+	}
+	return k.forward(ctx, uplink)
 }
 
 // down goes the other way round. It also works after half of an attempt.
@@ -231,8 +295,21 @@ func vpnRuleArgs(what string, network netip.Prefix) []string {
 	return []string{"rule", what, "to", network.String(), "lookup", "main", "priority", vpnRule}
 }
 
-// connect makes the interface or changes the one that is there, without interrupting other devices.
-func (k vpnKernel) connect(ctx context.Context, state ops.VpnApplyIn, server vpnServer) (err error) {
+// connect makes the interface or changes the one that is there, without interrupting other devices. One that couldn't change its port is
+// made anew: the kernel doesn't let it go back to the port that it still holds.
+func (k vpnKernel) connect(ctx context.Context, state ops.VpnApplyIn, server vpnServer) error {
+	was := k.read(vpnDevice+"/ifindex") != ""
+	err := k.setUp(ctx, state, server)
+	if err == nil || !was {
+		return err
+	}
+	if _, gone := k.run(ctx, exec.Cmd{Bin: exec.IP, Args: []string{"link", "delete", "dev", vpn.Interface}}); gone != nil {
+		return errors.Join(err, gone)
+	}
+	return k.setUp(ctx, state, server)
+}
+
+func (k vpnKernel) setUp(ctx context.Context, state ops.VpnApplyIn, server vpnServer) (err error) {
 	peers := make([]render.VPNPeer, len(state.Devices))
 	for i, d := range state.Devices {
 		peers[i] = render.VPNPeer{PublicKey: d.PublicKey, PresharedKey: d.PresharedKey, Host: d.Host}

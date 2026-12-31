@@ -1259,8 +1259,8 @@ ops:
       public_key: {type: string}
       warnings: {type: "[]string", doc: "fixed words: forward_dropped, port_closed, network_taken, other_route"}
   vpn.status:
-    doc: When each device was last connected and what it has moved. Puts right what others have changed since, such as the forwarding of Docker.
-    timeout: 60
+    doc: When each device was last connected and what it has moved. Changes nothing.
+    timeout: 15
     output:
       up: {type: bool}
       network: {type: string}

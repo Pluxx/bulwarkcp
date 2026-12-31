@@ -310,7 +310,7 @@ func panelUnits() ([]panelUnit, error) {
 		{name: "nginx.service"}, {name: "bulwarkcp-agent.service"}, {name: "bulwarkcp-api.socket"}, {name: "bulwarkcp-api.service"}, {name: "bulwarkcp-worker.service"},
 		{name: "bulwarkcp-update.service", idle: true}, {name: "bulwarkcp-restore.service", idle: true},
 		{name: render.LocalPortsUnit, guarded: true}, {name: render.FirewallUnit, idle: true, guarded: true}, {name: render.BlocksUnit, idle: true, guarded: true},
-		{name: render.VPNRulesUnit, optional: true, idle: true, guarded: true}, {name: render.VPNUnit, optional: true, idle: true, guarded: true},
+		{name: render.VPNRulesUnit, optional: true, idle: true, guarded: true}, {name: render.VPNUnit, optional: true, idle: true, guarded: true}, {name: render.VPNWatch, optional: true, guarded: true},
 		{name: render.LDBSocket, optional: true}, {name: "crowdsec.service", optional: true}, {name: crowdsecBouncerUnit, optional: true}, {name: "fail2ban.service", optional: true},
 	}
 	for _, s := range databaseServers {

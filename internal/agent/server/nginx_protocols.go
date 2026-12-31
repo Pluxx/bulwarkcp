@@ -79,7 +79,7 @@ func listeningFiles(ctx context.Context) ([]render.File, error) {
 		return nil, err
 	}
 	if panel.Hostname != "" {
-		f, err := render.Panel(panel, server, exists(render.LDBVhost))
+		f, err := panelFile(panel, server, exists(render.LDBVhost))
 		if err != nil {
 			return nil, err
 		}

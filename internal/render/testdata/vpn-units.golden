@@ -2,10 +2,11 @@
 # Managed by BulwarkCP; changes are overwritten.
 # In /etc like the other units of the server's protection. It is there only while there is a VPN.
 [Unit]
-Description=BulwarkCP rules for the VPN
+Description=BulwarkCP rules and port of the VPN
 DefaultDependencies=no
 After=local-fs.target nftables.service
-Before=network-pre.target shutdown.target
+# Before anything of a site or stack runs: it could take the port first.
+Before=network-pre.target basic.target shutdown.target
 Wants=network-pre.target
 Conflicts=shutdown.target
 
@@ -13,26 +14,35 @@ Conflicts=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft
+# Needs no network. If it fails, bulwarkcp-vpn.service tries again and says why.
+ExecStart=-/usr/lib/bulwarkcp/bulwarkcp-agent vpn-early
+TimeoutStartSec=30
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run
+ProtectHome=yes
 
 [Install]
 WantedBy=multi-user.target
 ===== /etc/systemd/system/bulwarkcp-vpn.service -rw-r--r--
 # Managed by BulwarkCP; changes are overwritten.
-# No process stays: this brings up the interface of the kernel from the agent's own record.
+# No process stays: this looks at the rules, the interface and forwarding, from the agent's own record. It runs again with each start.
 [Unit]
 Description=BulwarkCP VPN
 # The interface with the default route has to be there. The rules decide who gets through, so nothing starts without them.
+# Those in the second line switch on forwarding for the whole server, which decides about the rules.
 Requires=bulwarkcp-vpn-rules.service
 After=network-online.target bulwarkcp-vpn-rules.service bulwarkcp-firewall.service
+After=docker.service libvirtd.service virtnetworkd.service lxc-net.service snap.lxd.daemon.service incus.service
 Wants=network-online.target
 StartLimitIntervalSec=5min
-StartLimitBurst=5
+StartLimitBurst=20
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent vpn-up
-# While the server starts, the port or the address can be missing for a moment.
+# While the server starts, the default route can be missing for a moment.
 Restart=on-failure
 RestartSec=10
 CapabilityBoundingSet=CAP_NET_ADMIN
@@ -41,6 +51,22 @@ ProtectSystem=strict
 ReadWritePaths=/etc/bulwarkcp/firewall /run
 ProtectHome=yes
 PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+# Also when one of them is installed or started later.
+WantedBy=docker.service libvirtd.service virtnetworkd.service lxc-net.service snap.lxd.daemon.service incus.service
+===== /etc/systemd/system/bulwarkcp-vpn.path -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# Docker, libvirt, LXD and others switch on forwarding for the whole server when they start, perhaps for the first time in months. The rules
+# of the VPN have to let their packets through from then on. systemd watches the two settings, so no process runs for this.
+[Unit]
+Description=BulwarkCP look at the VPN when forwarding changes
+
+[Path]
+PathChanged=/proc/sys/net/ipv4/ip_forward
+PathChanged=/proc/sys/net/ipv4/conf/all/forwarding
+Unit=bulwarkcp-vpn.service
 
 [Install]
 WantedBy=multi-user.target

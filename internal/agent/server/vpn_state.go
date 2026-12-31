@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 
 	"bulwarkcp/internal/agent/fsx"
@@ -171,21 +172,22 @@ func checkVPNPort(port int, ssh []int, claims portClaims, udp string) error {
 			}
 		}
 	}
-	if udpPortUsed(udp, port) {
-		return proto.Errorf(codePortTaken, "Another program already uses port %d/udp. Choose another one.", port)
+	if uid, used := udpHolder(udp, port); used {
+		return proto.Errorf(codePortTaken, "Another program already uses port %d/udp. It runs as %s. Choose another port.", port, portHolder(uid))
 	}
 	return nil
 }
 
-// udpPortUsed reads the tables /proc/net/udp and udp6.
-func udpPortUsed(table string, port int) bool {
+// udpHolder reads the tables /proc/net/udp and udp6.
+func udpHolder(table string, port int) (uid int, used bool) {
 	suffix := fmt.Sprintf(":%04X", port)
 	for line := range strings.Lines(table) {
-		if f := strings.Fields(line); len(f) > 1 && strings.HasSuffix(f[1], suffix) {
-			return true
+		if f := strings.Fields(line); len(f) > 7 && strings.HasSuffix(f[1], suffix) {
+			uid, _ = strconv.Atoi(f[7])
+			return uid, true
 		}
 	}
-	return false
+	return 0, false
 }
 
 // checkVPNFree refuses the port of the VPN for a site or stack.

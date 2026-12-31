@@ -274,6 +274,37 @@ func TestVPNKeepsPeopleIn(t *testing.T) {
 	}
 }
 
+func TestPanelSettingsThroughVPN(t *testing.T) {
+	a, _ := newVPNAPI(t)
+	a.setting("vpn_panel", "1")
+	owner := a.as(auth.RoleOwner)
+	const inside = "10.77.0.2"
+	var settings map[string]any
+	if err := json.Unmarshal(owner.through(inside, "GET", "/settings", nil).Body.Bytes(), &settings); err != nil {
+		t.Fatal(err)
+	}
+	put := func(ip string, networks ...string) (int, string) {
+		settings["panel_ips"] = networks
+		w := owner.through(ip, "PUT", "/settings", settings)
+		return w.Code, w.Body.String()
+	}
+	if code, body := put(inside, "203.0.113.7"); code >= 300 {
+		t.Error("a device can't change the settings:", code, body)
+	}
+	for _, network := range []string{"10.77.0.2", "10.77.0.0/24"} {
+		if code, body := put("203.0.113.7", "203.0.113.7", network); code != 422 || !strings.Contains(body, "belongs to the VPN") {
+			t.Error(network, code, body)
+		}
+	}
+	a.setting("vpn_panel", "0")
+	if code, body := put(inside, "203.0.113.7"); code != 422 {
+		t.Error("the way of this device is closed already:", code, body)
+	}
+	if code, _ := put("198.51.100.9", "203.0.113.7"); code != 422 {
+		t.Error("a stranger to the list locks themselves out:", code)
+	}
+}
+
 func TestSSHNeverOnlyThroughVPN(t *testing.T) {
 	a, agent := newVPNAPI(t)
 	agent.set("firewall.show", map[string]any{"ruleset": "", "pending": false})
