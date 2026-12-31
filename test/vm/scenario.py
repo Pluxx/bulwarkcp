@@ -4656,7 +4656,7 @@ def vpn():
         for step in ("vpn-down", "setup"):
             sh("/usr/lib/bulwarkcp/bulwarkcp-agent", step)
         until(lambda: phone.code("https://panel.test/", *panel)[0] not in ("000", "403"), 30)
-        assert not sh("systemctl", "--failed", "--no-legend", "bulwarkcp-vpn*")
+        assert not sh("systemctl", "list-units", "--state=failed", "--plain", "--no-legend", "bulwarkcp-vpn*")
 
         # Off leaves nothing. The key goes with the last device.
         owner.job("PUT", "/features/vpn", {"enabled": False})
