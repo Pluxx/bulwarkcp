@@ -10,6 +10,7 @@ written afterwards from the commit history.
 - The reviewer for coding workspaces works with every coding agent: Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi, each with an API key of the company whose model you choose. Not tried with real keys inside the panel yet
 - The board also takes tasks from Trello: connect a board with your API key and token, and choose the cards you want. The panel only reads
 - Coding agents of a workspace can ask each other for a check or a second opinion, such as "ask Codex before a merge". You choose who can be asked and when. Off by default; it uses the sign-ins of the workspace, so it counts towards those plans
+- VPN to your server: your phone and laptop reach the panel from anywhere, although it stays closed to the internet, and can send all their traffic through the server in a strange network. WireGuard of the kernel, set up with a QR code. Off by default
 - New page Studio under Agents: all workspaces at once, with what waits for you, what is at work and what ended in the last day
 
 ### Changes

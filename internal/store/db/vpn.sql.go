@@ -36,6 +36,15 @@ func (q *Queries) AddVpnDevice(ctx context.Context, arg AddVpnDeviceParams) (int
 	return id, err
 }
 
+const deleteAllVpnDevices = `-- name: DeleteAllVpnDevices :exec
+DELETE FROM vpn_devices
+`
+
+func (q *Queries) DeleteAllVpnDevices(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllVpnDevices)
+	return err
+}
+
 const deleteVpnDevice = `-- name: DeleteVpnDevice :exec
 DELETE FROM vpn_devices WHERE id = ?
 `

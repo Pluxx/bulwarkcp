@@ -48,6 +48,8 @@ The details for running a server with BulwarkCP. What it can't do is listed unde
 ## Not locking yourself out
 - Keep SSH access. The tunnel always works, even when the hostname or certificate of the panel doesn't.
 - Your own address has changed and the panel answers 403? Open it through an SSH tunnel and `http://localhost:8443`, then add the new address under Settings, Access.
+- The panel is open only for devices of the VPN and the VPN doesn't connect? The SSH tunnel and `http://localhost:8443` work without it. `sudo systemctl restart bulwarkcp-vpn` brings the VPN up again, `journalctl -u bulwarkcp-vpn` says what is wrong.
+- Lost a phone with the VPN on it? Delete the device under VPN: it is out at once. Until then a finder gets as far as the sign-in.
 - Lost the secret address of the panel? `sudo bulwarkcp entrance` shows it, `sudo bulwarkcp entrance off` switches it off.
 - The panel refuses to block your own address, but your address can change. Way back on the console of your hosting provider: `sudo bulwarkcp clear-blocks`.
 - Blocking countries for websites, too, can stop certificates from renewing, because Let's Encrypt checks from several countries.

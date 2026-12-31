@@ -11,7 +11,7 @@ export function staleKeys(event: BcpEvent): QueryKey[] {
   switch (event.type) {
     case 'job':
       // A finished feature switch changes the navigation in every tab.
-      return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : []), ...(event.data?.kind.startsWith('logs.') ? [keys.logCheck] : []), ...(event.data && listsCountries(event.data) ? [keys.attacks.all] : []), ...(event.data?.kind.startsWith('panel.') && event.data.state !== 'running' ? [keys.panelBackup.all, keys.panelRebuild] : []), ...(event.data?.kind === 'backup.check' ? [keys.backupTargets] : [])];
+      return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : []), ...(event.data?.kind.startsWith('logs.') ? [keys.logCheck] : []), ...(event.data && listsCountries(event.data) ? [keys.attacks.all] : []), ...(event.data?.kind.startsWith('panel.') && event.data.state !== 'running' ? [keys.panelBackup.all, keys.panelRebuild] : []), ...(event.data?.kind === 'backup.check' ? [keys.backupTargets] : []), ...(event.data?.kind.startsWith('vpn.') ? [keys.vpn] : []), ...(event.data?.kind === 'coding.review' ? [keys.studio] : [])];
     case 'site':
       return [keys.sites.list(false), keys.sites.list(true), keys.containerApps, site ?? (event.data?.id ? keys.sites.one(event.data.id) : keys.sites.all), keys.dashboard];
     case 'stack':

@@ -524,8 +524,6 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
     http2 on;
-    listen 443 quic;
-    listen [::]:443 quic;
     include /etc/bulwarkcp/nginx/tls.conf;
     ssl_certificate "/etc/bulwarkcp/certs/panel/fullchain.pem";
     ssl_certificate_key "/etc/bulwarkcp/certs/panel/key.pem";

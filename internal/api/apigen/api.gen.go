@@ -8443,7 +8443,7 @@ type Vpn struct {
 	Devices []VpnDevice `json:"devices"`
 	DNS     string      `json:"dns"`
 
-	// Endpoint Name or address that devices connect to
+	// Endpoint Name or address that devices connect to. Empty: the panel knows none
 	Endpoint string `json:"endpoint"`
 
 	// Internet Devices reach the internet through the server
@@ -8496,7 +8496,9 @@ type VpnDeviceInput struct {
 // VpnInput defines model for VpnInput.
 type VpnInput struct {
 	// DNS Up to two addresses, separated by a comma
-	DNS      string `json:"dns"`
+	DNS string `json:"dns"`
+
+	// Endpoint Empty: the name of the panel, else the public address of the server
 	Endpoint string `json:"endpoint"`
 	Internet bool   `json:"internet"`
 	Panel    bool   `json:"panel"`

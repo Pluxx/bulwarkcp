@@ -51,12 +51,15 @@ func ruleName(r db.FirewallRule) string {
 
 // firewallWarnings says what the rules do to the person who loads them. The web ports stay open in every case; a rule that
 // tries to limit them has no effect, and that must not surprise.
-func firewallWarnings(rules []db.FirewallRule, ssh []int, caller string) []string {
+func firewallWarnings(rules []db.FirewallRule, ssh []int, caller string, network netip.Prefix) []string {
 	out := []string{}
 	if len(ssh) == 0 {
 		out = append(out, "No SSH server was found, so no port is kept open for it. The panel is then the only way back into this server.")
 	}
 	sshSources := jobs.SSHSources(rules, ssh)
+	if jobs.OnlyVPN(sshSources, network) {
+		out = append(out, onlyThroughVPN)
+	}
 	for _, r := range rules {
 		sources := ruleSources(r)
 		isWeb := (r.Protocol == "tcp" && (inRule(r, 80) || inRule(r, 443))) || (r.Protocol == "udp" && inRule(r, 443))
@@ -137,7 +140,11 @@ func (s *Server) firewall(ctx context.Context) (apigen.Firewall, error) {
 	}
 	want := jobs.EnabledRules(rows)
 	out.Changed = !out.Active || loaded == nil || loaded.Outdated || !sameRules(want, loaded.Rules)
-	out.Warnings = new(firewallWarnings(want, jobs.SSHPorts(shown.Ruleset), from(ctx).client.IP))
+	network, err := jobs.VPNNetwork(ctx, s.Store.Queries)
+	if err != nil {
+		return out, err
+	}
+	out.Warnings = new(firewallWarnings(want, jobs.SSHPorts(shown.Ruleset), from(ctx).client.IP, network))
 	if !out.Active {
 		*out.Warnings = append(*out.Warnings, "The firewall is off. Once switched on, it closes every port except SSH, web (80, 443), LDB (844) and the ports of these rules.")
 	}
@@ -162,6 +169,9 @@ func (s *Server) ApplyFirewall(ctx context.Context, _ apigen.ApplyFirewallReques
 	}
 	if waits {
 		return nil, problem(http.StatusConflict, "conflict", "A change of the SSH port waits for its confirmation. Confirm it or let it go back first, then apply the firewall rules.")
+	}
+	if err := s.sshNotOnlyThroughVPN(ctx, jobs.EnabledRules(rows)); err != nil {
+		return nil, err
 	}
 	token, err := jobs.LoadFirewall(agentCtx(ctx), s.Store, s.Agent, s.Box, jobs.WantedRules)
 	if err != nil {

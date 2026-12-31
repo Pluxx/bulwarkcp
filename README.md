@@ -83,7 +83,7 @@ Not included: mail server, DNS server, billing and reseller accounts, several se
 
 | | |
 |---|---|
-| **Protection** | Firewall and fail2ban, both on by default on a new server. ○ CrowdSec, ○ blocked countries and IP ranges, limits for sign-in forms and PHP requests, a secret address for the panel, ○ known holes in PHP packages and WordPress plugins, security report with fixes, audit log |
+| **Protection** | Firewall and fail2ban, both on by default on a new server. ○ CrowdSec, ○ blocked countries and IP ranges, limits for sign-in forms and PHP requests, a secret address for the panel, ○ VPN for your devices, ○ known holes in PHP packages and WordPress plugins, security report with fixes, audit log |
 | **Backups** | Files and databases together: encrypted snapshots, or a ZIP with an optional password. To this server, S3, Backblaze B2, an SFTP server such as a Hetzner Storage Box or a NAS, a REST server, ○ Google Drive or OneDrive, also to two places. Restore everything, only the databases, or a single file |
 | **Updates** | Security updates within about 30 minutes. PHP goes back by itself if a new version causes errors |
 | **Monitoring** | Hardware, processes, versions, websites, ports and certificates. Alerts in the panel and by email, ntfy, Telegram, Slack, Discord or webhook, which you can mute for a while. Outages of the last 90 days and a forecast of when a disk is full. ○ Requests per domain, ○ disk health |

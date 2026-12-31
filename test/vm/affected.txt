@@ -67,6 +67,7 @@ needs docker_app                          sites_are_separate
 needs ssh_opens_only_the_own_site         php_site,sites_are_separate
 needs small_measurements_have_a_result    small_measurements_begin
 needs restart_keeps_everything            certificate_and_https
+needs vpn                                 php_site,firewall_is_the_default
 needs restore_waits_for_jobs              php_site
 
 # Nothing that a VM could show, or covered by another file: generated code by its spec.
@@ -104,6 +105,7 @@ path test/vm/fake_cloud.py                      backups_go_to_cloud_storage,driv
 path test/vm/fake_model.py                      reviewer,helpers
 path test/vm/fake_mail.py                       sites_send_mail,mail_from_apps_and_frankenphp
 path test/vm/minecraft_player.py                minecraft_players
+path test/vm/vpn_reboot.sh                      none                                    vpn_reboot.sh
 path test/vm/fixture.sh                         none                                    sites.sh,files.sh,backups.sh
 path test/vm/prepare.sh                         ALL
 path test/vm/run                                @basics
@@ -240,6 +242,7 @@ path internal/agent/server/stacks_app*          docker_app                      
 path internal/agent/server/stacks_build*        docker_app                              apps.sh
 path internal/agent/server/image_filter.go      docker_app                              apps.sh
 path internal/agent/server/stacks_savegame*     game_server
+path internal/agent/server/vpn*                 vpn,@firewall                           vpn_reboot.sh
 path internal/agent/server/stacks_config.go     game_server
 path internal/agent/server/stacks*              @docker                                 stacks.sh
 path internal/agent/server/swap.go              swap_file
@@ -247,6 +250,8 @@ path internal/agent/*                           @basics
 path spec/agent/*                               @basics
 
 # What the agent renders
+path internal/render/vpn.go                     vpn                                     vpn_reboot.sh
+path internal/render/templates/vpn*             vpn                                     vpn_reboot.sh
 path internal/render/ssh_login.go               @ssh
 path internal/render/templates/sshd*            @ssh
 path internal/render/templates/ssh-*            @ssh
@@ -345,6 +350,7 @@ path internal/*/stack*                          @docker                         
 path internal/*/terminal*                       @terminal
 path internal/*/uptime*                         uptime_kinds
 path internal/*/monitoring_uptime.go            uptime_kinds
+path internal/*/vpn*                            vpn
 path internal/*/wordpress*                      @wordpress
 
 path modules/*                                  @modules

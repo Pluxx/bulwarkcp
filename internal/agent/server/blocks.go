@@ -94,6 +94,11 @@ func (a *Agent) FirewallBlock(ctx context.Context, in ops.FirewallBlockIn) (out 
 		return out, err
 	}
 	defer unlock()
+	vpnPort, err := vpnPort()
+	if err != nil {
+		return out, err
+	}
+	rules = withVPNPort(rules, vpnPort)
 	ctx, done, err := toTheEnd(ctx)
 	if err != nil {
 		return out, err

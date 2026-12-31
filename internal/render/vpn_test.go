@@ -1,0 +1,103 @@
+package render
+
+import (
+	"net/netip"
+	"strings"
+	"testing"
+
+	"bulwarkcp/internal/agent/ops"
+)
+
+var vpnNetwork = netip.MustParsePrefix("10.77.0.0/24")
+
+func TestVPNFiles(t *testing.T) {
+	units, err := VPNUnits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	golden(t, "vpn-units", units)
+	for name, in := range map[string]VPNRules{
+		"vpn-server-only": {Network: vpnNetwork, SSH: []int{22}},
+		"vpn-internet":    {Network: vpnNetwork, Everything: []int{7, 2}, SSH: []int{222, 22, 443}},
+		"vpn-with-docker": {Network: vpnNetwork, Everything: []int{2}, Shared: true},
+	} {
+		file, err := VPNRulesFile(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		golden(t, name, []File{file})
+	}
+}
+
+func TestVPNRulesRefuseNonsense(t *testing.T) {
+	for name, in := range map[string]VPNRules{
+		"no network":       {},
+		"a public network": {Network: netip.MustParsePrefix("9.9.9.0/24")},
+		"a wide network":   {Network: netip.MustParsePrefix("10.0.0.0/8")},
+		"not its start":    {Network: netip.MustParsePrefix("10.77.0.5/24")},
+		"IPv6":             {Network: netip.MustParsePrefix("fd00::/24")},
+		"the server":       {Network: vpnNetwork, Everything: []int{1}},
+		"another network":  {Network: vpnNetwork, Everything: []int{256}},
+		"port":             {Network: vpnNetwork, SSH: []int{0}},
+	} {
+		if file, err := VPNRulesFile(in); err == nil {
+			t.Errorf("%s was accepted:\n%s", name, file.Content)
+		}
+	}
+}
+
+// ADR 052, decision 7: a packet of the VPN comes through its interface or not at all, also from a program on this server.
+func TestVPNRulesTrustNoOtherInterface(t *testing.T) {
+	file, err := VPNRulesFile(VPNRules{Network: vpnNetwork})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, forged, _ := strings.Cut(file.Content, "chain forged {")
+	forged, _, _ = strings.Cut(forged, "}")
+	if strings.Count(forged, "accept\n") != 1 || !strings.Contains(forged, "\t\tiifname \"bcp-vpn\" accept\n") || strings.Count(forged, " drop\n") != 4 {
+		t.Error(forged)
+	}
+}
+
+func TestWireGuard(t *testing.T) {
+	const key, other = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA="
+	got, err := WireGuard(key, 51820, vpnNetwork, []VPNPeer{{PublicKey: other, PresharedKey: key, Host: 2}})
+	want := "[Interface]\nPrivateKey = " + key + "\nListenPort = 51820\n\n[Peer]\nPublicKey = " + other + "\nPresharedKey = " + key +
+		"\nAllowedIPs = 10.77.0.2/32, fd62:6370:766e:4d00::2/128\n"
+	if err != nil || got != want {
+		t.Errorf("%v\n%s", err, got)
+	}
+	for name, peer := range map[string]VPNPeer{
+		"a line in a key":    {PublicKey: other + "\nAllowedIPs = 0.0.0.0/0", PresharedKey: key, Host: 2},
+		"a line in a secret": {PublicKey: other, PresharedKey: "x\n[Peer]", Host: 2},
+		"no secret":          {PublicKey: other, Host: 2},
+		"the server":         {PublicKey: other, PresharedKey: key, Host: 1},
+		"too many":           {PublicKey: other, PresharedKey: key, Host: 52},
+	} {
+		if text, err := WireGuard(key, 51820, vpnNetwork, []VPNPeer{peer}); err == nil {
+			t.Errorf("%s was accepted:\n%s", name, text)
+		}
+	}
+	if _, err := WireGuard("", 51820, vpnNetwork, nil); err == nil {
+		t.Error("a server without a key was accepted")
+	}
+}
+
+func TestVPNPortIsKeptFree(t *testing.T) {
+	file, err := LocalPortsFile(LocalPorts{VPN: 51820, SSH: []int{22}})
+	if err != nil || !strings.Contains(file.Content, "5432, 8443, 17422, 17423, 51820 }") {
+		t.Errorf("%v\n%s", err, file.Content)
+	}
+	for _, protocol := range []string{"tcp", "udp"} { // an answer from it would be dropped
+		if _, err := LocalPortsFile(LocalPorts{VPN: 51820, Ports: []OwnedPort{{1001, protocol, 51820}}}); err == nil {
+			t.Error("a site has the port of the VPN over", protocol)
+		}
+	}
+}
+
+func TestPanelHasNoHTTP3(t *testing.T) {
+	file, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel"}, Server{User: "www-data", IPv6: true, HTTP3: true}, true)
+	if err != nil || strings.Contains(file.Content, "quic") {
+		t.Errorf("%v\n%s", err, file.Content)
+	}
+}

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { agentsIn, branchFor, columnsOf, foldersOf, holderOf, httpsLink, issueNumber, overlap, placeOf, repositoryAt, repositoryOf, sourceName, usualAgent, type Card } from '#lib/features/coding/board/board.ts';
+import { agentsIn, boardOf, branchFor, columnsOf, fetchLabel, foldersOf, hasRepository, holderOf, httpsLink, isTrello, isTrelloKey, isTrelloToken, issueNumber, overlap, placeOf, repositoryAt, repositoryOf, sourceName, trelloAsk, usualAgent, type Card } from '#lib/features/coding/board/board.ts';
 import type { Console, Tool } from '#lib/features/coding/queries.ts';
 import { translateAnswer } from '#lib/i18n/sentences.ts';
 
@@ -71,4 +71,23 @@ it('offers every folder once, and an agent that is installed', () => {
 it('keeps the title of a task and of an issue, which are no sentences of the server', () => {
   const said = { cards: [card({ title: 'Ask me@example.com' })], issues: [{ title: 'Ask me@example.com', card_id: 0 }] };
   expect(translateAnswer(structuredClone(said))).toEqual(said);
+});
+
+it('reads the address of a Trello board and names what is loaded', () => {
+  expect(repositoryOf('https://trello.com/b/AbCd1234/shop?filter=a')).toEqual({ project: 'AbCd1234', server: 'trello', host: 'trello.com' });
+  expect(['https://trello.com/b/AbCd1234', ' AbCd1234 ', 'https://trello.com/c/AbCd1234/1', 'https://evil.example/trello.com/b/AbCd1234/'].map(boardOf)).toEqual(['AbCd1234', 'AbCd1234', 'https://trello.com/c/AbCd1234/1', 'https://evil.example/trello.com/b/AbCd1234/']);
+  const [github, trello] = [{ id: 1, kind: 'github' as const, host: 'github.com', project: 'a/b', folder: '.', has_key: false }, { id: 2, kind: 'trello' as const, host: 'trello.com', project: 'AbCd1234', folder: '.', has_key: true }];
+  expect(sourceName(trello)).toBe('Trello: AbCd1234');
+  expect([[], [github], [trello], [github, trello]].map(fetchLabel)).toEqual(['Get issues', 'Get issues', 'Get cards', 'Get issues or cards']);
+  expect([[], [trello], [trello, github]].map(hasRepository)).toEqual([false, false, true]);
+  expect([isTrello('https://trello.com/c/AbCd1234'), isTrello('https://trello.com.evil.example/c/1'), isTrello('')]).toEqual([true, false, false]);
+  expect(branchFor({ id: 1, title: 'Voucher', link: 'https://trello.com/c/AbCd1234' })).toBe('voucher');
+});
+
+it('asks Trello only for reading, with the key as data', () => {
+  expect(['0123456789abcdef0123456789abcdef', 'short', 'with space 0123456789', 'a&scope=write0123456789'].map(isTrelloKey)).toEqual([true, false, false, false]);
+  expect([isTrelloToken(`ATTA${'a'.repeat(72)}`), isTrelloToken('0123456789abcdef:0')]).toEqual([true, false]);
+  const url = new URL(trelloAsk('k&scope=write'));
+  expect(url.origin + url.pathname).toBe('https://trello.com/1/authorize');
+  expect(Object.fromEntries(url.searchParams)).toEqual({ expiration: 'never', scope: 'read', response_type: 'token', name: 'BulwarkCP', key: 'k&scope=write' });
 });

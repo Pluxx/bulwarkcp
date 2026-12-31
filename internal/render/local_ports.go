@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/vpn"
 )
 
 const (
@@ -43,6 +44,8 @@ type LocalPorts struct {
 	Reviewer int
 	// SSH has the ports of sshd, also those of a change that waits.
 	SSH []int
+	// VPN is the port of the VPN; 0: there is none.
+	VPN int
 }
 
 func (p LocalPorts) Tenants() []UIDRange { return mergeRanges(slices.Concat(p.Sites, p.Stacks)) }
@@ -71,7 +74,12 @@ func ofFamily(networks []netip.Prefix, v4 bool) string {
 
 // ServicePorts can't be owned by a tenant.
 func (p LocalPorts) ServicePorts() []int {
-	return p.withServices(false)
+	out := p.withServices(false)
+	if p.VPN > 0 {
+		out = append(out, p.VPN)
+		slices.Sort(out)
+	}
+	return slices.Compact(out)
 }
 
 // ClosedPorts can't even be reached by one. SSH is among them because bans leave out the server itself, so a site could guess
@@ -100,6 +108,9 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 		if slices.Contains(p.SSH, port.Port) {
 			return File{}, fmt.Errorf("port %d belongs to the SSH server", port.Port)
 		}
+		if port.Port == p.VPN {
+			return File{}, fmt.Errorf("port %d belongs to %s", port.Port, vpn.Owner)
+		}
 		if port.UID <= 0 || port.Protocol != "tcp" && port.Protocol != "udp" || port.Port < 1 || port.Port > 65535 {
 			return File{}, fmt.Errorf("not a port of a site or stack: %+v", port)
 		}
@@ -116,6 +127,9 @@ func LocalPortsFile(p LocalPorts) (File, error) {
 	}
 	if p.Reviewer < 0 {
 		return File{}, fmt.Errorf("not a user: %d", p.Reviewer)
+	}
+	if p.VPN < 0 || p.VPN > 65535 {
+		return File{}, fmt.Errorf("not a port: %d", p.VPN)
 	}
 	if p.StorageGID < 0 {
 		return File{}, fmt.Errorf("not a group: %d", p.StorageGID)

@@ -282,5 +282,5 @@ func syncSSHGuard(ctx context.Context) error {
 	if err := syncLocalPorts(ctx); err != nil {
 		return fmt.Errorf("keep sites and stacks off the SSH port: %w", err)
 	}
-	return nil
+	return restartVPN(ctx) // its rules let devices reach SSH
 }

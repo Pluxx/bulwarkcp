@@ -491,6 +491,7 @@ func Panel(in ops.PanelExposeIn, s Server, ldb bool) (File, error) {
 	if ip, err := netip.ParseAddr(name); err == nil && ip.Is6() {
 		name = "[" + name + "]" // as in the Host header
 	}
+	s.HTTP3 = false // who may open the panel goes by address, and a connection of QUIC may change its address later
 	content, err := execute("panel.tmpl", map[string]any{
 		"Server": s, "Name": name, "CertDir": ConfigDir + "certs/" + in.Certificate, "AllowIPs": in.AllowIPs, "LDB": ldb,
 	})

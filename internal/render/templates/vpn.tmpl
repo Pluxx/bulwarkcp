@@ -1,0 +1,79 @@
+# Managed by BulwarkCP; changes are overwritten. Reasons: ADR 052.
+# By name of the interface, so that the rules can be there before it.
+add table inet bulwarkcp_vpn
+delete table inet bulwarkcp_vpn
+table inet bulwarkcp_vpn {
+	# Has the interface while the panel's firewall is on, which then decides about the ports.
+	set firewall { type ifname; }
+
+	# Before conntrack, so that a forged packet can't use a connection either. Also on lo: no program here speaks for a device.
+	chain forged {
+		type filter hook prerouting priority raw; policy accept;
+		iifname "{{.Interface}}" accept
+		ip saddr {{.Network}} drop
+		ip daddr {{.Network}} drop
+		ip6 saddr {{.Network6}} drop
+		ip6 daddr {{.Network6}} drop
+	}
+	# Refused at once, so that programs take IPv4 and nothing goes past the tunnel.
+	chain no_ipv6 {
+		type filter hook prerouting priority filter; policy accept;
+		iifname "{{.Interface}}" meta nfproto ipv6 meta l4proto tcp reject with tcp reset
+		iifname "{{.Interface}}" meta nfproto ipv6 reject with icmpv6 type no-route
+	}
+	chain input {
+		type filter hook input priority filter - 5; policy accept;
+		iifname != "{{.Interface}}" accept
+		ct state related accept
+		fib daddr type != local drop
+		ip daddr != {{.Server}} ip daddr { {{.Closed}} } reject
+		iifname @firewall accept
+		icmp type echo-request accept
+		tcp dport { {{.Ports}} } accept
+		udp dport 443 accept
+		reject
+	}
+	# Towards devices only answers go out: no site, app or neighbour starts a connection to a phone.
+	chain output {
+		type filter hook output priority filter - 5; policy accept;
+		oifname != "{{.Interface}}" accept
+		jump answers
+		reject
+	}
+	chain answers {
+		ct direction reply accept
+		icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+		icmpv6 type { destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+	}
+	chain forward {
+		type filter hook forward priority filter - 5; policy accept;
+{{- if .Everything}}
+		iifname "{{.Interface}}" tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu
+		oifname "{{.Interface}}" tcp flags & (syn | rst) == syn tcp option maxseg size set rt mtu
+{{- end}}
+		iifname "{{.Interface}}" goto onwards
+		oifname "{{.Interface}}" goto back
+{{- if and .Everything (not .Shared)}}
+		meta nfproto ipv4 drop comment "Forwarding is on for the VPN alone"
+{{- end}}
+	}
+	chain back {
+		ct direction reply accept
+		drop
+	}
+	chain onwards {
+{{- if .Everything}}
+		ip saddr != { {{.Everything}} } reject
+		ip daddr { {{.Closed}} } reject
+		fib daddr type != unicast reject
+		tcp dport 25 reject
+		accept
+	}
+	chain addresses {
+		type nat hook postrouting priority srcnat; policy accept;
+		oifname != "{{.Interface}}" ip saddr {{.Network}} masquerade
+{{- else}}
+		reject
+{{- end}}
+	}
+}

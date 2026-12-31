@@ -177,12 +177,12 @@ test('issues become tasks after a repository was connected', async ({ page, star
   await issues.getByRole('checkbox', { name: /Password mail/ }).check();
   await issues.getByRole('checkbox', { name: 'Issue that moved elsewhere' }).check();
   await issues.getByRole('button', { name: 'Add 2 to the board' }).click();
-  await expect(issues.getByRole('alert')).toContainText('1 issue was added, then it stopped:This is no open issue that can be read here.');
+  await expect(issues.getByRole('alert')).toContainText('1 was added, then it stopped:This is no open issue that can be read here.');
   await expect(issues.getByRole('checkbox', { name: /Password mail/ })).toBeDisabled();
   await expectAccessible(page);
 
-  await issues.getByRole('button', { name: 'Connect another repository' }).click();
-  const connect = page.getByRole('dialog', { name: 'Connect a repository' });
+  await issues.getByRole('button', { name: 'Connect another one' }).click();
+  const connect = page.getByRole('dialog', { name: 'Connect GitHub, GitLab or Trello' });
   await expect(connect).toContainText('“Issues: read”');
   const address = connect.getByLabel('Repository');
   await address.pressSequentially('https://github.com/shop/website');
@@ -206,6 +206,50 @@ test('issues become tasks after a repository was connected', async ({ page, star
   await issues.getByRole('button', { name: 'Add 2 to the board' }).click();
   await expect(page.getByText('2 tasks are in “To do” now. None has started.')).toBeVisible();
   await expect(column(page, 'To do').getByRole('listitem').filter({ hasText: 'Returns' })).toContainText('Issue #126');
+});
+
+test('cards of a Trello board become tasks', async ({ page, start }) => {
+  await start({ board: '1' });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/coding/1/settings');
+  await page.getByRole('button', { name: 'Connect GitHub, GitLab or Trello' }).click();
+  const connect = page.getByRole('dialog', { name: 'Connect GitHub, GitLab or Trello' });
+  await connect.getByLabel('Repository').fill('https://trello.com/b/AbCd1234/shop');
+  await connect.getByLabel('Repository').blur();
+  await expect(connect.getByLabel('Where it is')).toHaveValue('trello');
+  await expect(connect.getByLabel('Address of the board')).toHaveValue('AbCd1234');
+  await expect(connect.getByLabel('Name of the server')).toHaveCount(0);
+  await expect(connect).toContainText('covers all boards of your account');
+  const ask = connect.getByRole('link', { name: /Get the token at Trello/ });
+  const [key, token] = [connect.getByRole('textbox', { name: 'API key' }), connect.getByRole('textbox', { name: 'Token' })];
+  await key.fill('too short');
+  await expect(ask).toHaveCount(0);
+  await connect.getByRole('button', { name: 'Connect', exact: true }).press('Enter');
+  await expect(key).toBeFocused();
+  await expect(key).toHaveAccessibleDescription(/without spaces/);
+  await key.fill(' 0123456789abcdef0123456789abcdef ');
+  await expect(ask).toHaveAttribute('href', 'https://trello.com/1/authorize?expiration=never&scope=read&response_type=token&name=BulwarkCP&key=0123456789abcdef0123456789abcdef');
+  await expect(ask).toHaveAttribute('rel', 'noopener noreferrer');
+  await expect(ask).toHaveAttribute('target', '_blank');
+  await token.fill('ATTA0123456789abcdef');
+  expect(await fits(page)).toBe(true);
+  await expectAccessible(page);
+  await connect.getByRole('button', { name: 'Connect', exact: true }).click();
+  await confirmIdentity(page);
+  await expect(page.getByText('Trello: AbCd1234').locator('..')).toContainText('with a key'); // the server takes it only as key:token
+
+  await page.goto('/coding/1/board');
+  await page.getByRole('button', { name: 'Get issues or cards' }).click();
+  const cards = page.getByRole('dialog', { name: 'Get issues or cards' });
+  await expect(cards.getByLabel('From')).toHaveValue(/\d+/);
+  await cards.getByRole('button', { name: 'Get cards' }).click();
+  await expect(cards.getByRole('list', { name: 'Cards' }).getByRole('listitem').first()).toContainText('Last changed:');
+  await expectAccessible(page);
+  await cards.getByRole('checkbox', { name: /Password mail/ }).check();
+  await cards.getByRole('button', { name: 'Add 1 to the board' }).click();
+  await expect(column(page, 'To do').getByRole('listitem').filter({ hasText: 'Password mail' })).toContainText('Trello card');
+  await task(page, 'Password mail lands in spam').click();
+  await expect(page.getByRole('dialog').getByRole('link', { name: /Open the card on Trello/ })).toHaveAttribute('href', 'https://trello.com/c/Card0130');
 });
 
 for (const theme of ['light', 'dark'] as const) {

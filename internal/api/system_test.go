@@ -372,16 +372,16 @@ func TestFirewallWarnings(t *testing.T) {
 		"through an SSH tunnel":   {rule(3306, 0, "tcp", `["10.0.0.0/8"]`), "127.0.0.1", ""},
 		"SSH number but over UDP": {rule(2222, 0, "udp", "[]"), caller, ""},
 	} {
-		got := strings.Join(firewallWarnings([]db.FirewallRule{c.rule}, []int{2222}, c.caller), "\n")
+		got := strings.Join(firewallWarnings([]db.FirewallRule{c.rule}, []int{2222}, c.caller, netip.Prefix{}), "\n")
 		if (c.says == "") != (got == "") || !strings.Contains(got, c.says) {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
 	both := []db.FirewallRule{rule(2222, 0, "tcp", `["10.0.0.0/8"]`), rule(2000, 3000, "tcp", "[]")}
-	if got := strings.Join(firewallWarnings(both, []int{2222}, caller), "\n"); !strings.Contains(got, "doesn't limit SSH, because another rule") {
+	if got := strings.Join(firewallWarnings(both, []int{2222}, caller, netip.Prefix{}), "\n"); !strings.Contains(got, "doesn't limit SSH, because another rule") {
 		t.Errorf("two rules for SSH: %q", got)
 	}
-	if got := firewallWarnings(nil, nil, caller); len(got) != 1 {
+	if got := firewallWarnings(nil, nil, caller, netip.Prefix{}); len(got) != 1 {
 		t.Errorf("no SSH server: %v", got)
 	}
 }

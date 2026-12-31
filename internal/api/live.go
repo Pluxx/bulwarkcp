@@ -284,6 +284,11 @@ func (s *Server) SetFeature(ctx context.Context, in apigen.SetFeatureRequestObje
 		title = "Switch on "
 	}
 	note(ctx, "enabled", in.Body.Enabled)
+	if !in.Body.Enabled && name == "vpn" {
+		if err := s.notThroughVPN(ctx, "Switching it off"); err != nil {
+			return nil, err
+		}
+	}
 	if !in.Body.Enabled && name == "databases" {
 		if err := databasesGone(ctx, s.Store.Queries); err != nil {
 			return nil, err

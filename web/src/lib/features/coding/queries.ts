@@ -10,7 +10,11 @@ export type Console = Schemas['CodingConsole'];
 
 export const codingOptions = () => queryOptions({ queryKey: keys.coding, queryFn: () => ok(api.GET('/coding')) });
 
+export const studioOptions = () => queryOptions({ queryKey: keys.studio, queryFn: () => ok(api.GET('/coding/studio')) });
+
 export const reviewerOptions = (id: number) => queryOptions({ queryKey: keys.workspaceReviewer(id), queryFn: () => ok(api.GET('/coding/workspaces/{id}/reviewer', { params: { path: { id } } })) });
+
+export const helpersOptions = (id: number) => queryOptions({ queryKey: keys.workspaceHelpers(id), queryFn: () => ok(api.GET('/coding/workspaces/{id}/helpers', { params: { path: { id } } })) });
 
 export const boardOptions = (workspace: number) => queryOptions({ queryKey: keys.boards.one(workspace), queryFn: () => ok(api.GET('/coding/workspaces/{id}/board', { params: { path: { id: workspace } } })) });
 

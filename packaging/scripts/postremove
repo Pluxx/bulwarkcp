@@ -11,7 +11,7 @@ if [ "$1" = remove ] && [ -e $kept ]; then
         mv $kept $agent
         echo "BulwarkCP is removed. The sites, their scheduled commands, Docker stacks and the firewall go on, also after a restart."
         echo "$agent stays for them."
-        echo "Nobody does this any more: renew certificates, make backups, install updates, watch the server. SSH into sites and LDB are off."
+        echo "Nobody does this any more: renew certificates, make backups, install updates, watch the server. SSH into sites, LDB and the VPN are off."
         echo "Installing the package again brings everything back."
     else
         rm -f $kept
@@ -41,6 +41,7 @@ if [ "$1" = purge ]; then
     rm -f /var/lib/bulwarkcp-countries # loaded again when it is needed
     rm -rf /run/bulwarkcp # made by the agent
     rm -rf /var/log/bulwarkcp # the log of what the panel did
+    rm -rf /etc/bulwarkcp/vpn # the key of the VPN, which ended with the package
     # Sites in /srv, their certificates and the key stay: deleting them must be a decision, not a side effect.
     cat <<'TXT'
 Kept, because sites and the firewall use it:

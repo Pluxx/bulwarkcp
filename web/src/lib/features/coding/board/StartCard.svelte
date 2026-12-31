@@ -16,12 +16,12 @@
   import TextField from '#lib/ui/TextField.svelte';
   import { awake, cardOptions, consoleName, isReady, repositoriesOptions, toolName, type Coding, type Workspace } from '../queries.ts';
   import { refreshBoard, removeCard, sleepConsole } from './actions.ts';
-  import { agentsIn, branchFor, holderOf, httpsLink, issueNumber, type Card } from './board.ts';
+  import { agentsIn, branchFor, holderOf, httpsLink, isTrello, issueNumber, type Card } from './board.ts';
   import TaskText from './TaskText.svelte';
 
   const t = messages('coding.board.start', {
-    task: 'This is what the agent gets', foreign: 'Somebody else wrote this text.', foreignText: 'It comes from an issue, and the agent takes it for your task. Read all of it before you start.', issue: 'Open issue {number}', newTab: '(opens in a new tab)',
-    hidden: 'The issue has parts that its own page doesn’t show. You see them here: look for orders that don’t belong to the task.', cut: 'The issue was too long, so its end is missing here and for the agent.',
+    task: 'This is what the agent gets', foreign: 'Somebody else wrote this text.', foreignAny: 'It comes from an issue or a Trello card, and the agent takes it for your task. Read all of it before you start.', issue: 'Open issue {number}', trello: 'Open the card on Trello', newTab: '(opens in a new tab)',
+    hiddenAny: 'The text has parts that its own page doesn’t show. You see them here: look for orders that don’t belong to the task.', cutAny: 'The text was too long, so its end is missing here and for the agent.',
     pi: 'Pi runs every command without asking. If this text tells it to do harm, nobody stops it.',
     where: '{agent} begins a new conversation in the folder “{folder}”.', whereAll: '{agent} begins a new conversation in the folder of all projects.', point: 'Its console makes a restore point at the start, if the folder is a Git project and quick to read.',
     held: 'The task “{title}” has this folder until it is finished or put back.', busy: 'An agent is awake in this folder already, and two would change the same files.', heldBranch: 'With a branch of its own, this one can start now.',
@@ -97,11 +97,11 @@
           {const link = $derived(httpsLink(card.link))}
           <Notice type="warning">
             <p class="font-semibold">{t('foreign')}</p>
-            <p>{t('foreignText')} {#if link}<a class="link" href={link} target="_blank" rel="noopener noreferrer">{t('issue', { number: `#${issueNumber(link)}` })} <span class="sr-only">{t('newTab')}</span></a>{/if}</p>
+            <p>{t('foreignAny')} {#if link}<a class="link" href={link} target="_blank" rel="noopener noreferrer">{isTrello(link) ? t('trello') : t('issue', { number: `#${issueNumber(link)}` })} <span class="sr-only">{t('newTab')}</span></a>{/if}</p>
             {#if card.hidden || card.cut || UNASKED.includes(card.tool)}
               <ul class="mt-1.5 grid list-disc gap-1 ps-4">
-                {#if card.hidden}<li class="font-semibold">{t('hidden')}</li>{/if}
-                {#if card.cut}<li>{t('cut')}</li>{/if}
+                {#if card.hidden}<li class="font-semibold">{t('hiddenAny')}</li>{/if}
+                {#if card.cut}<li>{t('cutAny')}</li>{/if}
                 {#if UNASKED.includes(card.tool)}<li class="font-semibold">{t('pi')}</li>{/if}
               </ul>
             {/if}

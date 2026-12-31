@@ -19,6 +19,8 @@ const PAGES: [string, string, Start?][] = [
   ['board of tasks', '/coding/1/board', { board: '1' }],
   ['settings with a board', '/coding/1/settings', { board: '1' }],
   ['board switched off', '/coding/1/board'],
+  ['studio', '/coding/studio', { board: '1' }],
+  ['studio switched off', '/coding/studio', { features: 'none' }],
   ['docker switched off', '/docker', { features: 'none' }],
   ['not found', '/nothing/here'],
 ];
