@@ -4446,12 +4446,9 @@ class VPNClient:
     def connect(self, file):
         values = dict(line.split(" = ", 1) for line in file.splitlines() if " = " in line)
         self.address = values["Address"].split("/")[0]
-        path = pathlib.Path(f"/run/{self.name}.wg")
-        path.touch(mode=0o600)
-        path.write_text("\n".join(line for line in file.splitlines() if not re.match("Address|DNS|MTU", line)) + "\n")
         sh("ip", "-n", self.name, "link", "add", "wg0", "type", "wireguard")
-        self.run("wg", "setconf", "wg0", str(path))
-        path.unlink()
+        plain = "\n".join(line for line in file.splitlines() if not re.match("Address|DNS|MTU", line)) + "\n"
+        sh("ip", "netns", "exec", self.name, "wg", "setconf", "wg0", "/dev/stdin", input=plain)  # AppArmor lets it read few files
         self.run("wg", "set", "wg0", "fwmark", "7")
         for address in values["Address"].split(", "):
             sh("ip", "-n", self.name, "address", "add", address, "dev", "wg0")
