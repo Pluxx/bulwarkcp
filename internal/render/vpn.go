@@ -31,6 +31,8 @@ type VPNRules struct {
 	// Everything are the numbers of the devices that reach the internet through the server; empty: nothing is forwarded.
 	Everything []int
 	SSH        []int
+	// Mapped are public addresses that somebody in front of this server maps to it. A device asks for the panel there, by its usual name.
+	Mapped []netip.Addr
 	// Uplink is the interface that forwards for the VPN alone; empty while somebody else has switched on forwarding for the whole server.
 	Uplink string
 }
@@ -57,9 +59,16 @@ func VPNRulesFile(r VPNRules) (File, error) {
 		}
 		ports = append(ports, strconv.Itoa(p))
 	}
+	mapped := []string{}
+	for _, a := range r.Mapped {
+		if !a.Is4() || !vpn.Public(a) {
+			return File{}, fmt.Errorf("not a public IPv4 address: %s", a)
+		}
+		mapped = append(mapped, a.String())
+	}
 	content, err := execute("vpn.tmpl", map[string]any{
 		"Interface": vpn.Interface, "Network": r.Network, "Network6": vpn.Network6(r.Network), "Server": vpn.Server(r.Network),
-		"Closed": ofFamily(validate.ClosedNetworks, true), "Everything": strings.Join(addresses, ", "), "Ports": strings.Join(ports, ", "), "Uplink": r.Uplink,
+		"Closed": ofFamily(validate.ClosedNetworks, true), "Everything": strings.Join(addresses, ", "), "Ports": strings.Join(ports, ", "), "Uplink": r.Uplink, "Mapped": strings.Join(mapped, ", "),
 	})
 	return File{Path: VPNRulesPath, Content: content, Mode: 0o600}, err
 }

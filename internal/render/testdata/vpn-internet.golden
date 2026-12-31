@@ -22,6 +22,12 @@ table inet bulwarkcp_vpn {
 		iifname "bcp-vpn" meta nfproto ipv6 meta l4proto tcp reject with tcp reset
 		iifname "bcp-vpn" meta nfproto ipv6 reject with icmpv6 type no-route
 	}
+	# These addresses lead to this server but aren't on it. Sent on, a packet would come back from the provider as a stranger's, if at all.
+	chain mapped {
+		type nat hook prerouting priority dstnat; policy accept;
+		iifname "bcp-vpn" ip daddr { 9.9.9.10 } tcp dport { 22, 80, 222, 443, 844 } dnat ip to 10.77.0.1
+		iifname "bcp-vpn" ip daddr { 9.9.9.10 } udp dport 443 dnat ip to 10.77.0.1
+	}
 	chain input {
 		type filter hook input priority filter - 5; policy accept;
 		iifname != "bcp-vpn" accept

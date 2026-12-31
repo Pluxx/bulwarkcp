@@ -3114,6 +3114,7 @@ func (e UserUpdateRole) Valid() bool {
 
 // Defines values for VpnWarnings.
 const (
+	AddressUnknown VpnWarnings = "address_unknown"
 	ForwardDropped VpnWarnings = "forward_dropped"
 	NetworkTaken   VpnWarnings = "network_taken"
 	OtherRoute     VpnWarnings = "other_route"
@@ -3123,6 +3124,8 @@ const (
 // Valid indicates whether the value is a known member of the VpnWarnings enum.
 func (e VpnWarnings) Valid() bool {
 	switch e {
+	case AddressUnknown:
+		return true
 	case ForwardDropped:
 		return true
 	case NetworkTaken:

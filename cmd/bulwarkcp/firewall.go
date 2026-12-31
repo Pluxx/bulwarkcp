@@ -15,6 +15,7 @@ import (
 	"bulwarkcp/internal/jobs"
 	"bulwarkcp/internal/metrics"
 	"bulwarkcp/internal/store/db"
+	"bulwarkcp/internal/vpn"
 )
 
 // alwaysOpen are the ports that every version of the firewall leaves open besides SSH. The last two are for DHCP, which has rules of its own.
@@ -96,7 +97,7 @@ func lockOut(ssh ops.SSHShowOut, rules []db.FirewallRule, listeners []metrics.Li
 	return ""
 }
 
-// hasVPN finds the interfaces of WireGuard, OpenVPN and the like.
+// hasVPN finds the interfaces of WireGuard, OpenVPN and the like. That of the panel is no doubt: its port opens together with the firewall.
 func hasVPN(root string) bool {
 	tunnels, _ := filepath.Glob(filepath.Join(root, "sys/class/net/*/tun_flags")) // the pattern is valid
 	if len(tunnels) > 0 {
@@ -104,6 +105,9 @@ func hasVPN(root string) bool {
 	}
 	devices, _ := filepath.Glob(filepath.Join(root, "sys/class/net/*/uevent"))
 	return slices.ContainsFunc(devices, func(file string) bool {
+		if filepath.Base(filepath.Dir(file)) == vpn.Interface {
+			return false
+		}
 		about, _ := os.ReadFile(file)
 		return bytes.Contains(about, []byte("DEVTYPE=wireguard"))
 	})

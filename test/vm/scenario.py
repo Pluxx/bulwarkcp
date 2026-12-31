@@ -4456,6 +4456,11 @@ class VPNClient:
         for family in ("-4", "-6"):
             sh("ip", "-n", self.name, family, "rule", "add", "not", "fwmark", "7", "table", "7")
 
+    def disconnect(self):
+        sh("ip", "-n", self.name, "link", "delete", "wg0")
+        for family in ("-4", "-6"):
+            sh("ip", "-n", self.name, family, "rule", "delete", "not", "fwmark", "7", "table", "7")
+
     def run(self, *args, check=True):
         return sh("ip", "netns", "exec", self.name, *args, check=check)
 
@@ -4583,9 +4588,19 @@ def vpn():
         owner.job("DELETE", f"/vpn/devices/{second['id']}")
         assert laptop.code("https://panel.test/", *panel)[0] == "000" and "10.77.0.3" not in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()
         assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403")
-        sh("ip", "-n", "laptop", "link", "delete", "wg0")
-        for family in ("-4", "-6"):
-            sh("ip", "-n", "laptop", family, "rule", "delete", "not", "fwmark", "7", "table", "7")
+        laptop.disconnect()
+
+        # The provider maps a public address to this server, which has only a private one.
+        owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"server_ips": ["9.9.9.10"]})
+        assert not owner.call("GET", "/vpn")["warnings"]
+        third = vpn_device("Behind NAT", False)
+        assert "9.9.9.10/32" in third["config"], "the way to the panel leads past the VPN"
+        laptop.connect(third["config"])
+        by_name = ["--resolve", "panel.test:443:9.9.9.10"]
+        assert laptop.code("https://panel.test/", *by_name)[0] not in ("000", "403")
+        owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"server_ips": []})
+        owner.job("DELETE", f"/vpn/devices/{third['id']}")
+        laptop.disconnect()
 
         # The internet, for those who may. "world" is the way there from now on.
         sh("ip", "route", "replace", "default", "via", world.outside)
@@ -4631,14 +4646,11 @@ def vpn():
         # The list of the panel takes no address of the VPN.
         wrong = owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"panel_ips": ["198.51.100.1/32", "10.77.0.2"]}, want=422)
         assert wrong["field"] == "panel_ips", wrong
-        # HTTP/2 writes the files of nginx again.
-        phone_in = lambda: phone.code("https://panel.test/", *panel)[0] not in ("000", "403")
+        # A change of the protocols writes the files of nginx again.
         now = owner.call("GET", "/settings")
-        owner.call("PUT", "/settings", now | {"http2": not now["http2"]})
-        until(lambda: ("http2 on" in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()) != now["http2"], 60)
-        assert phone_in(), "devices have lost the panel"
-        owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"http2": now["http2"]})
-        until(lambda: ("http2 on" in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()) == now["http2"], 60)
+        for on in (False, True):
+            owner.job("PUT", "/settings", now | {"http2": on, "http3": on})
+            assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403"), "devices have lost the panel"
 
         # Off leaves nothing. The key goes with the last device.
         owner.job("PUT", "/features/vpn", {"enabled": False})

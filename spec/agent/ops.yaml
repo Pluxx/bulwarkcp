@@ -1254,6 +1254,7 @@ ops:
       port: {type: int, min: 1024, max: 65535}
       internet: {type: bool} # devices reach the internet through the server
       devices: {type: "[]VPNDevice", max_items: 50}
+      addresses: {type: "[]string", rule: IP, max_items: 11, optional: true, doc: Public IPv4 addresses that a router or the provider maps to this server}
     output:
       network: {type: string}
       public_key: {type: string}

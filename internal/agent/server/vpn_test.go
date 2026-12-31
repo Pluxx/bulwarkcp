@@ -407,6 +407,21 @@ func TestCheckVPNDevices(t *testing.T) {
 	}
 }
 
+func TestVPNMappedAddresses(t *testing.T) {
+	own := []netip.Addr{netip.MustParseAddr("8.8.4.4")}
+	if got := mappedAddresses([]string{"8.8.4.4", "9.9.9.10", "9.9.9.10"}, own); len(got) != 1 || got[0].String() != "9.9.9.10" {
+		t.Error(got)
+	}
+	if err := checkVPNAddresses([]string{"9.9.9.10"}); err != nil {
+		t.Error(err)
+	}
+	for _, bad := range []string{"", "10.0.0.5", "127.0.0.1", "169.254.169.254", "0.0.0.0", "2a01:4f8::1", "::ffff:9.9.9.10", "9.9.9.10/32", "9.9.9.10\n"} {
+		if checkVPNAddresses([]string{bad}) == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+}
+
 func TestVPNPortInRules(t *testing.T) {
 	// The comment of a rule that a person wrote looks like the line of the VPN.
 	rules, err := renderFirewall([]ops.FirewallRule{{Port: 4000, Protocol: "udp", Comment: "VPN of the panel"}}, []uint16{22}, nil)

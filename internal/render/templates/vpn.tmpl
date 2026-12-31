@@ -21,6 +21,14 @@ table inet bulwarkcp_vpn {
 		iifname "{{.Interface}}" meta nfproto ipv6 meta l4proto tcp reject with tcp reset
 		iifname "{{.Interface}}" meta nfproto ipv6 reject with icmpv6 type no-route
 	}
+{{- if .Mapped}}
+	# These addresses lead to this server but aren't on it. Sent on, a packet would come back from the provider as a stranger's, if at all.
+	chain mapped {
+		type nat hook prerouting priority dstnat; policy accept;
+		iifname "{{.Interface}}" ip daddr { {{.Mapped}} } tcp dport { {{.Ports}} } dnat ip to {{.Server}}
+		iifname "{{.Interface}}" ip daddr { {{.Mapped}} } udp dport 443 dnat ip to {{.Server}}
+	}
+{{- end}}
 	chain input {
 		type filter hook input priority filter - 5; policy accept;
 		iifname != "{{.Interface}}" accept

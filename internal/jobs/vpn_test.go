@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/netip"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -232,6 +233,17 @@ func TestPanelStaysClosedForTheVPN(t *testing.T) {
 	flags := agent.inputs("panel.expose", "vpn")
 	if last := flags[len(flags)-1]; last == true {
 		t.Error("devices are let in again:", flags)
+	}
+}
+
+func TestVPNKnowsMappedAddresses(t *testing.T) {
+	r, agent := vpnRun(t)
+	setJSON(t, r, SettingServerIPs, `["9.9.9.10","2a01:4f8::1","9.9.9.10"]`)
+	if err := switchOn(t.Context(), r, vpnFeature); err != nil {
+		t.Fatal(err)
+	}
+	if got := agent.inputs("vpn.apply", "addresses"); len(got) != 1 || !reflect.DeepEqual(got[0], []any{"9.9.9.10"}) {
+		t.Error(got)
 	}
 }
 

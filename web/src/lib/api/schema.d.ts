@@ -9345,7 +9345,7 @@ export interface components {
              * @description Device through which this request came; 0: none
              */
             current: number;
-            warnings: ("forward_dropped" | "port_closed" | "network_taken" | "other_route")[];
+            warnings: ("forward_dropped" | "port_closed" | "network_taken" | "other_route" | "address_unknown")[];
             devices: components["schemas"]["VpnDevice"][];
         };
         VpnInput: {

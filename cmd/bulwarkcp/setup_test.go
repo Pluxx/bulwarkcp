@@ -215,14 +215,14 @@ func TestFirewallLocksNobodyOut(t *testing.T) {
 }
 
 func TestFindsVPNs(t *testing.T) {
-	for file, want := range map[string]bool{"eth0/uevent": false, "wg0/uevent": true, "tun0/tun_flags": true} {
+	for file, want := range map[string]bool{"eth0/uevent": false, "wg0/uevent": true, "tun0/tun_flags": true, "bcp-vpn/uevent": false} {
 		root := t.TempDir()
 		path := filepath.Join(root, "sys/class/net", file)
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)
 		}
 		content := "INTERFACE=eth0\n"
-		if want {
+		if want || file == "bcp-vpn/uevent" {
 			content = "DEVTYPE=wireguard\nINTERFACE=wg0\n"
 		}
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {

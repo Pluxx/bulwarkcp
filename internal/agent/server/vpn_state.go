@@ -155,6 +155,16 @@ func checkVPNDevices(devices []ops.VPNDevice) error {
 	return nil
 }
 
+// checkVPNAddresses: what devices send there comes to this server instead.
+func checkVPNAddresses(list []string) error {
+	for _, text := range list {
+		if a, err := netip.ParseAddr(text); err != nil || !a.Is4() || !vpn.Public(a) {
+			return proto.Errorf("invalid", "%q is not a public IPv4 address", text)
+		}
+	}
+	return nil
+}
+
 // checkVPNPort refuses a port that somebody has. Both protocols count: a site must not be able to answer from it, see local-ports.tmpl.
 func checkVPNPort(port int, ssh []int, claims portClaims, udp string) error {
 	if service, ok := validate.ServicePortIn(port, port); ok {

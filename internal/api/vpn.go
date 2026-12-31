@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -95,6 +96,15 @@ func (s *Server) GetVpn(ctx context.Context, _ apigen.GetVpnRequestObject) (apig
 	if out.Endpoint, err = s.vpnEndpoint(ctx, settings, status); err != nil {
 		return nil, err
 	}
+	if panel.Hostname != "" && status.Network != "" {
+		unknown, err := s.addressUnknown(ctx, status)
+		if err != nil {
+			return nil, err
+		}
+		if unknown {
+			out.Warnings = append(out.Warnings, apigen.AddressUnknown)
+		}
+	}
 	for _, row := range rows {
 		if row.Host == current {
 			out.Current = row.ID
@@ -115,6 +125,15 @@ func vpnDeviceOut(row db.VpnDevice, status ops.VpnStatusOut) apigen.VpnDevice {
 		}
 	}
 	return out
+}
+
+// addressUnknown: devices would look for the panel past the VPN, where it is closed for them.
+func (s *Server) addressUnknown(ctx context.Context, status ops.VpnStatusOut) (bool, error) {
+	known, err := jobs.KnownAddresses(ctx, s.Store)
+	if err != nil {
+		return false, err
+	}
+	return len(known) == 0 && !slices.ContainsFunc(parseAddresses(status.Addresses), netip.Addr.Is4), nil
 }
 
 // vpnEndpoint is what somebody entered, else the name of the panel, else a public address of the server.
@@ -298,7 +317,14 @@ func (s *Server) newVPNClient(ctx context.Context, settings jobs.VPNSettings) (v
 	if err != nil {
 		return vpn.Client{}, err
 	}
-	return vpn.Client{ServerKey: status.PublicKey, Network: network, DNS: dns, Endpoint: endpoint, Port: settings.Port, ServerAddresses: parseAddresses(status.Addresses)}, nil
+	mapped, err := jobs.KnownAddresses(ctx, s.Store)
+	if err != nil {
+		return vpn.Client{}, err
+	}
+	addresses := slices.DeleteFunc(mapped, func(a string) bool { return slices.Contains(status.Addresses, a) })
+	return vpn.Client{
+		ServerKey: status.PublicKey, Network: network, DNS: dns, Endpoint: endpoint, Port: settings.Port, ServerAddresses: parseAddresses(append(addresses, status.Addresses...)),
+	}, nil
 }
 
 func newVPNKeys() (private, public, preshared string, err error) {

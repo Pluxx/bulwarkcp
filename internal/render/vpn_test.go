@@ -18,7 +18,7 @@ func TestVPNFiles(t *testing.T) {
 	golden(t, "vpn-units", units)
 	for name, in := range map[string]VPNRules{
 		"vpn-server-only": {Network: vpnNetwork, SSH: []int{22}},
-		"vpn-internet":    {Network: vpnNetwork, Everything: []int{7, 2}, SSH: []int{222, 22, 443}, Uplink: "eth0"},
+		"vpn-internet":    {Network: vpnNetwork, Everything: []int{7, 2}, SSH: []int{222, 22, 443}, Uplink: "eth0", Mapped: []netip.Addr{netip.MustParseAddr("9.9.9.10")}},
 		"vpn-with-docker": {Network: vpnNetwork, Everything: []int{2}},
 	} {
 		file, err := VPNRulesFile(in)
@@ -51,17 +51,19 @@ func TestVPNTakesItsPortBeforeAnySite(t *testing.T) {
 
 func TestVPNRulesRefuseNonsense(t *testing.T) {
 	for name, in := range map[string]VPNRules{
-		"no network":       {},
-		"a public network": {Network: netip.MustParsePrefix("9.9.9.0/24")},
-		"a wide network":   {Network: netip.MustParsePrefix("10.0.0.0/8")},
-		"not its start":    {Network: netip.MustParsePrefix("10.77.0.5/24")},
-		"IPv6":             {Network: netip.MustParsePrefix("fd00::/24")},
-		"the server":       {Network: vpnNetwork, Everything: []int{1}},
-		"another network":  {Network: vpnNetwork, Everything: []int{256}},
-		"port":             {Network: vpnNetwork, SSH: []int{0}},
-		"a quote":          {Network: vpnNetwork, Uplink: `eth0" accept`},
-		"all interfaces":   {Network: vpnNetwork, Uplink: "eth*"},
-		"a new line":       {Network: vpnNetwork, Uplink: "eth0\n"},
+		"no network":        {},
+		"a public network":  {Network: netip.MustParsePrefix("9.9.9.0/24")},
+		"a wide network":    {Network: netip.MustParsePrefix("10.0.0.0/8")},
+		"not its start":     {Network: netip.MustParsePrefix("10.77.0.5/24")},
+		"IPv6":              {Network: netip.MustParsePrefix("fd00::/24")},
+		"the server":        {Network: vpnNetwork, Everything: []int{1}},
+		"another network":   {Network: vpnNetwork, Everything: []int{256}},
+		"port":              {Network: vpnNetwork, SSH: []int{0}},
+		"a private address": {Network: vpnNetwork, Mapped: []netip.Addr{netip.MustParseAddr("10.0.0.5")}},
+		"an IPv6 address":   {Network: vpnNetwork, Mapped: []netip.Addr{netip.MustParseAddr("2a01:4f8::1")}},
+		"a quote":           {Network: vpnNetwork, Uplink: `eth0" accept`},
+		"all interfaces":    {Network: vpnNetwork, Uplink: "eth*"},
+		"a new line":        {Network: vpnNetwork, Uplink: "eth0\n"},
 	} {
 		if file, err := VPNRulesFile(in); err == nil {
 			t.Errorf("%s was accepted:\n%s", name, file.Content)

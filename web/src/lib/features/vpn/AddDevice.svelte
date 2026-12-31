@@ -114,7 +114,7 @@
           <div class="flex flex-col items-center gap-1 px-4 py-8 text-center">
             <span class="chip chip-success size-11"><Icon name="check" /></span>
             <h3 class="mt-2 text-[15px] font-semibold">{t('connected', { name: name.trim() })}</h3>
-            <p class="max-w-md text-[13px] text-muted">{t(vpn.panel ? 'connectedPanel' : 'connectedText')}</p>
+            <p class="max-w-md text-[13px] text-muted">{t(vpn.panel && !vpn.warnings.includes('address_unknown') ? 'connectedPanel' : 'connectedText')}</p>
           </div>
         {:else if failed === undefined}
           <p class="flex items-center gap-2 text-[13px] text-muted"><Icon name="circle-dashed" />{t(looking ? 'connecting' : 'later')}</p>

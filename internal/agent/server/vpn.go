@@ -30,6 +30,9 @@ func (a *Agent) VpnApply(ctx context.Context, in ops.VpnApplyIn) (out ops.VpnApp
 	if err := checkVPNDevices(in.Devices); err != nil {
 		return out, err
 	}
+	if err := checkVPNAddresses(in.Addresses); err != nil {
+		return out, err
+	}
 	before, err := readVPN()
 	if err != nil {
 		return out, err

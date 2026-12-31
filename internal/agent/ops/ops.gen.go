@@ -3934,9 +3934,10 @@ type FirewallShowOut struct {
 }
 
 type VpnApplyIn struct {
-	Port     int         `json:"port"`
-	Internet bool        `json:"internet"`
-	Devices  []VPNDevice `json:"devices"`
+	Port      int         `json:"port"`
+	Internet  bool        `json:"internet"`
+	Devices   []VPNDevice `json:"devices"`
+	Addresses []string    `json:"addresses,omitempty"`
 }
 
 func (v VpnApplyIn) Validate() error {
@@ -3952,6 +3953,14 @@ func (v VpnApplyIn) Validate() error {
 	for _, x := range v.Devices {
 		if err := x.Validate(); err != nil {
 			return validate.Wrap("devices", err)
+		}
+	}
+	if n := len(v.Addresses); n < 0 || n > 11 {
+		return validate.Errorf("addresses", "wrong number of entries")
+	}
+	for _, x := range v.Addresses {
+		if err := validate.IP(x); err != nil {
+			return validate.Wrap("addresses", err)
 		}
 	}
 	return nil

@@ -234,7 +234,7 @@ func (k vpnKernel) bringUp(ctx context.Context, state ops.VpnApplyIn, server vpn
 			return err
 		}
 	}
-	wanted := render.VPNRules{Network: server.Network, Everything: onwards, SSH: sshports.Read()}
+	wanted := render.VPNRules{Network: server.Network, Everything: onwards, SSH: sshports.Read(), Mapped: mappedAddresses(state.Addresses, publicAddresses())}
 	if len(onwards) > 0 && k.read(forwardAll) != "1" && (k.read(forwardingOf(uplink)) != "1" || slices.Contains(strings.Fields(k.read(vpnForwarding)), uplink)) {
 		wanted.Uplink = uplink // forwards for the VPN alone
 	}
@@ -440,6 +440,16 @@ func otherNetworks(routes []route) (out []netip.Prefix) {
 	for _, r := range routes {
 		if r.to.Bits() > 0 && r.device != vpn.Interface {
 			out = append(out, r.to)
+		}
+	}
+	return out
+}
+
+// mappedAddresses are those that don't stand on an interface of this server.
+func mappedAddresses(known []string, own []netip.Addr) (out []netip.Addr) {
+	for _, text := range known {
+		if a, err := netip.ParseAddr(text); err == nil && !slices.Contains(own, a) && !slices.Contains(out, a) {
+			out = append(out, a)
 		}
 	}
 	return out

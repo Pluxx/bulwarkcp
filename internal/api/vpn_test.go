@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -302,6 +303,23 @@ func TestPanelSettingsThroughVPN(t *testing.T) {
 	}
 	if code, _ := put("198.51.100.9", "203.0.113.7"); code != 422 {
 		t.Error("a stranger to the list locks themselves out:", code)
+	}
+}
+
+// A server in a cloud network has only private addresses, and the provider maps a public one to it.
+func TestVPNBehindNAT(t *testing.T) {
+	a, agent := newVPNAPI(t)
+	agent.set("vpn.status", ops.VpnStatusOut{Up: true, Network: "10.77.0.0/24", PublicKey: vpnServerKey})
+	owner := a.as(auth.RoleOwner)
+	if got := fmt.Sprint(owner.want(200, "", "GET", "/vpn", nil)["warnings"]); !strings.Contains(got, "address_unknown") {
+		t.Error("nobody says that the panel can't be reached:", got)
+	}
+	a.setting(jobs.SettingServerIPs, `["10.0.0.5","9.9.9.10","2a01:4f8::1"]`)
+	if got := fmt.Sprint(owner.want(200, "", "GET", "/vpn", nil)["warnings"]); strings.Contains(got, "address_unknown") {
+		t.Error(got)
+	}
+	if got := owner.want(201, "", "POST", "/vpn/devices", map[string]any{"name": "Phone", "everything": false})["config"].(string); !strings.Contains(got, "AllowedIPs = 10.77.0.1/32, 9.9.9.10/32\n") {
+		t.Error("the way to the panel leads past the VPN:", got)
 	}
 }
 

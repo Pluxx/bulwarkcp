@@ -180,7 +180,11 @@ func applyVPN(ctx context.Context, r *Run, settings VPNSettings, without int64) 
 	if err != nil {
 		return err
 	}
-	out, err := r.Agent.VpnApply(ctx, ops.VpnApplyIn{Port: settings.Port, Internet: settings.Internet, Devices: devices})
+	addresses, err := KnownAddresses(ctx, r.Store)
+	if err != nil {
+		return err
+	}
+	out, err := r.Agent.VpnApply(ctx, ops.VpnApplyIn{Port: settings.Port, Internet: settings.Internet, Devices: devices, Addresses: addresses})
 	if err != nil {
 		return err
 	}
@@ -307,6 +311,22 @@ func ServerPublicAddress(ctx context.Context, s *store.Store) (netip.Addr, error
 		return netip.Addr{}, err
 	}
 	return FirstPublic(append(slices.Clone(known.Configured), known.LookedUp)), nil
+}
+
+// KnownAddresses are the public IPv4 addresses that lead to this server by the settings or a look-up. Behind a router or in a cloud network
+// none of them is on an interface.
+func KnownAddresses(ctx context.Context, s *store.Store) ([]string, error) {
+	known, err := ServerDNS(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	out := []string{}
+	for _, a := range append(slices.Clone(known.Configured), known.LookedUp) {
+		if a.Is4() && vpn.Public(a) && !slices.Contains(out, a.String()) {
+			out = append(out, a.String())
+		}
+	}
+	return out, nil
 }
 
 // FirstPublic prefers IPv4, which more networks have.

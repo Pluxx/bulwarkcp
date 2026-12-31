@@ -11922,7 +11922,7 @@ components:
         endpoint: {type: string, description: 'Name or address that devices connect to. Empty: the panel knows none'}
         up: {type: boolean}
         current: {type: integer, format: int64, description: 'Device through which this request came; 0: none'}
-        warnings: {type: array, items: {type: string, enum: [forward_dropped, port_closed, network_taken, other_route]}}
+        warnings: {type: array, items: {type: string, enum: [forward_dropped, port_closed, network_taken, other_route, address_unknown]}}
         devices: {type: array, items: {$ref: '#/components/schemas/VpnDevice'}}
     VpnInput:
       type: object

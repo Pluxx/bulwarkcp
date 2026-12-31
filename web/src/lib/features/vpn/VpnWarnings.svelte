@@ -11,6 +11,7 @@
     ufw: 'If it is ufw:', docker: 'If it is Docker, again after each restart of the server:',
     network_taken: 'Another network of this server has the same addresses', network_takenText: 'Both use {network}, so devices may not reach the server. Delete all devices, then switch the VPN off and on again under Settings, Features: it takes a free network, and you add the devices again.',
     other_route: 'Answers to devices take a wrong way', other_routeText: 'Another program on this server, often a second VPN, sends them elsewhere. Look at the routes it sets for {network}, or stop it, and check again.',
+    address_unknown: 'Devices won’t reach the panel by its name', address_unknownText: 'This server has no public IPv4 address of its own, as behind a router or in some cloud networks, and the panel doesn’t know which one leads here. Enter it under Settings, “Public addresses of this server”. Then delete the devices and add them again. Until then, use the SSH tunnel.',
     again: 'Check again',
   });
   let { vpn, checking, oncheck }: { vpn: Vpn; checking: boolean; oncheck: () => void } = $props();
