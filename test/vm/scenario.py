@@ -2758,6 +2758,8 @@ def board():
     git("commit", "-q", "-m", "first")
     (shop / "a.txt").write_text("2\n")
 
+    with open("/etc/hosts", "a") as file:  # early, as names are remembered for some seconds
+        file.write("127.0.0.1 code.board.test\n")
     card = {"title": "/quit", "text": "Say hello", "tool": "pi", "folder": "shop"}
     owner.call("POST", base + "/cards", card, want=409)
     owner.call("PUT", base + "/board", {"enabled": True}, want=204)
@@ -2791,8 +2793,6 @@ def board():
     for wanted in (1, 0):  # the second time it is there already
         got = owner.call("POST", f"/coding/sources/{source}/cards", {"numbers": [one["number"]], "tool": "pi"})
         assert got == {"added": wanted, "problem": ""}, got
-    with open("/etc/hosts", "a") as file:
-        file.write("127.0.0.1 code.board.test\n")
     inside = connect("a/b", "code.board.test", "key-of-the-board")
     refused = owner.call("POST", f"/coding/sources/{inside}/issues", want=409)
     assert "inside the server" in str(refused), refused
