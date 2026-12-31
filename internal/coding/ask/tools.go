@@ -2,7 +2,8 @@ package ask
 
 import (
 	"encoding/json"
-	"regexp"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"bulwarkcp/internal/agent/exec"
@@ -15,9 +16,12 @@ const (
 	folderVariable = "BCP_ASK_FOLDER"
 	// server is the name of our functions. It is ours alone, so that a person's own server doesn't take its place.
 	server = "bcp_project"
+	// pluginServer is its name inside of our plugin for Antigravity.
+	pluginServer = "bcp-project_" + server
 
-	// Both belong to root. The second one has nothing but a plugin with our functions, the only way into Antigravity besides its home folder.
+	// All belong to root. The third one has nothing but a plugin with our functions, the only way into Antigravity besides its home folder.
 	emptyFolder  = "/usr/lib/bulwarkcp/coding/ask/empty"
+	configFolder = "/usr/lib/bulwarkcp/coding/ask/config" // with an empty folder "opencode", which OpenCode would make otherwise
 	pluginFolder = "/usr/lib/bulwarkcp/coding/ask/antigravity"
 	piExtension  = "/usr/lib/bulwarkcp/coding/ask/pi.js"
 
@@ -42,27 +46,12 @@ var commands = map[string]func(run) exec.Cmd{
 	"claude-code": claude, "codex": codex, "opencode": opencode, "antigravity": antigravity, "mistral-vibe": vibe, "pi": pi,
 }
 
-// forget deletes the conversation of a tool that has no option to keep none.
-func forget(tool string, r run, said string) (c exec.Cmd, needed bool) {
-	switch tool {
-	case "opencode":
-		c = opencode(r)
-		c.Args = []string{"session", "delete", "--standalone", r.session}
-	case "antigravity":
-		id := conversation.FindStringSubmatch(said)
-		if id == nil {
-			return c, false
-		}
-		c = antigravity(r)
-		c.Args = []string{"conversations", "clean", "--yes", id[1]}
-	default:
-		return c, false
-	}
-	c.Stdin = nil
-	return c, true
+// forget deletes the conversation of OpenCode, which has no option to keep none.
+func forget(r run) exec.Cmd {
+	c := opencode(r)
+	c.Args, c.Stdin = []string{"session", "delete", "--standalone", r.session}, nil
+	return c
 }
-
-var conversation = regexp.MustCompile(`"conversation_id":"([0-9a-f-]{36})"`)
 
 func (r run) withModel(option string, args ...string) []string {
 	if r.model != "" {
@@ -78,7 +67,7 @@ func claude(r run) exec.Cmd {
 		Args: r.withModel("--model",
 			"-p", "--tools", "", "--permission-prompts", "none", "--allowedTools", "mcp__"+server+"__*", "--setting-sources", "", "--settings", `{"disableAllHooks":true}`,
 			"--strict-mcp-config", "--mcp-config", servers, "--no-session-persistence", "--output-format", "text", "--max-turns", maxTurns),
-		Env: []string{"DISABLE_UPDATES=1", "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1", "CLAUDE_CODE_MAX_RETRIES=2"},
+		Env: []string{"DISABLE_UPDATES=1", "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1", "CLAUDE_CODE_MAX_RETRIES=2", "CLAUDE_CODE_TMPDIR=" + r.scratch},
 	}
 }
 
@@ -89,7 +78,7 @@ var codexOff = []string{
 }
 
 func codex(r run) exec.Cmd {
-	args := []string{"exec", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--skip-git-repo-check", "--color", "never", "-s", "read-only", "-C", emptyFolder}
+	args := []string{"exec", "--json", "--ignore-user-config", "--ignore-rules", "--ephemeral", "--skip-git-repo-check", "--color", "never", "-s", "read-only", "-C", emptyFolder}
 	for _, setting := range []string{
 		`approval_policy="never"`, `web_search="disabled"`, "project_doc_max_bytes=0", "check_for_update_on_startup=false", "analytics.enabled=false", "feedback.enabled=false",
 		`history.persistence="none"`, "agents.enabled=false",
@@ -115,22 +104,44 @@ func opencode(r run) exec.Cmd {
 		Bin: exec.OpenCode, Dir: emptyFolder, Stdin: strings.NewReader(r.question),
 		Args: r.withModel("--model", "run", "--standalone", "--title", "Question", "--archived", "--session", r.session, "--agent", "helper"),
 		Env: []string{ // the sign-in is in the data folder, which stays that of the workspace
-			"XDG_CONFIG_HOME=" + r.scratch, "OPENCODE_CONFIG_CONTENT=" + settings, "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_CONFIG_PROJECT_DISABLE=1",
+			"XDG_CONFIG_HOME=" + configFolder, "OPENCODE_CONFIG_CONTENT=" + settings, "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_CONFIG_PROJECT_DISABLE=1",
 			"OPENCODE_DISABLE_PROJECT_CONFIG=1", "OPENCODE_DISABLE_CLAUDE_CODE=1", "NODE_USE_SYSTEM_CA=1",
 		},
 	}
 }
 
+const antigravityFolder = ".gemini/antigravity-cli"
+
+// antigravityHome has the sign-in and nothing else: there is no option to leave out the servers, plugins and instructions of the person,
+// or to keep no conversation. Only single files are links. In a new home Antigravity moves what it finds in this folder to another place,
+// so behind a link to the whole folder it would take the settings of the person away.
+func (r run) antigravityHome() error {
+	folder := filepath.Join(r.scratch, antigravityFolder)
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return err
+	}
+	for _, name := range []string{"antigravity-oauth-token", "settings.json", "installation_id"} {
+		file := filepath.Join(r.home, antigravityFolder, name)
+		if _, err := os.Stat(file); err != nil {
+			continue
+		}
+		if err := os.Symlink(file, filepath.Join(folder, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func antigravity(r run) exec.Cmd {
 	settings := inJSON(object{"permissions": object{
-		"allow": []string{"mcp(bcp-project_" + server + "/*)"},
+		"allow": []string{"mcp(" + pluginServer + "/*)"},
 		"deny":  []string{"command(*)", "write_file(*)", "read_file(*)", "read_url(*)", "execute_url(*)", "download_url(*)", "unsandboxed(*)"},
 	}})
 	return exec.Cmd{
 		Bin: exec.Antigravity, Dir: pluginFolder,
 		Stdin: strings.NewReader(inJSON(object{"event": "user", "message": object{"role": "user", "content": r.question}}) + "\n"),
 		Args:  r.withModel("--model", "--no-server", "--disable-slash-commands", "--settings", settings, "--input-format", "stream-json", "--output-format", "stream-json", "--print="),
-		Env:   []string{"AGY_CLI_DISABLE_AUTO_UPDATE=1"},
+		Env:   []string{"AGY_CLI_DISABLE_AUTO_UPDATE=1", "HOME=" + r.scratch},
 	}
 }
 
@@ -150,8 +161,8 @@ func vibe(r run) exec.Cmd {
 func pi(r run) exec.Cmd {
 	return exec.Cmd{
 		Bin: exec.Pi, Dir: emptyFolder, Stdin: strings.NewReader(r.question),
-		Args: r.withModel("--model", "--no-session", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve", "--no-extensions",
-			"-e", "builtin:mcp", "-e", piExtension, "--tools", "mcp__"+server+"__*", "-p"),
+		Args: r.withModel("--model", "--mode", "json", "--no-session", "--no-skills", "--no-prompt-templates", "--no-themes", "--no-context-files", "--no-approve", "--no-extensions",
+			"-e", piExtension, "--tools", server+"_*", "-p"),
 		Env: []string{"PI_SKIP_VERSION_CHECK=1", "NODE_USE_SYSTEM_CA=1"},
 	}
 }

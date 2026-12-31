@@ -192,6 +192,9 @@ func (s *server) walk(folder string, each func(name string, size int64) error) e
 	if folder = inside(folder); folder == "" {
 		folder = "."
 	}
+	if s.save == nil && !s.shown(folder) {
+		return errors.New("This folder isn't there, or it isn't shown to other agents because of its name.") //nolint:staticcheck // for the model
+	}
 	return fs.WalkDir(s.root.FS(), folder, func(name string, d fs.DirEntry, err error) error {
 		if err != nil && name == folder {
 			return errors.New("This folder can't be read.") //nolint:staticcheck // for the model

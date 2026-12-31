@@ -17,7 +17,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/coding"
 	"bulwarkcp/internal/coding/reviewtools"
 )
@@ -69,8 +68,12 @@ func Here() (Room, error) {
 
 func (r Room) home() string { return r.dir + "/home" }
 
+// own is where everything of a question lies. The temporary folder of the agent that asks would be wrong: commands in its sandbox can
+// write there, and the asked tool would take what they put there as its settings, outside of that sandbox.
+func (r Room) own(name string) string { return filepath.Join(r.home(), ".consoles", name) }
+
 // meter counts what the asked agent reads. There is one question at a time.
-func (r Room) meter() reviewtools.Meter { return reviewtools.Meter(r.home() + "/.consoles/asking") }
+func (r Room) meter() reviewtools.Meter { return reviewtools.Meter(r.own("asking")) }
 
 func (r Room) helpers() ([]Helper, error) {
 	text, err := os.ReadFile(filepath.Join(r.dir, ListName))
@@ -100,6 +103,9 @@ func describe(helpers []Helper) string {
 func Run(ctx context.Context, r Room, args []string, question io.Reader, out io.Writer) error {
 	if len(args) == 1 && args[0] == filesMode {
 		return serveFiles(r, question, out)
+	}
+	if len(args) == 1 && args[0] == gateMode {
+		return gate(question, out)
 	}
 	helpers, err := r.helpers()
 	if err != nil {
@@ -190,16 +196,20 @@ func readQuestion(from io.Reader) (string, error) {
 	return string(text), nil
 }
 
-// plain makes the answer safe to show in a terminal.
+// plain makes the answer safe to show in a terminal, and hides nothing in it.
 func plain(text string) string {
-	text = strings.TrimSpace(exec.Printable(strings.ToValidUTF8(text, "")))
+	text = strings.TrimSpace(coding.Visible(text))
 	if len(text) <= maxAnswer {
 		return text
 	}
 	return strings.ToValidUTF8(text[:maxAnswer], "") + "\n… cut here, as the answer was longer than 60 KB."
 }
 
-const filesMode = "files"
+// No helper can have such a name.
+const (
+	filesMode = "--files"
+	gateMode  = "--gate"
+)
 
 // serveFiles is started by the tool that was asked. The folder is checked again, because the environment is anybody's.
 func serveFiles(r Room, in io.Reader, out io.Writer) error {

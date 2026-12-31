@@ -184,7 +184,7 @@ func TestClosedFoldersDontEndTheSearch(t *testing.T) {
 
 func TestProjectHidesSecrets(t *testing.T) {
 	folder := t.TempDir()
-	for _, name := range []string{"shop.py", ".env", "sub/.env.local", ".claude/settings.json", "id_rsa", "node_modules/a/index.js"} {
+	for _, name := range []string{"shop.py", ".env", "sub/.env.local", ".claude/settings.json", "id_rsa", "node_modules/a/index.js", ".git/config", ".git/refs/heads/secret-name"} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(folder, name)), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -192,7 +192,7 @@ func TestProjectHidesSecrets(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, to := range map[string]string{"harmless.txt": ".env", "settings": ".claude", "again.py": "shop.py"} {
+	for name, to := range map[string]string{"harmless.txt": ".env", "settings": ".claude", "again.py": "shop.py", "vcs": ".git", "same": "sub", "here": "."} {
 		if err := os.Symlink(to, filepath.Join(folder, name)); err != nil {
 			t.Fatal(err)
 		}
@@ -226,6 +226,19 @@ func TestProjectHidesSecrets(t *testing.T) {
 	}
 	if got := call("search", `{"pattern":"NEEDLE","folder":".claude"}`); strings.Contains(got, "NEEDLE\"") || strings.Contains(got, "settings.json") {
 		t.Error(got)
+	}
+	for _, name := range []string{"vcs", "./vcs/", "vcs/refs", "sub/../vcs", "settings", ".git", "here/.git", "here/vcs", "missing"} {
+		for _, with := range []string{`{"folder":%q}`, `{"folder":%q,"pattern":"NEEDLE"}`} {
+			function := map[bool]string{true: "search", false: "list_files"}[strings.Contains(with, "pattern")]
+			if got := call(function, fmt.Sprintf(with, name)); !strings.Contains(got, `"isError":true`) || strings.Contains(got, "config") || strings.Contains(got, "secret-name") || strings.Contains(got, "NEEDLE") {
+				t.Errorf("%s of %s: %s", function, name, got)
+			}
+		}
+	}
+	for _, name := range []string{"sub", "same", "here", "."} {
+		if got := call("list_files", fmt.Sprintf(`{"folder":%q}`, name)); strings.Contains(got, `"isError":true`) || strings.Contains(got, "env") || strings.Contains(got, "config") {
+			t.Errorf("%s: %s", name, got)
+		}
 	}
 	if got := call("report", `{"findings":[]}`); !strings.Contains(got, "no such function") {
 		t.Error(got)

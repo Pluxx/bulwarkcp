@@ -1233,6 +1233,7 @@
  "Open the sign-in page for every address",
  "OpenAI (GPT)",
  "OpenAI chat completions",
+ "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.",
  "Opening the panel at {0}",
  "Opening {0}",
  "Operations in progress at this moment.",

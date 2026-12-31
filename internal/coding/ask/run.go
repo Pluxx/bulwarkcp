@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -37,10 +36,24 @@ var keys = map[string]*regexp.Regexp{
 	"codex":        regexp.MustCompile(`^(OPENAI|CODEX)_API_KEY$`),
 	"antigravity":  regexp.MustCompile(`^GEMINI_API_KEY$`),
 	"mistral-vibe": regexp.MustCompile(`^MISTRAL_API_KEY$`),
-	"opencode":     anyKey, "pi": anyKey,
 }
 
-var anyKey = regexp.MustCompile(`^[A-Z0-9_]+_(API_KEY|AUTH_TOKEN|OAUTH_TOKEN)$`)
+// keysOf: a tool for models of all companies gets the key of the one that it asks, and never those of others.
+func keysOf(h Helper) *regexp.Regexp {
+	if one, ok := keys[h.Tool]; ok {
+		return one
+	}
+	return regexp.MustCompile("^" + regexp.QuoteMeta(h.keyVariable()) + "$")
+}
+
+// keyVariable is empty for a tool of one company.
+func (h Helper) keyVariable() string {
+	if tool, _ := coding.Find(h.Tool); !tool.AnyModel {
+		return ""
+	}
+	company, _, _ := strings.Cut(h.Model, "/")
+	return coding.KeyVariable(company)
+}
 
 const (
 	maxVariable = 64 << 10
@@ -48,13 +61,14 @@ const (
 )
 
 // variables are read from their files and not taken from the agent that asks, which may have changed them.
-func (r Room) variables(tool string) (env []string) {
+func (r Room) variables(h Helper) (env []string) {
+	wanted := keysOf(h)
 	files, err := os.ReadDir(filepath.Join(r.home(), ".variables"))
 	if err != nil {
 		return nil
 	}
 	for _, file := range files {
-		if !file.Type().IsRegular() || !keys[tool].MatchString(file.Name()) {
+		if !file.Type().IsRegular() || !wanted.MatchString(file.Name()) {
 			continue
 		}
 		value, err := os.ReadFile(filepath.Join(r.home(), ".variables", file.Name()))
@@ -65,18 +79,39 @@ func (r Room) variables(tool string) (env []string) {
 	return env
 }
 
-func (r Room) run(ctx context.Context, h Helper, folder, question string) (string, error) {
-	scratch, err := os.MkdirTemp("", "bcp-ask-")
+const scratchName = "ask-"
+
+// scratch is a private folder for one question. There is one at a time, so others were left by a crash.
+func (r Room) scratch() (string, error) {
+	if info, err := os.Lstat(r.own("")); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("%s isn't a folder", r.own(""))
+	}
+	old, err := filepath.Glob(r.own(scratchName + "*"))
 	if err != nil {
 		return "", err
 	}
+	for _, dir := range old {
+		if err := os.RemoveAll(dir); err != nil {
+			return "", err
+		}
+	}
+	return os.MkdirTemp(r.own(""), scratchName)
+}
+
+func (r Room) run(ctx context.Context, h Helper, folder, question string) (string, error) {
+	scratch, err := r.scratch()
+	if err != nil {
+		return "", fmt.Errorf("prepare a folder for the question: %w", err)
+	}
 	defer os.RemoveAll(scratch)
 	with := run{home: r.home(), folder: folder, scratch: scratch, model: h.Model, question: task + question + "\n", session: "ses_" + rand.Text()}
-	common := slices.Concat([]string{"HOME=" + r.home(), "TMPDIR=" + scratch, helperMarker + "=1", folderVariable + "=" + folder}, r.variables(h.Tool))
-	c := commands[h.Tool](with)
-	c.Env = slices.Concat(common, c.Env)
-	said, problems := &tail{max: 1 << 20}, &tail{max: 16 << 10}
-	c.Stdout, c.Stderr = said, problems
+	if h.Tool == "antigravity" {
+		if err := with.antigravityHome(); err != nil {
+			return "", fmt.Errorf("prepare a home folder for the question: %w", err)
+		}
+	}
+	variables := r.variables(h)
+	common := slices.Concat([]string{"HOME=" + r.home(), "TMPDIR=" + scratch, helperMarker + "=1", folderVariable + "=" + folder}, variables)
 	// What a tool leaves behind becomes a child of this program and can be ended, too.
 	if err := unix.Prctl(unix.PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0); err != nil {
 		return "", err
@@ -84,46 +119,40 @@ func (r Room) run(ctx context.Context, h Helper, folder, question string) (strin
 	var over atomic.Bool
 	reading, stop := context.WithCancel(ctx)
 	defer stop()
-	ignore, err := r.meter().Watch(func() { over.Store(true); stop() })
+	enough := func() { over.Store(true); stop() }
+	ignore, err := r.meter().Watch(enough)
 	if err != nil {
 		return "", err
 	}
 	defer ignore()
+	said, problems := output{tool: h.Tool, enough: enough}, &tail{max: 16 << 10}
+	c := commands[h.Tool](with)
+	c.Env, c.Stdout, c.Stderr = slices.Concat(common, c.Env), said.writer(), problems
 	_, failed := exec.Run(reading, c)
 	endChildren()
-	if c, needed := forget(h.Tool, with, said.text()); needed {
+	if h.Tool == "opencode" { // the conversation lies under the empty folder, so nobody goes on with it if this fails
+		c := forget(with)
 		c.Env = slices.Concat(common, c.Env)
 		shortly, stop := context.WithTimeout(context.WithoutCancel(ctx), forgetting)
-		_, _ = exec.Run(shortly, c) // it lies under the empty folder, where nobody goes on with it
-		stop()
+		defer stop()
+		_, _ = exec.Run(shortly, c)
 		endChildren()
-		if h.Tool == "antigravity" { // it leaves its log of the conversation
-			r.dropLog(c.Args[len(c.Args)-1])
-		}
 	}
 	if ctx.Err() != nil {
 		return "", errors.New("the question was stopped")
 	}
 	if over.Load() {
-		return "", problemf("The other agent read as much as it may and came to no answer. Ask something narrower, or go on without it.")
+		return "", problemf("The other agent worked as long as it may and came to no answer. Ask something narrower, or go on without it.")
 	}
-	text, reason := said.text(), problems.text()
-	if h.Tool == "antigravity" {
-		text, reason = antigravityAnswer(text, reason)
-	}
-	if text = plain(text); failed == nil && text != "" {
+	text := plain(said.answer())
+	if failed == nil && said.problem == "" && text != "" {
 		return text, nil
 	}
-	return "", explain(h.Tool, text+"\n"+reason)
-}
-
-func (r Room) dropLog(conversation string) {
-	root, err := os.OpenRoot(r.home())
-	if err != nil {
-		return
+	why := text + "\n" + problems.text()
+	if !strings.Contains(why, said.problem) {
+		why += "\n" + said.problem
 	}
-	defer root.Close()
-	_ = root.RemoveAll(".gemini/antigravity-cli/brain/" + conversation)
+	return "", explain(h, len(variables) > 0, why)
 }
 
 // tail keeps the end of the output: the last words of a tool are its answer or its problem.
@@ -142,39 +171,23 @@ func (t *tail) Write(p []byte) (int, error) {
 
 func (t *tail) text() string { return string(t.kept[max(0, len(t.kept)-t.max):]) }
 
-// antigravityAnswer: in its other form of output the answer and what it does stand side by side.
-func antigravityAnswer(events, problems string) (text, reason string) {
-	for line := range strings.Lines(events) {
-		var e struct {
-			Event  string
-			Result struct{ Status, Response, Error string }
-		}
-		if json.Unmarshal([]byte(line), &e) != nil || e.Event != "result" {
-			continue
-		}
-		if e.Result.Status == "ERROR" || e.Result.Error != "" {
-			return "", problems + "\n" + e.Result.Error
-		}
-		text = e.Result.Response
-	}
-	return text, problems
-}
-
 var (
 	signedOut = regexp.MustCompile(`(?i)\b401\b|not (logged|signed) in|log ?in|sign in|authenticat|unauthori[sz]ed|(invalid|incorrect|missing|no) (x-)?api[ _-]?key|api key (not|is)|missing [A-Z_]+_API_KEY|_API_KEY environment variable is not set|model unavailable`)
 	exhausted = regexp.MustCompile(`(?i)\b(429|402)\b|usage limit|rate limit|quota|credit|too many requests`)
 )
 
 // explain says what the agent that asked can tell its person.
-func explain(id, said string) error {
-	tool, _ := coding.Find(id)
-	said = strings.TrimSpace(exec.Printable(said))
+func explain(h Helper, hasKey bool, said string) error {
+	tool, _ := coding.Find(h.Tool)
+	said = strings.TrimSpace(coding.Visible(said))
 	if len(said) > 600 {
 		said = "…" + strings.ToValidUTF8(said[len(said)-600:], "")
 	}
-	switch {
+	switch company, _, _ := strings.Cut(h.Model, "/"); {
 	case exhausted.MatchString(said):
 		return problemf("%s gave no answer: its plan or key has nothing left for now. Go on without it.\n%s", tool.Name, said)
+	case signedOut.MatchString(said) && tool.AnyModel && !hasKey:
+		return problemf("%s gave no answer: it has no sign-in for %s in this workspace. A person has to sign in there in a console once, or save the variable %s in the settings of the workspace. Go on without it.\n%s", tool.Name, company, h.keyVariable(), said)
 	case signedOut.MatchString(said):
 		return problemf("%s gave no answer: it isn't signed in in this workspace. A person has to open it in a console once and sign in. Go on without it.\n%s", tool.Name, said)
 	}

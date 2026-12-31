@@ -1,6 +1,9 @@
 package coding
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Reviewer says how a tool may check the work of others, see ADR 049.
 type Reviewer struct {
@@ -17,6 +20,21 @@ type Reviewer struct {
 }
 
 var anyProvider = []string{"anthropic", "openai", "google", "mistral", "deepseek", "openrouter", "opencode", "opencode-go"}
+
+// keyVariables are where Pi and OpenCode look for the key of a company, if its name doesn't say it.
+var keyVariables = map[string]string{
+	"google": "GEMINI_API_KEY", "opencode-go": "OPENCODE_API_KEY", "moonshotai": "MOONSHOT_API_KEY", "moonshotai-cn": "MOONSHOT_API_KEY",
+	"kimi-coding": "KIMI_API_KEY", "kimi-for-coding": "KIMI_API_KEY", "vercel": "AI_GATEWAY_API_KEY", "vercel-ai-gateway": "AI_GATEWAY_API_KEY",
+	"huggingface": "HF_TOKEN", "togetherai": "TOGETHER_API_KEY", "fireworks-ai": "FIREWORKS_API_KEY",
+}
+
+// KeyVariable is the variable that Pi and OpenCode read the key of a company from.
+func KeyVariable(provider string) string {
+	if name, ok := keyVariables[provider]; ok {
+		return name
+	}
+	return strings.ToUpper(strings.ReplaceAll(provider, "-", "_")) + "_API_KEY"
+}
 
 // Reviewers has the names of the models from the documentation of the vendors, December 2026.
 var Reviewers = []Reviewer{

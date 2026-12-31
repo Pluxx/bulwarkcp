@@ -1,0 +1,1 @@
+{ "only-ours": { "PreToolUse": [{ "matcher": "*", "hooks": [{ "type": "command", "command": "/usr/lib/bulwarkcp/coding/bcp-ask --gate", "timeout": 10 }] }] } }
