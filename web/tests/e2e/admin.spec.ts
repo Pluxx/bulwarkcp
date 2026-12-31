@@ -127,8 +127,12 @@ test('audit log: filter, details, older entries', async ({ page, start }) => {
   await expect(page.getByRole('row').nth(1)).toContainText('Deploy script');
   await page.getByRole('button', { name: 'Create API token' }).first().click();
   await expect(dialog(page)).toContainText('hsts');
+  await expect(dialog(page)).toContainText(/198\.51\.100\.24\s*Germany/);
   await expectAccessible(page);
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('row').nth(1).getByRole('img', { name: 'Germany' })).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.getByRole('row').nth(1).getByRole('img', { name: 'Germany' })).toBeVisible();
   await page.getByRole('searchbox').fill('nothing like this');
   await expect(page.getByText('Nothing matches the filter')).toBeVisible();
 });

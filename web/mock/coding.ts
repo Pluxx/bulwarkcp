@@ -204,7 +204,7 @@ export const codingHandlers = {
   getReview(call): S['Review'] {
     const { job, folder, answers } = reviewerOf(call);
     const wanted = call.query.get('folder') ?? '';
-    const none = { at: 0, model: '', seconds: 0, cost_cents: 0, files: 0, left_out: 0, cut: false, findings: [] };
+    const none = { at: 0, tool: '', model: '', seconds: 0, cost_cents: 0, files: 0, left_out: 0, cut: false, findings: [] };
     return { ...none, ...answers.get(wanted), job_id: folder === wanted && runs(call.world, job) ? job : 0 };
   },
   startReview(call) {
@@ -215,7 +215,7 @@ export const codingHandlers = {
     if (runs(world, reviewer.job)) throw new MockError(409, 'conflict', 'A review is running already. There is only one at a time on this server.');
     if (reviewer.used >= reviewer.set.daily) throw new MockError(409, 'conflict', `The reviewer has reached its ${reviewer.set.daily} checks for today. You can raise the limit in the workspace settings.`);
     const { changes } = gitOf(call).status;
-    const onDone = () => void reviewer.answers.set(folder, { at: world.now(), model: reviewer.set.model, seconds: 48, cost_cents: reviewer.set.tool === 'claude-code' ? 34 : 0, files: 42, left_out: 3, cut: false, findings: changes.length ? FINDINGS : [] });
+    const onDone = () => void reviewer.answers.set(folder, { at: world.now(), tool: reviewer.set.tool, model: reviewer.set.model, seconds: 48, cost_cents: reviewer.set.tool === 'claude-code' ? 34 : 0, files: 42, left_out: 3, cut: false, findings: changes.length ? FINDINGS : [] });
     const refused = reviewer.key === 'refused' && 'The API key was refused. Enter a new one in the workspace settings.';
     const started = startJob(world, 'coding.review', `Check ${folder} in demo`, { pace: 500, onDone, ...(refused && { fails: refused }) });
     Object.assign(reviewer, { used: reviewer.used + 1, job: started.job_id, folder });

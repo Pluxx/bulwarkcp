@@ -1671,7 +1671,8 @@
    "uses": "需要：{cost}",
    "adds": "安装：{packages}",
    "find": "查找功能",
-   "none": "没有匹配的功能。"
+   "none": "没有匹配的功能。",
+   "offMap": "地图和审计日志中的国旗将消失，国家列表将从此服务器删除。"
   },
   "settings.general": {
    "security": "安全",
@@ -3403,7 +3404,9 @@
    "aboutWords": "版本 新闻 发布 变更 许可证 changelog",
    "about": "关于和更新日志",
    "drives": "我的云盘",
-   "drivesWords": "google drive onedrive 连接 文件 云盘"
+   "drivesWords": "google drive onedrive 连接 文件 云盘",
+   "attacks": "攻击地图",
+   "attacksWords": "世界 国家 国旗 来源 黑客 地图 world countries flags map"
   },
   "palette.site": {
    "logs": "日志",
@@ -3650,7 +3653,8 @@
    "title": "安全",
    "audit": "审计日志",
    "checks": "检查",
-   "ssh": "SSH"
+   "ssh": "SSH",
+   "attacks": "攻击地图"
   },
   "settings": {
    "title": "设置",
@@ -6946,6 +6950,68 @@
    "sleepTitle": "要让此控制台休眠吗？",
    "sleepText": "其中运行的内容会立即结束。文件会保留，打开控制台后智能体会继续对话。",
    "sleep": "休眠"
+  },
+  "flag": {
+   "unknown": "未知国家"
+  },
+  "security.attacks": {
+   "title": "攻击地图",
+   "total": "来自 {count} 个国家的 {attempts} 次尝试",
+   "single": "来自 1 个国家的 1 次尝试",
+   "nowhere": "来自未知国家的 {count} 次尝试",
+   "replay": "曲线重现这段时间的次数，并非实时。",
+   "noCurves": "没有服务器位置时，地图不显示曲线。",
+   "period": "时间范围",
+   "hour": "1 小时",
+   "day": "24 小时",
+   "week": "7 天",
+   "place": "服务器位置",
+   "pause": "暂停",
+   "play": "播放",
+   "map": "世界地图，曲线从攻击者所在国家指向此服务器。下方表格包含相同的数字。",
+   "none": "没有人尝试入侵",
+   "noneText": "这段时间的日志中没有登录失败，也没有漏洞扫描。",
+   "noneTextNoWeb": "这段时间的日志中没有登录失败。",
+   "preparing": "国家列表尚未就绪",
+   "retry": "重试",
+   "firewall": "打开防火墙",
+   "noWeb": "网站漏洞扫描未计入，因为此服务器上的 fail2ban 没有阻止它们。可在“防火墙”的“已阻止的地址”中开启。",
+   "cut": "这段时间的日志超过了面板一次读取的长度，实际数字更高。",
+   "source": "打开此页面时从日志读取，不会保存。国家表示网络的注册地，而不是人所在的位置。"
+  },
+  "security.attacks.countries": {
+   "title": "国家",
+   "country": "国家",
+   "share": "占比",
+   "attempts": "尝试次数",
+   "unknown": "未知国家",
+   "ssh": "SSH：{number}",
+   "panel": "面板：{number}",
+   "web": "漏洞：{number}",
+   "all": "再显示 {count} 个国家",
+   "fewer": "收起"
+  },
+  "security.attacks.place": {
+   "how": "在地图上点击服务器所在的位置，或输入其坐标。",
+   "unknown": "面板无法确定此服务器的位置。",
+   "help": "您的主机服务商可以告诉您数据中心的位置。该位置只保存在此服务器上。",
+   "lat": "纬度",
+   "lon": "经度",
+   "range": "请输入 {from} 到 {to} 之间的数字。",
+   "save": "保存位置",
+   "cancel": "取消",
+   "saved": "服务器位置已保存"
+  },
+  "security.attacks.sources": {
+   "title": "最活跃的地址",
+   "address": "地址",
+   "what": "类型",
+   "attempts": "尝试次数"
+  },
+  "security.attacks.kinds": {
+   "ssh": "SSH 登录",
+   "panel": "面板登录",
+   "web": "网站漏洞扫描"
   }
  },
  "server": {
@@ -10086,7 +10152,6 @@
   "Waiting, because many drives are in use": "正在等待，因为使用中的云盘很多",
   "A review is running already. There is only one at a time on this server.": "已有一次审查正在进行。此服务器同一时间只能进行一次。",
   "Check the changes in {0}": "审查 {0} 中的更改",
-  "Choose one of the tools and models, and limits in the given range.": "请选择一个程序和模型，并输入允许范围内的上限。",
   "Copying the project for the reviewer": "正在为审查员复制项目",
   "Enter the API key.": "请输入 API 密钥。",
   "Findings: {0}": "发现：{0}",
@@ -10134,6 +10199,26 @@
   "This task has started. Finish it or put it back first.": "此任务已开始。请先完成或放回。",
   "This task was changed or started meanwhile. Look at it again.": "此任务在此期间已更改或已开始。请重新查看。",
   "Use up to 19000 bytes of text without control characters.": "请使用不超过 19000 字节且不含控制字符的文字。",
-  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "此智能体的控制台有一个尚未开始的首个任务。请先打开该控制台，或将其删除。"
+  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "此智能体的控制台有一个尚未开始的首个任务。请先打开该控制台，或将其删除。",
+  "A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.": "一张世界地图，显示陌生人从哪些国家尝试登录或扫描您网站的漏洞，并在审计日志中显示国旗。在此服务器上根据自身日志统计，不会向任何地方发送地址。",
+  "Attack map": "攻击地图",
+  "Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.": "没有常驻运行的内容。打开地图时需要几秒钟，并占用几 MB 磁盘空间。",
+  "Choose 1, 24 or 168 hours.": "请选择 1、24 或 168 小时。",
+  "Delete the list of countries": "删除国家列表",
+  "Load the list of countries: {0}": "加载国家列表：{0}",
+  "Loading the list of the five address registries": "正在加载五个地址注册机构的列表",
+  "Refresh the list of countries": "更新国家列表",
+  "The latitude must be between -60 and 84.": "纬度必须在 -60 到 84 之间。",
+  "The longitude must be between -180 and 180.": "经度必须在 -180 到 180 之间。",
+  "The list of countries could not be loaded; the job says why. Check that this server reaches ftp.ripe.net, then switch the attack map off and on again. Otherwise the panel tries again within a few hours.": "无法加载国家列表，原因见任务。请检查此服务器能否连接 ftp.ripe.net，然后关闭并重新开启攻击地图。否则面板会在几小时内重试。",
+  "The list of countries is still being loaded. This takes about a minute.": "国家列表仍在加载，大约需要一分钟。",
+  "{0} networks": "{0} 个网络",
+  "Choose a tool, whose model it uses if it works with any, and a model by the name that its provider gives it.": "请选择工具；如果它支持多个提供商，请选择模型提供商，并使用提供商给出的名称填写模型。",
+  "Choose limits in the given range.": "请在给定范围内选择限额。",
+  "Claude Code takes sonnet, haiku, opus or a full name that begins with claude-": "Claude Code 可使用 sonnet、haiku、opus 或以 claude- 开头的完整名称",
+  "The model came to an end without handing in findings.": "模型已结束，但没有提交任何结果。",
+  "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "提供商没有模型 {0}，或者该密钥无权使用它。请在工作区设置中更改。",
+  "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "该工具不认识模型 {0}，会改用其他模型。请在工作区设置中填写完整名称。",
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "此工具尚未安装。请先在工作区页面安装。"
  }
 }

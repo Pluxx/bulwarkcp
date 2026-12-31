@@ -1,7 +1,7 @@
 import type { OperationId, Schemas } from '#lib/api/types.ts';
 import { backUp, restart } from '#lib/features/sites/actions.ts';
 import { messages } from '#lib/i18n/index.ts';
-import { allowed } from '#lib/session.svelte.ts';
+import { allowed, mayCall } from '#lib/session.svelte.ts';
 import type { IconName } from '#lib/ui/icons.ts';
 import { mayOpen, type NavItem } from './nav.ts';
 
@@ -18,11 +18,11 @@ const t = messages('palette.places', {
   cron: 'Cron of all sites', cronWords: 'cronjobs scheduled commands timer',
   alerts: 'Alerts', alertsWords: 'problems warnings', uptime: 'Uptime checks', uptimeWords: 'down reachable', channels: 'Notification channels', channelsWords: 'email telegram slack ntfy discord webhook alerts', dns: 'DNS accounts', dnsWords: 'wildcard cloudflare hetzner',
   targets: 'Backup targets', targetsWords: 's3 storage google drive onedrive cloud', trash: 'Trash', trashWords: 'deleted sites restore', features: 'Features', featuresWords: 'switch on off optional', access: 'Panel access', accessWords: 'host name address ip tunnel ssl', assistant: 'Assistant settings', assistantWords: 'ai key model tokens',
-  invite: 'Invite a person', inviteWords: 'user add team', tokens: 'API tokens', tokensWords: 'key', drives: 'My cloud drives', drivesWords: 'google drive onedrive connect files', logCheck: 'Log check', logCheckWords: 'logs attacks errors sign-ins unusual', packages: 'Packages', packagesWords: 'llm module optional plugin ai provider', panelBackup: 'Backup of this panel', panelBackupWords: 'restore move server rebuild', ssh: 'SSH sign-in', sshWords: 'root password port key', time: 'Time and swap', timeWords: 'clock timezone ntp swap memory', log: 'System log', logWords: 'journal syslog kernel messages errors', held: 'Held packages', heldWords: 'hold pin version', disks: 'Disk health', disksWords: 'smart wear ssd failure', repair: 'Repair', repairWords: 'fix broken check files services rights', slow: 'Slow queries', slowWords: 'database sql performance', mail: 'Mail for sites', mailWords: 'smtp email send provider', quota: 'Storage limits', quotaWords: 'quota space disk', modules: 'Modules', modulesWords: 'scripts extend plugin mods minecraft star', history: 'History of settings', historyWords: 'changes undo go back earlier settings', jobs: 'Job history', jobsWords: 'log failed', about: 'About and changelog', aboutWords: 'version news release changes licence',
+  invite: 'Invite a person', inviteWords: 'user add team', tokens: 'API tokens', tokensWords: 'key', drives: 'My cloud drives', drivesWords: 'google drive onedrive connect files', logCheck: 'Log check', logCheckWords: 'logs attacks errors sign-ins unusual', packages: 'Packages', packagesWords: 'llm module optional plugin ai provider', panelBackup: 'Backup of this panel', panelBackupWords: 'restore move server rebuild', attacks: 'Attack map', attacksWords: 'world countries flags origin hackers', ssh: 'SSH sign-in', sshWords: 'root password port key', time: 'Time and swap', timeWords: 'clock timezone ntp swap memory', log: 'System log', logWords: 'journal syslog kernel messages errors', held: 'Held packages', heldWords: 'hold pin version', disks: 'Disk health', disksWords: 'smart wear ssd failure', repair: 'Repair', repairWords: 'fix broken check files services rights', slow: 'Slow queries', slowWords: 'database sql performance', mail: 'Mail for sites', mailWords: 'smtp email send provider', quota: 'Storage limits', quotaWords: 'quota space disk', modules: 'Modules', modulesWords: 'scripts extend plugin mods minecraft star', history: 'History of settings', historyWords: 'changes undo go back earlier settings', jobs: 'Job history', jobsWords: 'log failed', about: 'About and changelog', aboutWords: 'version news release changes licence',
 });
 export type Place = { id: string; title: string; words: string; href: string; icon: IconName };
-type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'drives' | 'jobs' | 'history' | 'logCheck' | 'packages' | 'modules' | 'panelBackup' | 'ssh' | 'time' | 'log' | 'held' | 'disks' | 'mail' | 'quota' | 'repair' | 'slow' | 'about';
-const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] = [
+type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'drives' | 'jobs' | 'history' | 'logCheck' | 'packages' | 'modules' | 'panelBackup' | 'ssh' | 'attacks' | 'time' | 'log' | 'held' | 'disks' | 'mail' | 'quota' | 'repair' | 'slow' | 'about';
+const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId; /** Also found while its feature is off. */ always?: boolean }[] = [
   { id: 'updates', href: '/system/updates', icon: 'updates', needs: 'listPackages' },
   { id: 'components', href: '/system/components', icon: 'components', needs: 'getHardware' },
   { id: 'packages', href: '/system/components?tab=packages', icon: 'package', needs: 'listPacks' },
@@ -36,6 +36,7 @@ const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] 
   { id: 'quota', href: '/system/storage-limits', icon: 'gauge', needs: 'getQuota' },
   { id: 'disks', href: '/monitoring/disks', icon: 'hard-drive', needs: 'listDiskHealth' },
   { id: 'ssh', href: '/security/ssh', icon: 'key', needs: 'getSsh' },
+  { id: 'attacks', href: '/security/attacks', icon: 'map', needs: 'getAttacks', always: true },
   { id: 'panelBackup', href: '/backups/panel', icon: 'archive', needs: 'getPanelBackup' },
   { id: 'processes', href: '/system/processes', icon: 'cpu', needs: 'listProcesses' },
   { id: 'ports', href: '/system/ports', icon: 'plug', needs: 'listPorts' },
@@ -60,7 +61,7 @@ const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] 
 ];
 /** Pages below the sections. They only show up in a search. */
 export const places = (): Place[] =>
-  PLACES.filter(({ href, needs }) => (!needs || allowed(needs)) && (needs !== 'askAssistant' || mayOpen(href)))
+  PLACES.filter(({ href, needs, always }) => (!needs || (always ? mayCall : allowed)(needs)) && (needs !== 'askAssistant' || mayOpen(href)))
     .map(({ id, href, icon }) => ({ id, href, icon, title: t(id), words: t(`${id}Words`) }));
 
 const p = messages('palette.site', {

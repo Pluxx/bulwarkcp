@@ -264,6 +264,9 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
+      country-flag-icons:
+        specifier: ^1.6.22
+        version: 1.6.22
       size-limit:
         specifier: ^14.3.0
         version: 14.3.0
@@ -881,6 +884,9 @@ packages:
   cookie@2.0.2:
     resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
     engines: {node: '>=22'}
+
+  country-flag-icons@1.6.22:
+    resolution: {integrity: sha512-yCKhjLWS/LOzwhhowiMDdjKqhCdWZSoF59NallmQdwqnidhmrrlFrPFgbu2GzhnuKqDtVhfFPwk14suoomsNvg==}
 
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
@@ -1862,6 +1868,8 @@ snapshots:
   colorette@1.4.0: {}
 
   cookie@2.0.2: {}
+
+  country-flag-icons@1.6.22: {}
 
   crelt@1.0.7: {}
 

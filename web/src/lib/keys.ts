@@ -51,6 +51,8 @@ export const keys = {
   quota: ['quota'],
   system: { all: ['system'], time: ['system', 'time'], swap: ['system', 'swap'], held: ['system', 'held'], info: ['system', 'info'], packages: ['system', 'packages'], hardware: ['system', 'hardware'], software: ['system', 'software'], panel: ['system', 'panel'], packs: ['system', 'packs'], modules: ['system', 'modules'], processes: ['system', 'processes'], ports: ['system', 'ports'], benchmarks: ['system', 'benchmarks'], probe: ['system', 'probe'], repair: ['system', 'repair'] },
   security: ['security'], holes: ['security', 'holes'], wordpressHoles: ['security', 'wordpress-holes'],
+  /** Not below `security`: the server reads its logs for it. */
+  attacks: { all: ['attacks'], of: (hours: number) => ['attacks', hours] },
   audit: (filter: object = {}) => ['audit', filter],
   revisions: { all: ['revisions'], list: (filter: object = {}) => ['revisions', 'list', filter], one: (id: number) => ['revisions', 'one', id] },
   alerts: { all: ['alerts'], list: (open: boolean) => ['alerts', { open }] },

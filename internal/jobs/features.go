@@ -75,7 +75,11 @@ func switchFeature(ctx context.Context, r *Run, a FeatureArgs) error {
 	if err := change(ctx, r, a.Name); err != nil {
 		return err
 	}
-	return events.Publish(ctx, r.Store, events.Event{Type: "system", Data: map[string]any{"features": true}})
+	return featuresChanged(ctx, r.Store)
+}
+
+func featuresChanged(ctx context.Context, s *store.Store) error {
+	return events.Publish(ctx, s, events.Event{Type: "system", Data: map[string]any{"features": true}})
 }
 
 // switchOff marks a feature as off only after its processes have ended.
@@ -107,6 +111,10 @@ func switchOff(ctx context.Context, r *Run, name string) error {
 		}
 	case quotaFeature:
 		if err := switchOffQuota(ctx, r); err != nil {
+			return err
+		}
+	case attackMapFeature:
+		if err := forgetCountries(ctx, r); err != nil {
 			return err
 		}
 	}
@@ -152,6 +160,9 @@ func switchOn(ctx context.Context, r *Run, name string) error {
 	}
 	if name == "docker" {
 		return resumeStacks(ctx, r)
+	}
+	if name == attackMapFeature { // on already, so that the page can say what it waits for, and planCountries tries again after a failure
+		return errors.Join(featuresChanged(ctx, r.Store), loadCountries(ctx, r))
 	}
 	return nil
 }

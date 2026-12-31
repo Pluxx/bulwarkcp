@@ -4,6 +4,8 @@
   import { page } from '$app/state';
   import { api, ok } from '#lib/api/client.ts';
   import type { Schemas } from '#lib/api/types.ts';
+  import { countryName, isCountry } from '#lib/features/firewall/countries.ts';
+  import Flag from '#lib/features/firewall/Flag.svelte';
   import { sitesOptions } from '#lib/features/sites/queries.ts';
   import { dateTime } from '#lib/format.ts';
   import { messages } from '#lib/i18n/index.ts';
@@ -59,13 +61,14 @@
 </script>
 
 {#snippet when(entry: Entry)}<Time at={entry.at} />{/snippet}
+{#snippet flag({ country }: Entry)}{#if country}<Flag code={country} />{' '}{/if}{/snippet}
 {#snippet action(entry: Entry)}
   <button type="button" class="link min-h-6 text-start font-medium" {...tip(t('details', { action: readable(entry.action) }))} onclick={() => (open = entry)}>{readable(entry.action)}</button>
-  <span class="block text-xs break-all text-muted md:hidden">{entry.actor}</span>
+  <span class="block text-xs break-all text-muted md:hidden">{@render flag(entry)}{entry.actor}</span>
 {/snippet}
 {#snippet target(entry: Entry)}<span class="break-all">{entry.target}</span>{/snippet}
-{#snippet who(entry: Entry)}<span class="break-all">{entry.actor}</span>{#if entry.actor_type !== 'user'}{' '}<span class="badge">{actor(entry.actor_type as 'user') ?? entry.actor_type}</span>{/if}{/snippet}
-{#snippet ip(entry: Entry)}<span class="font-mono text-xs">{entry.ip}</span>{/snippet}
+{#snippet who(entry: Entry)}<span class="lg:hidden">{@render flag(entry)}</span><span class="break-all">{entry.actor}</span>{#if entry.actor_type !== 'user'}{' '}<span class="badge">{actor(entry.actor_type as 'user') ?? entry.actor_type}</span>{/if}{/snippet}
+{#snippet ip(entry: Entry)}{@render flag(entry)}<span class="font-mono text-xs">{entry.ip}</span>{/snippet}
 {#snippet result(entry: Entry)}<State state={entry.ok ? 'done' : 'failed'} label={entry.ok ? t('done') : t('refused')} />{/snippet}
 
 <div class="flex flex-wrap items-center gap-2">
@@ -91,7 +94,7 @@
 {#if open}
   <Dialog title={readable(open.action)} onclose={() => (open = undefined)}>
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
-      {#each facts(open).filter(([, value]) => value) as [term, value] (term)}<dt class="text-muted">{term}</dt><dd class="break-all">{value}</dd>{/each}
+      {#each facts(open).filter(([, value]) => value) as [term, value] (term)}<dt class="text-muted">{term}</dt><dd class="break-all">{value}{#if term === t('ip') && isCountry(open.country ?? '')}<span class="ms-2 inline-block"><Flag code={open.country!} named /> {countryName(open.country!)}</span>{/if}</dd>{/each}
     </dl>
     {#if Object.keys(open.detail).length}
       <h3 class="mt-4 mb-1 text-[13px] font-semibold">{t('data')}</h3>

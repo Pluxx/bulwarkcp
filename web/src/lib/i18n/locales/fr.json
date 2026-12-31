@@ -1671,7 +1671,8 @@
    "uses": "Nécessite : {cost}",
    "adds": "Installe : {packages}",
    "find": "Chercher une fonction",
-   "none": "Aucune fonction ne correspond."
+   "none": "Aucune fonction ne correspond.",
+   "offMap": "La carte et les drapeaux du journal d’audit disparaissent, et la liste des pays est supprimée de ce serveur."
   },
   "settings.general": {
    "security": "Sécurité",
@@ -3403,7 +3404,9 @@
    "aboutWords": "version nouveautés publication modifications licence changelog",
    "about": "À propos et journal des modifications",
    "drives": "Mes lecteurs cloud",
-   "drivesWords": "google drive onedrive connecter fichiers lecteur"
+   "drivesWords": "google drive onedrive connecter fichiers lecteur",
+   "attacks": "Carte des attaques",
+   "attacksWords": "monde pays drapeaux origine pirates hackers world map"
   },
   "palette.site": {
    "logs": "Journaux",
@@ -3650,7 +3653,8 @@
    "title": "Sécurité",
    "audit": "Journal d’audit",
    "checks": "Contrôles",
-   "ssh": "SSH"
+   "ssh": "SSH",
+   "attacks": "Carte des attaques"
   },
   "settings": {
    "title": "Paramètres",
@@ -6946,6 +6950,68 @@
    "sleepTitle": "Mettre cette console en veille ?",
    "sleepText": "Ce qui s’y exécute s’arrête maintenant. Les fichiers restent, et l’agent reprend sa conversation quand vous l’ouvrez.",
    "sleep": "Mettre en veille"
+  },
+  "flag": {
+   "unknown": "Pays inconnu"
+  },
+  "security.attacks": {
+   "title": "Carte des attaques",
+   "total": "{attempts} tentatives depuis un pays|{attempts} tentatives depuis {count} pays",
+   "single": "Une tentative depuis un pays",
+   "nowhere": "Une tentative depuis un pays inconnu|{count} tentatives depuis des pays inconnus",
+   "replay": "Les courbes rejouent les chiffres de cette période. Elles ne sont pas en direct.",
+   "noCurves": "Sans l’emplacement du serveur, la carte n’affiche pas de courbes.",
+   "period": "Période",
+   "hour": "1 heure",
+   "day": "24 heures",
+   "week": "7 jours",
+   "place": "Emplacement du serveur",
+   "pause": "Pause",
+   "play": "Lecture",
+   "map": "Carte du monde avec des courbes allant des pays des attaquants vers ce serveur. Le tableau ci-dessous contient les mêmes chiffres.",
+   "none": "Personne n’a essayé d’entrer",
+   "noneText": "Les journaux de cette période ne contiennent aucun échec de connexion ni aucune recherche de failles.",
+   "noneTextNoWeb": "Les journaux de cette période ne contiennent aucun échec de connexion.",
+   "preparing": "La liste des pays n’est pas encore prête",
+   "retry": "Réessayer",
+   "firewall": "Ouvrir le pare-feu",
+   "noWeb": "Les recherches de failles dans les sites web ne sont pas comptées, car fail2ban ne les bloque pas sur ce serveur. Vous pouvez l’activer sous Pare-feu, Adresses bloquées.",
+   "cut": "Les journaux de cette période sont plus longs que ce que le panneau lit en une fois. Les vrais chiffres sont plus élevés.",
+   "source": "Lu dans les journaux à l’ouverture de cette page et non stocké. Le pays indique où un réseau est enregistré, pas où se trouve une personne."
+  },
+  "security.attacks.countries": {
+   "title": "Pays",
+   "country": "Pays",
+   "share": "Part",
+   "attempts": "Tentatives",
+   "unknown": "Pays inconnu",
+   "ssh": "SSH : {number}",
+   "panel": "Panneau : {number}",
+   "web": "Failles : {number}",
+   "all": "Afficher un pays de plus|Afficher {count} pays de plus",
+   "fewer": "Afficher moins"
+  },
+  "security.attacks.place": {
+   "how": "Cliquez sur la carte à l’endroit où se trouve le serveur, ou saisissez ses coordonnées.",
+   "unknown": "Le panneau n’a pas pu déterminer où se trouve ce serveur.",
+   "help": "Votre hébergeur peut vous dire où se trouve le centre de données. L’emplacement reste sur ce serveur.",
+   "lat": "Latitude",
+   "lon": "Longitude",
+   "range": "Saisissez un nombre de {from} à {to}.",
+   "save": "Enregistrer l’emplacement",
+   "cancel": "Annuler",
+   "saved": "L’emplacement du serveur est enregistré"
+  },
+  "security.attacks.sources": {
+   "title": "Adresses les plus actives",
+   "address": "Adresse",
+   "what": "Quoi",
+   "attempts": "Tentatives"
+  },
+  "security.attacks.kinds": {
+   "ssh": "Connexion SSH",
+   "panel": "Connexion au panneau",
+   "web": "Recherche de failles dans les sites web"
   }
  },
  "server": {
@@ -10086,7 +10152,6 @@
   "Waiting, because many drives are in use": "En attente, car de nombreux lecteurs sont utilisés",
   "A review is running already. There is only one at a time on this server.": "Une relecture est déjà en cours. Il n’y en a qu’une à la fois sur ce serveur.",
   "Check the changes in {0}": "Relire les modifications dans {0}",
-  "Choose one of the tools and models, and limits in the given range.": "Choisissez l’un des programmes et modèles, et des limites dans la plage autorisée.",
   "Copying the project for the reviewer": "Copie du projet pour le relecteur",
   "Enter the API key.": "Saisissez la clé API.",
   "Findings: {0}": "Constats : {0}",
@@ -10134,6 +10199,26 @@
   "This task has started. Finish it or put it back first.": "Cette tâche a démarré. Terminez-la ou remettez-la en place d’abord.",
   "This task was changed or started meanwhile. Look at it again.": "Cette tâche a été modifiée ou démarrée entre-temps. Regardez-la à nouveau.",
   "Use up to 19000 bytes of text without control characters.": "Utilisez au plus 19000 octets de texte sans caractères de contrôle.",
-  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "La console de cet agent a une première tâche qui n’a pas commencé. Ouvrez cette console ou supprimez-la d’abord."
+  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "La console de cet agent a une première tâche qui n’a pas commencé. Ouvrez cette console ou supprimez-la d’abord.",
+  "A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.": "Une carte du monde des pays depuis lesquels des inconnus essaient de se connecter ou cherchent des failles dans vos sites web, et des drapeaux dans le journal d’audit. Compté sur ce serveur à partir de ses propres journaux ; aucune adresse n’est envoyée ailleurs.",
+  "Attack map": "Carte des attaques",
+  "Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.": "Rien ne reste actif. Quelques secondes de travail à l’ouverture de la carte et quelques Mo d’espace disque.",
+  "Choose 1, 24 or 168 hours.": "Choisissez 1, 24 ou 168 heures.",
+  "Delete the list of countries": "Supprimer la liste des pays",
+  "Load the list of countries: {0}": "Charger la liste des pays : {0}",
+  "Loading the list of the five address registries": "Chargement de la liste des cinq registres d'adresses",
+  "Refresh the list of countries": "Actualiser la liste des pays",
+  "The latitude must be between -60 and 84.": "La latitude doit être comprise entre -60 et 84.",
+  "The longitude must be between -180 and 180.": "La longitude doit être comprise entre -180 et 180.",
+  "The list of countries could not be loaded; the job says why. Check that this server reaches ftp.ripe.net, then switch the attack map off and on again. Otherwise the panel tries again within a few hours.": "La liste des pays n'a pas pu être chargée ; la tâche indique pourquoi. Vérifiez que ce serveur atteint ftp.ripe.net, puis désactivez et réactivez la carte des attaques. Sinon, le panneau réessaiera dans quelques heures.",
+  "The list of countries is still being loaded. This takes about a minute.": "La liste des pays est encore en cours de chargement. Cela prend environ une minute.",
+  "{0} networks": "{0} réseaux",
+  "Choose a tool, whose model it uses if it works with any, and a model by the name that its provider gives it.": "Choisissez un outil, le fournisseur du modèle s'il en accepte plusieurs, et le modèle sous le nom que lui donne son fournisseur.",
+  "Choose limits in the given range.": "Choisissez des limites dans la plage indiquée.",
+  "Claude Code takes sonnet, haiku, opus or a full name that begins with claude-": "Claude Code accepte sonnet, haiku, opus ou un nom complet commençant par claude-",
+  "The model came to an end without handing in findings.": "Le modèle s'est arrêté sans remettre de résultats.",
+  "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "Le fournisseur ne connaît pas le modèle {0}, ou la clé ne peut pas l'utiliser. Modifiez-le dans les réglages de l'espace de travail.",
+  "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "L'outil ne connaît pas le modèle {0} et en utiliserait un autre. Indiquez son nom complet dans les réglages de l'espace de travail.",
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Cet outil n'est pas installé. Installez-le d'abord sur la page des espaces de travail."
  }
 }

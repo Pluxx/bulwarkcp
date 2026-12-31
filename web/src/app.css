@@ -80,6 +80,7 @@
   --mon-2: var(--o-mark-light);
   --mon-3: #12855a;
   --mon-4: #a86f00;
+  --o-land: #c3c9d2; /* map of the attacks */
 
   --o-font-east: "Noto Sans CJK JP";
   --o-font-sans: "Noto Sans Panel", var(--o-font-east), "Noto Sans", system-ui, "Segoe UI", "Hiragino Sans", "Yu Gothic UI",
@@ -148,6 +149,7 @@
   --mon-2: var(--o-mark-light);
   --mon-3: #35b888;
   --mon-4: #dba22e;
+  --o-land: #3d434e;
   color-scheme: dark;
 }
 

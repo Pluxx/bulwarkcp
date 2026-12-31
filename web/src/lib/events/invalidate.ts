@@ -2,13 +2,16 @@ import type { QueryKey } from '@tanstack/svelte-query';
 import { keys } from '../keys.ts';
 import type { BcpEvent } from './types.ts';
 
+/** The attack map waits for the end of these: they load its list of countries. */
+const listsCountries = ({ kind, state }: { kind: string; state: string }) => ['feature.set', 'countries.sync'].includes(kind) && ['done', 'failed'].includes(state);
+
 /** Which cached data an event makes stale. "metrics" and "job.log" carry their data themselves. */
 export function staleKeys(event: BcpEvent): QueryKey[] {
   const site = event.site_id ? keys.sites.one(event.site_id) : undefined;
   switch (event.type) {
     case 'job':
       // A finished feature switch changes the navigation in every tab.
-      return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : []), ...(event.data?.kind.startsWith('logs.') ? [keys.logCheck] : []), ...(event.data?.kind.startsWith('panel.') && event.data.state !== 'running' ? [keys.panelBackup.all, keys.panelRebuild] : []), ...(event.data?.kind === 'backup.check' ? [keys.backupTargets] : [])];
+      return [keys.jobs.all, keys.dashboard, ...(event.data?.kind === 'feature.set' ? [keys.session, keys.features] : []), ...(event.data?.kind.startsWith('logs.') ? [keys.logCheck] : []), ...(event.data && listsCountries(event.data) ? [keys.attacks.all] : []), ...(event.data?.kind.startsWith('panel.') && event.data.state !== 'running' ? [keys.panelBackup.all, keys.panelRebuild] : []), ...(event.data?.kind === 'backup.check' ? [keys.backupTargets] : [])];
     case 'site':
       return [keys.sites.list(false), keys.sites.list(true), keys.containerApps, site ?? (event.data?.id ? keys.sites.one(event.data.id) : keys.sites.all), keys.dashboard];
     case 'stack':

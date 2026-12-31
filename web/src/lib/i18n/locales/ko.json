@@ -1671,7 +1671,8 @@
    "uses": "필요: {cost}",
    "adds": "설치: {packages}",
    "find": "기능 찾기",
-   "none": "일치하는 기능이 없습니다."
+   "none": "일치하는 기능이 없습니다.",
+   "offMap": "지도와 감사 로그의 국기가 사라지고, 국가 목록이 이 서버에서 삭제됩니다."
   },
   "settings.general": {
    "security": "보안",
@@ -3403,7 +3404,9 @@
    "aboutWords": "버전 소식 출시 변경 라이선스 changelog",
    "about": "정보 및 변경 기록",
    "drives": "내 클라우드 드라이브",
-   "drivesWords": "google drive onedrive 연결 파일 드라이브"
+   "drivesWords": "google drive onedrive 연결 파일 드라이브",
+   "attacks": "공격 지도",
+   "attacksWords": "세계 국가 국기 출처 해커 지도 world countries flags map"
   },
   "palette.site": {
    "logs": "로그",
@@ -3650,7 +3653,8 @@
    "title": "보안",
    "audit": "감사 로그",
    "checks": "점검",
-   "ssh": "SSH"
+   "ssh": "SSH",
+   "attacks": "공격 지도"
   },
   "settings": {
    "title": "설정",
@@ -6946,6 +6950,68 @@
    "sleepTitle": "이 콘솔을 절전 모드로 전환할까요?",
    "sleepText": "실행 중인 것은 지금 종료됩니다. 파일은 남고, 콘솔을 열면 에이전트가 대화를 이어 갑니다.",
    "sleep": "절전 모드로 전환"
+  },
+  "flag": {
+   "unknown": "알 수 없는 국가"
+  },
+  "security.attacks": {
+   "title": "공격 지도",
+   "total": "{count}개 국가에서 {attempts}번 시도",
+   "single": "한 국가에서 한 번 시도",
+   "nowhere": "알 수 없는 국가에서 {count}번 시도",
+   "replay": "선은 이 기간의 횟수를 다시 보여 줍니다. 실시간이 아닙니다.",
+   "noCurves": "서버 위치가 없으면 지도에 선이 표시되지 않습니다.",
+   "period": "기간",
+   "hour": "1시간",
+   "day": "24시간",
+   "week": "7일",
+   "place": "서버 위치",
+   "pause": "일시 중지",
+   "play": "재생",
+   "map": "공격자의 국가에서 이 서버로 이어지는 선이 있는 세계 지도. 아래 표에 같은 횟수가 있습니다.",
+   "none": "침입 시도가 없습니다",
+   "noneText": "이 기간의 로그에는 실패한 로그인도 취약점 탐색도 없습니다.",
+   "noneTextNoWeb": "이 기간의 로그에는 실패한 로그인이 없습니다.",
+   "preparing": "국가 목록이 아직 준비되지 않았습니다",
+   "retry": "다시 시도",
+   "firewall": "방화벽 열기",
+   "noWeb": "이 서버에서 fail2ban이 차단하지 않으므로 웹사이트의 취약점 탐색은 집계되지 않습니다. 방화벽의 차단된 주소에서 켤 수 있습니다.",
+   "cut": "이 기간의 로그는 패널이 한 번에 읽는 양보다 깁니다. 실제 횟수는 더 많습니다.",
+   "source": "이 페이지를 열 때 로그에서 읽으며 저장하지 않습니다. 국가는 네트워크가 등록된 곳이며 사람이 있는 곳이 아닙니다."
+  },
+  "security.attacks.countries": {
+   "title": "국가",
+   "country": "국가",
+   "share": "비율",
+   "attempts": "시도",
+   "unknown": "알 수 없는 국가",
+   "ssh": "SSH: {number}",
+   "panel": "패널: {number}",
+   "web": "취약점: {number}",
+   "all": "{count}개 국가 더 보기",
+   "fewer": "간단히 보기"
+  },
+  "security.attacks.place": {
+   "how": "지도에서 서버가 있는 곳을 클릭하거나 좌표를 입력하세요.",
+   "unknown": "패널이 이 서버의 위치를 알아내지 못했습니다.",
+   "help": "데이터 센터의 위치는 호스팅 업체에 문의할 수 있습니다. 위치는 이 서버에만 저장됩니다.",
+   "lat": "위도",
+   "lon": "경도",
+   "range": "{from}부터 {to}까지의 숫자를 입력하세요.",
+   "save": "위치 저장",
+   "cancel": "취소",
+   "saved": "서버 위치를 저장했습니다"
+  },
+  "security.attacks.sources": {
+   "title": "가장 활발한 주소",
+   "address": "주소",
+   "what": "내용",
+   "attempts": "시도"
+  },
+  "security.attacks.kinds": {
+   "ssh": "SSH 로그인",
+   "panel": "패널 로그인",
+   "web": "웹사이트의 취약점 탐색"
   }
  },
  "server": {
@@ -10086,7 +10152,6 @@
   "Waiting, because many drives are in use": "사용 중인 드라이브가 많아 기다리는 중입니다",
   "A review is running already. There is only one at a time on this server.": "이미 리뷰가 진행 중입니다. 이 서버에서는 한 번에 하나만 가능합니다.",
   "Check the changes in {0}": "{0}의 변경 리뷰",
-  "Choose one of the tools and models, and limits in the given range.": "프로그램과 모델을 선택하고 허용 범위 안의 한도를 입력하세요.",
   "Copying the project for the reviewer": "리뷰어를 위해 프로젝트를 복사하는 중",
   "Enter the API key.": "API 키를 입력하세요.",
   "Findings: {0}": "지적 사항: {0}",
@@ -10134,6 +10199,26 @@
   "This task has started. Finish it or put it back first.": "이 작업은 시작되었습니다. 먼저 완료하거나 되돌리십시오.",
   "This task was changed or started meanwhile. Look at it again.": "이 작업은 그사이 변경되었거나 시작되었습니다. 다시 살펴보십시오.",
   "Use up to 19000 bytes of text without control characters.": "제어 문자 없이 19000바이트 이하의 텍스트를 사용하십시오.",
-  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "이 에이전트의 콘솔에 아직 시작하지 않은 첫 작업이 있습니다. 먼저 그 콘솔을 열거나 삭제하십시오."
+  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "이 에이전트의 콘솔에 아직 시작하지 않은 첫 작업이 있습니다. 먼저 그 콘솔을 열거나 삭제하십시오.",
+  "A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.": "낯선 사람이 로그인을 시도하거나 웹사이트의 취약점을 찾는 국가를 보여 주는 세계 지도와 감사 로그의 국기입니다. 이 서버에서 자체 로그로 집계하며 주소를 어디에도 보내지 않습니다.",
+  "Attack map": "공격 지도",
+  "Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.": "계속 실행되는 것은 없습니다. 지도를 열 때 몇 초 동안 작동하고 디스크를 몇 MB 사용합니다.",
+  "Choose 1, 24 or 168 hours.": "1, 24, 168시간 중에서 선택하세요.",
+  "Delete the list of countries": "국가 목록 삭제",
+  "Load the list of countries: {0}": "국가 목록 불러오기: {0}",
+  "Loading the list of the five address registries": "5개 주소 등록 기관의 목록을 불러오는 중",
+  "Refresh the list of countries": "국가 목록 새로 고침",
+  "The latitude must be between -60 and 84.": "위도는 -60에서 84 사이여야 합니다.",
+  "The longitude must be between -180 and 180.": "경도는 -180에서 180 사이여야 합니다.",
+  "The list of countries could not be loaded; the job says why. Check that this server reaches ftp.ripe.net, then switch the attack map off and on again. Otherwise the panel tries again within a few hours.": "국가 목록을 불러오지 못했습니다. 이유는 작업에 표시됩니다. 이 서버에서 ftp.ripe.net에 연결되는지 확인한 다음 공격 지도를 껐다가 다시 켜세요. 그대로 두면 몇 시간 안에 패널이 다시 시도합니다.",
+  "The list of countries is still being loaded. This takes about a minute.": "국가 목록을 아직 불러오는 중입니다. 약 1분 걸립니다.",
+  "{0} networks": "네트워크 {0}개",
+  "Choose a tool, whose model it uses if it works with any, and a model by the name that its provider gives it.": "도구와, 여러 제공업체를 지원하는 경우 모델 제공업체, 그리고 제공업체가 사용하는 이름의 모델을 선택하세요.",
+  "Choose limits in the given range.": "한도는 지정된 범위 안에서 선택하세요.",
+  "Claude Code takes sonnet, haiku, opus or a full name that begins with claude-": "Claude Code에는 sonnet, haiku, opus 또는 claude-로 시작하는 전체 이름을 쓸 수 있습니다",
+  "The model came to an end without handing in findings.": "모델이 결과를 제출하지 않고 끝났습니다.",
+  "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "제공업체에 {0} 모델이 없거나 이 키로는 사용할 수 없습니다. 작업 공간 설정에서 변경하세요.",
+  "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "도구가 {0} 모델을 알지 못해 다른 모델을 사용하게 됩니다. 작업 공간 설정에 전체 이름을 입력하세요.",
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "이 도구가 설치되어 있지 않습니다. 먼저 작업 공간 페이지에서 설치하세요."
  }
 }

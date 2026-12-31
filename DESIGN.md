@@ -93,7 +93,7 @@ the Go code into `sentences.json`, and `sentences.ts` translates them in the bro
   object and the effect; what cannot be undone asks to type the name.
 - **Changes that can lock people out** (firewall, SSH) run on trial (`lib/trial.svelte.ts`, `Countdown.svelte`): the dialog says what happens and for whom, then a
   countdown runs with one button to keep the change. Nothing done means the old settings return. A reload doesn't end the trial.
-- **Features that are off** are not shown at all: no greyed-out navigation, no advertising. Only their switch explains them. The one exception is Terminal, which people who can switch it on always see.
+- **Features that are off** are not shown at all: no greyed-out navigation, no advertising. Only their switch explains them. The two exceptions are Terminal and the attack map, which people who can switch them on always see.
 - **Board** (`features/coding/board`): columns are sections with a count and a sentence when they are empty, below each other on a phone with a link to what waits. A card opens a dialog
   and moves only by its buttons. Text of somebody else stands in full, as plain text, below a warning that says so, before anything can start with it.
 - **Sidebar:** its switch sits at the top left and stays there; below the name is the version. Narrow shows only icons, at the same height as before.

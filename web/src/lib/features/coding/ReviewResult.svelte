@@ -11,7 +11,7 @@
   import Notice from '#lib/ui/Notice.svelte';
   import State from '#lib/ui/State.svelte';
   import Time from '#lib/ui/Time.svelte';
-  import { codingOptions, consoleName, type Console } from './queries.ts';
+  import { codingOptions, consoleName, toolName, type Console } from './queries.ts';
   import { bySeverity, listOf, modelName, placeOf, withLead } from './review.ts';
   import ReviewSend from './ReviewSend.svelte';
 
@@ -48,7 +48,7 @@
 <section class="card" aria-labelledby="{uid}-title">
   <header class="px-4 pt-3.5 pb-3">
     <h2 id="{uid}-title" bind:this={heading} tabindex="-1" class="text-[15px] font-semibold">{findings.length ? t('found', { count: findings.length }) : t('none')}</h2>
-    <p class="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums"><Time at={review.at} /><span class="min-w-0 [overflow-wrap:anywhere]">{modelName(review.model)}</span><span>{duration(review.seconds)}</span><span>{review.cost_cents ? dollars(review.cost_cents / 100) : t('noCost')}</span></p>
+    <p class="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums"><Time at={review.at} /><span>{toolName(tools, review.tool)}</span><span class="min-w-0 [overflow-wrap:anywhere]">{modelName(review.model)}</span><span>{duration(review.seconds)}</span><span>{review.cost_cents ? dollars(review.cost_cents / 100) : t('noCost')}</span></p>
   </header>
   {#if review.cut}<div class="px-4 pb-3"><Notice type="warning">{t('cut')}</Notice></div>{/if}
   {#if findings.length}

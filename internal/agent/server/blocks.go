@@ -224,8 +224,16 @@ func inRanges(ranges []addressRange, a netip.Addr) bool {
 	})
 }
 
-// countryRanges reads the list while it arrives: it has almost 60 MB, of which little is needed.
-func countryRanges(ctx context.Context, countries []string) ([]addressRange, error) {
+func countryRanges(ctx context.Context, countries []string) (ranges []addressRange, err error) {
+	err = fetchRegistry(ctx, func(r io.Reader) (err error) {
+		ranges, err = parseRegistry(r, countries)
+		return err
+	})
+	return ranges, err
+}
+
+// fetchRegistry hands over the list while it arrives: it has almost 60 MB, of which little is needed.
+func fetchRegistry(ctx context.Context, read func(io.Reader) error) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	reader, writer := io.Pipe()
@@ -236,28 +244,52 @@ func countryRanges(ctx context.Context, countries []string) ([]addressRange, err
 			"--fail", "--silent", "--show-error", "--proto", "=https", "--tlsv1.2", "--compressed", "--connect-timeout", "20",
 			"--max-time", "600", "--max-filesize", strconv.Itoa(registryMaxMB << 20), "--", registryURL,
 		}, Stdout: writer}, "DynamicUser=yes", "CapabilityBoundingSet=", "PrivateDevices=yes", "ProtectHome=yes", "MemoryMax=256M")
-		writer.CloseWithError(err) // the parser gets this error, or the regular end
+		writer.CloseWithError(err) // the reading side gets this error, or the regular end
 	}()
-	ranges, err := parseRegistry(io.LimitReader(reader, registryMaxMB<<20), countries)
+	err := read(io.LimitReader(reader, registryMaxMB<<20))
 	cancel()
 	reader.Close() // ends a download that is still going on
 	<-done
 	if err != nil {
-		return nil, fmt.Errorf("the list of the address registries: %w", err)
+		return fmt.Errorf("the list of the address registries: %w", err)
 	}
-	return ranges, nil
+	return nil
 }
 
-// parseRegistry reads lines such as "ripencc|DE|ipv4|2.160.0.0|1048576|20100712|allocated|…". The list says at its start how many
-// entries follow, so a shortened one is noticed.
+// parseRegistry returns the networks of some countries.
 func parseRegistry(r io.Reader, countries []string) ([]addressRange, error) {
-	wanted := map[string]bool{}
-	for _, c := range countries {
-		wanted[c] = true
-	}
-	expected, seen := map[string]int{}, map[string]int{}
 	found := map[string]bool{}
+	for _, c := range countries {
+		found[c] = false
+	}
 	var out []addressRange
+	err := readRegistry(r, func(country, family, start, size string) error {
+		if _, wanted := found[country]; !wanted {
+			return nil
+		}
+		entry, err := registryRange(family, start, size)
+		if err != nil {
+			return err
+		}
+		found[country] = true
+		out = append(out, entry)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range countries {
+		if !found[c] {
+			return nil, proto.Errorf("invalid", "no networks are registered for the country %s", c)
+		}
+	}
+	return out, nil
+}
+
+// readRegistry reads lines such as "ripencc|DE|ipv4|2.160.0.0|1048576|20100712|allocated|…" and hands out the networks that somebody has.
+// The list says at its start how many entries follow, so a shortened one is noticed.
+func readRegistry(r io.Reader, each func(country, family, start, size string) error) error {
+	expected, seen := map[string]int{}, map[string]int{}
 	lines := bufio.NewScanner(r)
 	for lines.Scan() {
 		f := strings.Split(lines.Text(), "|")
@@ -267,36 +299,28 @@ func parseRegistry(r io.Reader, countries []string) ([]addressRange, error) {
 		if f[5] == "summary" {
 			n, err := strconv.Atoi(f[4])
 			if err != nil {
-				return nil, err
+				return err
 			}
 			expected[f[2]] = n
 			continue
 		}
 		seen[f[2]]++
-		if len(f) < 7 || !wanted[f[1]] || f[6] != "allocated" && f[6] != "assigned" {
+		if len(f) < 7 || f[6] != "allocated" && f[6] != "assigned" {
 			continue
 		}
-		entry, err := registryRange(f[2], f[3], f[4])
-		if err != nil {
-			return nil, err
+		if err := each(f[1], f[2], f[3], f[4]); err != nil {
+			return err
 		}
-		found[f[1]] = true
-		out = append(out, entry)
 	}
 	if err := lines.Err(); err != nil {
-		return nil, err
+		return err
 	}
 	for _, family := range []string{"ipv4", "ipv6"} {
 		if expected[family] == 0 || seen[family] != expected[family] {
-			return nil, fmt.Errorf("it is not complete: %d of %d %s networks", seen[family], expected[family], family)
+			return fmt.Errorf("it is not complete: %d of %d %s networks", seen[family], expected[family], family)
 		}
 	}
-	for _, c := range countries {
-		if !found[c] {
-			return nil, proto.Errorf("invalid", "no networks are registered for the country %s", c)
-		}
-	}
-	return out, nil
+	return nil
 }
 
 // registryRange: IPv4 entries have a number of addresses, which need not be a power of two, IPv6 entries a prefix length.

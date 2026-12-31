@@ -82,6 +82,7 @@ export type IconName =
   | 'logs'
   | 'mail'
   | 'maintenance'
+  | 'map'
   | 'memory'
   | 'menu'
   | 'message'

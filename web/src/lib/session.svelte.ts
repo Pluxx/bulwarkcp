@@ -106,10 +106,17 @@ export function feature(name: FeatureName): boolean {
   return session.info?.features?.includes(name) ?? false;
 }
 
+const permissionOf = (operation: OperationId) => (permissions as Record<string, readonly [Staff | 'user', FeatureName?]>)[operation] ?? [];
+
 /** May the signed-in user call this operation: role and feature together. Hide what isn't allowed. */
 export function allowed(operation: OperationId): boolean {
-  const [role = 'user', needs] = (permissions as Record<string, readonly [Staff | 'user', FeatureName?]>)[operation] ?? [];
-  if (needs && !feature(needs)) return false;
+  const [, needs] = permissionOf(operation);
+  return (!needs || feature(needs)) && mayCall(operation);
+}
+
+/** The role alone, for a page that explains its feature while that is off. */
+export function mayCall(operation: OperationId): boolean {
+  const [role = 'user'] = permissionOf(operation);
   if (isCustomer()) return session.info?.state === 'full' && customerOperations.has(operation);
   return can(role === 'user' ? 'viewer' : role);
 }
