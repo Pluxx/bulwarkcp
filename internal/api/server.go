@@ -399,7 +399,7 @@ func (s *Server) mayDo(ctx context.Context, req *request, r *http.Request, opera
 		}
 	}
 	if p.Feature != "" && !features.Enabled(ctx, s.Store, p.Feature) {
-		return problem(http.StatusForbidden, "feature_off", "This feature is switched off. An owner can switch it on under Settings, Features.")
+		return errFeatureOff
 	}
 	if p.Site && p.Role != auth.RolePublic {
 		// Only the plain form of a number counts, so this check and the handler can't read two different sites.

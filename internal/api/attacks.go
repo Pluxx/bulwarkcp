@@ -24,6 +24,8 @@ const (
 	auditCountriesTime = 3 * time.Second
 )
 
+var errFeatureOff = problem(http.StatusForbidden, "feature_off", "This feature is switched off. An owner can switch it on under Settings, Features.")
+
 // attackAnswers keeps the last answer for each period, because counting takes seconds. Nothing else remembers an attempt.
 type attackAnswers struct{ hour, day, week attackAnswer }
 
@@ -50,10 +52,15 @@ func (a *attackAnswers) forget() {
 	}
 }
 
-func (a *attackAnswer) forget() {
+func (a *attackAnswer) forget() { a.forgetOf(nil) }
+
+// forgetOf leaves an answer alone that came after the given time.
+func (a *attackAnswer) forgetOf(at *time.Time) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.at, a.out, a.err = time.Time{}, ops.LogsAttacksOut{}, nil
+	if at == nil || a.at.Equal(*at) {
+		a.at, a.out, a.err = time.Time{}, ops.LogsAttacksOut{}, nil
+	}
 }
 
 func (a *attackAnswer) fresh() bool {
@@ -65,11 +72,14 @@ func (a *attackAnswer) fresh() bool {
 }
 
 // get goes on when the caller gives up: the next one gets the answer.
-func (a *attackAnswer) get(ctx context.Context, agent Agent, hours int) (ops.LogsAttacksOut, error) {
+func (a *attackAnswer) get(ctx context.Context, agent Agent, hours int, allowed func() bool) (ops.LogsAttacksOut, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if ctx.Err() != nil {
 		return ops.LogsAttacksOut{}, ctx.Err()
+	}
+	if !allowed() { // switched off while this request waited
+		return ops.LogsAttacksOut{}, errFeatureOff
 	}
 	if a.fresh() {
 		return a.out, a.err
@@ -79,6 +89,8 @@ func (a *attackAnswer) get(ctx context.Context, agent Agent, hours int) (ops.Log
 	a.out, a.err = agent.LogsAttacks(ctx, ops.LogsAttacksIn{Hours: hours})
 	if a.at = time.Now(); ops.ErrorCode(a.err) == "not_loaded" { // costs nothing, and ends as soon as the list is there
 		a.at = time.Time{}
+	} else if at := a.at; len(a.out.Sources) > 0 { // addresses don't stay in memory
+		time.AfterFunc(attacksAge, func() { a.forgetOf(&at) })
 	}
 	return a.out, a.err
 }
@@ -91,7 +103,7 @@ func (s *Server) GetAttacks(ctx context.Context, in apigen.GetAttacksRequestObje
 	if !hours.Valid() {
 		return nil, badInput("hours", "Choose 1, 24 or 168 hours.")
 	}
-	found, err := s.attacks.of(hours).get(agentCtx(ctx), s.Agent, int(hours))
+	found, err := s.attacks.of(hours).get(agentCtx(ctx), s.Agent, int(hours), func() bool { return features.Enabled(ctx, s.Store, "attackmap") })
 	if ops.ErrorCode(err) == "not_loaded" {
 		return nil, s.noCountries(ctx)
 	}

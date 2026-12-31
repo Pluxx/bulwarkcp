@@ -42,7 +42,9 @@ func countryList(r io.Reader) (data []byte, networks int, err error) {
 		if err != nil {
 			return err
 		}
-		list.Add(country, network.from, network.to)
+		if list.Add(country, network.from, network.to); list.Full() {
+			return errors.New("the list of the registries has more networks than there can be")
+		}
 		return nil
 	})
 	if err != nil {

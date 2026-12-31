@@ -1919,6 +1919,7 @@ def attack_map():
     options = ["-p", ssh_port, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5"]
     for address in (russian, dutch):
         sh("ip", "address", "add", address + "/32", "dev", "lo")
+    sh("bulwarkcp", "entrance", "off")  # else strangers don't get as far as the sign-in
     try:
         for name in ("guess", f"x from {fake} port 22 ssh2", f"root {fake} port 22 [preauth]"):
             subprocess.run(["ssh", *options, "-b", russian, "-l", name, russian, "true"], capture_output=True, timeout=20)
@@ -1932,6 +1933,7 @@ def attack_map():
         sh("journalctl", "--sync")
         seen = owner.call("GET", "/security/attacks?hours=1")  # another period, so not the answer from above
     finally:
+        sh("bulwarkcp", "entrance", "on")
         for address in (russian, dutch):
             sh("ip", "address", "del", address + "/32", "dev", "lo")
             if was_probing:  # fail2ban counted them, too

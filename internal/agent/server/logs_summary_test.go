@@ -183,8 +183,7 @@ func TestLogSandboxHoldsNoSecrets(t *testing.T) {
 	if !slices.Contains(props, "TemporaryFileSystem=/:ro") || !slices.Contains(props, "BindReadOnlyPaths=-/srv/sites/shop/logs") {
 		t.Error(props)
 	}
-	allowed := []string{"/usr", "/lib", "/lib64", "/etc/localtime", "/etc/machine-id", "/var/log/journal", "/run/log/journal", "/etc/systemd/system",
-		"/etc/crontab", "/etc/anacrontab", "/etc/cron.d", "/etc/cron.hourly", "/etc/cron.daily", "/etc/cron.weekly", "/etc/cron.monthly", "/var/spool/cron/crontabs", "/srv/sites/shop/logs"}
+	allowed := []string{"/usr", "/lib", "/lib64", "/etc/localtime", "/etc/machine-id", "/var/log/journal", "/run/log/journal", "/srv/sites/shop/logs"}
 	for _, p := range props {
 		_, paths, _ := strings.Cut(p, "Paths=")
 		for path := range strings.FieldsSeq(paths) {

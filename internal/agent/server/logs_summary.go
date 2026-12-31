@@ -45,12 +45,14 @@ var logSandbox = []string{
 	"ProtectKernelLogs=yes", "ProtectControlGroups=yes", "RestrictNamespaces=yes", "RestrictRealtime=yes", "RestrictSUIDSGID=yes",
 	"LockPersonality=yes", "MemoryDenyWriteExecute=yes", "SystemCallArchitectures=native", "SystemCallFilter=@system-service",
 	"SystemCallErrorNumber=EPERM", "TemporaryFileSystem=/:ro",
-	// Programs, then the journal, then what changedTimers looks at.
+	// Programs, then the journal.
 	"BindReadOnlyPaths=/usr -/lib -/lib64 -/etc/localtime -/etc/machine-id -/var/log/journal -/run/log/journal",
-	"BindReadOnlyPaths=-/etc/systemd/system -/etc/crontab -/etc/anacrontab -/etc/cron.d -/etc/cron.hourly -/etc/cron.daily -/etc/cron.weekly -/etc/cron.monthly -/var/spool/cron/crontabs",
 	"LimitCORE=0", "LimitFSIZE=0", "MemoryMax=256M", "MemorySwapMax=0", "TasksMax=64", "RuntimeMaxSec=570",
 	"Nice=19", "CPUWeight=idle", "IOSchedulingClass=idle", "IOWeight=1", "OOMScoreAdjust=900",
 }
+
+// timerFiles are for changedTimers. Crontabs often hold passwords, so nothing else gets them.
+const timerFiles = "BindReadOnlyPaths=-/etc/systemd/system -/etc/crontab -/etc/anacrontab -/etc/cron.d -/etc/cron.hourly -/etc/cron.daily -/etc/cron.weekly -/etc/cron.monthly -/var/spool/cron/crontabs"
 
 // logSandboxOf adds the logs of the sites, whose other files hold passwords.
 func logSandboxOf(sites []ops.LogSite) []string {
@@ -77,7 +79,7 @@ func (a *Agent) LogsSummary(ctx context.Context, in ops.LogsSummaryIn) (out ops.
 	}
 	defer unlock()
 	answer := &limitedBuffer{max: proto.MaxFrame}
-	if err := runService(ctx, "logs-summary", in, answer, logLines(ctx), logSandboxOf(in.Sites)); err != nil {
+	if err := runService(ctx, "logs-summary", in, answer, logLines(ctx), append(logSandboxOf(in.Sites), timerFiles)); err != nil {
 		return out, fmt.Errorf("count in the logs: %w", err)
 	}
 	if err := proto.Decode(answer.Bytes(), &out); err != nil {

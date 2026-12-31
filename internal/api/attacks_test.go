@@ -148,3 +148,25 @@ func TestAuditShowsCountries(t *testing.T) {
 		}
 	}
 }
+
+func TestAttackAnswersForget(t *testing.T) {
+	a, agent := newSystemAPI(t)
+	agent.set("logs.attacks", ops.LogsAttacksOut{Sources: []ops.AttackSource{{Address: "203.0.113.7"}}})
+	var answer attackAnswer
+	on := true
+	allowed := func() bool { return on }
+	if _, err := answer.get(t.Context(), a.Agent, 24, allowed); err != nil {
+		t.Fatal(err)
+	}
+	old := answer.at.Add(-time.Second)
+	if answer.forgetOf(&old); len(answer.out.Sources) != 1 {
+		t.Error("a newer answer was forgotten")
+	}
+	if answer.forgetOf(&answer.at); len(answer.out.Sources) != 0 {
+		t.Error("addresses stay in memory")
+	}
+	on = false
+	if _, err := answer.get(t.Context(), a.Agent, 24, allowed); err == nil || len(answer.out.Sources) != 0 {
+		t.Error("counted although it is off")
+	}
+}
