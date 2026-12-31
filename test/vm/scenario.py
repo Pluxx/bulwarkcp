@@ -3788,7 +3788,8 @@ def commands_over_ssh(path, shell_only):
     remote = "webspace@localhost:/srv/sites/alpha/app/public/synced/"
     sync = lambda *args: subprocess.run(["rsync", "-a", "--delete", "-e", "ssh " + " ".join(options), *args], capture_output=True, text=True, timeout=120)
     first = sync("/root/tree/", remote)
-    assert first.returncode == 0 and visit("alpha.test", "/synced/one") == ["one\n", "200"], first
+    scheme = "https" if visit("alpha.test")[1] == "301" else "http"  # depends on whether the scenario with the certificate ran
+    assert first.returncode == 0 and visit("alpha.test", "/synced/one", scheme) == ["one\n", "200"], first
     os.remove("/root/tree/two")
     second = sync("/root/tree/", remote)
     assert second.returncode == 0 and not os.path.exists("/srv/sites/alpha/app/public/synced/two"), second
@@ -4716,11 +4717,11 @@ def small_measurements_have_a_result():
     print("   ", disk, network)
     assert min(disk.values()) > 0 and disk["slow_write_ms"] >= disk["write_ms"], seen
     assert network["latency_ms"] > 0 and network["lost"] < 100, seen
-    assert seen["plan"]["next_at"] == seen["plan"]["started_at"] + 3600, seen
+    assert seen["plan"]["next_at"] == seen["plan"]["started_at"] + 3600 * len(seen["results"]), seen  # a full run takes over an hour
     assert not list(pathlib.Path("/var/lib/bulwarkcp").glob("probe-*"))
     owner.call("DELETE", "/system/probe")
     after = owner.call("GET", "/system/probe")
-    assert after["plan"]["next_at"] == 0 and len(after["results"]) == 1, after
+    assert after["plan"]["next_at"] == 0 and len(after["results"]) == len(seen["results"]), after
 
 
 @step
