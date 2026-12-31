@@ -189,11 +189,11 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 	defer ignore()
 	var o reviewOutcome
 	c := p.command
-	c.Stdout = &reviewEvents{read: job.events(), outcome: &o, changed: func() {
-		if o.foreign != "" || o.rounds > mostRounds(job.Tool) { // before it costs more
+	c.Stdout = job.watch(&o, func() {
+		if o.foreign != "" || o.rounds > coding.MostRounds(job.Tool) { // before it costs more
 			stop()
 		}
-	}}
+	})
 	c.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }
 	if p.server != nil {
 		end, err := startBeside(run, *p.server)
@@ -209,7 +209,7 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 	if err := job.lastWords(stderr, &o); err != nil {
 		return out, err
 	}
-	if o.rounds > mostRounds(job.Tool) {
+	if o.rounds > coding.MostRounds(job.Tool) {
 		o.limit = "turns"
 	}
 	if over.Load() {
@@ -279,15 +279,24 @@ func (f *firstLine) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// events reads what the tool of the job prints while it works.
+// watch takes the lines that the tool of the job prints while it works. The words of the model are in events that nobody reads here.
+func (j reviewJob) watch(o *reviewOutcome, changed func()) *coding.Events {
+	read := j.events()
+	return &coding.Events{Each: func(line []byte) {
+		if coding.Round(j.Tool, line) {
+			o.rounds++
+		}
+		read(line, o)
+		changed()
+	}}
+}
+
 func (j reviewJob) events() func([]byte, *reviewOutcome) {
 	switch j.Tool {
 	case "codex":
 		return codexEvent
 	case "opencode":
 		return opencodeEvent
-	case "antigravity":
-		return antigravityEvent
 	case "pi":
 		return piEvent(j.Model)
 	}
@@ -297,7 +306,7 @@ func (j reviewJob) events() func([]byte, *reviewOutcome) {
 func (j reviewJob) lastWords(stderr string, o *reviewOutcome) error {
 	switch j.Tool {
 	case "antigravity":
-		log, _ := readUpTo(reviewLog, eventMax) // the first part is enough
+		log, _ := readUpTo(reviewLog, coding.EventMax) // the first part is enough
 		antigravityEnd(stderr, string(log), o)
 	case "mistral-vibe":
 		return vibeEnd(reviewExport, o)

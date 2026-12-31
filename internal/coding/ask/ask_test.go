@@ -3,7 +3,6 @@ package ask
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -11,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"golang.org/x/sys/unix"
 
@@ -154,11 +152,13 @@ func TestOnlyTheKeyOfTheTool(t *testing.T) {
 		"home/.variables/MISTRAL_API_KEY": "a\x00b", "home/.variables/OPENAI_API_KEY": strings.Repeat("x", maxVariable+1), "home/other": "secret",
 	})
 	link(t, "../other", r.home()+"/.variables/ANTHROPIC_API_KEY")
-	for tool, want := range map[string][]string{
-		"antigravity": {"GEMINI_API_KEY=g"}, "pi": {"DEEPSEEK_API_KEY=d", "GEMINI_API_KEY=g"}, "codex": nil, "claude-code": nil, "mistral-vibe": nil,
+	for h, want := range map[Helper][]string{
+		{Tool: "antigravity"}: {"GEMINI_API_KEY=g"}, {Tool: "codex"}: nil, {Tool: "claude-code"}: nil, {Tool: "mistral-vibe"}: nil,
+		{Tool: "pi", Model: "google/gemini"}: {"GEMINI_API_KEY=g"}, {Tool: "pi", Model: "deepseek/x"}: {"DEEPSEEK_API_KEY=d"}, {Tool: "opencode", Model: "deepseek/a/b"}: {"DEEPSEEK_API_KEY=d"},
+		{Tool: "pi", Model: "xai/x"}: nil, {Tool: "pi"}: nil, {Tool: "opencode", Model: ".*/x"}: nil,
 	} {
-		if got := r.variables(tool); !slices.Equal(got, want) {
-			t.Errorf("%s gets %q", tool, got)
+		if got := r.variables(h); !slices.Equal(got, want) {
+			t.Errorf("%v gets %q", h, got)
 		}
 	}
 }
@@ -202,36 +202,168 @@ func TestReasons(t *testing.T) {
 		"You've hit your usage limit · Please run /login":                                            "nothing left",
 		"boom\x1b[31m": "gave no answer. Go on without it.\nboom",
 	} {
-		if got := explain("codex", said).Error(); !strings.Contains(got, want) || strings.Contains(got, "\x1b") {
+		if got := explain(Helper{Tool: "codex"}, false, said).Error(); !strings.Contains(got, want) || strings.Contains(got, "\x1b") {
 			t.Errorf("%q: %q", said, got)
 		}
 	}
-	if got := explain("pi", strings.Repeat("ü", 5000)).Error(); len(got) > 900 {
+	if got := explain(Helper{Tool: "pi"}, false, strings.Repeat("ü", 5000)).Error(); len(got) > 900 {
 		t.Errorf("%d bytes", len(got))
+	}
+	deepseek := Helper{Tool: "pi", Model: "deepseek/x"}
+	if got := explain(deepseek, false, "No API key found for deepseek").Error(); !strings.Contains(got, "no sign-in for deepseek") || !strings.Contains(got, "DEEPSEEK_API_KEY") {
+		t.Error(got)
+	}
+	if got := explain(deepseek, true, "401").Error(); strings.Contains(got, "save the variable") {
+		t.Error("the key is there:", got)
 	}
 }
 
-func TestAnswers(t *testing.T) {
-	const events = `{"event":"init","conversation_id":"6b8437cc-c32f-4775-8509-fbda74e75a36"}
-{"event":"step_update","step_update":{"text_delta":"half"}}
-{"event":"result","result":{"status":"%s","response":"whole","error":"%s"}}
-`
-	if text, _ := antigravityAnswer(fmt.Sprintf(events, "SUCCESS", ""), ""); text != "whole" {
-		t.Error(text)
+// said gives the output of a tool in small pieces, as a pipe does.
+func said(t *testing.T, tool, text string) (o output, ended bool) {
+	t.Helper()
+	o = output{tool: tool, enough: func() { ended = true }}
+	to := o.writer()
+	for part := range slices.Chunk([]byte(text), 7) {
+		if _, err := to.Write(part); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if text, reason := antigravityAnswer(fmt.Sprintf(events, "ERROR", "401"), "stderr"); text != "" || reason != "stderr\n401" {
-		t.Error(text, reason)
+	return o, ended
+}
+
+func TestAnswers(t *testing.T) {
+	const agy = `{"event":"step_update","step_update":{"text_delta":"half"}}` + "\n"
+	for _, c := range []struct{ tool, text, answer, problem string }{
+		{"claude-code", "whole\n", "whole\n", ""},
+		{"codex", `{"type":"item.completed","item":{"type":"agent_message","text":"half"}}` + "\nnoise\n" + `{"type":"error","message":"Reconnecting"}` + "\n" + `{"type":"item.completed","item":{"type":"agent_message","text":"whole"}}` + "\n" + `{"type":"turn.completed"}` + "\n", "whole", ""},
+		{"codex", `{"type":"turn.failed","error":{"message":"401"}}` + "\n", "", "401"},
+		{"pi", `{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"question"}]}}` + "\n" + `{"type":"message_end","message":{"role":"assistant","content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"whole"}]}}` + "\n", "whole", ""},
+		{"pi", `{"type":"message_end","message":{"role":"assistant","content":[],"stopReason":"error","errorMessage":"401"}}` + "\n", "", "401"},
+		{"antigravity", agy + `{"event":"result","result":{"status":"SUCCESS","response":"whole"}}` + "\n", "whole", ""},
+		{"antigravity", agy + `{"event":"result","result":{"status":"ERROR","response":"whole","error":"401"}}` + "\n", "", "error: 401"},
+	} {
+		o, _ := said(t, c.tool, c.text)
+		if o.answer() != c.answer || o.problem != c.problem {
+			t.Errorf("%s: %q, %q", c.tool, o.answer(), o.problem)
+		}
 	}
 	if got := plain(strings.Repeat("ü", maxAnswer) + "\x1b[2J"); len(got) > maxAnswer+100 || !strings.Contains(got, "cut here") {
 		t.Errorf("%d bytes", len(got))
 	}
-	if got := plain(" a\x1b]0;x\x07b\xff \n"); strings.ContainsAny(got, "\x1b\x07") || !utf8.ValidString(got) {
+	if got := plain(" a\x1b\x07\xff\U000E0041\u200b\u00ad\u202e\ufe0f\n\tb \n"); got != "a\n\tb" {
 		t.Errorf("%q", got)
 	}
-	if c, needed := forget("antigravity", run{}, fmt.Sprintf(events, "", "")); !needed || c.Args[3] != "6b8437cc-c32f-4775-8509-fbda74e75a36" {
-		t.Error(c.Args)
+}
+
+func TestNoToolAsksItsModelForever(t *testing.T) {
+	for tool, round := range map[string]string{
+		"codex":       `{"type":"item.completed","item":{"type":"tool_call"}}`,
+		"pi":          `{"type":"message_end","message":{"role":"assistant"}}`,
+		"antigravity": `{"event":"step_update","step_update":{"state":"DONE","step_type":"agent_response"}}`,
+	} {
+		most := coding.MostRounds(tool)
+		if _, ended := said(t, tool, strings.Repeat(round+"\n", most)); ended {
+			t.Error(tool, "ends too early")
+		}
+		if _, ended := said(t, tool, strings.Repeat(round+"\n", most+1)); !ended {
+			t.Error(tool, "goes on")
+		}
 	}
-	if _, needed := forget("antigravity", run{}, `{"conversation_id":"--all"}`); needed {
-		t.Error("an option as the name of a conversation")
+}
+
+// Whatever the asking agent can write to must not hold settings of the asked one.
+func TestScratchIsInTheHomeFolder(t *testing.T) {
+	planted := t.TempDir()
+	t.Setenv("TMPDIR", planted)
+	r := newRoom(t, map[string]string{"home/.consoles/ask-1/opencode/opencode.json": "{}", "home/.consoles/asked": "1"})
+	dir, err := r.scratch()
+	if err != nil || filepath.Dir(dir) != r.home()+"/.consoles" {
+		t.Fatal(dir, err)
+	}
+	if left, _ := filepath.Glob(r.own("*")); !slices.Equal(left, []string{dir, r.own("asked")}) {
+		t.Error("there is", left)
+	}
+	if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0o700 {
+		t.Error(info, err)
+	}
+	for tool, command := range commands {
+		c := command(run{home: r.home(), folder: "/w", scratch: dir, session: "ses_x"})
+		if text := strings.Join(slices.Concat(c.Args, c.Env, []string{c.Dir}), "\n"); strings.Contains(text, planted) {
+			t.Error(tool, text)
+		}
+		if tool == "opencode" && !slices.Contains(c.Env, "XDG_CONFIG_HOME="+configFolder) {
+			t.Error("OpenCode takes settings from a folder that isn't root's:", c.Env)
+		}
+	}
+	if err := errors.Join(os.RemoveAll(r.own("")), os.Symlink(planted, r.home()+"/.consoles")); err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := r.scratch(); err == nil {
+		t.Error("a link was followed to", dir)
+	}
+}
+
+func TestAntigravitySeesOnlyItsSignIn(t *testing.T) {
+	r := newRoom(t, map[string]string{
+		"home/.gemini/config/mcp_config.json": "{}", "home/.gemini/GEMINI.md": "x",
+		"home/" + antigravityFolder + "/antigravity-oauth-token": "right", "home/" + antigravityFolder + "/mcp_config.json": "{}", "home/" + antigravityFolder + "/plugins/a/plugin.json": "{}",
+	})
+	with := run{home: r.home(), scratch: t.TempDir()}
+	if err := with.antigravityHome(); err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, pattern := range []string{"/.*/*", "/" + antigravityFolder + "/*"} {
+		files, _ := filepath.Glob(with.scratch + pattern)
+		found = append(found, files...)
+	}
+	own := with.scratch + "/" + antigravityFolder
+	if !slices.Equal(found, []string{own, own + "/antigravity-oauth-token"}) {
+		t.Error(found)
+	}
+	if got, err := os.ReadFile(own + "/antigravity-oauth-token"); err != nil || string(got) != "right" {
+		t.Error(string(got), err)
+	}
+	if info, err := os.Lstat(own); err != nil || !info.IsDir() {
+		t.Error("the whole folder is a link", err)
+	}
+	if c := antigravity(with); !slices.Contains(c.Env, "HOME="+with.scratch) {
+		t.Error(c.Env)
+	}
+}
+
+// Antigravity goes on if it gets no clear answer, so every wrong question has to get one.
+func TestGate(t *testing.T) {
+	for question, want := range map[string]string{
+		`{"toolCall":{"name":"call_mcp_tool","args":{"ServerName":"bcp-project_bcp_project","ToolName":"search"}}}`: "allow",
+		`{"toolCall":{"name":"call_mcp_tool","args":{"ServerName":"other"}}}`:                                       "deny",
+		`{"toolCall":{"name":"invoke_subagent","args":{"ServerName":"bcp-project_bcp_project"}}}`:                   "deny",
+		`{"toolCall":{"name":"search_web","args":[]}}`:                                                              "deny",
+		`{}`: "deny", ``: "deny", `x`: "deny",
+	} {
+		var out bytes.Buffer
+		if err := Run(t.Context(), Room{}, []string{gateMode}, strings.NewReader(question), &out); err != nil || !strings.HasPrefix(out.String(), `{"decision":"`+want+`"`) {
+			t.Errorf("%s: %s %v", question, &out, err)
+		}
+	}
+}
+
+// The names stand in files of the package, too.
+func TestFilesOfThePackage(t *testing.T) {
+	const folder = "../../../packaging/coding/ask/"
+	for name, words := range map[string][]string{
+		"pi.js": {"'" + Program + "', ['" + filesMode + "']", "`" + server + "_"},
+		"antigravity/.agents/plugins/bcp-project/mcp_config.json": {`"` + Program + `"`, `["` + filesMode + `"]`, `"` + server + `"`},
+		"antigravity/.agents/plugins/bcp-project/hooks.json":      {`"` + Program + " " + gateMode + `"`, `"matcher": "*"`},
+	} {
+		text, err := os.ReadFile(folder + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, word := range words {
+			if !strings.Contains(string(text), word) {
+				t.Errorf("%s has no %s", name, word)
+			}
+		}
 	}
 }

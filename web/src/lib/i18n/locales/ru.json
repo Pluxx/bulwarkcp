@@ -10516,6 +10516,7 @@
   "This is not the name of a model.": "Это не название модели.",
   "Up to 8 helpers are possible.": "Можно добавить до 8 помощников.",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Используйте до 30 строчных латинских букв, цифр и дефисов, начиная с буквы.",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} не установлен. Сначала установите его на странице рабочих пространств или удалите этого помощника."
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} не установлен. Сначала установите его на странице рабочих пространств или удалите этого помощника.",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "Для проверки OpenCode нужен порт {0}, но его слушает другая программа. Она работает от имени {1}. Сначала остановите её."
  }
 }

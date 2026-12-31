@@ -291,6 +291,7 @@ path internal/sftplink/*                        backups_go_to_cloud_storage
 path internal/recipes/*                         @docker,game_server                     stacks.sh
 path internal/modules/*                         @modules
 path internal/apps/*                            @apps
+path internal/coding/events.go                  reviewer,helpers
 path internal/coding/ask/*                      helpers
 path internal/coding/reviewtools/*              reviewer,helpers
 path internal/coding/review*                    reviewer

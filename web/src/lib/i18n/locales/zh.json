@@ -10516,6 +10516,7 @@
   "This is not the name of a model.": "这不是模型的名称。",
   "Up to 8 helpers are possible.": "最多可以设置 8 个助手。",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "最多使用 30 个小写字母、数字和连字符，并以字母开头。",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} 尚未安装。请先在工作区页面安装，或移除此助手。"
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} 尚未安装。请先在工作区页面安装，或移除此助手。",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode 进行检查需要端口 {0}，但另一个程序正在监听该端口，其运行用户为 {1}。请先停止该程序。"
  }
 }

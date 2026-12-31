@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -13,11 +12,10 @@ import (
 
 // takeTurn: one question at a time for a workspace, and so many a day. The file has the day and how many there were.
 func (r Room) takeTurn(now time.Time) (free func(), err error) {
-	dir := filepath.Join(r.home(), ".consoles")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(r.own(""), 0o700); err != nil {
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "asked"), os.O_RDWR|os.O_CREATE|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0o600)
+	f, err := os.OpenFile(r.own("asked"), os.O_RDWR|os.O_CREATE|unix.O_NOFOLLOW|unix.O_NONBLOCK, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("count the questions: %w. If your commands run in a sandbox, ask to run this one outside of it", err)
 	}

@@ -10516,6 +10516,7 @@
   "This is not the name of a model.": "これはモデルの名前ではありません。",
   "Up to 8 helpers are possible.": "ヘルパーは8個まで設定できます。",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "英小文字、数字、ハイフンを30文字以内で使用し、先頭は英字にしてください。",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} はインストールされていません。先にワークスペースのページでインストールするか、このヘルパーを削除してください。"
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} はインストールされていません。先にワークスペースのページでインストールするか、このヘルパーを削除してください。",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode のチェックにはポート {0} が必要ですが、別のプログラムが待ち受けています。実行ユーザーは {1} です。先にそのプログラムを停止してください。"
  }
 }

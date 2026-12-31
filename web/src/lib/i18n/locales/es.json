@@ -10516,6 +10516,7 @@
   "This is not the name of a model.": "Esto no es el nombre de un modelo.",
   "Up to 8 helpers are possible.": "Se permiten hasta 8 ayudantes.",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Use hasta 30 letras minúsculas, cifras y guiones, y empiece por una letra.",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} no está instalado. Instálelo primero en la página de los espacios de trabajo o quite este ayudante."
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} no está instalado. Instálelo primero en la página de los espacios de trabajo o quite este ayudante.",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode necesita el puerto {0} para una revisión, pero otro programa escucha en él. Se ejecuta como {1}. Deténgalo primero."
  }
 }

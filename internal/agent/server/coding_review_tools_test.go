@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -17,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/coding"
 )
 
@@ -199,7 +201,7 @@ func TestEndsOfReviewers(t *testing.T) {
 	} {
 		job := reviewJob{Tool: test.tool, Provider: test.provider, Model: "m", Budget: 2}
 		var o reviewOutcome
-		events := &reviewEvents{read: job.events(), outcome: &o, changed: func() {}}
+		events := job.watch(&o, func() {})
 		for rest := range slices.Chunk([]byte(test.stdout+"\n"), 7) {
 			if _, err := events.Write(rest); err != nil {
 				t.Fatal(err)
@@ -240,8 +242,8 @@ func TestRoundsAreCounted(t *testing.T) {
 	} {
 		var o reviewOutcome
 		stopped := false
-		events := &reviewEvents{read: reviewJob{Tool: tool, Model: "m"}.events(), outcome: &o, changed: func() { stopped = o.rounds > mostRounds(tool) }}
-		if _, err := io.WriteString(events, strings.Repeat(c.round+"\n"+c.other+"\n", mostRounds(tool))); err != nil || stopped {
+		events := reviewJob{Tool: tool, Model: "m"}.watch(&o, func() { stopped = o.rounds > coding.MostRounds(tool) })
+		if _, err := io.WriteString(events, strings.Repeat(c.round+"\n"+c.other+"\n", coding.MostRounds(tool))); err != nil || stopped {
 			t.Errorf("%s ends too early: %+v", tool, o)
 		}
 		if _, err := io.WriteString(events, c.round+"\n"); err != nil || !stopped {
@@ -252,13 +254,10 @@ func TestRoundsAreCounted(t *testing.T) {
 
 func TestReviewerCosts(t *testing.T) {
 	var o reviewOutcome
-	pi := reviewEvents{read: reviewJob{Tool: "pi", Model: "m:high"}.events(), outcome: &o, changed: func() {}}
+	pi := reviewJob{Tool: "pi", Model: "m:high"}.watch(&o, func() {})
 	line := `{"type":"message_end","message":{"role":"assistant","model":"m","usage":{"cost":{"total":0.01}},"stopReason":"toolUse"}}` + "\n"
-	if _, err := pi.Write([]byte(strings.Repeat(line, 3) + strings.Repeat("x", eventMax+1) + "\n" + line)); err != nil || o.foreign != "" || (reviewJob{Tool: "pi"}).cents(o.dollars) != 4 {
+	if _, err := pi.Write([]byte(strings.Repeat(line, 3) + strings.Repeat("x", coding.EventMax+1) + "\n" + line)); err != nil || o.foreign != "" || (reviewJob{Tool: "pi"}).cents(o.dollars) != 4 {
 		t.Errorf("%+v, %v", o, err)
-	}
-	if len(pi.part) != 0 || pi.skip {
-		t.Error("a line without end stays")
 	}
 	for dollars, want := range map[float64]int{-1: 0, 0: 0, 0.0001: 1, 1e9: 100_000} {
 		if got := (reviewJob{Tool: "opencode"}).cents(dollars); got != want {
@@ -335,8 +334,9 @@ func TestPartsOfAKeyStayOutOfTheLog(t *testing.T) {
 	hide := withoutKey("sk-proj-abcdefgh1234")
 	for said, want := range map[string]string{
 		"key sk-proj-abcdefgh1234 is wrong":                     "key [hidden] is wrong",
-		"Incorrect API key provided: sk-proj-********1234. See": "Incorrect API key provided: [hidden] See",
-		"sk-pr*4":                   "[hidden]",
+		"Incorrect API key provided: sk-proj-********1234. See": "Incorrect API key provided: [hidden]. See",
+		"sk-pr*4": "[hidden]", "(****1234)": "([hidden])", "key=sk-pr...1234, bad": "key=[hidden], bad", "sk***1234": "[hidden]", "sk-proj…": "[hidden]", "•••34": "[hidden]",
+		"Waiting... done": "Waiting... done", "a **bold** word": "a **bold** word", "src/*.go ./...": "src/*.go ./...",
 		"sk-project is a word, 2*3": "sk-project is a word, 2*3",
 	} {
 		if got := hide(said); got != want {
@@ -345,6 +345,30 @@ func TestPartsOfAKeyStayOutOfTheLog(t *testing.T) {
 	}
 	if got := withoutKey("a.b")("a.b a*b"); got != "a.b a*b" {
 		t.Error(got)
+	}
+}
+
+func TestErrorsFromInsideTheUnitHaveNoKey(t *testing.T) {
+	hide := withoutKey("sk-proj-abcdefgh1234")
+	got := hideIn(proto.Errorf("conflict", "401: sk-proj-abcdefgh1234, ****1234"), hide)
+	if e, ok := errors.AsType[*proto.Error](got); !ok || e.Code != "conflict" || e.Message != "401: [hidden], [hidden]" {
+		t.Error(got)
+	}
+	if got := hideIn(context.Canceled, hide); !errors.Is(got, context.Canceled) {
+		t.Error(got)
+	}
+}
+
+func TestPortOfOpenCodeIsTaken(t *testing.T) {
+	taken := func(port int) (int, bool) { return 0, port == validate.ReviewPort }
+	if err := reviewPortFree("opencode", taken); err == nil || !strings.Contains(err.Error(), "17423") || !strings.Contains(err.Error(), portHolder(0)) {
+		t.Error(err)
+	}
+	if err := reviewPortFree("codex", taken); err != nil {
+		t.Error("only OpenCode needs it:", err)
+	}
+	if err := reviewPortFree("opencode", func(int) (int, bool) { return 0, false }); err != nil {
+		t.Error(err)
 	}
 }
 

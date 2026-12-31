@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +20,7 @@ import (
 	"bulwarkcp/internal/agent/siteops"
 	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/coding"
+	"bulwarkcp/internal/lazyre"
 )
 
 // A second model reads what changed in a project, see ADR 049. Two units take part, and the agent passes frames from one to the other. The
@@ -88,6 +88,9 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 		return out, err
 	}
 	defer a.reviews.Add(-1)
+	if err := reviewPortFree(in.Tool, listener); err != nil {
+		return out, err
+	}
 
 	progress(ctx, "Copying the project for the reviewer")
 	read := func(ctx context.Context, stdout io.Writer) error {
@@ -113,11 +116,11 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 	}
 	relay := reviewRelay{job: reviewJob{Tool: in.Tool, Provider: in.Provider, Model: in.Model, Key: in.Key, Focus: in.Focus, Minutes: in.Minutes, Budget: in.BudgetUsd}}
 	if err := connect(ctx, read, relay.run, review, &relay.done); err != nil {
-		return out, err
+		return out, hideIn(err, hide)
 	}
 	var answer reviewAnswer
 	if err := readAnswer(reply.Bytes(), &answer); err != nil {
-		return out, err
+		return out, hideIn(err, hide)
 	}
 	for i, f := range answer.Findings { // it can't read its key, as far as we know
 		answer.Findings[i].Problem = hide(f.Problem)
@@ -128,14 +131,44 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 	}, nil
 }
 
-// withoutKey also hides the form in which companies repeat a wrong key: its begin and its end, with stars between.
+// reviewPortFree: OpenCode talks to a server of its own, and whoever listens there first would stop every review.
+func reviewPortFree(tool string, listener func(port int) (uid int, found bool)) error {
+	if tool != "opencode" {
+		return nil
+	}
+	if uid, used := listener(validate.ReviewPort); used {
+		return proto.Errorf("conflict", "OpenCode needs port %d for a check, but another program listens on it. It runs as %s. Stop it first.", validate.ReviewPort, portHolder(uid))
+	}
+	return nil
+}
+
+// masked is a word with stars or dots in it: companies repeat a wrong key like this, with its begin, its end or both.
+var masked = lazyre.New(`[\w-]*(?:[*•…]|\.{3})(?:[\w*•….-]*[\w*•…-])?`)
+
 func withoutKey(key string) func(string) string {
 	hide := hider([]string{key}).Replace
 	if len(key) < 8 {
 		return hide
 	}
-	masked := regexp.MustCompile(regexp.QuoteMeta(key[:5]) + `[^\s*]*\*\S*`)
-	return func(text string) string { return masked.ReplaceAllString(hide(text), "[hidden]") }
+	const marks = "*•…."
+	return func(text string) string {
+		return masked.ReplaceAllStringFunc(hide(text), func(word string) string {
+			begin, end := word[:strings.IndexAny(word, marks)], word[strings.LastIndexAny(word, marks):]
+			end = strings.TrimLeft(end, marks)
+			if len(begin) > 1 && strings.HasPrefix(key, begin) || len(end) > 1 && strings.HasSuffix(key, end) {
+				return "[hidden]"
+			}
+			return word
+		})
+	}
+}
+
+// hideIn is for an error whose text comes from inside of the unit.
+func hideIn(err error, hide func(string) string) error {
+	if e, ok := errors.AsType[*proto.Error](err); ok {
+		return proto.Errorf(e.Code, "%s", hide(e.Message))
+	}
+	return err
 }
 
 // reviewRoom makes sure that a review may start, and counts it as a console that is awake.
