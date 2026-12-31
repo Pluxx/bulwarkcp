@@ -703,9 +703,11 @@ var shapeRestoreInput = &shape{Fields: map[string]*shape{"databases": {}, "files
 
 var shapeRestorePointInput = &shape{Fields: map[string]*shape{"folder": {Max: 200}, "number": {Min: 1, Max: 100000000000, Number: true}}}
 
-var shapeReviewModel = &shape{Enum: []string{"haiku", "sonnet", "opus"}}
+var shapeReviewProvider = &shape{Enum: []string{"", "anthropic", "openai", "google", "mistral", "deepseek", "openrouter", "opencode", "opencode-go"}}
 
-var shapeReviewerInput = &shape{Fields: map[string]*shape{"budget_usd": {Min: 1, Max: 20, Number: true}, "daily": {Min: 1, Max: 100, Number: true}, "focus": {Max: 2000}, "key": {Max: 1000}, "minutes": {Min: 1, Max: 30, Number: true}, "model": shapeReviewModel, "tool": {Enum: []string{"claude-code"}}}}
+var shapeReviewTool = &shape{Enum: []string{"claude-code", "codex", "opencode", "antigravity", "mistral-vibe", "pi"}}
+
+var shapeReviewerInput = &shape{Fields: map[string]*shape{"budget_usd": {Min: 1, Max: 20, Number: true}, "daily": {Min: 1, Max: 100, Number: true}, "focus": {Max: 2000}, "key": {Max: 1000}, "minutes": {Min: 1, Max: 30, Number: true}, "model": {Max: 100}, "provider": shapeReviewProvider, "tool": shapeReviewTool}}
 
 var shapeServiceAction = &shape{Fields: map[string]*shape{"action": {Enum: []string{"start", "stop", "restart", "reload"}}, "service": {Max: 40}}}
 

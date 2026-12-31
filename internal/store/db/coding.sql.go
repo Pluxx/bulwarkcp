@@ -296,7 +296,7 @@ func (q *Queries) GetReview(ctx context.Context, arg GetReviewParams) (CodingRev
 }
 
 const getReviewer = `-- name: GetReviewer :one
-SELECT workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily, day, runs, job_id, job_folder FROM coding_reviewers WHERE workspace_id = ?
+SELECT workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily, day, runs, job_id, job_folder, provider FROM coding_reviewers WHERE workspace_id = ?
 `
 
 func (q *Queries) GetReviewer(ctx context.Context, workspaceID int64) (CodingReviewer, error) {
@@ -315,6 +315,7 @@ func (q *Queries) GetReviewer(ctx context.Context, workspaceID int64) (CodingRev
 		&i.Runs,
 		&i.JobID,
 		&i.JobFolder,
+		&i.Provider,
 	)
 	return i, err
 }
@@ -499,7 +500,7 @@ func (q *Queries) ListConsoles(ctx context.Context) ([]CodingConsole, error) {
 }
 
 const listReviewers = `-- name: ListReviewers :many
-SELECT workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily, day, runs, job_id, job_folder FROM coding_reviewers
+SELECT workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily, day, runs, job_id, job_folder, provider FROM coding_reviewers
 `
 
 func (q *Queries) ListReviewers(ctx context.Context) ([]CodingReviewer, error) {
@@ -524,6 +525,7 @@ func (q *Queries) ListReviewers(ctx context.Context) ([]CodingReviewer, error) {
 			&i.Runs,
 			&i.JobID,
 			&i.JobFolder,
+			&i.Provider,
 		); err != nil {
 			return nil, err
 		}
@@ -704,14 +706,15 @@ func (q *Queries) SetReviewJob(ctx context.Context, arg SetReviewJobParams) erro
 }
 
 const setReviewer = `-- name: SetReviewer :exec
-INSERT INTO coding_reviewers (workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (workspace_id) DO UPDATE SET tool = excluded.tool, model = excluded.model, key_enc = excluded.key_enc, focus = excluded.focus,
+INSERT INTO coding_reviewers (workspace_id, tool, provider, model, key_enc, focus, minutes, budget_usd, daily) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (workspace_id) DO UPDATE SET tool = excluded.tool, provider = excluded.provider, model = excluded.model, key_enc = excluded.key_enc, focus = excluded.focus,
     minutes = excluded.minutes, budget_usd = excluded.budget_usd, daily = excluded.daily
 `
 
 type SetReviewerParams struct {
 	WorkspaceID int64
 	Tool        string
+	Provider    string
 	Model       string
 	KeyEnc      []byte
 	Focus       string
@@ -724,6 +727,7 @@ func (q *Queries) SetReviewer(ctx context.Context, arg SetReviewerParams) error 
 	_, err := q.db.ExecContext(ctx, setReviewer,
 		arg.WorkspaceID,
 		arg.Tool,
+		arg.Provider,
 		arg.Model,
 		arg.KeyEnc,
 		arg.Focus,

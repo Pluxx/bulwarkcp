@@ -2123,8 +2123,9 @@ ops:
     input:
       workspace: {type: string, rule: WorkspaceName}
       folder: {type: string, rule: RelPath} # below "work"
-      tool: {type: string, enum: [claude-code]}
-      model: {type: string, enum: [haiku, sonnet, opus]}
+      tool: {type: string, enum: [claude-code, codex, opencode, antigravity, mistral-vibe, pi]}
+      provider: {type: string, enum: ["", anthropic, openai, google, mistral, deepseek, openrouter, opencode, opencode-go], optional: true} # only for tools that work with any
+      model: {type: string, rule: ModelName}
       key: {type: string, rule: CloudCredential, secret: true}
       focus: {type: string, rule: LongText, secret: true} # what to look for
       minutes: {type: int, min: 1, max: 30}

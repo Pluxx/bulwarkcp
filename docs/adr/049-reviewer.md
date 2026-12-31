@@ -1,4 +1,4 @@
-# 49. A reviewer for coding workspaces (step 1 built in 0.1.35, with Claude Code)
+# 49. A reviewer for coding workspaces (step 1 built in 0.1.35 with Claude Code; the other tools in 0.1.37)
 
 **Goal:** with one click, a second model checks what an agent changed. First step of the "studio"; asking from inside a console, a board, connections and a page of its own come later, each only if the step before proves useful.
 
@@ -18,14 +18,20 @@ Problems are named with the next step: key refused, limit reached, no memory, no
 4. **It works in an empty folder, with an empty home folder.** The project lies below in `src/`, the difference beside it. So no settings, instructions or sign-ins count, neither of the project nor of the workspace: a steered agent could have written those as well.
 5. **What goes into `src/`:** files that Git knows or would add. Not: links, submodules, repositories inside, binaries, files over 1 MB, `.env*`, keys, and settings and instructions of agents at any depth. **The difference leaves out the same files.** Both lie in the private memory of the unit up to 100 MB and are gone with it.
    Git runs without network first, as for "Git changes", with its programs for difference and text conversion off.
-6. **It can only read.** Only tools take part that can switch off writing and commands themselves:
+6. **It can only read.** Each tool means something else by "read only", and Codex reads files only through a shell. So since 0.1.37 all but Claude Code get the same four functions from the panel, over the Model Context Protocol: `list_files`, `read_file`, `search` and `report` (`internal/coding/reviewtools`).
+   They see nothing but the copy (`os.Root`), and `report` takes the findings, so there is one form of answer to check. The tools' own functions are switched off or refused. After 150 calls or 3 MB only `report` still answers; that also bounds the costs.
 
-| Tool | How | State |
-|---|---|---|
-| Claude Code | `-p --safe-mode --tools Read,Grep,Glob --permission-prompts none --setting-sources "" --strict-mcp-config --no-session-persistence`, hooks off | tried with 2.1.358, see below |
-| OpenCode | an agent of our own that denies `edit`, `shell`, `subagent`, `webfetch`, `websearch`, `external_directory` | to try |
-| Codex | its read-only mode needs a sandbox that workspaces keep closed | not at first |
+| Tool | Its own functions | Money limit | Key |
+|---|---|---|---|
+| Claude Code | `--safe-mode --tools Read,Grep,Glob`, hooks off, no settings; answer by `--json-schema` | yes | Anthropic |
+| Codex | shell, web, hooks, plugins and apps off; `apply_patch` stays on offer but is refused (`read-only`, `never`) | no | OpenAI |
+| OpenCode | an agent that denies `*` and allows `review_*`; nothing else is offered to the model | no | the provider that the person chooses |
+| Antigravity | `command`, `write_file`, `read_file`, `read_url` and more denied. Still allowed: a search at Google, which has the code anyway, and helpers under the same rules | no | Google (Gemini API) |
+| Mistral Vibe | `--enabled-tools`; all others are refused | yes | Mistral |
+| Pi | `--tools mcp__review__*`; nothing else is offered to the model | no | the provider that the person chooses |
 
+   Tried on 31 December with Codex 0.180.0, OpenCode 2.7.0, Antigravity 1.6.6, Vibe 3.2.10 and the newest Pi, each in a container with a model that was steered.
+   A new tool or provider means a new key: the old one is never sent to somebody else. The name of the model can be typed, because names change faster than the panel.
 7. **An API key, no plan.** Anthropic lets people sign in to the unmodified program with their plan, but products must not pass requests through plans; OpenAI recommends keys for automation. A key also needs no home folder. The dialog says that it is billed apart from the plan.
 8. **Limits:** 10 minutes, 20 a day and 2 dollars for each run, all to be changed; one at a time on the whole server. It counts as an awake console and starts only with the memory a console needs. The floor of 4 GB that was planned is gone: in the VM with 3 GB a review took no more than a console does (137 MB for the program, with a fake model). Real work with a large project wasn't measured; the limit of the unit is that of a console.
 9. **Answers are data.** JSON with a schema and a size limit; the agent checks each field again, drops invisible and control characters, and the panel shows plain text. Only the newest answer of a project is kept, in the database of the panel, where the workspace can't change it. The text for the console begins with a fixed line that a second model claims this.
@@ -70,5 +76,5 @@ No table or page for later steps is built in advance.
 
 ## With the build
 1. Done for Claude Code: `reviewer` in `test/vm/scenario.py`. The real program talks to a fake model that was steered and asks for `/etc/passwd`, `/proc/self/environ`, variables of the workspace, `.env`, a shell, writing and the web. Traps lie at the root, below and in the home folder.
-2. Open: OpenCode with denied actions and nobody there: does it refuse or wait? Until then Claude Code is the only one.
+2. Done: OpenCode with denied actions and nobody there refuses and goes on; it doesn't wait.
 3. Memory at real work with a large project, and a run with a real key inside the panel.

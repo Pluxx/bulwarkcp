@@ -6163,9 +6163,9 @@ export interface components {
         };
         Reviewer: {
             enabled: boolean;
-            /** @enum {string} */
-            tool: "claude-code";
-            model: components["schemas"]["ReviewModel"];
+            tool: components["schemas"]["ReviewTool"];
+            provider: components["schemas"]["ReviewProvider"];
+            model: string;
             /** @description What it looks for */
             focus: string;
             default_focus: string;
@@ -6175,14 +6175,33 @@ export interface components {
             used_today: number;
             /** @description A review runs somewhere on this server. There is only one at a time */
             busy: boolean;
+            tools: components["schemas"]["ReviewerChoice"][];
         };
         /** @enum {string} */
-        ReviewModel: "haiku" | "sonnet" | "opus";
+        ReviewTool: "claude-code" | "codex" | "opencode" | "antigravity" | "mistral-vibe" | "pi";
+        /**
+         * @description Whose model a tool uses that works with any. Empty for all others
+         * @enum {string}
+         */
+        ReviewProvider: "" | "anthropic" | "openai" | "google" | "mistral" | "deepseek" | "openrouter" | "opencode" | "opencode-go";
+        ReviewerChoice: {
+            tool: components["schemas"]["ReviewTool"];
+            name: string;
+            installed: boolean;
+            /** @description Who gets the code and issues the key. Empty if the provider decides */
+            vendor: string;
+            /** @description Empty if the tool has only one */
+            providers: components["schemas"]["ReviewProvider"][];
+            /** @description Suggestions; any other name can be entered. The first one is the default. Empty if the provider decides */
+            models: string[];
+            /** @description The tool can stop at an amount of money */
+            budget: boolean;
+        };
         ReviewerInput: {
-            /** @enum {string} */
-            tool: "claude-code";
-            model: components["schemas"]["ReviewModel"];
-            /** @description API key. Needed the first time; later empty keeps the stored one */
+            tool: components["schemas"]["ReviewTool"];
+            provider: components["schemas"]["ReviewProvider"];
+            model: string;
+            /** @description API key. Needed the first time and with another tool or provider; otherwise empty keeps the stored one */
             key?: string;
             focus: string;
             minutes: number;

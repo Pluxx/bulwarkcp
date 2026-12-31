@@ -8506,11 +8506,12 @@ components:
         folder: {type: string, description: Folder of the new branch}
     Reviewer:
       type: object
-      required: [enabled, tool, model, focus, minutes, budget_usd, daily, used_today, busy, default_focus]
+      required: [enabled, tool, provider, model, focus, minutes, budget_usd, daily, used_today, busy, default_focus, tools]
       properties:
         enabled: {type: boolean}
-        tool: {type: string, enum: [claude-code]}
-        model: {$ref: '#/components/schemas/ReviewModel'}
+        tool: {$ref: '#/components/schemas/ReviewTool'}
+        provider: {$ref: '#/components/schemas/ReviewProvider'}
+        model: {type: string}
         focus: {type: string, description: What it looks for}
         default_focus: {type: string}
         minutes: {type: integer}
@@ -8518,16 +8519,33 @@ components:
         daily: {type: integer}
         used_today: {type: integer}
         busy: {type: boolean, description: 'A review runs somewhere on this server. There is only one at a time'}
-    ReviewModel:
+        tools: {type: array, items: {$ref: '#/components/schemas/ReviewerChoice'}}
+    ReviewTool:
       type: string
-      enum: [haiku, sonnet, opus]
+      enum: [claude-code, codex, opencode, antigravity, mistral-vibe, pi]
+    ReviewProvider:
+      type: string
+      description: Whose model a tool uses that works with any. Empty for all others
+      enum: ['', anthropic, openai, google, mistral, deepseek, openrouter, opencode, opencode-go]
+    ReviewerChoice:
+      type: object
+      required: [tool, name, installed, vendor, providers, models, budget]
+      properties:
+        tool: {$ref: '#/components/schemas/ReviewTool'}
+        name: {type: string}
+        installed: {type: boolean}
+        vendor: {type: string, description: Who gets the code and issues the key. Empty if the provider decides}
+        providers: {type: array, items: {$ref: '#/components/schemas/ReviewProvider'}, description: Empty if the tool has only one}
+        models: {type: array, items: {type: string}, description: Suggestions; any other name can be entered. The first one is the default. Empty if the provider decides}
+        budget: {type: boolean, description: The tool can stop at an amount of money}
     ReviewerInput:
       type: object
-      required: [tool, model, focus, minutes, budget_usd, daily]
+      required: [tool, provider, model, focus, minutes, budget_usd, daily]
       properties:
-        tool: {type: string, enum: [claude-code]}
-        model: {$ref: '#/components/schemas/ReviewModel'}
-        key: {type: string, maxLength: 1000, description: API key. Needed the first time; later empty keeps the stored one}
+        tool: {$ref: '#/components/schemas/ReviewTool'}
+        provider: {$ref: '#/components/schemas/ReviewProvider'}
+        model: {type: string, minLength: 1, maxLength: 100}
+        key: {type: string, maxLength: 1000, description: 'API key. Needed the first time and with another tool or provider; otherwise empty keeps the stored one'}
         focus: {type: string, minLength: 1, maxLength: 2000}
         minutes: {type: integer, minimum: 1, maximum: 30}
         budget_usd: {type: integer, minimum: 1, maximum: 20, description: 'For each review, as the tool estimates it'}
