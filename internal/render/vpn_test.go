@@ -29,6 +29,26 @@ func TestVPNFiles(t *testing.T) {
 	}
 }
 
+// Each site starts after basic.target or later, and the network can take minutes.
+func TestVPNTakesItsPortBeforeAnySite(t *testing.T) {
+	units, err := VPNUnits()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := map[string]string{}
+	for _, u := range units {
+		text[strings.TrimPrefix(u.Path, UnitDir)] = u.Content
+	}
+	early := text[VPNRulesUnit]
+	if !strings.Contains(early, "\nBefore=network-pre.target basic.target ") || !strings.Contains(early, "bulwarkcp-agent vpn-early\n") || strings.Contains(early, "network-online") ||
+		strings.Index(early, "vpn-early") < strings.Index(early, "/usr/sbin/nft") {
+		t.Error(early)
+	}
+	if strings.Contains(text[VPNUnit], "RemainAfterExit") || !strings.Contains(text[VPNUnit], "\nAfter=docker.service ") || !strings.Contains(text[VPNUnit], "\nWantedBy=docker.service ") || !strings.Contains(text[VPNWatch], "Unit="+VPNUnit) {
+		t.Error("a later start of Docker isn't noticed:\n", text[VPNUnit], text[VPNWatch])
+	}
+}
+
 func TestVPNRulesRefuseNonsense(t *testing.T) {
 	for name, in := range map[string]VPNRules{
 		"no network":       {},

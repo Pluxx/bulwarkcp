@@ -134,7 +134,7 @@ func enableVPN(ctx context.Context) error {
 	if err := systemctl(ctx, "enable", render.VPNRulesUnit, render.VPNUnit); err != nil {
 		return fmt.Errorf("start the VPN at boot: %w", err)
 	}
-	return nil
+	return systemctl(ctx, "enable", "--now", render.VPNWatch)
 }
 
 // reloadLocalPorts keeps sites and stacks off the port of the VPN.
@@ -148,24 +148,35 @@ func (a *Agent) reloadLocalPorts(ctx context.Context) error {
 }
 
 // hostVPN brings the kernel in line with the record.
-func hostVPN(ctx context.Context) (report vpnReport, err error) {
+func hostVPN(ctx context.Context) (vpnReport, error) {
+	return askHostVPN(ctx, vpnWrites, "vpn-up", "report")
+}
+
+func askHostVPN(ctx context.Context, sandbox []string, args ...string) (report vpnReport, err error) {
 	stdout := limitedBuffer{max: 256 << 10}
-	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"vpn-up", "report"}, Stdout: &stdout}, vpnSandbox...); err != nil {
+	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: args, Stdout: &stdout}, sandbox...); err != nil {
 		return report, vpnFailure(err)
 	}
 	return report, json.Unmarshal(stdout.Bytes(), &report)
 }
 
 func stopVPN(ctx context.Context) error {
-	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"vpn-down"}}, vpnSandbox...); err != nil {
-		return vpnFailure(err)
+	// The units first: one that starts just now, such as after Docker, would bring the VPN up again.
+	if err := systemctl(ctx, "disable", "--now", render.VPNWatch, render.VPNUnit); err != nil {
+		return err
 	}
-	return systemctl(ctx, "disable", "--now", render.VPNUnit, render.VPNRulesUnit)
+	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"vpn-down"}}, vpnWrites...); err != nil {
+		return errors.Join(vpnFailure(err), enableVPN(ctx))
+	}
+	return systemctl(ctx, "disable", "--now", render.VPNRulesUnit)
 }
 
 // vpnFailure passes on what the helper said, which is written for people.
 func vpnFailure(err error) error {
 	if e, ok := errors.AsType[*exec.Error](err); ok && strings.TrimSpace(e.Output) != "" {
+		if strings.Contains(e.Output, "Address already in use") { // taken since freeForVPN looked
+			return proto.Errorf(codePortTaken, "Another program has taken the port of the VPN. Choose another one.")
+		}
 		return proto.Errorf("failed", "the VPN: %s", strings.TrimPrefix(strings.TrimSpace(exec.Printable(e.Output)), "bulwarkcp-agent: "))
 	}
 	return fmt.Errorf("the VPN: %w", err)
@@ -198,7 +209,7 @@ func (a *Agent) refreshPanelFile(ctx context.Context) error {
 
 func (a *Agent) VpnStatus(ctx context.Context, _ ops.VpnStatusIn) (out ops.VpnStatusOut, err error) {
 	out.Devices, out.Warnings, out.Addresses = []ops.VPNPeer{}, []string{}, []string{}
-	unlock, err := a.locks.lock(ctx, vpnOpLock)
+	unlock, err := a.locks.lock(ctx, "vpn.status") // one look at a time; a change never waits for one, nor the other way round
 	if err != nil {
 		return out, err
 	}
@@ -207,21 +218,22 @@ func (a *Agent) VpnStatus(ctx context.Context, _ ops.VpnStatusIn) (out ops.VpnSt
 	if err != nil || state == nil {
 		return out, err
 	}
-	server, err := knownVPNServer()
+	server, err := readVPNServer()
 	if err != nil {
 		return out, err
+	}
+	if server == nil {
+		return out, errors.New("the key of the VPN is missing")
 	}
 	out.Network = server.Network.String()
 	if out.PublicKey, err = server.publicKey(); err != nil {
 		return out, err
 	}
-	report, err := hostVPN(ctx)
+	report, err := askHostVPN(ctx, vpnSandbox, "vpn-show")
 	if err != nil {
-		progress(ctx, "The VPN is not up: %v", err)
-		fmt.Fprintln(os.Stderr, "vpn:", err)
-		return out, nil
+		return out, err
 	}
-	out.Up, out.Warnings = true, report.Warnings
+	out.Up, out.Warnings = report.Up, report.Warnings
 	for _, address := range report.Addresses {
 		out.Addresses = append(out.Addresses, address.String())
 	}
@@ -260,7 +272,7 @@ func (a *Agent) VpnRemove(ctx context.Context, _ ops.VpnRemoveIn) (out ops.VpnRe
 // forgetVPN: without devices nobody needs the key any more.
 func (a *Agent) forgetVPN(ctx context.Context, devices bool) error {
 	var tx fsx.Txn
-	for _, path := range []string{render.VPNDropIn, render.UnitDir + render.VPNUnit, render.UnitDir + render.VPNRulesUnit, vpnStatePath} {
+	for _, path := range []string{render.VPNDropIn, render.UnitDir + render.VPNUnit, render.UnitDir + render.VPNRulesUnit, render.UnitDir + render.VPNWatch, vpnStatePath} {
 		if _, err := tx.Remove(path); err != nil {
 			return errors.Join(fmt.Errorf("remove %s: %w", path, err), tx.Rollback())
 		}

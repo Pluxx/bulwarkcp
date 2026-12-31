@@ -4598,6 +4598,33 @@ def vpn():
             owner.job("PUT", "/vpn", settings())
             assert laptop.code("http://192.0.2.10:8097/")[0] == "000" and forwarding("v-world") == before
 
+        # Somebody switches on forwarding for the whole server, as Docker does when it starts.
+        if not shared:
+            alone = lambda: "for the VPN alone" in sh("nft", "list", "table", "inet", "bulwarkcp_vpn")
+            owner.job("PUT", "/vpn", settings(internet=True))
+            assert alone()
+            sh("sysctl", "-qw", "vm.drop_caches=2")  # the watch has to outlive the cached entries of /proc
+            sh("sysctl", "-qw", "net.ipv4.ip_forward=1")
+            try:
+                until(lambda: not alone(), 15)
+            finally:
+                sh("sysctl", "-qw", "net.ipv4.ip_forward=0")
+            until(alone, 15)
+            assert forwarding("v-world") == "1", "devices have lost the internet"
+            owner.job("PUT", "/vpn", settings())
+
+        # The list of the panel takes no address of the VPN.
+        wrong = owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"panel_ips": ["198.51.100.1/32", "10.77.0.2"]}, want=422)
+        assert wrong["field"] == "panel_ips", wrong
+        # HTTP/2 writes the files of nginx again.
+        phone_in = lambda: phone.code("https://panel.test/", *panel)[0] not in ("000", "403")
+        now = owner.call("GET", "/settings")
+        owner.call("PUT", "/settings", now | {"http2": not now["http2"]})
+        until(lambda: ("http2 on" in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()) != now["http2"], 60)
+        assert phone_in(), "devices have lost the panel"
+        owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"http2": now["http2"]})
+        until(lambda: ("http2 on" in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()) == now["http2"], 60)
+
         # Off leaves nothing. The key goes with the last device.
         owner.job("PUT", "/features/vpn", {"enabled": False})
         assert not pathlib.Path("/sys/class/net/bcp-vpn").exists() and "bulwarkcp_vpn" not in sh("nft", "list", "ruleset") and "51820" not in sh("nft", "list", "ruleset")

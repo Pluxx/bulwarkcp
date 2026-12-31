@@ -22,6 +22,11 @@ func changeAccess(ctx context.Context, p *panel, args []string) error {
 		if now.AllowIPs, err = accessList(args); err != nil {
 			return err
 		}
+		if inside, err := jobs.InsideVPN(ctx, p.st.Queries, now.AllowIPs); err != nil {
+			return err
+		} else if inside != "" {
+			return fmt.Errorf("%s belongs to the VPN: its devices open the panel through the switch on the page of the VPN", inside)
+		}
 		if err := applyAddress(ctx, p, now.Hostname, now.AllowIPs, false); err != nil {
 			return err
 		}

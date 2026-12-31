@@ -12,9 +12,11 @@ import (
 )
 
 const (
-	// VPNRulesUnit loads the rules before the network is there, VPNUnit brings the interface up after it.
+	// VPNRulesUnit loads the rules and takes the port before anything else runs, VPNUnit does the rest once the network is there, and
+	// VPNWatch starts that one again when somebody changes forwarding for the whole server.
 	VPNRulesUnit = "bulwarkcp-vpn-rules.service"
 	VPNUnit      = "bulwarkcp-vpn.service"
+	VPNWatch     = "bulwarkcp-vpn.path"
 	VPNRulesPath = ConfigDir + "firewall/vpn.nft"
 	// VPNDropIn comes before 50-bulwarkcp.conf by its name.
 	VPNDropIn = NftablesDropInDir + "/40-bulwarkcp-vpn.conf"
@@ -61,6 +63,7 @@ func VPNUnits() ([]File, error) {
 	return renderAll([]item{
 		{true, "vpn-rules-service.tmpl", File{Path: UnitDir + VPNRulesUnit}},
 		{true, "vpn-service.tmpl", File{Path: UnitDir + VPNUnit}},
+		{true, "vpn-path.tmpl", File{Path: UnitDir + VPNWatch}},
 		{true, "vpn-nftables.tmpl", File{Path: VPNDropIn}},
 	}, nil)
 }

@@ -2,9 +2,12 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -33,6 +36,8 @@ type fakeKernel struct {
 	steps  []string
 	fail   string // the step that fails
 	failed error
+	once   bool // fails only the first time
+	onRule func()
 	stdin  string
 	rules  render.File
 	args   []string
@@ -41,6 +46,9 @@ type fakeKernel struct {
 func (f *fakeKernel) step(name string) error {
 	f.steps = append(f.steps, name)
 	if f.fail != "" && strings.HasPrefix(name, f.fail) {
+		if f.once {
+			f.fail = ""
+		}
 		return f.failed
 	}
 	return nil
@@ -60,6 +68,8 @@ func (f *fakeKernel) kernel(state *ops.VpnApplyIn) vpnKernel {
 				return "", err
 			case name == "link add":
 				f.files[vpnDevice+"/ifindex"] = "7"
+			case name == "link set":
+				f.files[vpnDevice+"/carrier"] = "1"
 			case name == "link delete":
 				delete(f.files, vpnDevice+"/ifindex")
 			case name == "-json route":
@@ -67,7 +77,13 @@ func (f *fakeKernel) kernel(state *ops.VpnApplyIn) vpnKernel {
 			}
 			return "", nil
 		},
-		rules:  func(_ context.Context, _ int, file render.File) error { f.rules = file; return f.step("rules") },
+		rules: func(_ context.Context, _ int, file render.File) error {
+			f.rules = file
+			if f.onRule != nil {
+				f.onRule()
+			}
+			return f.step("rules")
+		},
 		unload: func(context.Context) error { return f.step("no rules") },
 		forget: func(context.Context) error { delete(f.files, vpnForwarding); return nil },
 		read:   func(path string) string { return f.files[path] },
@@ -192,6 +208,126 @@ func TestVPNFailures(t *testing.T) {
 	}
 }
 
+// A site could take the port before the network is there, so the interface doesn't wait for it.
+func TestVPNTakesItsPortEarly(t *testing.T) {
+	f := newFakeKernel()
+	delete(f.files, routeTable)
+	if err := f.kernel(vpnState(true, true)).early(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if f.at("syncconf") < 0 || f.at("link set") < f.at("syncconf") || f.at("write") >= 0 {
+		t.Error(f.steps)
+	}
+	f = newFakeKernel()
+	if err := f.kernel(nil).early(t.Context()); err != nil || len(f.steps) != 0 {
+		t.Error("without a VPN:", err, f.steps)
+	}
+}
+
+// Docker starts while the rules are being made, and systemd doesn't report that again.
+func TestVPNSeesForwardingThatOthersSwitchOn(t *testing.T) {
+	f := newFakeKernel()
+	f.onRule = func() { f.files[forwardAll] = "1" }
+	if _, err := f.kernel(vpnState(true, true)).up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(f.rules.Content, "for the VPN alone") {
+		t.Error("the traffic of Docker would be dropped")
+	}
+}
+
+// The kernel doesn't let an interface go back to a port that it still holds.
+func TestVPNIsMadeAnewWhenItsPortIsStuck(t *testing.T) {
+	f := newFakeKernel()
+	f.files[vpnDevice+"/ifindex"] = "7"
+	f.fail, f.once = "syncconf", true
+	if _, err := f.kernel(vpnState(false, false)).up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if gone := f.at("link delete"); gone < 0 || f.at("link add") < gone {
+		t.Error(f.steps)
+	}
+}
+
+func TestVPNShowChangesNothing(t *testing.T) {
+	f := newFakeKernel()
+	k := f.kernel(vpnState(true, true))
+	look := func() bool {
+		t.Helper()
+		f.steps = nil
+		report, err := k.show(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, step := range f.steps {
+			if !slices.Contains([]string{"-json route", "--json --terse", "show bcp-vpn"}, step) {
+				t.Error("a look did:", step)
+			}
+		}
+		return report.Up
+	}
+	if look() {
+		t.Error("up without an interface")
+	}
+	if _, err := k.up(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !look() {
+		t.Error("not up")
+	}
+	f.files[forwardingOf("eth0")] = "0"
+	if look() {
+		t.Error("up, although devices don't get to the internet")
+	}
+}
+
+func TestVPNPortTakenMeanwhile(t *testing.T) {
+	err := vpnFailure(&exec.Error{Output: "bulwarkcp-agent: set up the interface of the VPN: RTNETLINK answers: Address already in use"})
+	if e, ok := errors.AsType[*proto.Error](err); !ok || e.Code != codePortTaken {
+		t.Error("the panel wouldn't try the next port:", err)
+	}
+}
+
+func TestPanelFileKnowsTheDevices(t *testing.T) {
+	dir, state, server := vpnDir, vpnStatePath, vpnServerPath
+	t.Cleanup(func() { vpnDir, vpnStatePath, vpnServerPath = dir, state, server })
+	vpnDir = t.TempDir()
+	vpnStatePath, vpnServerPath = vpnDir+"/state.json", vpnDir+"/server.json"
+	for path, value := range map[string]any{vpnStatePath: vpnState(false, false), vpnServerPath: vpnServer{PrivateKey: vpnKeyA, Network: netip.MustParsePrefix("10.77.0.0/24")}} {
+		data, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0o600); err != nil { //nolint:forbidigo // a test
+			t.Fatal(err)
+		}
+	}
+	in := ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel", AllowIPs: []string{"203.0.113.7"}}
+	for _, in.Vpn = range []bool{true, false} {
+		file, err := panelFile(in, render.Server{User: "www-data"}, false)
+		if err != nil || strings.Contains(file.Content, "allow 10.77.0.2") != in.Vpn || !strings.Contains(file.Content, "allow 203.0.113.7") {
+			t.Errorf("%v: %v\n%s", in.Vpn, err, file.Content)
+		}
+	}
+}
+
+// Whoever renders the file in another way shuts the devices out, as the change of HTTP/2 once did.
+func TestPanelFileIsTheOnlyWay(t *testing.T) {
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range files {
+		text, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name != "vpn_state.go" && !strings.HasSuffix(name, "_test.go") && strings.Contains(string(text), "render.Panel(") {
+			t.Error(name, "renders the panel without panelFile")
+		}
+	}
+}
+
 func TestVPNRoutes(t *testing.T) {
 	routes := parseRoutes(vpnRoutes)
 	if got := defaultRoute(routes); got != "eth0" {
@@ -248,7 +384,7 @@ func TestVPNWarnings(t *testing.T) {
 
 func TestCheckVPNPort(t *testing.T) {
 	claims := portClaims{siteUser("shop"): {{Protocol: "tcp", Port: 25565}}}
-	const udp = "  sl  local_address\n  1: 00000000:CA6D 00000000:0000 07\n" // 51821
+	const udp = "  sl  local_address\n  1: 00000000:CA6D 00000000:0000 07 00000000:00000000 00:00000000 00000000  4001 0 1\n" // 51821
 	for port, ok := range map[int]bool{51820: true, 51821: false, 25565: false, 2222: false, 3306: false} {
 		err := checkVPNPort(port, []int{22, 2222}, claims, udp)
 		if (err == nil) != ok {

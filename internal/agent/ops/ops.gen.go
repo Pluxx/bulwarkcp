@@ -7856,7 +7856,7 @@ type Handler interface {
 	FirewallShow(ctx context.Context, in FirewallShowIn) (FirewallShowOut, error)
 	// VpnApply: Bring the WireGuard interface, its rules and its forwarding to this state, now and at boot. Makes the key of the server the first time.
 	VpnApply(ctx context.Context, in VpnApplyIn) (VpnApplyOut, error)
-	// VpnStatus: When each device was last connected and what it has moved. Puts right what others have changed since, such as the forwarding of Docker.
+	// VpnStatus: When each device was last connected and what it has moved. Changes nothing.
 	VpnStatus(ctx context.Context, in VpnStatusIn) (VpnStatusOut, error)
 	// VpnRemove: Take away the interface, its rules and its forwarding. The key and the network go with the last device, so that the files of the others fit again later.
 	VpnRemove(ctx context.Context, in VpnRemoveIn) (VpnRemoveOut, error)
@@ -8178,7 +8178,7 @@ func Table(h Handler) map[string]Op {
 		"firewall.block":            define(true, 700*time.Second, h.FirewallBlock),
 		"firewall.show":             define(false, 30*time.Second, h.FirewallShow),
 		"vpn.apply":                 define(true, 60*time.Second, h.VpnApply),
-		"vpn.status":                define(false, 60*time.Second, h.VpnStatus),
+		"vpn.status":                define(false, 15*time.Second, h.VpnStatus),
 		"vpn.remove":                define(true, 60*time.Second, h.VpnRemove),
 		"drive.list":                define(false, 90*time.Second, h.DriveList),
 		"drive.fetch":               define(true, 14400*time.Second, h.DriveFetch),
@@ -8839,9 +8839,9 @@ func (c *Client) VpnApply(ctx context.Context, in VpnApplyIn) (VpnApplyOut, erro
 	return call[VpnApplyIn, VpnApplyOut](ctx, c, "vpn.apply", 60*time.Second, in)
 }
 
-// VpnStatus: When each device was last connected and what it has moved. Puts right what others have changed since, such as the forwarding of Docker.
+// VpnStatus: When each device was last connected and what it has moved. Changes nothing.
 func (c *Client) VpnStatus(ctx context.Context, in VpnStatusIn) (VpnStatusOut, error) {
-	return call[VpnStatusIn, VpnStatusOut](ctx, c, "vpn.status", 60*time.Second, in)
+	return call[VpnStatusIn, VpnStatusOut](ctx, c, "vpn.status", 15*time.Second, in)
 }
 
 // VpnRemove: Take away the interface, its rules and its forwarding. The key and the network go with the last device, so that the files of the others fit again later.

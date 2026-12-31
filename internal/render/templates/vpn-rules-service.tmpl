@@ -1,10 +1,11 @@
 # Managed by BulwarkCP; changes are overwritten.
 # In /etc like the other units of the server's protection. It is there only while there is a VPN.
 [Unit]
-Description=BulwarkCP rules for the VPN
+Description=BulwarkCP rules and port of the VPN
 DefaultDependencies=no
 After=local-fs.target nftables.service
-Before=network-pre.target shutdown.target
+# Before anything of a site or stack runs: it could take the port first.
+Before=network-pre.target basic.target shutdown.target
 Wants=network-pre.target
 Conflicts=shutdown.target
 
@@ -12,6 +13,14 @@ Conflicts=shutdown.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft
+# Needs no network. If it fails, bulwarkcp-vpn.service tries again and says why.
+ExecStart=-/usr/lib/bulwarkcp/bulwarkcp-agent vpn-early
+TimeoutStartSec=30
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run
+ProtectHome=yes
 
 [Install]
 WantedBy=multi-user.target
