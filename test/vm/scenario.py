@@ -153,7 +153,7 @@ def first_sign_in():
 @step
 def fail2ban_is_the_default():
     assert sh("systemctl", "is-active", "fail2ban", check=False) == "active", "a new server has no fail2ban"
-    sh("apt-get", "purge", "-y", "-q", "fail2ban")
+    sh("apt-get", "-o", "DPkg::Lock::Timeout=300", "purge", "-y", "-q", "fail2ban")  # the daily update of the system may be running
     sh("bulwarkcp", "setup", "--yes")
     assert sh("systemctl", "is-active", "fail2ban", check=False) != "active", "a later setup brings back what the owner removed"
     sh("bulwarkcp", "setup", "--yes", "--fail2ban")
@@ -1285,8 +1285,8 @@ def requests_are_counted_by_domain():
         visit("kunde.test")
     visit("kunde.test", "/missing.png")
     count = lambda: {d["domain"]: d for d in owner.call("GET", f"/sites/{site['id']}/requests?hours=1")["domains"]}.get("kunde.test", {})
-    # After a start of the worker its tasks begin one by one, 5 seconds apart, and this is one of the last.
-    until(lambda: count().get("requests", 0) >= 6, seconds=240)
+    # After a start of the worker its tasks begin one by one, 5 seconds apart, and this is about the 50th.
+    until(lambda: count().get("requests", 0) >= 6, seconds=330)
     began = time.monotonic()
     for _ in range(20):
         owner.call("GET", f"/sites/{site['id']}/files?path=.")
