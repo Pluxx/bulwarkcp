@@ -55,7 +55,7 @@ func (s Source) CheckKey() error {
 // The key goes in a header only: Trello's own examples put it into the address, which ends up in logs.
 func trelloAuthorization(key string) string {
 	id, token, _ := strings.Cut(key, ":")
-	return fmt.Sprintf(`OAuth oauth_consumer_key="%s", oauth_token="%s"`, id, token)
+	return `OAuth oauth_consumer_key="` + id + `", oauth_token="` + token + `"`
 }
 
 // trelloRefusesKey: Trello also says it with other statuses than 401.
