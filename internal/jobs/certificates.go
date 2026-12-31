@@ -894,15 +894,22 @@ func applyPanel(ctx context.Context, r *Run, _ struct{}) error {
 	}
 	want.Certificate = cert.Name
 	r.Printf("Opening the panel at %s", want.Hostname)
-	panelMu.Lock() // not before: the certificate can take minutes
+	r.Result = PanelURL(want.Hostname)
+	return exposeWanted(ctx, r, want)
+}
+
+// exposeWanted decides about the VPN last and with its lock: otherwise one that is just being closed could be let in again.
+func exposeWanted(ctx context.Context, r *Run, want PanelTarget) (err error) {
+	vpnMu.Lock()
+	defer vpnMu.Unlock()
+	panelMu.Lock()
 	defer panelMu.Unlock()
-	if want.VPN, err = vpnMayOpenPanel(ctx, r.Store.Queries); err != nil {
+	if want.VPN, err = VPNMayOpenPanel(ctx, r.Store.Queries); err != nil {
 		return err
 	}
 	if err := exposePanel(ctx, r, want); err != nil {
 		return err
 	}
-	r.Result = PanelURL(want.Hostname)
 	return panelApplied(ctx, r, want)
 }
 

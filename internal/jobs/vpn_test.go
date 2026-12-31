@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
@@ -195,6 +196,61 @@ func TestVPNSettingsAreStoredAfterwards(t *testing.T) {
 	}
 	if p, _ := AppliedPanel(ctx, r.Store); p.VPN {
 		t.Error("the panel is still open, because something else failed")
+	}
+}
+
+// A new address of the panel must not let devices in again while the VPN is being closed for them.
+func TestPanelStaysClosedForTheVPN(t *testing.T) {
+	r, agent := vpnRun(t)
+	ctx := t.Context()
+	setJSON(t, r, settingVPNPanel, "1")
+	if err := switchOn(ctx, r, vpnFeature); err != nil {
+		t.Fatal(err)
+	}
+	closing, goOn := make(chan struct{}), make(chan struct{})
+	agent.on("vpn.apply", func(map[string]any) (any, error) {
+		close(closing)
+		<-goOn
+		return ops.VpnApplyOut{Network: "10.77.0.0/24"}, nil
+	})
+	done := make(chan error, 2)
+	go func() {
+		done <- changeVPN(ctx, r, VPNArgs{Settings: &VPNSettings{Port: vpn.DefaultPort, DNS: vpn.DefaultDNS}})
+	}()
+	<-closing
+	other := &Run{Deps: r.Deps}
+	go func() {
+		done <- exposeWanted(ctx, other, PanelTarget{Hostname: "panel.example.com", Certificate: "panel", AllowIPs: []string{"203.0.113.7"}})
+	}()
+	time.Sleep(50 * time.Millisecond) // for the second one to get as far as it can
+	close(goOn)
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}
+	flags := agent.inputs("panel.expose", "vpn")
+	if last := flags[len(flags)-1]; last == true {
+		t.Error("devices are let in again:", flags)
+	}
+}
+
+func TestInsideVPN(t *testing.T) {
+	r, _ := vpnRun(t)
+	ctx := t.Context()
+	list := []string{"203.0.113.7", "10.0.0.0/8", "10.77.0.5"}
+	if got, err := InsideVPN(ctx, r.Store.Queries, list); err != nil || got != "" {
+		t.Error("without a VPN:", got, err)
+	}
+	addDevice(t, r, "phone", 2)
+	if err := switchOn(ctx, r, vpnFeature); err != nil {
+		t.Fatal(err)
+	}
+	if err := switchOff(ctx, r, vpnFeature); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := InsideVPN(ctx, r.Store.Queries, list); err != nil || got != "10.77.0.5" {
+		t.Error("switched off for a while:", got, err)
 	}
 }
 

@@ -221,6 +221,11 @@ func (s *Server) cleanSettings(ctx context.Context, in *apigen.PanelSettings) er
 	if len(networks) > 200 {
 		return badInput("panel_ips", "Use at most 200 addresses.")
 	}
+	if inside, err := jobs.InsideVPN(ctx, s.Store.Queries, networks); err != nil {
+		return err
+	} else if inside != "" {
+		return badInput("panel_ips", "%s belongs to the VPN. Its devices open the panel through the switch on the page of the VPN, not through this list.", inside)
+	}
 	in.PanelIps = networks
 	if strings.TrimSpace(in.Hostname) == "" {
 		in.Hostname = ""
@@ -323,8 +328,12 @@ func (s *Server) keepWayIn(ctx context.Context, in *apigen.PanelSettings) error 
 	if in.Hostname == "" {
 		return badInput("hostname", "You are using this name right now. Open the panel through an SSH tunnel at http://localhost:8443 first, then remove it.")
 	}
+	device, err := s.panelOpensThroughVPN(ctx)
+	if err != nil {
+		return err
+	}
 	address, err := netip.ParseAddr(req.client.IP)
-	if err != nil || !slices.ContainsFunc(in.PanelIps, func(n string) bool { return sourceContains(n, address) }) {
+	if err != nil || !device && !slices.ContainsFunc(in.PanelIps, func(n string) bool { return sourceContains(n, address) }) {
 		return badInput("panel_ips", "Your own address %s isn't in this list, so you would lock yourself out. Add it first.", req.client.IP)
 	}
 	if target, err := netip.ParseAddr(in.Hostname); err == nil && target.Is4() != address.Unmap().Is4() {

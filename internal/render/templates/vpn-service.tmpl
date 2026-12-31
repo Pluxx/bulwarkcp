@@ -1,19 +1,20 @@
 # Managed by BulwarkCP; changes are overwritten.
-# No process stays: this brings up the interface of the kernel from the agent's own record.
+# No process stays: this looks at the rules, the interface and forwarding, from the agent's own record. It runs again with each start.
 [Unit]
 Description=BulwarkCP VPN
 # The interface with the default route has to be there. The rules decide who gets through, so nothing starts without them.
+# Those in the second line switch on forwarding for the whole server, which decides about the rules.
 Requires=bulwarkcp-vpn-rules.service
 After=network-online.target bulwarkcp-vpn-rules.service bulwarkcp-firewall.service
+After=docker.service libvirtd.service virtnetworkd.service lxc-net.service snap.lxd.daemon.service incus.service
 Wants=network-online.target
 StartLimitIntervalSec=5min
-StartLimitBurst=5
+StartLimitBurst=20
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent vpn-up
-# While the server starts, the port or the address can be missing for a moment.
+# While the server starts, the default route can be missing for a moment.
 Restart=on-failure
 RestartSec=10
 CapabilityBoundingSet=CAP_NET_ADMIN
@@ -25,3 +26,5 @@ PrivateTmp=yes
 
 [Install]
 WantedBy=multi-user.target
+# Also when one of them is installed or started later.
+WantedBy=docker.service libvirtd.service virtnetworkd.service lxc-net.service snap.lxd.daemon.service incus.service

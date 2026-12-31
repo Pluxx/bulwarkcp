@@ -49,6 +49,15 @@ func (s *Server) vpnHost(ctx context.Context) (int64, error) {
 	return int64(address.Unmap().As4()[3]), nil
 }
 
+// panelOpensThroughVPN reports whether this request came from a device, and devices may go on opening the panel.
+func (s *Server) panelOpensThroughVPN(ctx context.Context) (bool, error) {
+	host, err := s.vpnHost(ctx)
+	if err != nil || host == 0 {
+		return false, err
+	}
+	return jobs.VPNMayOpenPanel(ctx, s.Store.Queries)
+}
+
 // notThroughVPN refuses what would cut off the person who asks for it.
 func (s *Server) notThroughVPN(ctx context.Context, what string) error {
 	host, err := s.vpnHost(ctx)
