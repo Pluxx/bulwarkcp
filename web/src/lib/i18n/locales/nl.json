@@ -10474,7 +10474,6 @@
   "Use up to 300 characters in one line.": "Gebruik hoogstens 300 tekens op één regel.",
   "Your phone and laptop reach this server through an encrypted tunnel (WireGuard), also the panel while it stays closed to the internet. On request all their traffic goes through the server.": "Uw telefoon en laptop bereiken deze server via een versleutelde tunnel (WireGuard), ook het paneel terwijl het voor internet gesloten blijft. Desgewenst loopt al hun verkeer via de server.",
   "Add {0} to the VPN": "{0} aan de VPN toevoegen",
-  "Another program already uses port {0}/udp. Choose another one.": "Een ander programma gebruikt poort {0}/udp al. Kies een andere.",
   "Change the VPN": "VPN wijzigen",
   "Change who may open the panel: {0}": "Wijzigen wie het paneel mag openen: {0}",
   "Deleting this device": "Het verwijderen van dit apparaat",
@@ -10490,7 +10489,6 @@
   "Remove {0} from the VPN": "{0} uit de VPN verwijderen",
   "Save the settings of the VPN: {0}": "Instellingen van de VPN opslaan: {0}",
   "Switch on \"Internet through the server\" first.": "Schakel eerst 'Internet via de server' in.",
-  "The VPN is not up: {0}": "De VPN is niet actief: {0}",
   "The VPN is switched off. An owner can switch it on under Settings, Features, which installs this.": "De VPN is uitgeschakeld. Een eigenaar kan deze inschakelen onder Instellingen, Functies; daarbij wordt geïnstalleerd wat nodig is.",
   "The VPN isn't up. Switch it off and on again under Settings, Features.": "De VPN is niet actief. Schakel deze uit en weer in onder Instellingen, Functies.",
   "The VPN was switched off meanwhile.": "De VPN is intussen uitgeschakeld.",
@@ -10500,6 +10498,9 @@
   "The panel doesn't know at which name or address devices find this server. Enter it in the settings of the VPN.": "Het paneel weet niet onder welke naam of welk adres apparaten deze server vinden. Vul dit in bij de instellingen van de VPN.",
   "The panel is still open for devices of the VPN; close it for them first.": "Het paneel is nog open voor apparaten van de VPN; sluit het eerst voor hen.",
   "There are {0} devices already, which is the limit. Delete one that isn't used any more.": "Er zijn al {0} apparaten, dat is de limiet. Verwijder er een die niet meer wordt gebruikt.",
-  "This server uses all networks that the VPN could take.": "Deze server gebruikt al alle netwerken die de VPN zou kunnen nemen."
+  "This server uses all networks that the VPN could take.": "Deze server gebruikt al alle netwerken die de VPN zou kunnen nemen.",
+  "Another program already uses port {0}/udp. It runs as {1}. Choose another port.": "Een ander programma gebruikt poort {0}/udp al. Het draait als {1}. Kies een andere poort.",
+  "Another program has taken the port of the VPN. Choose another one.": "Een ander programma heeft de poort van de VPN bezet. Kies een andere.",
+  "{0} belongs to the VPN. Its devices open the panel through the switch on the page of the VPN, not through this list.": "{0} hoort bij de VPN. De apparaten openen het paneel via de schakelaar op de pagina van de VPN, niet via deze lijst."
  }
 }

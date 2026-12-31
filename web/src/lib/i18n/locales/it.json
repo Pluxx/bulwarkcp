@@ -10474,7 +10474,6 @@
   "Use up to 300 characters in one line.": "Usa fino a 300 caratteri in una riga.",
   "Your phone and laptop reach this server through an encrypted tunnel (WireGuard), also the panel while it stays closed to the internet. On request all their traffic goes through the server.": "Il tuo telefono e il tuo portatile raggiungono questo server attraverso un tunnel cifrato (WireGuard), anche il pannello mentre resta chiuso a Internet. Su richiesta tutto il loro traffico passa per il server.",
   "Add {0} to the VPN": "Aggiungere {0} alla VPN",
-  "Another program already uses port {0}/udp. Choose another one.": "Un altro programma usa già la porta {0}/udp. Sceglierne un'altra.",
   "Change the VPN": "Modificare la VPN",
   "Change who may open the panel: {0}": "Modificare chi può aprire il pannello: {0}",
   "Deleting this device": "L'eliminazione di questo dispositivo",
@@ -10490,7 +10489,6 @@
   "Remove {0} from the VPN": "Rimuovere {0} dalla VPN",
   "Save the settings of the VPN: {0}": "Salvare le impostazioni della VPN: {0}",
   "Switch on \"Internet through the server\" first.": "Attivare prima «Internet tramite il server».",
-  "The VPN is not up: {0}": "La VPN non è attiva: {0}",
   "The VPN is switched off. An owner can switch it on under Settings, Features, which installs this.": "La VPN è disattivata. Un proprietario può attivarla in Impostazioni, Funzionalità, installando così il necessario.",
   "The VPN isn't up. Switch it off and on again under Settings, Features.": "La VPN non è attiva. Disattivarla e riattivarla in Impostazioni, Funzionalità.",
   "The VPN was switched off meanwhile.": "Nel frattempo la VPN è stata disattivata.",
@@ -10500,6 +10498,9 @@
   "The panel doesn't know at which name or address devices find this server. Enter it in the settings of the VPN.": "Il pannello non sa con quale nome o indirizzo i dispositivi trovano questo server. Inserirlo nelle impostazioni della VPN.",
   "The panel is still open for devices of the VPN; close it for them first.": "Il pannello è ancora aperto ai dispositivi della VPN; chiuderlo prima per loro.",
   "There are {0} devices already, which is the limit. Delete one that isn't used any more.": "Ci sono già {0} dispositivi, il limite. Eliminarne uno che non si usa più.",
-  "This server uses all networks that the VPN could take.": "Questo server usa già tutte le reti che la VPN potrebbe prendere."
+  "This server uses all networks that the VPN could take.": "Questo server usa già tutte le reti che la VPN potrebbe prendere.",
+  "Another program already uses port {0}/udp. It runs as {1}. Choose another port.": "Un altro programma usa già la porta {0}/udp. È eseguito come {1}. Scegliere un'altra porta.",
+  "Another program has taken the port of the VPN. Choose another one.": "Un altro programma ha occupato la porta della VPN. Sceglierne un'altra.",
+  "{0} belongs to the VPN. Its devices open the panel through the switch on the page of the VPN, not through this list.": "{0} appartiene alla VPN. I suoi dispositivi aprono il pannello con l'interruttore nella pagina della VPN, non con questo elenco."
  }
 }

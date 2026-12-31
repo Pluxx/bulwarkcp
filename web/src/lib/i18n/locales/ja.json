@@ -10474,7 +10474,6 @@
   "Use up to 300 characters in one line.": "1 行に 300 文字以内で入力してください。",
   "Your phone and laptop reach this server through an encrypted tunnel (WireGuard), also the panel while it stays closed to the internet. On request all their traffic goes through the server.": "スマートフォンやノートパソコンから、暗号化されたトンネル (WireGuard) を通じてこのサーバーに接続できます。インターネットに公開していないパネルにも接続できます。希望すれば、すべての通信をサーバー経由にできます。",
   "Add {0} to the VPN": "{0} を VPN に追加",
-  "Another program already uses port {0}/udp. Choose another one.": "ポート {0}/udp は別のプログラムが使用中です。別のポートを選んでください。",
   "Change the VPN": "VPN を変更",
   "Change who may open the panel: {0}": "パネルを開ける対象の変更: {0}",
   "Deleting this device": "このデバイスの削除",
@@ -10490,7 +10489,6 @@
   "Remove {0} from the VPN": "{0} を VPN から削除",
   "Save the settings of the VPN: {0}": "VPN 設定の保存: {0}",
   "Switch on \"Internet through the server\" first.": "先に「サーバー経由のインターネット」をオンにしてください。",
-  "The VPN is not up: {0}": "VPN が動作していません: {0}",
   "The VPN is switched off. An owner can switch it on under Settings, Features, which installs this.": "VPN はオフです。所有者は「設定」の「機能」でオンにでき、必要なものがインストールされます。",
   "The VPN isn't up. Switch it off and on again under Settings, Features.": "VPN が動作していません。「設定」の「機能」で一度オフにしてからオンにしてください。",
   "The VPN was switched off meanwhile.": "その間に VPN がオフになりました。",
@@ -10500,6 +10498,9 @@
   "The panel doesn't know at which name or address devices find this server. Enter it in the settings of the VPN.": "デバイスがこのサーバーを見つけるための名前やアドレスが分かりません。VPN の設定で入力してください。",
   "The panel is still open for devices of the VPN; close it for them first.": "パネルがまだ VPN のデバイスに開放されています。先に閉じてください。",
   "There are {0} devices already, which is the limit. Delete one that isn't used any more.": "デバイスはすでに上限の {0} 台です。使わなくなったものを削除してください。",
-  "This server uses all networks that the VPN could take.": "VPN が使えるネットワークは、このサーバーですべて使用中です。"
+  "This server uses all networks that the VPN could take.": "VPN が使えるネットワークは、このサーバーですべて使用中です。",
+  "Another program already uses port {0}/udp. It runs as {1}. Choose another port.": "ポート {0}/udp は別のプログラムが使用中です。{1} として動いています。別のポートを選んでください。",
+  "Another program has taken the port of the VPN. Choose another one.": "別のプログラムが VPN のポートを使っています。別のポートを選んでください。",
+  "{0} belongs to the VPN. Its devices open the panel through the switch on the page of the VPN, not through this list.": "{0} は VPN のものです。VPN のデバイスには、この一覧ではなく VPN ページのスイッチでパネルを開放します。"
  }
 }
