@@ -43,6 +43,13 @@
   <button type="button" class="btn {classes}" disabled={started} onclick={switchOn}><Icon name={started ? 'loader' : 'power'} class={started ? 'spin' : ''} />{started ? t('started') : t('on')}</button>
 {/snippet}
 
+{#snippet fact(sign: IconName, label: string, text: string)}
+  <div class="grid grid-cols-[auto_1fr] gap-x-3.5 gap-y-1 py-4">
+    <dt class="col-span-2 grid grid-cols-subgrid items-center font-medium"><Icon name={sign} class="text-muted" />{label}</dt>
+    <dd class="col-start-2 leading-relaxed text-pretty text-muted">{text}</dd>
+  </div>
+{/snippet}
+
 {#if !off}
   {@render children?.()}
 {:else if inline}
@@ -55,17 +62,17 @@
     <Load {query} rows={3}>
       {#snippet children(item)}
         <EmptyState {icon} title={t('off', { title: item?.title ?? name })} text={item?.summary}>
-          <div class="grid max-w-md gap-3">
+          <div class="mt-3 grid w-full max-w-md gap-5">
             {#if item}
-              <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md border border-border px-3 py-2 text-start text-[13px]">
-                <dt class="text-muted">{t('cost')}</dt><dd>{item.cost}</dd>
-                {#if item.needs.length}<dt class="text-muted">{t('installs')}</dt><dd>{item.needs.join(', ')}</dd>{/if}
+              <dl class="divide-y divide-border rounded-lg border border-border bg-surface-2 px-5 text-start text-[13px]">
+                {@render fact('gauge', t('cost'), item.cost)}
+                {#if item.needs.length}{@render fact('download', t('installs'), item.needs.join(', '))}{/if}
               </dl>
             {/if}
-            <p class="text-[13px] text-muted">{t('free')} {#if !allowed('setFeature')}{t('others')}{/if}</p>
             {#if allowed('setFeature')}
               <div>{@render button('btn-primary')}</div>
             {/if}
+            <p class="text-xs text-muted">{t('free')} {#if !allowed('setFeature')}{t('others')}{/if}</p>
           </div>
         </EmptyState>
       {/snippet}

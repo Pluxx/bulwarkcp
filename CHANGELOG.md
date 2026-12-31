@@ -14,6 +14,7 @@ written afterwards from the commit history.
 - New page Studio under Agents: all workspaces at once, with what waits for you, what is at work and what ended in the last day
 
 ### Changes
+- Pages of features that are switched off say more clearly what the feature needs and installs
 - Only Claude Code and Mistral Vibe stop a check at an amount of money. For the others the limits are minutes and checks a day; Codex and Antigravity don't say what a check cost
 - OpenCode and Pi check with a model of Anthropic, OpenAI, Google, Mistral, DeepSeek, OpenRouter or OpenCode. You can also type the name of a model that is newer than the panel
 - After choosing another tool or company, the reviewer needs a new key: the old one is never sent to somebody else
