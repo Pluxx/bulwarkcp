@@ -3115,7 +3115,8 @@ func (e UserUpdateRole) Valid() bool {
 // Defines values for VpnWarnings.
 const (
 	ForwardDropped VpnWarnings = "forward_dropped"
-	NoRoute        VpnWarnings = "no_route"
+	NetworkTaken   VpnWarnings = "network_taken"
+	OtherRoute     VpnWarnings = "other_route"
 	PortClosed     VpnWarnings = "port_closed"
 )
 
@@ -3124,7 +3125,9 @@ func (e VpnWarnings) Valid() bool {
 	switch e {
 	case ForwardDropped:
 		return true
-	case NoRoute:
+	case NetworkTaken:
+		return true
+	case OtherRoute:
 		return true
 	case PortClosed:
 		return true
@@ -8427,6 +8430,8 @@ type VariableInput struct {
 
 // Vpn defines model for Vpn.
 type Vpn struct {
+	// Current Device through which this request came; 0: none
+	Current int64       `json:"current"`
 	Devices []VpnDevice `json:"devices"`
 	DNS     string      `json:"dns"`
 
@@ -8462,7 +8467,6 @@ type VpnDevice struct {
 	HandshakeAt int64  `json:"handshake_at"`
 	ID          int64  `json:"id"`
 	Name        string `json:"name"`
-	Owner       string `json:"owner"`
 	Received    int64  `json:"received"`
 	Sent        int64  `json:"sent"`
 }
@@ -8483,10 +8487,10 @@ type VpnDeviceInput struct {
 
 // VpnInput defines model for VpnInput.
 type VpnInput struct {
+	// DNS Up to two addresses, separated by a comma
 	DNS      string `json:"dns"`
 	Endpoint string `json:"endpoint"`
 	Internet bool   `json:"internet"`
-	Network  string `json:"network"`
 	Panel    bool   `json:"panel"`
 	Port     int    `json:"port"`
 }

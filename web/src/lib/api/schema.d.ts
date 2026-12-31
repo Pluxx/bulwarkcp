@@ -9335,14 +9335,19 @@ export interface components {
             /** @description Name or address that devices connect to */
             endpoint: string;
             up: boolean;
-            warnings: ("forward_dropped" | "port_closed" | "no_route")[];
+            /**
+             * Format: int64
+             * @description Device through which this request came; 0: none
+             */
+            current: number;
+            warnings: ("forward_dropped" | "port_closed" | "network_taken" | "other_route")[];
             devices: components["schemas"]["VpnDevice"][];
         };
         VpnInput: {
-            network: string;
             port: number;
             internet: boolean;
             panel: boolean;
+            /** @description Up to two addresses, separated by a comma */
             dns: string;
             endpoint: string;
         };
@@ -9350,7 +9355,6 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
-            owner: string;
             address: string;
             /** @description All traffic; false: only this server */
             everything: boolean;

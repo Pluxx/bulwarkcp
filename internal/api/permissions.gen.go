@@ -10,7 +10,7 @@ var permissions = map[string]Permission{
 	"AddMissingUptime":         {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "uptime", Summary: "Add an uptime check for all your sites without one", Route: "POST /uptime/missing"},
 	"AddModule":                {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Add or update a module. The owner agrees to this file", Route: "POST /modules", MaxBody: 524288, Body: shapeModuleInput},
 	"AddSSHKey":                {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Add an SFTP key", Route: "POST /sites/{site_id}/ssh-keys", Body: shapeSshKeyInput},
-	"AddVpnDevice":             {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "vpn", Summary: "Add a device; its file and QR code are in the answer and never again", Route: "POST /vpn/devices", Body: shapeVpnDeviceInput},
+	"AddVpnDevice":             {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "vpn", Summary: "Add a device; its file and QR code are in the answer and never again", Route: "POST /vpn/devices", Body: shapeVpnDeviceInput},
 	"ApplyFirewall":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Load the rules; reverts after 60 s without confirmation", Route: "POST /firewall/apply"},
 	"ApplyStackModule":         {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Carry out a change that showStackModule returned", Route: "POST /stacks/{id}/modules/{module}/apply", MaxBody: 65536, Body: shapeModuleApply},
 	"ArchiveFiles":             {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Pack a file, folder or several entries of a folder into a zip", Route: "POST /sites/{site_id}/files/archive", MaxBody: 262144, Body: shapeArchiveInput},
@@ -96,7 +96,7 @@ var permissions = map[string]Permission{
 	"DeleteTrash":              {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Delete files of the trash for good", Route: "POST /sites/{site_id}/files/trash/delete", MaxBody: 262144, Body: shapeTrashIds},
 	"DeleteUptime":             {Role: auth.RoleDeveloper, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "uptime", Summary: "Delete an uptime check", Route: "DELETE /uptime/{id}"},
 	"DeleteUser":               {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Delete a user", Route: "DELETE /users/{id}"},
-	"DeleteVpnDevice":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "vpn", Summary: "Shut a device out", Route: "DELETE /vpn/devices/{id}"},
+	"DeleteVpnDevice":          {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "vpn", Summary: "Shut a device out", Route: "DELETE /vpn/devices/{id}"},
 	"DeleteWorkspace":          {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Delete a workspace with its files", Route: "DELETE /coding/workspaces/{id}"},
 	"DeleteWorkspaceVariable":  {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Delete a variable", Route: "DELETE /coding/workspaces/{id}/variables/{name}"},
 	"DeployHook":               {Role: auth.RolePublic, Customer: false, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Push webhook, verified by HMAC or GitLab secret token", Route: "POST /hooks/{site_id}", MaxBody: 3145728, RawBody: true},
@@ -375,7 +375,7 @@ var permissions = map[string]Permission{
 	"SetStackRestart":          {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "docker", Summary: "Choose when a stack restarts by itself, and whether players are warned", Route: "PUT /stacks/{id}/restart-plan", Body: shapeStackRestart},
 	"SetSwap":                  {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Create, resize or remove the swap file", Route: "PUT /system/swap", Body: shapeSwapInput},
 	"SetTime":                  {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Change the time zone or set the clock over the network", Route: "PUT /system/time", Body: shapeTimeInput},
-	"SetVpn":                   {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "vpn", Summary: "Change the settings of the VPN", Route: "PUT /vpn", Body: shapeVpnInput},
+	"SetVpn":                   {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "vpn", Summary: "Change the settings of the VPN", Route: "PUT /vpn", Body: shapeVpnInput},
 	"SetWordPressHoles":        {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Set the Wordfence key, and look once a day or not", Route: "PUT /security/wordpress-holes", Body: shapeWordPressHolesInput},
 	"SetWordPressUpdates":      {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Update WordPress on its own or not", Route: "PUT /sites/{site_id}/wordpress", Body: shapeWordPressAuto},
 	"SetWorkspaceVariable":     {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Set a variable. It is never shown again", Route: "PUT /coding/workspaces/{id}/variables/{name}", Body: shapeVariableInput},
@@ -792,7 +792,7 @@ var shapeVariableInput = &shape{Fields: map[string]*shape{"value": {Max: 8000}}}
 
 var shapeVpnDeviceInput = &shape{Fields: map[string]*shape{"everything": {}, "name": {Max: 60}}}
 
-var shapeVpnInput = &shape{Fields: map[string]*shape{"dns": {Max: 45}, "endpoint": {Max: 253}, "internet": {}, "network": {Max: 18}, "panel": {}, "port": {Min: 1024, Max: 65535, Number: true}}}
+var shapeVpnInput = &shape{Fields: map[string]*shape{"dns": {Max: 100}, "endpoint": {Max: 253}, "internet": {}, "panel": {}, "port": {Min: 1024, Max: 65535, Number: true}}}
 
 var shapeWebAuthnResponse = &shape{Fields: map[string]*shape{"name": {Max: 60}, "response": {Free: true}}}
 

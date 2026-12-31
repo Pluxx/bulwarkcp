@@ -327,9 +327,10 @@ types:
   VPNDevice:
     public_key: {type: string, rule: WireGuardKey}
     preshared_key: {type: string, rule: WireGuardKey, secret: true}
-    address: {type: string, rule: IP}
+    host: {type: int, min: 2, max: 51, doc: last part of its address}
+    everything: {type: bool}
   VPNPeer:
-    public_key: {type: string}
+    host: {type: int}
     handshake_at: {type: int64, doc: "0: never"}
     received: {type: int64}
     sent: {type: int64}
@@ -1250,20 +1251,21 @@ ops:
     mutates: true
     timeout: 60
     input:
-      network: {type: string, rule: VPNNetwork}
       port: {type: int, min: 1024, max: 65535}
       internet: {type: bool} # devices reach the internet through the server
       devices: {type: "[]VPNDevice", max_items: 50}
     output:
+      network: {type: string}
       public_key: {type: string}
-      warnings: {type: "[]string", doc: "fixed words: forward_dropped, port_closed, no_route"}
+      warnings: {type: "[]string", doc: "fixed words: forward_dropped, port_closed, network_taken, other_route"}
   vpn.status:
     doc: When each device was last connected and what it has moved.
     output:
       up: {type: bool}
+      network: {type: string}
       public_key: {type: string}
       devices: {type: "[]VPNPeer"}
-      warnings: {type: "[]string"}
+      warnings: {type: "[]string", doc: "fixed words: forward_dropped, port_closed, network_taken, other_route"}
   vpn.remove:
     doc: Take away the interface, its rules, its forwarding and its key.
     mutates: true
@@ -1802,6 +1804,7 @@ ops:
       hostname: {type: string, rule: DomainOrIP}
       certificate: {type: string, rule: CertName}
       allow_ips: {type: "[]string", rule: CIDR, min_items: 1, max_items: 200}
+      vpn: {type: bool, optional: true, doc: also for the devices of the VPN}
   panel.unexpose:
     doc: Back to loopback only.
     mutates: true

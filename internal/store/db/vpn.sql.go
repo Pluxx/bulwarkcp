@@ -10,11 +10,10 @@ import (
 )
 
 const addVpnDevice = `-- name: AddVpnDevice :one
-INSERT INTO vpn_devices (user_id, name, public_key, preshared_enc, host, everything, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+INSERT INTO vpn_devices (name, public_key, preshared_enc, host, everything, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type AddVpnDeviceParams struct {
-	UserID       int64
 	Name         string
 	PublicKey    string
 	PresharedEnc []byte
@@ -25,7 +24,6 @@ type AddVpnDeviceParams struct {
 
 func (q *Queries) AddVpnDevice(ctx context.Context, arg AddVpnDeviceParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, addVpnDevice,
-		arg.UserID,
 		arg.Name,
 		arg.PublicKey,
 		arg.PresharedEnc,
@@ -48,7 +46,7 @@ func (q *Queries) DeleteVpnDevice(ctx context.Context, id int64) error {
 }
 
 const getVpnDevice = `-- name: GetVpnDevice :one
-SELECT id, user_id, name, public_key, preshared_enc, host, everything, created_at FROM vpn_devices WHERE id = ?
+SELECT id, name, public_key, preshared_enc, host, everything, created_at FROM vpn_devices WHERE id = ?
 `
 
 func (q *Queries) GetVpnDevice(ctx context.Context, id int64) (VpnDevice, error) {
@@ -56,7 +54,6 @@ func (q *Queries) GetVpnDevice(ctx context.Context, id int64) (VpnDevice, error)
 	var i VpnDevice
 	err := row.Scan(
 		&i.ID,
-		&i.UserID,
 		&i.Name,
 		&i.PublicKey,
 		&i.PresharedEnc,
@@ -68,33 +65,26 @@ func (q *Queries) GetVpnDevice(ctx context.Context, id int64) (VpnDevice, error)
 }
 
 const listVpnDevices = `-- name: ListVpnDevices :many
-SELECT vpn_devices.id, vpn_devices.user_id, vpn_devices.name, vpn_devices.public_key, vpn_devices.preshared_enc, vpn_devices.host, vpn_devices.everything, vpn_devices.created_at, users.name AS owner FROM vpn_devices JOIN users ON users.id = vpn_devices.user_id ORDER BY vpn_devices.name, vpn_devices.id
+SELECT id, name, public_key, preshared_enc, host, everything, created_at FROM vpn_devices ORDER BY name, id
 `
 
-type ListVpnDevicesRow struct {
-	VpnDevice VpnDevice
-	Owner     string
-}
-
-func (q *Queries) ListVpnDevices(ctx context.Context) ([]ListVpnDevicesRow, error) {
+func (q *Queries) ListVpnDevices(ctx context.Context) ([]VpnDevice, error) {
 	rows, err := q.db.QueryContext(ctx, listVpnDevices)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListVpnDevicesRow{}
+	items := []VpnDevice{}
 	for rows.Next() {
-		var i ListVpnDevicesRow
+		var i VpnDevice
 		if err := rows.Scan(
-			&i.VpnDevice.ID,
-			&i.VpnDevice.UserID,
-			&i.VpnDevice.Name,
-			&i.VpnDevice.PublicKey,
-			&i.VpnDevice.PresharedEnc,
-			&i.VpnDevice.Host,
-			&i.VpnDevice.Everything,
-			&i.VpnDevice.CreatedAt,
-			&i.Owner,
+			&i.ID,
+			&i.Name,
+			&i.PublicKey,
+			&i.PresharedEnc,
+			&i.Host,
+			&i.Everything,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

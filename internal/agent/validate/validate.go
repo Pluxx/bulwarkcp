@@ -335,15 +335,6 @@ var HelperNote = pattern(`[^\pC\p{Zl}\p{Zp}]{1,300}`, "use up to 300 characters 
 // WireGuardKey is 32 bytes in base64.
 var WireGuardKey = pattern(`[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=`, "not a WireGuard key")
 
-// VPNNetwork is a private IPv4 network of 256 addresses.
-func VPNNetwork(s string) error {
-	p, err := netip.ParsePrefix(s)
-	if err != nil || p.Bits() != 24 || !p.Addr().Is4() || !p.Addr().IsPrivate() || p != p.Masked() {
-		return errors.New("use a private network such as 10.77.0.0/24")
-	}
-	return nil
-}
-
 // Country takes codes such as DE. Whether networks belong to it shows only the list of the registries.
 var Country = pattern(`[A-Z]{2}`, "not a country code")
 

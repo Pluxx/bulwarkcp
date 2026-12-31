@@ -2,7 +2,6 @@
 -- Devices of the VPN, see ADR 052. Their private keys are never stored.
 CREATE TABLE vpn_devices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     public_key TEXT NOT NULL UNIQUE,
     preshared_enc BLOB NOT NULL,

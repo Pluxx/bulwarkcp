@@ -1049,7 +1049,8 @@ func (v CodingHelper) Redact() CodingHelper {
 type VPNDevice struct {
 	PublicKey    string `json:"public_key"`
 	PresharedKey string `json:"preshared_key"`
-	Address      string `json:"address"`
+	Host         int    `json:"host"`
+	Everything   bool   `json:"everything"`
 }
 
 func (v VPNDevice) Validate() error {
@@ -1059,8 +1060,11 @@ func (v VPNDevice) Validate() error {
 	if err := validate.WireGuardKey(v.PresharedKey); err != nil {
 		return validate.Wrap("preshared_key", err)
 	}
-	if err := validate.IP(v.Address); err != nil {
-		return validate.Wrap("address", err)
+	if v.Host < 2 {
+		return validate.Errorf("host", "too small")
+	}
+	if v.Host > 51 {
+		return validate.Errorf("host", "too large")
 	}
 	return nil
 }
@@ -1074,10 +1078,10 @@ func (v VPNDevice) Redact() VPNDevice {
 }
 
 type VPNPeer struct {
-	PublicKey   string `json:"public_key"`
-	HandshakeAt int64  `json:"handshake_at"`
-	Received    int64  `json:"received"`
-	Sent        int64  `json:"sent"`
+	Host        int   `json:"host"`
+	HandshakeAt int64 `json:"handshake_at"`
+	Received    int64 `json:"received"`
+	Sent        int64 `json:"sent"`
 }
 
 type AttackCountry struct {
@@ -3930,16 +3934,12 @@ type FirewallShowOut struct {
 }
 
 type VpnApplyIn struct {
-	Network  string      `json:"network"`
 	Port     int         `json:"port"`
 	Internet bool        `json:"internet"`
 	Devices  []VPNDevice `json:"devices"`
 }
 
 func (v VpnApplyIn) Validate() error {
-	if err := validate.VPNNetwork(v.Network); err != nil {
-		return validate.Wrap("network", err)
-	}
 	if v.Port < 1024 {
 		return validate.Errorf("port", "too small")
 	}
@@ -3967,6 +3967,7 @@ func (v VpnApplyIn) Redact() VpnApplyIn {
 }
 
 type VpnApplyOut struct {
+	Network   string   `json:"network"`
 	PublicKey string   `json:"public_key"`
 	Warnings  []string `json:"warnings"`
 }
@@ -3985,6 +3986,7 @@ func (v VpnStatusIn) Redact() VpnStatusIn {
 
 type VpnStatusOut struct {
 	Up        bool      `json:"up"`
+	Network   string    `json:"network"`
 	PublicKey string    `json:"public_key"`
 	Devices   []VPNPeer `json:"devices"`
 	Warnings  []string  `json:"warnings"`
@@ -6115,6 +6117,7 @@ type PanelExposeIn struct {
 	Hostname    string   `json:"hostname"`
 	Certificate string   `json:"certificate"`
 	AllowIPs    []string `json:"allow_ips"`
+	Vpn         bool     `json:"vpn,omitempty"`
 }
 
 func (v PanelExposeIn) Validate() error {

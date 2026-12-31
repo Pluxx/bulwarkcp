@@ -956,7 +956,6 @@ type Visit struct {
 
 type VpnDevice struct {
 	ID           int64
-	UserID       int64
 	Name         string
 	PublicKey    string
 	PresharedEnc []byte

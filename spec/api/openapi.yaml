@@ -7232,7 +7232,7 @@ paths:
     put:
       operationId: setVpn
       summary: Change the settings of the VPN
-      x-role: admin
+      x-role: owner
       x-feature: vpn
       x-reauth: true
       requestBody:
@@ -7251,7 +7251,7 @@ paths:
     post:
       operationId: addVpnDevice
       summary: Add a device; its file and QR code are in the answer and never again
-      x-role: admin
+      x-role: owner
       x-feature: vpn
       x-reauth: true
       requestBody:
@@ -7270,7 +7270,7 @@ paths:
     delete:
       operationId: deleteVpnDevice
       summary: Shut a device out
-      x-role: admin
+      x-role: owner
       x-feature: vpn
       x-reauth: true
       parameters:
@@ -11909,7 +11909,7 @@ components:
         when: {type: string, minLength: 1, maxLength: 300, description: When to ask it}
     Vpn:
       type: object
-      required: [network, port, internet, panel, panel_possible, dns, endpoint, up, warnings, devices]
+      required: [network, port, internet, panel, panel_possible, dns, endpoint, up, current, warnings, devices]
       properties:
         network: {type: string}
         port: {type: integer}
@@ -11919,25 +11919,24 @@ components:
         dns: {type: string}
         endpoint: {type: string, description: Name or address that devices connect to}
         up: {type: boolean}
-        warnings: {type: array, items: {type: string, enum: [forward_dropped, port_closed, no_route]}}
+        current: {type: integer, format: int64, description: 'Device through which this request came; 0: none'}
+        warnings: {type: array, items: {type: string, enum: [forward_dropped, port_closed, network_taken, other_route]}}
         devices: {type: array, items: {$ref: '#/components/schemas/VpnDevice'}}
     VpnInput:
       type: object
-      required: [network, port, internet, panel, dns, endpoint]
+      required: [port, internet, panel, dns, endpoint]
       properties:
-        network: {type: string, maxLength: 18}
         port: {type: integer, minimum: 1024, maximum: 65535}
         internet: {type: boolean}
         panel: {type: boolean}
-        dns: {type: string, maxLength: 45}
+        dns: {type: string, maxLength: 100, description: 'Up to two addresses, separated by a comma'}
         endpoint: {type: string, minLength: 1, maxLength: 253}
     VpnDevice:
       type: object
-      required: [id, name, owner, address, everything, created_at, handshake_at, received, sent]
+      required: [id, name, address, everything, created_at, handshake_at, received, sent]
       properties:
         id: {type: integer, format: int64}
         name: {type: string}
-        owner: {type: string}
         address: {type: string}
         everything: {type: boolean, description: 'All traffic; false: only this server'}
         created_at: {type: integer, format: int64}
