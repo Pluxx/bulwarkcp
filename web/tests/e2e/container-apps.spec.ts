@@ -5,6 +5,7 @@ async function identify(page: Page) {
   const dialog = page.getByRole('dialog', { name: 'Confirm it’s you' });
   await dialog.getByLabel('Code from your authenticator app').fill('123456');
   await dialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(dialog).toBeHidden(); // else Escape would still take the action back
 }
 const row = (page: Page, number: number) => page.getByRole('region', { name: 'Releases' }).getByRole('listitem').filter({ hasText: `Release ${number}` });
 const closeJobs = (page: Page) => page.keyboard.press('Escape');

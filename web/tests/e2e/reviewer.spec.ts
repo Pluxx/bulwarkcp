@@ -158,13 +158,13 @@ test('without an agent there is a way to install one', async ({ page, start }) =
   await expect(page.getByRole('button', { name: 'Install: Claude Code' })).toBeVisible();
   await page.goto('/coding/1/settings');
   await expect(page.getByText('The reviewer needs a coding agent, and none is installed yet.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Switch on' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Install one' }).click();
+  await expect(panel(page).getByRole('button', { name: 'Switch on' })).toHaveCount(0);
+  await panel(page).getByRole('link', { name: 'Install one' }).click();
   await expect(page).toHaveURL(/\/coding\/settings$/);
   // Installed meanwhile: the settings know it at once.
   await install(page, 'Pi');
   await page.goBack();
-  await page.getByRole('button', { name: 'Switch on' }).click();
+  await panel(page).getByRole('button', { name: 'Switch on' }).click();
   await expect(page.getByRole('dialog').getByLabel('Agent')).toHaveValue('pi');
 });
 
