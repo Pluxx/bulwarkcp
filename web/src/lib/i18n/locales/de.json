@@ -7148,7 +7148,8 @@
    "noneText": "Ihr Handy oder Computer erreicht diesen Server dann über eine geschützte Verbindung, auch aus einem fremden Netz. Dafür genügen die kostenlose App WireGuard und ein Code zum Scannen.",
    "noneOthers": "Noch keine Geräte",
    "noneOthersText": "Ein Inhaber kann hier Handys und Computer hinzufügen. Sie erreichen diesen Server dann über eine geschützte Verbindung.",
-   "log": "Log anzeigen"
+   "log": "Log anzeigen",
+   "mapped": "Geräte erreichen das Panel und Ihre Websites auch unter {addresses} (Ports 80, 443 und 844). Für SSH nutzen sie {server}."
   },
   "vpn.devices": {
    "label": "Geräte des VPN",
@@ -10519,6 +10520,7 @@
   "Up to 8 helpers are possible.": "Bis zu 8 Helfer sind möglich.",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Bis zu 30 Kleinbuchstaben, Ziffern und Bindestriche verwenden und mit einem Buchstaben beginnen.",
   "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} ist nicht installiert. Zuerst auf der Seite der Arbeitsbereiche installieren oder diesen Helfer entfernen.",
-  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode braucht für eine Prüfung den Port {0}, aber ein anderes Programm lauscht dort. Es läuft als {1}. Beenden Sie es zuerst."
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode braucht für eine Prüfung den Port {0}, aber ein anderes Programm lauscht dort. Es läuft als {1}. Beenden Sie es zuerst.",
+  "The device is shut out. The rest of the VPN has a problem: {0}": "Das Gerät ist ausgesperrt. Der Rest des VPN hat ein Problem: {0}"
  }
 }

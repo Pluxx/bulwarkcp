@@ -7148,7 +7148,8 @@
    "noneText": "Uw telefoon of computer bereikt deze server dan via een beschermde verbinding, ook vanuit een vreemd netwerk. Daarvoor zijn alleen de gratis WireGuard-app en een code om te scannen nodig.",
    "noneOthers": "Nog geen apparaten",
    "noneOthersText": "Een eigenaar kan hier telefoons en computers toevoegen. Die bereiken deze server dan via een beschermde verbinding.",
-   "log": "Log tonen"
+   "log": "Log tonen",
+   "mapped": "Apparaten bereiken het paneel en uw websites ook op {addresses} (poorten 80, 443 en 844). Voor SSH gebruiken ze {server}."
   },
   "vpn.devices": {
    "label": "Apparaten van de VPN",
@@ -10519,6 +10520,7 @@
   "Up to 8 helpers are possible.": "Maximaal 8 helpers zijn mogelijk.",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Gebruik maximaal 30 kleine letters, cijfers en streepjes en begin met een letter.",
   "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} is niet geïnstalleerd. Installeer het eerst op de pagina van de werkruimten of verwijder deze helper.",
-  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode heeft poort {0} nodig voor een controle, maar een ander programma luistert daar. Het draait als {1}. Stop dat eerst."
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode heeft poort {0} nodig voor een controle, maar een ander programma luistert daar. Het draait als {1}. Stop dat eerst.",
+  "The device is shut out. The rest of the VPN has a problem: {0}": "Het apparaat is buitengesloten. De rest van de VPN heeft een probleem: {0}"
  }
 }

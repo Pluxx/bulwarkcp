@@ -7148,7 +7148,8 @@
    "noneText": "之后，您的手机或电脑即使在陌生网络中，也能通过受保护的连接访问此服务器。只需要免费的 WireGuard 应用和一个用于扫描的二维码。",
    "noneOthers": "还没有设备",
    "noneOthersText": "所有者可在此添加手机和电脑。之后它们会通过受保护的连接访问此服务器。",
-   "log": "显示日志"
+   "log": "显示日志",
+   "mapped": "设备也可以通过 {addresses} 访问面板和您的网站（端口 80、443 和 844）。SSH 请使用 {server}。"
   },
   "vpn.devices": {
    "label": "VPN 设备",
@@ -10519,6 +10520,7 @@
   "Up to 8 helpers are possible.": "最多可以设置 8 个助手。",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "最多使用 30 个小写字母、数字和连字符，并以字母开头。",
   "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} 尚未安装。请先在工作区页面安装，或移除此助手。",
-  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode 进行检查需要端口 {0}，但另一个程序正在监听该端口，其运行用户为 {1}。请先停止该程序。"
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode 进行检查需要端口 {0}，但另一个程序正在监听该端口，其运行用户为 {1}。请先停止该程序。",
+  "The device is shut out. The rest of the VPN has a problem: {0}": "该设备已被拒之门外。VPN 的其余部分存在问题：{0}"
  }
 }

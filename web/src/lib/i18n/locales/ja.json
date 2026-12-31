@@ -7148,7 +7148,8 @@
    "noneText": "スマートフォンやパソコンが、外出先のネットワークからでも保護された接続でこのサーバーに接続できるようになります。必要なのは無料の WireGuard アプリと、スキャンするコードだけです。",
    "noneOthers": "デバイスはまだありません",
    "noneOthersText": "所有者はここでスマートフォンやパソコンを追加できます。追加したデバイスは、保護された接続でこのサーバーに接続できます。",
-   "log": "ログを表示"
+   "log": "ログを表示",
+   "mapped": "デバイスは {addresses} でもパネルとウェブサイトに接続できます（ポート 80、443、844）。SSH には {server} を使います。"
   },
   "vpn.devices": {
    "label": "VPN のデバイス",
@@ -10519,6 +10520,7 @@
   "Up to 8 helpers are possible.": "ヘルパーは8個まで設定できます。",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "英小文字、数字、ハイフンを30文字以内で使用し、先頭は英字にしてください。",
   "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} はインストールされていません。先にワークスペースのページでインストールするか、このヘルパーを削除してください。",
-  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode のチェックにはポート {0} が必要ですが、別のプログラムが待ち受けています。実行ユーザーは {1} です。先にそのプログラムを停止してください。"
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode のチェックにはポート {0} が必要ですが、別のプログラムが待ち受けています。実行ユーザーは {1} です。先にそのプログラムを停止してください。",
+  "The device is shut out. The rest of the VPN has a problem: {0}": "このデバイスは締め出されました。VPN の残りの部分に問題があります: {0}"
  }
 }
