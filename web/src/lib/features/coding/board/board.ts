@@ -1,4 +1,5 @@
 import type { Schemas } from '#lib/api/types.ts';
+import { messages } from '#lib/i18n/index.ts';
 import { isReady, type Console, type Tool } from '../queries.ts';
 
 export type Card = Schemas['BoardCard'];
@@ -54,6 +55,8 @@ export function httpsLink(address: string): string {
 /** "128" of an issue's address. */
 export const issueNumber = (link: string) => /\/(?:issues|work_items)\/(\d+)/.exec(link)?.[1] ?? '';
 
+export const isTrello = (link: string) => URL.parse(link)?.host === 'trello.com';
+
 /** Letters without their marks, so that "Größe ändern" becomes "grosse-andern". */
 const slug = (text: string) => text.replaceAll('ß', 'ss').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const MAX_SLUG = 40;
@@ -65,20 +68,36 @@ export function branchFor({ id, title, link }: Pick<Card, 'id' | 'title' | 'link
   return [number && `issue-${number}`, short(slug(title))].filter(Boolean).join('-') || `task-${id}`;
 }
 
-export type Server = 'github' | 'gitlab' | 'own-github' | 'own-gitlab';
+export type Server = 'github' | 'gitlab' | 'trello' | 'own-github' | 'own-gitlab';
+/** The short link of a Trello board, out of its address; other text stays as it is. */
+export const boardOf = (text: string) => /^https?:\/\/(?:www\.)?trello\.com\/b\/([A-Za-z0-9]{8})(?:[/?#]|$)/i.exec(text.trim())?.[1] ?? text.trim();
 /** What somebody pastes: "shop/website", or the address of a page of the repository, which also names the server. */
 export function repositoryOf(text: string): { project: string; server?: Server; host?: string } {
   const typed = text.trim();
   const url = /^https?:\/\//i.test(typed) ? URL.parse(typed) : null;
   if (!url) return { project: typed };
   const host = url.host.replace(/^www\./, '');
+  if (host === 'trello.com') return { project: boardOf(typed), server: 'trello', host };
   const github = host === 'github.com' || (host !== 'gitlab.com' && !url.pathname.includes('/-/') && host.includes('github'));
   const path = url.pathname.replace(/\/-\/.*$/, '').replace(/^\/|\/$/g, '').replace(/\.git$/, '');
   const project = github ? path.split('/').slice(0, 2).join('/') : path;
   const server = host === 'github.com' ? 'github' : host === 'gitlab.com' ? 'gitlab' : github ? 'own-github' : 'own-gitlab';
   return { project, server, host };
 }
-const NAMES = { github: 'GitHub', gitlab: 'GitLab' };
+const NAMES = { github: 'GitHub', gitlab: 'GitLab', trello: 'Trello' };
+/** Only a repository can have a pull request. */
+export const hasRepository = (sources: readonly Source[]) => sources.some(({ kind }) => kind !== 'trello');
+
+const t = messages('coding.board.fetch', { issues: 'Get issues', cards: 'Get cards', both: 'Get issues or cards' });
+/** What the connected sources have. */
+export const fetchLabel = (sources: readonly Pick<Source, 'kind'>[]) => t(!sources.some(({ kind }) => kind === 'trello') ? 'issues' : sources.every(({ kind }) => kind === 'trello') ? 'cards' : 'both');
+
+/** Loosely, because Trello doesn't promise a form: enough to tell a key from a slip. */
+export const isTrelloKey = (key: string) => /^[A-Za-z0-9_-]{16,100}$/.test(key);
+export const isTrelloToken = (token: string) => /^[A-Za-z0-9_-]{16,400}$/.test(token);
+/** Where Trello asks whether this key may read, and then shows the token. */
+export const trelloAsk = (key: string) => `https://trello.com/1/authorize?${new URLSearchParams({ expiration: 'never', scope: 'read', response_type: 'token', name: 'BulwarkCP', key })}`;
+
 /** "GitHub: shop/website", with the host of a server of one's own. */
 export const sourceName = ({ kind, host, project }: Source) => `${host === `${kind}.com` ? NAMES[kind] : host}: ${project}`;
 

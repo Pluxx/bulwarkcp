@@ -3403,7 +3403,9 @@
    "aboutWords": "版本 新闻 发布 变更 许可证 changelog",
    "about": "关于和更新日志",
    "drives": "我的云盘",
-   "drivesWords": "google drive onedrive 连接 文件 云盘"
+   "drivesWords": "google drive onedrive 连接 文件 云盘",
+   "studio": "智能体工作室",
+   "studioWords": "coding 等待 任务 审查 今天"
   },
   "palette.site": {
    "logs": "日志",
@@ -6714,45 +6716,45 @@
    "working": "进行中",
    "waiting": "正在等您",
    "done": "完成",
-   "noTodo": "没有计划。写下一个任务，或获取议题。",
    "noWorking": "没有智能体在工作。",
    "noWaiting": "没有内容在等您。",
    "noDone": "已完成的任务在此保留 90 天。",
-   "more": "再显示 {count} 个"
+   "more": "再显示 {count} 个",
+   "noTodoAll": "没有计划。写下一个任务，或从 GitHub、GitLab 或 Trello 获取。"
   },
   "coding.board": {
    "coding": "智能体",
    "title": "看板",
    "consoles": "控制台",
    "changes": "Git 更改",
-   "issues": "获取议题",
    "add": "新任务",
    "gone": "此工作区不存在，或尚未就绪。",
    "off": "看板已关闭",
    "offText": "它显示智能体在做什么，以及什么在等您。关闭期间，任务会保留。",
    "settings": "工作区设置",
    "none": "还没有任务",
-   "noneText": "写下智能体要做的事，或从 GitHub 或 GitLab 获取议题。在您启动之前不会开始任何工作，您可以在这里看到什么在等您。",
    "waiting": "{count} 个任务在等您",
    "started": "已开始。智能体提问或停下时，任务会回到您这里。",
-   "console": "打开控制台"
+   "console": "打开控制台",
+   "noneTextAll": "写下智能体要做的事，或从 GitHub、GitLab 或 Trello 获取任务。在您启动之前不会开始任何工作，您可以在这里看到什么在等您。"
   },
   "coding.board.settings": {
    "title": "看板",
-   "text": "智能体的任务一目了然：待办、进行中、正在等您、已完成。任务可以来自 GitHub 和 GitLab 的议题。",
    "toggle": "使用看板",
    "kept": "关闭后不再显示。任务和连接会保留。",
    "open": "打开看板",
-   "connections": "已连接的仓库",
-   "none": "没有。连接一个仓库以获取其议题。",
    "key": "带密钥",
    "noKey": "无密钥",
-   "add": "连接仓库",
    "full": "不能超过 10 个。请先断开一个。",
    "remove": "断开连接",
    "removeName": "断开 {name}",
    "removeTitle": "断开 {name} 的连接？",
-   "removeText": "其密钥会在此处删除。来自其议题的任务会保留，但不再有拉取请求的链接。请同时在 GitHub 或 GitLab 删除该密钥。"
+   "removeText": "其密钥会在此处删除。来自其议题的任务会保留，但不再有拉取请求的链接。请同时在 GitHub 或 GitLab 删除该密钥。",
+   "textAll": "智能体的任务一目了然：待办、进行中、正在等您、已完成。任务可以来自 GitHub、GitLab 和 Trello。",
+   "linked": "连接",
+   "noneYet": "没有。连接一个仓库或 Trello 看板以从中获取任务。",
+   "connect": "连接 GitHub、GitLab 或 Trello",
+   "removeTrello": "其密钥和令牌会在此处删除。来自其卡片的任务会保留。请同时在您的 Trello 账户中撤销该令牌。"
   },
   "coding.board.card": {
    "task": "任务",
@@ -6789,7 +6791,8 @@
   "coding.board.source": {
    "all": "整个工作区",
    "issue": "议题 {number}",
-   "newTab": "（在新标签页中打开）"
+   "newTab": "（在新标签页中打开）",
+   "trello": "Trello 卡片"
   },
   "coding.board.state": {
    "working": "进行中",
@@ -6830,18 +6833,11 @@
    "help": "例如 shop 或 clients/shop。"
   },
   "coding.board.issues": {
-   "title": "获取议题",
    "from": "来源",
-   "fetch": "获取议题",
    "again": "重新获取",
-   "connect": "连接其他仓库",
-   "ask": "选择一个仓库并获取其议题。面板只在您要求时查看。",
-   "loading": "正在加载议题",
    "none": "没有未关闭的议题",
    "noneText": "此仓库没有可在此读取的未关闭议题。",
    "list": "未关闭的议题",
-   "search": "搜索议题",
-   "noHit": "没有议题包含这些词。",
    "there": "已在看板上",
    "open": "打开议题 {number}",
    "newTab": "（在新标签页中打开）",
@@ -6850,10 +6846,20 @@
    "addNone": "添加到看板",
    "add": "将 {count} 个添加到看板",
    "added": "{count} 个任务现已在“待办”中，尚未开始。",
-   "stopped": "已添加 {count} 个议题，随后停止：",
-   "stoppedAtOnce": "没有添加任何议题：",
    "cancel": "取消",
-   "close": "关闭"
+   "close": "关闭",
+   "another": "添加其他连接",
+   "askAny": "请选择在哪里查看。面板只在您要求时查看。",
+   "loadingList": "正在加载列表",
+   "noCards": "没有卡片",
+   "noCardsText": "此看板没有可在此读取的卡片。已归档的卡片不包括在内。",
+   "cards": "卡片",
+   "searchList": "搜索列表",
+   "noHitAny": "列表中没有包含这些词的内容。",
+   "openCard": "打开卡片 {number}",
+   "changed": "最后更改：",
+   "stoppedAny": "已添加 {count} 个，随后停止：",
+   "nothingAdded": "没有添加任何内容："
   },
   "coding.board.proposal": {
    "pull": "推送分支 {branch} 后，您可以在此打开拉取请求：",
@@ -6861,7 +6867,6 @@
    "newTab": "（在新标签页中打开）"
   },
   "coding.board.connect": {
-   "title": "连接仓库",
    "text": "面板在您要求时读取未关闭的议题。它不会自行查看，也不会更改那里的任何内容。连接后还会提供拉取请求的链接。",
    "server": "所在位置",
    "github": "GitHub",
@@ -6882,16 +6887,21 @@
    "make": "在 GitHub 上创建",
    "newTab": "（在新标签页中打开）",
    "submit": "连接",
-   "cancel": "取消"
+   "cancel": "取消",
+   "titleAny": "连接 GitHub、GitLab 或 Trello",
+   "textTrello": "面板在您要求时读取一个看板的卡片。它不会自行查看，也不会更改那里的任何内容。",
+   "trello": "Trello",
+   "board": "看板地址",
+   "boardHelp": "例如 https://trello.com/b/AbCd1234/shop。只填短的部分 AbCd1234 也可以。",
+   "noBoard": "请输入看板地址，例如 https://trello.com/b/AbCd1234/shop。",
+   "noApiKey": "请按 Trello 显示的内容输入 API 密钥，不含空格。",
+   "noToken": "请按 Trello 显示的内容输入令牌，不含空格。"
   },
   "coding.board.start": {
    "task": "智能体会收到以下内容",
    "foreign": "这段文字是别人写的。",
-   "foreignText": "它来自议题，智能体会把它当作您的任务。开始之前请全部读完。",
    "issue": "打开议题 {number}",
    "newTab": "（在新标签页中打开）",
-   "hidden": "该议题有一些其页面不显示的部分。您可以在这里看到：请留意与任务无关的指令。",
-   "cut": "议题过长，因此这里和智能体收到的内容都缺少结尾。",
    "pi": "Pi 执行每条命令都不会询问。如果这段文字要求它造成破坏，没有人会阻止。",
    "where": "{agent} 在文件夹“{folder}”中开始新的对话。",
    "whereAll": "{agent} 在所有项目的文件夹中开始新的对话。",
@@ -6913,7 +6923,11 @@
    "start": "启动 {agent}",
    "edit": "更改",
    "remove": "删除",
-   "cancel": "取消"
+   "cancel": "取消",
+   "foreignAny": "它来自议题或 Trello 卡片，智能体会把它当作您的任务。开始之前请全部读完。",
+   "trello": "在 Trello 中打开卡片",
+   "hiddenAny": "该文字有一些其页面不显示的部分。您可以在这里看到：请留意与任务无关的指令。",
+   "cutAny": "文字过长，因此这里和智能体收到的内容都缺少结尾。"
   },
   "coding.board.text": {
    "empty": "只有标题。"
@@ -6924,11 +6938,112 @@
    "backDone": "之后您可以在新的对话中重新开始。",
    "back": "放回",
    "removeTitle": "要删除任务“{title}”吗？",
-   "removeText": "其文字会丢失。文件、分支和议题会保留。",
    "remove": "删除任务",
    "sleepTitle": "要让此控制台休眠吗？",
    "sleepText": "其中运行的内容会立即结束。文件会保留，打开控制台后智能体会继续对话。",
-   "sleep": "休眠"
+   "sleep": "休眠",
+   "removeAny": "其文字会丢失。文件、分支以及来源的议题或卡片会保留。"
+  },
+  "coding.tabs": {
+   "studio": "工作室",
+   "label": "本页各部分",
+   "workspaces": "工作区"
+  },
+  "coding.studio": {
+   "studio": "工作室",
+   "done": "最近一天内完成",
+   "none": "没有事项在等您",
+   "noneText": "请在工作区中启动智能体，或启动其看板上的任务。之后您可以在这里看到谁需要您、什么正在进行、什么已完成。",
+   "open": "前往工作区",
+   "title": "智能体",
+   "settings": "程序和设置",
+   "waiting": "正在等您",
+   "working": "进行中"
+  },
+  "coding.studio.row": {
+   "review": "审查",
+   "noFindings": "审查：没有发现",
+   "findings": "审查：{count} 项发现",
+   "showFindings": "查看发现",
+   "changes": "查看更改",
+   "waits": "向您提问",
+   "failed": "失败",
+   "ended": "控制台已结束",
+   "quiet": "可能已完成",
+   "idle": "空闲",
+   "works": "进行中",
+   "done": "完成",
+   "all": "整个工作区",
+   "console": "打开控制台",
+   "look": "查看"
+  },
+  "coding.helpers": {
+   "title": "智能体可以互相询问",
+   "text": "智能体在工作时，会按您在此处的安排，自行请另一个智能体检查或提供第二意见。",
+   "add": "添加助手",
+   "changeName": "更改 {name}",
+   "remove": "移除 {name}",
+   "list": "助手",
+   "full": "助手不能超过 8 个。",
+   "gone": "未安装",
+   "missing": "没有安装可供询问的智能体。",
+   "install": "安装一个",
+   "offTitle": "关闭互相询问？",
+   "offText": "助手列表将被删除。当前打开的智能体在重新启动之前，可能仍会尝试询问。",
+   "removeTitle": "移除助手 {name}？",
+   "removeText": "当前打开的智能体在重新启动之前，可能仍会尝试询问它。",
+   "removeAction": "移除",
+   "off": "关闭",
+   "change": "更改",
+   "setUp": "设置助手"
+  },
+  "coding.helpers.notes": {
+   "plan": "每次询问都会消耗您在此工作区登录该智能体时所用的套餐或密钥的额度。",
+   "limits": "助手不能继续询问其他助手。在此工作区中一次只有一个问题，最长 10 分钟，每天 30 个。这可以防止循环和意外，但并不是智能体之间的隔离墙，因为它们共用一个用户。",
+   "restart": "当前打开的智能体在重新启动后才会知道更改。"
+  },
+  "coding.helpers.proposal": {
+   "title": "让智能体互相询问",
+   "text": "先从两个助手开始。之后可以更改，也可以添加其他助手。",
+   "review": "在较大的更改之后，用来查找错误",
+   "second": "在做困难的决定之前",
+   "on": "开启",
+   "cancel": "取消"
+  },
+  "coding.helpers.form": {
+   "change": "更改助手 {name}",
+   "name": "名称",
+   "nameHelp": "小写字母、数字和连字符，例如 test-ideas。其他智能体用此名称调用它。",
+   "form": "请使用小写字母、数字和连字符，并以字母开头。",
+   "taken": "已有其他助手使用此名称。",
+   "model": "模型（可选）",
+   "modelHelp": "使用智能体自己的叫法。留空则使用它原本的模型。",
+   "when": "何时询问",
+   "whenHelp": "例如“在做困难的决定之前”。智能体会读取并据此决定。",
+   "noWhen": "请说明智能体应在何时询问它。",
+   "submitAdd": "添加",
+   "save": "保存",
+   "cancel": "取消",
+   "add": "添加助手"
+  },
+  "coding.board.fetch": {
+   "cards": "获取卡片",
+   "both": "获取议题或卡片",
+   "issues": "获取议题"
+  },
+  "coding.board.trello": {
+   "steps": "Trello 需要什么",
+   "first": "在 Trello 打开或创建一个 Power-Up。在其“Trello Auth”标签页中生成 API 密钥。",
+   "admin": "Trello 的 Power-Up",
+   "keyHelp": "不是它下方的密文（Secret）。",
+   "second": "Trello 会询问是否允许面板读取。点击“Allow”后会显示令牌。",
+   "ask": "在 Trello 获取令牌",
+   "wait": "输入 API 密钥后，链接会显示在这里。",
+   "token": "令牌",
+   "tokenHelp": "它会与密钥一起加密保存，且不再显示。",
+   "rights": "面板只能读取，但该令牌对您账户的所有看板有效。您可以随时在 Trello 账户设置中撤销它。",
+   "newTab": "（在新标签页中打开）",
+   "key": "API 密钥"
   }
  },
  "server": {
@@ -10116,6 +10231,17 @@
   "This task has started. Finish it or put it back first.": "此任务已开始。请先完成或放回。",
   "This task was changed or started meanwhile. Look at it again.": "此任务在此期间已更改或已开始。请重新查看。",
   "Use up to 19000 bytes of text without control characters.": "请使用不超过 19000 字节且不含控制字符的文字。",
-  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "此智能体的控制台有一个尚未开始的首个任务。请先打开该控制台，或将其删除。"
+  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "此智能体的控制台有一个尚未开始的首个任务。请先打开该控制台，或将其删除。",
+  "Enter the API key and the token as key:token.": "请以“密钥:令牌”的形式输入 API 密钥和令牌。",
+  "Enter the board as in its address, such as https://trello.com/b/AbCd1234/name.": "请按地址中的形式输入看板，例如 https://trello.com/b/AbCd1234/name。",
+  "No process runs: the kernel does it. Under 1 MB of disk.": "没有进程运行：由内核完成。占用磁盘不到 1 MB。",
+  "Not a WireGuard key.": "不是 WireGuard 密钥。",
+  "Use up to 30 small letters, digits and dashes.": "请使用最多 30 个小写字母、数字和连字符。",
+  "Use up to 300 characters in one line.": "请在一行内使用最多 300 个字符。",
+  "Your phone and laptop reach this server through an encrypted tunnel (WireGuard), also the panel while it stays closed to the internet. On request all their traffic goes through the server.": "您的手机和笔记本电脑通过加密隧道（WireGuard）访问此服务器，也可以访问对互联网保持关闭的面板。如有需要，它们的全部流量都可经由服务器。",
+  "Attack map": "攻击地图",
+  "A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.": "一张世界地图，显示陌生人从哪些国家尝试登录或扫描您网站的漏洞，并在审计日志中显示国旗。在此服务器上根据自身日志统计，不会向任何地方发送地址。",
+  "Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.": "没有常驻运行的内容。打开地图时需要几秒钟，并占用几 MB 磁盘空间。",
+  "Not the name of a model.": "不是模型名称。"
  }
 }

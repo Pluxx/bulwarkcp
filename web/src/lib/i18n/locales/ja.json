@@ -3403,7 +3403,9 @@
    "aboutWords": "バージョン 新着 リリース 変更 ライセンス changelog",
    "about": "情報と変更履歴",
    "drives": "自分のクラウドドライブ",
-   "drivesWords": "google drive onedrive 接続 ファイル ドライブ"
+   "drivesWords": "google drive onedrive 接続 ファイル ドライブ",
+   "studio": "エージェントのスタジオ",
+   "studioWords": "coding 待ち タスク レビュー 今日"
   },
   "palette.site": {
    "logs": "ログ",
@@ -6714,45 +6716,45 @@
    "working": "作業中",
    "waiting": "あなたを待っています",
    "done": "完了",
-   "noTodo": "予定はありません。タスクを書くか、Issue を取得してください。",
    "noWorking": "作業中のエージェントはありません。",
    "noWaiting": "あなたを待っているものはありません。",
    "noDone": "完了したタスクは 90 日間ここに残ります。",
-   "more": "さらに {count} 件を表示"
+   "more": "さらに {count} 件を表示",
+   "noTodoAll": "予定はありません。タスクを書くか、GitHub、GitLab、Trello から取得してください。"
   },
   "coding.board": {
    "coding": "エージェント",
    "title": "ボード",
    "consoles": "コンソール",
    "changes": "Git の変更",
-   "issues": "Issue を取得",
    "add": "新しいタスク",
    "gone": "このワークスペースは存在しないか、まだ準備ができていません。",
    "off": "ボードはオフです",
    "offText": "エージェントの作業内容と、あなたを待っているものを表示します。オフの間もタスクは保存されます。",
    "settings": "ワークスペースの設定",
    "none": "タスクはまだありません",
-   "noneText": "エージェントにしてほしいことを書くか、GitHub または GitLab から Issue を取得してください。あなたが開始するまで何も始まりません。あなたを待っているものはここに表示されます。",
    "waiting": "{count} 件のタスクがあなたを待っています",
    "started": "開始しました。エージェントが質問するか停止すると、タスクはあなたに戻ります。",
-   "console": "コンソールを開く"
+   "console": "コンソールを開く",
+   "noneTextAll": "エージェントにしてほしいことを書くか、GitHub、GitLab、Trello からタスクを取得してください。あなたが開始するまで何も始まりません。あなたを待っているものはここに表示されます。"
   },
   "coding.board.settings": {
    "title": "ボード",
-   "text": "エージェントのタスクを一目で確認できます: 未着手、作業中、あなたを待っているもの、完了。タスクは GitHub と GitLab の Issue からも作成できます。",
    "toggle": "ボードを使う",
    "kept": "オフにすると表示されなくなります。タスクと接続は保存されます。",
    "open": "ボードを開く",
-   "connections": "接続済みのリポジトリ",
-   "none": "ありません。Issue を取得するには接続してください。",
    "key": "キーあり",
    "noKey": "キーなし",
-   "add": "リポジトリを接続",
    "full": "10 件を超えることはできません。先に 1 件の接続を解除してください。",
    "remove": "接続を解除",
    "removeName": "{name} を切断",
    "removeTitle": "{name} の接続を解除しますか？",
-   "removeText": "キーはここから削除されます。Issue から作成したタスクは残りますが、プルリクエストのリンクは表示されなくなります。GitHub または GitLab でもキーを削除してください。"
+   "removeText": "キーはここから削除されます。Issue から作成したタスクは残りますが、プルリクエストのリンクは表示されなくなります。GitHub または GitLab でもキーを削除してください。",
+   "textAll": "エージェントのタスクを一目で確認できます: 未着手、作業中、あなたを待っているもの、完了。タスクは GitHub、GitLab、Trello からも作成できます。",
+   "linked": "接続",
+   "noneYet": "ありません。タスクを取得するには、リポジトリまたは Trello のボードを接続してください。",
+   "connect": "GitHub、GitLab、Trello を接続",
+   "removeTrello": "キーとトークンはここから削除されます。カードから作成したタスクは残ります。Trello のアカウントでもトークンを取り消してください。"
   },
   "coding.board.card": {
    "task": "タスク",
@@ -6789,7 +6791,8 @@
   "coding.board.source": {
    "all": "ワークスペース全体",
    "issue": "Issue {number}",
-   "newTab": "（新しいタブで開きます）"
+   "newTab": "（新しいタブで開きます）",
+   "trello": "Trello のカード"
   },
   "coding.board.state": {
    "working": "作業中",
@@ -6830,18 +6833,11 @@
    "help": "例: shop または clients/shop。"
   },
   "coding.board.issues": {
-   "title": "Issue を取得",
    "from": "取得元",
-   "fetch": "Issue を取得",
    "again": "もう一度取得",
-   "connect": "別のリポジトリを接続",
-   "ask": "リポジトリを選んで Issue を取得してください。パネルは、あなたが求めたときだけ確認します。",
-   "loading": "Issue を読み込んでいます",
    "none": "未解決の Issue はありません",
    "noneText": "このリポジトリには、ここで読める未解決の Issue がありません。",
    "list": "未解決の Issue",
-   "search": "Issue を検索",
-   "noHit": "これらの語を含む Issue はありません。",
    "there": "ボードにあります",
    "open": "Issue {number} を開く",
    "newTab": "（新しいタブで開きます）",
@@ -6850,10 +6846,20 @@
    "addNone": "ボードに追加",
    "add": "{count} 件をボードに追加",
    "added": "{count} 件のタスクが「未着手」に入りました。まだ開始していません。",
-   "stopped": "{count} 件の Issue を追加した後、停止しました:",
-   "stoppedAtOnce": "Issue は追加されませんでした:",
    "cancel": "キャンセル",
-   "close": "閉じる"
+   "close": "閉じる",
+   "another": "ほかの接続を追加",
+   "askAny": "確認する場所を選んでください。パネルは、あなたが求めたときだけ確認します。",
+   "loadingList": "一覧を読み込んでいます",
+   "noCards": "カードはありません",
+   "noCardsText": "このボードには、ここで読めるカードがありません。アーカイブ済みのカードは除かれます。",
+   "cards": "カード",
+   "searchList": "一覧を検索",
+   "noHitAny": "一覧にこれらの語を含むものはありません。",
+   "openCard": "カード {number} を開く",
+   "changed": "最終更新:",
+   "stoppedAny": "{count} 件を追加した後、停止しました:",
+   "nothingAdded": "何も追加されませんでした:"
   },
   "coding.board.proposal": {
    "pull": "ブランチ {branch} をプッシュした後、ここでプルリクエストを作成できます:",
@@ -6861,7 +6867,6 @@
    "newTab": "（新しいタブで開きます）"
   },
   "coding.board.connect": {
-   "title": "リポジトリを接続",
    "text": "パネルは、あなたが求めたときに未解決の Issue を読みます。自動で確認することはなく、接続先を変更することもありません。接続すると、プルリクエストのリンクも表示されます。",
    "server": "場所",
    "github": "GitHub",
@@ -6882,16 +6887,21 @@
    "make": "GitHub で作成",
    "newTab": "（新しいタブで開きます）",
    "submit": "接続",
-   "cancel": "キャンセル"
+   "cancel": "キャンセル",
+   "titleAny": "GitHub、GitLab、Trello を接続",
+   "textTrello": "パネルは、あなたが求めたときに 1 つのボードのカードを読みます。自動で確認することはなく、接続先を変更することもありません。",
+   "trello": "Trello",
+   "board": "ボードのアドレス",
+   "boardHelp": "例: https://trello.com/b/AbCd1234/shop。短い部分 AbCd1234 だけでもかまいません。",
+   "noBoard": "ボードのアドレスを入力してください。例: https://trello.com/b/AbCd1234/shop",
+   "noApiKey": "API キーを Trello に表示されたとおり、空白なしで入力してください。",
+   "noToken": "トークンを Trello に表示されたとおり、空白なしで入力してください。"
   },
   "coding.board.start": {
    "task": "エージェントに渡される内容",
    "foreign": "この文章は他の人が書いたものです。",
-   "foreignText": "Issue から取得したもので、エージェントはあなたのタスクとして扱います。開始する前にすべて読んでください。",
    "issue": "Issue {number} を開く",
    "newTab": "（新しいタブで開きます）",
-   "hidden": "この Issue には、元のページに表示されない部分があります。ここでは表示されます。タスクに関係のない指示がないか確認してください。",
-   "cut": "Issue が長すぎたため、末尾はここにもエージェントにも渡されません。",
    "pi": "Pi は確認せずにすべてのコマンドを実行します。この文章が有害なことを指示していても、誰も止めません。",
    "where": "{agent} がフォルダー「{folder}」で新しい会話を始めます。",
    "whereAll": "{agent} がすべてのプロジェクトのフォルダーで新しい会話を始めます。",
@@ -6913,7 +6923,11 @@
    "start": "{agent} を開始",
    "edit": "変更",
    "remove": "削除",
-   "cancel": "キャンセル"
+   "cancel": "キャンセル",
+   "foreignAny": "Issue または Trello のカードから取得したもので、エージェントはあなたのタスクとして扱います。開始する前にすべて読んでください。",
+   "trello": "Trello でカードを開く",
+   "hiddenAny": "この文章には、元のページに表示されない部分があります。ここでは表示されます。タスクに関係のない指示がないか確認してください。",
+   "cutAny": "文章が長すぎたため、末尾はここにもエージェントにも渡されません。"
   },
   "coding.board.text": {
    "empty": "タイトルのみです。"
@@ -6924,11 +6938,112 @@
    "backDone": "その後、新しい会話でもう一度開始できます。",
    "back": "元に戻す",
    "removeTitle": "タスク「{title}」を削除しますか？",
-   "removeText": "文章は失われます。ファイル、ブランチ、Issue は残ります。",
    "remove": "タスクを削除",
    "sleepTitle": "このコンソールをスリープさせますか？",
    "sleepText": "実行中のものは今すぐ終了します。ファイルは残り、コンソールを開くとエージェントは会話を続けます。",
-   "sleep": "スリープさせる"
+   "sleep": "スリープさせる",
+   "removeAny": "文章は失われます。ファイル、ブランチ、元の Issue やカードは残ります。"
+  },
+  "coding.tabs": {
+   "studio": "スタジオ",
+   "label": "このページの項目",
+   "workspaces": "ワークスペース"
+  },
+  "coding.studio": {
+   "studio": "スタジオ",
+   "done": "過去 1 日に完了",
+   "none": "あなたを待っているものはありません",
+   "noneText": "ワークスペースでエージェントを開始するか、ボードのタスクを開始してください。あなたを必要としているもの、作業中のもの、完了したものがここに表示されます。",
+   "open": "ワークスペースへ",
+   "title": "エージェント",
+   "settings": "プログラムと設定",
+   "waiting": "あなたを待っています",
+   "working": "作業中"
+  },
+  "coding.studio.row": {
+   "review": "レビュー",
+   "noFindings": "レビュー: 指摘なし",
+   "findings": "レビュー: 指摘 {count} 件",
+   "showFindings": "指摘を見る",
+   "changes": "変更を見る",
+   "waits": "あなたに質問しています",
+   "failed": "失敗",
+   "ended": "コンソールが終了しました",
+   "quiet": "完了した可能性あり",
+   "idle": "待機中",
+   "works": "作業中",
+   "done": "完了",
+   "all": "ワークスペース全体",
+   "console": "コンソールを開く",
+   "look": "確認する"
+  },
+  "coding.helpers": {
+   "title": "エージェント同士の相談",
+   "text": "エージェントは作業中に、ここでの設定に従って、別のエージェントに確認やセカンドオピニオンを自分から求めます。",
+   "add": "ヘルパーを追加",
+   "changeName": "{name} を変更",
+   "remove": "{name} を削除",
+   "list": "ヘルパー",
+   "full": "ヘルパーは 8 件までです。",
+   "gone": "未インストール",
+   "missing": "相談できるエージェントがインストールされていません。",
+   "install": "インストールする",
+   "offTitle": "エージェント同士の相談をオフにしますか?",
+   "offText": "ヘルパーの一覧が削除されます。今開いているエージェントは、再起動するまで相談しようとすることがあります。",
+   "removeTitle": "ヘルパー {name} を削除しますか?",
+   "removeText": "今開いているエージェントは、再起動するまでこのヘルパーに相談しようとすることがあります。",
+   "removeAction": "削除",
+   "off": "オフにする",
+   "change": "変更",
+   "setUp": "ヘルパーを設定"
+  },
+  "coding.helpers.notes": {
+   "plan": "質問のたびに、このワークスペースでそのエージェントへのサインインに使ったプランまたはキーの利用枠を消費します。",
+   "limits": "ヘルパーは別のヘルパーに相談できません。このワークスペースでの質問は一度に 1 件、最長 10 分、1 日 30 件までです。これはループや事故を防ぐためのもので、エージェント間の壁ではありません。同じユーザーで動いているためです。",
+   "restart": "今開いているエージェントに変更が伝わるのは、再起動した後です。"
+  },
+  "coding.helpers.proposal": {
+   "title": "エージェント同士の相談を許可",
+   "text": "まずは 2 つのヘルパーです。後で変更したり、追加したりできます。",
+   "review": "大きな変更の後に、間違いを探すため",
+   "second": "難しい決定の前に",
+   "on": "オンにする",
+   "cancel": "キャンセル"
+  },
+  "coding.helpers.form": {
+   "change": "ヘルパー {name} を変更",
+   "name": "名前",
+   "nameHelp": "英小文字、数字、ハイフン。例: test-ideas。ほかのエージェントはこの名前で呼び出します。",
+   "form": "英小文字、数字、ハイフンを使い、文字で始めてください。",
+   "taken": "この名前は別のヘルパーが使っています。",
+   "model": "モデル（任意）",
+   "modelHelp": "エージェント自身が使う名前です。空の場合は、普段のモデルを使います。",
+   "when": "相談するとき",
+   "whenHelp": "例:「難しい決定の前に」。エージェントはこれを読んで判断します。",
+   "noWhen": "エージェントがいつ相談するかを入力してください。",
+   "submitAdd": "追加",
+   "save": "保存",
+   "cancel": "キャンセル",
+   "add": "ヘルパーを追加"
+  },
+  "coding.board.fetch": {
+   "cards": "カードを取得",
+   "both": "Issue またはカードを取得",
+   "issues": "Issue を取得"
+  },
+  "coding.board.trello": {
+   "steps": "Trello に必要なもの",
+   "first": "Trello で Power-Up を開くか作成します。その「Trello Auth」タブで API キーを生成します。",
+   "admin": "Trello の Power-Up",
+   "keyHelp": "その下にあるシークレット (Secret) ではありません。",
+   "second": "パネルに読み取りを許可するか、Trello が確認します。「Allow」を押すとトークンが表示されます。",
+   "ask": "Trello でトークンを取得",
+   "wait": "API キーを入力すると、ここにリンクが表示されます。",
+   "token": "トークン",
+   "tokenHelp": "キーと一緒に暗号化して保存され、再び表示されることはありません。",
+   "rights": "パネルにできるのは読み取りだけですが、トークンはアカウントのすべてのボードに有効です。Trello のアカウント設定でいつでも取り消せます。",
+   "newTab": "（新しいタブで開きます）",
+   "key": "API キー"
   }
  },
  "server": {
@@ -10116,6 +10231,17 @@
   "This task has started. Finish it or put it back first.": "このタスクは開始されています。先に完了するか、元に戻してください。",
   "This task was changed or started meanwhile. Look at it again.": "このタスクはその間に変更または開始されました。もう一度確認してください。",
   "Use up to 19000 bytes of text without control characters.": "制御文字を含まない 19000 バイト以内のテキストを使ってください。",
-  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "このエージェントのコンソールには、まだ始まっていない最初のタスクがあります。先にそのコンソールを開くか、削除してください。"
+  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "このエージェントのコンソールには、まだ始まっていない最初のタスクがあります。先にそのコンソールを開くか、削除してください。",
+  "Enter the API key and the token as key:token.": "API キーとトークンを「キー:トークン」の形で入力してください。",
+  "Enter the board as in its address, such as https://trello.com/b/AbCd1234/name.": "アドレスにあるとおりにボードを入力してください。例: https://trello.com/b/AbCd1234/name",
+  "No process runs: the kernel does it. Under 1 MB of disk.": "プロセスは動きません。カーネルが処理します。ディスクは 1 MB 未満です。",
+  "Not a WireGuard key.": "WireGuard のキーではありません。",
+  "Use up to 30 small letters, digits and dashes.": "英小文字、数字、ハイフンを 30 文字以内で使ってください。",
+  "Use up to 300 characters in one line.": "1 行に 300 文字以内で入力してください。",
+  "Your phone and laptop reach this server through an encrypted tunnel (WireGuard), also the panel while it stays closed to the internet. On request all their traffic goes through the server.": "スマートフォンやノートパソコンから、暗号化されたトンネル (WireGuard) を通じてこのサーバーに接続できます。インターネットに公開していないパネルにも接続できます。希望すれば、すべての通信をサーバー経由にできます。",
+  "Attack map": "攻撃マップ",
+  "A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.": "見知らぬ人がサインインを試みたり、サイトの脆弱性を探したりしている国の世界地図と、監査ログの国旗。このサーバーで自身のログから集計し、アドレスはどこにも送信しません。",
+  "Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.": "常駐するものはありません。地図を開いたときに数秒間動作し、ディスクを数 MB 使います。",
+  "Not the name of a model.": "モデルの名前ではありません。"
  }
 }

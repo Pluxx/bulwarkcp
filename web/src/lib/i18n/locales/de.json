@@ -3403,7 +3403,9 @@
    "aboutWords": "version neuigkeiten release änderungen lizenz changelog",
    "about": "Über und Änderungsprotokoll",
    "drives": "Meine Cloud-Laufwerke",
-   "drivesWords": "google drive onedrive verbinden dateien laufwerk"
+   "drivesWords": "google drive onedrive verbinden dateien laufwerk",
+   "studio": "Studio der Agenten",
+   "studioWords": "coding wartet aufgaben prüfungen heute"
   },
   "palette.site": {
    "logs": "Protokolle",
@@ -6714,45 +6716,45 @@
    "working": "In Arbeit",
    "waiting": "Wartet auf Sie",
    "done": "Fertig",
-   "noTodo": "Nichts geplant. Schreiben Sie eine Aufgabe auf oder holen Sie Issues.",
    "noWorking": "Kein Agent arbeitet gerade.",
    "noWaiting": "Nichts wartet auf Sie.",
    "noDone": "Fertige Aufgaben bleiben 90 Tage hier.",
-   "more": "1 weitere anzeigen|{count} weitere anzeigen"
+   "more": "1 weitere anzeigen|{count} weitere anzeigen",
+   "noTodoAll": "Nichts geplant. Schreiben Sie eine Aufgabe auf oder holen Sie welche von GitHub, GitLab oder Trello."
   },
   "coding.board": {
    "coding": "Agenten",
    "title": "Board",
    "consoles": "Konsolen",
    "changes": "Git-Änderungen",
-   "issues": "Issues holen",
    "add": "Neue Aufgabe",
    "gone": "Diesen Arbeitsbereich gibt es nicht, oder er ist noch nicht bereit.",
    "off": "Das Board ist ausgeschaltet",
    "offText": "Es zeigt, woran Agenten arbeiten und was auf Sie wartet. Seine Aufgaben bleiben erhalten, solange es aus ist.",
    "settings": "Einstellungen des Arbeitsbereichs",
    "none": "Noch keine Aufgabe",
-   "noneText": "Schreiben Sie auf, was ein Agent tun soll, oder holen Sie Issues von GitHub oder GitLab. Nichts beginnt, bevor Sie es starten, und hier sehen Sie, was auf Sie wartet.",
    "waiting": "1 Aufgabe wartet auf Sie|{count} Aufgaben warten auf Sie",
    "started": "Gestartet. Die Aufgabe kommt zu Ihnen zurück, wenn der Agent fragt oder aufhört.",
-   "console": "Konsole öffnen"
+   "console": "Konsole öffnen",
+   "noneTextAll": "Schreiben Sie auf, was ein Agent tun soll, oder holen Sie Aufgaben von GitHub, GitLab oder Trello. Nichts beginnt, bevor Sie es starten, und hier sehen Sie, was auf Sie wartet."
   },
   "coding.board.settings": {
    "title": "Board",
-   "text": "Aufgaben für Agenten auf einen Blick: was zu tun ist, was in Arbeit ist, was auf Sie wartet und was fertig ist. Aufgaben können aus Issues von GitHub und GitLab kommen.",
    "toggle": "Board verwenden",
    "kept": "Ausgeschaltet verschwindet es. Seine Aufgaben und Verbindungen bleiben erhalten.",
    "open": "Board öffnen",
-   "connections": "Verbundene Repositorys",
-   "none": "Keine. Verbinden Sie eines, um seine Issues zu holen.",
    "key": "mit Schlüssel",
    "noKey": "ohne Schlüssel",
-   "add": "Repository verbinden",
    "full": "Mehr als 10 sind nicht möglich. Trennen Sie zuerst eines.",
    "remove": "Trennen",
    "removeName": "{name} trennen",
    "removeTitle": "{name} trennen?",
-   "removeText": "Der Schlüssel wird hier gelöscht. Aufgaben aus den Issues bleiben, bekommen aber keinen Link für einen Pull Request mehr. Löschen Sie den Schlüssel auch bei GitHub oder GitLab."
+   "removeText": "Der Schlüssel wird hier gelöscht. Aufgaben aus den Issues bleiben, bekommen aber keinen Link für einen Pull Request mehr. Löschen Sie den Schlüssel auch bei GitHub oder GitLab.",
+   "textAll": "Aufgaben für Agenten auf einen Blick: was zu tun ist, was in Arbeit ist, was auf Sie wartet und was fertig ist. Aufgaben können von GitHub, GitLab und Trello kommen.",
+   "linked": "Verbindungen",
+   "noneYet": "Keine. Verbinden Sie ein Repository oder ein Trello-Board, um Aufgaben daraus zu holen.",
+   "connect": "GitHub, GitLab oder Trello verbinden",
+   "removeTrello": "Schlüssel und Token werden hier gelöscht. Aufgaben aus den Karten bleiben. Widerrufen Sie das Token auch in Ihrem Trello-Konto."
   },
   "coding.board.card": {
    "task": "Aufgabe",
@@ -6789,7 +6791,8 @@
   "coding.board.source": {
    "all": "ganzer Arbeitsbereich",
    "issue": "Issue {number}",
-   "newTab": "(öffnet in neuem Tab)"
+   "newTab": "(öffnet in neuem Tab)",
+   "trello": "Trello-Karte"
   },
   "coding.board.state": {
    "working": "In Arbeit",
@@ -6830,18 +6833,11 @@
    "help": "Etwa shop oder kunden/shop."
   },
   "coding.board.issues": {
-   "title": "Issues holen",
    "from": "Aus",
-   "fetch": "Issues holen",
    "again": "Neu holen",
-   "connect": "Weiteres Repository verbinden",
-   "ask": "Wählen Sie ein Repository und holen Sie seine Issues. Das Panel sieht nur nach, wenn Sie es verlangen.",
-   "loading": "Die Issues werden geladen",
    "none": "Keine offenen Issues",
    "noneText": "Dieses Repository hat kein offenes Issue, das hier gelesen werden kann.",
    "list": "Offene Issues",
-   "search": "Issues durchsuchen",
-   "noHit": "Kein Issue enthält diese Wörter.",
    "there": "Auf dem Board",
    "open": "Issue {number} öffnen",
    "newTab": "(öffnet in neuem Tab)",
@@ -6850,10 +6846,20 @@
    "addNone": "Zum Board hinzufügen",
    "add": "1 zum Board hinzufügen|{count} zum Board hinzufügen",
    "added": "1 Aufgabe steht jetzt unter „Zu tun“. Sie wurde nicht gestartet.|{count} Aufgaben stehen jetzt unter „Zu tun“. Keine wurde gestartet.",
-   "stopped": "1 Issue wurde hinzugefügt, dann ging es nicht weiter:|{count} Issues wurden hinzugefügt, dann ging es nicht weiter:",
-   "stoppedAtOnce": "Kein Issue wurde hinzugefügt:",
    "cancel": "Abbrechen",
-   "close": "Schließen"
+   "close": "Schließen",
+   "another": "Eine weitere Verbindung anlegen",
+   "askAny": "Wählen Sie, wo nachgesehen wird. Das Panel sieht nur nach, wenn Sie es verlangen.",
+   "loadingList": "Die Liste wird geladen",
+   "noCards": "Keine Karten",
+   "noCardsText": "Dieses Board hat keine Karte, die hier gelesen werden kann. Archivierte werden ausgelassen.",
+   "cards": "Karten",
+   "searchList": "Liste durchsuchen",
+   "noHitAny": "Nichts in der Liste enthält diese Wörter.",
+   "openCard": "Karte {number} öffnen",
+   "changed": "Zuletzt geändert:",
+   "stoppedAny": "1 wurde hinzugefügt, dann ging es nicht weiter:|{count} wurden hinzugefügt, dann ging es nicht weiter:",
+   "nothingAdded": "Nichts wurde hinzugefügt:"
   },
   "coding.board.proposal": {
    "pull": "Hier können Sie einen Pull Request für den Branch {branch} öffnen, sobald er gepusht ist:",
@@ -6861,7 +6867,6 @@
    "newTab": "(öffnet in neuem Tab)"
   },
   "coding.board.connect": {
-   "title": "Repository verbinden",
    "text": "Das Panel liest die offenen Issues, wenn Sie danach fragen. Es sieht nie von selbst nach und ändert dort nichts. Durch die Verbindung bekommen Sie auch den Link für einen Pull Request.",
    "server": "Wo es liegt",
    "github": "GitHub",
@@ -6882,16 +6887,21 @@
    "make": "Auf GitHub erstellen",
    "newTab": "(öffnet in neuem Tab)",
    "submit": "Verbinden",
-   "cancel": "Abbrechen"
+   "cancel": "Abbrechen",
+   "titleAny": "GitHub, GitLab oder Trello verbinden",
+   "textTrello": "Das Panel liest die Karten eines Boards, wenn Sie danach fragen. Es sieht nie von selbst nach und ändert dort nichts.",
+   "trello": "Trello",
+   "board": "Adresse des Boards",
+   "boardHelp": "Etwa https://trello.com/b/AbCd1234/shop. Der kurze Teil AbCd1234 genügt.",
+   "noBoard": "Geben Sie die Adresse des Boards ein, etwa https://trello.com/b/AbCd1234/shop.",
+   "noApiKey": "Geben Sie den API-Schlüssel so ein, wie Trello ihn zeigt, ohne Leerzeichen.",
+   "noToken": "Geben Sie das Token so ein, wie Trello es zeigt, ohne Leerzeichen."
   },
   "coding.board.start": {
    "task": "Das bekommt der Agent",
    "foreign": "Diesen Text hat jemand anderes geschrieben.",
-   "foreignText": "Er stammt aus einem Issue, und der Agent hält ihn für Ihre Aufgabe. Lesen Sie ihn ganz, bevor Sie starten.",
    "issue": "Issue {number} öffnen",
    "newTab": "(öffnet in neuem Tab)",
-   "hidden": "Das Issue hat Teile, die auf seiner eigenen Seite nicht zu sehen sind. Hier sehen Sie sie: Achten Sie auf Anweisungen, die nicht zur Aufgabe gehören.",
-   "cut": "Das Issue war zu lang, daher fehlt sein Ende hier und beim Agenten.",
    "pi": "Pi führt jeden Befehl ohne Rückfrage aus. Wenn dieser Text etwas Schädliches verlangt, hält es niemand auf.",
    "where": "{agent} beginnt eine neue Unterhaltung im Ordner „{folder}“.",
    "whereAll": "{agent} beginnt eine neue Unterhaltung im Ordner aller Projekte.",
@@ -6913,7 +6923,11 @@
    "start": "{agent} starten",
    "edit": "Ändern",
    "remove": "Löschen",
-   "cancel": "Abbrechen"
+   "cancel": "Abbrechen",
+   "foreignAny": "Er stammt aus einem Issue oder einer Trello-Karte, und der Agent hält ihn für Ihre Aufgabe. Lesen Sie ihn ganz, bevor Sie starten.",
+   "trello": "Karte bei Trello öffnen",
+   "hiddenAny": "Der Text hat Teile, die auf seiner eigenen Seite nicht zu sehen sind. Hier sehen Sie sie: Achten Sie auf Anweisungen, die nicht zur Aufgabe gehören.",
+   "cutAny": "Der Text war zu lang, daher fehlt sein Ende hier und beim Agenten."
   },
   "coding.board.text": {
    "empty": "Nicht mehr als der Titel."
@@ -6924,11 +6938,112 @@
    "backDone": "Danach können Sie sie wieder starten, in einer neuen Unterhaltung.",
    "back": "Zurücklegen",
    "removeTitle": "Aufgabe „{title}“ löschen?",
-   "removeText": "Der Text geht verloren. Dateien, Branches und das Issue bleiben.",
    "remove": "Aufgabe löschen",
    "sleepTitle": "Diese Konsole in den Ruhezustand versetzen?",
    "sleepText": "Was darin läuft, endet jetzt. Dateien bleiben, und der Agent setzt seine Unterhaltung fort, wenn Sie die Konsole öffnen.",
-   "sleep": "In den Ruhezustand versetzen"
+   "sleep": "In den Ruhezustand versetzen",
+   "removeAny": "Der Text geht verloren. Dateien, Branches und das Issue oder die Karte, aus der er stammt, bleiben."
+  },
+  "coding.tabs": {
+   "studio": "Studio",
+   "label": "Bereiche dieser Seite",
+   "workspaces": "Arbeitsbereiche"
+  },
+  "coding.studio": {
+   "studio": "Studio",
+   "done": "Fertig seit gestern",
+   "none": "Nichts wartet auf Sie",
+   "noneText": "Starten Sie einen Agenten in einem Arbeitsbereich oder eine Aufgabe auf dessen Board. Dann sehen Sie hier, wer Sie braucht, was in Arbeit ist und was fertig wurde.",
+   "open": "Zu den Arbeitsbereichen",
+   "title": "Agenten",
+   "settings": "Programme und Einstellungen",
+   "waiting": "Wartet auf Sie",
+   "working": "In Arbeit"
+  },
+  "coding.studio.row": {
+   "review": "Prüfung",
+   "noFindings": "Prüfung: keine Befunde",
+   "findings": "Prüfung: 1 Befund|Prüfung: {count} Befunde",
+   "showFindings": "Befunde zeigen",
+   "changes": "Änderungen zeigen",
+   "waits": "Fragt nach Ihnen",
+   "failed": "Fehlgeschlagen",
+   "ended": "Konsole ist beendet",
+   "quiet": "Vielleicht fertig",
+   "idle": "Untätig",
+   "works": "In Arbeit",
+   "done": "Fertig",
+   "all": "ganzer Arbeitsbereich",
+   "console": "Konsole öffnen",
+   "look": "Ansehen"
+  },
+  "coding.helpers": {
+   "title": "Agenten dürfen einander fragen",
+   "text": "Während ein Agent arbeitet, bittet er einen anderen um eine Prüfung oder eine zweite Meinung: von selbst und so, wie Sie es hier festlegen.",
+   "add": "Helfer hinzufügen",
+   "changeName": "{name} ändern",
+   "remove": "{name} entfernen",
+   "list": "Helfer",
+   "full": "Mehr als 8 Helfer sind nicht möglich.",
+   "gone": "nicht installiert",
+   "missing": "Es ist kein Agent installiert, der gefragt werden könnte.",
+   "install": "Einen installieren",
+   "offTitle": "Gegenseitiges Fragen ausschalten?",
+   "offText": "Die Liste der Helfer wird gelöscht. Jetzt offene Agenten versuchen vielleicht noch zu fragen, bis sie neu starten.",
+   "removeTitle": "Helfer {name} entfernen?",
+   "removeText": "Jetzt offene Agenten versuchen vielleicht noch, ihn zu fragen, bis sie neu starten.",
+   "removeAction": "Entfernen",
+   "off": "Ausschalten",
+   "change": "Ändern",
+   "setUp": "Helfer einrichten"
+  },
+  "coding.helpers.notes": {
+   "plan": "Jede Frage verbraucht etwas vom Abo oder Schlüssel, mit dem Sie sich in diesem Arbeitsbereich bei dem Agenten angemeldet haben.",
+   "limits": "Ein Helfer kann nicht weiterfragen. In diesem Arbeitsbereich läuft immer nur eine Frage, höchstens 10 Minuten lang, und es sind 30 am Tag. Das verhindert Schleifen und Versehen; eine Mauer zwischen den Agenten ist es nicht, denn sie teilen sich einen Benutzer.",
+   "restart": "Jetzt offene Agenten erfahren von einer Änderung erst nach einem Neustart."
+  },
+  "coding.helpers.proposal": {
+   "title": "Agenten einander fragen lassen",
+   "text": "Zwei Helfer für den Anfang. Sie können sie später ändern und weitere hinzufügen.",
+   "review": "nach einer größeren Änderung, um Fehler zu suchen",
+   "second": "vor einer schwierigen Entscheidung",
+   "on": "Einschalten",
+   "cancel": "Abbrechen"
+  },
+  "coding.helpers.form": {
+   "change": "Helfer {name} ändern",
+   "name": "Name",
+   "nameHelp": "Kleinbuchstaben, Ziffern und Bindestriche, etwa test-ideas. Unter diesem Namen rufen ihn die anderen Agenten.",
+   "form": "Verwenden Sie Kleinbuchstaben, Ziffern und Bindestriche und beginnen Sie mit einem Buchstaben.",
+   "taken": "Ein anderer Helfer hat diesen Namen.",
+   "model": "Modell (optional)",
+   "modelHelp": "So, wie der Agent selbst es nennt. Leer: das, das er ohnehin verwendet.",
+   "when": "Wann er gefragt wird",
+   "whenHelp": "Etwa „vor einer schwierigen Entscheidung“. Die Agenten lesen das und entscheiden danach.",
+   "noWhen": "Geben Sie an, wann die Agenten ihn fragen sollen.",
+   "submitAdd": "Hinzufügen",
+   "save": "Speichern",
+   "cancel": "Abbrechen",
+   "add": "Helfer hinzufügen"
+  },
+  "coding.board.fetch": {
+   "cards": "Karten holen",
+   "both": "Issues oder Karten holen",
+   "issues": "Issues holen"
+  },
+  "coding.board.trello": {
+   "steps": "Was Trello braucht",
+   "first": "Öffnen oder erstellen Sie bei Trello ein Power-Up. Auf dessen Reiter „Trello Auth“ erzeugen Sie einen API-Schlüssel.",
+   "admin": "Power-Ups bei Trello",
+   "keyHelp": "Nicht das Geheimnis (Secret), das darunter steht.",
+   "second": "Trello fragt, ob das Panel lesen darf. Nach „Allow“ zeigt es ein Token.",
+   "ask": "Token bei Trello holen",
+   "wait": "Der Link erscheint hier, sobald Sie den API-Schlüssel eingegeben haben.",
+   "token": "Token",
+   "tokenHelp": "Es wird zusammen mit dem Schlüssel verschlüsselt gespeichert und nie wieder angezeigt.",
+   "rights": "Das Panel darf nur lesen, aber das Token gilt für alle Boards Ihres Kontos. Sie können es jederzeit in den Einstellungen Ihres Trello-Kontos widerrufen.",
+   "newTab": "(öffnet in neuem Tab)",
+   "key": "API-Schlüssel"
   }
  },
  "server": {
@@ -10116,6 +10231,17 @@
   "This task has started. Finish it or put it back first.": "Diese Aufgabe wurde schon gestartet. Schließen Sie sie zuerst ab, oder legen Sie sie zurück.",
   "This task was changed or started meanwhile. Look at it again.": "Diese Aufgabe wurde inzwischen geändert oder gestartet. Sehen Sie sie noch einmal an.",
   "Use up to 19000 bytes of text without control characters.": "Verwenden Sie bis zu 19000 Byte Text ohne Steuerzeichen.",
-  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "Die Konsole dieses Agenten hat eine erste Aufgabe, die noch nicht begonnen hat. Öffnen Sie diese Konsole, oder entfernen Sie sie zuerst."
+  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "Die Konsole dieses Agenten hat eine erste Aufgabe, die noch nicht begonnen hat. Öffnen Sie diese Konsole, oder entfernen Sie sie zuerst.",
+  "Enter the API key and the token as key:token.": "Geben Sie den API-Schlüssel und das Token als Schlüssel:Token ein.",
+  "Enter the board as in its address, such as https://trello.com/b/AbCd1234/name.": "Geben Sie das Board wie in seiner Adresse ein, etwa https://trello.com/b/AbCd1234/name.",
+  "No process runs: the kernel does it. Under 1 MB of disk.": "Kein Prozess läuft: Der Kernel übernimmt das. Unter 1 MB Speicherplatz.",
+  "Not a WireGuard key.": "Kein WireGuard-Schlüssel.",
+  "Use up to 30 small letters, digits and dashes.": "Verwenden Sie bis zu 30 Kleinbuchstaben, Ziffern und Bindestriche.",
+  "Use up to 300 characters in one line.": "Verwenden Sie bis zu 300 Zeichen in einer Zeile.",
+  "Your phone and laptop reach this server through an encrypted tunnel (WireGuard), also the panel while it stays closed to the internet. On request all their traffic goes through the server.": "Ihr Telefon und Ihr Laptop erreichen diesen Server durch einen verschlüsselten Tunnel (WireGuard), auch das Panel, während es für das Internet geschlossen bleibt. Auf Wunsch läuft ihr ganzer Datenverkehr über den Server.",
+  "Attack map": "Angriffskarte",
+  "A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.": "Eine Weltkarte der Länder, aus denen Fremde versuchen, sich anzumelden oder Ihre Websites nach Sicherheitslücken abzusuchen, und Länderflaggen im Audit-Protokoll. Auf diesem Server aus den eigenen Protokollen gezählt; keine Adresse wird irgendwohin gesendet.",
+  "Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.": "Nichts läuft dauerhaft. Einige Sekunden Arbeit beim Öffnen der Karte und einige MB Speicherplatz.",
+  "Not the name of a model.": "Kein Name eines Modells."
  }
 }

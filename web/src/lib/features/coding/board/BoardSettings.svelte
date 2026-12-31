@@ -14,9 +14,9 @@
   import SourceForm from './SourceForm.svelte';
 
   const t = messages('coding.board.settings', {
-    title: 'Board', text: 'Tasks for agents at a glance: what is to do, at work, waits for you, and done. Tasks can come from issues on GitHub and GitLab.', toggle: 'Use the board', kept: 'Switched off, it disappears. Its tasks and connections are kept.', open: 'Open the board',
-    connections: 'Connected repositories', none: 'None. Connect one to get its issues.', key: 'with a key', noKey: 'without a key', add: 'Connect a repository', full: 'More than 10 aren’t possible. Disconnect one first.', remove: 'Disconnect', removeName: 'Disconnect {name}',
-    removeTitle: 'Disconnect {name}?', removeText: 'Its key is deleted here. Tasks from its issues stay, but they get no link for a pull request any more. Delete the key at GitHub or GitLab as well.',
+    title: 'Board', textAll: 'Tasks for agents at a glance: what is to do, at work, waits for you, and done. Tasks can come from GitHub, GitLab and Trello.', toggle: 'Use the board', kept: 'Switched off, it disappears. Its tasks and connections are kept.', open: 'Open the board',
+    linked: 'Connections', noneYet: 'None. Connect a repository or a Trello board to get tasks from it.', key: 'with a key', noKey: 'without a key', connect: 'Connect GitHub, GitLab or Trello', full: 'More than 10 aren’t possible. Disconnect one first.', remove: 'Disconnect', removeName: 'Disconnect {name}',
+    removeTitle: 'Disconnect {name}?', removeText: 'Its key is deleted here. Tasks from its issues stay, but they get no link for a pull request any more. Delete the key at GitHub or GitLab as well.', removeTrello: 'Its key and token are deleted here. Tasks from its cards stay. Revoke the token in your Trello account as well.',
   });
   /** As in the API. */
   const MOST = 10;
@@ -34,7 +34,7 @@
     busy = false;
   }
   async function disconnect(source: Source) {
-    if (!(await confirmAction({ title: t('removeTitle', { name: sourceName(source) }), body: t('removeText'), action: t('remove'), danger: true }))) return;
+    if (!(await confirmAction({ title: t('removeTitle', { name: sourceName(source) }), body: t(source.kind === 'trello' ? 'removeTrello' : 'removeText'), action: t('remove'), danger: true }))) return;
     if (!(await attempt(() => ok(api.DELETE('/coding/sources/{id}', { params: { path: { id: source.id } } }))))) return;
     await refreshBoard();
     add?.focus(); // the button that was used is gone
@@ -45,7 +45,7 @@
   <Load query={board} rows={2}>
     {#snippet children({ cards, sources })}
       <div class="grid gap-2 border-t border-border px-4 py-3">
-        <h3 class="text-[13px] font-semibold">{t('connections')}</h3>
+        <h3 class="text-[13px] font-semibold">{t('linked')}</h3>
         {#if sources.length}
           <ul class="divide-y divide-border">
             {#each sources as source (source.id)}
@@ -56,8 +56,8 @@
               </li>
             {/each}
           </ul>
-        {:else}<p class="text-[13px] text-muted">{t('none')}</p>{/if}
-        {#if sources.length < MOST}<div><button type="button" class="btn btn-sm" bind:this={add} onclick={() => (connecting = true)}><Icon name="link" />{t('add')}</button></div>
+        {:else}<p class="text-[13px] text-muted">{t('noneYet')}</p>{/if}
+        {#if sources.length < MOST}<div><button type="button" class="btn btn-sm" bind:this={add} onclick={() => (connecting = true)}><Icon name="link" />{t('connect')}</button></div>
         {:else}<p class="text-xs text-muted">{t('full')}</p>{/if}
       </div>
       {#if connecting}<SourceForm workspace={space} {cards} onsaved={() => (connecting = false)} onclose={() => (connecting = false)} />{/if}
@@ -65,7 +65,7 @@
   </Load>
 {/snippet}
 
-<Section title={t('title')} text={t('text')}>
+<Section title={t('title')} text={t('textAll')}>
   {#snippet actions()}{#if workspace}<Switch label={t('toggle')} checked={workspace.board} disabled={busy} onchange={set} />{/if}{/snippet}
   <Load query={coding} rows={1}>
     {#snippet children()}

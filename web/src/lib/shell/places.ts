@@ -15,13 +15,13 @@ export const wordsOf = (id: NavItem['id']): string => words(id);
 
 const t = messages('palette.places', {
   updates: 'Updates', updatesWords: 'packages upgrade apt security patches', components: 'Components', componentsWords: 'install php versions node redis frankenphp', processes: 'Processes', processesWords: 'cpu memory top load', ports: 'Ports', portsWords: 'listening network', benchmark: 'Benchmark', benchmarkWords: 'yabs slow speed test fio iperf geekbench disk network',
-  cron: 'Cron of all sites', cronWords: 'cronjobs scheduled commands timer',
+  studio: 'Studio of the agents', studioWords: 'coding waits tasks reviews today', cron: 'Cron of all sites', cronWords: 'cronjobs scheduled commands timer',
   alerts: 'Alerts', alertsWords: 'problems warnings', uptime: 'Uptime checks', uptimeWords: 'down reachable', channels: 'Notification channels', channelsWords: 'email telegram slack ntfy discord webhook alerts', dns: 'DNS accounts', dnsWords: 'wildcard cloudflare hetzner',
   targets: 'Backup targets', targetsWords: 's3 storage google drive onedrive cloud', trash: 'Trash', trashWords: 'deleted sites restore', features: 'Features', featuresWords: 'switch on off optional', access: 'Panel access', accessWords: 'host name address ip tunnel ssl', assistant: 'Assistant settings', assistantWords: 'ai key model tokens',
   invite: 'Invite a person', inviteWords: 'user add team', tokens: 'API tokens', tokensWords: 'key', drives: 'My cloud drives', drivesWords: 'google drive onedrive connect files', logCheck: 'Log check', logCheckWords: 'logs attacks errors sign-ins unusual', packages: 'Packages', packagesWords: 'llm module optional plugin ai provider', panelBackup: 'Backup of this panel', panelBackupWords: 'restore move server rebuild', ssh: 'SSH sign-in', sshWords: 'root password port key', time: 'Time and swap', timeWords: 'clock timezone ntp swap memory', log: 'System log', logWords: 'journal syslog kernel messages errors', held: 'Held packages', heldWords: 'hold pin version', disks: 'Disk health', disksWords: 'smart wear ssd failure', repair: 'Repair', repairWords: 'fix broken check files services rights', slow: 'Slow queries', slowWords: 'database sql performance', mail: 'Mail for sites', mailWords: 'smtp email send provider', quota: 'Storage limits', quotaWords: 'quota space disk', modules: 'Modules', modulesWords: 'scripts extend plugin mods minecraft star', history: 'History of settings', historyWords: 'changes undo go back earlier settings', jobs: 'Job history', jobsWords: 'log failed', about: 'About and changelog', aboutWords: 'version news release changes licence',
 });
 export type Place = { id: string; title: string; words: string; href: string; icon: IconName };
-type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'drives' | 'jobs' | 'history' | 'logCheck' | 'packages' | 'modules' | 'panelBackup' | 'ssh' | 'time' | 'log' | 'held' | 'disks' | 'mail' | 'quota' | 'repair' | 'slow' | 'about';
+type Name = 'updates' | 'components' | 'processes' | 'ports' | 'benchmark' | 'cron' | 'studio' | 'alerts' | 'uptime' | 'channels' | 'dns' | 'targets' | 'trash' | 'features' | 'access' | 'assistant' | 'invite' | 'tokens' | 'drives' | 'jobs' | 'history' | 'logCheck' | 'packages' | 'modules' | 'panelBackup' | 'ssh' | 'time' | 'log' | 'held' | 'disks' | 'mail' | 'quota' | 'repair' | 'slow' | 'about';
 const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] = [
   { id: 'updates', href: '/system/updates', icon: 'updates', needs: 'listPackages' },
   { id: 'components', href: '/system/components', icon: 'components', needs: 'getHardware' },
@@ -41,6 +41,7 @@ const PLACES: { id: Name; href: string; icon: IconName; needs?: OperationId }[] 
   { id: 'ports', href: '/system/ports', icon: 'plug', needs: 'listPorts' },
   { id: 'benchmark', href: '/system/benchmark', icon: 'gauge', needs: 'listBenchmarks' },
   { id: 'cron', href: '/system/cron', icon: 'calendar-time', needs: 'getHardware' },
+  { id: 'studio', href: '/coding/studio', icon: 'terminal-ai', needs: 'getStudio' },
   { id: 'alerts', href: '/monitoring/alerts', icon: 'bell', needs: 'getMetrics' },
   { id: 'uptime', href: '/monitoring/uptime', icon: 'heartbeat', needs: 'listUptime' },
   { id: 'logCheck', href: '/monitoring/log-check', icon: 'report-search', needs: 'getLogCheck' },

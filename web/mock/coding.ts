@@ -72,6 +72,12 @@ const FINDINGS: S['ReviewFinding'][] = [
   { file: 'src/index.js', line: 48, severity: 'serious', problem: 'A negative number of items is accepted, so the total can go below zero. See <a href="https://example.com">here</a>.' },
   { file: 'src/a-long-folder-name/another-long-folder-name/coupon-validation.js', line: 21, severity: 'medium', problem: 'A coupon that expired today stays valid until midnight UTC, not in the time zone of the shop.' },
 ];
+/** The last review of a workspace, for the studio. */
+export function lastReview(world: World, id: number) {
+  const { job, folder, answers, set } = reviewerOf({ world, params: { id: String(id) } });
+  return { folder, tool: set.tool, job: world.jobs.find((one) => one.id === job), findings: answers.get(folder)?.findings.length ?? 0 };
+}
+const helpers = new WeakMap<S['CodingWorkspace'], S['Helper'][]>();
 const cleaned = new WeakSet<Call['world']>();
 const gits = new WeakMap<S['CodingWorkspace'], { folders: string[]; /** Of a folder; else that of the status. */ branches: Record<string, string>; status: S['GitStatus']; points: S['GitPoint'][] }>();
 export function gitOf({ world, params }: Pick<Call, 'world' | 'params'>) {
@@ -173,6 +179,15 @@ export const codingHandlers = {
   getWorkspaceDisk: ({ world }) => ({ bytes: 3 * 1024 ** 3, cache_bytes: cleaned.has(world) ? 0 : 900 * 1024 ** 2 }),
   cleanWorkspace({ world }) {
     cleaned.add(world);
+  },
+  getHelpers: ({ world, params }): S['Helpers'] => ({
+    helpers: helpers.get(find(stateOf(world).workspaces, params.id)) ?? [],
+    tools: stateOf(world).tools.filter(({ builtin, version }) => !builtin && version).map(({ id }) => id),
+  }),
+  setHelpers({ world, params, body }) {
+    const wanted = (body as S['HelpersInput']).helpers;
+    if (wanted.some(({ model }) => model.includes(' '))) throw new MockError(422, 'invalid', 'Not the name of a model.', 'model');
+    helpers.set(find(stateOf(world).workspaces, params.id), wanted);
   },
   getReviewer(call): S['Reviewer'] {
     const { set, used, job } = reviewerOf(call);
