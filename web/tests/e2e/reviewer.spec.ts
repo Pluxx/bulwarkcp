@@ -33,7 +33,9 @@ test('the reviewer is switched on, changed and off, with the keyboard', async ({
   await settled(page);
   await page.getByRole('button', { name: 'Switch on' }).press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Switch on the reviewer' });
-  await expect(dialog.getByLabel('Model')).toBeFocused();
+  await expect(dialog.getByLabel('Agent')).toBeFocused();
+  await expect(dialog.getByLabel('Agent').getByRole('option')).toHaveText(['Claude Code']);
+  await expect(dialog).toContainText('Not installed: Codex, OpenCode, Antigravity, Mistral Vibe, Pi.');
   await expect(dialog.getByLabel('Model')).toHaveValue('sonnet');
   await expect(dialog).toContainText('goes to Anthropic');
   await expect(dialog.getByRole('link', { name: /console\.anthropic\.com/ })).toHaveAttribute('rel', 'noopener noreferrer');
@@ -80,17 +82,90 @@ test('the reviewer is switched on, changed and off, with the keyboard', async ({
   await expect(page.getByRole('button', { name: 'Switch on' })).toBeFocused();
 });
 
-test('without Claude Code there is a way to install it', async ({ page, start }) => {
+/** On the page of the tools. */
+async function install(page: Page, name: string) {
+  await page.getByRole('button', { name: `Install: ${name}` }).click();
+  await expect(page.getByRole('button', { name: `Remove: ${name}` })).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.press('Escape'); // the window with the log
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+test('another agent needs a key and a model of its own', async ({ page, start }) => {
+  test.slow();
+  await start();
+  await page.goto('/coding/settings');
+  await install(page, 'OpenAI Codex');
+  await install(page, 'OpenCode');
+  await switchOn(page, { daily: 7 });
+  await page.getByRole('button', { name: 'Change' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Change the reviewer' });
+  const [agent, model, key, save] = [dialog.getByLabel('Agent'), dialog.getByLabel('Model'), dialog.getByRole('textbox', { name: 'API key' }), dialog.getByRole('button', { name: 'Save' })];
+  await expect(key).toHaveAccessibleDescription(/Leave empty to keep it/);
+  await key.fill('typed-for-anthropic');
+  await dialog.getByText('More settings').click();
+  await dialog.getByLabel('What it looks for').fill('Only typos');
+  await expect(dialog.getByLabel('Most money')).toBeVisible();
+
+  await agent.selectOption('Codex');
+  await expect(key).toHaveValue('');
+  await expect(key).toHaveAccessibleName('API key from OpenAI');
+  await expect(key).toHaveAccessibleDescription(/stored key isn’t handed on, so OpenAI needs/);
+  await expect(model).toHaveValue('gpt-5.5');
+  await expect(model).toHaveAccessibleDescription(/gpt-5\.5-mini/);
+  await expect(dialog.getByLabel('Most money')).toHaveCount(0);
+  await expect(dialog).toContainText('Codex can’t stop at an amount of money.');
+  await expect(dialog).toContainText('goes to OpenAI.');
+  await expect(dialog.getByLabel('Most checks a day')).toHaveValue('7');
+  await expect(dialog.getByLabel('What it looks for')).toHaveValue('Only typos');
+  await save.click();
+  await expect(key).toBeFocused();
+  await agent.selectOption('Claude Code'); // back to the one in use
+  await expect(key).toHaveAccessibleDescription(/^Leave empty to keep it/);
+  await expect(model).toHaveValue('sonnet');
+
+  await agent.selectOption('OpenCode');
+  await expect(dialog.getByLabel('Provider')).toHaveValue('anthropic');
+  await dialog.getByLabel('Provider').selectOption('OpenRouter');
+  await expect(dialog).toContainText('OpenRouter passes it on to the maker of the model.');
+  await expect(dialog.getByRole('link', { name: /openrouter\.ai\/keys/ })).toHaveAttribute('href', 'https://openrouter.ai/keys');
+  await expect(model).toHaveAccessibleDescription('The exact name, as OpenRouter lists it.');
+  await key.fill('sk-or-1');
+  await save.click();
+  await expect(model).toBeFocused();
+  await expect(model).toHaveAccessibleDescription(/^Enter the name of the model\./);
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await fits(page)).toBe(true);
+  await model.fill('some-maker/a-model-with-a-rather-long-name-that-has-to-wrap-on-a-phone');
+  await save.click(); // who it is was confirmed a moment ago
+  const summary = page.getByRole('region', { name: 'Reviewer' });
+  await expect(summary).toContainText(/Agent\s*OpenCode\s*Provider\s*OpenRouter\s*Model\s*some-maker\/a-model/);
+  await expect(summary).toContainText('0 of 7 today');
+  expect(await fits(page)).toBe(true);
+  await page.getByRole('button', { name: 'Change' }).click();
+  await expect(key).toHaveAccessibleDescription(/^Leave empty to keep it/);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await check(page);
+  await expect(page.getByText('Cost not reported')).toBeVisible();
+  expect(await fits(page)).toBe(true);
+});
+
+test('without an agent there is a way to install one', async ({ page, start }) => {
   await start();
   await page.goto('/coding/settings');
   await page.getByRole('button', { name: 'Remove: Claude Code' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect(page.getByRole('button', { name: 'Install: Claude Code' })).toBeVisible();
   await page.goto('/coding/1/settings');
-  await expect(page.getByText('The reviewer needs Claude Code')).toBeVisible();
+  await expect(page.getByText('The reviewer needs a coding agent, and none is installed yet.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Switch on' })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Install it' }).click();
+  await page.getByRole('link', { name: 'Install one' }).click();
   await expect(page).toHaveURL(/\/coding\/settings$/);
+  // Installed meanwhile: the settings know it at once.
+  await install(page, 'Pi');
+  await page.goBack();
+  await page.getByRole('button', { name: 'Switch on' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Agent')).toHaveValue('pi');
 });
 
 test('a check runs, stops and ends with findings that go to the agent', async ({ page, start }) => {

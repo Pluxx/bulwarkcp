@@ -18,7 +18,7 @@
   const t = messages('coding.reviewResult', {
     found: '1 finding|{count} findings', none: 'No mistakes found', serious: 'Serious', medium: 'Medium', small: 'Small', list: 'Findings', cut: 'The changes were too long for one check, so the reviewer saw only a part of them. Push more often to keep checks small.',
     leftOut: '1 file was left out, because it is too large, not text, or could hold passwords.|{count} files were left out, because they are too large, not text, or could hold passwords.', doubt: 'A reviewer misses things and is sometimes wrong. A check without findings is no proof.',
-    send: 'Send 1 to the agent|Send {count} to the agent', copy: 'Copy', noConsole: 'No console of this workspace waits for a message now, so copy the findings and paste them into one.', sent: 'Sent to {name}', open: 'Open console',
+    send: 'Send 1 to the agent|Send {count} to the agent', copy: 'Copy', noConsole: 'No console of this workspace waits for a message now, so copy the findings and paste them into one.', sent: 'Sent to {name}', open: 'Open console', noCost: 'Cost not reported',
   });
   const SIGNS = { serious: 'critical', medium: 'warning', small: 'info' };
   let { workspace, folder, review }: { workspace: number; folder: string; review: Schemas['Review'] } = $props();
@@ -48,7 +48,7 @@
 <section class="card" aria-labelledby="{uid}-title">
   <header class="px-4 pt-3.5 pb-3">
     <h2 id="{uid}-title" bind:this={heading} tabindex="-1" class="text-[15px] font-semibold">{findings.length ? t('found', { count: findings.length }) : t('none')}</h2>
-    <p class="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums"><Time at={review.at} /><span>{modelName(review.model)}</span><span>{duration(review.seconds)}</span>{#if review.cost_cents}<span>{dollars(review.cost_cents / 100)}</span>{/if}</p>
+    <p class="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums"><Time at={review.at} /><span class="min-w-0 [overflow-wrap:anywhere]">{modelName(review.model)}</span><span>{duration(review.seconds)}</span><span>{review.cost_cents ? dollars(review.cost_cents / 100) : t('noCost')}</span></p>
   </header>
   {#if review.cut}<div class="px-4 pb-3"><Notice type="warning">{t('cut')}</Notice></div>{/if}
   {#if findings.length}
