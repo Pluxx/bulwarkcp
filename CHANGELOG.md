@@ -3,6 +3,11 @@
 What changed in each version of BulwarkCP, newest first. The panel shows this file under its version number. The entries up to 0.1.12 were
 written afterwards from the commit history.
 
+## 0.1.37 (unreleased)
+
+### General
+- Attack map under Security: a world map with the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Off by default. Counted on your server from its own logs; no address is sent anywhere
+
 ## 0.1.36 (unreleased)
 
 ### General

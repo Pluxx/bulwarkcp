@@ -126,6 +126,7 @@ var permissions = map[string]Permission{
 	"GetAlertMutes":            {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Which alerts are muted and until when", Route: "GET /alerts/mute"},
 	"GetApp":                   {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "docker", Summary: "The app of a site with its releases. 404 without one", Route: "GET /sites/{site_id}/container-app"},
 	"GetAppLogs":               {Role: auth.RoleViewer, Customer: true, Reauth: false, Site: true, Write: false, Tier: "observe", Feature: "docker", Summary: "Log lines of an app or its database", Route: "GET /sites/{site_id}/container-app/logs"},
+	"GetAttacks":               {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "attackmap", Summary: "From which countries strangers try to get in", Route: "GET /security/attacks"},
 	"GetBackupPlan":            {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Backup schedule", Route: "GET /sites/{site_id}/backup-plan"},
 	"GetBackupStatus":          {Role: auth.RoleViewer, Customer: false, Reauth: false, Site: true, Write: false, Tier: "", Feature: "", Summary: "Whether and when the last backup worked", Route: "GET /sites/{site_id}/backup-status"},
 	"GetBlocks":                {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: false, Tier: "", Feature: "", Summary: "Countries and networks that are blocked", Route: "GET /firewall/blocks"},
@@ -331,6 +332,7 @@ var permissions = map[string]Permission{
 	"SendToConsole":            {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "coding", Summary: "Type a text into a console that is awake, and press Enter", Route: "POST /coding/consoles/{id}/text", Body: shapeConsoleText},
 	"SetAddressLookup":         {Role: auth.RoleOwner, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Ask Cloudflare every 5 minutes for the public IPv4 address of this server, for a connection whose address changes", Route: "PUT /dns-records/lookup", Body: shapeAddressLookupInput},
 	"SetAlertMute":             {Role: auth.RoleAdmin, Customer: false, Reauth: true, Site: false, Write: true, Tier: "", Feature: "", Summary: "Hold back the messages of all alerts for a while", Route: "PUT /alerts/mute", Body: shapeAlertMuteInput},
+	"SetAttackPlace":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "attackmap", Summary: "Set where the server stands on the attack map", Route: "PUT /security/attacks/place", Body: shapeMapPlace},
 	"SetBackupCheck":           {Role: auth.RoleAdmin, Customer: false, Reauth: false, Site: false, Write: true, Tier: "", Feature: "", Summary: "Choose how often a target is checked", Route: "PUT /backup-targets/{id}/check", Body: shapeBackupCheckInput},
 	"SetBackupKeep":            {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Keep a backup for good, or lift that. Lifting it asks for the password", Route: "POST /sites/{site_id}/backups/keep", Body: shapeBackupKeepInput},
 	"SetBackupNote":            {Role: auth.RoleDeveloper, Customer: true, Reauth: false, Site: true, Write: true, Tier: "", Feature: "", Summary: "Write a short note on a backup", Route: "POST /sites/{site_id}/backups/note", Body: shapeBackupNoteInput},
@@ -626,6 +628,8 @@ var shapeLogCheckSettings = &shape{Fields: map[string]*shape{"ai": {}, "consent"
 var shapeLoginInput = &shape{Fields: map[string]*shape{"email": {Max: 200}, "password": {Max: 500}}}
 
 var shapeMailInput = &shape{Fields: map[string]*shape{"host": {Max: 253}, "hourly_limit": {Min: 1, Max: 100000, Number: true}, "password": {Max: 500}, "port": {Min: 1, Max: 65535, Number: true}, "security": {Enum: []string{"starttls", "tls"}}, "sender": {Max: 200}, "username": {Max: 200}}}
+
+var shapeMapPlace = &shape{Fields: map[string]*shape{"lat": {}, "lon": {}}}
 
 var shapeMetricSelection = &shape{Fields: map[string]*shape{"enabled": {Max: 500, Items: &shape{Max: 120}}}}
 

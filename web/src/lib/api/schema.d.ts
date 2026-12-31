@@ -5068,6 +5068,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/security/attacks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** From which countries strangers try to get in */
+        get: operations["getAttacks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/attacks/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set where the server stands on the attack map */
+        put: operations["setAttackPlace"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/holes": {
         parameters: {
             query?: never;
@@ -9136,7 +9170,44 @@ export interface components {
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low" | "unknown";
         };
+        MapPlace: {
+            lat: number;
+            lon: number;
+        };
+        Attacks: {
+            /** @description The busiest first */
+            countries: components["schemas"]["AttackCountry"][];
+            /** @description The 10 busiest addresses */
+            sources: components["schemas"]["AttackSource"][];
+            /** @description Country of the server's public address. Empty if unknown */
+            home: string;
+            place?: components["schemas"]["MapPlace"];
+            /** @description Searches for holes are counted. False while fail2ban doesn't block them */
+            web: boolean;
+            /** @description There was more in the logs than was read */
+            truncated: boolean;
+        };
+        AttackCountry: {
+            /** @description ISO 3166-1. Empty if unknown */
+            code: string;
+            /** Format: int64 */
+            ssh: number;
+            /** Format: int64 */
+            panel: number;
+            /** Format: int64 */
+            web: number;
+        };
+        AttackSource: {
+            address: string;
+            code: string;
+            /** @enum {string} */
+            kind: "ssh" | "panel" | "web";
+            /** Format: int64 */
+            count: number;
+        };
         AuditEntry: {
+            /** @description Country of the address while the attack map is on */
+            country?: string;
             /** Format: int64 */
             id: number;
             /** Format: int64 */
@@ -9699,7 +9770,7 @@ export interface components {
             at: number;
         };
         /** @enum {string} */
-        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "errors" | "diskhealth" | "mail" | "quota" | "coding" | "drives";
+        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "errors" | "diskhealth" | "mail" | "quota" | "coding" | "drives" | "attackmap";
         Feature: {
             name: components["schemas"]["FeatureName"];
             title: string;
@@ -18941,6 +19012,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SecurityReport"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAttacks: {
+        parameters: {
+            query?: {
+                hours?: 1 | 24 | 168;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attacks"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setAttackPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapPlace"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

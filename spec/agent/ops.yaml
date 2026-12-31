@@ -319,6 +319,16 @@ types:
   LogSite:
     id: {type: int64, min: 1}
     name: {type: string, rule: SiteName}
+  AttackCountry:
+    code: {type: string, doc: "Empty: not in the list"}
+    ssh: {type: int64}
+    panel: {type: int64}
+    web: {type: int64}
+  AttackSource:
+    address: {type: string}
+    code: {type: string}
+    kind: {type: string, doc: "ssh, panel or web"}
+    count: {type: int64}
   LogCount:
     id: {type: string, enum: [
       ssh_failed_sign_ins, ssh_accepted_sign_ins, ssh_sources, ssh_busiest_source_percent, ssh_root_sign_ins,
@@ -561,6 +571,34 @@ ops:
     output:
       counts: {type: "[]LogCount"} # a number that could not be found out is missing
       truncated: {type: bool} # a log was too large or too slow to read completely
+
+  logs.attacks:
+    doc: Count by country who failed to sign in or searched websites for holes. Needs the list of countries.
+    timeout: 120
+    input:
+      hours: {type: int, min: 1, max: 168}
+    output:
+      countries: {type: "[]AttackCountry"} # the busiest first
+      sources: {type: "[]AttackSource"} # the 10 busiest
+      home: {type: string} # country of this server's public address, if known
+      web: {type: bool} # nginx reports searches for holes
+      truncated: {type: bool}
+  countries.load:
+    doc: Load the list of the address registries and keep which network belongs to which country.
+    mutates: true
+    timeout: 700
+    output:
+      networks: {type: int}
+  countries.forget:
+    doc: Delete that list.
+    mutates: true
+  countries.find:
+    doc: The country of each address, in the same order. Empty if it is unknown or no list is loaded.
+    timeout: 20
+    input:
+      addresses: {type: "[]string", rule: IP, max_items: 500}
+    output:
+      codes: {type: "[]string"}
 
   site.apply:
     doc: Create a site or bring it to the given state. Rolls back when a config test fails.

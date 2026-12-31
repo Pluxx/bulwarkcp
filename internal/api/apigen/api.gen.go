@@ -298,6 +298,27 @@ func (e AppReleaseState) Valid() bool {
 	}
 }
 
+// Defines values for AttackSourceKind.
+const (
+	AttackSourceKindPanel AttackSourceKind = "panel"
+	AttackSourceKindSSH   AttackSourceKind = "ssh"
+	AttackSourceKindWeb   AttackSourceKind = "web"
+)
+
+// Valid indicates whether the value is a known member of the AttackSourceKind enum.
+func (e AttackSourceKind) Valid() bool {
+	switch e {
+	case AttackSourceKindPanel:
+		return true
+	case AttackSourceKindSSH:
+		return true
+	case AttackSourceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupCheckInputDays.
 const (
 	BackupCheckInputDaysN0  BackupCheckInputDays = 0
@@ -1289,6 +1310,7 @@ func (e ErrorPageCode) Valid() bool {
 const (
 	FeatureNameAgents     FeatureName = "agents"
 	FeatureNameAssistant  FeatureName = "assistant"
+	FeatureNameAttackmap  FeatureName = "attackmap"
 	FeatureNameCloud      FeatureName = "cloud"
 	FeatureNameCoding     FeatureName = "coding"
 	FeatureNameDatabases  FeatureName = "databases"
@@ -1311,6 +1333,8 @@ func (e FeatureName) Valid() bool {
 	case FeatureNameAgents:
 		return true
 	case FeatureNameAssistant:
+		return true
+	case FeatureNameAttackmap:
 		return true
 	case FeatureNameCloud:
 		return true
@@ -3247,6 +3271,27 @@ func (e ListRevisionsParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for GetAttacksParamsHours.
+const (
+	GetAttacksParamsHoursN1   GetAttacksParamsHours = 1
+	GetAttacksParamsHoursN168 GetAttacksParamsHours = 168
+	GetAttacksParamsHoursN24  GetAttacksParamsHours = 24
+)
+
+// Valid indicates whether the value is a known member of the GetAttacksParamsHours enum.
+func (e GetAttacksParamsHours) Valid() bool {
+	switch e {
+	case GetAttacksParamsHoursN1:
+		return true
+	case GetAttacksParamsHoursN168:
+		return true
+	case GetAttacksParamsHoursN24:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListBackupsParamsPlace.
 const (
 	ListBackupsParamsPlaceFirst  ListBackupsParamsPlace = "first"
@@ -3892,17 +3937,59 @@ type ArchiveInput struct {
 	Path string `json:"path"`
 }
 
+// AttackCountry defines model for AttackCountry.
+type AttackCountry struct {
+	// Code ISO 3166-1. Empty if unknown
+	Code  string `json:"code"`
+	Panel int64  `json:"panel"`
+	SSH   int64  `json:"ssh"`
+	Web   int64  `json:"web"`
+}
+
+// AttackSource defines model for AttackSource.
+type AttackSource struct {
+	Address string           `json:"address"`
+	Code    string           `json:"code"`
+	Count   int64            `json:"count"`
+	Kind    AttackSourceKind `json:"kind"`
+}
+
+// AttackSourceKind defines model for AttackSource.Kind.
+type AttackSourceKind string
+
+// Attacks defines model for Attacks.
+type Attacks struct {
+	// Countries The busiest first
+	Countries []AttackCountry `json:"countries"`
+
+	// Home Country of the server's public address. Empty if unknown
+	Home  string    `json:"home"`
+	Place *MapPlace `json:"place,omitempty"`
+
+	// Sources The 10 busiest addresses
+	Sources []AttackSource `json:"sources"`
+
+	// Truncated There was more in the logs than was read
+	Truncated bool `json:"truncated"`
+
+	// Web Searches for holes are counted. False while fail2ban doesn't block them
+	Web bool `json:"web"`
+}
+
 // AuditEntry defines model for AuditEntry.
 type AuditEntry struct {
-	Action    string         `json:"action"`
-	Actor     string         `json:"actor"`
-	ActorType string         `json:"actor_type"`
-	At        int64          `json:"at"`
-	Detail    map[string]any `json:"detail"`
-	ID        int64          `json:"id"`
-	IP        string         `json:"ip"`
-	Ok        bool           `json:"ok"`
-	Target    string         `json:"target"`
+	Action    string `json:"action"`
+	Actor     string `json:"actor"`
+	ActorType string `json:"actor_type"`
+	At        int64  `json:"at"`
+
+	// Country Country of the address while the attack map is on
+	Country *string        `json:"country,omitempty"`
+	Detail  map[string]any `json:"detail"`
+	ID      int64          `json:"id"`
+	IP      string         `json:"ip"`
+	Ok      bool           `json:"ok"`
+	Target  string         `json:"target"`
 }
 
 // BackupCheckInput defines model for BackupCheckInput.
@@ -5906,6 +5993,12 @@ type MailInput struct {
 
 // MailInputSecurity defines model for MailInput.Security.
 type MailInputSecurity string
+
+// MapPlace defines model for MapPlace.
+type MapPlace struct {
+	Lat float32 `json:"lat"`
+	Lon float32 `json:"lon"`
+}
 
 // MemoryModule defines model for MemoryModule.
 type MemoryModule struct {
@@ -8483,6 +8576,14 @@ type SearchParams struct {
 	Q string `form:"q" json:"q"`
 }
 
+// GetAttacksParams defines parameters for GetAttacks.
+type GetAttacksParams struct {
+	Hours *GetAttacksParamsHours `form:"hours,omitempty" json:"hours,omitempty"`
+}
+
+// GetAttacksParamsHours defines parameters for GetAttacks.
+type GetAttacksParamsHours int
+
 // ListSitesParams defines parameters for ListSites.
 type ListSitesParams struct {
 	Trashed *bool `form:"trashed,omitempty" json:"trashed,omitempty"`
@@ -8951,6 +9052,9 @@ type ReauthPasskeyFinishJSONRequestBody = WebAuthnResponse
 
 // StartRepairJSONRequestBody defines body for StartRepair for application/json ContentType.
 type StartRepairJSONRequestBody = RepairInput
+
+// SetAttackPlaceJSONRequestBody defines body for SetAttackPlace for application/json ContentType.
+type SetAttackPlaceJSONRequestBody = MapPlace
 
 // SetKnownHolesJSONRequestBody defines body for SetKnownHoles for application/json ContentType.
 type SetKnownHolesJSONRequestBody = KnownHolesInput
@@ -9935,6 +10039,12 @@ type ServerInterface interface {
 	// GetSecurityReport Security checks
 	// (GET /security)
 	GetSecurityReport(w http.ResponseWriter, r *http.Request)
+	// GetAttacks From which countries strangers try to get in
+	// (GET /security/attacks)
+	GetAttacks(w http.ResponseWriter, r *http.Request, params GetAttacksParams)
+	// SetAttackPlace Set where the server stands on the attack map
+	// (PUT /security/attacks/place)
+	SetAttackPlace(w http.ResponseWriter, r *http.Request)
 	// GetKnownHoles Known security holes in the PHP packages of the sites
 	// (GET /security/holes)
 	GetKnownHoles(w http.ResponseWriter, r *http.Request)
@@ -16129,6 +16239,53 @@ func (siw *ServerInterfaceWrapper) GetSecurityReport(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetAttacks operation middleware
+func (siw *ServerInterfaceWrapper) GetAttacks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAttacksParams
+
+	// ------------- Optional query parameter "hours" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hours", r.URL.Query(), &params.Hours, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hours"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hours", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAttacks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAttackPlace operation middleware
+func (siw *ServerInterfaceWrapper) SetAttackPlace(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAttackPlace(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetKnownHoles operation middleware
 func (siw *ServerInterfaceWrapper) GetKnownHoles(w http.ResponseWriter, r *http.Request) {
 
@@ -21970,6 +22127,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/probe", wrapper.GetProbe)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/probe", wrapper.StartProbe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security", wrapper.GetSecurityReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security/attacks", wrapper.GetAttacks)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/security/attacks/place", wrapper.SetAttackPlace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security/holes", wrapper.GetKnownHoles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/security/holes", wrapper.CheckKnownHoles)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/security/holes", wrapper.SetKnownHoles)
@@ -31063,6 +31222,78 @@ func (response GetSecurityReportdefaultJSONResponse) VisitGetSecurityReportRespo
 	return err
 }
 
+type GetAttacksRequestObject struct {
+	Params GetAttacksParams
+}
+
+type GetAttacksResponseObject interface {
+	VisitGetAttacksResponse(w http.ResponseWriter) error
+}
+
+type GetAttacks200JSONResponse Attacks
+
+func (response GetAttacks200JSONResponse) VisitGetAttacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttacksdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetAttacksdefaultJSONResponse) VisitGetAttacksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAttackPlaceRequestObject struct {
+	Body *SetAttackPlaceJSONRequestBody
+}
+
+type SetAttackPlaceResponseObject interface {
+	VisitSetAttackPlaceResponse(w http.ResponseWriter) error
+}
+
+type SetAttackPlace204Response struct {
+}
+
+func (response SetAttackPlace204Response) VisitSetAttackPlaceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetAttackPlacedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetAttackPlacedefaultJSONResponse) VisitSetAttackPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetKnownHolesRequestObject struct {
 }
 
@@ -39524,6 +39755,12 @@ type StrictServerInterface interface {
 	// GetSecurityReport Security checks
 	// (GET /security)
 	GetSecurityReport(ctx context.Context, request GetSecurityReportRequestObject) (GetSecurityReportResponseObject, error)
+	// GetAttacks From which countries strangers try to get in
+	// (GET /security/attacks)
+	GetAttacks(ctx context.Context, request GetAttacksRequestObject) (GetAttacksResponseObject, error)
+	// SetAttackPlace Set where the server stands on the attack map
+	// (PUT /security/attacks/place)
+	SetAttackPlace(ctx context.Context, request SetAttackPlaceRequestObject) (SetAttackPlaceResponseObject, error)
 	// GetKnownHoles Known security holes in the PHP packages of the sites
 	// (GET /security/holes)
 	GetKnownHoles(ctx context.Context, request GetKnownHolesRequestObject) (GetKnownHolesResponseObject, error)
@@ -46914,6 +47151,63 @@ func (sh *strictHandler) GetSecurityReport(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSecurityReportResponseObject); ok {
 		if err := validResponse.VisitGetSecurityReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAttacks operation middleware
+func (sh *strictHandler) GetAttacks(w http.ResponseWriter, r *http.Request, params GetAttacksParams) {
+	var request GetAttacksRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAttacks(ctx, request.(GetAttacksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAttacks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAttacksResponseObject); ok {
+		if err := validResponse.VisitGetAttacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAttackPlace operation middleware
+func (sh *strictHandler) SetAttackPlace(w http.ResponseWriter, r *http.Request) {
+	var request SetAttackPlaceRequestObject
+
+	var body SetAttackPlaceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAttackPlace(ctx, request.(SetAttackPlaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAttackPlace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAttackPlaceResponseObject); ok {
+		if err := validResponse.VisitSetAttackPlaceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

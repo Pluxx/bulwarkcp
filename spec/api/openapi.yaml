@@ -7166,6 +7166,38 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/SecurityReport'}
         default: {$ref: '#/components/responses/Error'}
+  /security/attacks:
+    get:
+      operationId: getAttacks
+      summary: From which countries strangers try to get in
+      x-role: admin
+      x-feature: attackmap
+      parameters:
+      - name: hours
+        in: query
+        required: false
+        schema: {type: integer, enum: [1, 24, 168], default: 24}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Attacks'}
+        default: {$ref: '#/components/responses/Error'}
+  /security/attacks/place:
+    put:
+      operationId: setAttackPlace
+      summary: Set where the server stands on the attack map
+      x-role: admin
+      x-feature: attackmap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MapPlace'}
+      responses:
+        '204': {description: OK}
+        default: {$ref: '#/components/responses/Error'}
   /security/holes:
     get:
       operationId: getKnownHoles
@@ -11699,10 +11731,43 @@ components:
         cve: {type: string}
         link: {type: string, description: 'An https address, or empty'}
         severity: {type: string, enum: [critical, high, medium, low, unknown]}
+    MapPlace:
+      type: object
+      required: [lat, lon]
+      properties:
+        lat: {type: number, minimum: -60, maximum: 84}
+        lon: {type: number, minimum: -180, maximum: 180}
+    Attacks:
+      type: object
+      required: [countries, sources, home, web, truncated]
+      properties:
+        countries: {type: array, items: {$ref: '#/components/schemas/AttackCountry'}, description: The busiest first}
+        sources: {type: array, items: {$ref: '#/components/schemas/AttackSource'}, description: The 10 busiest addresses}
+        home: {type: string, description: Country of the server's public address. Empty if unknown}
+        place: {$ref: '#/components/schemas/MapPlace'}
+        web: {type: boolean, description: Searches for holes are counted. False while fail2ban doesn't block them}
+        truncated: {type: boolean, description: There was more in the logs than was read}
+    AttackCountry:
+      type: object
+      required: [code, ssh, panel, web]
+      properties:
+        code: {type: string, description: ISO 3166-1. Empty if unknown}
+        ssh: {type: integer, format: int64}
+        panel: {type: integer, format: int64}
+        web: {type: integer, format: int64}
+    AttackSource:
+      type: object
+      required: [address, code, kind, count]
+      properties:
+        address: {type: string}
+        code: {type: string}
+        kind: {type: string, enum: [ssh, panel, web]}
+        count: {type: integer, format: int64}
     AuditEntry:
       type: object
       required: [id, at, actor_type, actor, action, target, detail, ip, ok]
       properties:
+        country: {type: string, description: Country of the address while the attack map is on}
         id: {type: integer, format: int64}
         at: {type: integer, format: int64}
         actor_type: {type: string}
@@ -12247,7 +12312,7 @@ components:
         at: {type: integer, format: int64}
     FeatureName:
       type: string
-      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota, coding, drives]
+      enum: [docker, databases, traffic, uptime, terminal, ssh, cloud, assistant, agents, logcheck, errors, diskhealth, mail, quota, coding, drives, attackmap]
     Feature:
       type: object
       required: [name, title, summary, enabled, cost, needs]

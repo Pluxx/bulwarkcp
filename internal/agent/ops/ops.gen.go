@@ -1014,6 +1014,20 @@ func (v LogSite) Redact() LogSite {
 	return v
 }
 
+type AttackCountry struct {
+	Code  string `json:"code"`
+	SSH   int64  `json:"ssh"`
+	Panel int64  `json:"panel"`
+	Web   int64  `json:"web"`
+}
+
+type AttackSource struct {
+	Address string `json:"address"`
+	Code    string `json:"code"`
+	Kind    string `json:"kind"`
+	Count   int64  `json:"count"`
+}
+
 type LogCount struct {
 	ID    string `json:"id"`
 	Site  int64  `json:"site"`
@@ -1633,6 +1647,89 @@ func (v LogsSummaryIn) Redact() LogsSummaryIn {
 type LogsSummaryOut struct {
 	Counts    []LogCount `json:"counts"`
 	Truncated bool       `json:"truncated"`
+}
+
+type LogsAttacksIn struct {
+	Hours int `json:"hours"`
+}
+
+func (v LogsAttacksIn) Validate() error {
+	if v.Hours < 1 {
+		return validate.Errorf("hours", "too small")
+	}
+	if v.Hours > 168 {
+		return validate.Errorf("hours", "too large")
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v LogsAttacksIn) Redact() LogsAttacksIn {
+	return v
+}
+
+type LogsAttacksOut struct {
+	Countries []AttackCountry `json:"countries"`
+	Sources   []AttackSource  `json:"sources"`
+	Home      string          `json:"home"`
+	Web       bool            `json:"web"`
+	Truncated bool            `json:"truncated"`
+}
+
+type CountriesLoadIn struct {
+}
+
+func (v CountriesLoadIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CountriesLoadIn) Redact() CountriesLoadIn {
+	return v
+}
+
+type CountriesLoadOut struct {
+	Networks int `json:"networks"`
+}
+
+type CountriesForgetIn struct {
+}
+
+func (v CountriesForgetIn) Validate() error {
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CountriesForgetIn) Redact() CountriesForgetIn {
+	return v
+}
+
+type CountriesForgetOut struct {
+}
+
+type CountriesFindIn struct {
+	Addresses []string `json:"addresses"`
+}
+
+func (v CountriesFindIn) Validate() error {
+	if n := len(v.Addresses); n < 0 || n > 500 {
+		return validate.Errorf("addresses", "wrong number of entries")
+	}
+	for _, x := range v.Addresses {
+		if err := validate.IP(x); err != nil {
+			return validate.Wrap("addresses", err)
+		}
+	}
+	return nil
+}
+
+// Redact returns a copy that is safe to log.
+func (v CountriesFindIn) Redact() CountriesFindIn {
+	return v
+}
+
+type CountriesFindOut struct {
+	Codes []string `json:"codes"`
 }
 
 type SiteApplyIn struct {
@@ -7419,6 +7516,14 @@ type Handler interface {
 	PackConfigure(ctx context.Context, in PackConfigureIn) (PackConfigureOut, error)
 	// LogsSummary: Count in the journal and in the logs of nginx. Returns numbers and fixed words, never text from a log.
 	LogsSummary(ctx context.Context, in LogsSummaryIn) (LogsSummaryOut, error)
+	// LogsAttacks: Count by country who failed to sign in or searched websites for holes. Needs the list of countries.
+	LogsAttacks(ctx context.Context, in LogsAttacksIn) (LogsAttacksOut, error)
+	// CountriesLoad: Load the list of the address registries and keep which network belongs to which country.
+	CountriesLoad(ctx context.Context, in CountriesLoadIn) (CountriesLoadOut, error)
+	// CountriesForget: Delete that list.
+	CountriesForget(ctx context.Context, in CountriesForgetIn) (CountriesForgetOut, error)
+	// CountriesFind: The country of each address, in the same order. Empty if it is unknown or no list is loaded.
+	CountriesFind(ctx context.Context, in CountriesFindIn) (CountriesFindOut, error)
 	// SiteApply: Create a site or bring it to the given state. Rolls back when a config test fails.
 	SiteApply(ctx context.Context, in SiteApplyIn) (SiteApplyOut, error)
 	// SitePreview: Render the config of a site without changing anything.
@@ -7806,6 +7911,10 @@ func Table(h Handler) map[string]Op {
 		"pack.script_runner":        define(true, 120*time.Second, h.PackScriptRunner),
 		"pack.configure":            define(true, 60*time.Second, h.PackConfigure),
 		"logs.summary":              define(false, 600*time.Second, h.LogsSummary),
+		"logs.attacks":              define(false, 120*time.Second, h.LogsAttacks),
+		"countries.load":            define(true, 700*time.Second, h.CountriesLoad),
+		"countries.forget":          define(true, 30*time.Second, h.CountriesForget),
+		"countries.find":            define(false, 20*time.Second, h.CountriesFind),
 		"site.apply":                define(true, 180*time.Second, h.SiteApply),
 		"site.preview":              define(false, 30*time.Second, h.SitePreview),
 		"site.trash":                define(true, 180*time.Second, h.SiteTrash),
@@ -8133,6 +8242,26 @@ func (c *Client) PackConfigure(ctx context.Context, in PackConfigureIn) (PackCon
 // LogsSummary: Count in the journal and in the logs of nginx. Returns numbers and fixed words, never text from a log.
 func (c *Client) LogsSummary(ctx context.Context, in LogsSummaryIn) (LogsSummaryOut, error) {
 	return call[LogsSummaryIn, LogsSummaryOut](ctx, c, "logs.summary", 600*time.Second, in)
+}
+
+// LogsAttacks: Count by country who failed to sign in or searched websites for holes. Needs the list of countries.
+func (c *Client) LogsAttacks(ctx context.Context, in LogsAttacksIn) (LogsAttacksOut, error) {
+	return call[LogsAttacksIn, LogsAttacksOut](ctx, c, "logs.attacks", 120*time.Second, in)
+}
+
+// CountriesLoad: Load the list of the address registries and keep which network belongs to which country.
+func (c *Client) CountriesLoad(ctx context.Context, in CountriesLoadIn) (CountriesLoadOut, error) {
+	return call[CountriesLoadIn, CountriesLoadOut](ctx, c, "countries.load", 700*time.Second, in)
+}
+
+// CountriesForget: Delete that list.
+func (c *Client) CountriesForget(ctx context.Context, in CountriesForgetIn) (CountriesForgetOut, error) {
+	return call[CountriesForgetIn, CountriesForgetOut](ctx, c, "countries.forget", 30*time.Second, in)
+}
+
+// CountriesFind: The country of each address, in the same order. Empty if it is unknown or no list is loaded.
+func (c *Client) CountriesFind(ctx context.Context, in CountriesFindIn) (CountriesFindOut, error) {
+	return call[CountriesFindIn, CountriesFindOut](ctx, c, "countries.find", 20*time.Second, in)
 }
 
 // SiteApply: Create a site or bring it to the given state. Rolls back when a config test fails.
