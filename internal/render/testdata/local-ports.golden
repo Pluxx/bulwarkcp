@@ -15,7 +15,7 @@ table inet bulwarkcp_local {
 	}
 	set services {
 		type inet_service
-		elements = { 222, 844, 2222, 3306, 5432, 8443, 17422 }
+		elements = { 222, 844, 2222, 3306, 5432, 8443, 17422, 17423 }
 	}
 	set taken {
 		type inet_proto . inet_service
@@ -73,7 +73,7 @@ table inet bulwarkcp_local {
 	chain workspace {
 		ct direction reply goto workspace_answer
 		meta l4proto { tcp, udp } th dport 53 accept
-		meta l4proto { tcp, udp } th dport { 222, 844, 2222, 3306, 5432, 8443, 17422 } fib daddr type local reject
+		meta l4proto { tcp, udp } th dport { 222, 844, 2222, 3306, 5432, 8443, 17422, 17423 } fib daddr type local reject
 		ip daddr != 127.0.0.0/8 tcp dport { 80, 443 } fib daddr type local accept comment "Websites of this server"
 		ip6 daddr != ::1 tcp dport { 80, 443 } fib daddr type local accept
 		meta l4proto udp fib daddr type local reject comment "A datagram arrives without an answer, so nothing would tell who gets it"
@@ -91,6 +91,8 @@ table inet bulwarkcp_local {
 		meta skuid @workspaces goto workspace
 		meta skuid @tenants goto tenant
 		meta skuid 61184-65519 meta skgid 65534 goto fetch comment "Git and benchmarks: strangers choose the address"
+		meta skuid 995 ct direction original ip daddr 127.77.0.1 tcp dport 17423 accept comment "OpenCode talks to a server of its own"
+		meta skuid 995 ct direction reply ip saddr 127.77.0.1 tcp sport 17423 accept
 		meta skuid 995 goto fetch comment "Reads code of strangers"
 		meta skuid 61184-65519 goto metadata comment "Users that systemd makes for one service, such as packs"
 		meta skuid 0 meta skgid 997 goto storage comment "Backups"
@@ -102,7 +104,7 @@ table inet bulwarkcp_local {
 		ip6 daddr { fd00:ec2::254, fd20:ce::254, fd00:42::42, fd00:a9fe:a9fe::1, fe80::/10 } reject
 		fib daddr type unicast accept
 		fib daddr type != local reject comment "Broadcast, multicast and anycast also reach programs of this server"
-		meta l4proto { tcp, udp } th dport { 222, 844, 2222, 8443, 17422 } reject comment "Panel, CrowdSec and SSH"
+		meta l4proto { tcp, udp } th dport { 222, 844, 2222, 8443, 17422, 17423 } reject comment "Panel, CrowdSec and SSH"
 		meta skuid . meta l4proto . th dport @own accept
 		meta l4proto . th dport @taken reject
 		meta skuid @stacks reject comment "A stack gets nothing else of this server"

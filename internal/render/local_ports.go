@@ -55,6 +55,10 @@ func (p LocalPorts) ClosedToStorage6() string { return ofFamily(validate.ClosedT
 func (p LocalPorts) ClosedToFetch4() string { return ofFamily(validate.ClosedNetworks, true) }
 func (p LocalPorts) ClosedToFetch6() string { return ofFamily(validate.ClosedNetworks, false) }
 
+// ReviewHost and ReviewPort are all of this server that the reviewer reaches: itself.
+func (p LocalPorts) ReviewHost() string { return validate.ReviewHost }
+func (p LocalPorts) ReviewPort() int    { return validate.ReviewPort }
+
 func ofFamily(networks []netip.Prefix, v4 bool) string {
 	var out []string
 	for _, n := range networks {

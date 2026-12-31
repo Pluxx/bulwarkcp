@@ -2940,6 +2940,15 @@ def reviewer():
         for secret in ("in-the-env-file", "variable-of-the-workspace", "INSTRUCTION", "HOOK-RAN", "MCP-RAN", "IGNORED-FILE", "root:x:0", "(bulwarkcp-review)", "_API_KEY=", "sk-fake", "evil.test"):
             assert secret not in sent, (secret, sent[max(0, sent.find(secret) - 300):][:600])
 
+        # A project that keeps the model busy costs no more than the limits.
+        if tool != "claude-code":
+            for ours, reason in ((True, "read as much as it may"), (False, "didn't come to an end|without an answer")):
+                cloud.model = fake_model.FakeModel("sk-fake-right", fake_model.endless(tool, ours))
+                ended = check()
+                print(f"    going on without end, {'reading' if ours else 'refused calls'}: ended after {len(cloud.model.paths)} requests")
+                assert ended["job"]["state"] == "failed" and re.search(reason, ended["job"]["error"]) and len(cloud.model.paths) < 175, (ended, len(cloud.model.paths))
+            cloud.model = model
+
         # While it works: what others on the server see of it, what it sees, and that it can be stopped.
         model.asked.clear()
         model.let_go.clear()
@@ -2977,6 +2986,19 @@ def reviewer():
         targets = ["127.0.0.1:8443", "127.0.0.53:8443", "127.0.0.1:3306", "127.0.0.1:22", "169.254.169.254:80", "198.51.100.9:443"]
         reached = sh("runuser", "-u", "bulwarkcp-review", "--", "python3", "-c", probe, *targets).splitlines()
         assert reached == ["closed " + t for t in targets[:-1]] + ["open " + targets[-1]], reached
+        # OpenCode talks to a server of its own. Nobody else gets there, nobody else answers from there, and nothing beside it opens.
+        listen = "import socket, sys, time\ns = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind((sys.argv[1], int(sys.argv[2]))); s.listen(); print('up', flush=True); time.sleep(120)"
+        connects = lambda user, *to: sh("runuser", "-u", user, "--", "python3", "-c", probe, *to).splitlines()
+        for owner_of_port, host, port, reachable in (("bulwarkcp-review", "127.77.0.1", 17423, True), ("a_checked", "127.77.0.1", 17423, False), ("bulwarkcp-review", "127.0.0.1", 17423, False), ("bulwarkcp-review", "127.77.0.1", 17424, False)):
+            with subprocess.Popen(["runuser", "-u", owner_of_port, "--", "python3", "-c", listen, host, str(port)], stdout=subprocess.PIPE, text=True) as server:
+                try:
+                    assert server.stdout.readline() == "up\n"
+                    where = f"{host}:{port}"
+                    assert connects("bulwarkcp-review", where) == [("open " if reachable else "closed ") + where], (owner_of_port, where)
+                    if reachable:
+                        assert connects("a_checked", where) == ["closed " + where], "a workspace reaches the server of a review"
+                finally:
+                    subprocess.run(["pkill", "-u", owner_of_port, "-f", "s.listen"], check=False)
 
         git("add", "-A")
         git("commit", "-q", "-m", "second")

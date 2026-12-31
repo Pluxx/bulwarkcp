@@ -1,10 +1,12 @@
 package server
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/agent/validate"
 	"bulwarkcp/internal/coding/reviewtools"
 )
 
@@ -93,6 +96,7 @@ func writePrivate(file string, text []byte) error {
 // reviewProgram is a tool with the settings that it finds in its home folder. Only the environment of the command has the key.
 type reviewProgram struct {
 	command exec.Cmd
+	server  *exec.Cmd // has to run meanwhile
 	files   map[string]string
 }
 
@@ -124,8 +128,12 @@ func (j reviewJob) program() (p reviewProgram, err error) {
 	default:
 		return p, fmt.Errorf("no such reviewer: %s", j.Tool)
 	}
-	p.command.Dir = reviewWork
-	p.command.Env = append(p.command.Env, "HOME="+reviewHome, "TMPDIR="+reviewFolder+"/tmp")
+	for _, c := range []*exec.Cmd{&p.command, p.server} {
+		if c != nil {
+			c.Dir = reviewWork
+			c.Env = append(c.Env, "HOME="+reviewHome, "TMPDIR="+reviewFolder+"/tmp")
+		}
+	}
 	if p.command.Stdin == nil {
 		p.command.Stdin = strings.NewReader(j.task())
 	}
@@ -219,14 +227,21 @@ func (j reviewJob) opencode() (reviewProgram, error) {
 		}}},
 		"mcp": jsonObject{reviewtools.Name: jsonObject{"type": "local", "enabled": true, "command": []string{exec.Self.String(), "review-tools"}, "environment": jsonObject{reviewKeyName: ""}}},
 	})
+	common := []string{
+		"OPENCODE_PASSWORD=" + rand.Text(), "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_CONFIG_PROJECT_DISABLE=1",
+		"OPENCODE_DISABLE_PROJECT_CONFIG=1", "OPENCODE_DISABLE_CLAUDE_CODE=1", serverCAs,
+	}
+	address := net.JoinHostPort(validate.ReviewHost, strconv.Itoa(validate.ReviewPort))
 	return reviewProgram{
 		files: map[string]string{".config/opencode/opencode.json": settings},
+		// It always works with a server. Its own way to start one takes any port, and the unit has only this one open.
+		server: &exec.Cmd{
+			Bin: exec.OpenCode, Args: []string{"serve", "--stdio", "--hostname", validate.ReviewHost, "--port", strconv.Itoa(validate.ReviewPort)},
+			Env: append([]string{reviewKeyName + "=" + j.Key}, common...),
+		},
 		command: exec.Cmd{
-			Bin: exec.OpenCode, Args: []string{"run", "--standalone", "--format", "json", "--title", "Review", "--agent", "reviewer", "--model", model},
-			Env: []string{
-				reviewKeyName + "=" + j.Key, "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_CONFIG_PROJECT_DISABLE=1",
-				"OPENCODE_DISABLE_PROJECT_CONFIG=1", "OPENCODE_DISABLE_CLAUDE_CODE=1", serverCAs,
-			},
+			Bin: exec.OpenCode, Args: []string{"run", "--server", "http://" + address, "--format", "json", "--title", "Review", "--agent", "reviewer", "--model", model},
+			Env: common,
 		},
 	}, nil
 }

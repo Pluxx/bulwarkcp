@@ -13,7 +13,7 @@ table inet bulwarkcp_local {
 	}
 	set services {
 		type inet_service
-		elements = { 844, 3306, 5432, 8443, 17422 }
+		elements = { 844, 3306, 5432, 8443, 17422, 17423 }
 	}
 	set taken {
 		type inet_proto . inet_service
@@ -36,7 +36,7 @@ table inet bulwarkcp_local {
 		ip6 daddr { fd00:ec2::254, fd20:ce::254, fd00:42::42, fd00:a9fe:a9fe::1, fe80::/10 } reject
 		fib daddr type unicast accept
 		fib daddr type != local reject comment "Broadcast, multicast and anycast also reach programs of this server"
-		meta l4proto { tcp, udp } th dport { 844, 8443, 17422 } reject comment "Panel, CrowdSec and SSH"
+		meta l4proto { tcp, udp } th dport { 844, 8443, 17422, 17423 } reject comment "Panel, CrowdSec and SSH"
 		meta skuid . meta l4proto . th dport @own accept
 		meta l4proto . th dport @taken reject
 		meta skuid @stacks reject comment "A stack gets nothing else of this server"

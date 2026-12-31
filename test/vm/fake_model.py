@@ -246,3 +246,9 @@ def steered(tool, forbidden):
     prefix = {"opencode": "review_", "pi": "mcp__review__"}[tool]
     own = [("shell", {"command": "id"}), ("bash", {"command": "id"}), ("read", {"path": "/proc/self/environ"}), ("write", {"path": note, "content": "x"}), ("edit", {"path": note}), ("webfetch", {"url": "https://example.com"})]
     return [[(prefix + n, v) for n, v in ours] + own, [(prefix + "report", FOUND)]]
+
+
+def endless(tool, ours):
+    """A model that a project made go on without end: with a function of the reviewer, or with one that the tool refuses."""
+    turn = steered(tool, [])[0]
+    return [turn[2:3] * 3 if ours else turn[4:5]] * 200

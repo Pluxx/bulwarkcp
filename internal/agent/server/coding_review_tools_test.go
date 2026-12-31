@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/coding"
@@ -68,10 +69,17 @@ func TestReviewersStartWithNothingElse(t *testing.T) {
 			t.Errorf("%s: others can read the task", name)
 		}
 		fmt.Fprintln(&b, "\n--- environment")
-		if n := strings.Count(strings.Join(p.command.Env, "\n"), "sk-secret"); n != 1 {
+		env := p.command.Env
+		if p.server != nil {
+			env = append(append(env, "", "--- "+p.server.Bin.String()+" "+strings.Join(p.server.Args, " ")), p.server.Env...)
+		}
+		if n := strings.Count(strings.Join(env, "\n"), "sk-secret"); n != 1 {
 			t.Errorf("%s has the key %d times in its environment", name, n)
 		}
-		for _, one := range p.command.Env {
+		for _, one := range env {
+			if strings.HasPrefix(one, "OPENCODE_PASSWORD=") && len(one) > 40 {
+				one = "OPENCODE_PASSWORD=(new each time)"
+			}
 			fmt.Fprintln(&b, one)
 		}
 		if job.Provider != "" && job.Provider != "openai" { // the others differ in a word
@@ -96,8 +104,12 @@ func TestReviewKeyStaysWithTheTool(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		i := slices.IndexFunc(p.command.Env, func(one string) bool { return strings.HasSuffix(one, "=sk-secret") })
-		key, _, _ := strings.Cut(p.command.Env[i], "=")
+		env := p.command.Env
+		if p.server != nil {
+			env = p.server.Env
+		}
+		i := slices.IndexFunc(env, func(one string) bool { return strings.HasSuffix(one, "=sk-secret") })
+		key, _, _ := strings.Cut(env[i], "=")
 		if job.Tool == "codex" || job.Tool == "mistral-vibe" { // they pass on a short list only
 			continue
 		}
@@ -297,7 +309,7 @@ func TestReviewSettingsArePrivate(t *testing.T) {
 // The unit sees the tool of the review and no other, and every limit stays.
 func TestReviewUnit(t *testing.T) {
 	folder := "/opt/bulwarkcp/coding/codex/0.180.0"
-	props, err := reviewProps("shop", []string{folder, folder + ":/opt/bulwarkcp/coding/codex/current"}, coding.LimitsFor(4096), 10)
+	props, err := reviewProps("shop", "codex", []string{folder, folder + ":/opt/bulwarkcp/coding/codex/current"}, coding.LimitsFor(4096), 10)
 	if err != nil {
 		t.Skip("no resolver here: ", err)
 	}
@@ -307,11 +319,35 @@ func TestReviewUnit(t *testing.T) {
 			t.Errorf("%s is missing in\n%s", want, all)
 		}
 	}
-	for _, bad := range []string{"claude", "BindPaths", "/srv", "/var/lib", "=/opt/bulwarkcp/coding ", "/home"} {
+	if props, err := reviewProps("shop", "opencode", nil, coding.LimitsFor(4096), 10); err != nil || !slices.ContainsFunc(props, func(p string) bool {
+		return strings.HasPrefix(p, "IPAddressAllow=") && strings.HasSuffix(p, " 127.0.0.1 127.77.0.1")
+	}) {
+		t.Error("OpenCode can't reach its own server", err)
+	}
+	for _, bad := range []string{"claude", "BindPaths", "/srv", "/var/lib", "=/opt/bulwarkcp/coding ", "/home", "127.77"} {
 		if strings.Contains(all, bad) {
 			t.Errorf("it has %s:\n%s", bad, all)
 		}
 	}
+}
+
+func TestServerBesideTheTool(t *testing.T) {
+	gone := func(c exec.Cmd, want string) {
+		t.Helper()
+		end, err := startBeside(t.Context(), c)
+		if want == "" {
+			if err != nil {
+				t.Fatal(err)
+			}
+			end()
+			return
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v instead of %q", err, want)
+		}
+	}
+	gone(exec.Cmd{Bin: exec.Env, Args: []string{"cat", "/etc/passwd", "-"}}, "") // says a line, then waits for the end of its input
+	gone(exec.Cmd{Bin: exec.Env, Args: []string{"cat", "/missing"}}, "ended at once")
 }
 
 func TestReviewRefusesBeforeItStarts(t *testing.T) {

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +14,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -192,6 +195,13 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 		}
 	}}
 	c.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }
+	if p.server != nil {
+		end, err := startBeside(run, *p.server)
+		if err != nil {
+			return out, err
+		}
+		defer end()
+	}
 	stderr, failed := exec.Run(run, c)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return out, ctx.Err()
@@ -220,6 +230,53 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 	}
 	o.late = ctx.Err() != nil
 	return out, o.problem(job)
+}
+
+// startBeside waits until the server prints its address. It ends when its input does.
+func startBeside(ctx context.Context, c exec.Cmd) (end func(), err error) {
+	input, hold, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	running, stop := context.WithCancel(ctx)
+	ready, ended := make(chan struct{}), make(chan struct{})
+	c.Stdin, c.Stdout = input, &firstLine{seen: sync.OnceFunc(func() { close(ready) })}
+	c.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }
+	var failed error // read after ended
+	go func() {
+		defer close(ended)
+		_, failed = exec.Run(running, c)
+	}()
+	end = func() {
+		_ = hold.Close()
+		stop()
+		<-ended
+		_ = input.Close()
+	}
+	select {
+	case <-ready:
+		return end, nil
+	case <-ended:
+		end()
+		return nil, fmt.Errorf("the server of the reviewer ended at once: %w", cmp.Or(failed, errors.New("without a reason")))
+	case <-time.After(serverPatience):
+		end()
+		return nil, errors.New("the server of the reviewer doesn't start")
+	case <-ctx.Done():
+		end()
+		return nil, ctx.Err()
+	}
+}
+
+const serverPatience = time.Minute
+
+type firstLine struct{ seen func() }
+
+func (f *firstLine) Write(p []byte) (int, error) {
+	if bytes.IndexByte(p, '\n') >= 0 {
+		f.seen()
+	}
+	return len(p), nil
 }
 
 // events reads what the tool of the job prints while it works.

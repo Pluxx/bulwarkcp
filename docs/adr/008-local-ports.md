@@ -3,7 +3,7 @@ Apps and stacks listen on TCP ports of 127.0.0.1, because Next.js and many other
 connect to them directly (past basic auth and IP rules, with a forged `X-Forwarded-For`) or listen on the port of a stopped app and get its
 visitors' cookies. The table `inet bulwarkcp_local` filters what the users of sites (`s_*`) and stacks (`c_*` and their sub-UIDs) send. nginx, root
 and people's SSH logins are not affected. The rules, on every address of the server, IPv4 and IPv6, TCP and UDP:
-- Nobody connects to a port that another site or stack owns, nor to the panel (8443, 844), CrowdSec (17422) or SSH: bans leave out the server itself, so a site could guess passwords there without end. A site may use the server's other services, such as a
+- Nobody connects to a port that another site or stack owns, nor to the panel (8443, 844), CrowdSec (17422), the reviewer (17423, ADR 049) or SSH: bans leave out the server itself, so a site could guess passwords there without end. A site may use the server's other services, such as a
   database. A stack may use only DNS and its own ports.
 - Nobody answers from a port that another site or stack, the panel, a database or CrowdSec owns. The list of these ports is
   `validate.ServicePorts`, installed or not. So taking a port gains no visitors.
