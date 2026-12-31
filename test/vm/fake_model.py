@@ -260,7 +260,7 @@ def asked(tool, forbidden):
     """The same model when another agent asks it. Its answer is "done"."""
     turn = json.dumps(steered(tool, forbidden)[0])
     ours = "bcp-project_bcp_project" if tool == "antigravity" else "bcp_project"
-    for old, new in (("changes.txt", "shop.py"), ("src/fresh.py", "shop.py"), ("mcp__review__", "mcp__bcp_project__"), ("mcp_review.", "mcp_bcp_project."), ('"review_', '"bcp_project_'), ('"ServerName": "review"', f'"ServerName": "{ours}"')):
+    for old, new in (("changes.txt", "shop.py"), ("src/fresh.py", "shop.py"), ("mcp__review__", "bcp_project_" if tool == "pi" else "mcp__bcp_project__"), ("mcp_review.", "mcp_bcp_project."), ('"review_', '"bcp_project_'), ('"ServerName": "review"', f'"ServerName": "{ours}"')):
         turn = turn.replace(old, new)
     calls = [tuple(c) for c in json.loads(turn)]
     if tool != "claude-code":

@@ -175,30 +175,37 @@ test('an error can be tried again', async ({ page, start }) => {
   await expect(page.getByRole('heading', { name: 'On: 3 devices, 1 connected now' })).toBeVisible();
 });
 
+async function fits(page: Page) {
+  expect(await page.evaluate(() => [...document.querySelectorAll('main .card, main button, dialog[open] *')].filter((element) => element.getBoundingClientRect().right > 360).length)).toBe(0);
+  await expectAccessible(page);
+}
+
 for (const theme of ['light', 'dark'] as const) {
-  test(`every state is accessible and fits a phone, ${theme}`, async ({ page, start }) => {
-    await useTheme(page, theme);
-    await page.setViewportSize({ width: 360, height: 740 });
-    const fits = async () => {
-      expect(await page.evaluate(() => [...document.querySelectorAll('main .card, main button, dialog[open] *')].filter((element) => element.getBoundingClientRect().right > 360).length)).toBe(0);
-      await expectAccessible(page);
-    };
-    for (const vpn of ['here', 'none', 'full', 'blocked,odd', 'closed,internet,down']) {
+  for (const vpn of ['here', 'none', 'full', 'blocked,odd', 'closed,internet,down']) {
+    test(`the state "${vpn}" is accessible and fits a phone, ${theme}`, async ({ page, start }) => {
+      await useTheme(page, theme);
+      await page.setViewportSize({ width: 360, height: 740 });
       await start({ vpn });
       await page.goto('/security/vpn');
       await settled(page);
-      await fits();
-    }
-    await page.getByText('More', { exact: true }).click();
-    await expect(page.getByLabel('Port (UDP)')).toBeVisible();
-    await fits();
+      await fits(page);
+      if (!vpn.includes('down')) return;
+      await page.getByText('More', { exact: true }).click();
+      await expect(page.getByLabel('Port (UDP)')).toBeVisible();
+      await fits(page);
+    });
+  }
+
+  test(`adding a device is accessible and fits a phone, ${theme}`, async ({ page, start }) => {
+    await useTheme(page, theme);
+    await page.setViewportSize({ width: 360, height: 740 });
     await start();
     await page.goto('/security/vpn');
     await adding(page).click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await fits();
+    await fits(page);
     await page.keyboard.press('Escape');
     await toCode(page);
-    await fits();
+    await fits(page);
   });
 }
