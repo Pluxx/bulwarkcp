@@ -10220,6 +10220,16 @@
   "The model came to an end without handing in findings.": "Het model is gestopt zonder resultaten in te leveren.",
   "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "De aanbieder kent het model {0} niet, of de sleutel mag het niet gebruiken. Wijzig het in de instellingen van de werkruimte.",
   "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "Het hulpmiddel kent het model {0} niet en zou een ander nemen. Vul de volledige naam in bij de instellingen van de werkruimte.",
-  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Dit hulpmiddel is niet geïnstalleerd. Installeer het eerst op de pagina van de werkruimten."
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Dit hulpmiddel is niet geïnstalleerd. Installeer het eerst op de pagina van de werkruimten.",
+  "The reviewer read as much as it may and still didn't hand in anything. Check smaller changes.": "De controleur heeft zoveel gelezen als mag en toch niets ingeleverd. Laat kleinere wijzigingen controleren.",
+  "Say in one line of up to 300 characters when this helper is asked.": "Geef in één regel van maximaal 300 tekens aan wanneer deze helper wordt gevraagd.",
+  "There is another helper with this name.": "Er is al een andere helper met deze naam.",
+  "This agent can't be asked by others. Choose another one.": "Deze agent kan niet door andere worden gevraagd. Kies een andere.",
+  "This is not the name of a model.": "Dit is geen naam van een model.",
+  "Up to 8 helpers are possible.": "Maximaal 8 helpers zijn mogelijk.",
+  "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Gebruik maximaal 30 kleine letters, cijfers en streepjes en begin met een letter.",
+  "Use up to 30 small letters, digits and dashes.": "Gebruik maximaal 30 kleine letters, cijfers en streepjes.",
+  "Use up to 300 characters in one line.": "Gebruik maximaal 300 tekens op één regel.",
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} is niet geïnstalleerd. Installeer het eerst op de pagina van de werkruimten of verwijder deze helper."
  }
 }

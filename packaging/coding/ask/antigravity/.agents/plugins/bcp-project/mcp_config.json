@@ -1,0 +1,1 @@
+{ "mcpServers": { "bcp_project": { "command": "/usr/lib/bulwarkcp/coding/bcp-ask", "args": ["files"] } } }

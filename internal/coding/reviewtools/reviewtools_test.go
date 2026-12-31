@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func ask(t *testing.T, folder string, saved *string, calls ...string) (out []string) {
@@ -162,5 +164,56 @@ func TestTheLimitCountsWhatWasGiven(t *testing.T) {
 	}
 	if n := out.Len(); n < maxOutput || n > maxOutput*3/2 || !strings.Contains(out.String(), "limit") {
 		t.Errorf("%d bytes", n)
+	}
+}
+
+// A project is no copy that somebody cleaned: what a review leaves out doesn't exist here.
+func TestProjectHidesSecrets(t *testing.T) {
+	folder := t.TempDir()
+	for _, name := range []string{"shop.py", ".env", "sub/.env.local", ".claude/settings.json", "id_rsa", "node_modules/a/index.js"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(folder, name)), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(folder, name), []byte("NEEDLE\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, to := range map[string]string{"harmless.txt": ".env", "settings": ".claude", "again.py": "shop.py"} {
+		if err := os.Symlink(to, filepath.Join(folder, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := unix.Mkfifo(filepath.Join(folder, "pipe.txt"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	call := func(name, with string) string {
+		var out bytes.Buffer
+		in := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, with)
+		if err := ServeProject(strings.NewReader(in), &out, folder, Meter(t.TempDir())); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	for _, name := range []string{".env", "./.env", "sub/../.env", "sub/.env.local", ".claude/settings.json", "settings/settings.json", "harmless.txt", "id_rsa", "pipe.txt"} {
+		if got := call("read_file", fmt.Sprintf(`{"path":%q}`, name)); strings.Contains(got, "NEEDLE") || !strings.Contains(got, `"isError":true`) {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	for _, name := range []string{"shop.py", "again.py"} {
+		if got := call("read_file", fmt.Sprintf(`{"path":%q}`, name)); !strings.Contains(got, "NEEDLE") {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	if got := call("search", `{"pattern":"NEEDLE"}`); strings.Count(got, "NEEDLE") != 1 || !strings.Contains(got, "shop.py:1") {
+		t.Error(got)
+	}
+	if got := call("list_files", `{}`); strings.Contains(got, "env") || strings.Contains(got, "rsa") || strings.Contains(got, "node_modules") || strings.Contains(got, "settings.json") {
+		t.Error(got)
+	}
+	if got := call("search", `{"pattern":"NEEDLE","folder":".claude"}`); strings.Contains(got, "NEEDLE\"") || strings.Contains(got, "settings.json") {
+		t.Error(got)
+	}
+	if got := call("report", `{"findings":[]}`); !strings.Contains(got, "no such function") {
+		t.Error(got)
 	}
 }

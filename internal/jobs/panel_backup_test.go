@@ -237,6 +237,10 @@ func TestMoveToAnotherServer(t *testing.T) {
 	if err == nil {
 		err = m.Here.SetReviewer(ctx, db.SetReviewerParams{WorkspaceID: own.ID, Tool: "pi", Provider: "deepseek", Model: "deepseek-flash", KeyEnc: m.Here.Box.Seal(ReviewerLabel(own.ID), []byte("sk-here")), Daily: 5})
 	}
+	const helpers = `[{"name":"review","tool":"codex","model":"","when":"x"}]`
+	if err == nil {
+		err = m.Here.SetHelpers(ctx, db.SetHelpersParams{Helpers: helpers, ID: own.ID})
+	}
 	source := db.CodingSource{WorkspaceID: own.ID, Kind: "gitlab", Host: "git.example.com", Project: "a/b", Folder: "shop"}
 	if err == nil {
 		source, err = m.Here.CreateSource(ctx, db.CreateSourceParams{WorkspaceID: own.ID, Kind: source.Kind, Host: source.Host, Project: source.Project, Folder: source.Folder, KeyEnc: m.Here.Box.Seal(SourceLabel(source), []byte("key-here"))})
@@ -277,7 +281,7 @@ func TestMoveToAnotherServer(t *testing.T) {
 	}
 	workspaces, err1 := r.Store.ListWorkspaces(ctx)
 	consoles, err2 := r.Store.ListConsoles(ctx)
-	if err := errors.Join(err1, err2); err != nil || len(workspaces) != 1 || workspaces[0].Name != "here" || len(consoles) != 1 || consoles[0].WorkspaceID != workspaces[0].ID {
+	if err := errors.Join(err1, err2); err != nil || len(workspaces) != 1 || workspaces[0].Name != "here" || workspaces[0].Helpers != helpers || len(consoles) != 1 || consoles[0].WorkspaceID != workspaces[0].ID {
 		t.Errorf("workspaces %+v, consoles %+v, %v", workspaces, consoles, err)
 	}
 	if reviewer, err := r.Store.GetReviewer(ctx, workspaces[0].ID); err != nil {

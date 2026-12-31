@@ -10220,6 +10220,16 @@
   "The model came to an end without handing in findings.": "Le modèle s'est arrêté sans remettre de résultats.",
   "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "Le fournisseur ne connaît pas le modèle {0}, ou la clé ne peut pas l'utiliser. Modifiez-le dans les réglages de l'espace de travail.",
   "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "L'outil ne connaît pas le modèle {0} et en utiliserait un autre. Indiquez son nom complet dans les réglages de l'espace de travail.",
-  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Cet outil n'est pas installé. Installez-le d'abord sur la page des espaces de travail."
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Cet outil n'est pas installé. Installez-le d'abord sur la page des espaces de travail.",
+  "The reviewer read as much as it may and still didn't hand in anything. Check smaller changes.": "Le relecteur a lu tout ce qu'il peut lire et n'a pourtant rien remis. Faites vérifier des modifications plus petites.",
+  "Say in one line of up to 300 characters when this helper is asked.": "Indiquez en une ligne de 300 caractères au plus quand cet assistant est interrogé.",
+  "There is another helper with this name.": "Un autre assistant porte déjà ce nom.",
+  "This agent can't be asked by others. Choose another one.": "Cet agent ne peut pas être interrogé par d'autres. Choisissez-en un autre.",
+  "This is not the name of a model.": "Ce n'est pas le nom d'un modèle.",
+  "Up to 8 helpers are possible.": "8 assistants au plus sont possibles.",
+  "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Utilisez au plus 30 lettres minuscules, chiffres et tirets, en commençant par une lettre.",
+  "Use up to 30 small letters, digits and dashes.": "Utilisez au plus 30 lettres minuscules, chiffres et tirets.",
+  "Use up to 300 characters in one line.": "Utilisez au plus 300 caractères sur une ligne.",
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} n'est pas installé. Installez-le d'abord sur la page des espaces de travail ou retirez cet assistant."
  }
 }

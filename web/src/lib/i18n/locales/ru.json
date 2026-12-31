@@ -10220,6 +10220,16 @@
   "The model came to an end without handing in findings.": "Модель завершила работу, не сдав результатов.",
   "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "Поставщик не знает модель {0}, или ключ не может её использовать. Измените её в настройках рабочего пространства.",
   "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "Инструмент не знает модель {0} и взял бы другую. Укажите полное имя в настройках рабочего пространства.",
-  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Этот инструмент не установлен. Сначала установите его на странице рабочих пространств."
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Этот инструмент не установлен. Сначала установите его на странице рабочих пространств.",
+  "The reviewer read as much as it may and still didn't hand in anything. Check smaller changes.": "Проверяющий прочитал всё, что ему разрешено, и всё равно ничего не сдал. Проверяйте изменения поменьше.",
+  "Say in one line of up to 300 characters when this helper is asked.": "Укажите одной строкой до 300 символов, когда обращаться к этому помощнику.",
+  "There is another helper with this name.": "Помощник с таким именем уже есть.",
+  "This agent can't be asked by others. Choose another one.": "Другие агенты не могут обращаться к этому. Выберите другого.",
+  "This is not the name of a model.": "Это не название модели.",
+  "Up to 8 helpers are possible.": "Можно добавить до 8 помощников.",
+  "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Используйте до 30 строчных латинских букв, цифр и дефисов, начиная с буквы.",
+  "Use up to 30 small letters, digits and dashes.": "Используйте до 30 строчных латинских букв, цифр и дефисов.",
+  "Use up to 300 characters in one line.": "Используйте до 300 символов в одной строке.",
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} не установлен. Сначала установите его на странице рабочих пространств или удалите этого помощника."
  }
 }

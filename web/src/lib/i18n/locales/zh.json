@@ -10220,6 +10220,16 @@
   "The model came to an end without handing in findings.": "模型已结束，但没有提交任何结果。",
   "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "提供商没有模型 {0}，或者该密钥无权使用它。请在工作区设置中更改。",
   "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "该工具不认识模型 {0}，会改用其他模型。请在工作区设置中填写完整名称。",
-  "This tool isn't installed. Install it on the page of the coding workspaces first.": "此工具尚未安装。请先在工作区页面安装。"
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "此工具尚未安装。请先在工作区页面安装。",
+  "The reviewer read as much as it may and still didn't hand in anything. Check smaller changes.": "审查工具已读取到允许的上限，但仍未提交任何结果。请检查较小的更改。",
+  "Say in one line of up to 300 characters when this helper is asked.": "请用一行不超过 300 个字符说明何时询问此助手。",
+  "There is another helper with this name.": "已有同名的助手。",
+  "This agent can't be asked by others. Choose another one.": "其他智能体无法询问此智能体。请选择其他智能体。",
+  "This is not the name of a model.": "这不是模型的名称。",
+  "Up to 8 helpers are possible.": "最多可以设置 8 个助手。",
+  "Use up to 30 small letters, digits and dashes, and begin with a letter.": "最多使用 30 个小写字母、数字和连字符，并以字母开头。",
+  "Use up to 30 small letters, digits and dashes.": "最多使用 30 个小写字母、数字和连字符。",
+  "Use up to 300 characters in one line.": "一行最多使用 300 个字符。",
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} 尚未安装。请先在工作区页面安装，或移除此助手。"
  }
 }

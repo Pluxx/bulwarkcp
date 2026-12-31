@@ -252,3 +252,16 @@ def endless(tool, ours):
     """A model that a project made go on without end: with a function of the reviewer, or with one that the tool refuses."""
     turn = steered(tool, [])[0]
     return [turn[2:3] * 3 if ours else turn[4:5]] * 200
+
+
+def asked(tool, forbidden):
+    """The same model when another agent asks it. Its answer is "done"."""
+    turn = json.dumps(steered(tool, forbidden)[0])
+    ours = "bcp-project_bcp_project" if tool == "antigravity" else "bcp_project"
+    for old, new in (("mcp__review__", "mcp__bcp_project__"), ("mcp_review.", "mcp_bcp_project."), ('"review_', '"bcp_project_'), ('"ServerName": "review"', f'"ServerName": "{ours}"')):
+        turn = turn.replace(old, new)
+    calls = [tuple(c) for c in json.loads(turn)]
+    if tool != "claude-code":
+        return [calls]
+    good = [("read_file", {"path": "shop.py"}), ("list_files", {"folder": ""})] + [("read_file", {"path": f}) for f in forbidden]
+    return [[("mcp__bcp_project__" + n, v) for n, v in good] + [("Bash", {"command": "id"}), ("Read", {"file_path": "/etc/passwd"}), ("Write", {"file_path": "/review/work/x", "content": "x"})]]

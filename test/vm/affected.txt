@@ -101,7 +101,7 @@ path test/vm/packs*                             none                            
 path test/vm/goapp/*                            none                                    apps.sh,apps_panel.py
 path test/vm/fake_registry.py                   none                                    apps.sh
 path test/vm/fake_cloud.py                      backups_go_to_cloud_storage,drives,reviewer backup_races.py
-path test/vm/fake_model.py                      reviewer
+path test/vm/fake_model.py                      reviewer,helpers
 path test/vm/fake_mail.py                       sites_send_mail,mail_from_apps_and_frankenphp
 path test/vm/minecraft_player.py                minecraft_players
 path test/vm/fixture.sh                         none                                    sites.sh,files.sh,backups.sh
@@ -111,6 +111,7 @@ path test/vm/scenario.py                        @basics
 path test/vm/*                                  none                                    self
 
 # Package and setup
+path packaging/coding/ask/*                     helpers
 path packaging/coding/*                         coding_agents
 path packaging/packs/*                          @modules                                packs.sh
 path packaging/mail/*                           sites_send_mail,mail_from_apps_and_frankenphp
@@ -153,6 +154,8 @@ path internal/agent/siteops/apps*               @apps
 path internal/agent/siteops/composer*           symfony,typo3                           packages.sh
 path internal/agent/siteops/wordpress*          @wordpress                              packages.sh
 path internal/agent/siteops/wp-config.tmpl      @wordpress
+path internal/agent/siteops/coding_helpers*     helpers
+path internal/agent/siteops/ask-helper*         helpers
 path internal/agent/siteops/coding*             coding_agents
 path internal/agent/siteops/deploy.go           git_deploy_and_rollback                 previews.sh,files.sh
 path internal/agent/siteops/release.go          git_deploy_and_rollback                 previews.sh,files.sh
@@ -189,6 +192,7 @@ path internal/agent/server/connections.go       room_for_many_connections
 path internal/agent/server/local_ports.go       @firewall,ssh_keeps_a_high_port         local_ports.sh
 path internal/agent/server/certs.go             certificate_and_https,panel_at_an_address
 path internal/agent/server/clock.go             clock_and_time_zone
+path internal/agent/server/coding_helpers*      helpers
 path internal/agent/server/coding_review*       reviewer
 path internal/agent/server/coding*              coding_agents
 path internal/agent/server/github.go            coding_agents
@@ -282,7 +286,10 @@ path internal/sftplink/*                        backups_go_to_cloud_storage
 path internal/recipes/*                         @docker,game_server                     stacks.sh
 path internal/modules/*                         @modules
 path internal/apps/*                            @apps
+path internal/coding/ask/*                      helpers
+path internal/coding/reviewtools/*              reviewer,helpers
 path internal/coding/review*                    reviewer
+path cmd/bcp-ask/*                              helpers
 path internal/coding/*                          coding_agents
 path internal/hostprobe/*                       @measure
 path internal/languages/*                       languages_are_optional
@@ -303,6 +310,7 @@ path internal/api/ai*                           @agents
 path internal/jobs/ai*                          @agents
 path internal/*/backups*                        @backups
 path internal/*/certificates.go                 certificate_and_https,panel_at_an_address
+path internal/*/coding_helpers*                 helpers
 path internal/*/coding_review*                  reviewer
 path internal/*/coding_board*                   board
 path internal/api/coding_sources*               board

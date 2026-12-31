@@ -10220,6 +10220,16 @@
   "The model came to an end without handing in findings.": "モデルは結果を提出せずに終了しました。",
   "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "提供元にモデル {0} がないか、このキーでは使えません。ワークスペースの設定で変更してください。",
   "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "ツールはモデル {0} を認識できず、別のモデルを使おうとします。ワークスペースの設定で正式名を入力してください。",
-  "This tool isn't installed. Install it on the page of the coding workspaces first.": "このツールはインストールされていません。先にワークスペースのページでインストールしてください。"
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "このツールはインストールされていません。先にワークスペースのページでインストールしてください。",
+  "The reviewer read as much as it may and still didn't hand in anything. Check smaller changes.": "レビュー担当は読める上限まで読みましたが、結果を提出しませんでした。より小さな変更を確認してください。",
+  "Say in one line of up to 300 characters when this helper is asked.": "このヘルパーに質問する場面を、300文字以内の1行で入力してください。",
+  "There is another helper with this name.": "この名前のヘルパーがすでにあります。",
+  "This agent can't be asked by others. Choose another one.": "このエージェントには他のエージェントから質問できません。別のものを選択してください。",
+  "This is not the name of a model.": "これはモデルの名前ではありません。",
+  "Up to 8 helpers are possible.": "ヘルパーは8個まで設定できます。",
+  "Use up to 30 small letters, digits and dashes, and begin with a letter.": "英小文字、数字、ハイフンを30文字以内で使用し、先頭は英字にしてください。",
+  "Use up to 30 small letters, digits and dashes.": "英小文字、数字、ハイフンを30文字以内で使用してください。",
+  "Use up to 300 characters in one line.": "1行で300文字以内にしてください。",
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} はインストールされていません。先にワークスペースのページでインストールするか、このヘルパーを削除してください。"
  }
 }
