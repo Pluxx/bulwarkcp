@@ -9,6 +9,7 @@ import (
 	"bulwarkcp/internal/siteconf"
 	"bulwarkcp/internal/sshports"
 	"bulwarkcp/internal/store/db"
+	"bulwarkcp/internal/vpn"
 )
 
 // PortOwner finds the first of these ports that another stack or a site's app uses. The owner is "" when all are free.
@@ -20,6 +21,11 @@ func PortOwner(ctx context.Context, q *db.Queries, stackID int64, ports []StackP
 	used := map[key]string{}
 	for _, port := range sshports.Read() {
 		used[key{port, "tcp"}], used[key{port, "udp"}] = sshports.Owner, sshports.Owner
+	}
+	if port, err := VPNPort(ctx, q); err != nil {
+		return taken, "", err
+	} else if port != 0 {
+		used[key{port, "tcp"}], used[key{port, "udp"}] = vpn.Owner, vpn.Owner
 	}
 	stacks, err := q.ListStacks(ctx)
 	if err != nil {

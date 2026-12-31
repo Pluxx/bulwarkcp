@@ -48,7 +48,7 @@ func planSite(ctx context.Context, site ops.Site) (in render.SiteInput, err erro
 	if err != nil {
 		return in, err
 	}
-	if err := errors.Join(claims.check(siteUser(site.Name), sitePorts(site)), checkSSHFree(ctx, sitePorts(site))); err != nil {
+	if err := errors.Join(claims.check(siteUser(site.Name), sitePorts(site)), checkSSHFree(ctx, sitePorts(site)), checkVPNFree(sitePorts(site))); err != nil {
 		return in, err
 	}
 	in = render.SiteInput{Site: site}

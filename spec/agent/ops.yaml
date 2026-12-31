@@ -1259,15 +1259,17 @@ ops:
       public_key: {type: string}
       warnings: {type: "[]string", doc: "fixed words: forward_dropped, port_closed, network_taken, other_route"}
   vpn.status:
-    doc: When each device was last connected and what it has moved.
+    doc: When each device was last connected and what it has moved. Puts right what others have changed since, such as the forwarding of Docker.
+    timeout: 60
     output:
       up: {type: bool}
       network: {type: string}
       public_key: {type: string}
+      addresses: {type: "[]string", doc: Public addresses of this server}
       devices: {type: "[]VPNPeer"}
       warnings: {type: "[]string", doc: "fixed words: forward_dropped, port_closed, network_taken, other_route"}
   vpn.remove:
-    doc: Take away the interface, its rules, its forwarding and its key.
+    doc: Take away the interface, its rules and its forwarding. The key and the network go with the last device, so that the files of the others fit again later.
     mutates: true
     timeout: 60
 

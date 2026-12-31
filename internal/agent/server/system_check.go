@@ -129,6 +129,10 @@ func panelSecrets() ([]folderRights, []secret, error) {
 		{path: configDir + "/panel.key", mode: 0o600, needed: true},
 		{path: configDir + "/nginx/placeholder/key.pem", mode: 0o600, needed: true, remade: true},
 		{path: configDir + "/nginx/placeholder/fullchain.pem", mode: 0o600, needed: true, remade: true},
+		{path: vpnServerPath, mode: 0o600}, {path: vpnStatePath, mode: 0o600},
+	}
+	if exists(vpnDir) {
+		folders = append(folders, folderRights{path: vpnDir, mode: 0o700})
 	}
 	for _, name := range []string{"panel.db", "panel.db-wal", "panel.db-shm"} {
 		files = append(files, secret{path: panelHome + "/" + name, mode: 0o600, uid: id.uid, gid: id.gid, needed: name == "panel.db"})
@@ -262,7 +266,7 @@ func panelFiles(server render.Server) ([]render.File, error) {
 	if panel.Hostname == "" {
 		return files, nil
 	}
-	file, err := render.Panel(ops.PanelExposeIn{Hostname: panel.Hostname, Certificate: panel.Certificate, AllowIPs: panel.AllowIPs}, server, hasLDB())
+	file, err := panelFile(panel, server, hasLDB())
 	return append(files, file), err
 }
 
@@ -306,6 +310,7 @@ func panelUnits() ([]panelUnit, error) {
 		{name: "nginx.service"}, {name: "bulwarkcp-agent.service"}, {name: "bulwarkcp-api.socket"}, {name: "bulwarkcp-api.service"}, {name: "bulwarkcp-worker.service"},
 		{name: "bulwarkcp-update.service", idle: true}, {name: "bulwarkcp-restore.service", idle: true},
 		{name: render.LocalPortsUnit, guarded: true}, {name: render.FirewallUnit, idle: true, guarded: true}, {name: render.BlocksUnit, idle: true, guarded: true},
+		{name: render.VPNRulesUnit, optional: true, idle: true, guarded: true}, {name: render.VPNUnit, optional: true, idle: true, guarded: true},
 		{name: render.LDBSocket, optional: true}, {name: "crowdsec.service", optional: true}, {name: crowdsecBouncerUnit, optional: true}, {name: "fail2ban.service", optional: true},
 	}
 	for _, s := range databaseServers {

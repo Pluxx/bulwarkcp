@@ -110,7 +110,7 @@ func (a *Agent) PanelExpose(ctx context.Context, in ops.PanelExposeIn) (out ops.
 	if err != nil {
 		return out, err
 	}
-	file, err := render.Panel(in, server, exists(render.LDBVhost))
+	file, err := panelFile(in, server, exists(render.LDBVhost))
 	if err != nil {
 		return out, proto.Errorf("invalid", "%v", err)
 	}

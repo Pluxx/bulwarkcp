@@ -23,7 +23,6 @@ import (
 
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/fsx"
-	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/render"
 	"bulwarkcp/internal/sshlogin"
 )
@@ -79,6 +78,7 @@ func setup(ctx context.Context, args []string) error {
 		{"nginx", func() error { return setupNginx(ctx, server, ldb, *addLDB) }},
 		{"ssh folders of workspaces", closeKeyLinks},
 		{"rules for local ports", func() error { return setupLocalPorts(ctx) }},
+		{"VPN", func() error { setupVPN(ctx); return nil }},
 		{"CrowdSec", func() error { return setupCrowdSec(ctx) }},
 		{"fail2ban", func() error { return setupFail2ban(ctx) }},
 		{"packs", func() error { setupPacks(ctx); return nil }},
@@ -240,7 +240,7 @@ func setupNginx(ctx context.Context, server render.Server, ldb, openLDB bool) (e
 	}
 	files = append(files, unnamed)
 	if panel.Hostname != "" {
-		file, err := render.Panel(ops.PanelExposeIn{Hostname: panel.Hostname, Certificate: panel.Certificate, AllowIPs: panel.AllowIPs}, server, ldb)
+		file, err := panelFile(panel, server, ldb)
 		if err != nil {
 			return err
 		}

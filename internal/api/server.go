@@ -427,7 +427,7 @@ func (s *Server) mayDo(ctx context.Context, req *request, r *http.Request, opera
 var alwaysConfirmed = []string{
 	"TotpDisable", "NewRecoveryCodes", "DeletePasskey", "CreateToken", "InviteUser", "UpdateUser", "DeleteUser", "ResetSecondFactor",
 	"CreateAgent", "UpdateAgent", "CreateAgentToken", "ConnectAgent", "ChangeSSH",
-	"StartDriveSignIn", "OpenDrive",
+	"StartDriveSignIn", "OpenDrive", "SetVpn", "AddVpnDevice", "DeleteVpnDevice",
 }
 
 // recentlyConfirmed is also for operations that need a confirmation only in some cases.

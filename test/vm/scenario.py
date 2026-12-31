@@ -43,8 +43,8 @@ BASE = "http://localhost:8443"
 PASSWORD = "Correct-horse-battery-staple-1"
 
 
-def sh(*args, check=True, strip=True):
-    out = subprocess.run(args, check=check, capture_output=True, text=True).stdout
+def sh(*args, check=True, strip=True, input=None):
+    out = subprocess.run(args, check=check, capture_output=True, text=True, input=input).stdout
     return out.strip() if strip else out
 
 
@@ -4204,6 +4204,201 @@ def processes_end():
     assert main and "Restart the site" in end(main, want=409)["message"]
     noted = next(e for e in owner.call("GET", "/audit") if e["action"] == "EndProcess" and e["ok"])
     assert noted["detail"]["user"] == "s_door" and noted["detail"]["command"], noted
+
+
+class VPNClient:
+    """A device in a network namespace. It routes as the official apps do: only packets of WireGuard itself stay outside of the tunnel."""
+
+    def __init__(self, name, number):
+        self.name, self.outside = name, f"203.0.113.{number * 4 + 2}"
+        gate = f"203.0.113.{number * 4 + 1}"
+        sh("ip", "netns", "add", name)
+        sh("ip", "link", "add", f"v-{name}", "type", "veth", "peer", "name", "eth0", "netns", name)
+        sh("ip", "address", "add", f"{gate}/30", "dev", f"v-{name}")
+        sh("ip", "link", "set", f"v-{name}", "up")
+        for args in (("address", "add", f"{self.outside}/30", "dev", "eth0"), ("link", "set", "eth0", "up"), ("link", "set", "lo", "up"), ("route", "add", "default", "via", gate)):
+            sh("ip", "-n", name, *args)
+
+    def connect(self, file):
+        values = dict(line.split(" = ", 1) for line in file.splitlines() if " = " in line)
+        self.address = values["Address"].split("/")[0]
+        path = pathlib.Path(f"/run/{self.name}.wg")
+        path.touch(mode=0o600)
+        path.write_text("\n".join(line for line in file.splitlines() if not re.match("Address|DNS|MTU", line)) + "\n")
+        sh("ip", "-n", self.name, "link", "add", "wg0", "type", "wireguard")
+        self.run("wg", "setconf", "wg0", str(path))
+        path.unlink()
+        self.run("wg", "set", "wg0", "fwmark", "7")
+        for address in values["Address"].split(", "):
+            sh("ip", "-n", self.name, "address", "add", address, "dev", "wg0")
+        sh("ip", "-n", self.name, "link", "set", "wg0", "mtu", values["MTU"], "up")
+        for network in values["AllowedIPs"].split(", "):
+            sh("ip", "-n", self.name, "-6" if ":" in network else "-4", "route", "add", network, "dev", "wg0", "table", "7")
+        for family in ("-4", "-6"):
+            sh("ip", "-n", self.name, family, "rule", "add", "not", "fwmark", "7", "table", "7")
+
+    def run(self, *args, check=True):
+        return sh("ip", "netns", "exec", self.name, *args, check=check)
+
+    def code(self, url, *more):
+        """The status, or 000 for no answer, and whether that came at once."""
+        begin = time.time()
+        got = self.run("curl", "-sk", "-m", "4", "-o", "/dev/null", "-w", "%{http_code}", *more, url, check=False)
+        return got, time.time() - begin < 2
+
+    def close(self):
+        sh("ip", "netns", "delete", self.name, check=False)
+        sh("ip", "link", "delete", f"v-{self.name}", check=False)
+
+
+@contextlib.contextmanager
+def listening_at(*command, port):
+    """A small web server that tells who asks."""
+    code = ("import http.server,sys\nclass H(http.server.BaseHTTPRequestHandler):\n def do_GET(s):\n  s.send_response(200);s.end_headers();s.wfile.write(s.client_address[0].encode())\n"
+            " def log_message(s,*a):pass\nhttp.server.ThreadingHTTPServer(('0.0.0.0',int(sys.argv[1])),H).serve_forever()")
+    server = subprocess.Popen([*command, "python3", "-c", code, str(port)])
+    time.sleep(1)
+    try:
+        yield
+    finally:
+        server.kill()
+        server.wait()
+
+
+def panel_named(name, networks):
+    """Changes the address of the panel, which ends all sessions."""
+    job = owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"hostname": name, "panel_ips": networks})["job_id"]
+    until(lambda: owner.call("GET", "/session")["state"] != "full" or owner.call("GET", f"/jobs/{job}")["job"]["state"] in ("done", "failed"))
+    if owner.call("GET", "/session")["state"] != "full":
+        owner.call("POST", "/login", {"email": "owner@example.com", "password": PASSWORD})
+        time.sleep(31 - time.time() % 30)  # a code works once
+        owner.call("POST", "/login/totp", {"code": totp(owner.secret)})
+    until(lambda: owner.call("GET", f"/jobs/{job}")["job"]["state"] in ("done", "failed"))
+    assert owner.call("GET", f"/jobs/{job}")["job"]["state"] == "done", owner.call("GET", f"/jobs/{job}")
+
+
+def vpn_device(name, everything):
+    added = owner.call("POST", "/vpn/devices", {"name": name, "everything": everything})
+    until(lambda: owner.call("GET", f"/jobs/{added['job_id']}")["job"]["state"] in ("done", "failed"))
+    state = owner.call("GET", f"/jobs/{added['job_id']}")
+    assert state["job"]["state"] == "done", state
+    return added
+
+
+@extra
+def vpn():
+    """ADR 052 with the real kernel. Network namespaces are the devices and the internet."""
+    forwarding = lambda name: pathlib.Path(f"/proc/sys/net/ipv4/conf/{name}/forwarding").read_text().strip()
+    shared = pathlib.Path("/proc/sys/net/ipv4/ip_forward").read_text().strip() == "1"  # Docker of an earlier scenario
+    settings = lambda **more: {"port": 51820, "internet": False, "panel": True, "dns": "9.9.9.9", "endpoint": "203.0.113.41"} | more
+    clients = []
+    panel = ["--resolve", "panel.test:443:203.0.113.41"]
+    try:
+        world, phone, laptop = (clients.append(VPNClient(name, number)) or clients[-1] for name, number in (("world", 8), ("phone", 10), ("laptop", 12)))
+        sh("ip", "-n", "world", "address", "add", "192.0.2.10/32", "dev", "lo")
+        sh("ip", "-n", "world", "address", "add", "192.168.77.7/32", "dev", "lo")
+        sh("ip", "route", "add", "192.168.77.7/32", "via", world.outside)
+        sh("ip", "route", "add", "default", "via", world.outside, "metric", "1")
+        before = forwarding("v-world")
+
+        sh("openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "30", "-subj", "/CN=panel.test",
+           "-addext", "subjectAltName=DNS:panel.test", "-keyout", "/root/vpn.key", "-out", "/root/vpn.crt")
+        owner.job("POST", "/certificates/upload", {"name": "vpn", "certificate_pem": open("/root/vpn.crt").read(), "key_pem": open("/root/vpn.key").read()})
+        panel_named("panel.test", ["198.51.100.1/32"])  # nobody
+
+        owner.job("PUT", "/features/vpn", {"enabled": True}, timeout=600)
+        assert sh("systemctl", "is-enabled", "bulwarkcp-vpn.service") == "enabled" and "wg-quick@" not in sh("systemctl", "list-units", "--no-legend", "wg-quick@*")
+        owner.job("PUT", "/vpn", settings())
+        added = vpn_device("Phone", False)
+        assert "PrivateKey" in added["config"] and added["qr_svg"].startswith("<svg")
+        phone.connect(added["config"])
+        second = vpn_device("Laptop", False)
+        laptop.connect(second["config"])
+
+        # The panel: open for devices, closed for the rest of the world.
+        until(lambda: phone.run("ping", "-c1", "-W1", "10.77.0.1", check=False).count(" 0% packet loss"), 20)
+        state = owner.call("GET", "/vpn")
+        assert state["up"] and not state["warnings"] and all(d["handshake_at"] for d in state["devices"] if d["name"] == "Phone"), state
+        assert "203.0.113.42" not in json.dumps(state), "the address of a device is shown"
+        assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403") and world.code("https://panel.test/", *panel)[0] == "403"
+        assert "quic" not in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()
+
+        # Nobody opens a connection to a device: no site, no neighbour, no other device.
+        with listening_at("ip", "netns", "exec", "phone", port=8099):
+            knock = ["curl", "-s", "-m", "3", "http://10.77.0.2:8099/"]
+            assert phone.run("curl", "-s", "-m", "3", "http://127.0.0.1:8099/") == "127.0.0.1"
+            assert sh("runuser", "-u", "s_alpha", "--", *knock, check=False) == "" == sh(*knock, check=False), "a site reached a phone"
+            assert laptop.run(*knock, check=False) == "" == world.run(*knock, check=False)
+
+        # Without the firewall of the panel, the VPN opens nothing more.
+        with listening_at(port=8098):
+            assert phone.code("http://10.77.0.1:8098/")[0] == "000"
+            sh("systemctl", "disable", "bulwarkcp-firewall.service")
+            sh("systemctl", "restart", "nftables.service")
+            try:
+                assert "policy drop" not in sh("nft", "list", "ruleset") and "bcp-vpn" not in sh("nft", "list", "set", "inet", "bulwarkcp_vpn", "firewall")
+                assert world.code("http://203.0.113.33:8098/")[0] == "200", "the firewall is still on"
+                for url in ("http://10.77.0.1:8098/", "http://203.0.113.41:8098/", "http://10.77.0.1:3306/"):
+                    assert phone.code(url) == ("000", True), url
+                assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403")
+            finally:
+                sh("systemctl", "enable", "bulwarkcp-firewall.service")
+                sh("systemctl", "restart", "nftables.service")
+        assert "bcp-vpn" in sh("nft", "list", "set", "inet", "bulwarkcp_vpn", "firewall") and "policy drop" in sh("nft", "list", "ruleset")
+        assert re.search(r"udp dport 51820 accept", sh("nft", "list", "table", "inet", "bulwarkcp"))
+
+        # An address of the VPN that comes in elsewhere gets no further than the first rule.
+        sh("nft", "-f", "-", input="""table inet spoof {
+            chain first { type filter hook prerouting priority -301; iifname "v-world" ip saddr 10.77.0.0/24 counter; }
+            chain after { type filter hook prerouting priority -299; iifname "v-world" ip saddr 10.77.0.0/24 counter; } }""")
+        sh("ip", "-n", "world", "address", "add", "10.77.0.9/32", "dev", "lo")
+        world.run("ping", "-c2", "-W1", "-I", "10.77.0.9", "203.0.113.33", check=False)
+        first, after = (int(n) for n in re.findall(r"counter packets (\d+)", sh("nft", "list", "table", "inet", "spoof")))
+        sh("nft", "delete", "table", "inet", "spoof")
+        assert first > 0 and after == 0, (first, after)
+
+        # A device that is deleted is out at once, and the others stay.
+        owner.job("DELETE", f"/vpn/devices/{second['id']}")
+        assert laptop.code("https://panel.test/", *panel)[0] == "000" and "10.77.0.3" not in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()
+        assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403")
+        sh("ip", "-n", "laptop", "link", "delete", "wg0")
+        for family in ("-4", "-6"):
+            sh("ip", "-n", "laptop", family, "rule", "delete", "not", "fwmark", "7", "table", "7")
+
+        # The internet, for those who may.
+        assert forwarding("v-world") == before
+        owner.job("PUT", "/vpn", settings(internet=True))
+        laptop.connect(vpn_device("Laptop", True)["config"])
+        with listening_at("ip", "netns", "exec", "world", port=8097):
+            assert laptop.run("curl", "-s", "-m", "5", "http://192.0.2.10:8097/", check=False) == "203.0.113.33", "not through the server"
+            assert laptop.code("http://192.168.77.7:8097/") == ("000", True), "a private network is open"
+            assert laptop.code("http://[2001:db8::7]:8097/") == ("000", True), "IPv6 isn't refused at once"
+            assert forwarding("v-world") == "1" and forwarding("v-phone") == ("1" if shared else "0")
+            sh("systemctl", "reload", "nftables.service")
+            assert laptop.run("curl", "-s", "-m", "5", "http://192.0.2.10:8097/", check=False) == "203.0.113.33", "not after a reload"
+            owner.job("PUT", "/vpn", settings())
+            assert laptop.code("http://192.0.2.10:8097/")[0] == "000" and forwarding("v-world") == before
+
+        # Off leaves nothing. The key goes with the last device.
+        owner.job("PUT", "/features/vpn", {"enabled": False})
+        assert not pathlib.Path("/sys/class/net/bcp-vpn").exists() and "bulwarkcp_vpn" not in sh("nft", "list", "ruleset") and "51820" not in sh("nft", "list", "ruleset")
+        assert "10.77.0.0/24" not in sh("ip", "rule") and not list(pathlib.Path("/etc/systemd/system").rglob("*bulwarkcp-vpn*"))
+        assert forwarding("v-world") == before and "10.77." not in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()
+        key = pathlib.Path("/etc/bulwarkcp/vpn/server.json")
+        assert key.stat().st_mode & 0o777 == 0o600 and not key.with_name("state.json").exists()
+        owner.job("PUT", "/features/vpn", {"enabled": True})
+        until(lambda: phone.code("https://panel.test/", *panel)[0] not in ("000", "403"), 30)  # the same file
+        for device in owner.call("GET", "/vpn")["devices"]:
+            owner.job("DELETE", f"/vpn/devices/{device['id']}")
+        owner.job("PUT", "/features/vpn", {"enabled": False})
+        assert not key.parent.exists()
+    finally:
+        sh("ip", "route", "delete", "default", "metric", "1", check=False)
+        for client in clients:
+            client.close()
+        panel_named("", [])
+        for name in ("vpn.key", "vpn.crt"):
+            pathlib.Path("/root", name).unlink(missing_ok=True)
 
 
 @step

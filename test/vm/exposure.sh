@@ -24,9 +24,11 @@ bulwarkcp-api-port.service      9.6
 bulwarkcp-firewall.service      9.5
 bulwarkcp-blocks.service        9.5
 bulwarkcp-local-ports.service   9.5
+bulwarkcp-vpn-rules.service     9.5
+bulwarkcp-vpn.service           6.5
 bulwarkcp-ssh-revert.service    9.6
 '
-# api-port only runs /usr/bin/true. The last four load rules at the start of the server or undo a change, and end again.
+# api-port only runs /usr/bin/true. The last ones load rules at the start of the server, bring up the VPN or undo a change, and end again.
 
 # Protocol, address and port, programs that may hold it. "?" in front: may be missing, because systems differ.
 ports='

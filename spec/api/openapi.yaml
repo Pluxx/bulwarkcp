@@ -11917,7 +11917,7 @@ components:
         panel: {type: boolean, description: Devices reach the panel}
         panel_possible: {type: boolean, description: The panel is published at an address}
         dns: {type: string}
-        endpoint: {type: string, description: Name or address that devices connect to}
+        endpoint: {type: string, description: 'Name or address that devices connect to. Empty: the panel knows none'}
         up: {type: boolean}
         current: {type: integer, format: int64, description: 'Device through which this request came; 0: none'}
         warnings: {type: array, items: {type: string, enum: [forward_dropped, port_closed, network_taken, other_route]}}
@@ -11930,7 +11930,7 @@ components:
         internet: {type: boolean}
         panel: {type: boolean}
         dns: {type: string, maxLength: 100, description: 'Up to two addresses, separated by a comma'}
-        endpoint: {type: string, minLength: 1, maxLength: 253}
+        endpoint: {type: string, maxLength: 253, description: 'Empty: the name of the panel, else the public address of the server'}
     VpnDevice:
       type: object
       required: [id, name, address, everything, created_at, handshake_at, received, sent]

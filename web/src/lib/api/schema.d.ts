@@ -9332,7 +9332,7 @@ export interface components {
             /** @description The panel is published at an address */
             panel_possible: boolean;
             dns: string;
-            /** @description Name or address that devices connect to */
+            /** @description Name or address that devices connect to. Empty: the panel knows none */
             endpoint: string;
             up: boolean;
             /**
@@ -9349,6 +9349,7 @@ export interface components {
             panel: boolean;
             /** @description Up to two addresses, separated by a comma */
             dns: string;
+            /** @description Empty: the name of the panel, else the public address of the server */
             endpoint: string;
         };
         VpnDevice: {

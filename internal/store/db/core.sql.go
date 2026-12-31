@@ -183,7 +183,7 @@ func (q *Queries) ClaimJob(ctx context.Context, now int64) (Job, error) {
 
 const claimUrgentJob = `-- name: ClaimUrgentJob :one
 UPDATE jobs SET state = 'running', started_at = ?1 WHERE id = (
-    SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= ?1 AND j.kind IN ('system.ping', 'system.reboot_check', 'alert.notify')
+    SELECT j.id FROM jobs j WHERE j.state = 'queued' AND j.run_after <= ?1 AND j.kind IN ('system.ping', 'system.reboot_check', 'alert.notify', 'vpn.apply')
       AND (j.lock_key = '' OR NOT EXISTS (
         SELECT 1 FROM jobs o WHERE o.lock_key = j.lock_key AND (o.state = 'running' OR (o.state = 'queued' AND o.id < j.id AND o.run_after <= ?1))))
     ORDER BY j.id LIMIT 1) RETURNING id, kind, title, args_enc, state, lock_key, site_id, stack_id, user_id, actor, error, result, cancel, run_after, created_at, started_at, finished_at, pushed

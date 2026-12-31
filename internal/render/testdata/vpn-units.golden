@@ -1,0 +1,53 @@
+===== /etc/systemd/system/bulwarkcp-vpn-rules.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# In /etc like the other units of the server's protection. It is there only while there is a VPN.
+[Unit]
+Description=BulwarkCP rules for the VPN
+DefaultDependencies=no
+After=local-fs.target nftables.service
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft
+
+[Install]
+WantedBy=multi-user.target
+===== /etc/systemd/system/bulwarkcp-vpn.service -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# No process stays: this brings up the interface of the kernel from the agent's own record.
+[Unit]
+Description=BulwarkCP VPN
+# The interface with the default route has to be there. The rules decide who gets through, so nothing starts without them.
+Requires=bulwarkcp-vpn-rules.service
+After=network-online.target bulwarkcp-vpn-rules.service bulwarkcp-firewall.service
+Wants=network-online.target
+StartLimitIntervalSec=5min
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/bulwarkcp/bulwarkcp-agent vpn-up
+# While the server starts, the port or the address can be missing for a moment.
+Restart=on-failure
+RestartSec=10
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/bulwarkcp/firewall /run
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+===== /etc/systemd/system/nftables.service.d/40-bulwarkcp-vpn.conf -rw-r--r--
+# Managed by BulwarkCP; changes are overwritten.
+# nftables.service clears all tables each time it starts, reloads or stops. "firewall-again" comes after this and looks at the firewall.
+[Service]
+ExecStartPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft
+ExecReload=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft
+ExecStopPost=-/usr/sbin/nft -f /etc/bulwarkcp/firewall/vpn.nft

@@ -48,6 +48,13 @@ func startFirewall(ctx context.Context, p *panel, agent *ops.Client) (string, er
 	if err != nil {
 		return "", err
 	}
+	port, err := jobs.VPNPort(ctx, p.st.Queries)
+	if err != nil {
+		return "", err
+	}
+	if port != 0 { // the agent opens it by itself
+		rules = append(rules, db.FirewallRule{Port: int64(port), Protocol: "udp"})
+	}
 	if doubt := lockOut(ssh, rules, metrics.Listeners("/"), metrics.ConnectedPorts("/"), hasVPN("/")); doubt != "" {
 		return "The firewall is off: " + doubt + " " + useThePage, nil
 	}

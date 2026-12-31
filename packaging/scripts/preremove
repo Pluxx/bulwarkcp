@@ -6,6 +6,13 @@ if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
     systemctl disable --quiet bulwarkcp-update bulwarkcp-restore || true
     # Nobody else would end a recording of slow queries and put the settings of the database servers back.
     /usr/lib/bulwarkcp/bulwarkcp-agent slow-end || true
+    # The VPN is the way to the panel. Its record stays, so that installing the package again brings it back.
+    if [ -e /etc/bulwarkcp/vpn/state.json ]; then
+        systemctl disable --quiet --now bulwarkcp-vpn.service bulwarkcp-vpn-rules.service || true
+        /usr/lib/bulwarkcp/bulwarkcp-agent vpn-down || true
+        rm -f /etc/systemd/system/bulwarkcp-vpn.service /etc/systemd/system/bulwarkcp-vpn-rules.service
+        rm -f /etc/systemd/system/nftables.service.d/40-bulwarkcp-vpn.conf
+    fi
     # Packs need the panel, so apt has removed them already. Only their sockets are left.
     for unit in /etc/systemd/system/bulwarkcp-pack-*.socket; do
         [ ! -e "$unit" ] || systemctl disable --quiet --now "${unit##*/}" || true

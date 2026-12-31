@@ -19,7 +19,7 @@ func TestWorkspacesAreTenants(t *testing.T) {
 	if err != nil || len(all) != 2 || !all[0].workspace || all[0].String() != "the workspace demo" {
 		t.Fatalf("%+v, %v", all, err)
 	}
-	rules := localPorts(portClaims{}, all, nil)
+	rules := localPorts(portClaims{}, all, nil, 0)
 	if !reflect.DeepEqual(rules.Workspaces, []int{65600}) || len(rules.Sites) != 1 {
 		t.Errorf("%+v", rules)
 	}

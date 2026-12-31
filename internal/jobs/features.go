@@ -109,6 +109,8 @@ func switchOff(ctx context.Context, r *Run, name string) error {
 		if err := switchOffQuota(ctx, r); err != nil {
 			return err
 		}
+	case vpnFeature:
+		return switchOffVPN(ctx, r)
 	}
 	return SwitchOff(context.WithoutCancel(ctx), r.Store, name)
 }
@@ -138,6 +140,9 @@ func switchOn(ctx context.Context, r *Run, name string) error {
 		if err := switchOnMail(ctx, r); err != nil {
 			return err
 		}
+	}
+	if name == vpnFeature {
+		return switchOnVPN(ctx, r)
 	}
 	if name == quotaFeature {
 		if err := switchOnQuota(ctx, r); err != nil {

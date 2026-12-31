@@ -46,6 +46,8 @@ var (
 	Rmmod           = Bin{"/usr/sbin/rmmod"}
 	Modprobe        = Bin{"/usr/sbin/modprobe"}
 	Nft             = Bin{"/usr/sbin/nft"}
+	IP              = Bin{"/usr/bin/ip"}
+	Wg              = Bin{"/usr/bin/wg"}
 	AptGet          = Bin{"/usr/bin/apt-get"}
 	AptMark         = Bin{"/usr/bin/apt-mark"}
 	Timedatectl     = Bin{"/usr/bin/timedatectl"}
