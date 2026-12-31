@@ -328,12 +328,15 @@ func (s *Server) keepWayIn(ctx context.Context, in *apigen.PanelSettings) error 
 	if in.Hostname == "" {
 		return badInput("hostname", "You are using this name right now. Open the panel through an SSH tunnel at http://localhost:8443 first, then remove it.")
 	}
-	device, err := s.panelOpensThroughVPN(ctx)
+	device, open, err := s.panelThroughVPN(ctx)
 	if err != nil {
 		return err
 	}
 	address, err := netip.ParseAddr(req.client.IP)
-	if err != nil || !device && !slices.ContainsFunc(in.PanelIps, func(n string) bool { return sourceContains(n, address) }) {
+	if err == nil && !device { // a larger network in the list never opens the panel for a device
+		open = slices.ContainsFunc(in.PanelIps, func(n string) bool { return sourceContains(n, address) })
+	}
+	if err != nil || !open {
 		return badInput("panel_ips", "Your own address %s isn't in this list, so you would lock yourself out. Add it first.", req.client.IP)
 	}
 	if target, err := netip.ParseAddr(in.Hostname); err == nil && target.Is4() != address.Unmap().Is4() {
@@ -390,7 +393,7 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 			return nil, err
 		}
 	}
-	var jobID, protocols int64
+	var jobID, protocols, forVPN int64
 	err = s.Store.Tx(ctx, func(q *db.Queries) error {
 		if err := languages.Save(ctx, q, *next.Languages); err != nil {
 			return err
@@ -425,6 +428,13 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 				return err
 			}
 		}
+		// Devices reach the server at these addresses, see jobs.VPNAddresses.
+		if features.EnabledIn(ctx, q, "vpn") && !slices.Equal(jobs.MappedForVPN(*old.ServerIps), jobs.MappedForVPN(*next.ServerIps)) {
+			forVPN, err = s.enqueueIn(ctx, q, jobs.VPNSpec("Change the VPN", jobs.VPNArgs{}))
+			if err != nil {
+				return err
+			}
+		}
 		// Compared with what works now, so saving again repeats a failed attempt.
 		if next.Hostname == applied.Hostname && (next.Hostname == "" || slices.Equal(next.PanelIps, applied.AllowIPs)) {
 			return nil
@@ -441,13 +451,12 @@ func (s *Server) UpdateSettings(ctx context.Context, in apigen.UpdateSettingsReq
 	}
 	// The change is stored already, so a lost event is no reason to report a failure.
 	_ = s.tellPages(ctx)
-	if protocols != 0 {
-		s.announce(ctx, protocols)
+	for _, id := range []int64{protocols, forVPN, jobID} {
+		if id != 0 {
+			s.announce(ctx, id)
+		}
 	}
-	if jobID != 0 {
-		s.announce(ctx, jobID)
-	}
-	if jobID = cmp.Or(jobID, protocols); jobID != 0 {
+	if jobID = cmp.Or(jobID, protocols, forVPN); jobID != 0 {
 		return apigen.UpdateSettings200JSONResponse{JobID: &jobID}, nil
 	}
 	return apigen.UpdateSettings200JSONResponse{}, nil

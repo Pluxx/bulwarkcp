@@ -18,7 +18,7 @@ func TestVPNFiles(t *testing.T) {
 	golden(t, "vpn-units", units)
 	for name, in := range map[string]VPNRules{
 		"vpn-server-only": {Network: vpnNetwork, SSH: []int{22}},
-		"vpn-internet":    {Network: vpnNetwork, Everything: []int{7, 2}, SSH: []int{222, 22, 443}, Uplink: "eth0", Mapped: []netip.Addr{netip.MustParseAddr("9.9.9.10")}},
+		"vpn-internet":    {Network: vpnNetwork, Everything: []int{7, 2}, SSH: []int{222, 22, 443}, Uplinks: []string{"eth0", "_wan0"}, Mapped: []netip.Addr{netip.MustParseAddr("9.9.9.10")}},
 		"vpn-with-docker": {Network: vpnNetwork, Everything: []int{2}},
 	} {
 		file, err := VPNRulesFile(in)
@@ -62,9 +62,9 @@ func TestVPNRulesRefuseNonsense(t *testing.T) {
 		"port":              {Network: vpnNetwork, SSH: []int{0}},
 		"a private address": {Network: vpnNetwork, Mapped: []netip.Addr{netip.MustParseAddr("10.0.0.5")}},
 		"an IPv6 address":   {Network: vpnNetwork, Mapped: []netip.Addr{netip.MustParseAddr("2a01:4f8::1")}},
-		"a quote":           {Network: vpnNetwork, Uplink: `eth0" accept`},
-		"all interfaces":    {Network: vpnNetwork, Uplink: "eth*"},
-		"a new line":        {Network: vpnNetwork, Uplink: "eth0\n"},
+		"a quote":           {Network: vpnNetwork, Uplinks: []string{`eth0" accept`}},
+		"all interfaces":    {Network: vpnNetwork, Uplinks: []string{"eth*"}},
+		"a new line":        {Network: vpnNetwork, Uplinks: []string{"eth0\n"}},
 	} {
 		if file, err := VPNRulesFile(in); err == nil {
 			t.Errorf("%s was accepted:\n%s", name, file.Content)
@@ -121,8 +121,23 @@ func TestVPNPortIsKeptFree(t *testing.T) {
 	}
 }
 
+// nginx takes the first line that fits: a larger network in the list must not let in a device that may not.
+func TestPanelIsClosedForTheVPN(t *testing.T) {
+	in := ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel", AllowIPs: []string{"10.0.0.0/8"}}
+	for want, devices := range map[string]PanelVPN{
+		"\n    allow 10.0.0.0/8;\n    deny all;":                                                        {},
+		"\n    deny 10.77.0.0/24;\n    allow 10.0.0.0/8;\n    deny all;":                                {Network: vpnNetwork},
+		"\n    allow 10.77.0.2;\n    deny 10.77.0.0/24;\n    allow 10.0.0.0/8;\n    deny all;\n    add": {Network: vpnNetwork, Devices: []string{"10.77.0.2"}},
+	} {
+		file, err := Panel(in, devices, Server{User: "www-data"}, true)
+		if err != nil || !strings.Contains(file.Content, want) || strings.Count(file.Content, "deny 10.77") != strings.Count(want, "deny 10.77")*2 {
+			t.Errorf("%v: %v\n%s", devices, err, file.Content)
+		}
+	}
+}
+
 func TestPanelHasNoHTTP3(t *testing.T) {
-	file, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel"}, Server{User: "www-data", IPv6: true, HTTP3: true}, true)
+	file, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel"}, PanelVPN{}, Server{User: "www-data", IPv6: true, HTTP3: true}, true)
 	if err != nil || strings.Contains(file.Content, "quic") {
 		t.Errorf("%v\n%s", err, file.Content)
 	}

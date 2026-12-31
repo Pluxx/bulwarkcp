@@ -38,6 +38,12 @@ test('the first device: a code to scan, the word when it connects, and the key i
   await expect(device(page, 'Work phone')).toContainText(/Connected.*All traffic.*2 MiB transferred/s);
 });
 
+test('behind a router the page says what devices reach at the public address', async ({ page, start }) => {
+  await start({ vpn: 'mapped' });
+  await page.goto('/security/vpn');
+  await expect(page.getByText('at 9.9.9.10, too (ports 80, 443 and 844). For SSH they use 10.77.0.1.')).toBeVisible();
+});
+
 test('the key is only in the file, and closing asks until somebody has it', async ({ page, start }) => {
   await start();
   await page.goto('/security/vpn');

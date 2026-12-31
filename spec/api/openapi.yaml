@@ -11911,7 +11911,7 @@ components:
         when: {type: string, minLength: 1, maxLength: 300, description: When to ask it}
     Vpn:
       type: object
-      required: [network, port, internet, panel, panel_possible, dns, endpoint, up, current, warnings, devices]
+      required: [network, port, internet, panel, panel_possible, dns, endpoint, mapped, up, current, warnings, devices]
       properties:
         network: {type: string}
         port: {type: integer}
@@ -11920,6 +11920,7 @@ components:
         panel_possible: {type: boolean, description: The panel is published at an address}
         dns: {type: string}
         endpoint: {type: string, description: 'Name or address that devices connect to. Empty: the panel knows none'}
+        mapped: {type: array, items: {type: string}, description: 'Public addresses in front of this server whose ports 80, 443 and 844 devices reach through the VPN'}
         up: {type: boolean}
         current: {type: integer, format: int64, description: 'Device through which this request came; 0: none'}
         warnings: {type: array, items: {type: string, enum: [forward_dropped, port_closed, network_taken, other_route, address_unknown]}}

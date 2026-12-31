@@ -152,6 +152,20 @@ func TestVPNDeviceIsDeletedOnlyWhenItIsOut(t *testing.T) {
 	if rows, _ := r.Store.ListVpnDevices(ctx); len(rows) != 2 {
 		t.Error("a device that is still let in is missing in the list")
 	}
+	// It is out, although the rest doesn't work. That excuses no other change.
+	agent.on("vpn.apply", func(map[string]any) (any, error) {
+		return nil, proto.Errorf(ops.CodeOthersOut, "no way to the internet")
+	})
+	tablet := addDevice(t, r, "tablet", 4)
+	if err := changeVPN(ctx, r, VPNArgs{}); err == nil {
+		t.Error("a failed change passes for a deleted device")
+	}
+	if err := changeVPN(ctx, r, VPNArgs{Remove: tablet}); err != nil || !strings.Contains(strings.Join(r.lines, "\n"), "no way to the internet") {
+		t.Error(err, r.lines)
+	}
+	if rows, _ := r.Store.ListVpnDevices(ctx); len(rows) != 2 {
+		t.Error("a lost device stays in the list")
+	}
 	agent.on("vpn.apply", func(in map[string]any) (any, error) {
 		if list := in["devices"].([]any); len(list) != 1 || list[0].(map[string]any)["preshared_key"] != wgKey("secret-laptop") {
 			t.Error(list)
@@ -238,12 +252,21 @@ func TestPanelStaysClosedForTheVPN(t *testing.T) {
 
 func TestVPNKnowsMappedAddresses(t *testing.T) {
 	r, agent := vpnRun(t)
-	setJSON(t, r, SettingServerIPs, `["9.9.9.10","2a01:4f8::1","9.9.9.10"]`)
+	setJSON(t, r, SettingServerIPs, `["9.9.9.10","2a01:4f8::1","9.9.9.10","10.0.0.5"]`)
 	if err := switchOn(t.Context(), r, vpnFeature); err != nil {
 		t.Fatal(err)
 	}
 	if got := agent.inputs("vpn.apply", "addresses"); len(got) != 1 || !reflect.DeepEqual(got[0], []any{"9.9.9.10"}) {
 		t.Error(got)
+	}
+	setJSON(t, r, SettingServerIPs, `[]`)
+	setJSON(t, r, SettingLookUpAddress, "1")
+	setJSON(t, r, settingLookedUpIP, "9.9.9.10")
+	if got, err := VPNAddresses(t.Context(), r.Store); err != nil || len(got) != 0 {
+		t.Error("nobody has checked that this one belongs here:", got, err)
+	}
+	if got := MappedForVPN([]string{"1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4"}); len(got) != 3 {
+		t.Error("more than the agent takes:", got)
 	}
 }
 

@@ -25,8 +25,7 @@ table inet bulwarkcp_vpn {
 	# These addresses lead to this server but aren't on it. Sent on, a packet would come back from the provider as a stranger's, if at all.
 	chain mapped {
 		type nat hook prerouting priority dstnat; policy accept;
-		iifname "{{.Interface}}" ip daddr { {{.Mapped}} } tcp dport { {{.Ports}} } dnat ip to {{.Server}}
-		iifname "{{.Interface}}" ip daddr { {{.Mapped}} } udp dport 443 dnat ip to {{.Server}}
+		iifname "{{.Interface}}" ip daddr { {{.Mapped}} } tcp dport { 80, 443, {{.LDB}} } dnat ip to {{.Server}}
 	}
 {{- end}}
 	chain input {
@@ -61,12 +60,12 @@ table inet bulwarkcp_vpn {
 {{- end}}
 		iifname "{{.Interface}}" goto onwards
 		oifname "{{.Interface}}" goto back
-{{- if .Uplink}}
-		iifname "{{.Uplink}}" meta nfproto ipv4 goto alone
+{{- if .Uplinks}}
+		iifname { {{.Uplinks}} } meta nfproto ipv4 goto alone
 {{- end}}
 	}
-{{- if .Uplink}}
-	# Forwarding is on for this interface because of the VPN alone, so nobody else's packets pass that didn't before. Docker and others may
+{{- if .Uplinks}}
+	# Forwarding is on for these interfaces because of the VPN alone, so nobody else's packets pass that didn't before. Docker and others may
 	# start later: their answers and published ports go on.
 	chain alone {
 		ct direction reply accept

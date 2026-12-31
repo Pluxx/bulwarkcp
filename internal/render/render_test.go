@@ -194,7 +194,7 @@ func TestSharedFiles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		panel, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel", AllowIPs: []string{"10.8.0.0/24"}}, server, true)
+		panel, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel", AllowIPs: []string{"10.8.0.0/24"}}, PanelVPN{}, server, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -203,7 +203,7 @@ func TestSharedFiles(t *testing.T) {
 	if sshd, err := SSHD(false); err != nil || strings.Contains(sshd.Content, "webspace") || !strings.HasSuffix(sshd.Content, "\nMatch all\n") {
 		t.Errorf("without shells: %v\n%s", err, sshd.Content)
 	}
-	panel, _ := Panel(ops.PanelExposeIn{Hostname: "panel.example.com"}, ubuntu, false)
+	panel, _ := Panel(ops.PanelExposeIn{Hostname: "panel.example.com"}, PanelVPN{}, ubuntu, false)
 	if strings.Contains(panel.Content, "844 ssl") {
 		t.Error("LDB is exposed although it is not set up")
 	}
@@ -211,7 +211,7 @@ func TestSharedFiles(t *testing.T) {
 
 // Every other path is cut off after a minute without output.
 func TestPanelLeavesTerminalsOpen(t *testing.T) {
-	panel, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com"}, ubuntu, false)
+	panel, err := Panel(ops.PanelExposeIn{Hostname: "panel.example.com"}, PanelVPN{}, ubuntu, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestPanelLeavesTerminalsOpen(t *testing.T) {
 func TestPanelAtAddress(t *testing.T) {
 	for address, name := range map[string]string{"203.0.113.5": `server_name "203.0.113.5";`, "2001:db8::5": `server_name "[2001:db8::5]";`} {
 		in := ops.PanelExposeIn{Hostname: address, Certificate: "address", AllowIPs: []string{"10.8.0.0/24"}}
-		panel, err := Panel(in, ubuntu, true)
+		panel, err := Panel(in, PanelVPN{}, ubuntu, true)
 		if err != nil || strings.Count(panel.Content, name) != 2 {
 			t.Errorf("%s: %v\n%s", address, err, panel.Content)
 		}

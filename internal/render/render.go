@@ -485,15 +485,21 @@ func DefaultTLS(in ops.PanelExposeIn) (File, error) {
 	return File{Path: ConfigDir + "nginx/default-tls.conf", Content: content, Mode: 0o644}, err
 }
 
+// PanelVPN: the devices come before the network that is closed, and that before the list, which can have a larger network around both.
+type PanelVPN struct {
+	Network netip.Prefix // invalid: there is no VPN
+	Devices []string     // that may open the panel
+}
+
 // Panel exposes the panel, and LDB if it is set up, on a hostname or an IP address.
-func Panel(in ops.PanelExposeIn, s Server, ldb bool) (File, error) {
+func Panel(in ops.PanelExposeIn, devices PanelVPN, s Server, ldb bool) (File, error) {
 	name := in.Hostname
 	if ip, err := netip.ParseAddr(name); err == nil && ip.Is6() {
 		name = "[" + name + "]" // as in the Host header
 	}
 	s.HTTP3 = false // who may open the panel goes by address, and a connection of QUIC may change its address later
 	content, err := execute("panel.tmpl", map[string]any{
-		"Server": s, "Name": name, "CertDir": ConfigDir + "certs/" + in.Certificate, "AllowIPs": in.AllowIPs, "LDB": ldb,
+		"Server": s, "Name": name, "CertDir": ConfigDir + "certs/" + in.Certificate, "AllowIPs": in.AllowIPs, "VPN": devices, "LDB": ldb,
 	})
 	return File{Path: PanelPath, Content: content, Mode: 0o600}, err
 }

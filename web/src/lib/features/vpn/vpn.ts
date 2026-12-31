@@ -37,6 +37,9 @@ export async function changeVpn(change: Partial<VpnInput>, onaccepted?: () => vo
   await vpnJob(ok(api.PUT('/vpn', { body: { ...inputOf(current), ...change } })), onaccepted);
 }
 
+/** The server is the first in its network, such as 10.77.0.0/24. */
+export const serverIn = (network: string): string => network.replace(/\.0\/24$/, '.1');
+
 const isIpv4 = (text: string): boolean => /^\d{1,3}(\.\d{1,3}){3}$/.test(text) && text.split('.').every((part) => Number(part) < 256);
 
 /** One or two IPv4 addresses as the server wants them; undefined when they are something else. */

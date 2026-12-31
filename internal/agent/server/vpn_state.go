@@ -114,33 +114,32 @@ func vpnPort() (int, error) {
 	return state.Port, nil
 }
 
-// vpnClients are the addresses of the devices, for the list of those who may open the panel.
-func vpnClients() (out []string, err error) {
-	state, err := readVPN()
-	if err != nil || state == nil {
-		return nil, err
-	}
+// panelVPN has the devices that may open the panel. The network is closed for the others as long as there is a key, also while the VPN is
+// off, so that nobody gets in while it is switched on.
+func panelVPN(open bool) (out render.PanelVPN, err error) {
 	server, err := readVPNServer()
 	if err != nil || server == nil {
-		return nil, err
+		return out, err
+	}
+	out.Network = server.Network
+	state, err := readVPN()
+	if err != nil || state == nil || !open {
+		return out, err
 	}
 	for _, d := range state.Devices {
-		out = append(out, vpn.Address(server.Network, d.Host).String())
+		out.Devices = append(out.Devices, vpn.Address(server.Network, d.Host).String())
 	}
 	return out, nil
 }
 
 // panelFile adds the devices of the VPN to the addresses that may open the panel, if they may. They are never part of that list itself,
-// so that it can't get empty when they go.
+// so that it can't get empty when they go. A larger network in the list, such as 10.0.0.0/8, doesn't let them in.
 func panelFile(in ops.PanelExposeIn, server render.Server, ldb bool) (render.File, error) {
-	if in.Vpn {
-		devices, err := vpnClients()
-		if err != nil {
-			return render.File{}, fmt.Errorf("read the devices of the VPN: %w", err)
-		}
-		in.AllowIPs = append(append([]string{}, in.AllowIPs...), devices...)
+	devices, err := panelVPN(in.Vpn)
+	if err != nil {
+		return render.File{}, fmt.Errorf("read the devices of the VPN: %w", err)
 	}
-	return render.Panel(in, server, ldb)
+	return render.Panel(in, devices, server, ldb)
 }
 
 // checkVPNDevices: the kernel gives an address or key that comes twice to the last one, which would shut the other out silently.

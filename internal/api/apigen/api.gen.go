@@ -8450,8 +8450,11 @@ type Vpn struct {
 	Endpoint string `json:"endpoint"`
 
 	// Internet Devices reach the internet through the server
-	Internet bool   `json:"internet"`
-	Network  string `json:"network"`
+	Internet bool `json:"internet"`
+
+	// Mapped Public addresses in front of this server whose ports 80, 443 and 844 devices reach through the VPN
+	Mapped  []string `json:"mapped"`
+	Network string   `json:"network"`
 
 	// Panel Devices reach the panel
 	Panel bool `json:"panel"`

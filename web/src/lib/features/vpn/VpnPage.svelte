@@ -10,14 +10,14 @@
   import Section from '#lib/ui/Section.svelte';
   import AddDevice from './AddDevice.svelte';
   import DeviceList from './DeviceList.svelte';
-  import { isConnected, MOST_DEVICES, vpnOptions } from './vpn.ts';
+  import { isConnected, MOST_DEVICES, serverIn, vpnOptions } from './vpn.ts';
   import VpnForm from './VpnForm.svelte';
   import VpnSwitches from './VpnSwitches.svelte';
   import VpnWarnings from './VpnWarnings.svelte';
 
   const t = messages('vpn', {
     on: 'On: one device, {connected} connected now|On: {count} devices, {connected} connected now', ready: 'On: no device yet', down: 'The VPN isn’t running',
-    text: 'A protected way from your phone and computer to this server, from anywhere.', downText: 'Devices can’t connect at the moment. An owner can switch the VPN off and on again under Settings, Features. The devices stay.', log: 'Show log', features: 'Go to the features',
+    text: 'A protected way from your phone and computer to this server, from anywhere.', downText: 'Devices can’t connect at the moment. An owner can switch the VPN off and on again under Settings, Features. The devices stay.', mapped: 'Devices reach the panel and your websites at {addresses}, too (ports 80, 443 and 844). For SSH they use {server}.', log: 'Show log', features: 'Go to the features',
     onlyOwner: 'Only an owner can add devices and change the VPN.', devices: 'Devices', add: 'Add device', full: 'More than 50 devices aren’t possible. Delete one that nobody uses any more.',
     none: 'Add your first device', noneText: 'Your phone or computer then reaches this server through a protected connection, also from a strange network. All it takes is the free WireGuard app and a code to scan.', noneOthers: 'No devices yet', noneOthersText: 'An owner can add phones and computers here. They then reach this server through a protected connection.',
   });
@@ -52,6 +52,7 @@
             {vpn.up ? (vpn.devices.length ? t('on', { count: vpn.devices.length, connected: vpn.devices.filter((device) => isConnected(device, now)).length }) : t('ready')) : t('down')}
           </h2>
           <p class="max-w-prose text-[13px] text-muted">{t(vpn.up ? 'text' : 'downText')} {#if !owner}{t('onlyOwner')}{/if}</p>
+          {#if vpn.up && vpn.mapped.length}<p class="mt-1 max-w-prose text-[13px] text-muted">{t('mapped', { addresses: vpn.mapped.join(', '), server: serverIn(vpn.network) })}</p>{/if}
           {#if !vpn.up}
             <p class="mt-2 flex flex-wrap gap-2">
               {#if allowed('setFeature')}<a class="btn btn-sm" href="/settings/features">{t('features')}</a>{/if}

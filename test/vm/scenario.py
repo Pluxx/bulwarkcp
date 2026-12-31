@@ -4593,14 +4593,17 @@ def vpn():
         laptop.disconnect()
 
         # The provider maps a public address to this server, which has only a private one.
-        owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"server_ips": ["9.9.9.10"]})
-        assert not owner.call("GET", "/vpn")["warnings"]
+        owner.job("PUT", "/settings", owner.call("GET", "/settings") | {"server_ips": ["9.9.9.10"]})
+        seen = owner.call("GET", "/vpn")
+        assert not seen["warnings"] and seen["mapped"] == ["9.9.9.10"], seen
         third = vpn_device("Behind NAT", False)
         assert "9.9.9.10/32" in third["config"], "the way to the panel leads past the VPN"
         laptop.connect(third["config"])
         by_name = ["--resolve", "panel.test:443:9.9.9.10"]
         assert laptop.code("https://panel.test/", *by_name)[0] not in ("000", "403")
-        owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"server_ips": []})
+        assert "tcp dport { 80, 443, 844 } dnat ip to 10.77.0.1" in sh("nft", "list", "chain", "inet", "bulwarkcp_vpn", "mapped"), "SSH belongs to the address of the VPN"
+        owner.job("PUT", "/settings", owner.call("GET", "/settings") | {"server_ips": []})
+        assert owner.call("GET", "/vpn")["mapped"] == [] and "9.9.9.10" not in sh("nft", "list", "table", "inet", "bulwarkcp_vpn")
         owner.job("DELETE", f"/vpn/devices/{third['id']}")
         laptop.disconnect()
 
@@ -4643,7 +4646,30 @@ def vpn():
                     sh("nft", "delete", "table", "ip", "fake_docker")
                     sh("sysctl", "-qw", "net.ipv4.ip_forward=0")
             owner.job("PUT", "/vpn", settings())
+        # Without a way to the internet nobody forwards, and a lost phone can still be deleted.
+        owner.job("PUT", "/vpn", settings(internet=True))
+        lost = vpn_device("Lost", True)
+        laptop.disconnect()
+        laptop.connect(lost["config"])
+        assert laptop.code("https://panel.test/", *panel)[0] not in ("000", "403")
+        while sh("ip", "route", "show", "default").strip():
+            sh("ip", "route", "del", "default")
+        owner.job("DELETE", f"/vpn/devices/{lost['id']}")
+        assert laptop.code("https://panel.test/", *panel)[0] == "000" and forwarding("v-world") == before
+        assert lost["id"] not in [d["id"] for d in owner.call("GET", "/vpn")["devices"]]
+        assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403")
+        sh("ip", "route", "replace", "default", "via", world.outside)
+        owner.job("PUT", "/vpn", settings())
         sh("ip", "route", "replace", *way)
+
+        # A larger network in the list of the panel doesn't open it for devices: only the switch does.
+        now = owner.call("GET", "/settings")
+        owner.job("PUT", "/settings", now | {"panel_ips": [*now["panel_ips"], "10.0.0.0/8"]})
+        assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403")
+        owner.job("PUT", "/vpn", settings(panel=False))
+        assert phone.code("https://panel.test/", *panel)[0] == "403"
+        owner.job("PUT", "/vpn", settings())
+        owner.job("PUT", "/settings", now)
 
         # The list of the panel takes no address of the VPN.
         wrong = owner.call("PUT", "/settings", owner.call("GET", "/settings") | {"panel_ips": ["198.51.100.1/32", "10.77.0.2"]}, want=422)
@@ -4664,7 +4690,7 @@ def vpn():
         owner.job("PUT", "/features/vpn", {"enabled": False})
         assert not pathlib.Path("/sys/class/net/bcp-vpn").exists() and "bulwarkcp_vpn" not in sh("nft", "list", "ruleset") and "51820" not in sh("nft", "list", "ruleset")
         assert "10.77.0.0/24" not in sh("ip", "rule") and not list(pathlib.Path("/etc/systemd/system").rglob("*bulwarkcp-vpn*"))
-        assert forwarding("v-world") == before and "10.77." not in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()
+        assert forwarding("v-world") == before and "allow 10.77." not in pathlib.Path("/etc/bulwarkcp/nginx/panel.conf").read_text()
         key = pathlib.Path("/etc/bulwarkcp/vpn/server.json")
         assert key.stat().st_mode & 0o777 == 0o600 and not key.with_name("state.json").exists()
         owner.job("PUT", "/features/vpn", {"enabled": True})

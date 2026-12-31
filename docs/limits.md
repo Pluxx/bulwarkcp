@@ -151,8 +151,9 @@
 ## VPN
 - IPv4 only. Devices send IPv6 into the tunnel, too, where the server refuses it, so that nothing goes past it. Pages that exist only over IPv6 don't open.
 - "Only this server" is for the official WireGuard apps. `wg-quick` on Linux, macOS and BSD and many routers would send the tunnel into itself: choose "All traffic" there.
-- Behind a router or in a cloud network the public address isn't on the server itself. Devices reach the panel, SSH and the sites there by name once the panel knows that address (Settings, Public
-  addresses of this server, or the look-up); otherwise the page of the VPN says so. Devices added before that need a new file. Other services at that address, such as those of another computer behind the same router, aren't
+- Behind a router or in a cloud network the public address isn't on the server itself. Devices reach the panel and the sites there by name (ports 80, 443 and 844) once you have entered that address under Settings, Public
+  addresses of this server; an address that was only looked up doesn't count, and the page of the VPN says so. The first three IPv4 addresses are used. For SSH, devices use the address of the VPN, such as `10.77.0.1`.
+  Files keep the addresses they were made with: delete devices added before a change and add them again. Other services at that address, such as those of another computer behind the same router, aren't
   reached by "Only this server" devices while they are connected. IPv4 only. If the name of the panel leads to a proxy such as
   Cloudflare, enter the address of the server in the settings of the VPN, because such a proxy doesn't pass it on.
 - The panel opens the port in its own firewall only. If ufw or the firewall of your hosting provider closes it, open UDP 51820 there. The page of the VPN names ufw and other tables on the server; it can't see the provider's.

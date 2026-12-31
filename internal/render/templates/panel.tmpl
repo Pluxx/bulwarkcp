@@ -1,5 +1,11 @@
 # Managed by BulwarkCP; changes are overwritten.
 {{- define "panelAccess"}}
+{{- range .VPN.Devices}}
+    allow {{.}};
+{{- end}}
+{{- if .VPN.Network.IsValid}}
+    deny {{.VPN.Network}};
+{{- end}}
 {{- range .AllowIPs}}
     allow {{.}};
 {{- end}}

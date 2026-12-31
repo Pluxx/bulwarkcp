@@ -113,6 +113,9 @@ const FilesReplaced = "files_replaced"
 // ResticMissing is the code of an error that only matters if there are backups already.
 const ResticMissing = "restic_missing"
 
+// CodeOthersOut: vpn.apply failed, but devices that aren't in its list are shut out.
+const CodeOthersOut = "others_out"
+
 // ErrorCode returns the agent's error code, or "" for other errors.
 func ErrorCode(err error) string {
 	if e, ok := errors.AsType[*proto.Error](err); ok {

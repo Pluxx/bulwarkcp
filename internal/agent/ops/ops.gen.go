@@ -3955,7 +3955,7 @@ func (v VpnApplyIn) Validate() error {
 			return validate.Wrap("devices", err)
 		}
 	}
-	if n := len(v.Addresses); n < 0 || n > 11 {
+	if n := len(v.Addresses); n < 0 || n > 3 {
 		return validate.Errorf("addresses", "wrong number of entries")
 	}
 	for _, x := range v.Addresses {
@@ -3998,6 +3998,7 @@ type VpnStatusOut struct {
 	Network   string    `json:"network"`
 	PublicKey string    `json:"public_key"`
 	Addresses []string  `json:"addresses"`
+	Mapped    []string  `json:"mapped"`
 	Devices   []VPNPeer `json:"devices"`
 	Warnings  []string  `json:"warnings"`
 }

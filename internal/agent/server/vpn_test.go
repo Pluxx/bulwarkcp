@@ -38,6 +38,7 @@ type fakeKernel struct {
 	failed error
 	once   bool // fails only the first time
 	stdin  string
+	port   string // that the interface holds
 	rules  render.File
 	args   []string
 }
@@ -71,6 +72,8 @@ func (f *fakeKernel) kernel(state *ops.VpnApplyIn) vpnKernel {
 				f.files[vpnDevice+"/carrier"] = "1"
 			case name == "link delete":
 				delete(f.files, vpnDevice+"/ifindex")
+			case name == "show bcp-vpn" && c.Args[2] == "listen-port":
+				return f.port + "\n", nil
 			case name == "-json route":
 				return `[{"dst":"10.77.0.2","dev":"bcp-vpn"}]`, nil
 			}
@@ -222,7 +225,7 @@ func TestVPNTakesItsPortEarly(t *testing.T) {
 
 // What comes in there and isn't for the VPN was dropped before and still is, unless somebody has switched on this interface by hand.
 func TestVPNGuardsItsUplink(t *testing.T) {
-	const guard = `iifname "eth0" meta nfproto ipv4 goto alone`
+	const guard = `iifname { "eth0" } meta nfproto ipv4 goto alone`
 	f := newFakeKernel()
 	k := f.kernel(vpnState(true, true))
 	for range 2 { // the second time, eth0 forwards already
@@ -237,10 +240,60 @@ func TestVPNGuardsItsUplink(t *testing.T) {
 	}
 }
 
-// The kernel doesn't let an interface go back to a port that it still holds.
-func TestVPNIsMadeAnewWhenItsPortIsStuck(t *testing.T) {
+// Until the old one is off, both are guarded.
+func TestVPNGuardsBothUplinksWhileTheyChange(t *testing.T) {
 	f := newFakeKernel()
-	f.files[vpnDevice+"/ifindex"] = "7"
+	k := f.kernel(vpnState(true, true))
+	f.files[vpnForwarding], f.files[forwardingOf("eth1")] = "eth1", "1"
+	if _, err := k.up(t.Context()); err != nil || !strings.Contains(f.rules.Content, `iifname { "eth1", "eth0" } `) {
+		t.Fatal(err, f.rules.Content)
+	}
+	if f.files[forwardingOf("eth1")] != "0" || f.at("rules") > f.at("write eth1/forwarding 0") || f.files[vpnForwarding] != "eth0" {
+		t.Error(f.steps, f.files)
+	}
+	f.files[routeTable], f.steps = "", nil // the connection is gone
+	if _, err := k.up(t.Context()); err == nil || f.files[forwardingOf("eth0")] != "0" || f.files[vpnForwarding] != "" || f.at("write eth0/forwarding 0") > f.at("rules") {
+		t.Error("eth0 forwards without a guard:", err, f.steps)
+	}
+}
+
+// A lost phone goes out, whatever else is wrong with the VPN.
+func TestVPNShutsOutWithoutTheRest(t *testing.T) {
+	f := newFakeKernel()
+	k := f.kernel(vpnState(true, true))
+	if err := k.sync(t.Context()); err != nil || len(f.steps) != 0 {
+		t.Error("an interface without rules:", err, f.steps)
+	}
+	f.files[vpnDevice+"/ifindex"], f.files[routeTable], f.fail = "7", "", "rules"
+	if err := k.sync(t.Context()); err != nil || !slices.Equal(f.steps, []string{"syncconf bcp-vpn"}) {
+		t.Error(err, f.steps)
+	}
+	a, b := ops.VPNDevice{PublicKey: vpnKeyA, Host: 2}, ops.VPNDevice{PublicKey: vpnKeyB, Host: 3}
+	if got := keptDevices([]ops.VPNDevice{a, b}, []ops.VPNDevice{b}); len(got) != 1 || got[0] != b {
+		t.Error(got)
+	}
+	if got := keptDevices([]ops.VPNDevice{a}, []ops.VPNDevice{{PublicKey: vpnKeyB, Host: 2}}); len(got) != 0 {
+		t.Error("another key in its place keeps the old one:", got)
+	}
+	e, ok := errors.AsType[*proto.Error](shutOutFailure(errors.Join(vpnFailure(&exec.Error{Output: "bulwarkcp-agent: no way\n"}), errors.New("again"))))
+	if !ok || e.Code != ops.CodeOthersOut || e.Message != "the VPN: no way" {
+		t.Error(e)
+	}
+}
+
+// While it can't move to another port, it holds the old one.
+func TestVPNKeepsItsPortWhenItCantMove(t *testing.T) {
+	f := newFakeKernel()
+	f.files[vpnDevice+"/ifindex"], f.port = "7", "51999"
+	f.fail = "syncconf"
+	if _, err := f.kernel(vpnState(false, false)).up(t.Context()); err == nil || f.at("link delete") >= 0 {
+		t.Error("a site could take the old port:", err, f.steps)
+	}
+}
+
+func TestVPNIsMadeAnewWhenItIsBroken(t *testing.T) {
+	f := newFakeKernel()
+	f.files[vpnDevice+"/ifindex"], f.port = "7", "51820"
 	f.fail, f.once = "syncconf", true
 	if _, err := f.kernel(vpnState(false, false)).up(t.Context()); err != nil {
 		t.Fatal(err)
@@ -304,11 +357,18 @@ func TestPanelFileKnowsTheDevices(t *testing.T) {
 		}
 	}
 	in := ops.PanelExposeIn{Hostname: "panel.example.com", Certificate: "panel", AllowIPs: []string{"203.0.113.7"}}
+	const closed = "deny 10.77.0.0/24;"
 	for _, in.Vpn = range []bool{true, false} {
 		file, err := panelFile(in, render.Server{User: "www-data"}, false)
-		if err != nil || strings.Contains(file.Content, "allow 10.77.0.2") != in.Vpn || !strings.Contains(file.Content, "allow 203.0.113.7") {
+		if err != nil || strings.Contains(file.Content, "allow 10.77.0.2") != in.Vpn || !strings.Contains(file.Content, "allow 203.0.113.7") || !strings.Contains(file.Content, closed) {
 			t.Errorf("%v: %v\n%s", in.Vpn, err, file.Content)
 		}
+	}
+	if err := os.Remove(vpnStatePath); err != nil { // switched off, with its key
+		t.Fatal(err)
+	}
+	if file, err := panelFile(in, render.Server{User: "www-data"}, false); err != nil || !strings.Contains(file.Content, closed) {
+		t.Error("devices would get in while the VPN is switched on again:", err)
 	}
 }
 

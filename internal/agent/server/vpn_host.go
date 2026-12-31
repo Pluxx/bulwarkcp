@@ -65,6 +65,17 @@ func init() {
 		defer unlock()
 		return serverVPN().early(ctx)
 	}
+	// Shuts out the devices that aren't in the record any more, whatever else is wrong with the VPN.
+	Helpers["vpn-sync"] = func([]string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		unlock, err := lockVPN()
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		return serverVPN().sync(ctx)
+	}
 	Helpers["vpn-up"] = func(args []string) error {
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Second)
 		defer cancel()
@@ -109,6 +120,7 @@ type vpnReport struct {
 	Up        bool               `json:"up"`
 	Warnings  []string           `json:"warnings"`
 	Addresses []netip.Addr       `json:"addresses"`
+	Mapped    []netip.Addr       `json:"mapped"`
 	Peers     map[string]vpnPeer `json:"peers"` // by public key
 }
 
@@ -203,6 +215,15 @@ func (k vpnKernel) early(ctx context.Context) error {
 	return k.connect(ctx, *state, *server)
 }
 
+// sync changes nothing but the devices. While the interface isn't there, nobody has to be shut out.
+func (k vpnKernel) sync(ctx context.Context) error {
+	state, server, err := k.state()
+	if err != nil || state == nil || server == nil || k.read(vpnDevice+"/ifindex") == "" {
+		return err
+	}
+	return k.configure(ctx, *state, *server)
+}
+
 // show reports how things are.
 func (k vpnKernel) show(ctx context.Context) (vpnReport, error) {
 	state, server, err := k.state()
@@ -222,6 +243,7 @@ func (k vpnKernel) look(ctx context.Context, state ops.VpnApplyIn, server vpnSer
 	report.Up = connected && (!forwards || k.read(forwardingOf(uplink)) == "1" && k.read(forwardingOf(vpn.Interface)) == "1")
 	report.Warnings = k.warnings(ctx, state, server.Network, routes, forwards)
 	report.Addresses = publicAddresses()
+	report.Mapped = mappedAddresses(state.Addresses, report.Addresses)
 	report.Peers, err = k.peers(ctx)
 	return report, err
 }
@@ -229,14 +251,14 @@ func (k vpnKernel) look(ctx context.Context, state ops.VpnApplyIn, server vpnSer
 // bringUp: first the rules, then the interface, then forwarding, so that nothing gets through without rules.
 func (k vpnKernel) bringUp(ctx context.Context, state ops.VpnApplyIn, server vpnServer) error {
 	onwards, uplink := onwardDevices(state), defaultRoute(parseRoutes(k.read(routeTable)))
-	if len(onwards) == 0 { // before the rules that keep others from using it
+	if len(onwards) == 0 || uplink == "" { // before the rules that keep others from using it
 		if err := k.forward(ctx, ""); err != nil {
 			return err
 		}
 	}
 	wanted := render.VPNRules{Network: server.Network, Everything: onwards, SSH: sshports.Read(), Mapped: mappedAddresses(state.Addresses, publicAddresses())}
-	if len(onwards) > 0 && k.read(forwardAll) != "1" && (k.read(forwardingOf(uplink)) != "1" || slices.Contains(strings.Fields(k.read(vpnForwarding)), uplink)) {
-		wanted.Uplink = uplink // forwards for the VPN alone
+	if len(onwards) > 0 && k.read(forwardAll) != "1" {
+		wanted.Uplinks = k.ownUplinks(uplink)
 	}
 	rules, err := render.VPNRulesFile(wanted)
 	if err != nil {
@@ -255,6 +277,16 @@ func (k vpnKernel) bringUp(ctx context.Context, state ops.VpnApplyIn, server vpn
 		return errors.New("this server has no way to the internet over IPv4, so devices can't use it for theirs")
 	}
 	return k.forward(ctx, uplink)
+}
+
+// ownUplinks forward for the VPN alone: the one from before, until it is switched off, and the one from now on, unless somebody else has
+// switched it on.
+func (k vpnKernel) ownUplinks(uplink string) []string {
+	ours := strings.Fields(k.read(vpnForwarding))
+	if uplink != "" && !slices.Contains(ours, uplink) && k.read(forwardingOf(uplink)) != "1" {
+		ours = append(ours, uplink)
+	}
+	return ours
 }
 
 // down goes the other way round. It also works after half of an attempt.
@@ -289,12 +321,16 @@ func vpnRuleArgs(what string, network netip.Prefix) []string {
 	return []string{"rule", what, "to", network.String(), "lookup", "main", "priority", vpnRule}
 }
 
-// connect makes the interface or changes the one that is there, without interrupting other devices. One that couldn't change its port is
-// made anew: the kernel doesn't let it go back to the port that it still holds.
+// connect makes the interface or changes the one that is there, without interrupting other devices. If that fails, it is made anew, unless
+// it should have moved to another port: it still holds the old one, which would be free for a site before the old settings are back.
 func (k vpnKernel) connect(ctx context.Context, state ops.VpnApplyIn, server vpnServer) error {
 	was := k.read(vpnDevice+"/ifindex") != ""
+	held := ""
+	if was {
+		held, _ = k.run(ctx, exec.Cmd{Bin: exec.Wg, Args: []string{"show", vpn.Interface, "listen-port"}})
+	}
 	err := k.setUp(ctx, state, server)
-	if err == nil || !was {
+	if err == nil || !was || strings.TrimSpace(held) != strconv.Itoa(state.Port) {
 		return err
 	}
 	if _, gone := k.run(ctx, exec.Cmd{Bin: exec.IP, Args: []string{"link", "delete", "dev", vpn.Interface}}); gone != nil {
@@ -304,14 +340,6 @@ func (k vpnKernel) connect(ctx context.Context, state ops.VpnApplyIn, server vpn
 }
 
 func (k vpnKernel) setUp(ctx context.Context, state ops.VpnApplyIn, server vpnServer) (err error) {
-	peers := make([]render.VPNPeer, len(state.Devices))
-	for i, d := range state.Devices {
-		peers[i] = render.VPNPeer{PublicKey: d.PublicKey, PresharedKey: d.PresharedKey, Host: d.Host}
-	}
-	settings, err := render.WireGuard(server.PrivateKey, state.Port, server.Network, peers)
-	if err != nil {
-		return err
-	}
 	if k.read(vpnDevice+"/ifindex") == "" {
 		if _, err := k.run(ctx, exec.Cmd{Bin: exec.IP, Args: []string{"link", "add", "dev", vpn.Interface, "type", "wireguard"}}); err != nil {
 			return noWireGuard(err)
@@ -325,9 +353,8 @@ func (k vpnKernel) setUp(ctx context.Context, state ops.VpnApplyIn, server vpnSe
 			}
 		}()
 	}
-	// The keys go through stdin: every user can read the arguments of a process.
-	if _, err := k.run(ctx, exec.Cmd{Bin: exec.Wg, Args: []string{"syncconf", vpn.Interface, "/dev/stdin"}, Stdin: strings.NewReader(settings)}); err != nil {
-		return fmt.Errorf("set up WireGuard: %w", err)
+	if err := k.configure(ctx, state, server); err != nil {
+		return err
 	}
 	for _, args := range [][]string{
 		{"address", "replace", vpn.Server(server.Network).String() + "/24", "dev", vpn.Interface},
@@ -341,6 +368,22 @@ func (k vpnKernel) setUp(ctx context.Context, state ops.VpnApplyIn, server vpnSe
 	_, _ = k.run(ctx, exec.Cmd{Bin: exec.IP, Args: []string{"address", "replace", vpn.Server6(server.Network).String() + "/64", "dev", vpn.Interface, "nodad"}})
 	if _, err := k.run(ctx, exec.Cmd{Bin: exec.IP, Args: vpnRuleArgs("add", server.Network)}); err != nil && !strings.Contains(err.Error(), "File exists") {
 		return fmt.Errorf("choose the way of answers to devices: %w", err)
+	}
+	return nil
+}
+
+func (k vpnKernel) configure(ctx context.Context, state ops.VpnApplyIn, server vpnServer) error {
+	peers := make([]render.VPNPeer, len(state.Devices))
+	for i, d := range state.Devices {
+		peers[i] = render.VPNPeer{PublicKey: d.PublicKey, PresharedKey: d.PresharedKey, Host: d.Host}
+	}
+	settings, err := render.WireGuard(server.PrivateKey, state.Port, server.Network, peers)
+	if err != nil {
+		return err
+	}
+	// The keys go through stdin: every user can read the arguments of a process.
+	if _, err := k.run(ctx, exec.Cmd{Bin: exec.Wg, Args: []string{"syncconf", vpn.Interface, "/dev/stdin"}, Stdin: strings.NewReader(settings)}); err != nil {
+		return fmt.Errorf("set up WireGuard: %w", err)
 	}
 	return nil
 }
@@ -372,6 +415,11 @@ func (k vpnKernel) forward(ctx context.Context, uplink string) error {
 			}
 		}
 		return k.forget(ctx)
+	}
+	if !slices.Contains(ours, uplink) { // the note of an interface that is off now
+		if err := k.forget(ctx); err != nil {
+			return err
+		}
 	}
 	for _, name := range []string{vpn.Interface, uplink} {
 		if k.read(forwardingOf(name)) == "1" {

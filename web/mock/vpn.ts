@@ -7,7 +7,7 @@ type S = components['schemas'];
 
 /**
  * World option `vpn`, several with commas: none (no device), full (50), here (the person came through the laptop), internet (off), closed (the panel has no address),
- * nameless (no address to connect to), down, blocked and odd (two warnings each), connects (a new device connects after two seconds), fails (jobs fail).
+ * nameless (no address to connect to), mapped (a public address in front of the server), down, blocked and odd (two warnings each), connects (a new device connects after two seconds), fails (jobs fail).
  */
 const is = (world: World, what: string) => world.vpn.split(',').includes(what);
 
@@ -21,6 +21,7 @@ const { get: stateOf } = perWorld((world) => {
   ];
   const vpn: S['Vpn'] = {
     network: '10.77.0.0/24', port: 51820, internet: !is(world, 'internet'), panel: !is(world, 'closed'), panel_possible: !is(world, 'closed'), dns: '9.9.9.9', endpoint: is(world, 'nameless') ? '' : 'panel.example.com', up: !is(world, 'down'), current: is(world, 'here') ? 1 : 0,
+    mapped: is(world, 'mapped') ? ['9.9.9.10'] : [],
     warnings: [...(is(world, 'blocked') ? ['port_closed', 'forward_dropped'] as const : []), ...(is(world, 'odd') ? ['network_taken', 'other_route'] as const : [])],
     devices: is(world, 'none') ? [] : is(world, 'full') ? Array.from({ length: 50 }, (_, i) => device(i + 1, `Device ${i + 1}`, { handshake_at: now - DAY })) : devices,
   };

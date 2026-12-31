@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -153,7 +154,12 @@ func changeVPN(ctx context.Context, r *Run, a VPNArgs) error {
 			return err
 		}
 	}
-	if err := applyVPN(ctx, r, settings, a.Remove); err != nil {
+	err = applyVPN(ctx, r, settings, a.Remove)
+	if a.Remove != 0 && ops.ErrorCode(err) == ops.CodeOthersOut {
+		r.Printf("The device is shut out. The rest of the VPN has a problem: %v", err)
+		err = nil
+	}
+	if err != nil {
 		return err
 	}
 	clean := context.WithoutCancel(ctx)
@@ -180,7 +186,7 @@ func applyVPN(ctx context.Context, r *Run, settings VPNSettings, without int64) 
 	if err != nil {
 		return err
 	}
-	addresses, err := KnownAddresses(ctx, r.Store)
+	addresses, err := VPNAddresses(ctx, r.Store)
 	if err != nil {
 		return err
 	}
@@ -313,20 +319,32 @@ func ServerPublicAddress(ctx context.Context, s *store.Store) (netip.Addr, error
 	return FirstPublic(append(slices.Clone(known.Configured), known.LookedUp)), nil
 }
 
-// KnownAddresses are the public IPv4 addresses that lead to this server by the settings or a look-up. Behind a router or in a cloud network
-// none of them is on an interface.
-func KnownAddresses(ctx context.Context, s *store.Store) ([]string, error) {
-	known, err := ServerDNS(ctx, s)
-	if err != nil {
-		return nil, err
+// maxVPNAddresses is the limit of vpn.apply.
+const maxVPNAddresses = 3
+
+// VPNAddresses are the public addresses that lead to this server because its owner says so. One that was only looked up doesn't count:
+// what devices send to these comes to this server, and nobody has checked that it belongs here.
+func VPNAddresses(ctx context.Context, s *store.Store) ([]string, error) {
+	text, err := s.Setting(ctx, SettingServerIPs)
+	if err != nil || text == "" {
+		return []string{}, err
 	}
+	var entered []string
+	if err := json.Unmarshal([]byte(text), &entered); err != nil {
+		return nil, fmt.Errorf("stored addresses of this server: %w", err)
+	}
+	return MappedForVPN(entered), nil
+}
+
+// MappedForVPN: the VPN has only IPv4.
+func MappedForVPN(entered []string) []string {
 	out := []string{}
-	for _, a := range append(slices.Clone(known.Configured), known.LookedUp) {
-		if a.Is4() && vpn.Public(a) && !slices.Contains(out, a.String()) {
-			out = append(out, a.String())
+	for _, text := range entered {
+		if a, err := netip.ParseAddr(text); err == nil && a.Is4() && vpn.Public(a) && !slices.Contains(out, text) && len(out) < maxVPNAddresses {
+			out = append(out, text)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // FirstPublic prefers IPv4, which more networks have.

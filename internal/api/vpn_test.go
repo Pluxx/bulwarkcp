@@ -301,6 +301,9 @@ func TestPanelSettingsThroughVPN(t *testing.T) {
 	if code, body := put(inside, "203.0.113.7"); code != 422 {
 		t.Error("the way of this device is closed already:", code, body)
 	}
+	if code, body := put(inside, "203.0.113.7", "10.0.0.0/8"); code != 422 {
+		t.Error("a larger network doesn't open the panel for a device:", code, body)
+	}
 	if code, _ := put("198.51.100.9", "203.0.113.7"); code != 422 {
 		t.Error("a stranger to the list locks themselves out:", code)
 	}
@@ -314,13 +317,43 @@ func TestVPNBehindNAT(t *testing.T) {
 	if got := fmt.Sprint(owner.want(200, "", "GET", "/vpn", nil)["warnings"]); !strings.Contains(got, "address_unknown") {
 		t.Error("nobody says that the panel can't be reached:", got)
 	}
+	a.setting(jobs.SettingLookUpAddress, "1")
+	a.setting("looked_up_ip", "9.9.9.10")
+	if got := fmt.Sprint(owner.want(200, "", "GET", "/vpn", nil)["warnings"]); !strings.Contains(got, "address_unknown") {
+		t.Error("a looked-up address isn't mapped:", got)
+	}
 	a.setting(jobs.SettingServerIPs, `["10.0.0.5","9.9.9.10","2a01:4f8::1"]`)
 	if got := fmt.Sprint(owner.want(200, "", "GET", "/vpn", nil)["warnings"]); strings.Contains(got, "address_unknown") {
 		t.Error(got)
 	}
+	agent.set("vpn.status", ops.VpnStatusOut{Up: true, Network: "10.77.0.0/24", PublicKey: vpnServerKey, Mapped: []string{"9.9.9.10"}})
+	if got := fmt.Sprint(owner.want(200, "", "GET", "/vpn", nil)["mapped"]); got != "[9.9.9.10]" {
+		t.Error("the page can't name the address:", got)
+	}
 	if got := owner.want(201, "", "POST", "/vpn/devices", map[string]any{"name": "Phone", "everything": false})["config"].(string); !strings.Contains(got, "AllowedIPs = 10.77.0.1/32, 9.9.9.10/32\n") {
 		t.Error("the way to the panel leads past the VPN:", got)
 	}
+}
+
+func TestAddressesOfTheServerReachTheVPN(t *testing.T) {
+	a, _ := newVPNAPI(t)
+	owner := a.as(auth.RoleOwner)
+	settings := owner.want(200, "", "GET", "/settings", nil)
+	settings["panel_ips"] = []string{"203.0.113.0/24"}
+	put := func(want int, addresses ...string) {
+		t.Helper()
+		settings["server_ips"] = append([]string{}, addresses...) // null would keep them
+		owner.want(200, "", "PUT", "/settings", settings)
+		if got := queued(t, a, "vpn.apply"); got != want {
+			t.Errorf("%v: %d jobs, want %d", addresses, got, want)
+		}
+	}
+	put(1, "9.9.9.10")
+	put(1, "9.9.9.10")
+	put(1, "9.9.9.10", "2a01:4f8::1")
+	put(2)
+	a.setting("feature.vpn", "0")
+	put(2, "9.9.9.10")
 }
 
 func TestSSHNeverOnlyThroughVPN(t *testing.T) {

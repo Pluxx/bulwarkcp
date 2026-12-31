@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"bulwarkcp/internal/agent/exec"
@@ -37,6 +38,11 @@ func (a *Agent) VpnApply(ctx context.Context, in ops.VpnApplyIn) (out ops.VpnApp
 	if err != nil {
 		return out, err
 	}
+	if before != nil {
+		if err := a.shutOut(ctx, before.Devices, in); err != nil {
+			return out, err
+		}
+	}
 	if before == nil || before.Port != in.Port {
 		if err := freeForVPN(ctx, in.Port); err != nil {
 			return out, err
@@ -47,6 +53,9 @@ func (a *Agent) VpnApply(ctx context.Context, in ops.VpnApplyIn) (out ops.VpnApp
 		return out, err
 	}
 	report, err := a.changeVPN(ctx, before != nil, in, server)
+	if err != nil && before != nil && before.Port == in.Port {
+		return out, a.othersAreOut(ctx, err)
+	}
 	if err != nil {
 		return out, err
 	}
@@ -56,6 +65,63 @@ func (a *Agent) VpnApply(ctx context.Context, in ops.VpnApplyIn) (out ops.VpnApp
 	}
 	// Not undone if it fails: a device that was deleted must stay out, and the kernel has forgotten it already.
 	return out, a.refreshPanelFile(ctx)
+}
+
+// shutOut comes before everything else, and isn't undone if that fails: a lost phone must not stay because the server has no way to the
+// internet, for example.
+func (a *Agent) shutOut(ctx context.Context, before []ops.VPNDevice, in ops.VpnApplyIn) error {
+	kept := keptDevices(before, in.Devices)
+	if len(kept) == len(before) {
+		return nil
+	}
+	state, err := readVPN()
+	if err != nil || state == nil {
+		return errors.Join(errors.New("the settings of the VPN are missing"), err)
+	}
+	state.Devices = kept
+	var tx fsx.Txn
+	if err := writeRecord(&tx, vpnStatePath, state); err != nil {
+		return errors.Join(fmt.Errorf("write the settings of the VPN: %w", err), tx.Rollback())
+	}
+	tx.Commit()
+	return a.enforceDevices(ctx)
+}
+
+// enforceDevices lets nobody in who isn't in the record, neither to the VPN nor to the panel.
+func (a *Agent) enforceDevices(ctx context.Context) error {
+	if _, err := exec.Host(ctx, exec.Cmd{Bin: exec.Self, Args: []string{"vpn-sync"}}, vpnWrites...); err != nil {
+		return fmt.Errorf("shut out devices: %w", vpnFailure(err))
+	}
+	return a.refreshPanelFile(ctx)
+}
+
+// othersAreOut marks a failure after which the panel may still forget a device that it deletes. An earlier attempt can have stopped
+// halfway, so it makes sure first.
+func (a *Agent) othersAreOut(ctx context.Context, failure error) error {
+	sure, cancel := context.WithTimeout(context.WithoutCancel(ctx), undoTimeout)
+	defer cancel()
+	if err := a.enforceDevices(sure); err != nil {
+		return errors.Join(failure, err)
+	}
+	return shutOutFailure(failure)
+}
+
+func shutOutFailure(failure error) error {
+	message := failure.Error()
+	if e, ok := errors.AsType[*proto.Error](failure); ok {
+		message = e.Message
+	}
+	return proto.Errorf(ops.CodeOthersOut, "%s", message)
+}
+
+func keptDevices(before, now []ops.VPNDevice) []ops.VPNDevice {
+	kept := []ops.VPNDevice{}
+	for _, d := range before {
+		if slices.ContainsFunc(now, func(n ops.VPNDevice) bool { return n.PublicKey == d.PublicKey && n.Host == d.Host }) {
+			kept = append(kept, d)
+		}
+	}
+	return kept
 }
 
 func freeForVPN(ctx context.Context, port int) error {
@@ -185,7 +251,7 @@ func vpnFailure(err error) error {
 	return fmt.Errorf("the VPN: %w", err)
 }
 
-// refreshPanelFile lets the devices of today open the panel, and no others.
+// refreshPanelFile lets the devices of today open the panel, if they may, and no others.
 func (a *Agent) refreshPanelFile(ctx context.Context) error {
 	unlock, err := a.lockNginx(ctx)
 	if err != nil {
@@ -193,7 +259,7 @@ func (a *Agent) refreshPanelFile(ctx context.Context) error {
 	}
 	defer unlock()
 	panel, err := panelState()
-	if err != nil || !panel.Vpn || panel.Hostname == "" {
+	if err != nil || panel.Hostname == "" {
 		return err
 	}
 	server, err := nginxServer(ctx)
@@ -211,7 +277,7 @@ func (a *Agent) refreshPanelFile(ctx context.Context) error {
 }
 
 func (a *Agent) VpnStatus(ctx context.Context, _ ops.VpnStatusIn) (out ops.VpnStatusOut, err error) {
-	out.Devices, out.Warnings, out.Addresses = []ops.VPNPeer{}, []string{}, []string{}
+	out.Devices, out.Warnings, out.Addresses, out.Mapped = []ops.VPNPeer{}, []string{}, []string{}, []string{}
 	unlock, err := a.locks.lock(ctx, "vpn.status") // one look at a time; a change never waits for one, nor the other way round
 	if err != nil {
 		return out, err
@@ -239,6 +305,9 @@ func (a *Agent) VpnStatus(ctx context.Context, _ ops.VpnStatusIn) (out ops.VpnSt
 	out.Up, out.Warnings = report.Up, report.Warnings
 	for _, address := range report.Addresses {
 		out.Addresses = append(out.Addresses, address.String())
+	}
+	for _, address := range report.Mapped {
+		out.Mapped = append(out.Mapped, address.String())
 	}
 	for _, d := range state.Devices {
 		p := report.Peers[d.PublicKey]
@@ -269,7 +338,13 @@ func (a *Agent) VpnRemove(ctx context.Context, _ ops.VpnRemoveIn) (out ops.VpnRe
 			return out, err
 		}
 	}
-	return out, a.forgetVPN(ctx, state != nil && len(state.Devices) > 0)
+	if err := a.forgetVPN(ctx, state != nil && len(state.Devices) > 0); err != nil {
+		return out, err
+	}
+	if err := a.refreshPanelFile(ctx); err != nil { // what stays closes a network that nobody has any more
+		fmt.Fprintln(os.Stderr, "vpn:", err)
+	}
+	return out, nil
 }
 
 // forgetVPN: without devices nobody needs the key any more.

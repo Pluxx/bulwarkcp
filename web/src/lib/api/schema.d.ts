@@ -9339,6 +9339,8 @@ export interface components {
             dns: string;
             /** @description Name or address that devices connect to. Empty: the panel knows none */
             endpoint: string;
+            /** @description Public addresses in front of this server whose ports 80, 443 and 844 devices reach through the VPN */
+            mapped: string[];
             up: boolean;
             /**
              * Format: int64

@@ -50,13 +50,14 @@ func (s *Server) vpnHost(ctx context.Context) (int64, error) {
 	return int64(address.Unmap().As4()[3]), nil
 }
 
-// panelOpensThroughVPN reports whether this request came from a device, and devices may go on opening the panel.
-func (s *Server) panelOpensThroughVPN(ctx context.Context) (bool, error) {
+// panelThroughVPN reports whether this request came from a device, and whether devices may go on opening the panel.
+func (s *Server) panelThroughVPN(ctx context.Context) (device, open bool, err error) {
 	host, err := s.vpnHost(ctx)
 	if err != nil || host == 0 {
-		return false, err
+		return false, false, err
 	}
-	return jobs.VPNMayOpenPanel(ctx, s.Store.Queries)
+	open, err = jobs.VPNMayOpenPanel(ctx, s.Store.Queries)
+	return true, open, err
 }
 
 // notThroughVPN refuses what would cut off the person who asks for it.
@@ -91,7 +92,7 @@ func (s *Server) GetVpn(ctx context.Context, _ apigen.GetVpnRequestObject) (apig
 	}
 	out := apigen.Vpn{
 		Network: status.Network, Port: settings.Port, Internet: settings.Internet, Panel: settings.Panel, PanelPossible: panel.Hostname != "", DNS: settings.DNS,
-		Up: status.Up, Warnings: mapAll(status.Warnings, func(w string) apigen.VpnWarnings { return apigen.VpnWarnings(w) }), Devices: []apigen.VpnDevice{},
+		Up: status.Up, Warnings: mapAll(status.Warnings, func(w string) apigen.VpnWarnings { return apigen.VpnWarnings(w) }), Devices: []apigen.VpnDevice{}, Mapped: append([]string{}, status.Mapped...),
 	}
 	if out.Endpoint, err = s.vpnEndpoint(ctx, settings, status); err != nil {
 		return nil, err
@@ -127,9 +128,10 @@ func vpnDeviceOut(row db.VpnDevice, status ops.VpnStatusOut) apigen.VpnDevice {
 	return out
 }
 
-// addressUnknown: devices would look for the panel past the VPN, where it is closed for them.
+// addressUnknown: devices would look for the panel past the VPN, where it is closed for them. A looked-up address isn't enough, see
+// jobs.VPNAddresses.
 func (s *Server) addressUnknown(ctx context.Context, status ops.VpnStatusOut) (bool, error) {
-	known, err := jobs.KnownAddresses(ctx, s.Store)
+	known, err := jobs.VPNAddresses(ctx, s.Store)
 	if err != nil {
 		return false, err
 	}
@@ -317,7 +319,7 @@ func (s *Server) newVPNClient(ctx context.Context, settings jobs.VPNSettings) (v
 	if err != nil {
 		return vpn.Client{}, err
 	}
-	mapped, err := jobs.KnownAddresses(ctx, s.Store)
+	mapped, err := jobs.VPNAddresses(ctx, s.Store)
 	if err != nil {
 		return vpn.Client{}, err
 	}

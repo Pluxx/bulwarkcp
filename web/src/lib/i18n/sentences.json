@@ -1891,6 +1891,7 @@
  "The databases of {0} can't be checked: {1}",
  "The deletion of its database is not finished: {0}",
  "The deploy of {0} failed",
+ "The device is shut out. The rest of the VPN has a problem: {0}",
  "The disk has no room for this swap file.",
  "The disk has room for a swap file of {0} MB at most, because a part of it has to stay free.",
  "The disk has room for a swap file of {0} MB at most, because {1} MB stay free.",

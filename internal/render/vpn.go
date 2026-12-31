@@ -23,7 +23,7 @@ const (
 )
 
 // interfaceName: Linux allows nearly everything, also quotes and the "*" of nftables.
-var interfaceName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@:-]{0,14}$`)
+var interfaceName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@:-]{0,14}$`)
 
 // VPNRules describes who may talk to whom through the VPN.
 type VPNRules struct {
@@ -33,8 +33,9 @@ type VPNRules struct {
 	SSH        []int
 	// Mapped are public addresses that somebody in front of this server maps to it. A device asks for the panel there, by its usual name.
 	Mapped []netip.Addr
-	// Uplink is the interface that forwards for the VPN alone; empty while somebody else has switched on forwarding for the whole server.
-	Uplink string
+	// Uplinks are the interfaces that forward for the VPN alone: none while somebody else has switched on forwarding for the whole server, two
+	// while the default route changes.
+	Uplinks []string
 }
 
 // VPNRulesFile renders the rules for a server whose firewall is off: that is the stricter case, and the only one that is stored.
@@ -49,8 +50,12 @@ func VPNRulesFile(r VPNRules) (File, error) {
 		}
 		addresses = append(addresses, vpn.Address(r.Network, host).String())
 	}
-	if r.Uplink != "" && !interfaceName.MatchString(r.Uplink) {
-		return File{}, fmt.Errorf("the VPN can't use a network interface with the name %q", r.Uplink)
+	uplinks := []string{}
+	for _, name := range r.Uplinks {
+		if !interfaceName.MatchString(name) {
+			return File{}, fmt.Errorf("the VPN can't use a network interface with the name %q", name)
+		}
+		uplinks = append(uplinks, `"`+name+`"`)
 	}
 	ports := []string{}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(r.SSH), 80, 443, validate.LDBPort)))) {
@@ -68,7 +73,7 @@ func VPNRulesFile(r VPNRules) (File, error) {
 	}
 	content, err := execute("vpn.tmpl", map[string]any{
 		"Interface": vpn.Interface, "Network": r.Network, "Network6": vpn.Network6(r.Network), "Server": vpn.Server(r.Network),
-		"Closed": ofFamily(validate.ClosedNetworks, true), "Everything": strings.Join(addresses, ", "), "Ports": strings.Join(ports, ", "), "Uplink": r.Uplink, "Mapped": strings.Join(mapped, ", "),
+		"Closed": ofFamily(validate.ClosedNetworks, true), "Everything": strings.Join(addresses, ", "), "Ports": strings.Join(ports, ", "), "Uplinks": strings.Join(uplinks, ", "), "Mapped": strings.Join(mapped, ", "), "LDB": validate.LDBPort,
 	})
 	return File{Path: VPNRulesPath, Content: content, Mode: 0o600}, err
 }
