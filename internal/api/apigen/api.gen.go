@@ -1325,6 +1325,7 @@ const (
 	FeatureNameTerminal   FeatureName = "terminal"
 	FeatureNameTraffic    FeatureName = "traffic"
 	FeatureNameUptime     FeatureName = "uptime"
+	FeatureNameVpn        FeatureName = "vpn"
 )
 
 // Valid indicates whether the value is a known member of the FeatureName enum.
@@ -1363,6 +1364,8 @@ func (e FeatureName) Valid() bool {
 	case FeatureNameTraffic:
 		return true
 	case FeatureNameUptime:
+		return true
+	case FeatureNameVpn:
 		return true
 	default:
 		return false
@@ -2741,6 +2744,7 @@ func (e SlowQueriesInputEngine) Valid() bool {
 const (
 	Github SourceKind = "github"
 	Gitlab SourceKind = "gitlab"
+	Trello SourceKind = "trello"
 )
 
 // Valid indicates whether the value is a known member of the SourceKind enum.
@@ -2749,6 +2753,8 @@ func (e SourceKind) Valid() bool {
 	case Github:
 		return true
 	case Gitlab:
+		return true
+	case Trello:
 		return true
 	default:
 		return false
@@ -2884,6 +2890,57 @@ func (e StackPortProtocol) Valid() bool {
 	case StackPortProtocolTCP:
 		return true
 	case StackPortProtocolUDP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StudioItemKind.
+const (
+	StudioItemKindCard    StudioItemKind = "card"
+	StudioItemKindConsole StudioItemKind = "console"
+	StudioItemKindReview  StudioItemKind = "review"
+)
+
+// Valid indicates whether the value is a known member of the StudioItemKind enum.
+func (e StudioItemKind) Valid() bool {
+	switch e {
+	case StudioItemKindCard:
+		return true
+	case StudioItemKindConsole:
+		return true
+	case StudioItemKindReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StudioItemState.
+const (
+	StudioItemStateDone   StudioItemState = "done"
+	StudioItemStateEnded  StudioItemState = "ended"
+	StudioItemStateFailed StudioItemState = "failed"
+	StudioItemStateQuiet  StudioItemState = "quiet"
+	StudioItemStateWaits  StudioItemState = "waits"
+	StudioItemStateWorks  StudioItemState = "works"
+)
+
+// Valid indicates whether the value is a known member of the StudioItemState enum.
+func (e StudioItemState) Valid() bool {
+	switch e {
+	case StudioItemStateDone:
+		return true
+	case StudioItemStateEnded:
+		return true
+	case StudioItemStateFailed:
+		return true
+	case StudioItemStateQuiet:
+		return true
+	case StudioItemStateWaits:
+		return true
+	case StudioItemStateWorks:
 		return true
 	default:
 		return false
@@ -3049,6 +3106,27 @@ func (e UserUpdateRole) Valid() bool {
 	case UserUpdateRoleOwner:
 		return true
 	case UserUpdateRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VpnWarnings.
+const (
+	ForwardDropped VpnWarnings = "forward_dropped"
+	NoRoute        VpnWarnings = "no_route"
+	PortClosed     VpnWarnings = "port_closed"
+)
+
+// Valid indicates whether the value is a known member of the VpnWarnings enum.
+func (e VpnWarnings) Valid() bool {
+	switch e {
+	case ForwardDropped:
+		return true
+	case NoRoute:
+		return true
+	case PortClosed:
 		return true
 	default:
 		return false
@@ -5667,6 +5745,33 @@ type HeldPackages struct {
 	Names []string `json:"names"`
 }
 
+// Helper defines model for Helper.
+type Helper struct {
+	// Model Empty: what the agent uses anyway
+	Model string `json:"model"`
+
+	// Name Small letters, digits and dashes
+	Name string     `json:"name"`
+	Tool ReviewTool `json:"tool"`
+
+	// When When to ask it
+	When string `json:"when"`
+}
+
+// Helpers defines model for Helpers.
+type Helpers struct {
+	// Helpers Empty while it is off
+	Helpers []Helper `json:"helpers"`
+
+	// Tools The installed ones
+	Tools []string `json:"tools"`
+}
+
+// HelpersInput defines model for HelpersInput.
+type HelpersInput struct {
+	Helpers []Helper `json:"helpers"`
+}
+
 // ID defines model for Id.
 type ID struct {
 	ID int64 `json:"id"`
@@ -7955,6 +8060,39 @@ type StackRestoreInput struct {
 	Snapshot string `json:"snapshot"`
 }
 
+// Studio defines model for Studio.
+type Studio struct {
+	// Items What waits comes first
+	Items []StudioItem `json:"items"`
+}
+
+// StudioItem defines model for StudioItem.
+type StudioItem struct {
+	CardID    int64 `json:"card_id"`
+	ConsoleID int64 `json:"console_id"`
+
+	// Findings Of a review
+	Findings int            `json:"findings"`
+	Folder   string         `json:"folder"`
+	Kind     StudioItemKind `json:"kind"`
+	Since    int64          `json:"since"`
+
+	// State waits: called for a person; quiet: wrote nothing for a while; ended: its console sleeps or is gone
+	State StudioItemState `json:"state"`
+
+	// Title Of the task; empty for others
+	Title       string `json:"title"`
+	Tool        string `json:"tool"`
+	Workspace   string `json:"workspace"`
+	WorkspaceID int64  `json:"workspace_id"`
+}
+
+// StudioItemKind defines model for StudioItem.Kind.
+type StudioItemKind string
+
+// StudioItemState waits: called for a person; quiet: wrote nothing for a while; ended: its console sleeps or is gone
+type StudioItemState string
+
 // SuggestedLimits Sensible limits for one site on this server. Nothing applies them by itself
 type SuggestedLimits struct {
 	CPUPercent  int `json:"cpu_percent"`
@@ -8285,6 +8423,72 @@ type UserUpdateRole string
 // VariableInput defines model for VariableInput.
 type VariableInput struct {
 	Value string `json:"value"`
+}
+
+// Vpn defines model for Vpn.
+type Vpn struct {
+	Devices []VpnDevice `json:"devices"`
+	DNS     string      `json:"dns"`
+
+	// Endpoint Name or address that devices connect to
+	Endpoint string `json:"endpoint"`
+
+	// Internet Devices reach the internet through the server
+	Internet bool   `json:"internet"`
+	Network  string `json:"network"`
+
+	// Panel Devices reach the panel
+	Panel bool `json:"panel"`
+
+	// PanelPossible The panel is published at an address
+	PanelPossible bool          `json:"panel_possible"`
+	Port          int           `json:"port"`
+	Up            bool          `json:"up"`
+	Warnings      []VpnWarnings `json:"warnings"`
+}
+
+// VpnWarnings defines model for Vpn.Warnings.
+type VpnWarnings string
+
+// VpnDevice defines model for VpnDevice.
+type VpnDevice struct {
+	Address   string `json:"address"`
+	CreatedAt int64  `json:"created_at"`
+
+	// Everything All traffic; false: only this server
+	Everything bool `json:"everything"`
+
+	// HandshakeAt 0: never
+	HandshakeAt int64  `json:"handshake_at"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	Owner       string `json:"owner"`
+	Received    int64  `json:"received"`
+	Sent        int64  `json:"sent"`
+}
+
+// VpnDeviceAdded defines model for VpnDeviceAdded.
+type VpnDeviceAdded struct {
+	Config string `json:"config"`
+	ID     int64  `json:"id"`
+	JobID  int64  `json:"job_id"`
+	QrSvg  string `json:"qr_svg"`
+}
+
+// VpnDeviceInput defines model for VpnDeviceInput.
+type VpnDeviceInput struct {
+	Everything bool   `json:"everything"`
+	Name       string `json:"name"`
+}
+
+// VpnInput defines model for VpnInput.
+type VpnInput struct {
+	DNS      string `json:"dns"`
+	Endpoint string `json:"endpoint"`
+	Internet bool   `json:"internet"`
+	Network  string `json:"network"`
+	Panel    bool   `json:"panel"`
+	Port     int    `json:"port"`
 }
 
 // WebAuthnOptions defines model for WebAuthnOptions.
@@ -8976,6 +9180,9 @@ type StartReviewJSONRequestBody = PointInput
 // SyncRepositoryJSONRequestBody defines body for SyncRepository for application/json ContentType.
 type SyncRepositoryJSONRequestBody = SyncInput
 
+// SetHelpersJSONRequestBody defines body for SetHelpers for application/json ContentType.
+type SetHelpersJSONRequestBody = HelpersInput
+
 // SetInstructionsJSONRequestBody defines body for SetInstructions for application/json ContentType.
 type SetInstructionsJSONRequestBody = InstructionsInput
 
@@ -9354,6 +9561,12 @@ type InviteUserJSONRequestBody = InviteInput
 // UpdateUserJSONRequestBody defines body for UpdateUser for application/json ContentType.
 type UpdateUserJSONRequestBody = UserUpdate
 
+// SetVpnJSONRequestBody defines body for SetVpn for application/json ContentType.
+type SetVpnJSONRequestBody = VpnInput
+
+// AddVpnDeviceJSONRequestBody defines body for AddVpnDevice for application/json ContentType.
+type AddVpnDeviceJSONRequestBody = VpnDeviceInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// SetDisplay How the panel shows things to this account
@@ -9620,6 +9833,9 @@ type ServerInterface interface {
 	// FetchIssues Ask the repository for its newest open issues; nothing is stored
 	// (POST /coding/sources/{id}/issues)
 	FetchIssues(w http.ResponseWriter, r *http.Request, id int64)
+	// GetStudio What waits for a person, is at work or has ended in the last day, across all workspaces
+	// (GET /coding/studio)
+	GetStudio(w http.ResponseWriter, r *http.Request)
 	// RemoveCodingTool Delete the program of a coding agent
 	// (DELETE /coding/tools/{tool})
 	RemoveCodingTool(w http.ResponseWriter, r *http.Request, tool string)
@@ -9740,6 +9956,12 @@ type ServerInterface interface {
 	// SyncRepository Push the commits, or pull new ones
 	// (POST /coding/workspaces/{id}/git/sync)
 	SyncRepository(w http.ResponseWriter, r *http.Request, id int64)
+	// GetHelpers Agents that the agents of a workspace may ask
+	// (GET /coding/workspaces/{id}/helpers)
+	GetHelpers(w http.ResponseWriter, r *http.Request, id int64)
+	// SetHelpers Set which agents the agents of a workspace may ask; an empty list switches it off
+	// (PUT /coding/workspaces/{id}/helpers)
+	SetHelpers(w http.ResponseWriter, r *http.Request, id int64)
 	// GetInstructions Instructions for all agents of a workspace
 	// (GET /coding/workspaces/{id}/instructions)
 	GetInstructions(w http.ResponseWriter, r *http.Request, id int64)
@@ -10688,6 +10910,18 @@ type ServerInterface interface {
 	// ResetSecondFactor Remove second factors so the user sets them up again
 	// (DELETE /users/{id}/second-factor)
 	ResetSecondFactor(w http.ResponseWriter, r *http.Request, id int64)
+	// GetVpn Settings and devices of the VPN
+	// (GET /vpn)
+	GetVpn(w http.ResponseWriter, r *http.Request)
+	// SetVpn Change the settings of the VPN
+	// (PUT /vpn)
+	SetVpn(w http.ResponseWriter, r *http.Request)
+	// AddVpnDevice Add a device; its file and QR code are in the answer and never again
+	// (POST /vpn/devices)
+	AddVpnDevice(w http.ResponseWriter, r *http.Request)
+	// DeleteVpnDevice Shut a device out
+	// (DELETE /vpn/devices/{id})
+	DeleteVpnDevice(w http.ResponseWriter, r *http.Request, id int64)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -12568,6 +12802,20 @@ func (siw *ServerInterfaceWrapper) FetchIssues(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetStudio operation middleware
+func (siw *ServerInterfaceWrapper) GetStudio(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStudio(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RemoveCodingTool operation middleware
 func (siw *ServerInterfaceWrapper) RemoveCodingTool(w http.ResponseWriter, r *http.Request) {
 
@@ -13809,6 +14057,58 @@ func (siw *ServerInterfaceWrapper) SyncRepository(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SyncRepository(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHelpers operation middleware
+func (siw *ServerInterfaceWrapper) GetHelpers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHelpers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetHelpers operation middleware
+func (siw *ServerInterfaceWrapper) SetHelpers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetHelpers(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21665,6 +21965,74 @@ func (siw *ServerInterfaceWrapper) ResetSecondFactor(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetVpn operation middleware
+func (siw *ServerInterfaceWrapper) GetVpn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVpn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetVpn operation middleware
+func (siw *ServerInterfaceWrapper) SetVpn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetVpn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddVpnDevice operation middleware
+func (siw *ServerInterfaceWrapper) AddVpnDevice(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddVpnDevice(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteVpnDevice operation middleware
+func (siw *ServerInterfaceWrapper) DeleteVpnDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteVpnDevice(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -21979,6 +22347,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/files/search", wrapper.WorkspaceSearchFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/archive", wrapper.WorkspaceArchiveFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/coding/workspaces/{id}/files/extract", wrapper.WorkspaceExtractFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/studio", wrapper.GetStudio)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/workspaces/{id}/helpers", wrapper.GetHelpers)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/workspaces/{id}/helpers", wrapper.SetHelpers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/coding/screens", wrapper.ListConsoleScreens)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.DeleteConsole)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/coding/consoles/{id}", wrapper.UpdateConsole)
@@ -22167,6 +22538,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/system/probe", wrapper.GetProbe)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/system/probe", wrapper.StartProbe)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security", wrapper.GetSecurityReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/vpn", wrapper.GetVpn)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/vpn", wrapper.SetVpn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/vpn/devices", wrapper.AddVpnDevice)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/vpn/devices/{id}", wrapper.DeleteVpnDevice)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security/attacks", wrapper.GetAttacks)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/security/attacks/place", wrapper.SetAttackPlace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/security/holes", wrapper.GetKnownHoles)
@@ -25488,6 +25863,44 @@ func (response FetchIssuesdefaultJSONResponse) VisitFetchIssuesResponse(w http.R
 	return err
 }
 
+type GetStudioRequestObject struct {
+}
+
+type GetStudioResponseObject interface {
+	VisitGetStudioResponse(w http.ResponseWriter) error
+}
+
+type GetStudio200JSONResponse Studio
+
+func (response GetStudio200JSONResponse) VisitGetStudioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStudiodefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetStudiodefaultJSONResponse) VisitGetStudioResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RemoveCodingToolRequestObject struct {
 	Tool string `json:"tool"`
 }
@@ -27002,6 +27415,79 @@ type SyncRepositorydefaultJSONResponse struct {
 }
 
 func (response SyncRepositorydefaultJSONResponse) VisitSyncRepositoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHelpersRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type GetHelpersResponseObject interface {
+	VisitGetHelpersResponse(w http.ResponseWriter) error
+}
+
+type GetHelpers200JSONResponse Helpers
+
+func (response GetHelpers200JSONResponse) VisitGetHelpersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHelpersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetHelpersdefaultJSONResponse) VisitGetHelpersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetHelpersRequestObject struct {
+	ID   int64 `json:"id"`
+	Body *SetHelpersJSONRequestBody
+}
+
+type SetHelpersResponseObject interface {
+	VisitSetHelpersResponse(w http.ResponseWriter) error
+}
+
+type SetHelpers204Response struct {
+}
+
+func (response SetHelpers204Response) VisitSetHelpersResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetHelpersdefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetHelpersdefaultJSONResponse) VisitSetHelpersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -39070,6 +39556,161 @@ func (response ResetSecondFactordefaultJSONResponse) VisitResetSecondFactorRespo
 	return err
 }
 
+type GetVpnRequestObject struct {
+}
+
+type GetVpnResponseObject interface {
+	VisitGetVpnResponse(w http.ResponseWriter) error
+}
+
+type GetVpn200JSONResponse Vpn
+
+func (response GetVpn200JSONResponse) VisitGetVpnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVpndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response GetVpndefaultJSONResponse) VisitGetVpnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVpnRequestObject struct {
+	Body *SetVpnJSONRequestBody
+}
+
+type SetVpnResponseObject interface {
+	VisitSetVpnResponse(w http.ResponseWriter) error
+}
+
+type SetVpn202JSONResponse JobRef
+
+func (response SetVpn202JSONResponse) VisitSetVpnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetVpndefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response SetVpndefaultJSONResponse) VisitSetVpnResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddVpnDeviceRequestObject struct {
+	Body *AddVpnDeviceJSONRequestBody
+}
+
+type AddVpnDeviceResponseObject interface {
+	VisitAddVpnDeviceResponse(w http.ResponseWriter) error
+}
+
+type AddVpnDevice201JSONResponse VpnDeviceAdded
+
+func (response AddVpnDevice201JSONResponse) VisitAddVpnDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddVpnDevicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response AddVpnDevicedefaultJSONResponse) VisitAddVpnDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVpnDeviceRequestObject struct {
+	ID int64 `json:"id"`
+}
+
+type DeleteVpnDeviceResponseObject interface {
+	VisitDeleteVpnDeviceResponse(w http.ResponseWriter) error
+}
+
+type DeleteVpnDevice202JSONResponse JobRef
+
+func (response DeleteVpnDevice202JSONResponse) VisitDeleteVpnDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVpnDevicedefaultJSONResponse struct {
+	Body       Error
+	StatusCode int
+}
+
+func (response DeleteVpnDevicedefaultJSONResponse) VisitDeleteVpnDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// SetDisplay How the panel shows things to this account
@@ -39336,6 +39977,9 @@ type StrictServerInterface interface {
 	// FetchIssues Ask the repository for its newest open issues; nothing is stored
 	// (POST /coding/sources/{id}/issues)
 	FetchIssues(ctx context.Context, request FetchIssuesRequestObject) (FetchIssuesResponseObject, error)
+	// GetStudio What waits for a person, is at work or has ended in the last day, across all workspaces
+	// (GET /coding/studio)
+	GetStudio(ctx context.Context, request GetStudioRequestObject) (GetStudioResponseObject, error)
 	// RemoveCodingTool Delete the program of a coding agent
 	// (DELETE /coding/tools/{tool})
 	RemoveCodingTool(ctx context.Context, request RemoveCodingToolRequestObject) (RemoveCodingToolResponseObject, error)
@@ -39456,6 +40100,12 @@ type StrictServerInterface interface {
 	// SyncRepository Push the commits, or pull new ones
 	// (POST /coding/workspaces/{id}/git/sync)
 	SyncRepository(ctx context.Context, request SyncRepositoryRequestObject) (SyncRepositoryResponseObject, error)
+	// GetHelpers Agents that the agents of a workspace may ask
+	// (GET /coding/workspaces/{id}/helpers)
+	GetHelpers(ctx context.Context, request GetHelpersRequestObject) (GetHelpersResponseObject, error)
+	// SetHelpers Set which agents the agents of a workspace may ask; an empty list switches it off
+	// (PUT /coding/workspaces/{id}/helpers)
+	SetHelpers(ctx context.Context, request SetHelpersRequestObject) (SetHelpersResponseObject, error)
 	// GetInstructions Instructions for all agents of a workspace
 	// (GET /coding/workspaces/{id}/instructions)
 	GetInstructions(ctx context.Context, request GetInstructionsRequestObject) (GetInstructionsResponseObject, error)
@@ -40404,6 +41054,18 @@ type StrictServerInterface interface {
 	// ResetSecondFactor Remove second factors so the user sets them up again
 	// (DELETE /users/{id}/second-factor)
 	ResetSecondFactor(ctx context.Context, request ResetSecondFactorRequestObject) (ResetSecondFactorResponseObject, error)
+	// GetVpn Settings and devices of the VPN
+	// (GET /vpn)
+	GetVpn(ctx context.Context, request GetVpnRequestObject) (GetVpnResponseObject, error)
+	// SetVpn Change the settings of the VPN
+	// (PUT /vpn)
+	SetVpn(ctx context.Context, request SetVpnRequestObject) (SetVpnResponseObject, error)
+	// AddVpnDevice Add a device; its file and QR code are in the answer and never again
+	// (POST /vpn/devices)
+	AddVpnDevice(ctx context.Context, request AddVpnDeviceRequestObject) (AddVpnDeviceResponseObject, error)
+	// DeleteVpnDevice Shut a device out
+	// (DELETE /vpn/devices/{id})
+	DeleteVpnDevice(ctx context.Context, request DeleteVpnDeviceRequestObject) (DeleteVpnDeviceResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -42906,6 +43568,30 @@ func (sh *strictHandler) FetchIssues(w http.ResponseWriter, r *http.Request, id 
 	}
 }
 
+// GetStudio operation middleware
+func (sh *strictHandler) GetStudio(w http.ResponseWriter, r *http.Request) {
+	var request GetStudioRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStudio(ctx, request.(GetStudioRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStudio")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStudioResponseObject); ok {
+		if err := validResponse.VisitGetStudioResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RemoveCodingTool operation middleware
 func (sh *strictHandler) RemoveCodingTool(w http.ResponseWriter, r *http.Request, tool string) {
 	var request RemoveCodingToolRequestObject
@@ -44102,6 +44788,65 @@ func (sh *strictHandler) SyncRepository(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SyncRepositoryResponseObject); ok {
 		if err := validResponse.VisitSyncRepositoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHelpers operation middleware
+func (sh *strictHandler) GetHelpers(w http.ResponseWriter, r *http.Request, id int64) {
+	var request GetHelpersRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHelpers(ctx, request.(GetHelpersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHelpers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHelpersResponseObject); ok {
+		if err := validResponse.VisitGetHelpersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetHelpers operation middleware
+func (sh *strictHandler) SetHelpers(w http.ResponseWriter, r *http.Request, id int64) {
+	var request SetHelpersRequestObject
+
+	request.ID = id
+
+	var body SetHelpersJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetHelpers(ctx, request.(SetHelpersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetHelpers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetHelpersResponseObject); ok {
+		if err := validResponse.VisitSetHelpersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -53007,6 +53752,118 @@ func (sh *strictHandler) ResetSecondFactor(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResetSecondFactorResponseObject); ok {
 		if err := validResponse.VisitResetSecondFactorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVpn operation middleware
+func (sh *strictHandler) GetVpn(w http.ResponseWriter, r *http.Request) {
+	var request GetVpnRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVpn(ctx, request.(GetVpnRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVpn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVpnResponseObject); ok {
+		if err := validResponse.VisitGetVpnResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetVpn operation middleware
+func (sh *strictHandler) SetVpn(w http.ResponseWriter, r *http.Request) {
+	var request SetVpnRequestObject
+
+	var body SetVpnJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetVpn(ctx, request.(SetVpnRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetVpn")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetVpnResponseObject); ok {
+		if err := validResponse.VisitSetVpnResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddVpnDevice operation middleware
+func (sh *strictHandler) AddVpnDevice(w http.ResponseWriter, r *http.Request) {
+	var request AddVpnDeviceRequestObject
+
+	var body AddVpnDeviceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddVpnDevice(ctx, request.(AddVpnDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddVpnDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddVpnDeviceResponseObject); ok {
+		if err := validResponse.VisitAddVpnDeviceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteVpnDevice operation middleware
+func (sh *strictHandler) DeleteVpnDevice(w http.ResponseWriter, r *http.Request, id int64) {
+	var request DeleteVpnDeviceRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteVpnDevice(ctx, request.(DeleteVpnDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteVpnDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteVpnDeviceResponseObject); ok {
+		if err := validResponse.VisitDeleteVpnDeviceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

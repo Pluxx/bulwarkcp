@@ -319,6 +319,20 @@ types:
   LogSite:
     id: {type: int64, min: 1}
     name: {type: string, rule: SiteName}
+  CodingHelper: # an agent that another one may ask, see ADR 053
+    name: {type: string, rule: HelperName}
+    tool: {type: string, enum: [claude-code, codex, opencode, antigravity, mistral-vibe, pi]}
+    model: {type: string, rule: ModelName, optional: true}
+    when: {type: string, rule: HelperNote}
+  VPNDevice:
+    public_key: {type: string, rule: WireGuardKey}
+    preshared_key: {type: string, rule: WireGuardKey, secret: true}
+    address: {type: string, rule: IP}
+  VPNPeer:
+    public_key: {type: string}
+    handshake_at: {type: int64, doc: "0: never"}
+    received: {type: int64}
+    sent: {type: int64}
   AttackCountry:
     code: {type: string, doc: "Empty: not in the list"}
     ssh: {type: int64}
@@ -1230,6 +1244,30 @@ ops:
     output:
       ruleset: {type: string}
       pending: {type: bool}
+
+  vpn.apply:
+    doc: Bring the WireGuard interface, its rules and its forwarding to this state, now and at boot. Makes the key of the server the first time.
+    mutates: true
+    timeout: 60
+    input:
+      network: {type: string, rule: VPNNetwork}
+      port: {type: int, min: 1024, max: 65535}
+      internet: {type: bool} # devices reach the internet through the server
+      devices: {type: "[]VPNDevice", max_items: 50}
+    output:
+      public_key: {type: string}
+      warnings: {type: "[]string", doc: "fixed words: forward_dropped, port_closed, no_route"}
+  vpn.status:
+    doc: When each device was last connected and what it has moved.
+    output:
+      up: {type: bool}
+      public_key: {type: string}
+      devices: {type: "[]VPNPeer"}
+      warnings: {type: "[]string"}
+  vpn.remove:
+    doc: Take away the interface, its rules, its forwarding and its key.
+    mutates: true
+    timeout: 60
 
   drive.list:
     doc: One folder of a person's Google Drive or OneDrive. Shortcuts and names that occur twice are left out and counted.
@@ -2182,6 +2220,12 @@ ops:
     input:
       workspace: {type: string, rule: WorkspaceName}
       text: {type: string, rule: OptionalText, secret: true}
+  coding.helpers_set:
+    doc: Which agents the agents of a workspace may ask, and how they learn of it. Empty takes it away.
+    mutates: true
+    input:
+      workspace: {type: string, rule: WorkspaceName}
+      helpers: {type: "[]CodingHelper", max_items: 8}
   coding.stop_all:
     doc: End all consoles.
     mutates: true

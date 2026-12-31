@@ -353,6 +353,7 @@ type CodingWorkspace struct {
 	LastError string
 	CreatedAt int64
 	Board     int64
+	Helpers   string
 }
 
 type ComposerProject struct {
@@ -951,6 +952,17 @@ type Visit struct {
 	UserID   int64
 	SeenAt   int64
 	BeforeAt int64
+}
+
+type VpnDevice struct {
+	ID           int64
+	UserID       int64
+	Name         string
+	PublicKey    string
+	PresharedEnc []byte
+	Host         int64
+	Everything   int64
+	CreatedAt    int64
 }
 
 type Wordpress struct {

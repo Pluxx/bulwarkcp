@@ -85,7 +85,7 @@ var (
 	ProjectKeyName = pattern(`[A-Za-z0-9][A-Za-z0-9_-]{0,39}`, "use 1 to 40 letters, digits, - and _, not - or _ first")
 	// WorkspaceName is also a part of the name of a systemd slice, see siteops.WorkspaceSlice.
 	WorkspaceName  = pattern(`[a-z](?:[a-z0-9_-]{0,22}[a-z0-9])?`, "use 1 to 24 small letters, digits, - and _, a letter first and no - or _ at the end")
-	Component      = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|tmux|smartmontools|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
+	Component      = pattern(`mariadb|postgresql|docker|crowdsec|fail2ban|memcached|redis|restic|rclone|tmux|smartmontools|wireguard|composer|wp-cli|ldb|php7\.4|php8\.[0-9]|frankenphp8\.5|node(?:20|22|24|26)`, "not a known component")
 	PanelVersion   = pattern(`[0-9][0-9A-Za-z.+~]{0,63}`, "not a version of BulwarkCP")
 	WordPressUser  = pattern(`[A-Za-z0-9._@-]{1,60}`, "use 1 to 60 letters, digits and . _ @ -")
 	mailbox        = pattern(`[A-Za-z0-9._%+'-]{1,64}`, "not an email address")
@@ -325,6 +325,24 @@ func CommandArg(s string) error {
 
 // ModelName is that of a language model, such as "gemini-4-carbon-high" or "vendor/model:free". It becomes an argument and part of a config.
 var ModelName = pattern(`[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}`, "not the name of a model")
+
+// HelperName becomes the word after bcp-ask.
+var HelperName = pattern(`[a-z][a-z0-9-]{0,29}`, "use up to 30 small letters, digits and dashes")
+
+// HelperNote stands in a text for agents, in one line.
+var HelperNote = pattern(`[^\pC\p{Zl}\p{Zp}]{1,300}`, "use up to 300 characters in one line")
+
+// WireGuardKey is 32 bytes in base64.
+var WireGuardKey = pattern(`[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=`, "not a WireGuard key")
+
+// VPNNetwork is a private IPv4 network of 256 addresses.
+func VPNNetwork(s string) error {
+	p, err := netip.ParsePrefix(s)
+	if err != nil || p.Bits() != 24 || !p.Addr().Is4() || !p.Addr().IsPrivate() || p != p.Masked() {
+		return errors.New("use a private network such as 10.77.0.0/24")
+	}
+	return nil
+}
 
 // Country takes codes such as DE. Whether networks belong to it shows only the list of the registries.
 var Country = pattern(`[A-Z]{2}`, "not a country code")

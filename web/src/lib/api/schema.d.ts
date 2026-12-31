@@ -2700,6 +2700,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/coding/studio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What waits for a person, is at work or has ended in the last day, across all workspaces */
+        get: operations["getStudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/coding/workspaces/{id}/helpers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Agents that the agents of a workspace may ask */
+        get: operations["getHelpers"];
+        /** Set which agents the agents of a workspace may ask; an empty list switches it off */
+        put: operations["setHelpers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/coding/screens": {
         parameters: {
             query?: never;
@@ -5068,6 +5103,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vpn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Settings and devices of the VPN */
+        get: operations["getVpn"];
+        /** Change the settings of the VPN */
+        put: operations["setVpn"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vpn/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a device; its file and QR code are in the answer and never again */
+        post: operations["addVpnDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vpn/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Shut a device out */
+        delete: operations["deleteVpnDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/security/attacks": {
         parameters: {
             query?: never;
@@ -5988,7 +6075,7 @@ export interface components {
             has_key: boolean;
         };
         /** @enum {string} */
-        SourceKind: "github" | "gitlab";
+        SourceKind: "github" | "gitlab" | "trello";
         SourceInput: {
             kind: components["schemas"]["SourceKind"];
             /** @description github.com, gitlab.com or a server of one's own */
@@ -9189,6 +9276,108 @@ export interface components {
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low" | "unknown";
         };
+        Studio: {
+            /** @description What waits comes first */
+            items: components["schemas"]["StudioItem"][];
+        };
+        StudioItem: {
+            /** @enum {string} */
+            kind: "card" | "console" | "review";
+            /**
+             * @description waits: called for a person; quiet: wrote nothing for a while; ended: its console sleeps or is gone
+             * @enum {string}
+             */
+            state: "waits" | "works" | "quiet" | "ended" | "failed" | "done";
+            /** Format: int64 */
+            workspace_id: number;
+            workspace: string;
+            /** @description Of the task; empty for others */
+            title: string;
+            tool: string;
+            folder: string;
+            /** Format: int64 */
+            card_id: number;
+            /** Format: int64 */
+            console_id: number;
+            /** Format: int64 */
+            since: number;
+            /** @description Of a review */
+            findings: number;
+        };
+        Helpers: {
+            /** @description Empty while it is off */
+            helpers: components["schemas"]["Helper"][];
+            /** @description The installed ones */
+            tools: string[];
+        };
+        HelpersInput: {
+            helpers: components["schemas"]["Helper"][];
+        };
+        Helper: {
+            /** @description Small letters, digits and dashes */
+            name: string;
+            tool: components["schemas"]["ReviewTool"];
+            /** @description Empty: what the agent uses anyway */
+            model: string;
+            /** @description When to ask it */
+            when: string;
+        };
+        Vpn: {
+            network: string;
+            port: number;
+            /** @description Devices reach the internet through the server */
+            internet: boolean;
+            /** @description Devices reach the panel */
+            panel: boolean;
+            /** @description The panel is published at an address */
+            panel_possible: boolean;
+            dns: string;
+            /** @description Name or address that devices connect to */
+            endpoint: string;
+            up: boolean;
+            warnings: ("forward_dropped" | "port_closed" | "no_route")[];
+            devices: components["schemas"]["VpnDevice"][];
+        };
+        VpnInput: {
+            network: string;
+            port: number;
+            internet: boolean;
+            panel: boolean;
+            dns: string;
+            endpoint: string;
+        };
+        VpnDevice: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            owner: string;
+            address: string;
+            /** @description All traffic; false: only this server */
+            everything: boolean;
+            /** Format: int64 */
+            created_at: number;
+            /**
+             * Format: int64
+             * @description 0: never
+             */
+            handshake_at: number;
+            /** Format: int64 */
+            received: number;
+            /** Format: int64 */
+            sent: number;
+        };
+        VpnDeviceInput: {
+            name: string;
+            everything: boolean;
+        };
+        VpnDeviceAdded: {
+            /** Format: int64 */
+            job_id: number;
+            /** Format: int64 */
+            id: number;
+            config: string;
+            qr_svg: string;
+        };
         MapPlace: {
             lat: number;
             lon: number;
@@ -9789,7 +9978,7 @@ export interface components {
             at: number;
         };
         /** @enum {string} */
-        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "errors" | "diskhealth" | "mail" | "quota" | "coding" | "drives" | "attackmap";
+        FeatureName: "docker" | "databases" | "traffic" | "uptime" | "terminal" | "ssh" | "cloud" | "assistant" | "agents" | "logcheck" | "errors" | "diskhealth" | "mail" | "quota" | "coding" | "drives" | "attackmap" | "vpn";
         Feature: {
             name: components["schemas"]["FeatureName"];
             title: string;
@@ -14611,6 +14800,75 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getStudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Studio"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getHelpers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Helpers"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setHelpers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpersInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listConsoleScreens: {
         parameters: {
             query?: never;
@@ -19030,6 +19288,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityReport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getVpn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vpn"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setVpn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VpnInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    addVpnDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VpnDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnDeviceAdded"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteVpnDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobRef"];
                 };
             };
             default: components["responses"]["Error"];
