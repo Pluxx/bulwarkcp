@@ -172,7 +172,7 @@ func (s *Server) GetReview(ctx context.Context, in apigen.GetReviewRequestObject
 	if err != nil {
 		return nil, err
 	}
-	out.At, out.Model, out.Seconds, out.CostCents = r.At, r.Model, int(r.Seconds), int(r.CostCents)
+	out.At, out.Tool, out.Model, out.Seconds, out.CostCents = r.At, r.Tool, r.Model, int(r.Seconds), int(r.CostCents)
 	out.Files, out.LeftOut, out.Cut = int(r.Files), int(r.LeftOut), r.Cut != 0
 	return out, json.Unmarshal([]byte(r.Findings), &out.Findings)
 }

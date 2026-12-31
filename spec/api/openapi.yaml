@@ -8552,13 +8552,14 @@ components:
         daily: {type: integer, minimum: 1, maximum: 100}
     Review:
       type: object
-      required: [job_id, at, model, seconds, cost_cents, files, left_out, cut, findings]
+      required: [job_id, at, tool, model, seconds, cost_cents, files, left_out, cut, findings]
       properties:
         job_id: {type: integer, format: int64, description: 'Of the review that waits or runs for this project; 0: none'}
         at: {type: integer, format: int64, description: '0: never checked, and nothing below counts'}
+        tool: {type: string, description: 'Agent that checked; empty: never checked'}
         model: {type: string}
         seconds: {type: integer}
-        cost_cents: {type: integer}
+        cost_cents: {type: integer, description: '0: not known'}
         files: {type: integer, description: That the reviewer could read}
         left_out: {type: integer, description: 'Too large, not text, or could hold secrets'}
         cut: {type: boolean, description: The changes were too many to show them all}

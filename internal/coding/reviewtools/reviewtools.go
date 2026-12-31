@@ -128,7 +128,7 @@ func (s *server) call(name string, with json.RawMessage) (string, error) {
 		return s.report(with)
 	}
 	if s.calls++; s.calls > maxCalls || s.output > maxOutput {
-		return "", errors.New(limitText)
+		return "", errors.New(limitText) //nolint:staticcheck // for the model
 	}
 	do, ok := map[string]func(json.RawMessage) (string, error){"list_files": s.list, "read_file": s.read, "search": s.search}[name]
 	if !ok {
@@ -300,7 +300,9 @@ func function(name, does string, required []string, fields map[string]any) map[s
 	}
 }
 
-func field(kind, says string) map[string]any { return map[string]any{"type": kind, "description": says} }
+func field(kind, says string) map[string]any {
+	return map[string]any{"type": kind, "description": says}
+}
 
 var tools = []any{
 	function("list_files", "Names and sizes of the files, also in the folders below.", []string{}, map[string]any{"folder": field("string", "Empty: everything")}),

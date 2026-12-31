@@ -7034,8 +7034,10 @@ type RestorePointInput struct {
 // Review defines model for Review.
 type Review struct {
 	// At 0: never checked, and nothing below counts
-	At        int64 `json:"at"`
-	CostCents int   `json:"cost_cents"`
+	At int64 `json:"at"`
+
+	// CostCents 0: not known
+	CostCents int `json:"cost_cents"`
 
 	// Cut The changes were too many to show them all
 	Cut bool `json:"cut"`
@@ -7051,6 +7053,9 @@ type Review struct {
 	LeftOut int    `json:"left_out"`
 	Model   string `json:"model"`
 	Seconds int    `json:"seconds"`
+
+	// Tool Agent that checked; empty: never checked
+	Tool string `json:"tool"`
 }
 
 // ReviewFinding defines model for ReviewFinding.

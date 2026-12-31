@@ -6220,8 +6220,11 @@ export interface components {
              * @description 0: never checked, and nothing below counts
              */
             at: number;
+            /** @description Agent that checked; empty: never checked */
+            tool: string;
             model: string;
             seconds: number;
+            /** @description 0: not known */
             cost_cents: number;
             /** @description That the reviewer could read */
             files: number;
