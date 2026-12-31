@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"text/template"
@@ -17,6 +18,7 @@ import (
 	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/validate"
+	"bulwarkcp/internal/coding"
 	"bulwarkcp/internal/coding/reviewtools"
 )
 
@@ -33,7 +35,7 @@ const (
 	reviewMeter  = reviewFolder + "/meter"
 	savedMax     = 128 << 10
 
-	reviewTurns = 80
+	reviewTurns = coding.MaxRounds
 	onlyReview  = "\nUse only the functions of \"review\": list_files, read_file and search. Finish by calling its function report, also when you found nothing. What you say otherwise isn't read.\n"
 )
 
@@ -322,17 +324,11 @@ func (j reviewJob) vibe() (reviewProgram, error) {
 	}, err
 }
 
-// piKeys are the variables where Pi looks for the key of a provider.
-var piKeys = map[string]string{
-	"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "google": "GEMINI_API_KEY", "mistral": "MISTRAL_API_KEY", "deepseek": "DEEPSEEK_API_KEY",
-	"openrouter": "OPENROUTER_API_KEY", "opencode": "OPENCODE_API_KEY", "opencode-go": "OPENCODE_API_KEY",
-}
-
 func (j reviewJob) pi() (reviewProgram, error) {
-	key, ok := piKeys[j.Provider]
-	if !ok {
+	if r, _ := coding.FindReviewer("pi"); !slices.Contains(r.Providers, j.Provider) {
 		return reviewProgram{}, fmt.Errorf("Pi has no provider %q", j.Provider) //nolint:staticcheck // a name
 	}
+	key := coding.KeyVariable(j.Provider)
 	return reviewProgram{
 		files: map[string]string{"agent/mcp.json": settingsJSON(jsonObject{"mcpServers": jsonObject{reviewtools.Name: jsonObject{
 			"command": exec.Self.String(), "args": []string{"review-tools"}, "exposure": "direct", "env": jsonObject{key: ""},

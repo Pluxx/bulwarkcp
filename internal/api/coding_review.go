@@ -21,8 +21,11 @@ import (
 
 // readsReviewLog: the program and the company behind the model write into it. Only an administrator in a browser reads that, no AI.
 func readsReviewLog(ctx context.Context) bool {
-	p := who(ctx)
-	return p.Session != nil && p.Token == nil && !byModel(ctx) && p.Role().Has(auth.RoleAdmin)
+	return administratorInBrowser(who(ctx)) && !byModel(ctx)
+}
+
+func administratorInBrowser(p *auth.Principal) bool {
+	return p.Session != nil && p.Token == nil && p.Role().Has(auth.RoleAdmin)
 }
 
 func reviewDay() string { return clock.Now().Format("2006-01-02") }

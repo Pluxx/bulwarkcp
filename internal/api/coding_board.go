@@ -145,6 +145,22 @@ func sourceOf(ctx context.Context, q *db.Queries, workspace int64, folder string
 	return 0, err
 }
 
+// movedSource finds the connection of a card for the folder it gets.
+func (s *Server) movedSource(ctx context.Context, c db.CodingCard, folder string) (int64, error) {
+	if folder == c.Folder {
+		return c.SourceID, nil
+	}
+	source, err := sourceOf(ctx, s.Store.Queries, c.WorkspaceID, folder)
+	if err != nil || source != 0 || !strings.HasPrefix(folder, c.Folder+"-") {
+		return source, err
+	}
+	// A branch of its own has a folder beside the project, see CreateWorktree, and belongs to the same repository.
+	if c.SourceID != 0 {
+		return c.SourceID, nil
+	}
+	return sourceOf(ctx, s.Store.Queries, c.WorkspaceID, c.Folder)
+}
+
 func (s *Server) CreateCard(ctx context.Context, in apigen.CreateCardRequestObject) (apigen.CreateCardResponseObject, error) {
 	c, err := checkCard(in.Body.Title, in.Body.Text, in.Body.Tool, in.Body.Folder)
 	if err != nil {
@@ -188,12 +204,9 @@ func (s *Server) UpdateCard(ctx context.Context, in apigen.UpdateCardRequestObje
 	if err != nil {
 		return nil, err
 	}
-	change.ID, change.Version, change.SourceID = c.ID, in.Body.Version, c.SourceID
-	// A branch of its own has a folder beside the project, see CreateWorktree, and belongs to the same repository.
-	if change.Folder != c.Folder && !strings.HasPrefix(change.Folder, c.Folder+"-") {
-		if change.SourceID, err = sourceOf(ctx, s.Store.Queries, c.WorkspaceID, change.Folder); err != nil {
-			return nil, err
-		}
+	change.ID, change.Version = c.ID, in.Body.Version
+	if change.SourceID, err = s.movedSource(ctx, c, change.Folder); err != nil {
+		return nil, err
 	}
 	n, err := s.Store.UpdateCard(ctx, change)
 	if err != nil {

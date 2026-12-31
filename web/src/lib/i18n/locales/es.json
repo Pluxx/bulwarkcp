@@ -7096,7 +7096,8 @@
    "review": "después de un cambio grande, para buscar errores",
    "second": "antes de una decisión difícil",
    "on": "Activar",
-   "cancel": "Cancelar"
+   "cancel": "Cancelar",
+   "noModel": "Indique la empresa y el modelo, separados por una barra."
   },
   "coding.helpers.form": {
    "change": "Cambiar el ayudante {name}",
@@ -7104,15 +7105,14 @@
    "nameHelp": "Minúsculas, cifras y guiones, como test-ideas. Los demás agentes lo llaman por este nombre.",
    "form": "Use minúsculas, cifras y guiones, y empiece por una letra.",
    "taken": "Otro ayudante tiene este nombre.",
-   "model": "Modelo (opcional)",
-   "modelHelp": "Como lo llama el propio agente. Vacío: el que ya usa.",
    "when": "Cuándo preguntarle",
    "whenHelp": "Como «antes de una decisión difícil». Los agentes lo leen y deciden según ello.",
    "noWhen": "Indique cuándo deben preguntarle los agentes.",
    "submitAdd": "Añadir",
    "save": "Guardar",
    "cancel": "Cancelar",
-   "add": "Añadir un ayudante"
+   "add": "Añadir un ayudante",
+   "noModel": "Indique la empresa y el modelo, separados por una barra."
   },
   "coding.board.fetch": {
    "cards": "Obtener tarjetas",
@@ -7259,6 +7259,12 @@
    "other_route": "Las respuestas a los dispositivos toman un camino equivocado",
    "other_routeText": "Otro programa de este servidor, a menudo una segunda VPN, las envía a otra parte. Mire qué rutas establece para {network}, o deténgalo, y compruebe de nuevo.",
    "again": "Comprobar de nuevo"
+  },
+  "coding.helpers.model": {
+   "optional": "Modelo (opcional)",
+   "optionalHelp": "Como lo llama el propio agente. Vacío: el que ya usa.",
+   "model": "Modelo",
+   "help": "Con su empresa, por ejemplo deepseek/deepseek-flash. Este agente trabaja con muchas empresas y necesita saber con cuál."
   }
  },
  "server": {
@@ -10510,6 +10516,7 @@
   "This is not the name of a model.": "Esto no es el nombre de un modelo.",
   "Up to 8 helpers are possible.": "Se permiten hasta 8 ayudantes.",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Use hasta 30 letras minúsculas, cifras y guiones, y empiece por una letra.",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} no está instalado. Instálelo primero en la página de los espacios de trabajo o quite este ayudante."
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} no está instalado. Instálelo primero en la página de los espacios de trabajo o quite este ayudante.",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode necesita el puerto {0} para una revisión, pero otro programa escucha en él. Se ejecuta como {1}. Deténgalo primero."
  }
 }

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { nameProblem, proposedTools } from '#lib/features/coding/helpers.ts';
+import { lacksModel, nameProblem, proposedTools } from '#lib/features/coding/helpers.ts';
 import { groupsOf, isLive, targetOf, type StudioItem } from '#lib/features/coding/studio.ts';
 
 const item = (more: Partial<StudioItem> = {}): StudioItem => ({ kind: 'card', state: 'waits', workspace_id: 3, workspace: 'demo', title: 'Fix it', tool: 'codex', folder: 'shop', card_id: 7, console_id: 9, since: 1, findings: 0, ...more });
@@ -29,6 +29,12 @@ it('checks the name of a helper as the server does', () => {
   expect(['review', 'a', 'second-opinion-2', 'a'.repeat(30)].map((name) => nameProblem(name, []))).toEqual([undefined, undefined, undefined, undefined]);
   expect(['', 'Review', '2nd', '-a', 'a b', 'a_b', 'é', 'a'.repeat(31)].map((name) => nameProblem(name, []))).toEqual(Array(8).fill('form'));
   expect(nameProblem('review', ['review'])).toBe('taken');
+});
+
+it('wants a company and a model from an agent that works with any', () => {
+  const tools = [{ id: 'pi', any_model: true }, { id: 'codex', any_model: false }];
+  const lacks = (tool: 'pi' | 'codex', model: string) => lacksModel(tools, { tool, model });
+  expect([lacks('pi', ''), lacks('pi', 'flash'), lacks('pi', '/flash'), lacks('pi', 'deepseek/'), lacks('pi', 'deepseek/flash'), lacks('codex', '')]).toEqual([true, true, true, true, false, false]);
 });
 
 it('proposes two different agents, first those that are not at work there', () => {

@@ -7096,7 +7096,8 @@
    "review": "après une modification importante, pour chercher des erreurs",
    "second": "avant une décision difficile",
    "on": "Activer",
-   "cancel": "Annuler"
+   "cancel": "Annuler",
+   "noModel": "Indiquez le fournisseur et le modèle, séparés par une barre oblique."
   },
   "coding.helpers.form": {
    "change": "Modifier l’assistant {name}",
@@ -7104,15 +7105,14 @@
    "nameHelp": "Minuscules, chiffres et tirets, par exemple test-ideas. Les autres agents l’appellent par ce nom.",
    "form": "Utilisez des minuscules, des chiffres et des tirets, et commencez par une lettre.",
    "taken": "Un autre assistant porte ce nom.",
-   "model": "Modèle (facultatif)",
-   "modelHelp": "Comme l’agent lui-même le nomme. Vide : celui qu’il utilise de toute façon.",
    "when": "Quand le consulter",
    "whenHelp": "Par exemple « avant une décision difficile ». Les agents lisent ceci et décident en conséquence.",
    "noWhen": "Indiquez quand les agents doivent le consulter.",
    "submitAdd": "Ajouter",
    "save": "Enregistrer",
    "cancel": "Annuler",
-   "add": "Ajouter un assistant"
+   "add": "Ajouter un assistant",
+   "noModel": "Indiquez le fournisseur et le modèle, séparés par une barre oblique."
   },
   "coding.board.fetch": {
    "cards": "Récupérer des cartes",
@@ -7259,6 +7259,12 @@
    "other_route": "Les réponses aux appareils prennent un mauvais chemin",
    "other_routeText": "Un autre programme de ce serveur, souvent un second VPN, les envoie ailleurs. Regardez quelles routes il définit pour {network}, ou arrêtez-le, puis vérifiez à nouveau.",
    "again": "Vérifier à nouveau"
+  },
+  "coding.helpers.model": {
+   "optional": "Modèle (facultatif)",
+   "optionalHelp": "Comme l’agent lui-même le nomme. Vide : celui qu’il utilise de toute façon.",
+   "model": "Modèle",
+   "help": "Avec son fournisseur, par exemple deepseek/deepseek-flash. Cet agent fonctionne avec de nombreux fournisseurs et doit savoir lequel utiliser."
   }
  },
  "server": {
@@ -10510,6 +10516,7 @@
   "This is not the name of a model.": "Ce n'est pas le nom d'un modèle.",
   "Up to 8 helpers are possible.": "8 assistants au plus sont possibles.",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Utilisez au plus 30 lettres minuscules, chiffres et tirets, en commençant par une lettre.",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} n'est pas installé. Installez-le d'abord sur la page des espaces de travail ou retirez cet assistant."
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} n'est pas installé. Installez-le d'abord sur la page des espaces de travail ou retirez cet assistant.",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode a besoin du port {0} pour une vérification, mais un autre programme y écoute. Il s’exécute en tant que {1}. Arrêtez-le d’abord."
  }
 }

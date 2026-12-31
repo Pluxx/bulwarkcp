@@ -7096,7 +7096,8 @@
    "review": "na een grotere wijziging, om fouten te zoeken",
    "second": "voor een moeilijke beslissing",
    "on": "Inschakelen",
-   "cancel": "Annuleren"
+   "cancel": "Annuleren",
+   "noModel": "Noem de aanbieder en het model, met een schuine streep ertussen."
   },
   "coding.helpers.form": {
    "change": "Helper {name} wijzigen",
@@ -7104,15 +7105,14 @@
    "nameHelp": "Kleine letters, cijfers en streepjes, zoals test-ideas. De andere agents roepen hem met deze naam.",
    "form": "Gebruik kleine letters, cijfers en streepjes, en begin met een letter.",
    "taken": "Een andere helper heeft deze naam.",
-   "model": "Model (optioneel)",
-   "modelHelp": "Zoals de agent het zelf noemt. Leeg: het model dat hij toch al gebruikt.",
    "when": "Wanneer hem te vragen",
    "whenHelp": "Zoals “voor een moeilijke beslissing”. De agents lezen dit en beslissen daarnaar.",
    "noWhen": "Geef aan wanneer de agents hem moeten vragen.",
    "submitAdd": "Toevoegen",
    "save": "Opslaan",
    "cancel": "Annuleren",
-   "add": "Helper toevoegen"
+   "add": "Helper toevoegen",
+   "noModel": "Noem de aanbieder en het model, met een schuine streep ertussen."
   },
   "coding.board.fetch": {
    "cards": "Kaarten ophalen",
@@ -7259,6 +7259,12 @@
    "other_route": "Antwoorden aan apparaten nemen een verkeerde weg",
    "other_routeText": "Een ander programma op deze server, vaak een tweede VPN, stuurt ze ergens anders heen. Kijk welke routes het voor {network} instelt, of stop het, en controleer opnieuw.",
    "again": "Opnieuw controleren"
+  },
+  "coding.helpers.model": {
+   "optional": "Model (optioneel)",
+   "optionalHelp": "Zoals de agent het zelf noemt. Leeg: het model dat hij toch al gebruikt.",
+   "model": "Model",
+   "help": "Met de aanbieder, bijvoorbeeld deepseek/deepseek-flash. Deze agent werkt met veel aanbieders en moet weten met welke."
   }
  },
  "server": {
@@ -10510,6 +10516,7 @@
   "This is not the name of a model.": "Dit is geen naam van een model.",
   "Up to 8 helpers are possible.": "Maximaal 8 helpers zijn mogelijk.",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "Gebruik maximaal 30 kleine letters, cijfers en streepjes en begin met een letter.",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} is niet geïnstalleerd. Installeer het eerst op de pagina van de werkruimten of verwijder deze helper."
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} is niet geïnstalleerd. Installeer het eerst op de pagina van de werkruimten of verwijder deze helper.",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode heeft poort {0} nodig voor een controle, maar een ander programma luistert daar. Het draait als {1}. Stop dat eerst."
  }
 }

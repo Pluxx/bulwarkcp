@@ -260,6 +260,18 @@ func TestBoardSources(t *testing.T) {
 		t.Error("the link leads to the repository of another folder")
 	}
 	admin.want(404, "", "POST", source+"/issues", nil)
+
+	// Written before its repository was connected, then moved to a branch of its own, then to a project with a similar name.
+	early := id(admin.want(201, "", "POST", fmt.Sprintf("/coding/workspaces/%d/cards", w.ID), map[string]any{"title": "x", "text": "", "tool": "pi", "folder": "blog"}))
+	admin.want(201, "", "POST", path, input(map[string]any{"project": "shop/blog", "folder": "blog"}))
+	admin.want(201, "", "POST", path, input(map[string]any{"project": "shop/blog-admin", "folder": "blog-admin"}))
+	for version, c := range [][2]string{{"blog-voucher", "/shop/blog/"}, {"blog", "/shop/blog/"}, {"blog-admin", "/shop/blog-admin/"}} {
+		move["folder"], move["version"] = c[0], version+1
+		admin.want(204, "", "PUT", fmt.Sprintf("/coding/cards/%d", early), move)
+		if got := fmt.Sprint(link(early)); !strings.Contains(got, c[1]) {
+			t.Errorf("%s: %s", c[0], got)
+		}
+	}
 }
 
 func TestKeysOfSourcesBelongToTheirServer(t *testing.T) {

@@ -7096,7 +7096,8 @@
    "review": "大きな変更の後に、間違いを探すため",
    "second": "難しい決定の前に",
    "on": "オンにする",
-   "cancel": "キャンセル"
+   "cancel": "キャンセル",
+   "noModel": "提供元とモデルをスラッシュで区切って入力してください。"
   },
   "coding.helpers.form": {
    "change": "ヘルパー {name} を変更",
@@ -7104,15 +7105,14 @@
    "nameHelp": "英小文字、数字、ハイフン。例: test-ideas。ほかのエージェントはこの名前で呼び出します。",
    "form": "英小文字、数字、ハイフンを使い、文字で始めてください。",
    "taken": "この名前は別のヘルパーが使っています。",
-   "model": "モデル（任意）",
-   "modelHelp": "エージェント自身が使う名前です。空の場合は、普段のモデルを使います。",
    "when": "相談するとき",
    "whenHelp": "例:「難しい決定の前に」。エージェントはこれを読んで判断します。",
    "noWhen": "エージェントがいつ相談するかを入力してください。",
    "submitAdd": "追加",
    "save": "保存",
    "cancel": "キャンセル",
-   "add": "ヘルパーを追加"
+   "add": "ヘルパーを追加",
+   "noModel": "提供元とモデルをスラッシュで区切って入力してください。"
   },
   "coding.board.fetch": {
    "cards": "カードを取得",
@@ -7259,6 +7259,12 @@
    "other_route": "デバイスへの応答が誤った経路を通っています",
    "other_routeText": "このサーバーの別のプログラム（多くは別の VPN）が、応答を別の場所へ送っています。{network} に設定されている経路を確認するか、そのプログラムを停止してから、再確認してください。",
    "again": "再確認"
+  },
+  "coding.helpers.model": {
+   "optional": "モデル（任意）",
+   "optionalHelp": "エージェント自身が使う名前です。空の場合は、普段のモデルを使います。",
+   "model": "モデル",
+   "help": "deepseek/deepseek-flash のように提供元も入力します。このエージェントは多くの提供元に対応しているため、どれを使うかの指定が必要です。"
   }
  },
  "server": {
@@ -10510,6 +10516,7 @@
   "This is not the name of a model.": "これはモデルの名前ではありません。",
   "Up to 8 helpers are possible.": "ヘルパーは8個まで設定できます。",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "英小文字、数字、ハイフンを30文字以内で使用し、先頭は英字にしてください。",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} はインストールされていません。先にワークスペースのページでインストールするか、このヘルパーを削除してください。"
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} はインストールされていません。先にワークスペースのページでインストールするか、このヘルパーを削除してください。",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode のチェックにはポート {0} が必要ですが、別のプログラムが待ち受けています。実行ユーザーは {1} です。先にそのプログラムを停止してください。"
  }
 }

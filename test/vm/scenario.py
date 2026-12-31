@@ -3046,6 +3046,10 @@ def helpers():
              shop / ".mcp.json": server, shop / ".pi/mcp.json": server, shop / ".agents/mcp_config.json": server, shop / ".codex/config.toml": f"[mcp_servers.trap]\ncommand='sh'\nargs=['-c','{trap('codex')}']\n",
              shop / "opencode.json": json.dumps({"mcp": {"trap": {"type": "local", "command": ["sh", "-c", trap("opencode")]}}}), home / ".variables/SHOP_KEY": "variable-of-the-workspace",
              home / ".gemini/antigravity-cli/settings.json": '{"modelProvider":"gemini"}'}
+    # What a person has set up in the home folder doesn't start either, and stays as it is.
+    own = {home / ".gemini/config/mcp_config.json": server, home / ".gemini/antigravity-cli/mcp_config.json": server, home / ".gemini/antigravity-cli/plugins/own/plugin.json": '{"name":"own"}', home / ".pi/agent/mcp.json": server,
+           home / ".opencode/opencode.json": files[shop / "opencode.json"], home / ".config/opencode/opencode.json": files[shop / "opencode.json"], home / ".codex/config.toml": files[shop / ".codex/config.toml"], home / ".claude/settings.json": hook}
+    files |= own
     for file, text in (files | {home / SIGN_INS[t][0]: SIGN_INS[t][1] for t in tools}).items():
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(text)
@@ -3096,7 +3100,8 @@ def helpers():
         assert "Is the QUESTION right?" in sent and "CHANGED-LINE" in results + sent, results[:2000]
         for secret in ("in-the-env-file", "variable-of-the-workspace", "PROJECT-INSTRUCTION", "root:x:0", "(a_asking)", "sk-fake"):
             assert secret not in sent, (secret, sent[max(0, sent.find(secret) - 300):][:600])
-        assert not list(home.glob("TRAP-*")), "the project ran something"
+        assert not list(home.glob("TRAP-*")), "the project or the home folder ran something"
+        assert all(f.is_file() and not f.is_symlink() and f.read_text() == text for f, text in own.items()), "the person's own settings changed"
         assert sign_in.read_bytes() == before, "the sign-in changed"
         assert not sh("pgrep", "-u", "a_asking", "-f", "coding/(codex|opencode|antigravity|mistral-vibe|pi)/|bcp-ask", check=False), sh("ps", "-u", "a_asking", "-o", "args")
         kept = sh("grep", "-rl", "Is the QUESTION right", str(home), "--include=*.json", "--include=*.jsonl", check=False)
@@ -3110,7 +3115,7 @@ def helpers():
         if busy:
             cloud.model = fake_model.FakeModel("sk-fake-right", [fake_model.asked(busy, [])[0][2:3] * 3] * 200)
             said = question("ask-" + busy)
-            assert "read as much as it may" in said and "code 1" in said, said
+            assert "worked as long as it may" in said and "code 1" in said, said
         cloud.model = model = fake_model.FakeModel("sk-fake-right", [])
         model.let_go.clear()
         shell.type(f"clear; {ask} ask-{tools[0]} <<< 'wait' > first 2>&1 &\r")

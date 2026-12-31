@@ -7096,7 +7096,8 @@
    "review": "在较大的更改之后，用来查找错误",
    "second": "在做困难的决定之前",
    "on": "开启",
-   "cancel": "取消"
+   "cancel": "取消",
+   "noModel": "请填写提供商和模型，中间用斜杠分隔。"
   },
   "coding.helpers.form": {
    "change": "更改助手 {name}",
@@ -7104,15 +7105,14 @@
    "nameHelp": "小写字母、数字和连字符，例如 test-ideas。其他智能体用此名称调用它。",
    "form": "请使用小写字母、数字和连字符，并以字母开头。",
    "taken": "已有其他助手使用此名称。",
-   "model": "模型（可选）",
-   "modelHelp": "使用智能体自己的叫法。留空则使用它原本的模型。",
    "when": "何时询问",
    "whenHelp": "例如“在做困难的决定之前”。智能体会读取并据此决定。",
    "noWhen": "请说明智能体应在何时询问它。",
    "submitAdd": "添加",
    "save": "保存",
    "cancel": "取消",
-   "add": "添加助手"
+   "add": "添加助手",
+   "noModel": "请填写提供商和模型，中间用斜杠分隔。"
   },
   "coding.board.fetch": {
    "cards": "获取卡片",
@@ -7259,6 +7259,12 @@
    "other_route": "发往设备的响应走错了路径",
    "other_routeText": "此服务器上的另一个程序（通常是另一个 VPN）将其发送到了别处。请查看它为 {network} 设置的路由，或停止该程序，然后重新检查。",
    "again": "重新检查"
+  },
+  "coding.helpers.model": {
+   "optional": "模型（可选）",
+   "optionalHelp": "使用智能体自己的叫法。留空则使用它原本的模型。",
+   "model": "模型",
+   "help": "请连同提供商一起填写，例如 deepseek/deepseek-flash。此智能体支持多家提供商，需要知道使用哪一家。"
   }
  },
  "server": {
@@ -10510,6 +10516,7 @@
   "This is not the name of a model.": "这不是模型的名称。",
   "Up to 8 helpers are possible.": "最多可以设置 8 个助手。",
   "Use up to 30 small letters, digits and dashes, and begin with a letter.": "最多使用 30 个小写字母、数字和连字符，并以字母开头。",
-  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} 尚未安装。请先在工作区页面安装，或移除此助手。"
+  "{0} isn't installed. Install it on the page of the coding workspaces first, or remove this helper.": "{0} 尚未安装。请先在工作区页面安装，或移除此助手。",
+  "OpenCode needs port {0} for a check, but another program listens on it. It runs as {1}. Stop it first.": "OpenCode 进行检查需要端口 {0}，但另一个程序正在监听该端口，其运行用户为 {1}。请先停止该程序。"
  }
 }

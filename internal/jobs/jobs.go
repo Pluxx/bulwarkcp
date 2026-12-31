@@ -134,6 +134,7 @@ func (r *Run) flush() {
 }
 
 // publishLog: the log of a copy from a drive names private files, so its lines are for the person who started it only.
+// Those of a review are marked, because the API gives them to no program.
 func (r *Run) publishLog(ctx context.Context, lines []string) error {
 	data := map[string]any{"id": r.Job.ID, "lines": lines}
 	if r.Job.Kind == DriveCopyKind {
@@ -141,6 +142,9 @@ func (r *Run) publishLog(ctx context.Context, lines []string) error {
 			return nil
 		}
 		data["only"] = *r.Job.UserID
+	}
+	if r.Job.Kind == ReviewKind {
+		data["review"] = true
 	}
 	return events.Publish(ctx, r.Store, events.Event{Type: "job.log", SiteID: r.Job.SiteID, AdminOnly: r.Job.SiteID == nil || namesStorage(r.Job.Kind), Data: data})
 }

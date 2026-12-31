@@ -1,16 +1,15 @@
 package server
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
 	"bulwarkcp/internal/agent/proto"
+	"bulwarkcp/internal/coding"
 	"bulwarkcp/internal/lazyre"
 )
 
@@ -20,7 +19,7 @@ type reviewOutcome struct {
 	text    string
 	limit   string // "money", "turns" or "reading"
 	dollars float64
-	rounds  int    // how often the tool asked the model, see mostRounds
+	rounds  int    // how often the tool asked the model, see coding.Round
 	foreign string // a model that the tool took instead of the one it was told
 	late    bool
 }
@@ -87,57 +86,13 @@ func (o reviewOutcome) problem(job reviewJob) error {
 
 var errKeyRefused = proto.Errorf("failed", "The API key was refused. Enter a new one in the workspace settings.")
 
-// reviewEvents takes the lines that a tool prints while it works. The words of the model are in events that nobody reads here.
-type reviewEvents struct {
-	read    func(line []byte, o *reviewOutcome)
-	outcome *reviewOutcome
-	part    []byte
-	skip    bool
-	changed func() // after each line
-}
-
-const eventMax = 4 << 20 // Pi repeats the whole conversation in some
-
-func (e *reviewEvents) Write(p []byte) (int, error) {
-	for rest := p; len(rest) > 0; {
-		line, after, whole := bytes.Cut(rest, []byte("\n"))
-		if rest = after; len(e.part)+len(line) > eventMax {
-			e.part, e.skip = nil, true
-		}
-		if !e.skip {
-			e.part = append(e.part, line...)
-		}
-		if whole {
-			e.end()
-		}
-	}
-	return len(p), nil
-}
-
-func (e *reviewEvents) end() {
-	if len(e.part) > 0 && !e.skip {
-		e.read(e.part, e.outcome)
-		e.changed()
-	}
-	e.part, e.skip = e.part[:0], false
-}
-
 func noEvents([]byte, *reviewOutcome) {}
-
-// mostRounds bounds how often the whole conversation is sent again. Codex names only its calls: each round but the last has one or more.
-func mostRounds(tool string) int {
-	if tool == "codex" {
-		return 2 * reviewTurns
-	}
-	return reviewTurns
-}
 
 func codexEvent(line []byte, o *reviewOutcome) {
 	var e struct {
 		Type    string
 		Message string
 		Error   struct{ Message string }
-		Item    struct{ Type string }
 	}
 	if json.Unmarshal(line, &e) != nil {
 		return
@@ -147,10 +102,6 @@ func codexEvent(line []byte, o *reviewOutcome) {
 		o.failed(0, e.Message)
 	case "turn.failed":
 		o.failed(0, e.Error.Message)
-	case "item.completed":
-		if !slices.Contains([]string{"agent_message", "reasoning", "error", "mcp_tool_call"}, e.Item.Type) { // the last is inside of a "tool_call", and Meter counts it
-			o.rounds++
-		}
 	case "turn.completed": // what went wrong before was tried again
 		*o = reviewOutcome{rounds: o.rounds}
 	}
@@ -172,7 +123,7 @@ func opencodeEvent(line []byte, o *reviewOutcome) {
 	case "error", "retry":
 		o.failed(e.Error.Status, e.Error.Message)
 	case "step_finish":
-		*o = reviewOutcome{dollars: o.dollars + e.Part.Cost, rounds: o.rounds + 1}
+		*o = reviewOutcome{dollars: o.dollars + e.Part.Cost, rounds: o.rounds}
 	}
 }
 
@@ -194,23 +145,10 @@ func piEvent(model string) func([]byte, *reviewOutcome) {
 		if e.Type != "message_end" {
 			return
 		}
-		*o = reviewOutcome{dollars: o.dollars + e.Message.Usage.Cost.Total, foreign: o.foreign, rounds: o.rounds + 1}
+		*o = reviewOutcome{dollars: o.dollars + e.Message.Usage.Cost.Total, foreign: o.foreign, rounds: o.rounds}
 		if e.Message.StopReason == "error" {
 			o.failed(0, e.Message.ErrorMessage)
 		}
-	}
-}
-
-func antigravityEvent(line []byte, o *reviewOutcome) {
-	var e struct {
-		Event string
-		Step  struct {
-			State string
-			Type  string `json:"step_type"`
-		} `json:"step_update"`
-	}
-	if json.Unmarshal(line, &e) == nil && e.Event == "step_update" && e.Step.Type == "agent_response" && e.Step.State == "DONE" {
-		o.rounds++
 	}
 }
 
@@ -246,7 +184,7 @@ var vibeCodes = map[string]int{"rate_limit": 429, "invalid_model": 404, "invalid
 
 // vibeEnd reads the report in the folder of its option "--output-dir".
 func vibeEnd(folder string, o *reviewOutcome) error {
-	text, err := readUpTo(filepath.Join(folder, "export.json"), eventMax)
+	text, err := readUpTo(filepath.Join(folder, "export.json"), coding.EventMax)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}

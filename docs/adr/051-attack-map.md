@@ -1,4 +1,4 @@
-# 51. An attack map, and country flags in the audit log (decided on 31 December 2026, being built)
+# 51. An attack map, and country flags in the audit log (built in 0.1.37)
 
 **Goal:** see at a glance from which countries strangers try to get in. Mock: `docs/mock/attack-map.html`.
 
