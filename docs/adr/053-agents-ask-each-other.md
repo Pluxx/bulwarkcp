@@ -1,4 +1,4 @@
-# 53. Agents ask each other (decided on 31 December 2026, being built)
+# 53. Agents ask each other (built in 0.1.37)
 
 **Goal:** while one coding agent works, it asks another for a check or a second opinion, by itself, by a fixed arrangement of the person: "after a larger change ask Codex for mistakes". The wish that began the studio (ADR 49).
 
