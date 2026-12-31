@@ -3,6 +3,7 @@
 [[ $(hostname) == bcp-* ]] || exit 1
 set -euo pipefail
 source "$(dirname "$0")/fixture.sh"
+command -v jq >/dev/null || apt-get install -y -q jq >/dev/null
 marker=/root/vpn_reboot.boot
 boot=$(cat /proc/sys/kernel/random/boot_id)
 uplink=$(ip -json route show default | jq -r 'sort_by(.metric // 0)[0].dev')

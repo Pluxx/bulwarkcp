@@ -4652,6 +4652,12 @@ def vpn():
             owner.job("PUT", "/settings", now | {"http2": on, "http3": on})
             assert phone.code("https://panel.test/", *panel)[0] not in ("000", "403"), "devices have lost the panel"
 
+        # The package is removed, which takes the VPN down, and installed again.
+        for step in ("vpn-down", "setup"):
+            sh("/usr/lib/bulwarkcp/bulwarkcp-agent", step)
+        until(lambda: phone.code("https://panel.test/", *panel)[0] not in ("000", "403"), 30)
+        assert not sh("systemctl", "--failed", "--no-legend", "bulwarkcp-vpn*")
+
         # Off leaves nothing. The key goes with the last device.
         owner.job("PUT", "/features/vpn", {"enabled": False})
         assert not pathlib.Path("/sys/class/net/bcp-vpn").exists() and "bulwarkcp_vpn" not in sh("nft", "list", "ruleset") and "51820" not in sh("nft", "list", "ruleset")

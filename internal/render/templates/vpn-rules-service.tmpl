@@ -8,6 +8,8 @@ After=local-fs.target nftables.service
 Before=network-pre.target basic.target shutdown.target
 Wants=network-pre.target
 Conflicts=shutdown.target
+# Without the file, as after the package was removed and installed again, bulwarkcp-vpn.service makes the rules and then the rest.
+ConditionPathExists=/etc/bulwarkcp/firewall/vpn.nft
 
 [Service]
 Type=oneshot

@@ -41,6 +41,7 @@ func TestVPNTakesItsPortBeforeAnySite(t *testing.T) {
 	}
 	early := text[VPNRulesUnit]
 	if !strings.Contains(early, "\nBefore=network-pre.target basic.target ") || !strings.Contains(early, "bulwarkcp-agent vpn-early\n") || strings.Contains(early, "network-online") ||
+		!strings.Contains(early, "\nConditionPathExists="+VPNRulesPath+"\n") ||
 		strings.Index(early, "vpn-early") < strings.Index(early, "/usr/sbin/nft") {
 		t.Error(early)
 	}
