@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -94,19 +95,19 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 			append(siteops.WorkspaceReading(w.name, limits), "Nice=10", fmt.Sprintf("RuntimeMaxSec=%d", reviewReading))...)
 		return err
 	}
-	props, err := reviewProps(w.name, tool, limits, in.Minutes)
+	props, err := reviewProps(w.name, in.Tool, tool, limits, in.Minutes)
 	if err != nil {
 		return out, err
 	}
-	hide := hider([]string{in.Key})
+	hide := withoutKey(in.Key)
 	reply := &limitedBuffer{max: proto.MaxFrame}
 	review := func(ctx context.Context, stdin *os.File) error {
 		_, err := exec.Host(ctx, exec.Cmd{
 			Bin: exec.Self, Args: []string{"review"}, Stdin: stdin, Stdout: reply,
-			Log: func(line string) { progress(ctx, "%s", exec.Printable(hide.Replace(line))) },
+			Log: func(line string) { progress(ctx, "%s", exec.Printable(hide(line))) },
 		}, props...)
 		if failed, ok := errors.AsType[*exec.Error](err); ok {
-			failed.Output = hide.Replace(failed.Output)
+			failed.Output = hide(failed.Output)
 		}
 		return err
 	}
@@ -119,12 +120,22 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 		return out, err
 	}
 	for i, f := range answer.Findings { // it can't read its key, as far as we know
-		answer.Findings[i].Problem = hide.Replace(f.Problem)
+		answer.Findings[i].Problem = hide(f.Problem)
 	}
 	return ops.CodingReviewOut{
 		Findings: cleanFindings(answer.Findings, relay.sent), CostCents: min(max(answer.Cents, 0), 100_000),
 		Files: relay.files, LeftOut: min(max(relay.end.LeftOut, 0), 1_000_000), Cut: relay.end.Cut,
 	}, nil
+}
+
+// withoutKey also hides the form in which companies repeat a wrong key: its begin and its end, with stars between.
+func withoutKey(key string) func(string) string {
+	hide := hider([]string{key}).Replace
+	if len(key) < 8 {
+		return hide
+	}
+	masked := regexp.MustCompile(regexp.QuoteMeta(key[:5]) + `[^\s*]*\*\S*`)
+	return func(text string) string { return masked.ReplaceAllString(hide(text), "[hidden]") }
 }
 
 // reviewRoom makes sure that a review may start, and counts it as a console that is awake.
@@ -216,7 +227,7 @@ func reviewUID() (int, error) {
 
 // reviewProps: an empty root with the program and what it needs to reach the internet. Unlike sealedUnit it has /proc, without which the
 // program doesn't start. It shows only processes of this unit's user.
-func reviewProps(workspace string, tool []string, limits coding.Limits, minutes int) ([]string, error) {
+func reviewProps(workspace, id string, tool []string, limits coding.Limits, minutes int) ([]string, error) {
 	libraries, err := filepath.Glob("/usr/lib/*-linux-gnu")
 	if err != nil {
 		return nil, err
@@ -232,6 +243,10 @@ func reviewProps(workspace string, tool []string, limits coding.Limits, minutes 
 	if err != nil {
 		return nil, err
 	}
+	open := joinPlain(resolvers)
+	if id == "opencode" { // answers come from and go to the first address; the firewall only lets the port of the second through
+		open += " 127.0.0.1 " + validate.ReviewHost
+	}
 	return []string{
 		"User=" + reviewUser, "Group=" + reviewUser, "Slice=" + siteops.WorkspaceSlice(workspace),
 		"TemporaryFileSystem=/:ro", "TemporaryFileSystem=" + reviewFolder + ":mode=1777,size=256M", "TemporaryFileSystem=/tmp:mode=1777,size=64M",
@@ -240,7 +255,7 @@ func reviewProps(workspace string, tool []string, limits coding.Limits, minutes 
 		"CapabilityBoundingSet=", "NoNewPrivileges=yes", "RestrictNamespaces=yes", "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK",
 		"RestrictRealtime=yes", "RestrictSUIDSGID=yes", "LockPersonality=yes", "KeyringMode=private", "ProtectHostname=yes", "ProtectClock=yes",
 		"SystemCallFilter=@system-service", "SystemCallErrorNumber=EPERM", "SystemCallArchitectures=native", "UMask=0077",
-		"IPAddressDeny=" + joinPlain(validate.ClosedNetworks), "IPAddressAllow=" + joinPlain(resolvers), // the ports are up to local-ports.tmpl
+		"IPAddressDeny=" + joinPlain(validate.ClosedNetworks), "IPAddressAllow=" + open, // the ports are up to local-ports.tmpl
 		fmt.Sprintf("MemoryHigh=%dM", limits.High), fmt.Sprintf("MemoryMax=%dM", limits.Max), "TasksMax=256", "CPUWeight=50", "Nice=10",
 		"OOMScoreAdjust=500", fmt.Sprintf("RuntimeMaxSec=%d", reviewReading+minutes*60+60),
 	}, nil

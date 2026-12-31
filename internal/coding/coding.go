@@ -3,8 +3,11 @@
 package coding
 
 import (
+	"errors"
+	"fmt"
 	"path"
 	"slices"
+	"strings"
 )
 
 // Tool is one program that a console can run.
@@ -23,6 +26,8 @@ type Tool struct {
 	Python *PythonPackage
 	// EndOfTurn: the panel can tell that the tool waits for the next message and not for a choice, where Enter would accept the first one.
 	EndOfTurn bool
+	// Helper: other agents may ask it, because it was tried with hostile projects, see ADR 053.
+	Helper bool
 	// DiskMB and MemoryMB are measured, the second one at the start screen. December 2026.
 	DiskMB, MemoryMB int
 }
@@ -98,11 +103,11 @@ var (
 var Tools = []Tool{
 	{ID: Shell, Name: "Shell", Command: []string{"/bin/bash"}, MemoryMB: 5},
 	{
-		ID: "claude-code", Name: "Claude Code", Vendor: "Anthropic", License: "proprietary", EndOfTurn: true, DiskMB: 312, MemoryMB: 136,
+		ID: "claude-code", Name: "Claude Code", Vendor: "Anthropic", License: "proprietary", EndOfTurn: true, Helper: true, DiskMB: 312, MemoryMB: 136,
 		Command: claudeCommand, Continue: slices.Concat(claudeCommand, []string{"--continue"}),
 	},
 	{
-		ID: "codex", Name: "Codex", Vendor: "OpenAI", License: "Apache-2.0", DiskMB: 436, MemoryMB: 110,
+		ID: "codex", Name: "Codex", Vendor: "OpenAI", License: "Apache-2.0", Helper: true, DiskMB: 436, MemoryMB: 110,
 		Command:  slices.Concat([]string{program("codex", "codex")}, codexOptions),
 		Continue: slices.Concat([]string{program("codex", "codex"), "resume", "--last"}, codexOptions),
 		Npm: &NpmPackage{Strip: 3, MaxMB: 400, Builds: map[string]NpmBuild{
@@ -110,26 +115,26 @@ var Tools = []Tool{
 		}},
 	},
 	{
-		ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", License: "MIT", AnyModel: true, DiskMB: 275, MemoryMB: 371,
+		ID: "opencode", Name: "OpenCode", Vendor: "OpenCode", License: "MIT", AnyModel: true, Helper: true, DiskMB: 275, MemoryMB: 371,
 		Task: "--prompt", Command: opencodeCommand, Continue: slices.Concat(opencodeCommand, []string{"--continue"}),
 		Npm: &NpmPackage{Strip: 1, MaxMB: 300, Builds: map[string]NpmBuild{
 			"amd64": {Package: "@opencode/cli-linux-x64", Baseline: "@opencode/cli-linux-x64-baseline"}, "arm64": {Package: "@opencode/cli-linux-arm64"},
 		}},
 	},
 	{
-		ID: "antigravity", Name: "Antigravity", Vendor: "Google", License: "proprietary", DiskMB: 360, MemoryMB: 123,
+		ID: "antigravity", Name: "Antigravity", Vendor: "Google", License: "proprietary", Helper: true, DiskMB: 360, MemoryMB: 123,
 		Task: "--prompt-interactive", Command: antigravityCommand, Continue: slices.Concat(antigravityCommand, []string{"--continue"}),
 		Direct: &DirectPackage{MaxMB: 300, Files: "https://storage.googleapis.com/antigravity-public/antigravity-cli/", Manifests: map[string]string{
 			"amd64": antigravityManifests + "linux_amd64.json", "arm64": antigravityManifests + "linux_arm64.json",
 		}},
 	},
 	{
-		ID: "mistral-vibe", Name: "Mistral Vibe", Vendor: "Mistral AI", License: "Apache-2.0", DiskMB: 600, MemoryMB: 240,
+		ID: "mistral-vibe", Name: "Mistral Vibe", Vendor: "Mistral AI", License: "Apache-2.0", Helper: true, DiskMB: 600, MemoryMB: 240,
 		Command: vibeCommand, Continue: slices.Concat(vibeCommand, []string{"--continue"}),
 		Python: &PythonPackage{Package: "mistral-vibe", Version: "3.13"},
 	},
 	{
-		ID: "pi", Name: "Pi", Vendor: "Earendil Works", License: "MIT", AnyModel: true, EndOfTurn: true, DiskMB: 126, MemoryMB: 114,
+		ID: "pi", Name: "Pi", Vendor: "Earendil Works", License: "MIT", AnyModel: true, EndOfTurn: true, Helper: true, DiskMB: 126, MemoryMB: 114,
 		Command: piCommand, Continue: slices.Concat(piCommand, []string{"--continue"}),
 		Github: &GithubPackage{Repo: "earendil-works/pi", MaxMB: 200, Files: map[string]string{"amd64": "pi-linux-x64.tar.gz", "arm64": "pi-linux-arm64.tar.gz"}},
 	},
@@ -176,3 +181,18 @@ const ReviewFocus = `- Mistakes that make it work wrongly, also in rare cases an
 - Data that gets lost or damaged
 - Things that worked before and no longer do
 Not style, names or taste.`
+
+// HelperModel checks the form that a tool wants for a model. Empty is the default of the tool. One that works with any company would then
+// take one for which it finds a key, so there the company has to be named.
+func HelperModel(tool, model string) error {
+	t, _ := Find(tool)
+	provider, name, both := strings.Cut(model, "/")
+	switch {
+	case t.AnyModel && (!both || provider == "" || name == ""):
+		return fmt.Errorf("%s needs a model with its company, such as deepseek/deepseek-flash", t.Name)
+	case model == "":
+	case tool == "claude-code" && !slices.Contains(Reviewers[0].Models, model) && !strings.HasPrefix(model, "claude-"):
+		return errors.New("Claude Code takes sonnet, haiku, opus or a full name that begins with claude-") //nolint:staticcheck // for people, and it begins with a name
+	}
+	return nil
+}

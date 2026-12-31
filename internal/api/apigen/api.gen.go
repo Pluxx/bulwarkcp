@@ -7221,6 +7221,9 @@ type ReviewerChoice struct {
 	Providers []ReviewProvider `json:"providers"`
 	Tool      ReviewTool       `json:"tool"`
 
+	// Untested The installed version is newer than the one whose limits were tested
+	Untested bool `json:"untested"`
+
 	// Vendor Who gets the code and issues the key. Empty if the provider decides
 	Vendor string `json:"vendor"`
 }

@@ -6283,6 +6283,8 @@ export interface components {
             models: string[];
             /** @description The tool can stop at an amount of money */
             budget: boolean;
+            /** @description The installed version is newer than the one whose limits were tested */
+            untested: boolean;
         };
         ReviewerInput: {
             tool: components["schemas"]["ReviewTool"];

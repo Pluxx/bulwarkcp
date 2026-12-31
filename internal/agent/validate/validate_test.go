@@ -13,6 +13,8 @@ func TestRules(t *testing.T) {
 		bad  []string
 	}{
 		{"WorkerName", WorkerName, []string{"a", "queue1"}, []string{"", "1a", "a-b", "a@b", "a.service", "a\n", "../a"}},
+		{"HelperName", HelperName, []string{"a", "second-opinion", strings.Repeat("a", 30)}, []string{"", "1a", "-a", "--help", "A", "a b", "a/b", "../a", "a\n", "a`id`", "ä", strings.Repeat("a", 31)}},
+		{"HelperNote", HelperNote, []string{"Before a merge: --- \"$(id)\"", "für Überblick", strings.Repeat("ü", 300)}, []string{"", "a\nb", "a\rb", "a\x1b[31m", "a\u2028b", "a\u202eb", "a\x00", strings.Repeat("a", 301)}},
 		{"WordPressSlug", WordPressSlug, []string{"akismet", "a.b_c-d"}, []string{"", ".", "..", ".git", "-rf", "a/b", "a\n", "a b"}},
 		{"SiteName", SiteName, []string{"a", "shop1"}, []string{"", "1a", "A", "a-b", "a\n", "root ", "aaaaaaaaaaaaaaaaaaaaaaaaa"}},
 		{"Domain", Domain, []string{"example.com", "*.example.com", "xn--mller-kva.de"}, []string{"", "localhost", "a..b", "1.2.3.4", "a.com;", "-a.com", "a.com\n", "*.*.com", "exa mple.com"}},

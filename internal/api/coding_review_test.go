@@ -1,12 +1,14 @@
 package api
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"strings"
 	"testing"
 
 	"bulwarkcp/internal/agent/ops"
+	"bulwarkcp/internal/api/apigen"
 	"bulwarkcp/internal/auth"
 	"bulwarkcp/internal/coding"
 	"bulwarkcp/internal/jobs"
@@ -130,7 +132,7 @@ func TestReviewerChoices(t *testing.T) {
 	a, agent, w := newCodingAPI(t)
 	admin := a.as(auth.RoleAdmin)
 	path := fmt.Sprintf("/coding/workspaces/%d/reviewer", w.ID)
-	agent.set("coding.status", ops.CodingStatusOut{Tools: []ops.CodingTool{{ID: "claude-code"}, {ID: "codex", Version: "0.180.0"}}})
+	agent.set("coding.status", ops.CodingStatusOut{Tools: []ops.CodingTool{{ID: "claude-code"}, {ID: "codex", Version: "0.180.0"}, {ID: "pi", Version: "99.0.0"}, {ID: "opencode", Version: "1.0.0"}}})
 	got := admin.want(200, "", "GET", path, nil)
 	if got["tool"] != "codex" || got["model"] != "gpt-6.2-sol" || got["provider"] != "" {
 		t.Errorf("the default isn't an installed tool: %v", got)
@@ -141,8 +143,36 @@ func TestReviewerChoices(t *testing.T) {
 	}
 	for _, one := range tools {
 		c := one.(map[string]any)
-		if c["installed"] != (c["tool"] == "codex") || c["providers"] == nil || c["models"] == nil || (c["vendor"] == "") != (len(c["providers"].([]any)) > 0) {
+		if c["installed"] != (c["tool"] == "codex" || c["tool"] == "pi" || c["tool"] == "opencode") || c["untested"] != (c["tool"] == "pi") || c["providers"] == nil || c["models"] == nil || (c["vendor"] == "") != (len(c["providers"].([]any)) > 0) {
 			t.Errorf("%v", c)
+		}
+	}
+}
+
+// The program and the company behind the model write into it.
+func TestReviewLogIsForAdminsInABrowser(t *testing.T) {
+	a, _, w := newCodingAPI(t)
+	admin := a.as(auth.RoleAdmin)
+	id, err := jobs.Enqueue(t.Context(), a.Store.Queries, a.Box, jobs.ReviewSpec(w, "shop"))
+	if err == nil {
+		err = a.Store.AddJobLog(t.Context(), db.AddJobLogParams{JobID: id, Line: "words of a stranger"})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := admin.want(200, "", "GET", fmt.Sprintf("/jobs/%d", id), nil); len(got["log"].([]any)) != 1 {
+		t.Errorf("the administrator doesn't see it: %v", got)
+	}
+	p, err := a.Auth.PrincipalFor(t.Context(), admin.user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, assistant := *p, *p
+	agent.Token, assistant.Session = &db.ApiToken{AgentID: new(int64(1))}, &db.Session{}
+	for name, req := range map[string]*request{"agent": {who: &agent}, "assistant": {who: &assistant, detail: map[string]any{"via": "assistant"}}} {
+		out, err := a.GetJob(context.WithValue(t.Context(), ctxKey{}, req), apigen.GetJobRequestObject{ID: id})
+		if err != nil || len(out.(apigen.GetJob200JSONResponse).Log) != 0 {
+			t.Errorf("the %s reads the log: %v, %v", name, out, err)
 		}
 	}
 }

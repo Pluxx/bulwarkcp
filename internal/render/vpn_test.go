@@ -108,7 +108,7 @@ func TestWireGuard(t *testing.T) {
 
 func TestVPNPortIsKeptFree(t *testing.T) {
 	file, err := LocalPortsFile(LocalPorts{VPN: 51820, SSH: []int{22}})
-	if err != nil || !strings.Contains(file.Content, "5432, 8443, 17422, 51820 }") {
+	if err != nil || !strings.Contains(file.Content, "5432, 8443, 17422, 17423, 51820 }") {
 		t.Errorf("%v\n%s", err, file.Content)
 	}
 	for _, protocol := range []string{"tcp", "udp"} { // an answer from it would be dropped

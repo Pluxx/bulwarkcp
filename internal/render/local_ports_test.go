@@ -58,7 +58,7 @@ func TestWorkspaceRulesOrder(t *testing.T) {
 	_, rules, _ := strings.Cut(file.Content, "chain workspace {")
 	last := -1
 	for _, rule := range []string{
-		"ct direction reply goto workspace_answer", "th dport 53 accept", "17422 } fib daddr type local reject", "dport { 80, 443 } fib daddr type local accept",
+		"ct direction reply goto workspace_answer", "th dport 53 accept", "17423 } fib daddr type local reject", "dport { 80, 443 } fib daddr type local accept",
 		"udp fib daddr type local reject", "ct mark set meta skuid", "ip daddr {", "ip6 daddr {", "fib daddr type != unicast reject",
 	} {
 		at := strings.Index(rules, rule)
@@ -78,7 +78,7 @@ func TestLocalPortsOrder(t *testing.T) {
 	last := -1
 	for _, rule := range []string{
 		"ct direction reply", "th dport 53 accept", "169.254.0.0/16", "fe80::/10", "fib daddr type unicast accept", "fib daddr type != local reject",
-		"{ 22, 844, 8443, 17422 } reject", "th dport @own accept", "th dport @taken reject", "@stacks reject", "th sport @services drop", "th sport @own accept", "th sport @taken drop",
+		"{ 22, 844, 8443, 17422, 17423 } reject", "th dport @own accept", "th dport @taken reject", "@stacks reject", "th sport @services drop", "th sport @own accept", "th sport @taken drop",
 	} {
 		at := strings.Index(file.Content, rule)
 		if at <= last {

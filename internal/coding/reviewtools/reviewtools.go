@@ -12,9 +12,11 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 )
 
@@ -22,9 +24,10 @@ const (
 	// Name is that of the server; tools put it before the names of its functions.
 	Name = "review"
 
-	// These two bound what a run can cost where the agent has no limit of its own.
+	// These bound what a run can cost where the agent has no limit of its own. Who goes on calling after them is ended, see Meter.
 	maxCalls  = 150
 	maxOutput = 3 << 20
+	patience  = 5
 
 	maxAnswer   = 48 << 10 // of one call
 	maxLine     = 400
@@ -33,9 +36,11 @@ const (
 	maxRequest  = 1 << 20
 	maxPattern  = 500
 	maxFileRead = 2 << 20
+
+	// Packages of others are neither what somebody asks about nor quick to search.
+	packages = "node_modules"
 )
 
-// Limits says when a run ended because it asked too much.
 const limitText = "The limit of this review is reached. Call report now with what you have found."
 
 type request struct {
@@ -45,20 +50,32 @@ type request struct {
 }
 
 type server struct {
-	root   *os.Root
-	save   func(findings json.RawMessage) error
-	calls  int
-	output int
+	root  *os.Root
+	meter Meter
+	save  func(findings json.RawMessage) error // nil: a project as it is, without the function report
 }
 
 // Serve answers until its input ends. Only save leaves anything behind.
-func Serve(from io.Reader, to io.Writer, folder string, save func(findings json.RawMessage) error) error {
+func Serve(from io.Reader, to io.Writer, folder string, meter Meter, save func(findings json.RawMessage) error) error {
 	root, err := os.OpenRoot(folder)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	s := &server{root: root, save: save}
+	return (&server{root: root, meter: meter, save: save}).run(from, to)
+}
+
+// ServeProject is for agents that were asked by another one, see ADR 053: the folder is no copy, so names that Readable refuses don't exist.
+func ServeProject(from io.Reader, to io.Writer, folder string, meter Meter) error {
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	return (&server{root: root, meter: meter}).run(from, to)
+}
+
+func (s *server) run(from io.Reader, to io.Writer) error {
 	lines := bufio.NewScanner(from)
 	lines.Buffer(make([]byte, 64<<10), maxRequest)
 	out := json.NewEncoder(to)
@@ -78,7 +95,11 @@ func Serve(from io.Reader, to io.Writer, folder string, save func(findings json.
 			return err
 		}
 	}
-	return lines.Err()
+	if err := lines.Err(); err != nil { // such as a line that is too long: the tool may start another process and go on
+		_, countErr := s.meter.call()
+		return errors.Join(err, countErr)
+	}
+	return nil
 }
 
 func (s *server) answer(r request) (result any, ok bool) {
@@ -98,6 +119,9 @@ func (s *server) answer(r request) (result any, ok bool) {
 	case "ping":
 		return map[string]any{}, true
 	case "tools/list":
+		if s.save == nil {
+			return map[string]any{"tools": tools[:len(tools)-1]}, true
+		}
 		return map[string]any{"tools": tools}, true
 	case "tools/call":
 		var in struct {
@@ -124,10 +148,17 @@ func (s *server) call(name string, with json.RawMessage) (string, error) {
 	if len(with) == 0 {
 		with = json.RawMessage("{}")
 	}
-	if name == "report" {
+	beyond, err := s.meter.call()
+	if err != nil {
+		return "", fmt.Errorf("count the calls: %w", err)
+	}
+	if name == "report" && s.save != nil && beyond <= patience {
 		return s.report(with)
 	}
-	if s.calls++; s.calls > maxCalls || s.output > maxOutput {
+	if beyond > 0 && s.save == nil {
+		return "", errors.New("The limit is reached. Answer now with what you know.") //nolint:staticcheck // for the model
+	}
+	if beyond > 0 {
 		return "", errors.New(limitText) //nolint:staticcheck // for the model
 	}
 	do, ok := map[string]func(json.RawMessage) (string, error){"list_files": s.list, "read_file": s.read, "search": s.search}[name]
@@ -135,8 +166,7 @@ func (s *server) call(name string, with json.RawMessage) (string, error) {
 		return "", errors.New("There is no such function.") //nolint:staticcheck // for the model
 	}
 	text, err := do(with)
-	s.output += len(text)
-	return text, err
+	return text, errors.Join(err, s.meter.gave(len(text)))
 }
 
 func (s *server) report(with json.RawMessage) (string, error) {
@@ -165,6 +195,12 @@ func (s *server) walk(folder string, each func(name string, size int64) error) e
 	return fs.WalkDir(s.root.FS(), folder, func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return errors.New("This folder can't be read.") //nolint:staticcheck // for the model
+		}
+		if s.save == nil && name != "." && (!Readable(name) || d.Name() == packages) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if !d.Type().IsRegular() {
 			return nil
@@ -198,7 +234,11 @@ func (s *server) list(with json.RawMessage) (string, error) {
 }
 
 func (s *server) open(name string) ([]byte, error) {
-	f, err := s.root.Open(inside(name))
+	name = inside(name)
+	if s.save == nil && !s.shown(name) {
+		return nil, errors.New("This file isn't there, or it isn't shown to other agents because of its name.") //nolint:staticcheck // for the model
+	}
+	f, err := s.root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0) // or a pipe would wait for a writer
 	if err != nil {
 		return nil, errors.New("This file isn't there.") //nolint:staticcheck // for the model
 	}
@@ -207,6 +247,20 @@ func (s *server) open(name string) ([]byte, error) {
 		return nil, errors.New("This is no file.") //nolint:staticcheck // for the model
 	}
 	return io.ReadAll(io.LimitReader(f, maxFileRead))
+}
+
+// shown also refuses other names for a hidden file, which links in the project give.
+func (s *server) shown(name string) bool {
+	top, err := filepath.EvalSymlinks(s.root.Name())
+	if err != nil {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(filepath.Join(top, name))
+	if err != nil {
+		return false
+	}
+	below, err := filepath.Rel(top, real)
+	return err == nil && Readable(name) && Readable(below)
 }
 
 func (s *server) read(with json.RawMessage) (string, error) {

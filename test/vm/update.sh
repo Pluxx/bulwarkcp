@@ -29,7 +29,7 @@ build() { # version, file to break, line after which it breaks
     [[ $version != 0.3.0 ]] || printf -- '-- +goose Up\nALTER TABLE settings ADD COLUMN broken TEXT;\n' >"$tree/spec/db/migrations/99999_broken.sql"
     # shellcheck disable=SC2016 # for the shell in the container
     "$tree/bin/dev" env VERSION="$version" ARCH=amd64 CGO_ENABLED=0 bash -ec '
-        for b in bulwarkcp bulwarkcp-api bulwarkcp-worker bulwarkcp-agent bulwarkcp-ssh-login bulwarkcp-script bulwarkcp-mail; do
+        for b in bulwarkcp bulwarkcp-api bulwarkcp-worker bulwarkcp-agent bulwarkcp-ssh-login bulwarkcp-script bulwarkcp-mail bcp-ask; do
             go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o dist/$b ./cmd/$b
         done
         nfpm package -f packaging/nfpm.yaml -p deb -t dist/' >/dev/null

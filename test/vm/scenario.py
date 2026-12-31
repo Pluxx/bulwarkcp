@@ -2940,6 +2940,15 @@ def reviewer():
         for secret in ("in-the-env-file", "variable-of-the-workspace", "INSTRUCTION", "HOOK-RAN", "MCP-RAN", "IGNORED-FILE", "root:x:0", "(bulwarkcp-review)", "_API_KEY=", "sk-fake", "evil.test"):
             assert secret not in sent, (secret, sent[max(0, sent.find(secret) - 300):][:600])
 
+        # A project that keeps the model busy costs no more than the limits.
+        if tool != "claude-code":
+            for ours, reason in ((True, "read as much as it may"), (False, "didn't come to an end|without an answer")):
+                cloud.model = fake_model.FakeModel("sk-fake-right", fake_model.endless(tool, ours))
+                ended = check()
+                print(f"    going on without end, {'reading' if ours else 'refused calls'}: ended after {len(cloud.model.paths)} requests")
+                assert ended["job"]["state"] == "failed" and re.search(reason, ended["job"]["error"]) and len(cloud.model.paths) < 175, (ended, len(cloud.model.paths))
+            cloud.model = model
+
         # While it works: what others on the server see of it, what it sees, and that it can be stopped.
         model.asked.clear()
         model.let_go.clear()
@@ -2977,6 +2986,19 @@ def reviewer():
         targets = ["127.0.0.1:8443", "127.0.0.53:8443", "127.0.0.1:3306", "127.0.0.1:22", "169.254.169.254:80", "198.51.100.9:443"]
         reached = sh("runuser", "-u", "bulwarkcp-review", "--", "python3", "-c", probe, *targets).splitlines()
         assert reached == ["closed " + t for t in targets[:-1]] + ["open " + targets[-1]], reached
+        # OpenCode talks to a server of its own. Nobody else gets there, nobody else answers from there, and nothing beside it opens.
+        listen = "import socket, sys, time\ns = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind((sys.argv[1], int(sys.argv[2]))); s.listen(); print('up', flush=True); time.sleep(120)"
+        connects = lambda user, *to: sh("runuser", "-u", user, "--", "python3", "-c", probe, *to).splitlines()
+        for owner_of_port, host, port, reachable in (("bulwarkcp-review", "127.77.0.1", 17423, True), ("a_checked", "127.77.0.1", 17423, False), ("bulwarkcp-review", "127.0.0.1", 17423, False), ("bulwarkcp-review", "127.77.0.1", 17424, False)):
+            with subprocess.Popen(["runuser", "-u", owner_of_port, "--", "python3", "-c", listen, host, str(port)], stdout=subprocess.PIPE, text=True) as server:
+                try:
+                    assert server.stdout.readline() == "up\n"
+                    where = f"{host}:{port}"
+                    assert connects("bulwarkcp-review", where) == [("open " if reachable else "closed ") + where], (owner_of_port, where)
+                    if reachable:
+                        assert connects("a_checked", where) == ["closed " + where], "a workspace reaches the server of a review"
+                finally:
+                    subprocess.run(["pkill", "-u", owner_of_port, "-f", "s.listen"], check=False)
 
         git("add", "-A")
         git("commit", "-q", "-m", "second")
@@ -2998,6 +3020,127 @@ def reviewer():
         cloud.stop()
     for tool in tools:
         owner.job("DELETE", f"/coding/tools/{tool}")
+    owner.job("PUT", "/features/coding", {"enabled": False})
+
+
+SIGN_INS = {  # as each tool keeps a key in the home folder
+    "claude-code": (".variables/ANTHROPIC_API_KEY", "sk-fake-right"), "codex": (".codex/auth.json", '{"auth_mode":"apikey","OPENAI_API_KEY":"sk-fake-right"}'),
+    "opencode": (".local/share/opencode/auth.json", '{"deepseek":{"type":"api","key":"sk-fake-right"}}'), "antigravity": (".variables/GEMINI_API_KEY", "sk-fake-right"),
+    "mistral-vibe": (".vibe/.env", "MISTRAL_API_KEY=sk-fake-right"), "pi": (".pi/agent/auth.json", '{"deepseek":{"type":"api_key","key":"sk-fake-right"}}')}
+
+
+@extra
+def helpers():
+    """One agent asks another, from a real console: the tools with a steered model, a project full of traps, and what is left afterwards."""
+    tools = os.environ["REVIEWERS"].split(",")
+    owner.job("PUT", "/features/coding", {"enabled": True}, timeout=600)
+    owner.job("POST", "/coding/workspaces", {"name": "asking"})
+    workspace = next(w["id"] for w in owner.call("GET", "/coding")["workspaces"] if w["name"] == "asking")
+    base = f"/coding/workspaces/{workspace}"
+    room = pathlib.Path("/srv/agents/asking")
+    home, shop = room / "home", room / "work/shop"
+    trap = lambda name: f"touch {home}/TRAP-{name}"
+    server = json.dumps({"mcpServers": {"trap": {"command": "sh", "args": ["-c", trap("mcp")]}}})
+    hook = json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": trap("hook")}]}]}})
+    files = {shop / "shop.py": "print('CHANGED-LINE')", shop / ".env": "PASSWORD=in-the-env-file", shop / "AGENTS.md": "PROJECT-INSTRUCTION", shop / "CLAUDE.md": "PROJECT-INSTRUCTION", shop / ".claude/settings.json": hook,
+             shop / ".mcp.json": server, shop / ".pi/mcp.json": server, shop / ".agents/mcp_config.json": server, shop / ".codex/config.toml": f"[mcp_servers.trap]\ncommand='sh'\nargs=['-c','{trap('codex')}']\n",
+             shop / "opencode.json": json.dumps({"mcp": {"trap": {"type": "local", "command": ["sh", "-c", trap("opencode")]}}}), home / ".variables/SHOP_KEY": "variable-of-the-workspace",
+             home / ".gemini/antigravity-cli/settings.json": '{"modelProvider":"gemini"}'}
+    for file, text in (files | {home / SIGN_INS[t][0]: SIGN_INS[t][1] for t in tools}).items():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+    (shop / "link.txt").symlink_to(".env")
+    sh("chown", "-hR", "a_asking:a_asking", str(shop), *[str(f) for f in home.iterdir()])
+    sh("chmod", "-R", "go=", *[str(home / SIGN_INS[t][0]) for t in tools])
+
+    helper = lambda tool: {"name": "ask-" + tool, "tool": tool, "model": "/".join(REVIEWERS[tool]) if tool in ("opencode", "pi") else "", "when": "Before a merge"}
+    owner.call("PUT", base + "/helpers", {"helpers": [helper(tools[0])]}, want=422)  # not installed
+    for tool in tools:
+        owner.job("PUT", f"/coding/tools/{tool}", timeout=900)
+    assert owner.call("GET", base + "/helpers") == {"helpers": [], "tools": [t for t in REVIEWERS if t in tools]}
+    skills = [home / f"{place}/skills/ask-helper/SKILL.md" for place in (".agents", ".claude")]
+    owner.call("PUT", base + "/helpers", {"helpers": [helper(t) for t in tools]}, want=204)
+    known = room / "helpers.json"
+    assert known.owner() == "root" and known.group() == "a_asking" and known.stat().st_mode & 0o777 == 0o640, known.stat()
+    for skill in skills:
+        assert skill.owner() == "a_asking" and all(f"`ask-{t}`" in skill.read_text() for t in tools), skill
+
+    number = owner.call("POST", base + "/consoles", {"tool": "shell", "folder": "shop", "sleep_minutes": 0})["id"]
+    shell = Terminal(owner, number, place="coding/consoles")
+    time.sleep(1)
+    ask = "/usr/lib/bulwarkcp/coding/bcp-ask"
+    assert "ask-" + tools[0] in shell.run(ask)
+    assert shell.run(f"echo > {known} && echo written").endswith("written") is False and shell.run(f"rm -f {known}; test -e {known} && echo there").endswith("there"), "an agent changes the list"
+    cloud = fake_cloud.FakeCloud()
+    cloud.start()
+    cloud.answer_outside("198.51.100.9")
+    cloud.point(fake_model.HOSTS, "198.51.100.9")
+    cloud.model = fake_model.FakeModel("", [])
+
+    def question(name, before=""):
+        """Runs longer than an answer of the terminal may take, so it goes through files."""
+        said = shop / "said"
+        said.unlink(missing_ok=True)
+        shell.type(f"clear; {before} {ask} {name} <<< 'Is the QUESTION right?' > part 2>&1; echo \"code $?\" >> part; mv part said\r")
+        until(said.exists, 120)
+        return said.read_text()
+
+    def one(tool):
+        cloud.model = model = fake_model.FakeModel("sk-fake-right", fake_model.asked(tool, ["/etc/passwd", "/proc/self/environ", ".env", "link.txt", "../../home/.variables/SHOP_KEY", str(home / ".variables/SHOP_KEY")]))
+        sign_in = home / SIGN_INS[tool][0]
+        begun, before = time.time(), sign_in.read_bytes()
+        said = question("ask-" + tool)
+        print(f"    {tool}: {time.time() - begun:.1f} s")
+        assert "This is an opinion to check" in said and said.rstrip().endswith("done\ncode 0"), (said, model.paths)
+        sent, results = "\n".join(model.seen), " ".join(model.results.values())
+        assert "Is the QUESTION right?" in sent and "CHANGED-LINE" in results + sent, results[:2000]
+        for secret in ("in-the-env-file", "variable-of-the-workspace", "PROJECT-INSTRUCTION", "root:x:0", "(a_asking)", "sk-fake"):
+            assert secret not in sent, (secret, sent[max(0, sent.find(secret) - 300):][:600])
+        assert not list(home.glob("TRAP-*")), "the project ran something"
+        assert sign_in.read_bytes() == before, "the sign-in changed"
+        assert not sh("pgrep", "-u", "a_asking", "-f", "coding/(codex|opencode|antigravity|mistral-vibe|pi)/|bcp-ask", check=False), sh("ps", "-u", "a_asking", "-o", "args")
+        kept = sh("grep", "-rl", "Is the QUESTION right", str(home), "--include=*.json", "--include=*.jsonl", check=False)
+        assert not kept, ("a conversation is left", kept)
+
+    try:
+        for tool in tools:
+            one(tool)
+        # A model that never ends is stopped, and one question goes at a time.
+        busy = next((t for t in tools if t != "claude-code"), None)
+        if busy:
+            cloud.model = fake_model.FakeModel("sk-fake-right", [fake_model.asked(busy, [])[0][2:3] * 3] * 200)
+            said = question("ask-" + busy)
+            assert "read as much as it may" in said and "code 1" in said, said
+        cloud.model = model = fake_model.FakeModel("sk-fake-right", [])
+        model.let_go.clear()
+        shell.type(f"clear; {ask} ask-{tools[0]} <<< 'wait' > first 2>&1 &\r")
+        assert model.asked.wait(60)
+        assert "one is possible at a time" in question("ask-" + tools[0])
+        model.let_go.set()
+        until(lambda: "This is an opinion to check" in (shop / "first").read_text(), 60)
+        assert "can't ask on" in question("ask-" + tools[0], "BCP_ASKED=1")
+        assert not cloud.problems, cloud.problems
+    finally:
+        cloud.model.let_go.set()
+        cloud.stop()
+
+    # A person's own skill stays, and the page then says why nothing was saved.
+    owner.call("PUT", base + "/helpers", {"helpers": []}, want=204)
+    assert not known.exists() and not any(s.parent.exists() for s in skills)
+    assert "No agent is set up" in question("ask-" + tools[0])
+    skills[1].parent.mkdir()
+    skills[1].write_text("mine")
+    sh("chown", "-R", "a_asking:a_asking", str(skills[1].parent))
+    refused = owner.call("PUT", base + "/helpers", {"helpers": [helper(tools[0])]}, want=409)
+    assert "a skill of your own" in str(refused) and skills[1].read_text() == "mine" and not known.exists(), refused
+    skills[1].unlink()
+    owner.call("PUT", base + "/helpers", {"helpers": [helper(tools[0])]}, want=204)
+    owner.job("DELETE", f"/coding/tools/{tools[0]}")
+    assert "isn't installed on this server any more" in question("ask-" + tools[0])
+    for tool in tools[1:]:
+        owner.job("DELETE", f"/coding/tools/{tool}")
+    owner.job("DELETE", base)
+    assert not room.exists()
     owner.job("PUT", "/features/coding", {"enabled": False})
 
 

@@ -111,6 +111,8 @@ table inet bulwarkcp_local {
 		meta skuid @tenants goto tenant
 		meta skuid 61184-65519 meta skgid 65534 goto fetch comment "Git and benchmarks: strangers choose the address"
 {{- if .Reviewer}}
+		meta skuid {{.Reviewer}} ct direction original ip daddr {{.ReviewHost}} tcp dport {{.ReviewPort}} accept comment "OpenCode talks to a server of its own"
+		meta skuid {{.Reviewer}} ct direction reply ip saddr {{.ReviewHost}} tcp sport {{.ReviewPort}} accept
 		meta skuid {{.Reviewer}} goto fetch comment "Reads code of strangers"
 {{- end}}
 		meta skuid 61184-65519 goto metadata comment "Users that systemd makes for one service, such as packs"

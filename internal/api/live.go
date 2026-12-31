@@ -236,7 +236,7 @@ func (s *Server) GetJob(ctx context.Context, in apigen.GetJobRequestObject) (api
 	if who(ctx).Customer != nil && strings.HasPrefix(j.Kind, "backup.") {
 		log = []string{} // names the storage
 	}
-	if j.Kind == jobs.DriveCopyKind && !ownsDriveLog(who(ctx), j.UserID) {
+	if j.Kind == jobs.DriveCopyKind && !ownsDriveLog(who(ctx), j.UserID) || j.Kind == jobs.ReviewKind && !readsReviewLog(ctx) {
 		log = []string{}
 	}
 	return apigen.GetJob200JSONResponse{Job: s.jobFor(ctx, j), Log: log}, err

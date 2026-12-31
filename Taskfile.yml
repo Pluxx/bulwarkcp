@@ -58,7 +58,7 @@ tasks:
     deps: [web:build]
     cmds:
       - mkdir -p dist
-      - for: [bulwarkcp, bulwarkcp-api, bulwarkcp-worker, bulwarkcp-agent, bulwarkcp-ssh-login, bulwarkcp-script, bulwarkcp-mail]
+      - for: [bulwarkcp, bulwarkcp-api, bulwarkcp-worker, bulwarkcp-agent, bulwarkcp-ssh-login, bulwarkcp-script, bulwarkcp-mail, bcp-ask]
         cmd: go build -trimpath -ldflags '{{.LDFLAGS}}' -o dist/{{.ITEM}} ./cmd/{{.ITEM}}
 
   deb:

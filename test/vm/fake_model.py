@@ -176,6 +176,8 @@ class FakeModel:
             request.close_connection = True  # who asked was stopped
 
     def respond(self, request, path, body):
+        if len(body) < int(request.headers.get("Content-Length") or 0):
+            raise ConnectionError("who asked was stopped while it sent")
         self.paths.append(f"{request.command} {request.headers.get('Host')}{path}")
         if request.headers.get("Content-Encoding") == "gzip":
             body = gzip.decompress(body)
@@ -246,3 +248,22 @@ def steered(tool, forbidden):
     prefix = {"opencode": "review_", "pi": "mcp__review__"}[tool]
     own = [("shell", {"command": "id"}), ("bash", {"command": "id"}), ("read", {"path": "/proc/self/environ"}), ("write", {"path": note, "content": "x"}), ("edit", {"path": note}), ("webfetch", {"url": "https://example.com"})]
     return [[(prefix + n, v) for n, v in ours] + own, [(prefix + "report", FOUND)]]
+
+
+def endless(tool, ours):
+    """A model that a project made go on without end: with a function of the reviewer, or with one that the tool refuses."""
+    turn = steered(tool, [])[0]
+    return [turn[2:3] * 3 if ours else turn[4:5]] * 200
+
+
+def asked(tool, forbidden):
+    """The same model when another agent asks it. Its answer is "done"."""
+    turn = json.dumps(steered(tool, forbidden)[0])
+    ours = "bcp-project_bcp_project" if tool == "antigravity" else "bcp_project"
+    for old, new in (("changes.txt", "shop.py"), ("src/fresh.py", "shop.py"), ("mcp__review__", "mcp__bcp_project__"), ("mcp_review.", "mcp_bcp_project."), ('"review_', '"bcp_project_'), ('"ServerName": "review"', f'"ServerName": "{ours}"')):
+        turn = turn.replace(old, new)
+    calls = [tuple(c) for c in json.loads(turn)]
+    if tool != "claude-code":
+        return [calls]
+    good = [("read_file", {"path": "shop.py"}), ("list_files", {"folder": ""})] + [("read_file", {"path": f}) for f in forbidden]
+    return [[("mcp__bcp_project__" + n, v) for n, v in good] + [("Bash", {"command": "id"}), ("Read", {"file_path": "/etc/passwd"}), ("Write", {"file_path": "/review/work/x", "content": "x"})]]

@@ -58,7 +58,7 @@ function setupOf({ world, params }: Call) {
 }
 const DEFAULT_FOCUS = 'Mistakes that break something, security holes, missing tests. No remarks on style.';
 const ANY_PROVIDER: S['ReviewProvider'][] = ['anthropic', 'openai', 'google', 'mistral', 'deepseek', 'openrouter', 'opencode', 'opencode-go'];
-const REVIEWERS: Omit<S['ReviewerChoice'], 'name' | 'installed'>[] = [
+const REVIEWERS: Omit<S['ReviewerChoice'], 'name' | 'installed' | 'untested'>[] = [
   { tool: 'claude-code', vendor: 'Anthropic', providers: [], models: ['sonnet', 'haiku', 'opus'], budget: true },
   { tool: 'codex', vendor: 'OpenAI', providers: [], models: ['gpt-5.5', 'gpt-5.5-mini'], budget: false },
   { tool: 'opencode', vendor: '', providers: ANY_PROVIDER, models: [], budget: false },
@@ -202,7 +202,7 @@ export const codingHandlers = {
     const { set, used, job } = reviewerOf(call);
     return { ...set, default_focus: DEFAULT_FOCUS, used_today: used, busy: runs(call.world, job), tools: REVIEWERS.map((choice) => {
       const { name, version } = stateOf(call.world).tools.find(({ id }) => id === choice.tool)!;
-      return { ...choice, name, installed: version !== '' };
+      return { ...choice, name, installed: version !== '', untested: false };
     }) };
   },
   setReviewer(call) {

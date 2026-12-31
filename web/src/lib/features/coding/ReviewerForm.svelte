@@ -14,7 +14,7 @@
   import { firstChoice, keepsKey, modelName, providerName, recipientOf } from './review.ts';
 
   const t = messages('coding.reviewerForm', {
-    titleOn: 'Switch on the reviewer', titleChange: 'Change the reviewer', agent: 'Agent', others: 'Not installed: {names}.', install: 'Install more', provider: 'Provider',
+    titleOn: 'Switch on the reviewer', titleChange: 'Change the reviewer', agent: 'Agent', others: 'Not installed: {names}.', install: 'Install more', untested: 'This version of {name} is newer than the one whose limits were tested.', provider: 'Provider',
     model: 'Model', modelHelp: 'Suggested: {names}. You can enter any other model of {company}.', modelExact: 'The exact name, as {company} lists it.', modelsAt: 'Names of the models: {site}', noModel: 'Enter the name of the model.', haiku: 'Haiku: quick and cheap', sonnet: 'Sonnet: recommended', opus: 'Opus: thorough and expensive',
     keyFrom: 'API key from {company}', keyHelp: 'Billed by use, apart from a subscription. It is not shown again.', keyKeep: 'Leave empty to keep it. Billed by use, apart from a subscription.', keyNew: 'The stored key isn’t handed on, so {company} needs a key of its own. Billed by use, apart from a subscription.', keyAt: 'Create a key at {site}', newTab: '(opens in a new tab)', noKey: 'Enter the API key.',
     leaves: 'What leaves the server', leavesTo: 'A copy of the project and its changes goes to {company}.', passesOn: '{company} passes it on to the maker of the model.', stays: 'Files with passwords (.env), keys and everything Git ignores stay here. A password written into ordinary code goes along.',
@@ -89,6 +89,7 @@
     <div>
       <Select label={t('agent')} bind:value={draft.tool} onchange={() => restart(providerOf(choice))} options={installed.map(({ tool, name }) => ({ value: tool, label: name }))} error={form.field('tool')} />
       {#if missing}<p class="help">{t('others', { names: missing })} <a class="link" href="/coding/settings">{t('install')}</a></p>{/if}
+      {#if choice.untested}<p class="help">{t('untested', { name: choice.name })}</p>{/if}
     </div>
     {#if choice.providers.length}
       <Select label={t('provider')} bind:value={draft.provider} onchange={() => restart(draft.provider)} options={choice.providers.map((value) => ({ value, label: providerName(value) }))} error={form.field('provider')} />

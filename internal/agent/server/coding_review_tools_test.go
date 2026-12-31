@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"bulwarkcp/internal/agent/exec"
 	"bulwarkcp/internal/agent/ops"
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/coding"
@@ -68,10 +69,17 @@ func TestReviewersStartWithNothingElse(t *testing.T) {
 			t.Errorf("%s: others can read the task", name)
 		}
 		fmt.Fprintln(&b, "\n--- environment")
-		if n := strings.Count(strings.Join(p.command.Env, "\n"), "sk-secret"); n != 1 {
+		env := p.command.Env
+		if p.server != nil {
+			env = append(append(env, "", "--- "+p.server.Bin.String()+" "+strings.Join(p.server.Args, " ")), p.server.Env...)
+		}
+		if n := strings.Count(strings.Join(env, "\n"), "sk-secret"); n != 1 {
 			t.Errorf("%s has the key %d times in its environment", name, n)
 		}
-		for _, one := range p.command.Env {
+		for _, one := range env {
+			if strings.HasPrefix(one, "OPENCODE_PASSWORD=") && len(one) > 40 {
+				one = "OPENCODE_PASSWORD=(new each time)"
+			}
 			fmt.Fprintln(&b, one)
 		}
 		if job.Provider != "" && job.Provider != "openai" { // the others differ in a word
@@ -96,8 +104,12 @@ func TestReviewKeyStaysWithTheTool(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		i := slices.IndexFunc(p.command.Env, func(one string) bool { return strings.HasSuffix(one, "=sk-secret") })
-		key, _, _ := strings.Cut(p.command.Env[i], "=")
+		env := p.command.Env
+		if p.server != nil {
+			env = p.server.Env
+		}
+		i := slices.IndexFunc(env, func(one string) bool { return strings.HasSuffix(one, "=sk-secret") })
+		key, _, _ := strings.Cut(env[i], "=")
 		if job.Tool == "codex" || job.Tool == "mistral-vibe" { // they pass on a short list only
 			continue
 		}
@@ -211,8 +223,30 @@ func TestEndsOfReviewers(t *testing.T) {
 			t.Errorf("%s: %v instead of %q\n%s%s%s%s", test.tool, err, test.want, test.stdout, test.stderr, test.log, test.export)
 		}
 	}
-	if err := (reviewOutcome{late: true}).problem(reviewJob{}); !strings.Contains(err.Error(), "in time") {
-		t.Error(err)
+	for want, o := range map[string]reviewOutcome{"in time": {late: true}, "read as much": {limit: "reading", late: true, text: "interrupted"}, "come to an end": {limit: "turns", status: 500}} {
+		if err := o.problem(reviewJob{}); !strings.Contains(err.Error(), want) {
+			t.Error(want, err)
+		}
+	}
+}
+
+// Each line is one time that the tool sends the whole conversation, as it says so itself.
+func TestRoundsAreCounted(t *testing.T) {
+	for tool, c := range map[string]struct{ round, other string }{
+		"codex":       {`{"type":"item.completed","item":{"id":"item_7","type":"tool_call","tool":"exec"}}`, `{"type":"item.completed","item":{"type":"mcp_tool_call"}}` + "\n" + `{"type":"turn.completed"}` + "\n" + `{"type":"item.started","item":{"type":"tool_call"}}`},
+		"pi":          {`{"type":"message_end","message":{"role":"assistant","model":"m","stopReason":"toolUse"}}`, `{"type":"message_end","message":{"role":"toolResult"}}`},
+		"opencode":    {`{"type":"step_finish","part":{"cost":0}}`, `{"type":"text","part":{}}`},
+		"antigravity": {`{"event":"step_update","step_update":{"step_index":1,"state":"DONE","step_type":"agent_response"}}`, `{"event":"step_update","step_update":{"state":"DONE","step_type":"tool"}}` + "\n" + `{"event":"step_update","step_update":{"state":"ACTIVE","step_type":"agent_response"}}`},
+	} {
+		var o reviewOutcome
+		stopped := false
+		events := &reviewEvents{read: reviewJob{Tool: tool, Model: "m"}.events(), outcome: &o, changed: func() { stopped = o.rounds > mostRounds(tool) }}
+		if _, err := io.WriteString(events, strings.Repeat(c.round+"\n"+c.other+"\n", mostRounds(tool))); err != nil || stopped {
+			t.Errorf("%s ends too early: %+v", tool, o)
+		}
+		if _, err := io.WriteString(events, c.round+"\n"); err != nil || !stopped {
+			t.Errorf("%s goes on: %+v", tool, o)
+		}
 	}
 }
 
@@ -275,7 +309,7 @@ func TestReviewSettingsArePrivate(t *testing.T) {
 // The unit sees the tool of the review and no other, and every limit stays.
 func TestReviewUnit(t *testing.T) {
 	folder := "/opt/bulwarkcp/coding/codex/0.180.0"
-	props, err := reviewProps("shop", []string{folder, folder + ":/opt/bulwarkcp/coding/codex/current"}, coding.LimitsFor(4096), 10)
+	props, err := reviewProps("shop", "codex", []string{folder, folder + ":/opt/bulwarkcp/coding/codex/current"}, coding.LimitsFor(4096), 10)
 	if err != nil {
 		t.Skip("no resolver here: ", err)
 	}
@@ -285,11 +319,52 @@ func TestReviewUnit(t *testing.T) {
 			t.Errorf("%s is missing in\n%s", want, all)
 		}
 	}
-	for _, bad := range []string{"claude", "BindPaths", "/srv", "/var/lib", "=/opt/bulwarkcp/coding ", "/home"} {
+	if props, err := reviewProps("shop", "opencode", nil, coding.LimitsFor(4096), 10); err != nil || !slices.ContainsFunc(props, func(p string) bool {
+		return strings.HasPrefix(p, "IPAddressAllow=") && strings.HasSuffix(p, " 127.0.0.1 127.77.0.1")
+	}) {
+		t.Error("OpenCode can't reach its own server", err)
+	}
+	for _, bad := range []string{"claude", "BindPaths", "/srv", "/var/lib", "=/opt/bulwarkcp/coding ", "/home", "127.77"} {
 		if strings.Contains(all, bad) {
 			t.Errorf("it has %s:\n%s", bad, all)
 		}
 	}
+}
+
+func TestPartsOfAKeyStayOutOfTheLog(t *testing.T) {
+	hide := withoutKey("sk-proj-abcdefgh1234")
+	for said, want := range map[string]string{
+		"key sk-proj-abcdefgh1234 is wrong":                     "key [hidden] is wrong",
+		"Incorrect API key provided: sk-proj-********1234. See": "Incorrect API key provided: [hidden] See",
+		"sk-pr*4":                   "[hidden]",
+		"sk-project is a word, 2*3": "sk-project is a word, 2*3",
+	} {
+		if got := hide(said); got != want {
+			t.Errorf("%q became %q", said, got)
+		}
+	}
+	if got := withoutKey("a.b")("a.b a*b"); got != "a.b a*b" {
+		t.Error(got)
+	}
+}
+
+func TestServerBesideTheTool(t *testing.T) {
+	gone := func(c exec.Cmd, want string) {
+		t.Helper()
+		end, err := startBeside(t.Context(), c)
+		if want == "" {
+			if err != nil {
+				t.Fatal(err)
+			}
+			end()
+			return
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v instead of %q", err, want)
+		}
+	}
+	gone(exec.Cmd{Bin: exec.Env, Args: []string{"cat", "/etc/passwd", "-"}}, "") // says a line, then waits for the end of its input
+	gone(exec.Cmd{Bin: exec.Env, Args: []string{"cat", "/missing"}}, "ended at once")
 }
 
 func TestReviewRefusesBeforeItStarts(t *testing.T) {

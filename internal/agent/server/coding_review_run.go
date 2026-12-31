@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,7 +12,10 @@ import (
 	"math"
 	"os"
 	"path"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"bulwarkcp/internal/agent/exec"
@@ -18,6 +23,7 @@ import (
 	"bulwarkcp/internal/agent/proto"
 	"bulwarkcp/internal/agent/siteops"
 	"bulwarkcp/internal/coding"
+	"bulwarkcp/internal/coding/reviewtools"
 )
 
 func init() { Helpers["review"] = reviewHelper }
@@ -135,7 +141,7 @@ func (j reviewJob) command() exec.Cmd {
 		Args: []string{
 			"-p", "--safe-mode", "--tools", "Read,Grep,Glob", "--permission-prompts", "none", "--setting-sources", "", "--settings", `{"disableAllHooks":true}`,
 			"--strict-mcp-config", "--no-session-persistence", "--output-format", "json", "--json-schema", reviewSchema, "--model", j.Model,
-			"--max-turns", "80", "--max-budget-usd", fmt.Sprint(j.Budget),
+			"--max-turns", strconv.Itoa(reviewTurns), "--max-budget-usd", fmt.Sprint(j.Budget),
 		},
 		Env: []string{ // of this process, not of the unit
 			"HOME=" + reviewHome, "TMPDIR=" + reviewFolder + "/tmp", "ANTHROPIC_API_KEY=" + j.Key,
@@ -175,20 +181,39 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 	}
 	run, stop := context.WithCancel(ctx)
 	defer stop()
+	var over atomic.Bool
+	ignore, err := reviewtools.Meter(reviewMeter).Watch(func() { over.Store(true); stop() })
+	if err != nil {
+		return out, err
+	}
+	defer ignore()
 	var o reviewOutcome
 	c := p.command
 	c.Stdout = &reviewEvents{read: job.events(), outcome: &o, changed: func() {
-		if o.foreign != "" { // before it costs more
+		if o.foreign != "" || o.rounds > mostRounds(job.Tool) { // before it costs more
 			stop()
 		}
 	}}
 	c.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }
+	if p.server != nil {
+		end, err := startBeside(run, *p.server)
+		if err != nil {
+			return out, err
+		}
+		defer end()
+	}
 	stderr, failed := exec.Run(run, c)
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return out, ctx.Err()
 	}
 	if err := job.lastWords(stderr, &o); err != nil {
 		return out, err
+	}
+	if o.rounds > mostRounds(job.Tool) {
+		o.limit = "turns"
+	}
+	if over.Load() {
+		o.limit = "reading"
 	}
 	findings, saved, err := readFindings(reviewSaved)
 	if err != nil {
@@ -207,6 +232,53 @@ func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err err
 	return out, o.problem(job)
 }
 
+// startBeside waits until the server prints its address. It ends when its input does.
+func startBeside(ctx context.Context, c exec.Cmd) (end func(), err error) {
+	input, hold, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	running, stop := context.WithCancel(ctx)
+	ready, ended := make(chan struct{}), make(chan struct{})
+	c.Stdin, c.Stdout = input, &firstLine{seen: sync.OnceFunc(func() { close(ready) })}
+	c.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }
+	var failed error // read after ended
+	go func() {
+		defer close(ended)
+		_, failed = exec.Run(running, c)
+	}()
+	end = func() {
+		_ = hold.Close()
+		stop()
+		<-ended
+		_ = input.Close()
+	}
+	select {
+	case <-ready:
+		return end, nil
+	case <-ended:
+		end()
+		return nil, fmt.Errorf("the server of the reviewer ended at once: %w", cmp.Or(failed, errors.New("without a reason")))
+	case <-time.After(serverPatience):
+		end()
+		return nil, errors.New("the server of the reviewer doesn't start")
+	case <-ctx.Done():
+		end()
+		return nil, ctx.Err()
+	}
+}
+
+const serverPatience = time.Minute
+
+type firstLine struct{ seen func() }
+
+func (f *firstLine) Write(p []byte) (int, error) {
+	if bytes.IndexByte(p, '\n') >= 0 {
+		f.seen()
+	}
+	return len(p), nil
+}
+
 // events reads what the tool of the job prints while it works.
 func (j reviewJob) events() func([]byte, *reviewOutcome) {
 	switch j.Tool {
@@ -214,6 +286,8 @@ func (j reviewJob) events() func([]byte, *reviewOutcome) {
 		return codexEvent
 	case "opencode":
 		return opencodeEvent
+	case "antigravity":
+		return antigravityEvent
 	case "pi":
 		return piEvent(j.Model)
 	}

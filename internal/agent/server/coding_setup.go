@@ -27,7 +27,7 @@ func init() {
 // inHome tells which operations get the home folder of a workspace instead of its "work" folder.
 func inHome(op string) bool {
 	return slices.Contains([]string{
-		opKeyList, opKeyCreate, opKeyDelete, opConsoleTask, opVariableList, opVariableSet, opVariableDelete, opInstructions, opInstructionsSet,
+		opKeyList, opKeyCreate, opKeyDelete, opConsoleTask, opVariableList, opVariableSet, opVariableDelete, opInstructions, opInstructionsSet, opHelpersSet,
 	}, op)
 }
 
