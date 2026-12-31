@@ -1,5 +1,5 @@
-// Package logcount turns logs into numbers. Everything in a log may come from an attacker: nothing of it is kept or returned, and memory
-// and time have limits whatever a log holds. It opens no file itself.
+// Package logcount turns logs into numbers. Everything in a log may come from an attacker: nothing of it is kept or returned but parsed
+// addresses, and memory and time have limits whatever a log holds. It opens no file itself.
 package logcount
 
 import (

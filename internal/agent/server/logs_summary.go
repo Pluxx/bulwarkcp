@@ -201,15 +201,21 @@ func (s *logSummary) phpErrors(ctx context.Context, sites []ops.LogSite) map[str
 	return origins.Of
 }
 
-// journal reads the newest entries first, so that the oldest are missing when there are too many.
 func (s *logSummary) journal(ctx context.Context, each func([]byte), fields string, args ...string) error {
-	ctx, cancel := context.WithTimeout(ctx, journalTime)
+	spent, err := countJournal(ctx, s.since, journalTime, each, fields, args...)
+	s.out.Truncated = s.out.Truncated || spent
+	return err
+}
+
+// countJournal reads the newest entries first, so that the oldest are missing when there are too many. spent says that they are.
+func countJournal(ctx context.Context, since time.Time, limit time.Duration, each func([]byte), fields string, args ...string) (spent bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	budget := &logcount.Budget{Bytes: journalBytes, Until: time.Now().Add(journalTime - 5*time.Second)}
+	budget := &logcount.Budget{Bytes: journalBytes, Until: time.Now().Add(limit - 5*time.Second)}
 	args = append([]string{
-		"--no-pager", "--quiet", "--reverse", "--output=json", "--output-fields=" + fields, "--since=@" + strconv.FormatInt(s.since.Unix(), 10),
+		"--no-pager", "--quiet", "--reverse", "--output=json", "--output-fields=" + fields, "--since=@" + strconv.FormatInt(since.Unix(), 10),
 	}, args...)
-	err := pipe(func(w io.Writer) error {
+	err = pipe(func(w io.Writer) error {
 		text, err := exec.Run(ctx, exec.Cmd{Bin: exec.Journalctl, Args: args, Stdout: w, OKExit: map[int]bool{1: true}}) // 1: nothing found
 		if err == nil && strings.TrimSpace(text) != "" {
 			err = errors.New("journalctl reported a problem")
@@ -223,10 +229,9 @@ func (s *logSummary) journal(ctx context.Context, each func([]byte), fields stri
 		return err
 	})
 	if budget.Spent {
-		s.out.Truncated = true
-		return nil
+		return true, nil
 	}
-	return err
+	return false, err
 }
 
 func (s *logSummary) site(site ops.LogSite, fatal map[string]int64, budget *logcount.Budget) {

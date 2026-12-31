@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
+import { copyFlags } from './flags.mjs';
 
 const build = fileURLToPath(new URL('../build/', import.meta.url));
 const indexFile = join(build, 'index.html');
@@ -31,3 +32,4 @@ for (const name of readdirSync(build, { recursive: true, encoding: 'utf8' })) {
   writeFileSync(`${file}.br`, brotliCompressSync(content, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: content.length } }));
   writeFileSync(`${file}.gz`, gzipSync(content, { level: 9 }));
 }
+copyFlags(build); // after the compression, so that they stay single files

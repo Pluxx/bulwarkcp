@@ -77,6 +77,7 @@ type Server struct {
 	sshCommands sshCommands
 	monitor     monitor
 	facts       serverFacts
+	attacks     attackAnswers
 	ai          aiState
 	clouds      cloudSignIns
 	// driveSignIns are apart from those of backups, so that neither can finish the other.

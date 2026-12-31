@@ -32,12 +32,13 @@ import (
 
 func (s *Server) ListAudit(ctx context.Context, in apigen.ListAuditRequestObject) (apigen.ListAuditResponseObject, error) {
 	rows, err := s.Store.ListAudit(ctx, db.ListAuditParams{Before: in.Params.Before, SiteID: in.Params.SiteID, Q: strings.ToLower(strings.TrimSpace(deref(in.Params.Q)))})
+	countries := s.auditCountries(ctx, rows)
 	return apigen.ListAudit200JSONResponse(mapAll(rows, func(a db.Audit) apigen.AuditEntry {
 		detail := fromJSON[map[string]any](a.Detail)
 		if detail == nil {
 			detail = map[string]any{}
 		}
-		return apigen.AuditEntry{ID: a.ID, At: a.At, ActorType: a.ActorType, Actor: a.Actor, Action: a.Action, Target: a.Target, Detail: detail, IP: a.Ip, Ok: a.Ok != 0}
+		return apigen.AuditEntry{ID: a.ID, At: a.At, ActorType: a.ActorType, Actor: a.Actor, Action: a.Action, Target: a.Target, Detail: detail, IP: a.Ip, Country: some(countries[a.Ip]), Ok: a.Ok != 0}
 	})), err
 }
 
@@ -51,7 +52,7 @@ func (s *Server) may(ctx context.Context, operation string) bool {
 
 // hearsOf hides features about the whole server from people who only look after sites, whether they are on or off.
 func hearsOf(p *auth.Principal, feature string) bool {
-	operation := map[string]string{"logcheck": "GetLogCheck", "diskhealth": "ListDiskHealth"}[feature]
+	operation := map[string]string{"logcheck": "GetLogCheck", "diskhealth": "ListDiskHealth", "attackmap": "GetAttacks"}[feature]
 	return operation == "" || permissions[operation].openTo(p)
 }
 

@@ -4,7 +4,8 @@
  *   /api/__mock?state=anonymous   (setup, anonymous, second_factor, enroll, full)
  *   /api/__mock?role=viewer&features=none&empty   (confirm=off: risky actions don't ask again; backups=two: ZIP files at two places;
  *   module=missing|unfit|broken|update: the LLM Module; logs=none|first|ok|critical|waiting|retry|failed: the last log check;
- *   scripts=none|unplanned|untargeted|changed|broken: modules, see modules.ts; drives=none|one|two: cloud drives, the second one signed out; apps=ready|broken|unplanned: apps in containers; players=0|3|200: with the one for players; care=rebuild,nokeys,…: see care.ts; board: the one of workspace 1 is on)
+ *   scripts=none|unplanned|untargeted|changed|broken: modules, see modules.ts; drives=none|one|two: cloud drives, the second one signed out; apps=ready|broken|unplanned: apps in containers; players=0|3|200: with the one for players; care=rebuild,nokeys,…: see care.ts; board: the one of workspace 1 is on;
+ *   attacks=found|loading|empty|partial: the attack map; loading refuses the first call)
  * Sign in with any password except "wrong" and the code 123456.
  */
 import { readFileSync } from 'node:fs';
@@ -125,6 +126,7 @@ export function mockMiddleware() {
       next.care = url.searchParams.get('care') ?? '';
       if (next.care.split(',').includes('nofactor')) Object.assign(next.user, { totp: false, passkeys: 0 });
       if (url.searchParams.get('backups') === 'two') twoPlaces(next);
+      next.attacks.state = (url.searchParams.get('attacks') ?? 'found') as 'found';
       if (url.searchParams.has('board')) openBoard(next, 1);
       worlds.set(key, next);
       response.writeHead(303, { Location: '/' }).end();

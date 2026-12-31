@@ -4,7 +4,7 @@ check chevron-down chevron-left chevron-right chevron-up circle-alert=alert-circ
 clipboard-paste=clipboard-text clock clock-cog cloud code components copy cpu database devices docker=brand-docker download ellipsis=dots eraser
 external-link eye eye-off factory=building-factory-2 file=file-text file-code file-zip files filter fingerprint flame=wall folder
 gamepad=device-gamepad-2 gauge git-branch globe=world hard-drive headphones heartbeat history info=info-circle jobs=progress-check key keyboard
-languages=language layout-dashboard link list-checks=list-check loader=loader-2 lock log-out=logout logs mail maintenance=barrier-block memory
+languages=language layout-dashboard link list-checks=list-check loader=loader-2 lock log-out=logout logs mail maintenance=barrier-block map=world-map memory
 menu=menu-2 message minus monitor=device-desktop moon motion=keyframes move=folder-symlink movie network offline=plug-connected-x package
 panel-left-close=layout-sidebar-left-collapse panel-left-open=layout-sidebar-left-expand pause=player-pause paw pencil photo pin=pinned play=player-play plug
 plus power proxy=arrows-right-left puzzle refresh rename=cursor-text report-search restart=reload rotate-ccw=arrow-back-up rss save=device-floppy

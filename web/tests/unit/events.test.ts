@@ -43,6 +43,9 @@ test('events make the right data stale', () => {
   expect(staleKeys({ type: 'system', data: { rebuild: true } } as never)).toEqual([keys.panelRebuild]);
   expect(staleKeys({ type: 'system', data: null } as never)).toEqual(expect.arrayContaining([keys.session, keys.features, keys.settings, keys.ai.settings]));
   expect(staleKeys({ type: 'job', data: { id: 1, kind: 'feature.set' } } as never)).toContainEqual(keys.session);
+  const countries = (state: string) => staleKeys({ type: 'job', data: { id: 1, kind: 'countries.sync', state } } as never);
+  expect(countries('done')).toContainEqual(keys.attacks.all);
+  expect(countries('running'), 'reading the logs costs time').not.toContainEqual(keys.attacks.all);
   expect(staleKeys({ type: 'job.log', data: { id: 1, lines: [] } } as never)).toEqual([]);
   expect(staleKeys({ type: 'resync', data: null })).toEqual([[]]);
 });

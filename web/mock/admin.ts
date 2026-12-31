@@ -59,7 +59,7 @@ export const adminHandlers = {
     const q = (query.get('q') ?? '').toLowerCase();
     return Array.from({ length: 250 }, (_, i) => {
       const [action, target] = actions[i % 4]!;
-      return { id: 500 - i, at: start - i * 700, actor_type: i % 5 ? 'user' : 'agent', actor: i % 5 ? 'owner@example.com' : 'Ops agent', action, target, detail: { changed: ['hsts'] }, ip: '198.51.100.24', ok: i % 9 !== 0 };
+      return { id: 500 - i, at: start - i * 700, actor_type: i % 5 ? 'user' : 'agent', actor: i % 5 ? 'owner@example.com' : 'Ops agent', action, target, detail: { changed: ['hsts'] }, ip: '198.51.100.24', ...(world.features.has('attackmap') && { country: 'DE' }), ok: i % 9 !== 0 };
     }).filter((e) => e.id < before && `${e.actor} ${e.action} ${e.target} ${e.ip}`.toLowerCase().includes(q) && (!query.get('site_id') || e.target === find(world.sites, query.get('site_id')!).name)).slice(0, 100);
   },
   inviteUser({ world, body }) {

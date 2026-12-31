@@ -1,9 +1,11 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
+import { existsSync, readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { mockMiddleware } from './mock/server.ts';
+import { flagFile, flagsPath } from './scripts/flags.mjs';
 
 /** SvelteKit's route announcer carries a style attribute, which the CSP blocks. app.css hides it instead. */
 function announcerWithoutInlineStyle(): Plugin {
@@ -30,11 +32,28 @@ function mockApi(): Plugin {
   };
 }
 
+/** For `vite dev`; scripts/postbuild.mjs copies them into a build. */
+function flags(): Plugin {
+  return {
+    name: 'bcp:flags',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(flagsPath, (request, response, next) => {
+        const code = /^\/([A-Z]{2})\.svg$/.exec(request.url ?? '')?.[1];
+        if (!code || !existsSync(flagFile(code))) return next();
+        response.setHeader('Content-Type', 'image/svg+xml').end(readFileSync(flagFile(code)));
+      });
+    },
+  };
+}
+
 export default defineConfig({
+  define: { __FLAGS__: JSON.stringify(flagsPath) },
   plugins: [
     announcerWithoutInlineStyle(),
     tailwindcss(),
     mockApi(),
+    flags(),
     sveltekit({
       compilerOptions: { runes: ({ filename }) => (filename.split(/[/\\]/).includes('node_modules') ? undefined : true) },
       adapter: adapter({ fallback: 'index.html' }),

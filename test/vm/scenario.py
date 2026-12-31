@@ -1901,6 +1901,60 @@ def disk_health():
 
 
 @extra
+def attack_map():
+    """Loads the real list of the registries once. The addresses are on this server, so every line in the journal is a real one."""
+    owner.call("GET", "/security/attacks", want=403)
+    listed = pathlib.Path("/var/lib/bulwarkcp-countries")
+    owner.job("PUT", "/features/attackmap", {"enabled": True}, timeout=700)
+    state = listed.stat()
+    assert state.st_uid == 0 and state.st_mode & 0o777 == 0o644 and 1 << 20 < state.st_size < 20 << 20, state
+    print(f"    {state.st_size >> 10} kB")
+
+    russian, dutch, fake = "77.88.8.250", "193.0.6.250", "9.9.9.9"
+    before = owner.call("GET", "/security/attacks?hours=168")
+    count = lambda seen, code, kind: next((c[kind] for c in seen["countries"] if c["code"] == code), 0)
+    ssh_port = re.search(r"^port (\d+)", sh("sshd", "-T"), re.M).group(1)
+    was_probing = owner.call("GET", "/firewall/bans")["probes"]
+    assert before["web"] == was_probing, before
+    options = ["-p", ssh_port, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "ConnectTimeout=5"]
+    for address in (russian, dutch):
+        sh("ip", "address", "add", address + "/32", "dev", "lo")
+    try:
+        for name in ("guess", f"x from {fake} port 22 ssh2", f"root {fake} port 22 [preauth]"):
+            subprocess.run(["ssh", *options, "-b", russian, "-l", name, russian, "true"], capture_output=True, timeout=20)
+        for _ in range(3):  # not root, so nobody believes it
+            sh("setpriv", "--reuid=nobody", "--clear-groups", "logger", "-t", "sshd", "-p", "auth.info", f"Failed password for root from {fake} port 22 ssh2")
+            sh("setpriv", "--reuid=nobody", "--clear-groups", "logger", "-t", "bulwarkcp_probe", fake)
+        body = json.dumps({"email": f"nobody address={fake}", "password": "wrong"})
+        for _ in range(2):
+            sh("curl", "-s", "-o", "/dev/null", "--unix-socket", "/run/bulwarkcp-api/api.sock", "-H", "Content-Type: application/json", "-H", f"X-Real-IP: {dutch}",
+               "-H", "X-Forwarded-Proto: https", "-d", body, "http://localhost/api/login")
+        sh("journalctl", "--sync")
+        seen = owner.call("GET", "/security/attacks?hours=1")  # another period, so not the answer from above
+    finally:
+        for address in (russian, dutch):
+            sh("ip", "address", "del", address + "/32", "dev", "lo")
+            if was_probing:  # fail2ban counted them, too
+                sh("fail2ban-client", "unban", address, check=False)
+    source = lambda address, kind: next((s for s in seen["sources"] if (s["address"], s["kind"]) == (address, kind)), None)
+    assert count(seen, "RU", "ssh") == 3 and source(russian, "ssh") == {"address": russian, "code": "RU", "kind": "ssh", "count": 3}, seen
+    assert count(seen, "NL", "panel") == 2 and source(dutch, "panel")["code"] == "NL", seen
+    assert fake not in json.dumps(seen) and len(seen["sources"]) <= 10 and not seen["truncated"], seen
+    begin = time.time()
+    assert owner.call("GET", "/security/attacks?hours=1") == seen and time.time() - begin < 0.5, "it was counted again"
+
+    owner.call("PUT", "/security/attacks/place", {"lat": 52.52, "lon": 13.4})
+    place = owner.call("GET", "/security/attacks?hours=1")["place"]
+    assert abs(place["lat"] - 52.52) < 0.001 and abs(place["lon"] - 13.4) < 0.001, place
+    assert any(e["ip"] == dutch and e.get("country") == "NL" for e in owner.call("GET", "/audit")), "no country in the audit log"
+
+    owner.job("PUT", "/features/attackmap", {"enabled": False})
+    assert not listed.exists()
+    owner.call("GET", "/security/attacks", want=403)
+    assert not any("country" in e for e in owner.call("GET", "/audit"))
+
+
+@extra
 def sftp_stays_in_the_site():
     sh("sh", "-c", "rm -f /root/sftp /root/sftp.pub; ssh-keygen -q -t ed25519 -N '' -f /root/sftp")
     owner.job("POST", f"/sites/{sites['shop']}/ssh-keys", {"name": "Laptop", "public_key": open("/root/sftp.pub").read().strip()})

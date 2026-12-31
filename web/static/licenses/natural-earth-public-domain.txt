@@ -1,0 +1,5 @@
+The map of the attacks (outline of the land and the places of the countries) is made with Natural Earth 5.1.2.
+Free vector and raster map data at naturalearthdata.com.
+
+All versions of Natural Earth raster and vector map data found on that website are in the public domain. No permission is needed to use
+them, and crediting the authors is unnecessary. Terms: https://www.naturalearthdata.com/about/terms-of-use/

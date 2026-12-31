@@ -2,6 +2,7 @@ import { benchmark } from './benchmark.ts';
 import type { components } from '../src/lib/api/schema.d.ts';
 import { addApps } from './container-apps.ts';
 import { newAi, type Module } from './ai.ts';
+import type { AttackState } from './attacks.ts';
 import { newLogCheck, type LogState } from './logcheck.ts';
 import { newCatalog } from './metrics.ts';
 import { newRevisions } from './history.ts';
@@ -11,7 +12,7 @@ import { DAY, MIB } from './shared.ts';
 type S = components['schemas'];
 export type Listener = (event: { type: string; site_id: number | null; data: unknown }) => void;
 
-export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'coding', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck', 'diskhealth', 'mail', 'quota', 'errors', 'drives'];
+export const FEATURES: S['FeatureName'][] = ['databases', 'docker', 'traffic', 'uptime', 'terminal', 'coding', 'ssh', 'assistant', 'agents', 'cloud', 'logcheck', 'diskhealth', 'mail', 'quota', 'errors', 'drives', 'attackmap'];
 
 export const siteConfig = (domain: string, more: Partial<S['SiteConfig']> = {}): S['SiteConfig'] => ({
   kind: 'php', domains: [domain], redirect_domains: [`www.${domain}`], docroot: 'public', php_version: '8.4',
@@ -154,6 +155,7 @@ export function newWorld({ state = 'full', role = 'owner', features = FEATURES, 
     modules: newModules(scripts, now, players),
     revisions: newRevisions(now),
     ai: newAi(module),
+    attacks: { state: 'found' as AttackState, place: undefined as S['MapPlace'] | undefined },
     logCheck: newLogCheck(logs, module !== 'missing' && logs !== 'none', now),
     conversations: [{ id: 1, title: 'Why does legacy.example.com return 502?', updated_at: now - 5000, provider: 'anthropic', messages: [{ role: 'user', text: 'Why does legacy.example.com return 502?' }, { role: 'assistant', text: 'PHP-FPM does not start: the snippet contains an unknown setting. I prepared a change that removes it.', tools: ['get_site', 'get_site_logs'], change_set_id: 1 }] }, { id: 2, title: 'How much memory does shop need?', updated_at: now - 4 * DAY, provider: 'google', messages: [{ role: 'user', text: 'How much memory does shop need?' }, { role: 'assistant', text: 'About 300 MB at its busiest hour. The limit of 512 MB leaves enough room.', tools: ['get_site'] }] }, { id: 3, title: 'Tidy up old backups', updated_at: now - 9 * DAY, provider: 'anthropic', closed: 'full', messages: [{ role: 'user', text: 'Tidy up old backups' }, { role: 'assistant', text: 'The plan keeps seven daily, four weekly and six monthly backups.' }] }] as S['AiConversation'][],
     agents: [

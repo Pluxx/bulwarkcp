@@ -1,6 +1,7 @@
 import type { components, operations } from '../src/lib/api/schema.d.ts';
 import { history, valueAt } from './metrics.ts';
 import { adminHandlers, mockServices } from './admin.ts';
+import { attackHandlers } from './attacks.ts';
 import { aiHandlers } from './ai.ts';
 import { assistantHandlers } from './assistant.ts';
 import { terminalHandlers } from './terminal.ts';
@@ -406,6 +407,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
     { name: 'uptime', title: 'Uptime checks', summary: 'Calls your sites regularly and alerts you when one is down.', cost: 'Almost nothing.', needs: [] },
     { name: 'assistant', title: 'AI assistant', summary: 'Explains logs and errors, drafts configs, proposes changes you approve. Sends the data you ask about to the AI provider you choose. Needs the LLM Module.', cost: 'Almost nothing here; usage is billed by the provider.', needs: [] },
     { name: 'logcheck', title: 'Log check', summary: 'Counts sign-ins, errors and attacks in the logs, compares them with earlier days and warns you. No line of a log is stored or sent.', cost: 'A few seconds of work once a day or every six hours, and a few MB of disk.', needs: [] },
+    { name: 'attackmap', title: 'Attack map', summary: 'A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.', cost: 'Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.', needs: [] },
     { name: 'cloud', title: 'Cloud storage for backups', summary: 'Google Drive and OneDrive as places for backups, and ZIP files on S3 and Backblaze B2. You need an app of your own at Google or Microsoft.', cost: 'Memory only while a backup runs, and 85 MB of disk space for rclone.', needs: [] },
     { name: 'drives', title: 'Cloud drives in the file manager', summary: 'People connect their own Google Drive or OneDrive and copy files into sites and workspaces. Read-only, and nobody else sees the files. Whoever takes over this server could read connected drives.', cost: 'Memory only while a folder is opened or a file is copied, and 85 MB of disk space for rclone.', needs: ['rclone'] },
     { name: 'errors', title: 'Error overview', summary: 'Collects the errors of PHP, nginx and your apps once an hour, counts equal ones together and warns about new ones. Values, addresses and names in the messages are masked.', cost: 'A few seconds of work every hour, and a few MB of disk.', needs: [] },
@@ -433,6 +435,7 @@ export const handlers: { [Id in keyof operations]?: Handler } = {
   ...assistantHandlers,
   ...aiHandlers,
   ...logCheckHandlers,
+  ...attackHandlers,
   ...historyHandlers,
   ...terminalHandlers,
   ...codingHandlers,

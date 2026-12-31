@@ -37,8 +37,10 @@ const maxKeys = 50_000
 type SSH struct {
 	Failed, Accepted, Root int64
 	Spent                  bool // there were more sources than are counted
-	sources                sources
-	distinct               map[netip.Addr]bool
+	// Each, if set, gets the source of every failure. It is the zero address when sshd names none.
+	Each     func(netip.Addr)
+	sources  sources
+	distinct map[netip.Addr]bool
 	// A connection that gave a wrong password also says that it was closed. It counts as often as it failed, but at least once.
 	failed, closed map[string]bool
 }
@@ -90,6 +92,9 @@ func remember(set map[string]bool, key string) map[string]bool {
 func (s *SSH) count(source string) {
 	s.Failed++
 	a, err := netip.ParseAddr(source)
+	if s.Each != nil {
+		s.Each(a)
+	}
 	if err != nil {
 		return
 	}

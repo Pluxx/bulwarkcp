@@ -1671,7 +1671,8 @@
    "uses": "Требуется: {cost}",
    "adds": "Устанавливает: {packages}",
    "find": "Найти функцию",
-   "none": "Нет подходящих функций."
+   "none": "Нет подходящих функций.",
+   "offMap": "Карта и флаги в журнале аудита исчезнут, а список стран будет удалён с этого сервера."
   },
   "settings.general": {
    "security": "Безопасность",
@@ -3403,7 +3404,9 @@
    "aboutWords": "версия новости выпуск изменения лицензия changelog",
    "about": "О программе и журнал изменений",
    "drives": "Мои облачные диски",
-   "drivesWords": "google drive onedrive подключить файлы диск"
+   "drivesWords": "google drive onedrive подключить файлы диск",
+   "attacks": "Карта атак",
+   "attacksWords": "мир страны флаги происхождение хакеры карта world map"
   },
   "palette.site": {
    "logs": "Журналы",
@@ -3650,7 +3653,8 @@
    "title": "Безопасность",
    "audit": "Журнал аудита",
    "checks": "Проверки",
-   "ssh": "SSH"
+   "ssh": "SSH",
+   "attacks": "Карта атак"
   },
   "settings": {
    "title": "Настройки",
@@ -6929,6 +6933,68 @@
    "sleepTitle": "Усыпить эту консоль?",
    "sleepText": "Всё, что в ней работает, завершится сейчас. Файлы остаются, и агент продолжит разговор, когда вы её откроете.",
    "sleep": "Усыпить"
+  },
+  "flag": {
+   "unknown": "Неизвестная страна"
+  },
+  "security.attacks": {
+   "title": "Карта атак",
+   "total": "Попыток: {attempts}, из {count} страны|Попыток: {attempts}, из {count} стран|Попыток: {attempts}, из {count} стран",
+   "single": "Одна попытка из одной страны",
+   "nowhere": "{count} попытка из неизвестной страны|{count} попытки из неизвестных стран|{count} попыток из неизвестных стран",
+   "replay": "Линии воспроизводят числа за этот период. Это не прямой эфир.",
+   "noCurves": "Без местоположения сервера линии на карте не показываются.",
+   "period": "Период",
+   "hour": "1 час",
+   "day": "24 часа",
+   "week": "7 дней",
+   "place": "Местоположение сервера",
+   "pause": "Пауза",
+   "play": "Воспроизвести",
+   "map": "Карта мира с линиями из стран атакующих к этому серверу. В таблице ниже те же числа.",
+   "none": "Никто не пытался войти",
+   "noneText": "В журналах за этот период нет неудачных входов и поиска уязвимостей.",
+   "noneTextNoWeb": "В журналах за этот период нет неудачных входов.",
+   "preparing": "Список стран ещё не готов",
+   "retry": "Повторить",
+   "firewall": "Открыть брандмауэр",
+   "noWeb": "Поиск уязвимостей на сайтах не подсчитывается, потому что fail2ban не блокирует его на этом сервере. Это можно включить в разделе «Брандмауэр», «Заблокированные адреса».",
+   "cut": "Журналы за этот период длиннее, чем панель читает за один раз. Настоящие числа выше.",
+   "source": "Читается из журналов при открытии страницы и не сохраняется. Страна показывает, где зарегистрирована сеть, а не где находится человек."
+  },
+  "security.attacks.countries": {
+   "title": "Страны",
+   "country": "Страна",
+   "share": "Доля",
+   "attempts": "Попытки",
+   "unknown": "Неизвестная страна",
+   "ssh": "SSH: {number}",
+   "panel": "Панель: {number}",
+   "web": "Уязвимости: {number}",
+   "all": "Показать ещё {count} страну|Показать ещё {count} страны|Показать ещё {count} стран",
+   "fewer": "Показать меньше"
+  },
+  "security.attacks.place": {
+   "how": "Щёлкните на карте место, где стоит сервер, или введите его координаты.",
+   "unknown": "Панели не удалось узнать, где стоит этот сервер.",
+   "help": "Хостинг-провайдер может сказать, где находится дата-центр. Местоположение остаётся на этом сервере.",
+   "lat": "Широта",
+   "lon": "Долгота",
+   "range": "Введите число от {from} до {to}.",
+   "save": "Сохранить местоположение",
+   "cancel": "Отмена",
+   "saved": "Местоположение сервера сохранено"
+  },
+  "security.attacks.sources": {
+   "title": "Самые активные адреса",
+   "address": "Адрес",
+   "what": "Что",
+   "attempts": "Попытки"
+  },
+  "security.attacks.kinds": {
+   "ssh": "Вход по SSH",
+   "panel": "Вход в панель",
+   "web": "Поиск уязвимостей на сайтах"
   }
  },
  "server": {
@@ -10116,6 +10182,19 @@
   "This task has started. Finish it or put it back first.": "Эта задача запущена. Сначала завершите её или верните.",
   "This task was changed or started meanwhile. Look at it again.": "Эта задача тем временем изменена или запущена. Посмотрите её ещё раз.",
   "Use up to 19000 bytes of text without control characters.": "Используйте не более 19000 байт текста без управляющих символов.",
-  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "У консоли этого агента есть первая задача, которая ещё не началась. Сначала откройте эту консоль или удалите её."
+  "The console of this agent has a first task that hasn't begun. Open that console or remove it first.": "У консоли этого агента есть первая задача, которая ещё не началась. Сначала откройте эту консоль или удалите её.",
+  "A world map of the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Counted on this server from its own logs; no address is sent anywhere.": "Карта мира со странами, из которых посторонние пытаются войти или ищут уязвимости на ваших сайтах, и флаги стран в журнале аудита. Подсчитывается на этом сервере по его собственным журналам; ни один адрес никуда не отправляется.",
+  "Attack map": "Карта атак",
+  "Nothing keeps running. A few seconds of work when you open the map, and a few MB of disk.": "Постоянно ничего не работает. Несколько секунд работы при открытии карты и несколько МБ на диске.",
+  "Choose 1, 24 or 168 hours.": "Выберите 1, 24 или 168 часов.",
+  "Delete the list of countries": "Удалить список стран",
+  "Load the list of countries: {0}": "Загрузка списка стран: {0}",
+  "Loading the list of the five address registries": "Загружается список пяти реестров адресов",
+  "Refresh the list of countries": "Обновить список стран",
+  "The latitude must be between -60 and 84.": "Широта должна быть от -60 до 84.",
+  "The longitude must be between -180 and 180.": "Долгота должна быть от -180 до 180.",
+  "The list of countries could not be loaded; the job says why. Check that this server reaches ftp.ripe.net, then switch the attack map off and on again. Otherwise the panel tries again within a few hours.": "Не удалось загрузить список стран; причина указана в задании. Проверьте, доступен ли с этого сервера ftp.ripe.net, затем выключите и снова включите карту атак. Иначе панель повторит попытку через несколько часов.",
+  "The list of countries is still being loaded. This takes about a minute.": "Список стран ещё загружается. Это занимает около минуты.",
+  "{0} networks": "Сетей: {0}"
  }
 }

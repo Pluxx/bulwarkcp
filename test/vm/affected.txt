@@ -146,7 +146,8 @@ path internal/agent/exec/reboot.go              clock_and_time_zone             
 path internal/agent/exec/*                      ALL                                     units.sh,apt.sh
 path internal/agent/fsx/*                       ALL                                     hostile_site.sh
 path internal/agent/fsquota/*                   @quota
-path internal/agent/logcount/*                  system_log                              logs_summary.sh,errors.sh
+path internal/agent/countries/*                 attack_map
+path internal/agent/logcount/*                  system_log,attack_map                   logs_summary.sh,errors.sh
 path internal/agent/sitezip/*                   second_backup_and_zip,backups_go_to_cloud_storage
 path internal/agent/siteops/apps*               @apps
 path internal/agent/siteops/composer*           symfony,typo3                           packages.sh
@@ -164,7 +165,9 @@ path internal/agent/siteops/*                   @files,@cron                    
 path internal/agent/validate/compose*           @docker,@modules                        stacks.sh
 path internal/agent/validate/nginx*             @nginx                                  snippets.sh
 path internal/agent/server/access_log.go        requests_are_counted_by_domain          access_log.sh
-path internal/agent/server/logs_summary.go      system_log                              logs_summary.sh
+path internal/agent/server/logs_summary.go      system_log,attack_map                   logs_summary.sh
+path internal/agent/server/attacks.go           attack_map
+path internal/agent/server/countries.go         attack_map
 path internal/agent/server/site_errors*         files_and_database                      errors.sh
 path internal/agent/server/site_slow_pages.go   files_and_database                      errors.sh
 path internal/agent/server/databases_slow*      @databases                              errors.sh,errors_reboot.sh,errors_remove.sh
@@ -179,7 +182,7 @@ path internal/agent/server/sealed.go            @backups,backups_go_to_cloud_sto
 path internal/agent/server/drives*              drives
 path internal/agent/server/bans.go              fail2ban_is_the_default                 fail2ban.sh,crowdsec.sh
 path internal/agent/server/crowdsec.go          fail2ban_is_the_default                 crowdsec.sh
-path internal/agent/server/blocks.go            @firewall                               blocks.sh
+path internal/agent/server/blocks.go            @firewall,attack_map                    blocks.sh
 path internal/agent/server/firewall*            @firewall                               firewall.sh
 path internal/agent/server/connections.go       room_for_many_connections
 path internal/agent/server/local_ports.go       @firewall,ssh_keeps_a_high_port         local_ports.sh
@@ -315,6 +318,7 @@ path internal/*/files*                          @files
 path internal/*/file_fetch.go                   files_from_a_url
 path internal/*/firewall.go                     @firewall
 path internal/*/blocks.go                       @firewall
+path internal/*/attacks.go                      attack_map
 path internal/*/mail.go                         sites_send_mail
 path internal/*/modules*                        @modules
 path internal/*/module_*                        @modules
