@@ -189,7 +189,7 @@ func (m *Move) keepReviewers(ctx context.Context) error {
 			return err
 		}
 		if err := m.q.SetReviewer(ctx, db.SetReviewerParams{
-			WorkspaceID: r.WorkspaceID, Tool: r.Tool, Model: r.Model, KeyEnc: m.From.Box.Seal(ReviewerLabel(r.WorkspaceID), key), Focus: r.Focus,
+			WorkspaceID: r.WorkspaceID, Tool: r.Tool, Provider: r.Provider, Model: r.Model, KeyEnc: m.From.Box.Seal(ReviewerLabel(r.WorkspaceID), key), Focus: r.Focus,
 			Minutes: r.Minutes, BudgetUsd: r.BudgetUsd, Daily: r.Daily,
 		}); err != nil {
 			return err

@@ -15,7 +15,7 @@ func newReviewer(t *testing.T, r *Run, w db.CodingWorkspace) {
 		t.Fatal(err)
 	}
 	if err := r.Store.SetReviewer(t.Context(), db.SetReviewerParams{
-		WorkspaceID: w.ID, Tool: "claude-code", Model: "sonnet", KeyEnc: r.Box.Seal(ReviewerLabel(w.ID), []byte("sk-key")), Focus: "bugs", Minutes: 10, BudgetUsd: 2, Daily: 20,
+		WorkspaceID: w.ID, Tool: "pi", Provider: "deepseek", Model: "deepseek-flash", KeyEnc: r.Box.Seal(ReviewerLabel(w.ID), []byte("sk-key")), Focus: "bugs", Minutes: 10, BudgetUsd: 2, Daily: 20,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestReviewKeepsTheNewestAnswer(t *testing.T) {
 	newReviewer(t, r, w)
 	problem := "first"
 	agent.on("coding.review", func(in map[string]any) (any, error) {
-		if in["key"] != "sk-key" || in["focus"] != "bugs" || in["folder"] != "shop" {
+		if in["key"] != "sk-key" || in["focus"] != "bugs" || in["folder"] != "shop" || in["tool"] != "pi" || in["provider"] != "deepseek" || in["model"] != "deepseek-flash" {
 			t.Errorf("%v", in)
 		}
 		return ops.CodingReviewOut{Findings: []ops.ReviewFinding{{File: "a.go", Severity: "small", Problem: problem}}, CostCents: 12, Files: 3, Cut: true}, nil

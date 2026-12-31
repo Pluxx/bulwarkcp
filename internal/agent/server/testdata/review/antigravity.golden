@@ -1,0 +1,27 @@
+/opt/bulwarkcp/coding/antigravity/current/bin/antigravity in /review/work
+  --no-server
+  --disable-slash-commands
+  --log-file
+  /review/agy.log
+  --model
+  gemini-4-carbon-medium
+  --input-format
+  stream-json
+  --output-format
+  stream-json
+  --print=
+
+--- .gemini/antigravity-cli/mcp_config.json
+{"mcpServers":{"review":{"args":["review-tools"],"command":"/usr/lib/bulwarkcp/bulwarkcp-agent","env":{"GEMINI_API_KEY":""}}}}
+
+--- .gemini/antigravity-cli/settings.json
+{"modelProvider":"gemini","permissions":{"allow":["mcp(review/*)"],"deny":["command(*)","write_file(*)","read_file(*)","read_url(*)","execute_url(*)","download_url(*)","unsandboxed(*)"]}}
+
+--- .gemini/config/mcp_config.json
+{"mcpServers":{"review":{"args":["review-tools"],"command":"/usr/lib/bulwarkcp/bulwarkcp-agent","env":{"GEMINI_API_KEY":""}}}}
+
+--- environment
+GEMINI_API_KEY=sk-secret
+AGY_CLI_DISABLE_AUTO_UPDATE=1
+HOME=/review/home
+TMPDIR=/review/tmp

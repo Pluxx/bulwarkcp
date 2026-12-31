@@ -31,5 +31,5 @@ incus file push --quiet "$root/modules/minecraft-players.star" "$vm/root/minecra
 incus file push --quiet "$root/test/vm/minecraft_player.py" "$vm/root/minecraft_player.py"
 # No updates in between: they restart the services that a scenario is using.
 incus exec "$vm" -- sh /root/install.sh /root/bulwarkcp.deb --yes --php=8.4 --database=mariadb --ldb --features=traffic --auto-updates=false </dev/null
-incus exec "$vm" --env "AGENTS=${AGENTS:-claude-code}" -- python3 -u /root/scenario.py ${ALL:+--all} ${ONLY:+--only=$ONLY} </dev/null
+incus exec "$vm" --env "AGENTS=${AGENTS:-claude-code}" --env "REVIEWERS=${REVIEWERS:-claude-code}" -- python3 -u /root/scenario.py ${ALL:+--all} ${ONLY:+--only=$ONLY} </dev/null
 "$root/test/vm/record" "$name" "$package" "${ONLY:-}" "${ALL:-}"

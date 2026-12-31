@@ -1,0 +1,25 @@
+/opt/bulwarkcp/coding/opencode/current/bin/opencode in /review/work
+  run
+  --standalone
+  --format
+  json
+  --title
+  Review
+  --agent
+  reviewer
+  --model
+  openai/vendor/some-model:free
+
+--- .config/opencode/opencode.json
+{"agents":{"reviewer":{"mode":"primary","permissions":[{"action":"*","effect":"deny","resource":"*"},{"action":"review_*","effect":"allow","resource":"*"}],"steps":80}},"autoupdate":false,"mcp":{"review":{"command":["/usr/lib/bulwarkcp/bulwarkcp-agent","review-tools"],"enabled":true,"environment":{"REVIEW_API_KEY":""},"type":"local"}},"model":"openai/vendor/some-model:free","provider":{"openai":{"models":{"vendor/some-model:free":{}},"options":{"apiKey":"{env:REVIEW_API_KEY}"}}},"share":"disabled"}
+
+--- environment
+REVIEW_API_KEY=sk-secret
+OPENCODE_DISABLE_AUTOUPDATE=1
+OPENCODE_DISABLE_MODELS_FETCH=1
+OPENCODE_CONFIG_PROJECT_DISABLE=1
+OPENCODE_DISABLE_PROJECT_CONFIG=1
+OPENCODE_DISABLE_CLAUDE_CODE=1
+NODE_USE_SYSTEM_CA=1
+HOME=/review/home
+TMPDIR=/review/tmp

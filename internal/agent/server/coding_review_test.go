@@ -312,7 +312,7 @@ func TestReviewerAnswers(t *testing.T) {
 		`{"subtype":"success","result":"looks good"}`:                                                                                            "can't be read",
 		`Segmentation fault`: "without an answer",
 	} {
-		out, err := readReview([]byte(said), 2, errors.New("exit 1"))
+		out, err := readReview([]byte(said), reviewJob{Tool: "claude-code", Budget: 2}, errors.New("exit 1"))
 		if want == "" {
 			if err != nil || out.Cents != 13 || len(out.Findings) != 1 {
 				t.Errorf("%+v, %v", out, err)

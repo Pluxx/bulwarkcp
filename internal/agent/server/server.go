@@ -31,9 +31,10 @@ type Agent struct {
 	// locks serialize changes to one site, stack or shared resource.
 	locks keyedLocks
 	// packages is the last answer of PackageList, guarded by the lock "apt".
-	packages packageAnswer
-	builds   buildSlot
-	reviews  atomic.Int32 // that run and take the memory of a console
+	packages  packageAnswer
+	builds    buildSlot
+	reviews   atomic.Int32 // that run and take the memory of a console
+	reviewing atomic.Pointer[toolInUse]
 }
 
 var _ ops.Handler = (*Agent)(nil)

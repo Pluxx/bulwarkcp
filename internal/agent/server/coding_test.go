@@ -144,7 +144,10 @@ func TestOldAndUnfinishedVersionsGo(t *testing.T) {
 		}
 		return strings.Join(all, " ")
 	}
-	if err := errors.Join(switchTool(base, "1.1"), dropOtherVersions(base, "1.1")); err != nil || names() != ".new-123 1.1 current" {
+	if err := dropOtherVersions(base, "1.1", &toolInUse{filepath.Join(base, "1.0")}); err != nil || !strings.Contains(names(), "1.0") {
+		t.Errorf("a review lost its program: %s %v", names(), err)
+	}
+	if err := errors.Join(switchTool(base, "1.1"), dropOtherVersions(base, "1.1", nil)); err != nil || names() != ".new-123 1.1 current" {
 		t.Errorf("%s %v", names(), err)
 	}
 	if err := dropUnfinished(base, ".new-"); err != nil || names() != "1.1 current" {

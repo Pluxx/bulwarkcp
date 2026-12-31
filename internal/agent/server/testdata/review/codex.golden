@@ -1,0 +1,71 @@
+/opt/bulwarkcp/coding/codex/current/bin/codex in /review/work
+  exec
+  --json
+  --ephemeral
+  --ignore-rules
+  --skip-git-repo-check
+  -C
+  /review/work
+  -
+
+--- .codex/config.toml
+model = "gpt-6.2-sol"
+model_provider = "review"
+approval_policy = "never"
+sandbox_mode = "read-only"
+web_search = "disabled"
+project_doc_max_bytes = 0
+check_for_update_on_startup = false
+[model_providers.review]
+name = "OpenAI"
+base_url = "https://api.openai.com/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+supports_websockets = false
+request_max_retries = 2
+stream_max_retries = 2
+[analytics]
+enabled = false
+[feedback]
+enabled = false
+[history]
+persistence = "none"
+[agents]
+enabled = false
+[features]
+shell_tool = false
+unified_exec = false
+shell_snapshot = false
+multi_agent_v2 = false
+apps = false
+hooks = false
+plugins = false
+remote_plugin = false
+plugin_sharing = false
+tool_suggest = false
+skill_mcp_dependency_install = false
+image_generation = false
+view_image = false
+sleep_tool = false
+goals = false
+memories = false
+statsig_gates = false
+browser_use = false
+browser_use_external = false
+computer_use = false
+in_app_browser = false
+workspace_dependencies = false
+daemon_auto_start = false
+daemon_updates = false
+external_agent_memory_import = false
+[mcp_servers.review]
+command = "/usr/lib/bulwarkcp/bulwarkcp-agent"
+args = ["review-tools"]
+required = true
+default_tools_approval_mode = "approve"
+
+--- environment
+CODEX_HOME=/review/home/.codex
+OPENAI_API_KEY=sk-secret
+HOME=/review/home
+TMPDIR=/review/tmp

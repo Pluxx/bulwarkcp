@@ -2,7 +2,10 @@
 // also needs a source in internal/agent/server/coding_tools.go.
 package coding
 
-import "slices"
+import (
+	"path"
+	"slices"
+)
 
 // Tool is one program that a console can run.
 type Tool struct {
@@ -130,6 +133,16 @@ var Tools = []Tool{
 		Command: piCommand, Continue: slices.Concat(piCommand, []string{"--continue"}),
 		Github: &GithubPackage{Repo: "earendil-works/pi", MaxMB: 200, Files: map[string]string{"amd64": "pi-linux-x64.tar.gz", "arm64": "pi-linux-arm64.tar.gz"}},
 	},
+}
+
+// Program is the first absolute path of the command; words before it set variables. Empty: there is no such tool.
+func Program(id string) string {
+	tool, _ := Find(id)
+	i := slices.IndexFunc(tool.Command, path.IsAbs)
+	if i < 0 {
+		return ""
+	}
+	return tool.Command[i]
 }
 
 func Find(id string) (Tool, bool) {

@@ -1,0 +1,48 @@
+/opt/bulwarkcp/coding/mistral-vibe/current/tools/mistral-vibe/bin/vibe in /review/work
+  --max-turns
+  80
+  --max-price
+  2
+  --output-dir
+  /review/export
+  --enabled-tools
+  review_*
+  --auto-approve
+  -p
+
+--- .vibe/config.toml
+active_model = "mistral-large-4-0"
+enable_telemetry = false
+enable_connectors = false
+enable_subagents = false
+enable_background_processes = false
+enable_pr_monitoring = false
+enable_model_catalog = false
+enable_update_checks = false
+api_retry_max_elapsed_time = 60.0
+[[providers]]
+name = "mistral"
+api_base = "https://api.mistral.ai/v1"
+api_key_env_var = "MISTRAL_API_KEY"
+backend = "mistral"
+[[models]]
+name = "mistral-large-4-0"
+provider = "mistral"
+alias = "mistral-large-4-0"
+input_price = 0.7
+cached_input_price = 0.07
+output_price = 2.1
+[[mcp_servers]]
+name = "review"
+transport = "stdio"
+command = "/usr/lib/bulwarkcp/bulwarkcp-agent"
+args = ["review-tools"]
+
+--- environment
+VIBE_HOME=/review/home/.vibe
+MISTRAL_API_KEY=sk-secret
+VIBE_ENABLE_AUTO_UPDATE=false
+VIBE_ENABLE_UPDATE_CHECKS=false
+VIBE_ENABLE_TELEMETRY=false
+HOME=/review/home
+TMPDIR=/review/tmp

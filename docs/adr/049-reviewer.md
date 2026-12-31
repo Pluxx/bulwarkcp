@@ -31,6 +31,14 @@ Problems are named with the next step: key refused, limit reached, no memory, no
 | Pi | `--tools mcp__review__*`; nothing else is offered to the model | no | the provider that the person chooses |
 
    Tried on 31 December with Codex 0.180.0, OpenCode 2.7.0, Antigravity 1.6.6, Vibe 3.2.10 and the newest Pi, each in a container with a model that was steered.
+   How they are started, where it isn't obvious (`coding_review_tools.go`):
+   - The key is only in the environment of the tool. The helper with the four functions doesn't get it. Codex and Vibe also run small scripts of the model, in an engine without environment, files, imports or network; the process around it has the key.
+   - Vibe knows prices only for its first model and would never reach a limit of money with others, so the panel writes them into its settings: the published ones for the two suggested models, a high one for all others, whose costs are then not shown.
+   - Antigravity takes its text through `--input-format stream-json`, as others could read an argument. While it waits for a provider it says so only in its log, which is read after its end.
+   - OpenCode and Pi bring a list of certificate authorities of their own; `NODE_USE_SYSTEM_CA=1` makes those of the server count.
+   - Pi takes a similar model if it doesn't know a name. The runner sees that in the first answer and ends it.
+   - The program is bound into the unit at the folder of its version and as `current`. An update in between leaves that version in place until the next update.
+   - Nothing was loosened in the unit. All five also ran in a container with an empty root and the system calls of `@system-service`.
    A new tool or provider means a new key: the old one is never sent to somebody else. The name of the model can be typed, because names change faster than the panel.
 7. **An API key, no plan.** Anthropic lets people sign in to the unmodified program with their plan, but products must not pass requests through plans; OpenAI recommends keys for automation. A key also needs no home folder. The dialog says that it is billed apart from the plan.
 8. **Limits:** 10 minutes, 20 a day and 2 dollars for each run, all to be changed; one at a time on the whole server. It counts as an awake console and starts only with the memory a console needs. The floor of 4 GB that was planned is gone: in the VM with 3 GB a review took no more than a console does (137 MB for the program, with a fake model). Real work with a large project wasn't measured; the limit of the unit is that of a console.
@@ -75,6 +83,6 @@ A first version of this design was attacked by an independent reviewer on 30 Dec
 No table or page for later steps is built in advance.
 
 ## With the build
-1. Done for Claude Code: `reviewer` in `test/vm/scenario.py`. The real program talks to a fake model that was steered and asks for `/etc/passwd`, `/proc/self/environ`, variables of the workspace, `.env`, a shell, writing and the web. Traps lie at the root, below and in the home folder.
+1. Done: `reviewer` in `test/vm/scenario.py`, with `REVIEWERS=claude-code,codex,…` for the others. The real program talks to a fake model that was steered and asks for `/etc/passwd`, `/proc/self/environ`, variables of the workspace, `.env`, a shell, writing and the web. Traps lie at the root, below and in the home folder.
 2. Done: OpenCode with denied actions and nobody there refuses and goes on; it doesn't wait.
 3. Memory at real work with a large project, and a run with a real key inside the panel.

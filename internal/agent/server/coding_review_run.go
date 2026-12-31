@@ -31,7 +31,7 @@ func reviewHelper([]string) error {
 	}
 	ctx, stop := helperContext()
 	defer stop()
-	for _, dir := range []string{reviewFolder + "/home", reviewFolder + "/tmp", reviewWork + "/src"} {
+	for _, dir := range []string{reviewHome, reviewFolder + "/tmp", reviewWork + "/src"} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
@@ -138,7 +138,7 @@ func (j reviewJob) command() exec.Cmd {
 			"--max-turns", "80", "--max-budget-usd", fmt.Sprint(j.Budget),
 		},
 		Env: []string{ // of this process, not of the unit
-			"HOME=" + reviewFolder + "/home", "TMPDIR=" + reviewFolder + "/tmp", "ANTHROPIC_API_KEY=" + j.Key,
+			"HOME=" + reviewHome, "TMPDIR=" + reviewFolder + "/tmp", "ANTHROPIC_API_KEY=" + j.Key,
 			"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "DISABLE_UPDATES=1", "DISABLE_TELEMETRY=1", "DISABLE_ERROR_REPORTING=1",
 		},
 	}
@@ -147,22 +147,104 @@ func (j reviewJob) command() exec.Cmd {
 func runReviewer(ctx context.Context, job reviewJob) (out reviewAnswer, err error) {
 	limited, cancel := context.WithTimeout(ctx, time.Duration(job.Minutes)*time.Minute)
 	defer cancel()
+	if job.Tool != "claude-code" {
+		return runWithTools(limited, job)
+	}
 	said := &limitedBuffer{max: proto.MaxFrame}
 	c := job.command()
 	c.Stdout = said
 	c.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }
 	_, err = exec.Run(limited, c)
 	if errors.Is(limited.Err(), context.DeadlineExceeded) {
-		return out, proto.Errorf("failed", "The reviewer didn't finish in time. Allow it more minutes, or check smaller changes.")
+		return out, reviewOutcome{late: true}.problem(job)
 	}
 	if ctx.Err() != nil {
 		return out, ctx.Err()
 	}
-	return readReview(said.Bytes(), job.Budget, err)
+	return readReview(said.Bytes(), job, err)
+}
+
+// runWithTools is for all but Claude Code. What the function "report" took counts, however the tool ended.
+func runWithTools(ctx context.Context, job reviewJob) (out reviewAnswer, err error) {
+	p, err := job.program()
+	if err != nil {
+		return out, err
+	}
+	if err := p.writeSettings(reviewHome); err != nil {
+		return out, err
+	}
+	run, stop := context.WithCancel(ctx)
+	defer stop()
+	var o reviewOutcome
+	c := p.command
+	c.Stdout = &reviewEvents{read: job.events(), outcome: &o, changed: func() {
+		if o.foreign != "" { // before it costs more
+			stop()
+		}
+	}}
+	c.Log = func(line string) { fmt.Fprintln(os.Stderr, line) }
+	stderr, failed := exec.Run(run, c)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return out, ctx.Err()
+	}
+	if err := job.lastWords(stderr, &o); err != nil {
+		return out, err
+	}
+	findings, saved, err := readFindings(reviewSaved)
+	if err != nil {
+		return out, err
+	}
+	if saved && o.foreign == "" {
+		return reviewAnswer{Findings: findings, Cents: job.cents(o.dollars)}, nil
+	}
+	switch {
+	case o.text != "":
+		fmt.Fprintln(os.Stderr, coding.PlainWords(o.text, 300))
+	case failed == nil:
+		fmt.Fprintln(os.Stderr, "The model came to an end without handing in findings.")
+	}
+	o.late = ctx.Err() != nil
+	return out, o.problem(job)
+}
+
+// events reads what the tool of the job prints while it works.
+func (j reviewJob) events() func([]byte, *reviewOutcome) {
+	switch j.Tool {
+	case "codex":
+		return codexEvent
+	case "opencode":
+		return opencodeEvent
+	case "pi":
+		return piEvent(j.Model)
+	}
+	return noEvents
+}
+
+func (j reviewJob) lastWords(stderr string, o *reviewOutcome) error {
+	switch j.Tool {
+	case "antigravity":
+		log, _ := readUpTo(reviewLog, eventMax) // the first part is enough
+		antigravityEnd(stderr, string(log), o)
+	case "mistral-vibe":
+		return vibeEnd(reviewExport, o)
+	case "pi":
+		if strings.Contains(stderr, "Using custom model id") { // it counts with the price of some other one
+			o.dollars = 0
+		}
+	}
+	return nil
+}
+
+// cents is 0 where nobody knows the price.
+func (j reviewJob) cents(dollars float64) int {
+	if _, known := vibePrices[j.Model]; j.Tool == "mistral-vibe" && !known {
+		return 0
+	}
+	return int(math.Ceil(min(max(dollars, 0), 1000) * 100))
 }
 
 // readReview reads what Claude Code prints with "--output-format json". It ends with an error code after most problems, but says more here.
-func readReview(said []byte, budget int, failed error) (out reviewAnswer, err error) {
+func readReview(said []byte, job reviewJob, failed error) (out reviewAnswer, err error) {
 	var r struct {
 		IsError bool    `json:"is_error"`
 		Subtype string  `json:"subtype"`
@@ -175,30 +257,24 @@ func readReview(said []byte, budget int, failed error) (out reviewAnswer, err er
 	}
 	if json.Unmarshal(said, &r) != nil {
 		if failed != nil {
-			return out, proto.Errorf("failed", "The reviewer ended without an answer. The log of the job says more.")
+			return out, reviewOutcome{}.problem(job)
 		}
-		return out, proto.Errorf("failed", "The answer of the reviewer can't be read.")
+		return out, errNoAnswer
 	}
 	if r.IsError && r.Result != "" {
 		fmt.Fprintln(os.Stderr, coding.PlainWords(r.Result, 300))
 	}
-	switch {
-	case r.Subtype == "error_max_budget_usd":
-		return out, proto.Errorf("failed", "The check reached its limit of %d dollars.", budget)
-	case r.Subtype == "error_max_turns":
-		return out, proto.Errorf("failed", "The reviewer didn't come to an end. Check smaller changes.")
-	case r.Status == 401 || r.Status == 403:
-		return out, proto.Errorf("failed", "The API key was refused. Enter a new one in the workspace settings.")
-	case strings.Contains(strings.ToLower(r.Result), "credit balance"):
-		return out, proto.Errorf("failed", "The account of the API key has no credit left.")
-	case r.Status == 429 || r.Status == 529:
-		return out, proto.Errorf("failed", "The provider takes no more requests for now. Try again later.")
-	case r.Status != 0:
-		return out, proto.Errorf("failed", "The provider answered with the error %d.", r.Status)
-	case r.IsError && strings.Contains(strings.ToLower(r.Result), "connect"):
-		return out, proto.Errorf("failed", "The provider can't be reached. Try again later.")
-	case r.IsError || r.Output == nil:
-		return out, proto.Errorf("failed", "The answer of the reviewer can't be read.")
+	o := reviewOutcome{status: r.Status, limit: map[string]string{"error_max_budget_usd": "money", "error_max_turns": "turns"}[r.Subtype]}
+	if r.IsError {
+		o.text = r.Result
 	}
-	return reviewAnswer{Findings: r.Output.Findings, Cents: int(math.Ceil(min(max(r.Cost, 0), 1000) * 100))}, nil
+	if o.limit != "" || o.status != 0 || noCredit.MatchString(o.text) || noNetwork.MatchString(o.text) {
+		return out, o.problem(job)
+	}
+	if r.IsError || r.Output == nil {
+		return out, errNoAnswer
+	}
+	return reviewAnswer{Findings: r.Output.Findings, Cents: job.cents(r.Cost)}, nil
 }
+
+var errNoAnswer = proto.Errorf("failed", "The answer of the reviewer can't be read.")
