@@ -323,6 +323,9 @@ func CommandArg(s string) error {
 	return nil
 }
 
+// ModelName is that of a language model, such as "gemini-4-carbon-high" or "vendor/model:free". It becomes an argument and part of a config.
+var ModelName = pattern(`[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}`, "not the name of a model")
+
 // Country takes codes such as DE. Whether networks belong to it shows only the list of the registries.
 var Country = pattern(`[A-Z]{2}`, "not a country code")
 

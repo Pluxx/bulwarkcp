@@ -19,7 +19,7 @@ import fake_model
 ADDRESS, PORT = "10.99.8.9", 9443  # not on loopback, which the panel refuses for backups
 PUBLIC = "203.0.113.9"  # for documentation (RFC 5737), so outside validate.ClosedNetworks: what reads a drive may reach it, but not ADDRESS
 S3 = "s3.fake.test"  # "rclone serve s3" answers there, with the same certificate
-HOSTS = ["oauth2.googleapis.com", "www.googleapis.com", "login.microsoftonline.com", "graph.microsoft.com", fake_model.HOST]
+HOSTS = ["oauth2.googleapis.com", "www.googleapis.com", "login.microsoftonline.com", "graph.microsoft.com", *fake_model.HOSTS]
 FOLDER = "application/vnd.google-apps.folder"
 DOCUMENT = "application/vnd.google-apps.document"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -234,7 +234,7 @@ class Requests(http.server.BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         path, query = urllib.parse.unquote(url.path), {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
         body = self.body()
-        if host == fake_model.HOST:
+        if host in fake_model.HOSTS:
             return self.cloud.model.answer(self, path, body)
         if path.endswith("/token"):
             return self.token(host, dict(urllib.parse.parse_qsl(body.decode())))

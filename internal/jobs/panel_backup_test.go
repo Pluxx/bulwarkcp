@@ -235,7 +235,7 @@ func TestMoveToAnotherServer(t *testing.T) {
 		_, err = m.Here.CreateConsole(ctx, db.CreateConsoleParams{WorkspaceID: own.ID, Tool: "shell", Folder: "."})
 	}
 	if err == nil {
-		err = m.Here.SetReviewer(ctx, db.SetReviewerParams{WorkspaceID: own.ID, Tool: "claude-code", Model: "sonnet", KeyEnc: m.Here.Box.Seal(ReviewerLabel(own.ID), []byte("sk-here")), Daily: 5})
+		err = m.Here.SetReviewer(ctx, db.SetReviewerParams{WorkspaceID: own.ID, Tool: "pi", Provider: "deepseek", Model: "deepseek-flash", KeyEnc: m.Here.Box.Seal(ReviewerLabel(own.ID), []byte("sk-here")), Daily: 5})
 	}
 	source := db.CodingSource{WorkspaceID: own.ID, Kind: "gitlab", Host: "git.example.com", Project: "a/b", Folder: "shop"}
 	if err == nil {
@@ -282,8 +282,8 @@ func TestMoveToAnotherServer(t *testing.T) {
 	}
 	if reviewer, err := r.Store.GetReviewer(ctx, workspaces[0].ID); err != nil {
 		t.Error("the reviewer is gone", err)
-	} else if key, err := m.From.Box.Open(ReviewerLabel(reviewer.WorkspaceID), reviewer.KeyEnc); err != nil || string(key) != "sk-here" {
-		t.Errorf("the key of the reviewer: %q, %v", key, err)
+	} else if key, err := m.From.Box.Open(ReviewerLabel(reviewer.WorkspaceID), reviewer.KeyEnc); err != nil || string(key) != "sk-here" || reviewer.Provider != "deepseek" {
+		t.Errorf("the key of the reviewer: %q, provider %q, %v", key, reviewer.Provider, err)
 	}
 	cards, err := r.Store.ListCards(ctx, workspaces[0].ID)
 	if err != nil || workspaces[0].Board != 1 || len(cards) != 1 || cards[0].Text != "wrong" {

@@ -44,7 +44,7 @@ func (a *Agent) CodingToolInstall(ctx context.Context, in ops.CodingToolInstallI
 	if !tool.Unpacked() {
 		return out, a.installApt(ctx, tool.ID)
 	}
-	return out, installUnpacked(ctx, tool)
+	return out, a.installUnpacked(ctx, tool)
 }
 
 // codingRoom counts the archive as well, which lies next to the unpacked files for a while.
@@ -140,7 +140,7 @@ func toolManifest(data []byte, files string) (version, address string, sum []byt
 	return m.Version, m.URL, sum, nil
 }
 
-func installUnpacked(ctx context.Context, tool coding.Tool) (err error) {
+func (a *Agent) installUnpacked(ctx context.Context, tool coding.Tool) (err error) {
 	base := coding.ToolsDir + tool.ID
 	if err := os.MkdirAll(base, 0o755); err != nil {
 		return err
@@ -190,7 +190,7 @@ func installUnpacked(ctx context.Context, tool coding.Tool) (err error) {
 	if err := switchTool(base, version); err != nil {
 		return err
 	}
-	if err := dropOtherVersions(base, version); err != nil { // the new one is in use already, so this is no failure
+	if err := dropOtherVersions(base, version, a.reviewing.Load()); err != nil { // the new one is in use already, so this is no failure
 		progress(ctx, "An old version of %s could not be deleted: %v", tool.Name, err)
 	}
 	return nil
@@ -206,7 +206,7 @@ func dropUnfinished(base, prefix string) error {
 }
 
 func tryTool(ctx context.Context, tool coding.Tool, target string) error {
-	program := filepath.Join(target, strings.TrimPrefix(toolProgram(tool), coding.ToolsDir+tool.ID+"/current/"))
+	program := filepath.Join(target, strings.TrimPrefix(coding.Program(tool.ID), coding.ToolsDir+tool.ID+"/current/"))
 	st, err := os.Lstat(program)
 	if err != nil || !st.Mode().IsRegular() || st.Mode()&0o111 == 0 {
 		return fmt.Errorf("the package of %s has no program where it is expected", tool.Name)
@@ -229,24 +229,18 @@ func switchTool(base, version string) error {
 	return os.Rename(next, filepath.Join(base, "current")) //nolint:forbidigo // a link in a folder of root
 }
 
-func dropOtherVersions(base, version string) error {
+// dropOtherVersions leaves the one that a review works with to the next update.
+func dropOtherVersions(base, version string, inUse *toolInUse) error {
 	entries, err := os.ReadDir(base)
 	for _, e := range entries {
+		if inUse != nil && inUse.folder == filepath.Join(base, e.Name()) {
+			continue
+		}
 		if e.IsDir() && e.Name() != version && !strings.HasPrefix(e.Name(), ".new-") {
 			err = errors.Join(err, os.RemoveAll(filepath.Join(base, e.Name())))
 		}
 	}
 	return err
-}
-
-// toolProgram is the first absolute path of the command; words before it set variables.
-func toolProgram(tool coding.Tool) string {
-	for _, word := range tool.Command {
-		if filepath.IsAbs(word) {
-			return word
-		}
-	}
-	return ""
 }
 
 // unpackedVersion is empty when the tool isn't there.
@@ -267,7 +261,7 @@ func toolVersion(ctx context.Context, tool coding.Tool) (string, error) {
 	return version, err
 }
 
-func toolInstalled(tool coding.Tool) bool { return exists(toolProgram(tool)) }
+func toolInstalled(tool coding.Tool) bool { return exists(coding.Program(tool.ID)) }
 
 func (a *Agent) CodingToolRemove(ctx context.Context, in ops.CodingToolRemoveIn) (out ops.CodingToolRemoveOut, err error) {
 	tool, _ := coding.Find(in.Tool)

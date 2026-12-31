@@ -1,0 +1,29 @@
+/opt/bulwarkcp/coding/pi/current/pi in /review/work
+  --agent-dir
+  /review/home/agent
+  --mode
+  json
+  --no-session
+  --no-skills
+  --no-prompt-templates
+  --no-context-files
+  --no-approve
+  --offline
+  --tools
+  mcp__review__*
+  --provider
+  openai
+  --model
+  vendor/some-model:free
+  -p
+
+--- agent/mcp.json
+{"mcpServers":{"review":{"args":["review-tools"],"command":"/usr/lib/bulwarkcp/bulwarkcp-agent","env":{"OPENAI_API_KEY":""},"exposure":"direct"}}}
+
+--- environment
+OPENAI_API_KEY=sk-secret
+PI_OFFLINE=1
+PI_SKIP_VERSION_CHECK=1
+NODE_USE_SYSTEM_CA=1
+HOME=/review/home
+TMPDIR=/review/tmp

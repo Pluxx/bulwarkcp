@@ -7,6 +7,13 @@ written afterwards from the commit history.
 
 ### General
 - Attack map under Security: a world map with the countries from which strangers try to sign in or search your websites for holes, and country flags in the audit log. Off by default. Counted on your server from its own logs; no address is sent anywhere
+- The reviewer for coding workspaces works with every coding agent: Claude Code, Codex, OpenCode, Antigravity, Mistral Vibe and Pi, each with an API key of the company whose model you choose. Not tried with real keys inside the panel yet
+
+### Changes
+- Only Claude Code and Mistral Vibe stop a check at an amount of money. For the others the limits are minutes and checks a day; Codex and Antigravity don't say what a check cost
+- OpenCode and Pi check with a model of Anthropic, OpenAI, Google, Mistral, DeepSeek, OpenRouter or OpenCode. You can also type the name of a model that is newer than the panel
+- After choosing another tool or company, the reviewer needs a new key: the old one is never sent to somebody else
+- An update of a coding agent no longer takes the program away from a check that is running
 
 ## 0.1.36 (unreleased)
 

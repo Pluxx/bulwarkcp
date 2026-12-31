@@ -7215,6 +7215,7 @@ type CodingReviewIn struct {
 	Workspace string `json:"workspace"`
 	Folder    string `json:"folder"`
 	Tool      string `json:"tool"`
+	Provider  string `json:"provider,omitempty"`
 	Model     string `json:"model"`
 	Key       string `json:"key"`
 	Focus     string `json:"focus"`
@@ -7230,14 +7231,17 @@ func (v CodingReviewIn) Validate() error {
 		return validate.Wrap("folder", err)
 	}
 	switch v.Tool {
-	case "claude-code":
+	case "claude-code", "codex", "opencode", "antigravity", "mistral-vibe", "pi":
 	default:
 		return validate.Errorf("tool", "not an allowed value")
 	}
-	switch v.Model {
-	case "haiku", "sonnet", "opus":
+	switch v.Provider {
+	case "", "anthropic", "openai", "google", "mistral", "deepseek", "openrouter", "opencode", "opencode-go":
 	default:
-		return validate.Errorf("model", "not an allowed value")
+		return validate.Errorf("provider", "not an allowed value")
+	}
+	if err := validate.ModelName(v.Model); err != nil {
+		return validate.Wrap("model", err)
 	}
 	if err := validate.CloudCredential(v.Key); err != nil {
 		return validate.Wrap("key", err)

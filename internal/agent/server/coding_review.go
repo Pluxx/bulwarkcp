@@ -42,11 +42,13 @@ const (
 
 // reviewJob is the first frame for the second unit.
 type reviewJob struct {
-	Model   string `json:"model"`
-	Key     string `json:"key"`
-	Focus   string `json:"focus"`
-	Minutes int    `json:"minutes"`
-	Budget  int    `json:"budget"`
+	Tool     string `json:"tool"`
+	Provider string `json:"provider"`
+	Model    string `json:"model"`
+	Key      string `json:"key"`
+	Focus    string `json:"focus"`
+	Minutes  int    `json:"minutes"`
+	Budget   int    `json:"budget"`
 }
 
 // reviewPart begins a file of the project or, with Changes, the text about what is different.
@@ -67,11 +69,19 @@ type reviewAnswer struct {
 }
 
 func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out ops.CodingReviewOut, err error) {
+	if err := validate.Reviewer(in.Tool, in.Provider, in.Model); err != nil {
+		return out, proto.Errorf("invalid", "%v", err)
+	}
 	unlock, err := a.locks.lock(ctx, "coding.review")
 	if err != nil {
 		return out, err
 	}
 	defer unlock()
+	tool, release, err := a.holdReviewTool(ctx, in.Tool)
+	if err != nil {
+		return out, err
+	}
+	defer release()
 	w, limits, err := a.reviewRoom(ctx, in)
 	if err != nil {
 		return out, err
@@ -84,7 +94,7 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 			append(siteops.WorkspaceReading(w.name, limits), "Nice=10", fmt.Sprintf("RuntimeMaxSec=%d", reviewReading))...)
 		return err
 	}
-	props, err := reviewProps(w.name, limits, in.Minutes)
+	props, err := reviewProps(w.name, tool, limits, in.Minutes)
 	if err != nil {
 		return out, err
 	}
@@ -100,7 +110,7 @@ func (a *Agent) CodingReview(ctx context.Context, in ops.CodingReviewIn) (out op
 		}
 		return err
 	}
-	relay := reviewRelay{job: reviewJob{Model: in.Model, Key: in.Key, Focus: in.Focus, Minutes: in.Minutes, Budget: in.BudgetUsd}}
+	relay := reviewRelay{job: reviewJob{Tool: in.Tool, Provider: in.Provider, Model: in.Model, Key: in.Key, Focus: in.Focus, Minutes: in.Minutes, Budget: in.BudgetUsd}}
 	if err := connect(ctx, read, relay.run, review, &relay.done); err != nil {
 		return out, err
 	}
@@ -127,9 +137,6 @@ func (a *Agent) reviewRoom(ctx context.Context, in ops.CodingReviewIn) (w worksp
 	if w, err = findWorkspace(in.Workspace); err != nil {
 		return w, limits, err
 	}
-	if tool, _ := coding.Find(in.Tool); !toolInstalled(tool) {
-		return w, limits, proto.Errorf("not_found", "%s is not installed", tool.Name)
-	}
 	if err := ensureReviewUser(ctx); err != nil {
 		return w, limits, err
 	}
@@ -153,6 +160,33 @@ func (a *Agent) reviewRoom(ctx context.Context, in ops.CodingReviewIn) (w worksp
 	a.reviews.Add(1)
 	return w, limits, nil
 }
+
+// holdReviewTool names the folders of the program that a review may read. An update leaves its version in place until release.
+func (a *Agent) holdReviewTool(ctx context.Context, id string) (readable []string, release func(), err error) {
+	tool, _ := coding.Find(id)
+	unlock, err := a.locks.lock(ctx, "coding-tool:"+tool.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer unlock()
+	if !toolInstalled(tool) {
+		return nil, nil, proto.Errorf("not_found", "%s is not installed", tool.Name)
+	}
+	if !tool.Unpacked() {
+		return []string{coding.Program(tool.ID)}, func() {}, nil
+	}
+	base := coding.ToolsDir + tool.ID + "/"
+	version := unpackedVersion(tool)
+	if version == "" || strings.ContainsAny(version, "/: ") {
+		return nil, nil, fmt.Errorf("the link to the version of %s in use is wrong: %q", tool.Name, version)
+	}
+	a.reviewing.Store(&toolInUse{base + version})
+	// At its own place too, because the programs of Python know theirs.
+	return []string{base + version, base + version + ":" + base + "current"}, func() { a.reviewing.Store(nil) }, nil
+}
+
+// toolInUse is the folder of a version that a review has open. There is only one review at a time.
+type toolInUse struct{ folder string }
 
 func ensureReviewUser(ctx context.Context) error {
 	if uid, err := reviewUID(); err != nil || uid > 0 {
@@ -182,15 +216,15 @@ func reviewUID() (int, error) {
 
 // reviewProps: an empty root with the program and what it needs to reach the internet. Unlike sealedUnit it has /proc, without which the
 // program doesn't start. It shows only processes of this unit's user.
-func reviewProps(workspace string, limits coding.Limits, minutes int) ([]string, error) {
+func reviewProps(workspace string, tool []string, limits coding.Limits, minutes int) ([]string, error) {
 	libraries, err := filepath.Glob("/usr/lib/*-linux-gnu")
 	if err != nil {
 		return nil, err
 	}
 	readable := append([]string{
-		exec.Self.String(), exec.Claude.String(), "-/lib64", "-/etc/ssl/certs/ca-certificates.crt",
+		exec.Self.String(), "-/lib64", "-/etc/ssl/certs/ca-certificates.crt",
 		"-/etc/hosts", "-/etc/nsswitch.conf", "-/etc/resolv.conf", "/etc/passwd", "/etc/group",
-	}, libraries...)
+	}, slices.Concat(tool, libraries)...)
 	for _, dir := range libraries {
 		readable = append(readable, dir+":"+strings.TrimPrefix(dir, "/usr"))
 	}

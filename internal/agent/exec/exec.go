@@ -20,6 +20,8 @@ import (
 	"unicode"
 
 	"golang.org/x/sys/unix"
+
+	"bulwarkcp/internal/coding"
 )
 
 // Bin is an absolute path to a program the agent may start. Only this package defines them.
@@ -76,7 +78,14 @@ var (
 	SiteShell       = Bin{"/usr/lib/bulwarkcp/site-shell"}
 	CodingConsole   = Bin{"/usr/lib/bulwarkcp/coding/console"}
 	CodingPoints    = Bin{"/usr/lib/bulwarkcp/coding/points"}
-	Claude          = Bin{"/usr/bin/claude"} // only inside the unit of a review
+
+	// Only inside the unit of a review.
+	Claude      = Bin{coding.Program("claude-code")}
+	Codex       = Bin{coding.Program("codex")}
+	OpenCode    = Bin{coding.Program("opencode")}
+	Antigravity = Bin{coding.Program("antigravity")}
+	Vibe        = Bin{coding.Program("mistral-vibe")}
+	Pi          = Bin{coding.Program("pi")}
 )
 
 const maxOutput = 4 << 20

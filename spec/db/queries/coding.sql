@@ -52,8 +52,8 @@ SELECT * FROM coding_reviewers WHERE workspace_id = ?;
 -- name: ListReviewers :many
 SELECT * FROM coding_reviewers;
 -- name: SetReviewer :exec
-INSERT INTO coding_reviewers (workspace_id, tool, model, key_enc, focus, minutes, budget_usd, daily) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (workspace_id) DO UPDATE SET tool = excluded.tool, model = excluded.model, key_enc = excluded.key_enc, focus = excluded.focus,
+INSERT INTO coding_reviewers (workspace_id, tool, provider, model, key_enc, focus, minutes, budget_usd, daily) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (workspace_id) DO UPDATE SET tool = excluded.tool, provider = excluded.provider, model = excluded.model, key_enc = excluded.key_enc, focus = excluded.focus,
     minutes = excluded.minutes, budget_usd = excluded.budget_usd, daily = excluded.daily;
 -- name: DeleteReviewer :exec
 DELETE FROM coding_reviewers WHERE workspace_id = ?;

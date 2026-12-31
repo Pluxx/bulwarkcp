@@ -50,7 +50,7 @@ func reviewProject(ctx context.Context, r *Run, a ReviewArgs) error {
 	}
 	begun := time.Now()
 	out, err := r.Agent.CodingReview(ctx, ops.CodingReviewIn{
-		Workspace: w.Name, Folder: a.Folder, Tool: reviewer.Tool, Model: reviewer.Model, Key: string(key), Focus: reviewer.Focus,
+		Workspace: w.Name, Folder: a.Folder, Tool: reviewer.Tool, Provider: reviewer.Provider, Model: reviewer.Model, Key: string(key), Focus: reviewer.Focus,
 		Minutes: int(reviewer.Minutes), BudgetUsd: int(reviewer.BudgetUsd),
 	})
 	if err != nil {

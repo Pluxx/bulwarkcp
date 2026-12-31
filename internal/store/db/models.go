@@ -333,6 +333,7 @@ type CodingReviewer struct {
 	Runs        int64
 	JobID       int64
 	JobFolder   string
+	Provider    string
 }
 
 type CodingSource struct {

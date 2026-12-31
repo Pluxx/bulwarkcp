@@ -57,8 +57,17 @@ function setupOf({ world, params }: Call) {
   return setups.get(workspace) ?? setups.set(workspace, { variables: ['SHOP_API_KEY'], instructions: { text: 'Write tests for every change.', own: ['Codex'] } }).get(workspace)!;
 }
 const DEFAULT_FOCUS = 'Mistakes that break something, security holes, missing tests. No remarks on style.';
+const ANY_PROVIDER: S['ReviewProvider'][] = ['anthropic', 'openai', 'google', 'mistral', 'deepseek', 'openrouter', 'opencode', 'opencode-go'];
+const REVIEWERS: Omit<S['ReviewerChoice'], 'name' | 'installed'>[] = [
+  { tool: 'claude-code', vendor: 'Anthropic', providers: [], models: ['sonnet', 'haiku', 'opus'], budget: true },
+  { tool: 'codex', vendor: 'OpenAI', providers: [], models: ['gpt-5.5', 'gpt-5.5-mini'], budget: false },
+  { tool: 'opencode', vendor: '', providers: ANY_PROVIDER, models: [], budget: false },
+  { tool: 'antigravity', vendor: 'Google', providers: [], models: ['gemini-3.5-pro', 'gemini-3.5-flash'], budget: false },
+  { tool: 'mistral-vibe', vendor: 'Mistral', providers: [], models: ['devstral-latest'], budget: true },
+  { tool: 'pi', vendor: '', providers: ANY_PROVIDER, models: [], budget: false },
+];
 const newReviewer = () => ({
-  set: { enabled: false, tool: 'claude-code', model: 'sonnet', focus: DEFAULT_FOCUS, minutes: 10, budget_usd: 2, daily: 20 } as Omit<S['Reviewer'], 'default_focus' | 'used_today' | 'busy'>,
+  set: { enabled: false, tool: 'claude-code', provider: '', model: 'sonnet', focus: DEFAULT_FOCUS, minutes: 10, budget_usd: 2, daily: 20 } as Omit<S['Reviewer'], 'default_focus' | 'used_today' | 'busy' | 'tools'>,
   key: '', used: 0, job: 0, folder: '', answers: new Map<string, Omit<S['Review'], 'job_id'>>(),
 });
 const reviewers = new WeakMap<S['CodingWorkspace'], ReturnType<typeof newReviewer>>();
@@ -176,12 +185,16 @@ export const codingHandlers = {
   },
   getReviewer(call): S['Reviewer'] {
     const { set, used, job } = reviewerOf(call);
-    return { ...set, default_focus: DEFAULT_FOCUS, used_today: used, busy: runs(call.world, job) };
+    return { ...set, default_focus: DEFAULT_FOCUS, used_today: used, busy: runs(call.world, job), tools: REVIEWERS.map((choice) => {
+      const { name, version } = stateOf(call.world).tools.find(({ id }) => id === choice.tool)!;
+      return { ...choice, name, installed: version !== '' };
+    }) };
   },
   setReviewer(call) {
     const reviewer = reviewerOf(call);
     const { key = '', ...set } = call.body as S['ReviewerInput'];
-    if (!key && !reviewer.key) throw new MockError(422, 'invalid', 'Enter the API key.', 'key');
+    const same = set.tool === reviewer.set.tool && set.provider === reviewer.set.provider;
+    if (!key && !(reviewer.key && same)) throw new MockError(422, 'invalid', 'Enter the API key.', 'key');
     reviewer.key = key || reviewer.key;
     reviewer.set = { ...set, enabled: true };
   },
@@ -191,7 +204,7 @@ export const codingHandlers = {
   getReview(call): S['Review'] {
     const { job, folder, answers } = reviewerOf(call);
     const wanted = call.query.get('folder') ?? '';
-    const none = { at: 0, model: '', seconds: 0, cost_cents: 0, files: 0, left_out: 0, cut: false, findings: [] };
+    const none = { at: 0, tool: '', model: '', seconds: 0, cost_cents: 0, files: 0, left_out: 0, cut: false, findings: [] };
     return { ...none, ...answers.get(wanted), job_id: folder === wanted && runs(call.world, job) ? job : 0 };
   },
   startReview(call) {
@@ -202,7 +215,7 @@ export const codingHandlers = {
     if (runs(world, reviewer.job)) throw new MockError(409, 'conflict', 'A review is running already. There is only one at a time on this server.');
     if (reviewer.used >= reviewer.set.daily) throw new MockError(409, 'conflict', `The reviewer has reached its ${reviewer.set.daily} checks for today. You can raise the limit in the workspace settings.`);
     const { changes } = gitOf(call).status;
-    const onDone = () => void reviewer.answers.set(folder, { at: world.now(), model: reviewer.set.model, seconds: 48, cost_cents: 34, files: 42, left_out: 3, cut: false, findings: changes.length ? FINDINGS : [] });
+    const onDone = () => void reviewer.answers.set(folder, { at: world.now(), tool: reviewer.set.tool, model: reviewer.set.model, seconds: 48, cost_cents: reviewer.set.tool === 'claude-code' ? 34 : 0, files: 42, left_out: 3, cut: false, findings: changes.length ? FINDINGS : [] });
     const refused = reviewer.key === 'refused' && 'The API key was refused. Enter a new one in the workspace settings.';
     const started = startJob(world, 'coding.review', `Check ${folder} in demo`, { pace: 500, onDone, ...(refused && { fails: refused }) });
     Object.assign(reviewer, { used: reviewer.used + 1, job: started.job_id, folder });

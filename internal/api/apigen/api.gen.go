@@ -2266,51 +2266,69 @@ func (e ReviewFindingSeverity) Valid() bool {
 	}
 }
 
-// Defines values for ReviewModel.
+// Defines values for ReviewProvider.
 const (
-	Haiku  ReviewModel = "haiku"
-	Opus   ReviewModel = "opus"
-	Sonnet ReviewModel = "sonnet"
+	ReviewProviderAnthropic  ReviewProvider = "anthropic"
+	ReviewProviderDeepseek   ReviewProvider = "deepseek"
+	ReviewProviderEmpty      ReviewProvider = ""
+	ReviewProviderGoogle     ReviewProvider = "google"
+	ReviewProviderMistral    ReviewProvider = "mistral"
+	ReviewProviderOpenai     ReviewProvider = "openai"
+	ReviewProviderOpencode   ReviewProvider = "opencode"
+	ReviewProviderOpencodeGo ReviewProvider = "opencode-go"
+	ReviewProviderOpenrouter ReviewProvider = "openrouter"
 )
 
-// Valid indicates whether the value is a known member of the ReviewModel enum.
-func (e ReviewModel) Valid() bool {
+// Valid indicates whether the value is a known member of the ReviewProvider enum.
+func (e ReviewProvider) Valid() bool {
 	switch e {
-	case Haiku:
+	case ReviewProviderAnthropic:
 		return true
-	case Opus:
+	case ReviewProviderDeepseek:
 		return true
-	case Sonnet:
+	case ReviewProviderEmpty:
+		return true
+	case ReviewProviderGoogle:
+		return true
+	case ReviewProviderMistral:
+		return true
+	case ReviewProviderOpenai:
+		return true
+	case ReviewProviderOpencode:
+		return true
+	case ReviewProviderOpencodeGo:
+		return true
+	case ReviewProviderOpenrouter:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for ReviewerTool.
+// Defines values for ReviewTool.
 const (
-	ReviewerToolClaudeCode ReviewerTool = "claude-code"
+	ReviewToolAntigravity ReviewTool = "antigravity"
+	ReviewToolClaudeCode  ReviewTool = "claude-code"
+	ReviewToolCodex       ReviewTool = "codex"
+	ReviewToolMistralVibe ReviewTool = "mistral-vibe"
+	ReviewToolOpencode    ReviewTool = "opencode"
+	ReviewToolPi          ReviewTool = "pi"
 )
 
-// Valid indicates whether the value is a known member of the ReviewerTool enum.
-func (e ReviewerTool) Valid() bool {
+// Valid indicates whether the value is a known member of the ReviewTool enum.
+func (e ReviewTool) Valid() bool {
 	switch e {
-	case ReviewerToolClaudeCode:
+	case ReviewToolAntigravity:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ReviewerInputTool.
-const (
-	ReviewerInputToolClaudeCode ReviewerInputTool = "claude-code"
-)
-
-// Valid indicates whether the value is a known member of the ReviewerInputTool enum.
-func (e ReviewerInputTool) Valid() bool {
-	switch e {
-	case ReviewerInputToolClaudeCode:
+	case ReviewToolClaudeCode:
+		return true
+	case ReviewToolCodex:
+		return true
+	case ReviewToolMistralVibe:
+		return true
+	case ReviewToolOpencode:
+		return true
+	case ReviewToolPi:
 		return true
 	default:
 		return false
@@ -7016,8 +7034,10 @@ type RestorePointInput struct {
 // Review defines model for Review.
 type Review struct {
 	// At 0: never checked, and nothing below counts
-	At        int64 `json:"at"`
-	CostCents int   `json:"cost_cents"`
+	At int64 `json:"at"`
+
+	// CostCents 0: not known
+	CostCents int `json:"cost_cents"`
 
 	// Cut The changes were too many to show them all
 	Cut bool `json:"cut"`
@@ -7033,6 +7053,9 @@ type Review struct {
 	LeftOut int    `json:"left_out"`
 	Model   string `json:"model"`
 	Seconds int    `json:"seconds"`
+
+	// Tool Agent that checked; empty: never checked
+	Tool string `json:"tool"`
 }
 
 // ReviewFinding defines model for ReviewFinding.
@@ -7048,8 +7071,11 @@ type ReviewFinding struct {
 // ReviewFindingSeverity defines model for ReviewFinding.Severity.
 type ReviewFindingSeverity string
 
-// ReviewModel defines model for ReviewModel.
-type ReviewModel string
+// ReviewProvider Whose model a tool uses that works with any. Empty for all others
+type ReviewProvider string
+
+// ReviewTool defines model for ReviewTool.
+type ReviewTool string
 
 // Reviewer defines model for Reviewer.
 type Reviewer struct {
@@ -7062,15 +7088,34 @@ type Reviewer struct {
 	Enabled      bool   `json:"enabled"`
 
 	// Focus What it looks for
-	Focus     string       `json:"focus"`
-	Minutes   int          `json:"minutes"`
-	Model     ReviewModel  `json:"model"`
-	Tool      ReviewerTool `json:"tool"`
-	UsedToday int          `json:"used_today"`
+	Focus   string `json:"focus"`
+	Minutes int    `json:"minutes"`
+	Model   string `json:"model"`
+
+	// Provider Whose model a tool uses that works with any. Empty for all others
+	Provider  ReviewProvider   `json:"provider"`
+	Tool      ReviewTool       `json:"tool"`
+	Tools     []ReviewerChoice `json:"tools"`
+	UsedToday int              `json:"used_today"`
 }
 
-// ReviewerTool defines model for Reviewer.Tool.
-type ReviewerTool string
+// ReviewerChoice defines model for ReviewerChoice.
+type ReviewerChoice struct {
+	// Budget The tool can stop at an amount of money
+	Budget    bool `json:"budget"`
+	Installed bool `json:"installed"`
+
+	// Models Suggestions; any other name can be entered. The first one is the default. Empty if the provider decides
+	Models []string `json:"models"`
+	Name   string   `json:"name"`
+
+	// Providers Empty if the tool has only one
+	Providers []ReviewProvider `json:"providers"`
+	Tool      ReviewTool       `json:"tool"`
+
+	// Vendor Who gets the code and issues the key. Empty if the provider decides
+	Vendor string `json:"vendor"`
+}
 
 // ReviewerInput defines model for ReviewerInput.
 type ReviewerInput struct {
@@ -7079,15 +7124,15 @@ type ReviewerInput struct {
 	Daily     int    `json:"daily"`
 	Focus     string `json:"focus"`
 
-	// Key API key. Needed the first time; later empty keeps the stored one
-	Key     *string           `json:"key,omitempty"`
-	Minutes int               `json:"minutes"`
-	Model   ReviewModel       `json:"model"`
-	Tool    ReviewerInputTool `json:"tool"`
-}
+	// Key API key. Needed the first time and with another tool or provider; otherwise empty keeps the stored one
+	Key     *string `json:"key,omitempty"`
+	Minutes int     `json:"minutes"`
+	Model   string  `json:"model"`
 
-// ReviewerInputTool defines model for ReviewerInput.Tool.
-type ReviewerInputTool string
+	// Provider Whose model a tool uses that works with any. Empty for all others
+	Provider ReviewProvider `json:"provider"`
+	Tool     ReviewTool     `json:"tool"`
+}
 
 // Revision defines model for Revision.
 type Revision struct {
