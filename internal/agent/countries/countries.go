@@ -25,7 +25,7 @@ const (
 	headerSize = len(magic) + 4 + 4
 	size4      = 4 + 4 + 2
 	size6      = 8 + 8 + 2
-	maxRanges  = 4 << 20
+	maxRanges  = 1 << 20 // there are a quarter of that
 )
 
 // ErrNotLoaded is also the answer for a damaged file.
@@ -46,6 +46,9 @@ type span struct {
 
 // List collects networks for Encode.
 type List struct{ v4, v6 []span }
+
+// Full says that there is more than the registries can have, before it takes all memory.
+func (l *List) Full() bool { return len(l.v4) > maxRanges || len(l.v6) > maxRanges }
 
 // Add leaves out what is no country, and parts of a /64.
 func (l *List) Add(code string, from, to netip.Addr) {
