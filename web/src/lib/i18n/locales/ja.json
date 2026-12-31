@@ -10152,7 +10152,6 @@
   "Waiting, because many drives are in use": "使用中のドライブが多いため待機しています",
   "A review is running already. There is only one at a time on this server.": "すでにレビューが実行中です。このサーバーでは一度に 1 件だけです。",
   "Check the changes in {0}": "{0} の変更をレビュー",
-  "Choose one of the tools and models, and limits in the given range.": "プログラムとモデルを選び、範囲内の上限を指定してください。",
   "Copying the project for the reviewer": "レビュアーのためにプロジェクトをコピーしています",
   "Enter the API key.": "API キーを入力してください。",
   "Findings: {0}": "指摘：{0} 件",
@@ -10213,6 +10212,13 @@
   "The longitude must be between -180 and 180.": "経度は -180 から 180 の間で入力してください。",
   "The list of countries could not be loaded; the job says why. Check that this server reaches ftp.ripe.net, then switch the attack map off and on again. Otherwise the panel tries again within a few hours.": "国の一覧を読み込めませんでした。理由はジョブに表示されます。このサーバーから ftp.ripe.net に接続できるか確認し、攻撃マップをオフにしてからもう一度オンにしてください。そのままでも、数時間以内にパネルが再試行します。",
   "The list of countries is still being loaded. This takes about a minute.": "国の一覧をまだ読み込んでいます。1 分ほどかかります。",
-  "{0} networks": "{0} 個のネットワーク"
+  "{0} networks": "{0} 個のネットワーク",
+  "Choose a tool, whose model it uses if it works with any, and a model by the name that its provider gives it.": "ツールと、複数に対応する場合はモデルの提供元、そして提供元が使っている名前でモデルを選んでください。",
+  "Choose limits in the given range.": "上限は指定された範囲内で選んでください。",
+  "Claude Code takes sonnet, haiku, opus or a full name that begins with claude-": "Claude Code で使えるのは sonnet、haiku、opus、または claude- で始まる正式名です",
+  "The model came to an end without handing in findings.": "モデルは結果を提出せずに終了しました。",
+  "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "提供元にモデル {0} がないか、このキーでは使えません。ワークスペースの設定で変更してください。",
+  "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "ツールはモデル {0} を認識できず、別のモデルを使おうとします。ワークスペースの設定で正式名を入力してください。",
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "このツールはインストールされていません。先にワークスペースのページでインストールしてください。"
  }
 }

@@ -10152,7 +10152,6 @@
   "Waiting, because many drives are in use": "Es wird gewartet, weil viele Laufwerke in Verwendung sind",
   "A review is running already. There is only one at a time on this server.": "Es läuft schon eine Prüfung. Auf diesem Server läuft immer nur eine.",
   "Check the changes in {0}": "Änderungen in {0} prüfen",
-  "Choose one of the tools and models, and limits in the given range.": "Wählen Sie eines der Programme und Modelle und Grenzen im erlaubten Bereich.",
   "Copying the project for the reviewer": "Projekt wird für den Prüfer kopiert",
   "Enter the API key.": "Geben Sie den API-Schlüssel ein.",
   "Findings: {0}": "Befunde: {0}",
@@ -10213,6 +10212,13 @@
   "The longitude must be between -180 and 180.": "Der Längengrad muss zwischen -180 und 180 liegen.",
   "The list of countries could not be loaded; the job says why. Check that this server reaches ftp.ripe.net, then switch the attack map off and on again. Otherwise the panel tries again within a few hours.": "Die Länderliste konnte nicht geladen werden; der Auftrag nennt den Grund. Prüfen, ob dieser Server ftp.ripe.net erreicht, dann die Angriffskarte aus- und wieder einschalten. Sonst versucht es das Panel in einigen Stunden erneut.",
   "The list of countries is still being loaded. This takes about a minute.": "Die Länderliste wird noch geladen. Das dauert etwa eine Minute.",
-  "{0} networks": "{0} Netze"
+  "{0} networks": "{0} Netze",
+  "Choose a tool, whose model it uses if it works with any, and a model by the name that its provider gives it.": "Ein Werkzeug, bei Bedarf den Anbieter des Modells und das Modell mit dem Namen wählen, den der Anbieter verwendet.",
+  "Choose limits in the given range.": "Grenzen im angegebenen Bereich wählen.",
+  "Claude Code takes sonnet, haiku, opus or a full name that begins with claude-": "Claude Code nimmt sonnet, haiku, opus oder einen vollständigen Namen, der mit claude- beginnt",
+  "The model came to an end without handing in findings.": "Das Modell hat aufgehört, ohne ein Ergebnis abzugeben.",
+  "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "Der Anbieter kennt das Modell {0} nicht, oder der Schlüssel darf es nicht nutzen. In den Einstellungen des Arbeitsbereichs ändern.",
+  "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "Das Werkzeug kennt das Modell {0} nicht und würde ein anderes nehmen. Den vollständigen Namen in den Einstellungen des Arbeitsbereichs eintragen.",
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Dieses Werkzeug ist nicht installiert. Zuerst auf der Seite der Arbeitsbereiche installieren."
  }
 }

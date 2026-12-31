@@ -10152,7 +10152,6 @@
   "Waiting, because many drives are in use": "Er wordt gewacht, omdat er veel drives in gebruik zijn",
   "A review is running already. There is only one at a time on this server.": "Er loopt al een controle. Op deze server loopt er maar één tegelijk.",
   "Check the changes in {0}": "Wijzigingen in {0} controleren",
-  "Choose one of the tools and models, and limits in the given range.": "Kies een van de programma’s en modellen, en limieten binnen het toegestane bereik.",
   "Copying the project for the reviewer": "Project wordt voor de reviewer gekopieerd",
   "Enter the API key.": "Voer de API-sleutel in.",
   "Findings: {0}": "Bevindingen: {0}",
@@ -10213,6 +10212,13 @@
   "The longitude must be between -180 and 180.": "De lengtegraad moet tussen -180 en 180 liggen.",
   "The list of countries could not be loaded; the job says why. Check that this server reaches ftp.ripe.net, then switch the attack map off and on again. Otherwise the panel tries again within a few hours.": "De landenlijst kon niet worden geladen; de taak vermeldt waarom. Controleer of deze server ftp.ripe.net bereikt en schakel de aanvalskaart daarna uit en weer in. Anders probeert het paneel het binnen enkele uren opnieuw.",
   "The list of countries is still being loaded. This takes about a minute.": "De landenlijst wordt nog geladen. Dit duurt ongeveer een minuut.",
-  "{0} networks": "{0} netwerken"
+  "{0} networks": "{0} netwerken",
+  "Choose a tool, whose model it uses if it works with any, and a model by the name that its provider gives it.": "Kies een hulpmiddel, zo nodig de aanbieder van het model, en het model met de naam die de aanbieder gebruikt.",
+  "Choose limits in the given range.": "Kies grenzen binnen het aangegeven bereik.",
+  "Claude Code takes sonnet, haiku, opus or a full name that begins with claude-": "Claude Code accepteert sonnet, haiku, opus of een volledige naam die met claude- begint",
+  "The model came to an end without handing in findings.": "Het model is gestopt zonder resultaten in te leveren.",
+  "The provider doesn't know the model {0}, or the key may not use it. Change it in the workspace settings.": "De aanbieder kent het model {0} niet, of de sleutel mag het niet gebruiken. Wijzig het in de instellingen van de werkruimte.",
+  "The tool doesn't know the model {0} and would take another one. Write its full name in the workspace settings.": "Het hulpmiddel kent het model {0} niet en zou een ander nemen. Vul de volledige naam in bij de instellingen van de werkruimte.",
+  "This tool isn't installed. Install it on the page of the coding workspaces first.": "Dit hulpmiddel is niet geïnstalleerd. Installeer het eerst op de pagina van de werkruimten."
  }
 }
